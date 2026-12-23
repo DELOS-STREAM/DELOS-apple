@@ -1,0 +1,1909 @@
+DELOS.cpu_resource-2026-12-22-215204.ips — reconstructed from photographs (not original)
+Date/Time: 2026-12-22 21:49:28.731 +0100
+End time: 2026-12-22 21:52:04.205 +0100
+OS Version: Apple TVOS 27.4 (Build 24K5531f)
+Architecture: arm64e
+Report Version: 73
+Incident Identifier: removed
+Data Source: Microstackshots
+Command: DELOS
+Identifier: io.github.meitoncz.delos
+Version: 1.7.2 (10702.1)
+Adam ID: 6848021636
+Is First Party: No
+Is Beta: Yes
+Resource Coalition: 692
+Architecture: arm64
+PID: 5440
+Event: cpu usage
+Action taken: none
+CPU: 90 seconds cpu time over 155 seconds (58% cpu average), exceeding limit of 50% cpu over 180 seconds
+CPU limit: 90s
+Limit duration: 180s
+CPU used: 90s
+CPU duration: 155s
+Duration: 155.47s
+Duration Sampled: 60.23s (event starts 87.38s before samples, event ends 7.86s after samples)
+Steps: 13 (10 gigacycles/step, 2 samples lost)
+Hardware model: AppleTV11,1
+Active cpus: 6
+Memory size: 2.94GB
+HW page size: 16384
+VM page size: 16384
+Models: UNKNOWN
+
+Stack frames (OCR reconstruction; original indentation and branch boundaries not guaranteed):
+11 ??? (dyld + 100096) [0x183c33700]
+11 ??? (DELOS + 17992) [0x1007dc648]
+11 ??? (SwiftUI + 14841436) [0x1c75b065c]
+11 ??? (SwiftUI + 14841892) [0x1c75b0824]
+11 ??? (UIKitCore + 25486316) [0x1984fa3ec]
+11 ??? (GraphicsServices + 11700) [0x20d393db4]
+11 ??? (CoreFoundation + 150696) [0x1851a5ca8]
+5 ??? (CoreFoundation + 41724) [0x18518b2fc]
+5 ??? (CoreFoundation + 51888) [0x18518dab0]
+5 ??? (CoreFoundation + 268240) [0x1851c27d0]
+5 ??? (SwiftUICore + 12003248) [0x1a0f1b7b0]
+5 ??? (SwiftUICore + 12004276) [0x1a0f1bbb4]
+5 ??? (SwiftUICore + 4974028) [0x1a08675cc]
+5 ??? (SwiftUI + 16109500) [0x1c76e5fbc]
+5 ??? (SwiftUICore + 15417132) [0x1a125cf2c]
+77 ??? (SwiftUICore + 15433080) [0x1a1260d78]
+5 ??? (SwiftUICore + 15438548) [0x1a12622d4]
+5 ??? (SwiftUI + 14650872) [0x1c7581df8]
+5 ??? (SwiftUICore + 8855312) [0x1a0c1af10]
+4 ??? (AttributeGraph + 121032) [0x1d42248c8]
+4 ??? (AttributeGraph + 56904) [0x1d4214e48]
+[PHOTO BOUNDARY — overlap uncertain]
+5 ??? (SwiftUICore + 4974028) [0x1a08675cc]
+5 ??? (SwiftUI + 16109500) [0x1c76e5fbc]
+5 ??? (SwiftUICore + 15417132) [0x1a125cf2c]
+5 ??? (SwiftUICore + 15433080) [0x1a1260d78]
+5 ??? (SwiftUI + 14650872) [0x1c7581df8]
+5 ??? (SwiftUICore + 8855312) [0x1a0c1af10]
+4 ??? (AttributeGraph + 121032) [0x1d42248c8]
+4 ??? (AttributeGraph + 56904) [0x1d4214e48]
+2 ??? (SwiftUICore + 11357360) [0x1a0e7dcb0]
+1 ??? (SwiftUICore + 7148428) [0x1a0a7a38c]
+1 ??? (libswiftCore.dylib + 9828) [0x1858ee664]
+1 ??? (libswiftCore.dylib + 9632) [0x1858ee5a0]
+1 ??? (libswiftCore.dylib + 2844172) [0x185ba260c]
+1 ??? (SwiftUI + 5376352) [0x1c6ca9960]
+1 ??? (SwiftUICore + 7181536) [0x1a0a824e0]
+1 ??? (SwiftUICore + 7183400) [0x1a0a82c28]
+1 ??? (SwiftUICore + 11430472) [0x1a0e8fa48]
+1 ??? (SwiftUICore + 11407244) [0x1a0e89f8c]
+[PHOTO BOUNDARY — overlap uncertain]
+11 ??? (dyld + 100096) [0x183c33700]
+11 ??? (DELOS + 17992) [0x1007dc648]
+[PHOTO BOUNDARY — overlap uncertain]
+11 ??? (dyid + 100096)
+11 ??? (DELOS + 17992) [0x1007dc648]
+11 ??? (SwiftUI + 1971868) [0x1c696a69c]
+11 ??? (SwiftUI + 14841436) [0x1c75b065c]
+11 ??? (SwiftUI + 14841892) [0x1c75b0824]
+11 ??? (UIKitCore + 25486316) [0x1984fa3ec]
+11 ??? (GraphicsServices + 11700) [0x20d393db4]
+11 ??? (CoreFoundation + 150696) [0x1851a5ca8]
+5 ??? (CoreFoundation + 41724) [0x18518b2fc]
+5 ??? (CoreFoundation + 51888) [0x18518dab0]
+5 ??? (CoreFoundation + 268240) [0x1851c27d0]
+5 ??? (SwiftUICore + 12003248) [0x1a0f1b7b0]
+5 ??? (SwiftliCore + 12004276)
+[PHOTO BOUNDARY — overlap uncertain]
+11 ??? (SwiftUI + 14841892) [0x1c75b0824]
+11 ??? (UlKitCore + 25486316)
+11 ??? (GraphicsServices + 11700) [0x20d393db4]
+11 ??? (CoreFoundation + 150696) [0x1851a5ca8]
+5 ??? (CoreFoundation + 51888) [0x18518dab0]
+5 ??? (CoreFoundation + 268240) [0x1851c27d0]
+5 ??? (SwiftUICore + 12003248) [0x1a0f1b7b0]
+5 ??? (SwiftUICore + 4974028) [0x1a08675cc]
+5 ??? (SwiftUI + 16109500) [0x1c76e5fbc]
+5 ??? (SwiftUICore + 15417132) [0x1a125cf2c]
+5 ??? (SwiftUICore + 15438548) [0x1a12622d4]
+5 ??? (SwiftUI + 14650872) [0x1c7581df8]
+5 ??? (SwiftUICore + 8855312) [0x1a0c1af10]
+4 ??? (AttributeGraph + 121032) [0x1d42248c8]
+4 ??? (AttributeGraph + 56904) [0x1d4214e48]
+2 ??? (SwiftUICore + 11357360) [0x1a0e7dcb0]
+[PHOTO BOUNDARY — overlap uncertain]
+5 ??? (SwiftUI + 16109500) [0x1c76e5fbc]
+5 ??? (SwiftulCore + 15417132)
+5 ??? (SwiftUICore + 15433080) [0x1a1260d78]
+5 ??? (SwiftUICore + 15438548) [0x1a12622d4]
+5 ??? (SwiftUICore + 8855312) [0x1a0c1af10]
+4 ??? (AttributeGraph + 121032) [0x1d42248c8]
+4 ??? (AttributeGraph + 56904) [0x1d4214e48]
+2 ??? (SwiftUICore + 11357360) [0x1a0e7dcb0]
+1 ??? (SwiftUICore + 7748428) [0x1a0b0cb4c]
+1 ??? (libswiftCore.dylib + 9828) [0x1858ee664]
+1 ??? (libswiftCore.dylib + 9632) [0x1858ee5a0]
+1 ??? (libswiftCore.dylib + 2844172) [0x185ba260c]
+1 ??? (SwiftUI + 5376352) [0x1c6ca9960]
+1 ??? (SwiftUICore + 7181536) [0x1a0a824e0]
+1 ??? (SwiftUICore + 7183400) [0x1a0a82c28]
+1 ??? (SwiftUICore + 11430472) [0x1a0e8fa48]
+1 ??? (SwiftUICore + 11407244) [0x1a0e89f8c]
+1 ??? (SwiftUICore + 11408208) [0x1a0e8a350]
+1 ??? (SwiftUICore + 6979959) [0x1a0a51177]
+1 ??? (SwiftUICore + 6981628) [0x1a0a517fc]
+1 ??? (SwiftUICore + 6339424) [0x1a09b4b60]
+1 ??? (SwiftUICore + 6341188) [0x1a09b5244]
+1 ??? (DELOS + 2217276) [0x1009f553c]
+1 ??? (SwiftUI + 5281300) [0x1c6c92614]
+1 ??? (SwiftUI + 5281840) [0x1c6c92830]
+1 ??? (SwiftUICore + 15353112) [0x1a124d518]
+1 ??? (SwiftUICore + 1440184) [0x1a05089b8]
+1 ??? (SwiftUICore + 1440184) [0x1a05089b8]
+1 ??? (SwiftUIICore + 1440184)
+1 ??? (SwiftUICore + 1440248) [0x1a05089f8]
+1 ??? (libswiftCore.dylib + 205116) [0x18591e13c]
+1 ??? (SwiftUICore + 2932512) [0x1a0674f20]
+1 ??? (SwiftUICore + 3177976) [0x1a06b0df8]
+1 ??? (AttributeGraph + 192648) [0x1d4236088]
+1 ??? (AttributeGraph + 91764) [0x1d421d674]
+79 ??? (AttributeGraph + 56984) [0x1d4214e98]
+1 ??? (SwiftUICore + 784372) [0x1a04687f4]
+1 ??? (SwiftUICore + 768556) [0x1a0464a2c]
+1 ??? (SwiftUICore + 9727992) [0x1a0cefff8]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (SwiftUICore + 3177976) [0x1a06b0df8]
+1 ??? (AttributeGraph + 192648) [0x1d4236088]
+9 ??? (AttributeGraph + 91764) [0x1d421d674]
+1 ??? (AttributeGraph + 56984) [0x1d4214e98]
+1 ??? (SwiftUICore + 784372) [0x1a04687f4]
+1 ??? (SwiftUICore + 768556) [0x1a0464a2c]
+1 ??? (SwiftUICore + 9727992) [0x1a0cefff8]
+1 ??? (SwiftUICore + 14613864) [0x1a1198d68]
+1 ??? (SwiftUICore + 7709364) [0x1a0b032b4]
+1 ??? (SwiftUICore + 14890484) [0x1a11dc5f4]
+1 ??? (SwiftUICore + 9727852) [0x1a0ceff6c]
+1 ??? (SwiftUICore + 14613052) [0x1a1198a3c]
+1 ??? (SwittUICore + 14613864)
+1 ??? (SwiftUICore + 7709036) [0x1a0b0316c]
+1 ??? (SwiftUICore + 9781324) [0x1a0cfd04c]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+1 ??? (SwiftUICore + 9704148) [0x1a0cea2d4]
+1 ??? (SwiftUICore + 15679004) [0x1a129ce1c]
+1 ??? (SwiftUICore + 15674964) [0x1a129be54]
+1 ??? (SwiftUICore + 15682452) [0x1a129db94]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (SwiftUICore + 15674964) [0x1a129be54]
+1 ??? (SwiftUICore + 15682452) [0x1a129db94]
+1 ??? (SwiftUICore + 9781324) [0x1a0cfd04c]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+1 ??? (SwiftUICore + 9704148) [0x1a0cea2d4]
+1 ??? (SwiftUICore + 15679004) [0x1a129ce1c]
+1 ??? (SwiftUICore + 15674964) [0x1a129be54]
+1 ??? (SwiftUICore + 15682452) [0x1a129db94]
+1 ??? (SwiftUICore + 9781324) [0x1a0cfd04c]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+1 ??? (SwiftUICore + 9704148) [0x1a0cea2d4]
+1 ??? (SwiftUICore + 15679004) [0x1a129ce1c]
+1 ??? (SwiftUICore + 15674964) [0x1a129be54]
+1 ??? (SwiftUICore + 15682452) [0x1a129db94]
+1 ??? (SwiftUICore + 9781324) [0x1a0cfd04c]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+1 ??? (SwiftUICore + 9704148) [0x1a0cea2d4]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (SwiftUIlCore + 9781324)
+1 ??? (SwiftUICore + 727408) [0x1a045a970]
+1 ??? (SwiftUICore + 703680) [0x1a0454cc0]
+1 ??? (SwiftUICore + 704148) [0x1a0454e94]
+29 ??? (SwiftUICore + 679004) [0x1a044ec5c]
+1 ??? (SwiftUICore + 674964) [0x1a044dc94]
+1 ??? (SwittUiCore + 582452)
+1 ??? (SwiftUICore + 31324) [0x1a03b0a5c]
+1 ??? (SwiftUICore + 27408) [0x1a03afb10]
+1 ??? (SwiftUICore + 1128) [0x1a03a9468]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (SwiftUICore + 15682452) [0x1a129db94]
+1 ??? (SwiftUICore + 9781324) [0x1a0cfd04c]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 204128) [0x1a03dad60]
+1 ??? (SwiftUICore + 14614488) [0x1a1198fd8]
+1 ??? (SwiftuiCore + 7716432)
+1 ??? (SwiftulCore + 7712840)
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (SwiftUICore + 7716432) [0x1a0b04e50]
+1 ??? (SwiftUICore + 7712840) [0x1a0b04048]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+1 ??? (SwiftUICore + 9704148) [0x1a0cea2d4]
+1 ??? (SwiftUICore + 15679004) [0x1a129ce1c]
+1 ??? (SwiftUICore + 15675004) [0x1a129be7c]
+1 ??? (SwiftUICore + 15679648) [0x1a129d0a0]
+1 ??? (SwiftUICore + 14890484) [0x1a11dc5f4]
+1 ??? (SwiftUICore + 9727852) [0x1a0ceff6c]
+1 ??? (SwiftUICore + 14613112) [0x1a1198a78]
+1 ??? (libswiftCore.dylib + 205148) [0x18591e15c]
+1 ??? (AttributeGraph + 121440) [0x1d4224a60]
+4 ??? (CoreFoundation + 43024) [0x18518b810]
+4 ??? (CoreFoundation + 235736) [0x1851ba8d8]
+4 ??? (CoreFoundation + 235952) [0x1851ba9b0]
+4 ??? (CoreFoundation + 236140) [0x1851baa6c]
+4 ??? (UpdateCycle + 2932) [0x23f012b74]
+4 ??? (UIKitCore + 37460) [0x196cb5254]
+4 ??? (UlKitCore + 57996)
+2 ??? (UIKitCore + 35976) [0x196cb4c88]
+2 ??? (QuartzCore + 7432) [0x19056ed08]
+2 ??? (QuartzCore + 34524) [0x1905756dc]
+2 ??? (QuartzCore + 35224) [0x190575998]
+2 ??? (QuartzCore + 9988) [0x19056f704]
+2 ??? (QuartzCore + 2359040) [0x1907acf00]
+2 ??? (QuartzCore + 2358128) [0x1907acb70]
+2 ??? (QuartzCore + 2430000) [0x1907be430]
+2 ??? (QuartzCore + 2432052) [0x1907bec34]
+2 ??? (UlKitCore + 18912964)
+2 ??? (UIKitCore + 24150028) [0x1983b400c]
+2 ??? (UIKitCore + 24149096) [0x1983b3c68]
+2 ??? (SwiftUI + 14628580) [0x1c757c6e4]
+2 ??? (SwiftUI + 14632524) [0x1c757d64c]
+2 ??? (UIKitCore + 20807872) [0x1980840c0]
+2 ??? (SwiftUICore + 15415208) [0x1a125c7a8]
+1 ??? (SwiftUICore + 15430348) [0x1a12602cc]
+1 ??? (SwiftUIlCore + 8855312)
+1 ??? (AttributeGraph + 121032) [0x1d42248c8]
+1 ??? (AttributeGraph + 56700) [0x1d4214d7c]
+1 ??? (SwiftUICore + 15429936) [0x1a1260130]
+1 ??? (AttributeGraph + 193460) [0x1d42363b4]
+1 ??? (AttributeGraph + 89464) [0x1d421cd78]
+1 ??? (AttributeGraph + 58840) [0x1d42155d8]
+1 ??? (AttributeGraph + 56904) [0x1d4214e48]
+1 ??? (SwiftUICore + 8907396) [0x1a0c27a84]
+1 ??? (SwiftUICore + 6542680) [0x1a09e6558]
+1 ??? (libswiftCore.dylib + 9828) [0x1858ee664]
+1 ??? (libswiftCore.dylib + 9632) [0x1858ee5a0]
+1 ??? (libswiftCore.dylib + 10268) [0x1858ee81c]
+1 ??? (SwiftUICore + 6542820) [0x1a09e65e4]
+2 ??? (QuartzCore + 37976) [0x190576458]
+2 ??? (QuartzCore + 202368) [0x19059e680]
+2 ??? (QuartzCore + 206628) [0x19059f724]
+2 ??? (SwiftUICore + 15203252) [0x1a1228bb4]
+2 ??? (SwiftUICore + 15202008) [0x1a12286d8]
+2 ??? (SwiftUICore + 15193792) [0x1a12266c0]
+2 ??? (SwiftUICore + 15415208) [0x1a125c7a8]
+2 ??? (SwiftUICore + 15429880) [0x1a12600f8]
+2 ??? (SwiftUICore + 14917368) [0x1a11e2ef8]
+2 ??? (SwiftUICore + 8878400) [0x1a0c20940]
+1 ??? (AttributeGraph + 120780) [0x1d42247cc]
+1 ??? (AttributeGraph + 121032) [0x1d42248c8]
+1 ??? (AttributeGraph + 56904) [0x1d4214e48]
+1 ??? (SwiftUICore + 11357360) [0x1a0e7dcb0]
+1 ??? (SwiftUICore + 9326908) [0x1a0c8e13c]
+1 ??? (SwiftUICore + 1440340) [0x1a0508a54]
+1 ??? (SwiftUICore + 1440340) [0x1a0508a54]
+1 ??? (SwiftUICore + 1440340) [0x1a0508a54]
+1 ??? (SwiftUICore + 1440340) [0x1a0508a54]
+1 ??? (SwiftUICore + 1440340) [0x1a0508a54]
+1 ??? (SwiftUICore + 1440340) [0x1a0508a54]
+1 ??? (SwiftUICore + 1440340) [0x1a0508a54]
+1 ??? (libswiftCore.dylib + 4650232) [0x185d5b4f8]
+2 ??? (CoreFoundation + 41648) [0x18518b2b0]
+1 ??? (CoreFoundation + 40668) [0x18518aedc]
+1 ??? (CoreFoundation + 38436) [0x18518a624]
+1 ??? (CoreFoundation + 86948) [0x1851963a4]
+1 ??? (UpdateCycle + 2932) [0x23f012b74]
+1 ??? (UIKitCore + 37460) [0x196cb5254]
+1 ??? (UIKitCore + 57996) [0x196cba28c]
+1 ??? (UIKitCore + 35996) [0x196cb4c9c]
+1 ??? (UIKitCore + 35800) [0x196cb4bd8]
+1 ??? (UIKitCore + 37000) [0x196cb5088]
+1 ??? (UIKitCore + 18520936) [0x197e55b68]
+1 ??? (UIKitCore + 35616) [0x196cb4b20]
+1 ??? (UIKitCore + 6620032) [0x1972fc380]
+1 ??? (UIKitCore + 6627688) [0x1972fe168]
+1 ??? (UIKitCore + 6628744) [0x1972fe588]
+1 ??? (UIKitCore + 7319708) [0x1973a709c]
+1 ??? (UKitCore + 6272036)
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (UlKitCore + 35800)
+1 ??? (UIKitCore + 37000) [0x196cb5088]
+1 ??? (UIKitCore + 18520936) [0x197e55b68]
+1 ??? (UIKitCore + 35616) [0x196cb4b20]
+1 ??? (UIKitCore + 6620032) [0x1972fc380]
+1 ??? (UIKitCore + 6627688) [0x1972fe168]
+1 ??? (UlKitCore + 6628744)
+1 ??? (UIKitCore + 7319708) [0x1973a709c]
+1 ??? (UIKitCore + 6273036) [0x1972a780c]
+1 ??? (UIKitCore + 6267604) [0x1972a62d4]
+1 ??? (UIKitCore + 6271652) [0x1972a72a4]
+1 ??? (UlKitCore + 6267132)
+1 ??? (UIKitCore + 6316692) [0x1972b2294]
+1 ??? (SwiftUI + 5408652) [0x1c6cb178c]
+1 ??? (SwiftUI + 5408816) [0x1c6cb1830]
+1 ??? (AttributeGraph + 193460) [0x1d42363b4]
+1 ??? (AttributeGraph + 89464) [0x1d421cd78]
+1 ??? (AttributeGraph + 58580) [0x1d42154d4]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (UIKitCore + 6271652) [0x1972a72a4]
+1 ??? (UiKitCore + 6271420)
+1 ??? (UlKitCore + 6267132)
+1 ??? (UIKitCore + 6316692) [0x1972b2294]
+1 ??? (SwiftUI + 5408652) [0x1c6cb178c]
+1 ??? (SwiftUI + 5408816) [0x1c6cb1830]
+1 ??? (AttributeGraph + 193460) [0x1d42363b4]
+1 ??? (AttriouteGraph + 89464)
+1 ??? (AttributeGraph + 58580) [0x1d42154d4]
+1 ??? (AttributeGraph + 78680) [0x1d421a358]
+1 ??? (SwiftUICore + 8861428) [0x1a0c1c6f4]
+1 ??? (SwiftUICore + 15417132) [0x1a125cf2c]
+1 ??? (SwiftUICore + 15433060) [0x1a1260d64]
+1 ??? (SwiftUICore + 15432424) [0x1a1260ae8]
+1 ??? (SwiftUICore + 15436036) [0x1a1261904]
+1 ??? (SwiftUr + 16105040)
+1 ??? (SwiftUt + 5368568)
+1 ??? (AttributeGraph + 91120) [0x1d421d3f0]
+1 ??? (AttributeGraph + 53808) [0x1d4214230]
+1 ??? (CoreFoundation + 40568) [0x18518ae78]
+1 ??? (CoreFoundation + 38436) [0x18518a624]
+1 ??? (CoreFoundation + 86948) [0x1851963a4]
+1 ??? (UpdateCycle + 2932) [0x23f012b74]
+1 ??? (UIKitCore + 37460) [0x196cb5254]
+1 ??? (UIKitCore + 57996) [0x196cba28c]
+1 ??? (UIKitCore + 20949004) [0x1980a680c]
+1 ??? (UIKitCore + 20950628) [0x1980a6e64]
+1 ??? (SwiftUICore + 15189212) [0x1a12254dc]
+1 ??? (SwiftUICore + 14665832) [0x1a11a5868]
+1 ??? (UIKitCore + 20253768) [0x197ffcc48]
+1 ??? (UIKitCore + 20950812) [0x1980a6f1c]
+1 ??? (UIKitCore + 20240356) [0x197ff97e4]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (UIKitCore + 37460) [0x196cb5254]
+1 ??? (UIKitCore + 57996) [0x196cba28c]
+1 ??? (UiKitCore + 20949004)
+1 ??? (UlKitCore + 20950628)
+1 ??? (SwiftUICore + 15189212) [0x1a12254dc]
+1 ??? (SwiftUICore + 14665832) [0x1a11a5868]
+1 ??? (UIKitCore + 20950812) [0x1980a6f1c]
+1 ??? (UiKitCore + 20240356)
+1 ??? (SwiftUI + 16109500) [0x1c76e5fbc]
+1 ??? (SwiftUICore + 15417132) [0x1a125cf2c]
+1 ??? (SwiftUICore + 15433080) [0x1a1260d78]
+1 ??? (SwiftUICore + 15438548) [0x1a12622d4]
+1 ??? (SwiftUI + 14650872) [0x1c7581df8]
+1 ??? (SwiftUICore + 8855312) [0x1a0c1af10]
+1 ??? (AttributeGraph + 120764) [0x1d42247bc]
+1 ??? (libsystem_pthread.dylib + 2312) [0x1b2c92908]
+1 ??? (SwiftUICore + 204128) [0x1a03dad60]
+1 ??? (SwiftUICore + 7716432) [0x1a0b04e50]
+1 ??? (SwiftUICore + 7712840) [0x1a0b04048]
+1 ??? (SwiftulCore + 9727408)
+1 ??? (SwiftUICore + 204128) [0x1a03dad60]
+1 ??? (SwiftUICore + 14614488) [0x1a1198fd8]
+1 ??? (SwiftUICore + 7716432) [0x1a0b04e50]
+1 ??? (SwiftUICore + 7712840) [0x1a0b04048]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 204128) [0x1a03dad60]
+1 ??? (SwiftUICore + 14614488) [0x1a1198fd8]
+1 ??? (SwiftUICore + 11050100) [0x1a0e32c74]
+1 ??? (SwiftUICore + 11048000) [0x1a0e32440]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 204128) [0x1a03dad60]
+1 ??? (SwiftUICore + 14614488) [0x1a1198fd8]
+1 ??? (SwiftUICore + 11050100) [0x1a0e32c74]
+1 ??? (SwiftUICore + 11048000) [0x1a0e32440]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 204128) [0x1a03dad60]
+1 ??? (SwiftUICore + 14614488) [0x1a1198fd8]
+1 ??? (SwiftUICore + 11050100) [0x1a0e32c74]
+1 ??? (SwiftUICore + 11048000) [0x1a0e32440]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+1 ??? (SwiftUICore + 9704148) [0x1a0cea2d4]
+1 ??? (SwiftUICore + 6468916) [0x1a09d4534]
+1 ??? (SwiftUICore + 12965436) [0x1a100663c]
+1 ??? (SwiftUICore + 12974536) [0x1a10089c8]
+1 ??? (SwiftUICore + 42966780) [0x1a2ca2efc]
+1 ??? (SwiftUICore + 12968756) [0x1a1007334]
+1 ??? (SwiftUICore + 9727572) [0x1a0cefe54]
+1 ??? (SwiftUICore + 9722336) [0x1a0cee9e0]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+[PHOTO BOUNDARY — overlap uncertain]
+2 ??? (SwiftuiCore + 12974536)
+1 ??? (SwiftUICore + 12966780) [0x1a1006b7c]
+1 ??? (SwiftUICore + 12968756) [0x1a1007334]
+1 ??? (SwiftUICore + 9727572) [0x1a0cefe54]
+1 ??? (SwiftUICore + 9722336) [0x1a0cee9e0]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+1 ??? (SwiftUICore + 9704148) [0x1a0cea2d4]
+1 ??? (SwiftUICore + 6468916) [0x1a09d4534]
+1 ??? (SwiftUICore + 12965436) [0x1a100663c]
+1 ??? (SwiftUICore + 12974536) [0x1a10089c8]
+1 ??? (SwiftUICore + 12966600) [0x1a1006ac8]
+1 ??? (SwiftUICore + 12965780) [0x1a1006794]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (SwiftUICore + 6468916) [0x1a09d4534]
+1 ??? (SwiftUICore + 12965436) [0x1a100663c]
+29 ??? (SwiftUICore + 12974536) [0x1a10089c8]
+1 ??? (SwiftuICore + 12966600)
+1 ??? (SwiftUICore + 12965780) [0x1a1006794]
+1 ??? (SwiftUICore + 9781324) [0x1a0cfd04c]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+29 ??? (SwiftUICore + 204128) [0x1a03dad60]
+1 ??? (SwiftUICore + 14614488) [0x1a1198fd8]
+1 ??? (SwiftUICore + 11050100) [0x1a0e32c74]
+1 ??? (SwiftUICore + 11048000) [0x1a0e32440]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 204128) [0x1a03dad60]
+1 ??? (SwiftUICore + 14614488) [0x1a1198fd8]
+1 ??? (SwiftUICore + 11050100) [0x1a0e32c74]
+1 ??? (SwiftUICore + 11048000) [0x1a0e32440]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+1 ??? (SwiftUICore + 9704148) [0x1a0cea2d4]
+1 ??? (SwiftUICore + 6468916) [0x1a09d4534]
+1 ??? (SwiftUICore + 12965436) [0x1a100663c]
+1 ??? (SwiftUICore + 12974536) [0x1a10089c8]
+1 ??? (SwiftUICore + 12966780) [0x1a1006b7c]
+1 ??? (SwiftulCore + 12968756)
+1 ??? (SwiftUICore + 9727572) [0x1a0cefe54]
+1 ??? (SwiftUICore + 9722336) [0x1a0cee9e0]
+1 ??? (Swift + 12498484)
+1 ??? (SwiftUICore + 9654428) [0x1a0cde09c]
+1 ??? (SwiftUI + 12498088) [0x1c73744a8]
+1 ??? (SwiftUI + 11076092) [0x1c72191fc]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (SwiftUICore + 9654428) [0x1a0cde09c]
+1 ??? (SwiftUI + 12498088) [0x1c73744a8]
+29 ??? (SwiftUI + 11076092) [0x1c72191fc]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 204128) [0x1a03dad60]
+1 ??? (SwiftUICore + 14614488) [0x1a1198fd8]
+1 ??? (SwiftUICore + 11050100) [0x1a0e32c74]
+1 ??? (SwiftUICore + 11048000) [0x1a0e32440]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (SwiftUICore + 14614488) [0x1a1198fd8]
+1 ??? (SwiftUICore + 11050100) [0x1a0e32c74]
+1 ??? (SwiftUJCore + 9727408)
+1 ??? (SwiftUICore + 204128) [0x1a03dad60]
+1 ??? (SwiftUICore + 14614488) [0x1a1198fd8]
+1 ??? (SwiftUICore + 11048000) [0x1a0e32440]
+[PHOTO BOUNDARY — overlap uncertain]
+2 ??? (SwiftUICore + 204128) [0x1a03dad60]
+1 ??? (SwiftUICore + 11048000) [0x1a0e32440]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+1 ??? (SwiftUICore + 9704148) [0x1a0cea2d4]
+1 ??? (SwiftUICore + 6468916) [0x1a09d4534]
+1 ??? (SwiftUICore + 12965436) [0x1a100663c]
+1 ??? (SwiftUICore + 12974536) [0x1a10089c8]
+1 ??? (SwiftUICore + 12966600) [0x1a1006ac8]
+1 ??? (SwiftUICore + 12965780) [0x1a1006794]
+1 ??? (SwiftUICore + 9781324) [0x1a0cfd04c]
+1 ??? (SwiftUICore + 9727408) [0x1a0cefdb0]
+1 ??? (SwiftUICore + 9703680) [0x1a0cea100]
+1 ??? (SwiftUICore + 9704148) [0x1a0cea2d4]
+1 ??? (SwiftUICore + 6468916) [0x1a09d4534]
+1 ??? (SwiftUICore + 12965436) [0x1a100663c]
+1 ??? (SwiftUICore + 12974536) [0x1a10089c8]
+1 ??? (SwiftUICore + 12966600) [0x1a1006ac8]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (SwiftulCore + 9704148)
+1 ??? (SwiftUtCore + 6468916)
+1 ??? (SwiftUICore + 12965436) [0x1a100663c]
+1 ??? (SwiftUICore + 12974536) [0x1a10089c8]
+1 ??? (SwiftUICore + 12966600) [0x1a1006ac8]
+1 ??? (SwiftUICore + 14890484) [0x1a11dc5f4]
+1 ??? (SwiftUICore + 9727852) [0x1a0ceff6c]
+1 ??? (SwiftUICore + 14613052) [0x1a1198a3c]
+1 ??? (SwiftUICore + 14613864) [0x1a1198d68]
+1 ??? (SwiftUICore + 7709036) [0x1a0b0316c]
+1 ??? (SwiftUICore + 9781224) [0x1a0cfcfe8]
+1 ??? (AttributeGraph + 192132) [0x1d4235e84]
+1 ??? (AttributeGraph + 91424) [0x1d421d520]
+1 ??? (AttributeGraph + 58840) [0x1d42155d8]
+1 ??? (AttributeGraph + 56904) [0x1d4214e48]
+1 ??? (SwiftUICore + 2943444) [0x1a06779d4]
+1 ??? (AttributeGraph + 192648) [0x1d4236088]
+1 ??? (AttributeGraph + 91764) [0x1d421d674]
+1 ??? (AttributeGraph + 58840) [0x1d42155d8]
+1 ??? (AttributeGraph + 56904) [0x1d4214e48]
+1 ??? (SwiftUICore + 8907360) [0x1a0c27a60]
+1 ??? (SwiftUICore + 14143188) [0x1a1125ed4]
+1 ??? (AttributeGraph + 192648) [0x1d4236088]
+1 ??? (AttributeGraph + 91764) [0x1d421d674]
+1 ??? (AttributeGraph + 58840) [0x1d42155d8]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (AttributeGraph + 192648) [0x1d4236088]
+1 ??? (AttributeGraph + 58840) [0x1d42155d8]
+1 ??? (AttributeGraph + 56004) [0x1d4214ac4]
+1 ??? (SwittUlCore + 2940736)
+79 ??? (SwittUiCore + 14141060)
+1 ??? (SwiftUICore + 14118140) [0x1a111fcfc]
+1 ??? (SwiftUICore + 13868876) [0x1a10e2f4c]
+[PHOTO BOUNDARY — overlap uncertain]
+1 ??? (SwiftUICore + 14141060) [0x1a1125684]
+1 ??? (SwiftUICore + 14118140) [0x1a111fcfc]
+1 ??? (SwiftUICore + 13868876) [0x1a10e2f4c]
+4 ??? (SwiftUICore + 13883820) [0x1a10e69ac]
+1 ??? (SwiftUICore + 11918496) [0x1a0f06ca0]
+1 ??? (SwiftUICore + 15007752) [0x1a11f9008]
+1 ??? (SwiftUJCore + 11406948)
+
+Binary Images (base addresses):
+0x1a03a9000 SwiftUICore
+0x1c6789000 SwiftUI
+0x1d4207000 AttributeGraph
+0x1007d8000 DELOS
+0x183c1b000 dyld
+0x185181000 CoreFoundation
+0x1858ec000 libswiftCore.dylib
+0x19056d000 QuartzCore
+0x196cac000 UIKitCore
+0x20d391000 GraphicsServices
+0x23f012000 UpdateCycle
+0x1b2c92000 libsystem_pthread.dylib
+
+--- OCR source excerpts (unverified, overlapping; retained for recovery) ---
+
+--- IMG_9472.txt ---
+EE OE = ON es I ee ae Ge oe fd 1 OY GZ UT
+ps
+{"roots_installed":0,"app_cohort":"removed","timestamp":"2026-12-22
+21:52:04.00
++0100","app_version":"1.7.2","app_name":"DELOS","slice_uuid":"C1063881-1D0D-
+36B8-
+B4A2-432BBB58FBA5",“adam_id":"6848021 636”,"build_version":“10702.1","bund
+lelD":"io.github.meitoncz.delos","duration_ms":"155474","is_first_party’:0,"share_-
+with_app_devs":0,"bug_ type":"202 ",OS_version":"Apple TVOS 27.4
+(24K5531f)","incident_id":"removed","name":"DELOS","is_beta":1}
+Date/Time: 2026-12-22 21:49:28.731 +0100
+End time: 2026-12-22 21:52:04.205 +0100
+OS Version: Apple TVOS 27.4 (Build 24K5531f)
+Architecture: armGde
+Report Version: 73
+Incident Identifier: removed
+DataSource: Microstackshots
+Shared Cache: FD608F32-0234-3846-8670-7F266131CD51 slid base address
+
+--- IMG_9473.txt ---
+CaP Dies Bae Neat Neat 0 Ser fet Od RE le ee ee Peo
+DS
+AEDOSZGSESSEF", Name > VeLwo, is_wera !ip
+Date/Time: 2026-12-22 21:49:28.731 +0100
+End time: 2026-12-22 21:52:04.205 +0100
+OS Version: Apple TVOS 27.4 (Build 24K5531f)
+Architecture: arm64e
+Report Version: 73
+Incident Identifier: removed
+DataSource: Microstackshots
+Shared Cache: FD608F32-0234-3846-8670-7F266131CD51 slid base address
+0x183798000
+Command: DELOS
+Path: {private/var/containers/Bundle/Application{1F170B7C-18A7-4E19-8COF-
+ABA7FD546E7D/DELOS.app/DELOS
+Identifier: io.github.meitoncz.delos
+Version: 1.7.2 (10702,1)
+Adam (D: 6848021636
+is First Party: No
+is Beta: Yes
+Cohort on
+
+--- IMG_9474.txt ---
+DELOS.cpu_resource-2026-12-22-215204.i
+ps
+Command: DELOS
+Path: {private/var/containers/Bundie/Application/1F170B7C-18A7-4E19-8COF-
+ABA7FDS546E7D/DELOS.app/DELOS
+Identifier: —_io.github.meitoncz.delos
+Version: 1.7.2 (10702.1)
+Adam ID: 6848021636
+Is First Party: No
+Is Beta: Yes
+Cohort: 2|
+date=1797971400000&si=143442&tid=4b197eeedc8983326f9c3df86fdclf7398
+9b25efcbd5974c5c2c2 100aacfc9c4&ttype=e
+Beta identifier: AOCD6EC49-0EA9-433F-908B-BADB46E24B94
+Resource Coalition: 692
+Architecture: arm64
+PID: 5440
+Event: cpu usage
+Action taken: none
+CPU: 90 seconds cpu time over 155 seconds (58% cpu average), exceeding
+
+--- IMG_9475.txt ---
+DELOS.cpu_resource-2026-1 2-22-215204.i
+ps
+rete ee ee ee EO UU UA OE GUI OOM lis Ooo
+9b25efcbd5974c5c2ce2100aacfc9c4&ttype=e
+Beta Identifier: removed
+Resource Coalition: 692
+Architecture: arm64
+PID: 5440
+Event: cpu usage
+Actiontaken: none
+CPU: 90 seconds cpu time over 155 seconds (58% cpu average), exceeding
+limit of 50% cpu over 180 seconds
+CPU limit: 90s
+Limit duration: 180s
+CPU used: 90s
+CPU duration: 155s
+Duration: 155.47s
+Duration Sampled: 60.23s (event starts 87.38s before samples, event ends 7.86s
+after samples)
+Steps: 13 (10 gigacycles/step, 2 samples lost}
+Hardware model: AnnteTV11.1
+
+--- IMG_9476.txt ---
+ON — we eS bel bel ar eee sve
+ps
+CPU limit: 90s
+Limit duration: 780s
+CPU used: 90s
+CPU duration: 155s
+Duration: 155.47s
+Duration Sampled: 60.23s {event starts 87.38s before samples, event ends 7.86s
+after samples}
+Steps: 13 (10 gigacycles/step, 2 samples lost)
+Hardware model: AppleTV11,1
+Activecpus: 6
+Memory size: 2.94GB
+HW page size: 16384
+VM page size: 16384
+Models: UNKNOWN
+Heaviest stack for the target process:
+11 2??? (dyld + 100096) [0x183¢33700]
+
+--- IMG_9477.txt ---
+DELOS.cpu_resource-2026-12-22-215204.i
+ps
+
+MmvivS LUD. v
+
+Memory size: 2.94GB
+
+HW page size: 16384
+
+VM page size: 16384
+
+Models: UNKNOWN
+
+Heaviest stack for the target process:
+
+11 227 (dyld + 100096) [0x183c33700]
+
+11 272? (DELOS + 17992) [0x1007dc648]
+
+11 22? (SwiftU] + 1971868) [Ox1c696a69c]
+
+11 22? (SwiftUl + 14841436) [Ox1c75b065c]
+
+11 22? (SwiftUl + 14841892) [0x1c75b0824]
+
+11 27? (UIKitCore + 25486316) [0x1984fa3ec]
+
+11 22? (GraphicsServices + 11700) [0x20d393db4]
+11 22? (CoreFoundation + 150696} [0x1851a5ca8)
+5 22? (CoreFoundation + 41724) [0x18518b2fc]
+
+5 2??? (CoreFoundation + 51888) [0x18518dab0]
+5 22? {(CoreFoundation + 268240) [0x1851c27d0]
+F999 (Cif tiara + TIANZIAL\ Mv TaN h7hol
+
+--- IMG_9478.txt ---
+la ff 2 (oWhLUl 14 OOo) PUA WU sUdGVEL
+11 22? (SwiftUil + 14841436} [O0x1c75b065c]
+11 22? (SwiftUl + 14841892) [Oxic75b0824]
+11 22? (UIKitCore + 25486316) [Ox1984fa3ec]
+11 72? (GraphicsServices + 11700) [Ox20d393db4]
+11 72? (CoreFoundation + 150696) [0x1851a5ca8]
+5 227 (CoreFoundation + 41724) [0x18518b2fc]
+5 22? (CoreFoundation + 51888} [0x18518dab0]
+5 ?2? (CoreFoundation + 268240) [0x1851¢27d0]
+5 72? (SwiftUlCore + 12003248) [0x1a0f1b7b0]
+5 2??? (SwiftUlCore + 12004276) [Oxia0flbbb4]
+5 22? (SwiftUlCore + 4974028) [Ox1a08675cc]
+5 22? (SwiftUl + 16109500) [Ox1¢e76e5fbc]
+5 72? (SwiftUiCore + 15417132) [Oxla125ef2c]
+§ 77? (SwiftUiCore + 15433080) [0x1a1260d78]
+5 2??? (SwiftUiCore + 15438548) [0x1a12622d4]
+5 227 (SwiftUl + 14650872) [Ox1c7581df8]
+5 ?2? (SwiftUlCore + 8855312) [Ox1a0c1af10]
+4 ??? (AttributeGraph + 121032) [0x1d42248¢8]
+4 7??? (AttributeGraph + 56904) [0x1d4214e48]
+
+--- IMG_9479.txt ---
+ps
+5 ??? (SwiftUlCore + 4974028) [0x1a08675cc]
+5 72? (SwiftU! + 16109500} [Ox1c76e5fbc]
+5 ??? (SwiftUlCore + 15417132) [Ox1a125ef2c]
+5 ??? (SwiftUlCore + 15433080) [0x1a1260d78]
+5S ??? (SwiftUiCore + 15438548) [0x1a12622d4]
+5 ??? (SwiftUi + 14650872) [0xic7581df8}
+5 ??? (SwiftUiCore + 8855312) [Ox1la0ctTaf10]
+4 ??? (AttributeGraph + 121032) [0x1d42248c8]
+4 ??? (AttributeGraph + 56904) [0x1d4214e48]
+2 22? (SwiftUlCore + 11357360) [Ox1a0e7dcbO]
+1 2??? (SwiftUlCore + 7148428) [0x1a0a7a38c]
+1 ?2? (libswiftCore.dylib + 9828) [0x1858ee664]
+1 ??? (libswiftCore.dylib + 9632) [0x1858ee5a0]
+1 ??? (libswiftCore.dylib + 2844172) [Ox18Sba260c]
+1 2??? (SwiftUl + 5376352) [Ox1c6ca9960]
+1 2??? (SwiftUICore + 7181536) [Ox1a0a824e0]
+1 22? (SwiftUiCore + 7183400) [0x1a0a82c28]
+1 22? (SwiftUICore + 11430472) [Oxta0e8fa48}
+1 ??? (SwiftUlCore + 11407244) [Oxla0e89f8c]
+A DOD FOL AS Oe re © TVANOINANOY FOA4 oAaRQaDIhat
+
+--- IMG_9480.txt ---
+ps
+Powerstats for: DELOS [5440]
+UUID: C1063881-1D0D-36B8-B4A2-432BBB58FBAS
+Path: jprivate/var/containers/Bundle/Application/1F170B7C-18A7-4E19-8COF-
+ABA7FD546E7D/DELOS.app/DELOS
+Identifier: —io.github.meitoncz.delos
+Version: 1.7.2 (10702.1)
+Adam ID: 6848021636
+ts First Party: No
+ts Beta: Yes
+Cohort: 2!
+date=1797971400000&sf=143442&tid=4b19 7eeedc8983326f9c3df86fdcl1f7398
+9b25efcbhd5974c5c2c2100aacfc9c4&ttype=e
+Beta Identifier: removed
+Resource Coalition: 13 samples 692
+Architecture: arm64
+Footprint: 304.03 MB -> 142 MB (-162.03 MB) (max 355.64 MB }
+Pageins: ‘1 pages
+Start time: 2026-12-22 21:50:56.107 +0100
+End time: 2026-12-22 21:51:56 340 +0100
+
+--- IMG_9481.txt ---
+Wer aa bt 4|
+
+date=1797971400000&sf=143442&tid=4b1 97eeedc8983326f9c3df86fde1f7398
+
+9b25efcbhd5974c5¢e2c2100aacic9c4&ttype=e
+
+Beta Identifier: removed
+
+Resource Coalition: 13 samples 692
+
+Architecture: arm64
+
+Footprint: 304.03 MB -> 142 MB (-162.03 MB) (max 355.64 MB )
+
+Pageins: 1 pages
+
+Starttime: 2026-12-22 21:50:56.107 +0100
+
+End time: 2026-12-22 21:51:56.340 +0100
+
+Num samples: 13 (100%)
+
+Energy: 1215.24 uWh
+
+Numthreads: 2
+
+Primary state: 12 samples Frontmost App, Non-Suppressed, User mode, Effective
+Thread QoS User Interactive, Requested Thread QoS User Interactive, Override
+Thread QoS Unspecified, p-core
+User Activity: O samples Idle, O samples Active, 13 samples Unknown
+Power Source: O samples on Battery, 0 samples on AC, 13 samples Unknown
+
+11 22? (dyld + 100096) [0x183c33700]
+
+11 2??? (DELOS + 17992) [0x1007dc648]
+
+--- IMG_9482.txt ---
+[ det
+Energy: 1215.24 uWh
+Numthreads: 2
+Primary state: 12 Samples Frontmost App, Non-Suppressed, User mode, Effective
+Thread QoS User Interactive, Requested Thread QoS User Interactive, Override
+Thread QoS Unspecified, p-core
+User Activity: 0 samples idle, O samples Active, 13 samples Unknown
+Power Source: 0 Samples on Battery, 0 samples on AC, 13 samples Unknown
+11 ??? (dyid + 100096) [0x183¢c33700]
+11 22? (DELOS + 17992) [0x1007dc648]
+11 22? (SwiftUl + 1971868) [OxIc696a69c}]
+11 ??? (SwiftUl + 14841436) [0xic75b065c]
+11 22? (SwiftUl + 14841892) [0x1c75b0824]
+11 22? (UIKitCore + 25486316) [0x1 984fa3ec]
+11 22? (GraphicsServices +1 1700} [0x20d393db4]
+11 2??? (CoreFoundation + 150696) [0x185ta5ca8]
+5 ??? (CoreFoundation + 41724) [0x18518b2fc]
+5 ?2?? (CoreFoundation + 51888) [0x18518dab0]
+5 ??? (CoreFoundation + 268240} [0x1851¢27d0]
+5 22? (SwiftUICore + 12003248) [0x1a0f1b7b0]
+5 ??? (SwiftliCore + 12004276) [OxTaOf1bbb4]
+
+--- IMG_9483.txt ---
+ps
+Peo Fr QOuarbeul ce ietos, Prey Punt GH]
+11 2??? (SwiftUl + 14841892) [Oxie75b0824)
+11 2??? (UlKitCore + 25486316) [0x1 984fa3ec]
+11 22? (GraphicsServices + 11700) [0x20d393db4]
+11 72? (CoreFoundation + 150696) [0x1851a5ca8}
+S ??? (CoreFoundation + 41724) [0x18518b2fc]
+5 ??? (CoreFoundation + 51888) [0x18518dab0]
+5 ??? (CoreFoundation + 268240) [0x1851c27d0]
+5 ??? (SwiftUiCore + 12003248) [Ox1a0f1b7b0]
+5S ??? (SwiftUICore + 12004276) [OxiaOfibbb4]
+5 ??? (SwiftUICore + 4974028) [0x1a08675cc]
+5 2??? (SwiftUl + 16109500) [Ox1¢c76e5fbc]
+5 ??? (SwiftUlCore + 154171 32) [Oxta125cf2c]
+S ??? (SwiftUlCore +1 5433080) [0x1a1260d78]
+5 2??? (SwiftUlCore + 15438548} [0x1a12622d4]
+5 2??? (SwiftUl + 14650872) [Ox1c7581df8}
+5 ??? (SwiftUlCore + 8855312) [Ox1a0ctaf10]
+4 ??? (AttributeGraph + 121032} [0x1d42248c8]
+4 ??? (AttributeGraph + 56904) [0x1d4214e48}
+2 2??? (SwiftUlCore + 11357360) [Ox1 a0e/dch0]
+
+--- IMG_9484.txt ---
+DS
+5 ??? (SwiftUl + 16109500) LOxle/6e5fbc]
+5 ??? (SwiftulCore + 15417132) {Oxlai25cf2c]
+5 2??? (SwiftUlCore + 15433080) [0x1a1260d78}
+5 ??? (SwiftUlCore + 15438548) [0x1a12622d4}
+S ??? (SwiftUl + 14650872) [0x1¢7581df3]
+5 2??? (SwiftUiCore + 8855312) [Ox1a0ctaf10]
+4 72? (AttributeGraph + 121032) [0x1d42248c8]
+4 ??? (AttributeGraph + 56904) [0x1d4214e48]
+2 ??? (SwiftUICore + 11357360) [Ox1a0e7dcb0]
+1 2??? (SwiftUICore + 77 48428) {Ox1a0a7a38c]
+1??? (libswiftCore.dylib + 9828} [Ox1 858ee664]
+1 22? (libswiftCore.dylib + 9632) [0x1 858ee5a0]
+1 22? (libswiftCore.dylib + 2844172} [0x185ba260c]
+1 72? (SwiftUl + 5376352) (Oxic6ca9960]
+1 2??? (SwiftUlCore + 7181536) [0x1a0a824e0]
+1 ??? (SwiftUlCore + 7183400) [0x1a0a82c28}
+1 ??? (SwiftUICore +1 1430472) [Oxta0e8fa4g)
+1 2?? (SwiftUICore + 11407244) [Oxla0e89f8c]
+1 22? (SwiftUICore + 11408208) [Oxta0e8a350]
+1 ?2? (SwiftUICore + 6979959) [0x1a0a51170)
+
+--- IMG_9485.txt ---
+PoP) (ilies ton Steep te 8 we Pre PUG |
+1 22? (libswiftCore.dylib + 9632) [0x1858ee5a0}
+1 ??? (libswiftCore.dylib + 2844172) [0x185ba260c]
+1 22? (SwiftU! + 5376352) [Ox1c6ca9960}
+1 ??? (SwiftUICore + 771 81536) [0x1a0a824e0}
+1 2??? (SwiftUICore + 7183400} [0x1a0a82c28]
+1??? (SwiftUiCore + 11430472) [Oxla0e8fa4g}
+1 ??? (SwiftUlCore + 11407244) [Oxta0e89f8c]
+1 22? (SwiftUICore + 11408208} (Ox1a0e8a350)
+1 ??? (SwiftUICore + 6979952) [0x1 a0a51170]
+1 ??? (SwiftUICore + 6981628) [0x1a0a517fc]
+1 ??? (SwiftUiCore + 6339424) [0x1a09b4b60]
+1 22? (SwiftUiCore + 6341188) [0x1a09b5244}
+1 ??? (DELOS + 2217276) [Ox1 009f553c}
+1 ??? (SwiftUl + 5281300) [0x1c6c92614]
+1 ??? (SwiftUI + 5281840) [0x1c6¢92830]
+1 ??? (SwiftUICore + 15353112) [Ox1a1 24d518]
+1 22? (SwiftUICore + 1440184) [0x1a05089pb8})
+1 ??? (SwiftUlCore + 1440184) [0x1a05089p8]
+1 ??? (SwiftUlICore + 1440184) [Ox1a05089b8]
+VDDD OEM 4 AANIAOY TA,.A “ARANANGOA
+
+--- IMG_9486.txt ---
+in |
+1 2??? (DELOS + 221 7276) [Ox1009f553c]
+1 22? (SwiftUl + 5281300) [Ox1c6c92614]}
+1 ??? (SwiftUi + 5281 840) [0xic6c92830]
+1 2??? (SwiftUICore + 15353112) [Oxtat 24d518]
+1 ??? (SwiftUICore + 1440184) [Ox1a05089b8]
+1 ??? (SwiftUICore + 1440184) [0xt1a05089b8]
+1 ??? (SwiftUiCore + 1440184) [0x1 a05089b8]
+1 ??? (SwiftUlCore + 1440248) [Oxta05089f3]
+1 22? (libswiftCore.dylib + 20511 6)
+0x18591e13¢]
+1 2??? (SwiftUlCore + 2932512) [0x1a0674f20]
+1 2??? (SwiftUiCore + 31 77976) [Oxta06bOdfg]
+1 22? (AttributeGraph + 192648) [0x1d4236088}
+1 22? (AttributeGraph + 91764) [0x1d421d674]
+1 7??? {AttributeGraph + 58840) [0x1 d42155d8}
+1 79? (AttributeGraph + 56984) [0x1d4214e98}]
+1 22? (SwiftUICore + 784372) (0x1a04687f4}
+1 ??? (SwiftUlCore + 768556) [Ox1a0464a2c]
+1 2??? (SwiftUICore + 9727992) [OxilaOcefff3]
+PT DODO AT AR TACIAOR AY TH,.A “TADNO MAO
+
+--- IMG_9487.txt ---
+# ff dowiftUiCore + 2932512) [0x1a0674f20]
+1 ?2? (SwiftUICore + 3177976) [Ox1a06bOdfs]
+1 2??? (AttributeGraph + 1 92648) [0x1d4236088}]
+1 ?9? (AttributeGraph + 91764) [0x1d421d674]
+1 72? {AttributeGraph + 58840) [0x1d421 55d8]
+1 22? (AttributeGraph + 56984) [0x1d4214e98}]
+1 2??? (SwiftUICore + 784372) [0x1a04687¢4)}
+1 ??? (SwiftUICore + 768556) [0x1a0464a2c}
+1 22? (SwiftUiCore + 9727992) [Ox1aOcefff3]
+1 ??? (SwiftUiCore + 14613864) [0x1a1198d68]
+1 22? (SwiftUICore + 7709364) [0x1a0b032b4]
+1 22? (SwiftUICore + 14890484) [Oxlal1de5f4]
+1 22? (SwiftUICore + 9727852) [OxtaOceff6c]
+1 ??? (SwiftUICore + 14613052) [0x1a1198a3c}
+1 22? (SwittUICore + 14613864) [Ox1at198d68]
+1 222 (SwiftUlCore + 7709036) [0x1a0b0316c]
+1 ??? (SwiftUICore + 9781324) [OxTaOcfd04c]
+1 ??? (SwiftUiCore + 9727408) [OxTa0cefdb0]
+1 22? (SwiftUlCore + 9703680) [Oxta0cea100}
+1 22? (SwiftUiCore + 9704148) [OxlaQcea2d4]
+
+--- IMG_9488.txt ---
+POPS) how lio ee ee os) [UA lau cid]
+1 2??? (SwiftUlCore + 14890484) [Oxiaildc5f4]
+1 272? (SwiftUlCore + 9727852) [OxlaOcefféc]
+1 72? (SwiftUlCore + 14613052) [0x1a1198a3c]
+1 ??? (SwiftUlCore + 14613864) [0x1a1198d68]
+1 22? (SwiftUlCore + 7709036) [0x1a0b0316c]
+1 72? (SwiftUlCore + 9781324) [Oxia0cfdO04c]
+1 22? (SwiftUiCore + 9727408) [OxlaOcefdbO}
+1 77? (SwiftUiCore + 9703680) [Oxla0cea100]
+1 2??? (SwiftUlCore + 9704148) [OxlaOcea2d4]
+1 ??? (SwiftUlCore + 15679004) [0x1a129ce1c]
+1 22? (SwiftUICore + 15674964)
+[0x1ai29be54)
+1 2??? (SwiftUlCore + 15682452)
+[Ox1ai29db94]
+1 +??? (SwiftUlCore + 9781324)
+[Oxita0cfd04c]
+1 22? (SwiftUlCore + 9727408)
+Oxtla0cefdbO]
+1 22? (SwiftUICore + 9703680)
+OvTaNeeatNn]
+
+--- IMG_9489.txt ---
+| pean
+[Ox1a129be54} 1 222 (SwiftUiCore + 15674964) .
+[0x1a129db94] 1 22? (SwiftUICore + 15682452)
+[Oxtadetdo4e] 1 222 (SwiftUICore + 9781324)
+[Ox1a0cefdbo} 1 22? (SwiftUiCore + 9727408)
+[Ox1a0ceal00] 1 22? (SwiftUICore + 9703680)
+[Oxia0cea2d4} 1 722 (SwiftUICore + 9704148)
+[Ox1a129ce1¢] 1 22? (SwiftUICore + 15679004)
+[Ox1a129be54) 1 22? (SwiftUlCore + 15674964)
+[0xia129db94] 1 72? (SwiftUICore + 15682452)
+Oxta0ctd04e] 1 22? (SwiftUlCore + 9781324)
+
+--- IMG_9490.txt ---
+Porta pow lUIVUle r o/s 140}
+laQcea2d4]
+1 22? (SwiftUlCore + 15679004)
+lat29ceic]
+1 22? (SwiftUlCore + 15674964)
+lai29be54]
+1 22? (SwiftUICore + 15682452)
+lai29db94]
+1 72? (SwiftUICore + 9781324)
+jaOcid04c]
+1 72? (SwiftUICore + 9727408)
+aOcefdb0O]
+1 2??? (SwiftUiCore + 9703680)
+aOceat00]
+1 77? (SwiftUlCore + 9704148)
+a0cea2d4]
+1 22? (SwiftUlCore + 15679004)
+9129ceic]
+1 22? (SwiftUlCore + 15674964)
+129be54]
+1 22? (SwiftUlCore + 15682452)
+
+--- IMG_9491.txt ---
+[OxtaOcefdbO}
+1 2??? (SwiftUiCore + 9703680)
+[OxlaOceat00}
+1 ??? (SwiftUIlCore + 9704148)
+[OxlaQOcea2d4}
+1 22? (SwiftUICore + 15679004)
+{Oxtat12Sceic]
+1 77? (SwiftUlCore + 15674964)
+[Oxta129be54]
+1 7??? (SwiftUICore + 15682452)
+{[0x1a129db94}
+1 ??? (SwiftUICore + 9781324)
+[OxtaOcid04c]
+1 22? {(SwiftUICore +
+9727408) [OxtaOcefdb0]
+1 22? (SwiftUlCore +
+9703680) [Oxta0cea100]
+1 22? (SwiftUlCore +
+9704148) [Ox1a0cea2d4]
+1 27? (SwiftU!Core +
+
+--- IMG_9492.txt ---
+Me ey
+1 22? (SwiftUIlCore + 9781324)
+Ix1aOcfd0 4c]
+1 22? (SwiftUICore +
+727408) [OxtaOcefdb0)
+1 72? (SwiftUICore +
+703680) [OxlaOceat00]
+1 2??? (SwiftUlCore +
+704148) [Ox1aOcea2d4]
+1 29? (SwiftUICore +
+679004) [Ox1a129cetc]
+1 77? (SwiftUICore +
+674964) [0x1a129be54]
+1 22? (SwittUiCore +
+582452) [0x1ai29db94]
+1 22? (SwiftU!Core +
+31324) [OxiaOcfd04c]
+1 27? (SwiftUlCore +
+27408) [OxiaOcefdbO]
+1 22? (SwiftUlCore +
+1128) [Oxta03dad60]
+
+--- IMG_9493.txt ---
+15674964) [0x1a129be54)
+1 27? (SwiftUICore +
+15682452) [Ox1a129db94}
+1 2??? (SwiftUlCore +
+9781324) [Ox1aOcfd04c}
+1 77? (SwiftUICore +
+9727408) [OxtaOcefdb0]
+1 2??? (SwiftUlCore +
+204128) [Ox1a03dad60]
+1 2??? (SwiftUlCore +
+14614488) [0x1a1198fd8]
+1 7??? (SwiftuiCore +
+7716432} [Ox1a0b04e50]
+1 22? (SwiftulCore
++ 7712840) [Ox1a0b04048]
+1 222 (SwiftUICore
++ 9727408) [OxtaOcefdbO]
+1 22?
+(SwiftUiCore + 9703680) [Oxla0ceal00]
+
+--- IMG_9494.txt ---
+ww
+14614488) [Ox1a1198fd8] _
+1 2??? (SwiftUlCore +
+7716432) [Ox1a0b04e50]
+1 77? (SwiftUICore
++ 7712840) [0x1a0b04048]
+1 77? (SwiftUICore
++ 9727408) [Ox1aOcefdbO]
+1 22?
+(SwiftUICore + 9703680) [OxTaOceai00]
+1 22?
+(SwiftUiCore + 9704148) [Ox1aOcea2d4]
+1 22?
+(SwiftUICore + 15679004) [0x1a129cetc]
+1 222
+(SwiftUICore + 15675004) [0x1a129be7c]
+1 22?
+(SwiftUiCore + 15679648) [0x1a129d0a0]
+1 22?
+(SwiftUICore + 14890484) [Oxtal1dc5f4]
+1 229
+
+--- IMG_9495.txt ---
+(SwiftUICore + 15679004) [Ox1a129cetc]
+1 72?
+(SwiftUICore + 15675004) (Ox1a129be7c]
+1 72?
+(SwiftUICore + 15679648) [O0x1a129d0a0]
+1 22?
+(SwiftUICore + 14890484) [Ox1a11dc5f4]
+1 ?7?
+(SwiftUICore + 9727852) [Ox1aOceff6c]
+1 22?
+(SwiftUICore + 14613112) [Ox1a1198a78]
+1 22?
+(libswiftCore.dylib + 205148) [0x18591e15c]
+1 <e-
+core>
+1 2??? (AttributeGraph + 121440} [0x1d4224a60]
+4 ??? (CoreFoundation + 43024) [0x18518b810]
+4 2??? (CoreFoundation + 235736) [0x1851ba8d8]
+
+--- IMG_9496.txt ---
+(OWMTVILOe FIO lore) [VA lal loeds OF
+1 22?
+(libswiftCore.dylib + 205148) [0x18591e15c]
+1 <e-
+core>
+1 27? (AttributeGraph + 121440) [0x1d4224a60]
+4 22? (CoreFoundation + 43024) [0x18518b810]
+4 ??? (CoreFoundation + 235736) [0x1851ba8dB]
+4 ??? (CoreFoundation + 235952) [0x1851ba9b0]
+4 ??? (CoreFoundation + 236140) [0x185 1baa6c]
+4 27? (UpdateCycle + 2932) [0x23f012b74]
+4 72? (UIKitCore + 37460) [(0x196cb5254]
+4 777 (UlKitCore + 57996} [Ox196cba28c]
+2 72? (UIKitCore + 35976) [Oxi96cb4c88]
+2 2??? (QuartzCore + 7432) [(0x19056ed08])
+2 2??? (QuartzCore + 34524) [0x1905756dc]
+2 2??? (QuartzCore + 35224) [0x190575998]
+2 ??? (QuartzCore + 9988) [0x19056f704]
+2 2??? (QuartzCore + 2359040} [0x1907acf00]
+
+--- IMG_9497.txt ---
+4 27? (UIKitCore + 37460) [0x196cb5254]
+4 22? (UIKitCore + 57996) [Ox196cba28c]
+2 ??? (UIKitCore + 35976) [Ox196cb4c88]
+2 2??? (QuartzCore + 7432) [(Ox19056ed08]
+2 27? (QuartzCore + 34524) [0x1905756dc]
+2 ??? (QuartzCore + 35224) [0x190575998]
+2 ??? (QuartzCore + 9988) [0x19056f704]
+2 ??? (QuartzCore + 2359040) [0x1907acf00)
+2 ??? (QuartzCore + 2358128) [0x1907acb70]
+2 ??? (QuartzCore + 2430000) [0x1907be430]
+2 ??? (QuartzCore + 2432052) [0x1907bec34]
+2 22? (UlKitCore + 18912964) (0x197eb56c4]
+2 77? (UIKitCore + 24150028) [0x1983b400c]
+2 2??? (UIKitCore + 24149096) [0x1983b3c68]
+2 72? (SwiftUl + 14628580) (0x1c757c6e4]
+2 22? (SwiftUl + 14632524) [0x1c757d64c]
+2 2??? (UIKitCore + 20807872) [0x1980840c0]
+2 ??? (SwiftUlCore + 15415208) [0x1a125c7a8]
+
+--- IMG_9498.txt ---
+2 ??? (QuartzCore + 2432052) [0x1907bec34]
+2 72? (UIKitCore + 18912964) [0x197eb56c4]
+2 ??? (UIKitCore + 24150028) [0x1983b400c}
+2 ??? (UIKitCore + 24149096) (0x1983b3c68]
+2 27? (SwiftUl + 14628580) [Ox1c757c6e4]
+2 22? (SwiftUl + 14632524) [Ox1c757d64c]
+2 ??? (UlKitCore + 20807872) [0x1980840c0]
+2 22? (SwiftUlCore + 15415208) [0x1a125c7a8]
+1 22? (SwiftUICore + 15430348) [Ox1a12602cc]
+1 ??? (SwiftUIlCore + 8855312) [Oxla0ctaf1 0]
+1 2??? (AttributeGraph + 121032) [0x1d42248c8]
+1??? (AttributeGraph + 56700) [0x1d4214d7c]
+1 ??? (SwiftUICore + 15429936) [0x1a12601 30]
+1 22? (AttributeGraph + 193460) [0x1d42363b4]
+1 ??? (AttributeGraph + 89464) [0x1d421cd78}
+1 ??? (AttributeGraph + 58840) [0x1d42155d8]
+1 ??? (AttributeGraph + 56904) [0x1d4214e48]
+1 2??? (SwiftUICore + 8907396) [Ox1a0c27a84]
+1 ??? (SwiftUlCore + 6542680)
+
+--- IMG_9499.txt ---
+Por ee LRT LOIN OO] PMA CU Ce TN
+1 ??? (AttributeGraph + 121032) [0x1d42248c8]
+1 ??? (AttributeGraph + 56700) (0x1d4214d7c]
+1 ??? (SwiftUlCore + 15429936) [0x1a1260130]
+1 2??? (AttributeGraph + 193460) [0x1d42363b4]
+1 72? (AttributeGraph + 89464) [0x1d421cd78]
+1 ??? (AttributeGraph + 58840) [0x1d42155d8]
+1 ??? (AttributeGraph + 56904) [(0x1d4214e48]
+1 ??? (SwiftUIlCore + 8907396) [O0x1a0c27a84]
+1 ??? (SwiftUICore + 6542680)
+[Oxta09e6558]
+1 ??? (libswiftCore.dylib + 9828)
+[0x1858ee664]
+1 ??? (libswiftCore.dylib + 9632)
+[Ox71858ee5a0]
+1 22? (libswiftCore.dylib + 10268)
+[Ox1858ee8 1c}
+1 ??? (SwiftUICore + 6542820)
+[Ox1a09e65e4]
+2 ??? (QuartzCore + 37976) [0x190576458}
+2 999 (rinrtoCara « INIIEO INVIANKAARONM
+
+--- IMG_9500.txt ---
+| 2??? (lipswiftCore.dylib + 9828)
+[Ox1858ee664]
+1 27? (libswiftCore.dylib + 9632)
+[Ox1858ee5a0)
+1 ??? (libswiftCore.dylib + 10268)
+[0x1858ee8 1c]
+1 22? (SwiftUICore + 6542820)
+[Ox1a0Se65e4]
+2 2??? (QuartzCore + 37976) [0x190576458]
+2 22? (QuartzCore + 202368) (0x19059e680]
+2 2??? (QuartzCore + 206628) (0x19059f724]
+2 72? (SwiftUlCore + 15203252) [0x1a1228bb4]
+2 ??? (SwiftUlCore + 15202008) [0x1a12286d8]
+2 22? (SwiftUlCore + 15193792) [Ox1a12266c0]
+2 2??? (SwiftUiCore + 15415208) [0x1a125¢7a8]
+2 2??? (SwiftUICore + 15429880) [0x1a12600f8]}
+2 ?7? (SwiftUICore + 14917368) [Ox1ai1e2ef8]
+2 22? (SwiftUiCore + 8878400) [0x1a0c20940]
+1 2??? (AttributeGraph + 120780) [0x1d42247cc]
+1 ??? (AttributeGraph + 121032) [0x1d42248c8}
+
+--- IMG_9501.txt ---
+ZOOPER ee ey Lt eae oj
+2 277? (SwiftUlCore + 15203252) ([Ox1ai228bb4]
+2 77? (SwiftUiCore + 15202008) [0x1a12286d8]
+2 2??? (SwiftUiCore + 15193792) [0x1a12266c0]
+2 27? (SwiftUiCore + 15415208} (0x1a125c7a8])
+2 72? (SwiftUiCore + 15429880) [Ox1a12600f8])
+2 22? (SwiftUICore + 14917368) [OxlalleZef8]
+2 272? (SwiftUlCore + 8878400) [0x1a0c20940]
+1 2??? (AttributeGraph + 120780) [0x1d42247cc]
+1 ??? (AttributeGraph + 121032} (0x1d42248c8]
+1 2??? (AttributeGraph + 56904) [0x1d4214e48]
+1 2??? (SwiftUlCore + 11357360) [0x1a0e7dcbO0]
+1 272? (SwiftUICore + 9326908) [Ox1a0c8e13c]
+1 ??? (SwiftUlCore + 1440340) [0x1a0508a54]
+1 22? (SwiftUlCore + 1440340) [0x1a0508a54]
+1 ??? (SwiftUICore + 1440340) (0x1a0508a54]
+1 22? (SwiftUICore + 1440340) [0x1a0508a54]
+1 ??? (SwiftUICore + 1440340) [Ox1a0508a54]
+1 ??? (SwiftUICore + 1440340) [Ox1a0508a54}
+1 ??? (SwiftUlCore + 1440340) [0x1a0508a54]
+Vo DOD (Cri fh NAR TA AR AN AN PAO TANT AD AAA
+
+--- IMG_9502.txt ---
+1 2??? (SwiltUlCore + 1135/3600) [(OxlaQe/dcbO]}
+1 2??? (SwiftUlCore + 9326908) (Ox1a0c8el13c]
+1 22? (SwiftUICore + 1440340) [0x1a0508a54]
+1 227? {(SwiftUlCore + 1440340) [0x1a0508a54]
+1 2?? (SwiftUlCore + 1440340) [Oxta0508a54]
+1 2??? (SwiftUiCore + 1440340) [0x1a0508a54]
+1 2??? (SwiftUiCore + 1440340) [0x1a0508a54]
+1 ??? (SwiftUICore + 1440340) [0x1a0508a54)
+1 ??? (SwiftUICore + 1440340) [0x1a0508a54]
+1 ??? (SwiftUlCore + 1440404) [0x1a0508a94]
+1 27? {(SwiftUlCore + 5379468)
+[OxTa08ca58c]
+1 ??? (libswiftCore.dylib + 4650232)
+[Ox185d5b4f8]
+2 ??? (CoreFoundation + 41648) [0x18518b2b0]
+1 ??? (CoreFoundation + 40668) [0x18518aedc]
+1 2??? (CoreFoundation + 38436) [0x18518a624]
+1 22? (CoreFoundation + 86948) [0x1851963a4]
+1 22? (UpdateCycle + 2932) [0x23f012b74]
+1 2??? (UIKitCore + 37460} [Ox1 96cb5254]
+
+--- IMG_9503.txt ---
+[Oxta08cab8c]
+1 ??? (libswiftCore.dylib + 4650232)
+(Ox185d5b4f3]
+2 2??? (CoreFoundation + 41648) [(0x18518b2b0]
+1 2??? (CoreFoundation + 40668) [0x18518aedc]
+1 22? (CoreFoundation + 38436) [0x18518a624]
+1 ??? (CoreFoundation + 86948) [0x1851963a4]
+1 72? (UpdateCycle + 2932) [0x23f012b74]
+1 ??? (UIKitCore + 37460) (0x196cb5254]
+1 22? (UIKitCore + 57996) [0x196cba28c]
+1 ??? (UIKitCore + 35996) [0x196cb4c9c}
+1 ??? (UIKitCore + 35800) [0x196cb4bd8]
+1 272? (UIKitCore + 37000) [0x196cb5088]
+1 ??? (UIKitCore + 18520936) [0x197e55b68]
+1 22? (UIKitCore + 35616) [Ox196cb4b20]
+1 2??? (UIKitCore + 6620032) [0x1972fc380]
+1 ??? (UIKitCore + 6627688) [0x1972fe168}
+1 22? (UIKitCore + 6628744) [0x1972fe588]
+1 22? (UIKitCore + 7319708) [Ox1 973a709c]
+1 72? (UKitCore + 6272036) [0x1972a780c1
+
+--- IMG_9504.txt ---
+1 72? (UlKitCore + SD¥¥b) [Ux i9dbcu4cOc|
+1 7??? (UlKitCore + 35800) [Ox196cb4bd8]
+1 2??? (UIKitCore + 37000) [Ox196cb5088]
+1 77? (UIKitCore + 18520936} [0x197e55b68]
+1 ??? (UIKitCore + 35616) [Ox196cb4b20]
+1 2??? (UIKitCore + 6620032) [0x1972fc380]
+1 22? (UIKitCore + 6627688) [Oxi972fe168]
+1 2??? (UlKitCore + 6628744) [0x1972fe588]
+1 2??? (UIKitCore + 7319708) [0x1973a709c]
+1 ?7? (UIKitCore + 6273036) [0x1972a780c]
+
+1 ??? (UIKitCore + 6267604) [(0x1972a62d4]
+
+1 22? (UIKitCore + 6271652) [0x1972a72a4]
+
+1 =??? (UIKitCore + 6271420) [0x1972a71bc]
+
+1 2??? (UlKitCore + 6267132) [0x1972a60fc]
+1 22? (UIKitCore + 6316692) [0x1972b2294]
+1 22? (SwiftUl + 5408652} (Ox1c6cb178c]
+1 ??? (SwiftUl + 5408816) [Ox1c6cb1830]
+1 ??? (AttributeGraph + 193460) [0x1d42363b4]
+1 ??? (AttributeGraph + 89464) {[Ox1d421cd78]
+1 ??? (AttributeGraph + 58580) [0x1d421 54d4]
+
+--- IMG_9505.txt ---
+1 22? (UIKitCore + 6271652) [0x1972a72a4]
+1 2??? (UiKitCore + 6271 420) [0x1972a71bc]
+1 22? (UlKitCore + 6267132) [0x1 972a60fc]}
+1 ??? (UIKitCore + 6316692) [0x1972b2294]
+1 27? (SwiftUl + 5408652} [Ox1c6cb178c]
+1 ??? (SwiftUl + 540881 6) [Ox1c6cb1830]
+1 ??? (AttributeGraph + 193460) [0x1d42363b4]
+1??? (AttriouteGraph + 89464) (0x1d421¢cd78]
+1 ?2? (AttributeGraph + 58580) [0x1d42154d4]
+1 7??? (AttributeGraph + 78680} [0x1d421a358]
+1 ??? {AttributeGraph + 75168} [0x1d42195a0}
+1 2??? (SwiftUICore + 8861428) [Ox1a0c1c6f4]
+1 ??? (SwiftUiCore + 154171 32)
+[0x1a125cf2c]}
+1 ??? (SwiftUICore + 15433060)
+[0x1a1260d64]
+1 72? (SwiftUICore + 15432424)
+[Oxta1260ae8}
+1 ??? (SwiftUICore + 15436036)
+MAyIATIBIGOHAT
+
+--- IMG_9506.txt ---
+|e)
+1??? (AtirbuteGraph + 79168) [Ox1d42195a0]
+1 2??? (SwiftUICore + 8861428) [OxlaOcic6f4]
+1 2??? (SwiftUICore + 15417132)
+[OxTa125cf2c]
+1 22? (SwiftUICore + 15433060)
+[0x1a1260d64]
+1 ??? (SwiftUICore + 15432424)
+[Ox1a1260ae8]
+1 ??? (SwiftUiCore + 15436036)
+[0x1a1261904]
+1 2??? (SwiftUr + 16105040)
+[Ox1c76e4e50]
+1 72? (SwiftUt+ 5368568)
+[Ox1c6ca7af8}
+1 ??? (AttributeGraph + 91120)
+[0x1d421d3f0}]
+1 22? (AttributeGraph + 53808)
+[0x1d4214230]
+1 ??? (CoreFoundation + 40568) [0x1851 8ae78]
+1 ??? (CoreFoundation + 38436) [0x1851 8a624]
+
+--- IMG_9507.txt ---
+[Oxic76e4e50]
+1 22? (SwiftUl + 5368568)
+[Ox1ce6ca7af8}
+1 22? (AttributeGraph + 91120)
+[Ox1d421d3f0]
+1 ??? (AttributeGraph + 53808)
+[0x1d4214230]
+1 2??? (CoreFoundation + 40568) [0x18518ae78]
+1 2??? (CoreFoundation + 38436) {0x18518a624]
+1 ??? (CoreFoundation + 86948) [0x1851963a4]
+
+1 2??? (UpdateCycle + 2932) [0x23f012b74]
+
+1 22? (UIKitCore + 37460) [Ox1 96cb5254]
+
+1 ??? (UIKitCore + 579 96) [0x196cba28c]
+
+1 2??? (UIKitCore + 20949004) [0x1980a680c}
+1 22? (UIKitCore + 20950628} [0x1 980a6e64]
+1 22? (SwiftUICore + 15189212) [0x1a12254dc]
+1 ??? (SwiftUICore + 14665832) [Oxta11a5868]
+1 ??? (UIKitCore + 20253768) [0x1 97ffcc48]
+1 ??? (UIKitCore + 20950812) [Ox1980a6fic}
+1 ??? (UIKitCore + 20240356) [Ox197ff97e4]
+
+--- IMG_9508.txt ---
+1??? (Updaievyciu ~ 4402) [UAZSIU I Z/4|
+1 ??? (UIKitCore + 37460) [Ox196cb5254]
+1 ??? (UIKitCore + 57996) [Ox196cba28c]
+1 2??? (UiKitCore + 20949004) [Ox1980a680c]
+1 7?? (UlKitCore + 20950628) [0x1 980a6e64]
+1 72? (SwiftUICore + 15189212) [Ox1a12254dc]
+1 22? (SwiftUiCore + 14665832) [0x1 alia5868]
+1 2??? {UIKitCore + 20253768) [0x1 97ffcc48]
+1 ??? (UIKitCore + 20950812) [Ox1980a6fic]
+1??? (UiKitCore + 20240356) [0x1 97ff97e4]
+1 ??? (SwiftUl + 16109500) [Ox1c76e5fbc]
+1 ??? (SwiftUICore + 154171 32) [Ox1a125cf2c]
+1 72? (SwiftUlCore + 15433080) [0x1a1 260d78]
+1 22? (SwiftUICore + 15438548) [0x1a1 2622d4]
+1 2??? (SwiftUl + 14650872) [Ox1¢7581df8]
+1 ??? (SwiftUICore + 8855312) (Ox1a0claf10]
+1 27? (AttributeGraph + 120764) [0x1d42247bc]
+1 272? (libsystem_pthread.dylib + 2312) [0xib2c92908]
+1 <Kernel mode, e-core>
+1 22? (SwiftUICore + 204128) [Ox1a03dad60]
+
+--- IMG_9509.txt ---
+1 ??? (SwiftUiCore + 15417132) [Oxla125cf2c]
+1 ??? (SwiftUiCore + 15433080) [0x1a1260d78]
+1 ??? (SwiftUiCore + 15438548) [Ox1at2622d4]
+1 2??? (SwiftUl + 14650872) [Oxic7581df8]
+1 ??? (SwiftUlCore + 8855312) [Oxta0c1af10]}
+1 ??? (AttributeGraph + 120764) [0x1d42247bc¢]
+1 ??? (libsystem _pthread.dylib + 2312) [0x1b2c92908]
+1 <Kernel mode, e-core>
+1 2?? (SwiftUiCore + 204128) [Oxia03dad60}
+1 22? (SwiftUICore + 14614488} [0x1a1198fdg]
+1 ??? (SwiftUICore + 7716432) [0x1a0b04e50}
+1 2??? (SwiftUlCore + 7712840) [0x1a0b04048)
+1 22? (SwiftulCore + 9727408) [Ox1aOcefdbO]
+1 ??? (SwiftUlCore + 204128) [Oxta03dad60]
+1 ??? (SwiftUlCore + 14614488) [Ox1a1198fd8}
+1 22? (SwiftUICore + 7716432) [0x1a0b04e50})
+1 72? (SwiftUICore + 7712840) [Ox1a0b04048]
+1 2??? (SwiftUiCore + 9727408) [OxlaOcefdbo}
+1 ??? (SwiftUICore + 204128) [Ox1a03dad60)
+1 +??? (SwiftUICore + 14614488) [Ox1a1198fd8]
+
+--- IMG_9510.txt ---
+1222 (oWhtuleuie + yy Pe Pur er]
+1 22? (SwiftUICore + 7712840) [Oxia0b04048]
+1 72? (SwiftUICore + 9727408} [Ox1a Ocefdb0]
+1 2??? (SwiftUICore + 204128) [Oxia03dad60]
+1 2??? (SwiftUICore + 14614488) [0x1a1198fd8}
+1 2?? (SwiftUICore + 7716432) [Ox1a0b04e50]
+
+1 2??? (SwiftUICore + 7712840) [Oxta0b04048)
+
+1 ??? (SwiftUICore + 9727408} [OxlaOcefdb0]
+
+1 ??? (SwiftUiCore + 204128) [OxiaO03dad60]
+
+1 2??? (SwiftUICore + 14614488) [Ox1a1198fd3}
+1 2??? (SwiftUICore + 11050100) [0x1a0e32¢74]
+1 ??? (SwiftUICore + 11048000) {0x1a0e32440]
+1 22? (SwiftUICore + 9727408) [OxtaOcefdbO]
+1 22? (SwiftUlCore + 204128) [Oxta03dad60]
+1 ??? (SwiftUICore + 14614488) [Ox1at198fd8]
+1 2??? (SwiftUICore + 11050100) [0x1a0e32¢74]
+1 22? (SwiftUICore + 11048000} [Oxia0e32440]
+1 ??? (SwiftUICore + 9727408) [Ox1a0cefdb0]
+1 22? (SwiftUICore + 204128) [0x1a03dad60]
+1 ??? (SwiftUlCore + 14614488) [0x1a1198fd8]
+To OOD FO EA, TANT MAN AY "AVI ASNAQIN AT AY
+
+--- IMG_9511.txt ---
+1 ??? (SwiftUlCore + 11048000) LOxia0e32440]
+1 ??? (SwiftUiCore + 9727408) [OxlaOQcefdbO]
+1 ??? (SwiftUlCore + 204128) [0xla03dad60]
+1 2??? (SwiftUlCore + 14614488) [0x1a1198fd3}
+1 22? (SwiftUICore + 110501 00) [0x1a0e32¢74]
+1 ?2? (SwiftUlCore + 11048000) [Ox1a0e32440]
+1 2??? (SwiftUiCore + 9727408) [Oxla0cefdbO]
+1 22? (SwiftUlCore + 2041 28) [Ox1a03dad60]
+1 22? (SwiftUICore + 14614488) (0x1a1198fd8]
+1 ??? (SwiftUiCore + 11050100) [0xta0e32c74]
+1 ??? (SwiftUlCore + 11048000} [0x1a0e32440}]
+1 ??? (SwiftUlCore + 9727408) [OxlaOcefdbO]
+1 ??? (SwiftUiCore + 2041 28) (Oxia03dad60]
+1 22? (SwiftUICore + 14614488) [Ox1a1198fd38}
+1 2??? (SwiftUICore + 11 050100) [0x1a0e32c74]
+1 ??? (SwiftUICore + 11048000) [Ox1a0e32440]
+1 ??? (SwiftUICore + 9727408) [OxlaOcefdbO]
+1 ??? (SwiftUICore + 9703680) [Ox1aOcea100]
+1 22? (SwiftUlCore + 9704148) [OxlaOcea2d4]
+1 ??? (SwiftUICore + 6468916) [0x1a09d 4534]
+
+--- IMG_9512.txt ---
+PoP Ss loevieteare 1 rae, GU) [Vario ih
+1 ??? (SwiftUiCore + 9727408) [0x1 aOcefdbO}
+1 ??? (SwiftUiCore + 204128) {Ox1a03dad60]
+1 ??? (SwiftUiCore + 14614488) {Ox1a1198fd8]
+1 2??? (SwiftUICore + 110501 00) [0x1a0e32c74]
+1 ??? (SwiftUICore + 11048000) [O0x1a0e32440]
+1 ??? (SwiftUICore + 9727408) [Ox1aOcefdbO]
+1 ??? (SwiftUlCore + 9703680) [Ox1a0ceal100]
+1 2??? (SwiftUICore + 9704148) [Ox1aOcea2d4]
+1 ??? (SwiftUiCore + 6468916) [0x1a09d4534]
+1 22? (SwiftUlCore + 12965436) [Ox1a1 00663c]
+1 2??? (SwiftUICore + 12974536) [0x1a10089c8}]
+1 2??? (SwiftUiCore +4 2966780) [0x1a1006b7c]
+1 72? (SwiftUICore + 12968756)
+{Oxia 007334]
+1 2??? (SwiftUICore + 9727572) [OxtaOcefe54]
+1??? (SwiftUICore + 9722336)
+[OxtaOcee9e0}]
+1 22? (SwiftUICore + 9703680)
+[OxtaOceat00}
+
+--- IMG_9513.txt ---
+] 2??? (SwiftuiCore + 12974536) [0x1a10089c8]
+1 ??? (SwiftUICore +1 2966780) [0xia1006b7c]
+1 ??? (SwiftUICore + 12968756}
+[0x1a1007334]
+1 ??? (SwiftUICore + 9727572) [Ox1aOcefe54]
+1 2??? (SwiftUlCore + 9722336)
+[OxTaOcee9ea0]
+1 ??? (SwiftUICore + 9703680)
+[Oxta0ceal00}
+1 ??? (SwiftUICore + 9704148)
+[Ox1a0cea2d4}
+1 22? (SwiftUiCore + 6468916)
+[0x1a09d4534]
+1 22? (SwiftUICore + 12965436)
+[0x1at00663c}
+1 2??? (SwiftUlCore + 12974536)
+[0x1a10089c8]
+1??? (SwiftUiCore + 12966600)
+[0xta1006ac8]
+1 ??? (SwiftUlCore + 12965780)
+
+--- IMG_9514.txt ---
+LUX 1avceazua}
+1 ??? (SwiftUiCore + 6468916)
+loxtaded4s34] 1 22? (SwiftUICore + 12965436)
+[0x1a100663c} 1 29? (SwiftUICore + 12974536)
+[0x1a10089c8} 1 22? (SwiftuICore + 12966600)
+[Oxta1006acg] 1 72? (SwiftUICore + 12965780)
+[0x121006794) 1 222 (SwiftUiCore + 9781324)
+[OxtaQefdo4c} 1 2? (SwiftUICore + 9727408)
+fOxia0cefdbo] 1 29? (SwiftUICore + 204128)
+(Oxta03dad60} 1 72? (SwiftUlCore + 14614488)
+a 1 222 (SwiftUICore + 11050100)
+AVAANR 29K
+
+--- IMG_9515.txt ---
+1 2??? (SwiftU[Core + 9781324)
+[Ox1a0cfd04c]
+1 ??? (SwiftUICore + 9727408)
+[OxtaOcefdbO]
+1 ??? (SwiftUiCore + 204128)
+[0x1a03dad60)}
+1 ??? (SwiftUICore + 14614488)
+[0x1a1198fd8]
+1 ??? (SwiftUICore + 11050100)
+[0x1a00632c74}
+1 ??? (SwiftUICore + 11048000)
+[0x1a0e32440}
+1 22? (SwiftUiCore + 9727408)
+[Oxta0cefdb0O}]
+1 2??? (SwiftUICore + 204128)
+[0xta03dad60}
+1??? (SwiftUICore +
+14614488) [0x1a1198fd8}
+1 2??? (SwiftUICore +
+11050100) [0xta0e32c74]
+
+--- IMG_9516.txt ---
+bore? (OW bOI ce WeouULy
+[0x1a0e32440]
+1 2??? (SwiftUlCore + 9727408)
+[OxTaOcefdb0}]
+1 ??? (SwiftUICore + 204128)
+[0x1a03dad60]
+1 22? (SwiftUlCore +
+14614488) [Ox1a1198fd8]
+1 22? (SwiftUICore +
+11050100) [0x1a0e32c74}
+1 22? (SwiftUICore +
+11048000) [0x1a0032440}
+1 ??? (SwiftUlCore +
+9727408) [Ox1a0cefdbo}
+1 ??? (SwiftUiCore +
+9703680) [OxtaOceat00]
+1??? (SwiftUiCore +
+9704148) [0xta0cea2d4]
+1 22? (SwiftUICore +
+6468916) [0x1a09d4534)
+1 22? (SwiftUlCore +
+
+--- IMG_9517.txt ---
+PIM AOUYGT LUX ave 32440}
+1 72? (SwiftUICore +
+9727408) [Oxla0cefdb0}
+1 22? (SwiftUICore +
+9703680) [OxtaOceat00}
+1 22? (SwiftUiCore +
+9704148) [Ox1a0cea2d4]
+1 77? (SwiftUICore +
+6468916) {0x1a09d4534]
+1 ??? (SwiftUICore +
+12965436) [0x1a100663c]
+1 ??? (SwiftUICore +
+12974536) [0x1a10089c8}
+1 22? (SwiftUICore +
+12966780) [0x1a1006b7¢}
+1 22? (SwiftulCore +
+12968756) [0x1a1007334]
+1 22? (SwiftUICore
++ 9727572) [Oxta0cefeS4]
+1 ??? (SwiftUICore
+
+--- IMG_9518.txt ---
+1 22? (SwiftUiCore +
+12974536) [0x1a10089¢8]
+1 22? (SwiftUiCore +
+12966780) [0x1a1006b7c]
+1 ??? (SwiftUIlCore +
+12968756) [0x1a1007334]
+1 ??? (SwiftUICore
++ 9727572) [Ox1a0cefe54)
+1 ??? (SwiftUICore
++ 9722336) [OxtaOcee9ed]
+1 22? (Swift +
+12498484) [0x1¢7374634]
+1 27?
+(SwiftUICore + 9654428} [Ox1a0cde09c}
+1 22? (SwiftUl +
+12498088) [0x1¢73744a8]
+1 22? (SwiftUl
++ 11076092) [0x1c72191fc}
+1 29?
+(SwiftUlCore + 9721 528) [Ox1aQ0cee6b8}
+
+--- IMG_9519.txt ---
+12498484) [0x1c7374634]
+1 222
+(SwiftUICore + 9654428) [OxTaOcde09c]
+1 2??? (SwiftUl +
+12498088) [0x1c73744a8]
+1 29? (SwiftUl
++ 11076092) [0x1¢72191fc]
+1 27?
+{SwiftUICore + 9721528) [OxtaOcee6b8}
+1 ???
+(SwiftUICore + 9727408) [OxtaOcefdbO]
+1 72?
+(SwiftUiCore + 204128) [0x1a03dad60}
+1 22?
+(SwiftUICore + 14614488) [0x1a1198fd8]
+1 22?
+(SwiftUlCore + 110501 00) [0x1a0e32¢74]
+1 27?
+(SwiftUICore + 11048000) [Oxia0e32440}
+
+--- IMG_9520.txt ---
+BEE EEE NOE AG ETE NANA PE EMA PAM CTL EIS |
+1 272?
+{SwiftUlCore + 204128) [OxlaO3dad60]
+1 2???
+(SwiftUiCore + 14614488) [0xta11 98fd8)
+1 22?
+(SwiftUICore + 11050100) [Ox1a0e32c74]
+(SwiftUICore + 11048000) [0x1a0e32440}
+1 22?
+(SwiftUJCore + 9727408) [OxlaOcefdb0}
+1 22?
+(SwiftUICore + 204128) [Ox1a03dad6 0)
+1 227
+(SwiftUICore + 14614488) [Oxtal198fd8]
+(SwiftUiCore + 11050100) [0x1a0¢32c74]
+1 ??? (SwiftUICore + 11048000) [Ox1a0e32440}]
+
+--- IMG_9521.txt ---
+22?
+(SwiftUlCore + 204128) [Oxta03dad60} ; om
+(SwiftUICore + 14614488) [ox1 a1198fd8}] oo
+(SwiftUICore + 11050100) [0x1 a0e32c74) me
+1 22? (SwiftUlCore + 11048000) [Ox1a0e32440)
+1 ?2? (SwiftUICore + 9727408) [0x1 aOcefdb0]
+1 72? (SwiftUICore + 9703680) [OxtaOceat00]
+1 2??? (SwiftUICore + 9704148) [OxtaOcea2d4]
+1 22? (SwiftUICore + 6468916) [0x1a09d4534}
+1 2??? (SwiftUICore + 12965436) [0x1 al00663c]
+TPA BETA ARAMA TAY PACA ANDO AO
+
+--- IMG_9522.txt ---
+1 2??? (SwiftUlCore + 9703680) (Ox1aOceat00]
+1 ??? (SwiftUiCore + 9704148) [Ox1a0cea2d4]
+1 22? (SwiftUlCore + 6468916) [0x1a09d4534]
+1 22? (SwiftUICore + 12965436) [Ox1a100663c}
+1 22? (SwiftUICore + 12974536) [Ox1aI10089c8}
+1 222 (SwiftUICore + 12966600) [0x1a1006ac8]
+1 22? (SwiftUICore + 12965780) (0x1a1006794]
+1 ??? (SwiftUICore + 9781324) [OxtaOcfd04c]
+1 22? (SwiftUICore + 9727408) [OxTaOcefdbO]
+1 ??? (SwiftUICore + 9703680) [Ox1a0cea100]
+
+--- IMG_9523.txt ---
+1 2??? (SwiftUiCore +1 2966600) [0x1a1006ac8]
+1 22? (SwiftUlCore + 12965780) [0x1a1006794]
+1 ??? (SwiftUiCore + 9781324) [OxlaOcfd04c]
+1 22? (SwiftUICore + 9727408) [OxlaOcefdbO]
+1 ??? (SwiftUlCore + 9703680) [Ox1a0ceat00]
+1 22? (SwiftUiCore + 9704148) [Oxla0cea2d4]
+1 22? (SwiftUICore + 6468916) {0x1a09d4534]
+1 ??? (SwiftUICore + 12965436) [0x1a100663c]
+1??? (SwiftUiCore + 12974536) [0x1a10089c8]
+1 22? (SwiftUICore + 12966600) [Ox1a1 006ac8]
+
+--- IMG_9524.txt ---
+1 7??? (SwiftulCore + 9704148) [OxiaOcea2d4]
+1 2??? (SwiftUtCore + 6468916) [0x1a09d4534]
+1 ??? (SwiftUiCore + 12965436) [Ox1a100663c]
+1 ??? (SwiftUiCore + 12974536) [0x1a10089c8}
+1 2??? (SwiftUICore + 12966600) [Ox1a1006ac8]
+1 ??? {SwiftUlCore + 12965816) [0x1a10067b8]
+1 2??? (SwiftUICore + 14890484) [Ox1al1dc5f4]
+1 22? (SwiftUICore + 9727852) [0x1 adceff6c]
+1 22? (SwiftUICore + 14613052) [0x1a11 98a3c]
+1 22? (SwiftUICore + 14613864) (Ox1a1198d68]
+
+--- IMG_9525.txt ---
+1 2??? (SwiftUICore + 14890484) [Oxtaltdc5f4]
+1 272? (SwiftUICore + 9727852) [Ox1aOceff6c]
+1 ??? (SwiftUiCore + 14613052) [0x1a1198a3c]
+1 2??? (SwiftUlCore + 14613864) [0x1a1198d68]
+1 22? (SwiftUlCore + 7709036) [0x1a0b0316c]
+1 22? (SwiftUlCore + 9781224) (OxlaOcfcfe8]
+1 ?2? (AttributeGraph + 192132) [0x1d423 5e84)
+1 ??? (AttributeGraph + 91424) [0x1d421d520]
+1 ??? (AttributeGraph + 58840) [0x1d42155d8]
+1299 fAstribiitaGranh + KRONA) FAy1dAI1ApARI
+
+--- IMG_9526.txt ---
+1 ??? (SwiftUlCore + 9781224) [OxtaOcfcfe8}
+1 ??? (AttributeGraph + 192132) [Ox1d4235e84]
+1 ??? (AttributeGraph + 91424) [0x1d421d520]
+1 22? (AttributeGraph + 58840) (0x1d42155d8]
+1 ??? (AttributeGraph + 56904) {[0x1d4214e48]
+1 7?? (SwiftUlCore + 2943444) [0x1a06779d4]
+1 22? (AttributeGraph + 192648) [0x1d4236088}
+1 ??? (AttributeGraph + 91764) (0x1d421d674]
+1 ??? (AttributeGraph + 58840) [0x1d42155d8]
+1 ??? (AttributeGraph + 56904) [0x1 d4214e48]
+
+--- IMG_9527.txt ---
+1 ??? (AttributeGraph + 91764) [0x1d421d674]
+
+1 2??? (AttributeGraph + 58840) [0x1d42155d8]
+1 2??? (AttributeGraph + 56904) [0x1d4214e48}
+1 22? (SwiftUICore + 8907360) [0x1a0c27a60]
+
+1 2??? (SwiftUICore + 14143188) (Ox1a1125ed4]
+
+1 ??? (AttributeGraph + 192648) [0x1d4236088]
+1 ??? (AttributeGraph + 91764) [0x1d421d674]
+1 ??? (AttributeGraph + 58840) [0x1d42155d8]
+
+--- IMG_9528.txt ---
+1 2??? (AttributeGraph + 192648} (Ox1d4236088]
+1 22? {AttributeGraph + 91764) [0x1d421d674]
+1 2??? (AttributeGraph + 58840) [0x1d42166d8]
+1 27? (AttributeGraph + 56004) (0x1d4214e48}
+1 77? (SwittUlCore + 2940736) [0x1a0676f40]
+1 79? (SwittUiCore + 14141060) [0x1a1126684)
+1 27? (SwiftUiCore + 14118140) [0x1a111fefc]
+1 72? (SwiftUiCore + 13868876) [0x1a10e2f4c}
+
+--- IMG_9529.txt ---
+1 222 (SwiftUICore + 14141060) [0x1a1125684]
+
+1 222 (SwiftUICore + 14118140) [Ox1aT11fcfc]
+
+1 22? (SwiftUICore + 13868876) [Ox1a10e2f4c]
+
+4 222 (SwiftUlCore + 13883820) [0x1a10e69ac]
+
+1 22? (SwiftUICore + 11918496) [Ox1a0f06ca0]
+
+1 22? (SwiftUiCore + 15007752) [Ox1a11f9008]
+1 2??? (SwiftUJCore + 11406948) [Ox1a0e89e64]
+
+Binary images:
+
+0x1007d8000 - 2??? io.github.meitoncz.delos 1.7.2 (10702.1)
+
+<C1063881-1DO0D-36B8-B4A?-432BRR58FRBA5> /nrivate/varicontainers/Bundlef
+
+--- IMG_9530.txt ---
+1 27? (SwiftUlCore + 15007752) [Ox1a11f9008]
+1 22? (SwiftUlCore + 11406948) [Ox1a0e89e64]
+Binary Images:
+0x1007d8000 - 22? io.github.meitoncz.delos 1.7.2 (10702.1)
+<C1063881-1D0D-36B8-B4A2-432BBB58FBA5> /private/var/containers/Bundle/
+Application/1F170B7C-18A7-4E19-8COF-ABA7FD546E7D/DELOS.app/DELOS
+Ox183c1bO000- 0x183cc5307 dyld
+<FBC9OD8ES8-883B-35B1-82A5-7CFOD7DF4164> jusr/lib/dyld
+0x185181000- Ox18564f6cf CoreFoundation
+<A902CC3A-94A4-3000-A267-8A19F97F1820> /System/Library/Frameworks/
+CoreFoundation.framework/CoreFoundation
+Ox1858ecO00- 0xi185e7e7ff libswiftCore.dylib <F66C2E90-
+D8A8-3423-A169-EADSE3FDA42A> fusr/lib/swift/libswiftCore.dylib
+Oxi9056d000- 0x190943847 QuartzCore <FB731128-
+BDBC-319A-9DDC-CFB24BF9E833> /System/Library/Frameworks/
+
+--- IMG_9531.txt ---
+OxT6sistOOO- Oxlooo4arocl Vorerounaatlion
+<A902CC3A-94A4-3000-A267-8A19F97F1820> /System/Library/Frameworks/
+CoreFoundation.framework/CoreFoundation
+
+Ox1858ec000- 0x185e7e7ff libswiftCore.dylib <FG66C2E90-
+D8A8-3423-A169-EADSE3FDA42A> jusr/lib/swift/libswiftCore.dylib
+
+Ox19056d000- 0x190943847 QuartzCore <FB731128-
+BDBC-3194-9DDC-CFB24BF9E833> /System/Library/Frameworks/
+QuartzCore.framework/QuartzCore
+
+0x196cacO000- 0x1988da36b UlKitCore <923E08E9-
+E96D-3E82-AF1B-E88202E431F5> /System/Library/PrivateFrameworks/
+UIKitCore.framework/UIKitCore
+
+0x1a03a9000- 8 =Ox1al4dadbOb SwiftUICore
+<EDCF7D49-02BA-3583-8885-B587595D2085> /System/Library/Frameworks}
+SwiftUlCore.framework/SwiftUICore
+
+Ox1b2c92000- Ox1b2c9d7f3 libsystem_pthread.dylib
+<50A72F80-CEAE-3DB9-9CFA-594CF774A198> jfusrjlib/system/
+libsystem_pthread.dylib
+
+AVIRA Z7RaIAAN .. Av IR PFANG GFE Ciactfrl
+
+--- IMG_9533.txt ---
+Ox1a03a9000- Oxlal4dadb0b SwiftUICore
+<EDCF7D49-02BA-3583-8885-B587595D2085> /System/Library/Frameworks/
+SwiftUICore.framework/SwiftUlCore
+
+Oxib2c92000- Ox1b2c9d7f3 libsystem_pthread.dylib
+<50A72F80-CEAE-3DB9-9CFA-594CF774A198> /usrflib/system/
+libsystem_pthread.dylib
+
+Ox1c6789000- Oxtc790c6ff SwiftUl
+<02D6C4C4-958C-38B0-8979-F236917215BC> {System/Library/Frameworks/
+SwiftUlLframework/SwiftUI
+
+0x1d4207000- 0x1d424a607 AttributeGraph <1A7B487D-
+B160-36C3-BD11-E652042B604A> /System/Library/PrivateFrameworks}
+AttributeGraph.framework/AttributeGraph
+
+Ox20d391000- Ox20d398e9b GraphicsServices
+<C041328A-90E7-39BB-9F51-BD48D8A699F5> /System/Library/
+PrivateFrameworks/GraphicsServices.framework/GraphicsServices
+
+Ox23f012000- 0x23f013e25 UpdateCycle <F322577B-
+BAEE-35B9-90DD-E92E22D684A2> /System/Library/PrivateFrameworks/
+UpdateCycle.framework/UpdateCycle
+
+--- Merge audit ---
+9477: 9 frames, overlap 0
+9478: 19 frames, overlap 7
+9479: overlap not verified
+9479: 18 frames, overlap 0
+9480: no parsed frames
+9481: overlap not verified
+9481: 2 frames, overlap 0
+9482: overlap not verified
+9482: 13 frames, overlap 0
+9483: overlap not verified
+9483: 16 frames, overlap 0
+9484: overlap not verified
+9484: 19 frames, overlap 0
+9485: 19 frames, overlap 9
+9486: 17 frames, overlap 7
+9487: overlap not verified
+9487: 18 frames, overlap 0
+9488: 14 frames, overlap 9
+9489: overlap not verified
+9489: 10 frames, overlap 0
+9490: 10 frames, overlap 4
+9491: 8 frames, overlap 5
+9492: overlap not verified
+9492: 10 frames, overlap 0
+9493: overlap not verified
+9493: 9 frames, overlap 0
+9494: overlap not verified
+9494: 9 frames, overlap 0
+9495: 9 frames, overlap 3
+9496: 15 frames, overlap 4
+9497: 18 frames, overlap 8
+9498: 19 frames, overlap 8
+9499: 14 frames, overlap 9
+9500: 16 frames, overlap 5
+9501: 19 frames, overlap 9
+9502: 15 frames, overlap 8
+9503: 18 frames, overlap 7
+9504: overlap not verified
+9504: 18 frames, overlap 0
+9505: overlap not verified
+9505: 15 frames, overlap 0
+9506: 12 frames, overlap 6
+9507: 16 frames, overlap 5
+9508: overlap not verified
+9508: 17 frames, overlap 0
+9509: 17 frames, overlap 8
+9510: 19 frames, overlap 8
+9511: 20 frames, overlap 14
+9512: 16 frames, overlap 9
+9513: overlap not verified
+9513: 12 frames, overlap 0
+9514: overlap not verified
+9514: 10 frames, overlap 0
+9515: 9 frames, overlap 4
+9516: 9 frames, overlap 4
+9517: 9 frames, overlap 4
+9518: 9 frames, overlap 4
+9519: overlap not verified
+9519: 8 frames, overlap 0
+9520: overlap not verified
+9520: 6 frames, overlap 0
+9521: overlap not verified
+9521: 7 frames, overlap 0
+9522: 10 frames, overlap 4
+9523: 10 frames, overlap 5
+9524: overlap not verified
+9524: 9 frames, overlap 0
+9525: 9 frames, overlap 4
+9526: 10 frames, overlap 4
+9527: 8 frames, overlap 3
+9528: overlap not verified
+9528: 7 frames, overlap 0
+9529: overlap not verified
+9529: 7 frames, overlap 0
