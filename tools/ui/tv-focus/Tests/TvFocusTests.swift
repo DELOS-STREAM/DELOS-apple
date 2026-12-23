@@ -42,6 +42,12 @@ final class TvFocusTests: XCTestCase {
         XCTFail("\(step): the focus is on \(last), not on \(label)", line: line)
     }
 
+    /// Waits until a dialog's secret field has the focus: it has a value and no label.
+    private func expectKeyField(_ step: String, line: UInt = #line) {
+        let field = app.secureTextFields.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "\(step): the focus is on \(focusedNow), not on the field", line: line)
+    }
+
     private func press(_ button: XCUIRemote.Button) {
         XCUIRemote.shared.press(button)
         // The focus settles before the next press
@@ -91,7 +97,9 @@ final class TvFocusTests: XCTestCase {
         expectFocus("Celeste", "Home opened")
         app.terminate()
         launch("-DelosScreen", "home")
-        expectFocus("Dismiss", "The report card")
+        expectFocus("Report this problem", "The report card")
+        press(.right)
+        expectFocus("Dismiss", "Right on the report card")
         press(.select)
         expectFocus("Celeste", "Dismissed")
     }
@@ -105,11 +113,11 @@ final class TvFocusTests: XCTestCase {
         press(.down)
         XCTAssertFalse(focused.hasPrefix("Cover"), "Down from the tabs did not reach the grid")
         launch("-DelosScreen", "sgdbkey")
-        expectFocus("•", "The key dialog opened")
+        expectKeyField("The key dialog opened")
         press(.down)
         expectFocus("Save", "Down to Save")
         press(.up)
-        expectFocus("•", "Up to the field")
+        expectKeyField("Up to the field")
     }
 
     private var focusedNow: String {

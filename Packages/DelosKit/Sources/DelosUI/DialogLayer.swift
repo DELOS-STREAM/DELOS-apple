@@ -317,6 +317,14 @@ private struct DialogFieldView: View {
         )
         .multilineTextAlignment(.leading)
         .onChange(of: editing) { _, now in if now { focus.focus(DialogLayer.fieldID(index)) } }
+        // The dialog opens on its first field (Android `DialogLayer`): the system put the focus on the confirm button, and refuses the
+        // field until the dialog stands (``FocusItem``)
+        .task {
+            for _ in 0..<8 where focus.focused == AnyHashable(DialogLayer.fieldID(index)) && !editing {
+                editing = true
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
         .onChange(of: value) { _, now in
             if now.count > field.maxLength { value = String(now.prefix(field.maxLength)) }
         }
