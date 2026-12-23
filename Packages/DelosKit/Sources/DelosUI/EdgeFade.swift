@@ -132,7 +132,10 @@ struct EdgeFadeMask: ViewModifier, Animatable {
                 // The dissolve draws the content into a layer of its own (even while it is off), and Liquid Glass inside a layer sees
                 // no backdrop: a light-theme chip came out a dark grey plate under its dark text (Home's info chips, 2026-12-19).
                 // The glass there is its tint token alone, the theme's own colour (``EnvironmentValues/glassFlat``)
-                content.environment(\.glassFlat, true).edgeDissolve(fade, along: bleed, across: outset)
+                let flat = content.environment(\.glassFlat, true)
+                // Where no edge ever blurs (an Apple TV with an A12, the setting off) no layer either: Home's badges were drawn into it
+                // again at every frame they faded or moved (DELOS-apple#93). The setting makes the content anew, a rare change
+                if dissolve, edgeBlur > 0 { flat.edgeDissolve(fade, along: bleed, across: outset) } else { flat }
             }
         }
         .mask {
