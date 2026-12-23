@@ -81,6 +81,22 @@ import Testing
         #expect(model.handle(.right) && model.focused == AnyHashable("b"))
     }
 
+    @Test @MainActor func theFocusWaitsForTheRowOnItsWayRound() {
+        let model = FocusModel(initial: "c")
+        for (index, id) in ["a", "b", "c"].enumerated() {
+            model.register(
+                AnyHashable(id), frame: CGRect(x: 100 * index, y: 0, width: 80, height: 80),
+                moves: LibraryWrap.moves(index: index, ids: ids), action: {})
+        }
+        var asked: [AnyHashable] = []
+        model.carry = { _, target in asked.append(target); return true }
+        // Quick presses past the end: the focus stays where the row shows it
+        #expect(model.handle(.right) && model.handle(.right))
+        #expect(model.focused == AnyHashable("c") && asked == ["a", "a"])
+        // A step back inside the row is not carried
+        #expect(model.handle(.left) && model.focused == AnyHashable("b") && asked.count == 2)
+    }
+
     @Test func onlyTheJumpBetweenTheEndsIsAWrap() {
         #expect(LibraryWrap.isWrap(from: 0, to: 9, count: 10))
         #expect(LibraryWrap.isWrap(from: 9, to: 0, count: 10))

@@ -74,6 +74,28 @@ struct GlideSpring: Equatable {
     }
 }
 
+/// A glide of a set length on a curve (the wrap round Home's row): where it is, frame by frame, points.
+struct GlideRun {
+    let from: Double, to: Double
+    /// Seconds.
+    let duration: Double
+    let curve: UnitCurve
+    private(set) var elapsed = 0.0
+
+    init(from: Double, to: Double, duration: Double, curve: UnitCurve) {
+        self.from = from
+        self.to = to
+        self.duration = duration
+        self.curve = curve
+    }
+
+    var done: Bool { elapsed >= duration }
+    var offset: Double { done ? to : from + (to - from) * curve.value(at: elapsed / duration) }
+
+    /// A long frame advances it by at most ``GlideSpring/maxFrame``, as the spring.
+    mutating func step(_ seconds: Double) { elapsed += min(max(seconds, 0), GlideSpring.maxFrame) }
+}
+
 /// Where a scroll view is along its axis, in the units of `ScrollPosition.scrollTo(x:)` / `scrollTo(y:)` (points from the
 /// start of the content), and how far it can go.
 struct GlideGeometry: Equatable {
@@ -117,6 +139,8 @@ struct GlideGeometry: Equatable {
 @MainActor
 final class ScrollGlide: NSObject {
     private var spring: GlideSpring
+    /// The timed glide that runs instead of the spring (``run(to:duration:curve:)``).
+    private var timed: GlideRun?
     private var link: CADisplayLink?
     private var lastFrame: CFTimeInterval?
     /// Where the glide has put the scroll view.
@@ -159,7 +183,7 @@ final class ScrollGlide: NSObject {
 
     /// Points the running glide still has to go (positive: forward): where the scroll view comes to rest, relative to where the
     /// glide has put it (Android `FocusScroller.remaining`).
-    var remaining: Double { link == nil ? 0 : spring.remaining }
+    var remaining: Double { link == nil ? 0 : timed.map { $0.to - offset } ?? spring.remaining }
 
     /// Whether the player scrolls the scroll view in [phase]: a finger drags or flicks it, or the trackpad's two fingers or a
     /// wheel move it with their momentum. The player's scroll owns the scroll view: the glide stops for it.
@@ -179,14 +203,30 @@ final class ScrollGlide: NSObject {
     func glide(to target: Double, unit: Double) {
         let target = min(max(target, 0), geometry.maxOffset)
         spring.unit = unit
-        if link == nil {
-            offset = geometry.offset
-            known = offset
-            spring.stop()
-        }
+        begin()
+        timed = nil
         spring.retarget(distance: target - offset)
-        guard spring.active else { return }
+        guard spring.active else { return stop() }
         start()
+    }
+
+    /// Glides to [target] (clamped to the content) in [duration] seconds on [curve]. A focus step on the way takes over from where the
+    /// row is: an animated scroll of SwiftUI's says it is at its target already, and the row jumped there for a frame (#97).
+    func run(to target: Double, duration: Double, curve: UnitCurve) {
+        begin()
+        spring.stop()
+        let target = min(max(target, 0), geometry.maxOffset)
+        guard target != offset else { return stop() }
+        timed = GlideRun(from: offset, to: target, duration: duration, curve: curve)
+        start()
+    }
+
+    /// A glide from rest starts where the scroll view is.
+    private func begin() {
+        guard link == nil else { return }
+        offset = geometry.offset
+        known = offset
+        spring.stop()
     }
 
     /// Puts the scroll view at [target] at once.
@@ -207,6 +247,7 @@ final class ScrollGlide: NSObject {
         link?.invalidate()
         link = nil
         lastFrame = nil
+        timed = nil
         spring.stop()
     }
 
@@ -227,7 +268,7 @@ final class ScrollGlide: NSObject {
         guard link == nil else { return }
         #if os(macOS)
         guard let link = NSScreen.main?.displayLink(target: self, selector: #selector(frame(_:))) else {
-            jump(to: offset + spring.remaining)
+            jump(to: timed?.to ?? offset + spring.remaining)
             return
         }
         #else
@@ -247,9 +288,15 @@ final class ScrollGlide: NSObject {
         let shown = link.targetTimestamp
         let seconds = lastFrame.map { shown - $0 } ?? (link.targetTimestamp - link.timestamp)
         lastFrame = shown
-        offset += spring.step(seconds)
+        if var run = timed {
+            run.step(seconds)
+            timed = run
+            offset = run.offset
+        } else {
+            offset += spring.step(seconds)
+        }
         place(offset)
-        if !spring.active { stop() }
+        if timed?.done ?? !spring.active { stop() }
     }
 }
 

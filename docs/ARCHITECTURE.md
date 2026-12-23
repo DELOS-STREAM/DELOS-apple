@@ -3154,8 +3154,9 @@ stood still, and a fast tapper's presses alternated between a glide and a hop (t
 (`AnchorRow`, owner 2026-12-15), the rows that follow the focus (`FocusScroll`: chips, pills, menus, the dock, avatars,
 centred on the focused item) and the settings lists all use the lists' pace (`SettingsScrollMotion`: 600 to 950 ms by
 distance, braking a fast retarget close by), on Apple TV too (Android's TV keeps a 200 ms step for its slow boxes). A touch
-that drags the scroll view stops the glide; the wrap round the row and the filter sheet's sections keep their SwiftUI
-animations. A focus step redraws only the two items whose focus changed (`FocusModel.isFocused`, one observable flag per
+that drags the scroll view stops the glide. The wrap round the row is a timed run of the same glide (`GlideRun`), and the focus moves only when the
+row has arrived, as on Android: quick presses never leave the focus on a cover off the screen, and a step on the way takes
+over from where the row is (#97). The filter sheet's sections keep their SwiftUI animations. A focus step redraws only the two items whose focus changed (`FocusModel.isFocused`, one observable flag per
 item; a view that reads `focused` itself is redrawn at every step), the covers are an equatable view of their own
 (`LibraryCovers`), so the library's redraws at each step do not rebuild them, and the root reads the game background in
 `ShellBackdrop`, so a new focused game's background redraws the backdrop alone.

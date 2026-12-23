@@ -70,6 +70,28 @@ final class TvFocusTests: XCTestCase {
         }
     }
 
+    /// Quick presses past the last game (#97): the focus waits for the row, so the focused cover is always whole on the screen.
+    func testQuickPressesRoundTheRowKeepTheFocusedCoverOnScreen() {
+        launch("-DelosScreen", "home", "-DelosDemoApps", "5")
+        expectFocus("Celeste", "Home opened")
+        let width = app.windows.firstMatch.frame.width
+        for step in 0..<24 {
+            XCUIRemote.shared.press(.right)
+            let cover = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+            guard cover.exists else { continue }
+            let frame = cover.frame
+            XCTAssertTrue(frame.minX >= 0 && frame.maxX <= width, "Press \(step): \(cover.label) at \(frame.minX)…\(frame.maxX) of \(width)")
+        }
+        // Round to the first game and back over the start; a step back on the way round
+        RunLoop.current.run(until: .now + 1.5)
+        for _ in 0..<5 where !focusedNow.hasPrefix("Celeste") { press(.right) }
+        expectFocus("Celeste", "Round to the first game")
+        press(.left)
+        XCTAssertFalse(focusedNow.hasPrefix("Celeste"), "Left on the first game did not go round")
+        press(.right)
+        expectFocus("Celeste", "Right on the last game")
+    }
+
     /// One game ends left of the last navigation button: Down still reaches it.
     func testDownReachesASingleGame() {
         launch("-DelosScreen", "home", "-DelosDemoApps", "1")

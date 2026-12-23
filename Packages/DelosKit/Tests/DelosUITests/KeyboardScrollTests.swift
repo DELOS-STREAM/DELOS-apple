@@ -180,6 +180,21 @@ final class LibraryRow {
         #expect(!spring.active)
     }
 
+    /// Round the row (#97): the glide starts where the row is, never goes back or past the end, and stops exactly there.
+    @Test func theGlideRoundTheRowRunsFromWhereItIsToTheEnd() {
+        var run = GlideRun(from: 640, to: 0, duration: 0.36, curve: LibraryWrap.curve)
+        var last = run.offset
+        #expect(last == 640)
+        var frames = 0
+        while !run.done, frames < 200 {
+            run.step(1.0 / 60)
+            #expect(run.offset <= last && run.offset >= 0 && last - run.offset < 160)
+            last = run.offset
+            frames += 1
+        }
+        #expect(last == 0 && (21...23).contains(frames))
+    }
+
     @Test func centeringKeepsTheItemInTheMiddleWithinTheContent() {
         let geometry = GlideGeometry(offset: 100, maxOffset: 500)
         // An item at 700…800 of a viewport spanning 0…1000: 250 further
