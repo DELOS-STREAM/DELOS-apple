@@ -169,11 +169,11 @@ import Testing
 /// The launch and resume query (as `NvHTTP.launchApp` of DELOS for Android builds it). Nothing is launched: the
 /// requests in `HostClientTests` go to the loopback host only.
 @Suite struct LaunchRequestTests {
-    static func request(width: Int = 2560, height: Int = 1440, frameRate: Double = 120, hdr: Bool = true) -> LaunchRequest {
+    static func request(width: Int = 2560, height: Int = 1440, frameRate: Double = 120, hdr: Bool = true, virtualDisplay: Bool = false) -> LaunchRequest {
         LaunchRequest(
             appID: 881448767, appUUID: "11111111-2222-3333-4444-555555555555", width: width, height: height,
             frameRate: frameRate, resolutionScaleFactor: 100, optimizeGameSettings: true,
-            remoteInputKey: Data(0..<16), remoteInputKeyID: 1234, hdr: hdr, virtualDisplay: false, playAudioOnHost: false,
+            remoteInputKey: Data(0..<16), remoteInputKeyID: 1234, hdr: hdr, virtualDisplay: virtualDisplay, playAudioOnHost: false,
             surroundAudioInfo: 196610, gamepadMask: 1, persistGamepadsAfterDisconnect: true, coreParameters: "&corever=1")
     }
 
@@ -182,8 +182,14 @@ import Testing
             + "&mode=2560x1440x120&scaleFactor=100&additionalStates=1&sops=1&rikey=000102030405060708090A0B0C0D0E0F"
             + "&rikeyid=1234&hdrMode=1&clientHdrCapVersion=0&clientHdrCapSupportedFlagsInUint32=0"
             + "&clientHdrCapMetaDataId=NV_STATIC_METADATA_TYPE_1&clientHdrCapDisplayData=0x0x0x0x0x0x0x0x0x0x0"
-            + "&virtualDisplay=0&localAudioPlayMode=0&surroundAudioInfo=196610&remoteControllersBitmap=1&gcmap=1"
+            + "&localAudioPlayMode=0&surroundAudioInfo=196610&remoteControllersBitmap=1&gcmap=1"
             + "&gcpersist=1&corever=1")
+    }
+
+    /// Vibepollo reads a literal 0 as "the physical display" and turns its own virtual display mode and frame limit off.
+    @Test func onlyAWantedVirtualDisplayIsNamed() {
+        #expect(!Self.request().query(nvidiaServer: false).contains("virtualDisplay"))
+        #expect(Self.request(virtualDisplay: true).query(nvidiaServer: false).contains("&virtualDisplay=1&"))
     }
 
     @Test func withoutHdrNoHdrFieldsAreSent() {
