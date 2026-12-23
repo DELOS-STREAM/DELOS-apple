@@ -173,7 +173,7 @@ final class VideoLayerSink: @unchecked Sendable {
             threadsPerThreadgroup: MTLSize(width: width, height: height, depth: 1))
         encoder.endEncoding()
         // The plane textures share the buffer's IOSurface: kept until the GPU is done with them
-        nonisolated(unsafe) let held = (luma, chroma)
+        let held = HeldTextures([luma, chroma], of: output, cache: textureCache)
         commandBuffer.addCompletedHandler { _ in withExtendedLifetime(held) {} }
         return true
     }
