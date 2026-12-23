@@ -111,6 +111,7 @@ struct TabRow<ID: Hashable>: View {
                 // a tab out of sight
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) { row }
+                        .scrollClipDisabled(Self.focusableTabs)
                         .scrollEdgeFade(.horizontal, .tabs, growth: .row)
                         .onChange(of: selected, initial: true) { _, now in
                             withAnimation(reduceMotion ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)) {
@@ -153,6 +154,8 @@ struct TabRow<ID: Hashable>: View {
                 .edgeDissolveItem(room: EdgeDissolve.focusRoom)
                 .anchoredRowContent(anchor)
             }
+            // The focused tab's ring reaches above and below the row; along it the edge fade's mask ends the tabs
+            .scrollClipDisabled(Self.focusableTabs)
             .anchoredRow(anchor, position: position)
             .scrollEdgeFade(.horizontal, .tabs, growth: .row)
             #if os(tvOS)
@@ -170,6 +173,13 @@ struct TabRow<ID: Hashable>: View {
         .onChange(of: selected, initial: true) { _, _ in anchorSelected() }
         .onChange(of: starts[selected]) { _, _ in if !anchoredOnce { anchorSelected() } }
     }
+
+    /// Whether the tabs take the focus and its ring (``tabView(_:)``).
+    #if os(tvOS)
+    private static var focusableTabs: Bool { true }
+    #else
+    private static var focusableTabs: Bool { false }
+    #endif
 
     /// A placed row's natural width, measured the same whether it scrolls or not, anchored or not: its badges and its tabs' pills
     /// with their rest gaps, unseen and without their focus items.
