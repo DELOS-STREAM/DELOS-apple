@@ -197,13 +197,22 @@ struct SettingsScreen: View {
     var body: some View {
         let _ = BodyCount.note("screen", of: focus)
         let source = source
-        Group {
+        // The header and the help stay under the search, unseen: closing it makes the list alone, a few rows a frame (``PacedRows``). The
+        // whole screen made at once held an Apple TV for 150 ms (DELOS-apple#93). Not the list: every row there costs each frame of the
+        // search's own motion
+        ZStack(alignment: .topLeading) {
+            content(rowCache.rows(tab, of: source), listed: searchFocus == nil)
+                .environment(\.covered, searchFocus != nil)
+                .opacity(searchFocus == nil ? 1 : 0)
+                .allowsHitTesting(searchFocus == nil)
+                .accessibilityHidden(searchFocus != nil)
             if let searchFocus {
                 SettingsSearchView(model: search, focus: searchFocus, navigator: navigator, onOpen: openResult)
-            } else {
-                content(rowCache.rows(tab, of: source))
             }
         }
+        // The search has the focus from its first frame, not from when the root has heard of it (``ScreenModal``): each item is drawn once
+        // and not twice. A dialog over it goes before
+        .transformEnvironment(\.modalFocus) { [searchFocus] modal in if modal == nil { modal = searchFocus } }
         // Every tab's rows and texts for the search, made off the main thread: ahead once the settings rest, at once when it is open
         .task(id: SearchPreparation(key: .init(source: .settings(source), sizes: SettingsSearchView.sizes(stage)), open: searchFocus != nil)) {
             await search.prepare(.init(source: .settings(source), sizes: SettingsSearchView.sizes(stage)), urgent: searchFocus != nil)
@@ -264,8 +273,8 @@ struct SettingsScreen: View {
             from: focus)
     }
 
-    /// The screen with the selected tab's [rows] (``rows``).
-    private func content(_ rows: [SettingRow]) -> some View {
+    /// The screen with the selected tab's [rows] (``rows``); not [listed]: the list's place without the list.
+    private func content(_ rows: [SettingRow], listed: Bool) -> some View {
         let compact = stage.compact
         // The rows of the content that is drawn (``TabTurn/shown``); its focused row's help leaves with the old tab's content
         let shownRows = turn.shown == tab ? rows : self.rows(for: turn.shown)
@@ -277,7 +286,7 @@ struct SettingsScreen: View {
         let bottom = SettingsLayout.bottom(stage)
         let listTop = SettingsLayout.listTop(stage)
         // On its own: the list grows by a row in each frame after it appears (``PacedRows``), the header and the help do not follow
-        let list = OwnReads { list(shownRows, reachable: rows) }
+        let list = OwnReads { if listed { list(shownRows, reachable: rows) } else { Color.clear } }
         return ZStack(alignment: .topLeading) {
             // The header row (``SettingsHeader``): the title, the tabs and the search circle; the tabs give way while the circle has the focus
             SettingsHeader(
@@ -748,7 +757,14 @@ struct SettingsScreen: View {
         feedback?.play(.open)
         search.clear()
         focusBeforeSearch = focus.focused
+        // The row leaves with its list: the focus stays on it and does not fall to the header, which is still there
+        focus.parked = true
         searchFocus = FocusModel(initial: AnyHashable(SettingsSearchView.initialFocus))
+    }
+
+    private func closeSearch() {
+        searchFocus = nil
+        focus.parked = false
     }
 
     /// The commands while the search is open: B goes back to the settings, the focus has the rest; typing in the field takes the keys.
@@ -760,7 +776,7 @@ struct SettingsScreen: View {
         switch command {
         case .back:
             feedback?.play(.back)
-            self.searchFocus = nil
+            closeSearch()
             if let row = focusBeforeSearch { focus.focus(row) }
         case .accept:
             guard !navigator.swallowsAccept() else { break }
@@ -776,7 +792,9 @@ struct SettingsScreen: View {
     /// A result: its tab opens with the focus on that row (`shell.settingsTab` and `settingsFocus` of DELOS for Android).
     private func openResult(_ row: SettingRow) {
         tab = row.tab
-        searchFocus = nil
+        // Without a turn: the list is made with the tab
+        turn.show(row.tab)
+        closeSearch()
         focus.focus(AnyHashable(row.id))
         // The rows of the tab are laid out a moment later: the list scrolls to the row then
         reveal = row.id
@@ -941,17 +959,35 @@ struct SettingsListRow: View, Equatable {
             clickCue: row.value.pressCue, action: { [actions, row] in actions.activate(row) },
             tap: { [actions, row] wasFocused in actions.tap(row, wasFocused) }
         ) { [row, index, focus, actions] focused in
-            let _ = BodyCount.note("row \(row.id)", of: focus)
-            SettingRowView(
-                row: row, focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
-                onSlide: { value in
-                    focus.focus(AnyHashable(row.id))
-                    actions.slide(row.id, value)
-                }, onStep: { direction in actions.step(row, direction) })
+            SettingsRowContent(row: row, focused: focused, index: index, focus: focus, actions: actions).equatable()
         }
         .accessibilityStepper(row.adjustable) { [actions, row] direction in actions.step(row, direction) }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SettingsScreen.space)) } action: { [actions, row] in actions.place(row.id, $0) }
         .reportsRowFrame(row.id)
+    }
+}
+
+/// The row as drawn. Equal while its row and its look are: on tvOS its ``FocusItem`` is drawn twice in a step, once as the model names
+/// it and once as the system's focus gets there, and only the second changes the look.
+private struct SettingsRowContent: View, Equatable {
+    let row: SettingRow
+    let focused: Bool
+    let index: Int
+    let focus: FocusModel
+    let actions: SettingsRowActions
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.row == b.row && a.focused == b.focused && a.index == b.index && a.focus === b.focus && a.actions === b.actions
+    }
+
+    var body: some View {
+        let _ = BodyCount.note("row \(row.id)", of: focus)
+        SettingRowView(
+            row: row, focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
+            onSlide: { [focus, actions, row] value in
+                focus.focus(AnyHashable(row.id))
+                actions.slide(row.id, value)
+            }, onStep: { [actions, row] direction in actions.step(row, direction) })
     }
 }
 
@@ -1898,7 +1934,7 @@ struct SettingsHelpPanel<Help: View, Foot: View>: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
             // The same gentle frosted glass as Android's `backdropBlur(haze, 8, surface)`: a panel
-            GlassShape(RoundedRectangle(cornerRadius: stage.px(34)), tint: colors.surface, role: .panel)
+            GlidingGlass(shape: RoundedRectangle(cornerRadius: stage.px(34)), tint: colors.surface)
                 .overlay(RoundedRectangle(cornerRadius: stage.px(34)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }
     }

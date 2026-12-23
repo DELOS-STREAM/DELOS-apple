@@ -163,9 +163,17 @@ final class ScrollGlide: NSObject {
 
     /// Whether the player scrolls the scroll view in [phase]: a finger drags or flicks it, or the trackpad's two fingers or a
     /// wheel move it with their momentum. The player's scroll owns the scroll view: the glide stops for it.
-    nonisolated static func isPlayers(_ phase: ScrollPhase) -> Bool {
-        phase == .tracking || phase == .interacting || phase == .decelerating
+    /// Never on tvOS: only the focus scrolls there, and each focus step puts the scroll view into the same phases, which ended the
+    /// row's glide in its first frames, so the focused cover ran off the screen (DELOS-apple#93).
+    nonisolated static func isPlayers(_ phase: ScrollPhase, focusOnly: Bool = focusScrolls) -> Bool {
+        !focusOnly && (phase == .tracking || phase == .interacting || phase == .decelerating)
     }
+
+    #if os(tvOS)
+    nonisolated static let focusScrolls = true
+    #else
+    nonisolated static let focusScrolls = false
+    #endif
 
     /// Glides to [target] (clamped to the content), from where the scroll view is or, while gliding, from where the glide is.
     func glide(to target: Double, unit: Double) {

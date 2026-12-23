@@ -871,6 +871,14 @@ enum LibraryFocus {
 
 /// The wrap of the row: left on the first cover goes round to the last one, right on the last one back to the first.
 enum LibraryWrap {
+    /// The row's opacity while it jumps to its other end. Not 0 on tvOS: the system focus leaves a view that is not visible, and it went
+    /// to the top navigation (DELOS-apple#93).
+    #if os(tvOS)
+    static let hidden = 0.02
+    #else
+    static let hidden = 0.0
+    #endif
+
     static func moves(index: Int, ids: [AnyHashable], up: AnyHashable? = nil) -> [FocusDirection: AnyHashable] {
         var moves: [FocusDirection: AnyHashable] = [:]
         if let up { moves[.up] = up }
@@ -1216,7 +1224,7 @@ struct GameLibrary: View {
         }
         wrap = Task { @MainActor in
             if abs(target - source) > LibraryWrap.glideItems {
-                withAnimation(.easeOut(duration: 0.11)) { rowAlpha = 0 }
+                withAnimation(.easeOut(duration: 0.11)) { rowAlpha = LibraryWrap.hidden }
                 try? await Task.sleep(for: .milliseconds(110))
                 guard !Task.isCancelled else { return }
                 scroll(to: target == 0 ? LibraryWrap.glideItems : max(target - LibraryWrap.glideItems, 0), animation: nil)

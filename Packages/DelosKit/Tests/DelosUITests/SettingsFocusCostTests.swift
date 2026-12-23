@@ -54,6 +54,34 @@ import Testing
         #expect(counts["help"] == 1 && counts["item"] == 2, "\(counts)")
     }
 
+    /// The header stays under the search: the focus of the row that left with the list does not fall to it, and Back is on that row.
+    @Test func theFocusWaitsForItsRowWhileTheSearchIsOpen() async throws {
+        let shell = await settings()
+        shell.press(.down)
+        shell.press(.down)
+        let row = try #require(shell.focused)
+        shell.press(.toastAction)
+        await shell.host.until { shell.navigator.screenModal != nil && shell.navigator.focus.registeredFrames[AnyHashable(row)] == nil }
+        await turns(shell)
+        #expect(shell.focused == row)
+        shell.press(.back)
+        #expect(await shell.waitFor(AnyHashable(row)))
+        #expect(shell.focused == row)
+    }
+
+    /// The tab's own rows show, not those of the tab the search was opened from.
+    @Test func aResultOfAnotherTabOpensThatTabsRows() async {
+        let (shell, focus) = await search()
+        focus.focus(AnyHashable(SettingsSearchView.resultID(AppearanceForm.theme)))
+        shell.letGatesPass()
+        shell.press(.accept)
+        #expect(await shell.waitFor(AnyHashable(AppearanceForm.theme)))
+        #expect(shell.focused == AppearanceForm.theme)
+        #expect(shell.navigator.focus.registeredFrames[AnyHashable(SettingsScreen.firstRow(.stream))] == nil)
+        shell.press(.down)
+        #expect(shell.focused != AppearanceForm.theme, "the new rows take the moves")
+    }
+
     /// Down from the search circle still leads to the row the focus went up from, with the circle never drawn again for it.
     @Test func downFromTheSearchCircleReturnsToTheRowFocusedLast() async throws {
         let shell = await settings()

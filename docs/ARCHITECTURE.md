@@ -2357,6 +2357,14 @@ each twice, and folded and measured every text on the main thread, again at ever
 - **What changes at every frame of a scroll is not view state**: the rows' frames, the scroll metrics. The glide itself still sets the
   SwiftUI `ScrollPosition`: moving the platform scroll view (`ScrollGlide.native`) took a third off the main thread's work in a held
   scroll, but on tvOS the system's focus engine scrolls that view too, and the list could come to rest with the focused row out of view.
+- **A label that fits is a text alone** (`MarqueeLabel`, `ViewThatFits`): the track of a scrolling label (a clock, a mask, an effect layer, three
+  geometry readers) exists only where the text overflows. Two of them in every row were worked out again at every frame of a scroll.
+- **What glides is not drawn by Core Graphics**: on an Apple TV with plates the focus plate on its way and the help panel in a tab's turn draw
+  the plates' gradient edge (`GlassDetail.edge`) as a stroke under a gradient mask (`GlidingGlass`, `EnvironmentValues.gliding`); a gradient
+  stroke is drawn on the main thread again at every size and place. At rest they are the plain plate.
+- **A row's `FocusItem` is drawn twice in a step on tvOS** (the model's focus, then the system's), its content once (`SettingsRowContent`).
+- **The header and the help stay under the open search** (`EnvironmentValues.covered`: the help rests), and the list goes: with its rows kept
+  too, each frame of the search's own motion cost twice as much. While it is open the settings' focus is `parked`.
 - **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured. It
   is made ahead once the settings have rested for 0.7 s and again after a change; a search opened before that shows its picker when the index
   is there, in its final arrangement. A letter then only looks for bytes.
@@ -2367,6 +2375,8 @@ each twice, and folded and measured every text on the main thread, again at ever
 `SettingsFocusCostTests` counts what is drawn (`BodyCount`, debug builds); in a simulator the demo command `bodies` logs it. In the Apple TV
 simulator, two interface tests one after the other, the longest frame went from 585 ms to 166 as the search opened, from 160 to 104 as it
 closed and from 93 to 60 in a held scroll. The device's own numbers are still to be measured.
+After an A12 still measured 28 fps in a held scroll (1.7.2, 10702.3), the labels, the plate's edge and the header under the search took the main
+thread's work in the simulator's held scroll from 50 % to 40 %, in the tabs from 42 % to 34 % and as the search closes from 53 % to 37 %.
 
 Every row does something on Apple. Rows Android has with no meaning here are removed, not hidden: auto orientation and
 its resolution swap (the app is landscape only), the trackpad's

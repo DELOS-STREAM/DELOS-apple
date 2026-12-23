@@ -348,6 +348,7 @@ struct PlayStationSettingsScreen: View {
     /// A result: its tab opens with the focus on that row.
     private func openResult(_ row: SettingRow, tab next: Int) {
         tab = next
+        turn.show(next)
         searchFocus = nil
         focus.focus(AnyHashable(row.id))
     }

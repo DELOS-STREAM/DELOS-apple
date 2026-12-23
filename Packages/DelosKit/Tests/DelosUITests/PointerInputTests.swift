@@ -155,6 +155,9 @@ import Testing
         #expect(ScrollGlide.isPlayers(.tracking))
         #expect(ScrollGlide.isPlayers(.interacting))
         #expect(ScrollGlide.isPlayers(.decelerating))
+        // An Apple TV's focus steps put a scroll view into the same phases: they never end the glide there
+        #expect(!ScrollGlide.isPlayers(.interacting, focusOnly: true))
+        #expect(!ScrollGlide.isPlayers(.decelerating, focusOnly: true))
         #expect(!ScrollGlide.isPlayers(.animating))
         #expect(!ScrollGlide.isPlayers(.idle))
     }
