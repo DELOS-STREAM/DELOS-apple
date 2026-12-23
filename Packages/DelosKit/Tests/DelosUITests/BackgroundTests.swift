@@ -88,7 +88,7 @@ import Testing
             if case let .shader(name) = BackgroundStyle(kind) { name } else { nil }
         }
         #expect(shaders == ["delosNebula", "delosPlasma", "delosLava", "delosCaustics", "delosBokeh", "delosOrbit"])
-        #expect([BackgroundKind.aurora, .tide, .silk].allSatisfy { BackgroundStyle($0) == .canvas })
+        #expect([BackgroundKind.aurora, .tide, .silk].allSatisfy { BackgroundStyle($0) == .canvas($0) })
         #expect(BackgroundStyle(.contour) == .contour)
         #expect(BackgroundStyle(.still) == .still)
     }

@@ -1,0 +1,114 @@
+#if os(macOS)
+import CoreGraphics
+import DelosData
+import Foundation
+import Metal
+import SwiftUI
+import Testing
+@testable import DelosUI
+
+/// Aurora, Tide and Silk drawn by Metal (AmbientCanvas.metal) look like the SwiftUI Canvas they took over from
+/// (``CanvasBackgrounds``), which still draws them inside a layer effect: both rendered at the same instant and compared.
+@MainActor @Suite struct CanvasBackgroundMetalTests {
+    private static let size = CGSize(width: 640, height: 360)
+    private static let scale = 2.0
+
+    private func canvas(_ kind: BackgroundKind, _ p: BackgroundParams, unit: Double) throws -> [UInt8] {
+        let top = p.dark ? hsl(p.base, 40, 8) : hsl(p.base, 45, 96), bottom = p.dark ? hsl(p.base, 38, 5) : hsl(p.base, 38, 90)
+        let renderer = ImageRenderer(content: Canvas { context, _ in
+            context.scaleBy(x: unit, y: unit)
+            context.fill(Path(CGRect(x: 0, y: 0, width: p.w, height: p.h)), with: .linearGradient(
+                Gradient(colors: [top.color, bottom.color]), startPoint: .zero, endPoint: CGPoint(x: 0, y: p.h)))
+            CanvasBackgrounds.draw(kind, in: &context, p)
+        }.frame(width: Self.size.width, height: Self.size.height))
+        renderer.scale = Self.scale
+        let image = try #require(renderer.cgImage)
+        let width = Int(Self.size.width * Self.scale), height = Int(Self.size.height * Self.scale)
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        try bytes.withUnsafeMutableBytes { raw in
+            let context = try #require(CGContext(
+                data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        return bytes
+    }
+
+    private func metal(_ inputs: AmbientMetalBackground, date: Date) throws -> [UInt8] {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let library = try device.makeDefaultLibrary(bundle: .module)
+        let (name, uniforms) = try #require(AmbientRenderer.uniforms(inputs, size: Self.size, scale: Self.scale, date: date))
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = library.makeFunction(name: "delosAmbientVertex")
+        try #require(library.functionNames.contains(name))
+        descriptor.fragmentFunction = library.makeFunction(name: name)
+        descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        let pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        let width = Int(Self.size.width * Self.scale), height = Int(Self.size.height * Self.scale)
+        let texture = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+        texture.usage = [.renderTarget]
+        texture.storageMode = .shared
+        let target = try #require(device.makeTexture(descriptor: texture))
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        let buffer = try #require(device.makeCommandQueue()?.makeCommandBuffer())
+        let encoder = try #require(buffer.makeRenderCommandEncoder(descriptor: pass))
+        encoder.setRenderPipelineState(pipeline)
+        encoder.setFragmentBytes(uniforms, length: MemoryLayout<Float>.stride * uniforms.count, index: 0)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        encoder.endEncoding()
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        #expect(buffer.status == .completed, "\(String(describing: buffer.error))")
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        target.getBytes(&bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+        return bytes
+    }
+
+    @Test(arguments: [BackgroundKind.aurora, .tide, .silk], [true, false])
+    func metalDrawsWhatTheCanvasDrew(_ kind: BackgroundKind, dark: Bool) throws {
+        let colors = DelosColors(palette: .delos, dark: dark)
+        let start = Date(timeIntervalSinceReferenceDate: 0), date = start.addingTimeInterval(37)
+        let (unit, size) = BackgroundParams.canvas(for: Self.size)
+        let drawn = try metal(AmbientMetalBackground(
+            colors: colors, style: BackgroundStyle(kind), gameColors: nil, pending: false, heroActive: false, slow: false, start: start,
+            tints: BackdropTintClock()), date: date)
+        let before = try canvas(kind, BackgroundParams(colors: colors, canvas: size, t: 37 * 0.96), unit: unit)
+        let apart = zip(drawn, before).map { abs(Int($0) - Int($1)) }
+        let far = Double(apart.count { $0 > 4 }) / Double(apart.count), mean = Double(apart.reduce(0, +)) / Double(apart.count)
+        #expect(far < 0.002 && mean < 1, "\(kind) dark \(dark): \(far * 100) % of the values differ by more than 4 levels, \(mean) on average, \(apart.max() ?? 0) at most")
+    }
+
+    /// The most a Metal draw takes without a buffer of its own.
+    @Test func theUniformsFitASetBytes() throws {
+        for kind in BackgroundKind.allCases where kind != .still {
+            let (_, values) = try #require(AmbientRenderer.uniforms(AmbientMetalBackground(
+                colors: DelosColors(palette: .delos, dark: true), style: BackgroundStyle(kind), gameColors: nil, pending: false, heroActive: false,
+                slow: false, start: .now, tints: BackdropTintClock()), size: Self.size, scale: 1, date: .now))
+            #expect(values.count * MemoryLayout<Float>.stride <= 4096)
+        }
+    }
+
+    /// Two of the layer's three drawables may be on their way; a third is not asked for, it would hold the main thread.
+    @Test func aBusyGPUIsNotWaitedFor() {
+        var queue = AmbientQueue()
+        var drawn: [Double] = []
+        func tick(_ now: Double) {
+            guard queue.mayDraw(at: now) else { return }
+            queue.drew(at: now)
+            drawn.append(now)
+        }
+        for now in [0, 0.016, 0.033] { tick(now) }
+        #expect(drawn == [0, 0.016])
+        queue.finished()
+        for now in [0.05, 0.066] { tick(now) }
+        #expect(drawn == [0, 0.016, 0.05])
+        // An end that never comes does not stop the background for good
+        tick(0.05 + AmbientQueue.patience + 0.01)
+        #expect(drawn.count == 4)
+    }
+}
+#endif

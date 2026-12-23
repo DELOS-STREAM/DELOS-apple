@@ -36,6 +36,28 @@ struct ScreenHints: Equatable, Sendable {
     var deviceDetailsPages = false
 }
 
+/// What the shell around a screen (its bars, its backdrop) takes from the screen's hints: what is open on it.
+struct ScreenChrome: Equatable, Sendable {
+    let settingsSearch: Bool
+    let overview: Bool
+    /// The overview's viewer is open, and its overlay shows.
+    let viewer: Bool
+    let viewerControls: Bool
+    let playStationPairing: Bool
+    let sheetOpen: Bool
+    let streamResult: Bool
+
+    init(_ hints: ScreenHints) {
+        settingsSearch = hints.settingsSearch
+        overview = hints.overview
+        viewer = hints.overviewViewer != nil
+        viewerControls = hints.overviewViewerControlsVisible
+        playStationPairing = hints.playStationPairing
+        sheetOpen = hints.sheetOpen
+        streamResult = hints.streamResult
+    }
+}
+
 /// The button hints of the shell (`hints` in DELOS for Android's `Shell.kt`, the prototype's `updateHints`): by screen and
 /// layer, which buttons do what. The home screen's filter hint and the Artwork screen's are here too.
 enum ShellHints {

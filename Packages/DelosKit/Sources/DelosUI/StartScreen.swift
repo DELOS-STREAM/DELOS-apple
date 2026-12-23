@@ -974,6 +974,7 @@ public struct DelosRoot: View {
 
     public var body: some View {
         StageReader(size: appearance.stageSize) {
+            let _ = BodyCount.note("root")
             ZStack {
                 ZStack {
                     ZStack {
@@ -1005,8 +1006,8 @@ public struct DelosRoot: View {
                         if !navigator.current.hidesChrome {
                             // Settings' search is a screen of its own on Android (`Screen.SettingsSearch`): no navigation, no PC, and
                             // the back arrow closes the search the way B does
-                            let search = navigator.screenHints.settingsSearch
-                            let capturesBack = search || navigator.screenHints.overview || navigator.screenHints.playStationPairing
+                            let search = navigator.chrome.settingsSearch
+                            let capturesBack = search || navigator.chrome.overview || navigator.chrome.playStationPairing
                             TopBar(
                                 brand: true, navigation: search ? nil : navigation(entry),
                                 // Settings are the profile's, global for every PC (#179): no PC there, a badge names the settings instead
@@ -1026,9 +1027,9 @@ public struct DelosRoot: View {
                                 .modifier(LayerBackdropBlur(active: librarySheetOpen))
                                 // The game overview's viewer covers the whole screen, the bar too (as on Android): its count sits
                                 // where the brand is
-                                .opacity(navigator.screenHints.overviewViewer == nil ? 1 : 0)
-                                .allowsHitTesting(navigator.screenHints.overviewViewer == nil)
-                                .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.screenHints.overviewViewer == nil)
+                                .opacity(navigator.chrome.viewer ? 0 : 1)
+                                .allowsHitTesting(!navigator.chrome.viewer)
+                                .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.chrome.viewer)
                         }
                     }
                     .modifier(PortalBackdropBlur(active: actions.connection.portal.map { !$0.arriving } ?? false))
@@ -1081,14 +1082,17 @@ public struct DelosRoot: View {
                         artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress))
                     // The hint bar is above the scrim and the layers, crisp (Android's `HintBar` follows `Scrim` in `Shell`)
                     // Over a stream only the result of a failed one has hints (`hints` while `shell.result` is up); the controls' preview has none
-                    if navigator.current == .boot || navigator.current.isTutorial {} else if case .stream = navigator.current, !navigator.screenHints.streamResult {} else if navigator.current == .oscPreview || navigator.current == .streamMenuPreview {} else {
-                        ShellHintBar(
-                            hints: hints, note: libraryNote, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
-                            // The only tappable hint is the library's Filter: the screen's own Y
-                            onTap: { _ in _ = navigator.commandCapture?(.toastAction) })
+                    if navigator.current == .boot || navigator.current.isTutorial {} else if case .stream = navigator.current, !navigator.chrome.streamResult {} else if navigator.current == .oscPreview || navigator.current == .streamMenuPreview {} else {
+                        // The hints follow the focus: read here, every step of it drew the whole interface again (DELOS-apple#93)
+                        OwnReads {
+                            ShellHintBar(
+                                hints: hints, note: libraryNote, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
+                                // The only tappable hint is the library's Filter: the screen's own Y
+                                onTap: { _ in _ = navigator.commandCapture?(.toastAction) })
+                        }
                         // The overview's viewer is edge to edge: its hints hide with its overlay after ~3 s without input
-                        .opacity(navigator.screenHints.overviewViewer != nil && !navigator.screenHints.overviewViewerControlsVisible ? 0 : 1)
-                        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.screenHints.overviewViewerControlsVisible)
+                        .opacity(navigator.chrome.viewer && !navigator.chrome.viewerControls ? 0 : 1)
+                        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.chrome.viewerControls)
                     }
                 }
                 // The first-use hint (owner, 2026-12-16): over the screen, under the toast, the element it points at lifted above its scrim
@@ -1162,12 +1166,15 @@ public struct DelosRoot: View {
         #if os(tvOS)
         // The focus engine keeps its focus on an item that can no longer take it until the next press: when the focus
         // owner changes (a layer opens or closes, another screen shows), it is asked to look for the preferred item,
-        // once the items of the new owner exist
+        // once the items of the new owner exist. An item that is there asks for the focus itself, a second time after 150 ms
+        // (``FocusItem``): the engine is asked only when that did not do
         .focusScope(focusScope)
         .environment(\.focusNamespace, focusScope)
         .task(id: ObjectIdentifier(router.modalFocus ?? navigator.focus)) {
+            let focus = router.modalFocus ?? navigator.focus
             try? await Task.sleep(for: .milliseconds(150))
-            guard !Task.isCancelled else { return }
+            if focus.needsSystemFocus, let item = focus.focused, focus.frameNow(item) != nil { try? await Task.sleep(for: .milliseconds(150)) }
+            guard !Task.isCancelled, focus.needsSystemFocus else { return }
             resetFocus(in: focusScope)
         }
         #endif
@@ -1270,7 +1277,7 @@ public struct DelosRoot: View {
                     actions.interfaceTest.start()
                     continue
                 }
-                if DemoHarness.input(step.command) || DemoHarness.frames(step.command) { continue }
+                if DemoHarness.input(step.command) || DemoHarness.frames(step.command) || DemoHarness.bodies(step.command) { continue }
                 await DemoHarness.waitForTarget(navigator: navigator, actions: actions)
                 if DemoHarness.streamMenu(step.command, navigator: navigator, router: router) { continue }
                 if await DemoHarness.sideDrag(step.command, router: router) { continue }
@@ -1555,7 +1562,7 @@ public struct DelosRoot: View {
     }
 
     /// The library's filter sheet is open. The Artwork screen's sheet is part of that screen, under the bar, as on Android.
-    private var librarySheetOpen: Bool { showsLibraryRow && navigator.screenHints.sheetOpen }
+    private var librarySheetOpen: Bool { showsLibraryRow && navigator.chrome.sheetOpen }
 
     /// The button hints of the screen, layer and side menu in front (``ShellHints``).
     private var hints: [Hint] {
@@ -1648,6 +1655,13 @@ public struct DelosRoot: View {
             confirm: L("devices_address_action")
         ) { [actions] in actions.addAndPair($0[0]) })
     }
+}
+
+/// A view of its own for a part that reads what changes often: the change draws [content] again, not the view it stands in.
+struct OwnReads<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
 }
 
 /// Changes the screen with the shared screen transition (`.screen` of the prototype: a fade with a slight zoom).

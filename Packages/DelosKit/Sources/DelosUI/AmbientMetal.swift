@@ -3,17 +3,20 @@ import AppKit
 #else
 import UIKit
 #endif
+import DelosData
 import Metal
 import QuartzCore
 import SwiftUI
 
-/// The animated background's Contour and shader kinds drawn into their own `CAMetalLayer` on their own display link, outside
+/// The animated background drawn into its own `CAMetalLayer` on its own display link, outside
 /// SwiftUI (DELOS-apple#102). As a `TimelineView` with `colorEffect` every tick re-ran SwiftUI's graph and rendered the
 /// shader on the main thread inside the window's commit: about 10 ms a tick, more than a 144 Hz refresh, so every tick was
 /// late and the covers' glide dropped frames. Here a tick is one draw call: the same Metal functions
 /// (`delosContour`, `delosNebula`, …) with the same inputs, composited exactly as the SwiftUI layers did (the base gradient at
 /// its opacity, the glow and the lines or lights over it with plus-lighter in the dark theme, source-over in the light one);
-/// the result is premultiplied and blended over the game background by the caller (`.screen` in the dark theme).
+/// the result is premultiplied and blended over the game background by the caller (`.screen` in the dark theme). Aurora, Tide and
+/// Silk, a SwiftUI `Canvas` before, have fragment functions of their own that draw the same shapes (AmbientCanvas.metal): their
+/// `TimelineView` kept an Apple TV 4K (2nd generation) busy for 77 % of the time with the library at rest (DELOS-apple#93).
 struct AmbientMetalBackground {
     var colors: DelosColors
     var style: BackgroundStyle
@@ -26,13 +29,8 @@ struct AmbientMetalBackground {
     /// Stands still on the frame it shows.
     var paused = false
 
-    /// Whether this style is drawn here (the canvas kinds and the still one stay in SwiftUI).
-    static func draws(_ style: BackgroundStyle) -> Bool {
-        switch style {
-        case .contour, .shader: true
-        case .still, .canvas: false
-        }
-    }
+    /// Whether this style is drawn here (the still one stays in SwiftUI).
+    static func draws(_ style: BackgroundStyle) -> Bool { style != .still }
 }
 
 #if os(macOS)
@@ -137,6 +135,7 @@ final class AmbientRenderer: NSObject {
     private var size = CGSize.zero
     /// The share of the screen's resolution the background is drawn at (``AmbientResolution``).
     private var resolution = AmbientResolution()
+    private var queued = AmbientQueue()
 
     override init() {
         super.init()
@@ -188,8 +187,11 @@ final class AmbientRenderer: NSObject {
     private func draw() {
         guard let inputs, size.width > 0, size.height > 0, let queue, let library,
               let (name, uniforms) = Self.uniforms(inputs, size: size, scale: drawScale, date: .now),
-              let pipeline = pipeline(name, library: library), let drawable = layer.nextDrawable(),
-              let buffer = queue.makeCommandBuffer() else { return }
+              let pipeline = pipeline(name, library: library) else { return }
+        // A GPU that is behind has no drawable free: asking for one would hold the main thread until it has
+        let now = CACurrentMediaTime()
+        guard queued.mayDraw(at: now), let drawable = layer.nextDrawable(), let buffer = queue.makeCommandBuffer() else { return }
+        queued.drew(at: now)
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = drawable.texture
         pass.colorAttachments[0].loadAction = .dontCare
@@ -205,9 +207,10 @@ final class AmbientRenderer: NSObject {
         let budget = AmbientResolution.budget(refresh: AmbientSchedule.displayRefresh)
         buffer.addCompletedHandler { [weak self] done in
             let ms = (done.gpuEndTime - done.gpuStartTime) * 1000
-            guard ms > 0 else { return }
             Task { @MainActor in
                 guard let self else { return }
+                self.queued.finished()
+                guard ms > 0 else { return }
                 InterfaceTestSignals.note(.background, value: ms, extra: self.resolution.scale)
                 guard self.resolution.record(gpuMs: ms, budgetMs: budget) else { return }
                 self.applyResolution()
@@ -223,10 +226,16 @@ final class AmbientRenderer: NSObject {
         descriptor.fragmentFunction = library.makeFunction(name: name)
         descriptor.colorAttachments[0].pixelFormat = layer.pixelFormat
         // The SwiftUI shaders are `[[stitchable]]` (visible) functions: the fragment calls them, so they are linked in
-        let linked = MTLLinkedFunctions()
-        linked.functions = (name == "delosAmbientContour" ? ["delosContour"] : Array(Self.shaderIndex.keys))
-            .compactMap { library.makeFunction(name: $0) }
-        descriptor.fragmentLinkedFunctions = linked
+        let shaders = switch name {
+        case "delosAmbientContour": ["delosContour"]
+        case "delosAmbientLights": Array(Self.shaderIndex.keys)
+        default: [String]()
+        }
+        if !shaders.isEmpty {
+            let linked = MTLLinkedFunctions()
+            linked.functions = shaders.compactMap { library.makeFunction(name: $0) }
+            descriptor.fragmentLinkedFunctions = linked
+        }
         guard let device, let pipeline = try? device.makeRenderPipelineState(descriptor: descriptor) else { return nil }
         pipelines[name] = pipeline
         return pipeline
@@ -280,9 +289,69 @@ final class AmbientRenderer: NSObject {
             head[10] = Float(index)
             for c in [c1, c2, c3, RGBA(red: 0, green: 0, blue: 0, alpha: 0)] { head += rgba(c) }
             return ("delosAmbientLights", head)
-        case .still, .canvas:
+        case .canvas(let kind):
+            let (name, shapes) = AmbientCanvas.shapes(kind, p)
+            return (name, head + shapes)
+        case .still:
             return nil
         }
+    }
+}
+
+/// The background's drawings on their way: at most ``limit`` of the layer's three drawables wait for the GPU, so the next one is there
+/// without a wait. A drawing whose end is never reported counts for ``patience`` only.
+struct AmbientQueue: Equatable {
+    static let limit = 2
+    static let patience = 0.5
+
+    private var waiting = 0
+    private var last = 0.0
+
+    mutating func mayDraw(at now: Double) -> Bool {
+        if waiting >= Self.limit, now - last > Self.patience { waiting = 0 }
+        return waiting < Self.limit
+    }
+
+    mutating func drew(at now: Double) {
+        waiting += 1
+        last = now
+    }
+
+    mutating func finished() { waiting = max(waiting - 1, 0) }
+}
+
+/// The shapes of Aurora, Tide and Silk as AmbientCanvas.metal takes them: the values ``CanvasBackgrounds`` draws them from. The
+/// clock's part of every sine is taken here, in double precision and within one turn: a float loses its steps after some hours.
+enum AmbientCanvas {
+    static func shapes(_ kind: BackgroundKind, _ p: BackgroundParams) -> (name: String, values: [Float]) {
+        switch kind {
+        case .tide: ("delosAmbientTide", tide(p))
+        case .silk: ("delosAmbientSilk", silk(p))
+        default: ("delosAmbientAurora", aurora(p))
+        }
+    }
+
+    private static func color(_ c: RGBA) -> [Double] { [c.red, c.green, c.blue, c.alpha] }
+    private static func phase(_ angle: Double) -> Double { angle.remainder(dividingBy: 2 * .pi) }
+
+    private static func aurora(_ p: BackgroundParams) -> [Float] {
+        CanvasBackgrounds.auroraLights(p).flatMap { light -> [Double] in
+            [Double(light.center.x), Double(light.center.y), light.radius, 0] + color(light.color)
+        }.map(Float.init)
+    }
+
+    private static func tide(_ p: BackgroundParams) -> [Float] {
+        CanvasBackgrounds.tideWaves(p).flatMap { wave -> [Double] in
+            [wave.y, wave.amplitude, wave.amplitude * 0.35, wave.frequency, wave.frequency * 2.3,
+             phase(wave.phase), phase(wave.phase2), 0] + color(wave.color)
+        }.map(Float.init)
+    }
+
+    private static func silk(_ p: BackgroundParams) -> [Float] {
+        CanvasBackgrounds.silkRibbons(p).flatMap { ribbon -> [Double] in
+            [ribbon.y, 0.006, phase(ribbon.phase), 0.013, phase(ribbon.phase2), 0.0042, phase(ribbon.width), phase(p.t)]
+                + color(ribbon.start) + color(ribbon.end) + color(ribbon.sheen)
+        }.map(Float.init)
     }
 }
 

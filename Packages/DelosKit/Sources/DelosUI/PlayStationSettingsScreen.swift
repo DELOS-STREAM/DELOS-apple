@@ -40,7 +40,7 @@ struct PlayStationSettingsScreen: View {
     /// The search, as in Settings (Android `Screen.PsSettingsSearch`): its own focus while it is open, the query and the row to
     /// return to.
     @State private var searchFocus: FocusModel?
-    @State private var query = ""
+    @State private var search = SettingsSearchModel()
     @State private var focusBeforeSearch: AnyHashable?
     /// The row focused last: Down from the search circle returns to it.
     @State private var lastRow: String?
@@ -99,11 +99,13 @@ struct PlayStationSettingsScreen: View {
         Group {
             if let searchFocus {
                 // Every tab's rows; a result opens its tab on that row
-                let found = searchRows
-                SettingsSearchView(rows: found.map(\.row), focus: searchFocus, navigator: navigator, query: $query,
-                                   place: { row in tabs[found.first { $0.row.id == row.id }?.tab ?? 0].label }) { row in
+                let found = searchRows, tabs = tabs
+                let key = SettingsSearchModel.Key(source: .rows(found.map { .init(row: $0.row, place: tabs[$0.tab].label) }),
+                                                  sizes: SettingsSearchView.sizes(stage))
+                SettingsSearchView(model: search, focus: searchFocus, navigator: navigator) { row in
                     openResult(row, tab: found.first { $0.row.id == row.id }?.tab ?? tab)
                 }
+                .task(id: key) { await search.prepare(key, urgent: true) }
             } else {
                 content
             }
@@ -164,7 +166,7 @@ struct PlayStationSettingsScreen: View {
             // "Settings", as on PC; the header row (``SettingsHeader``) with the search circle. tvOS: the tabs and the list below are
             // each a focus section across the stage, so Up and Down always find the other
             SettingsHeader(tabs: tabs, selected: tab, focus: focus, focusID: { "ps-tab-\($0)" },
-                           buttonLit: focus.focused == AnyHashable(Self.searchID), onSelect: { select($0) },
+                           buttonID: Self.searchID, onSelect: { select($0) },
                            title: { HeaderTitle(text: L("settings_screen_title")) },
                            button: { SearchCircle(focus: focus, id: Self.searchID, down: downFromHeader, action: openSearch) })
                 .offset(y: stage.px(SettingsLayout.top(stage)))
@@ -315,7 +317,7 @@ struct PlayStationSettingsScreen: View {
     /// row focused now is kept for the way back.
     private func openSearch() {
         layers?.feedback?.play(.open)
-        query = ""
+        search.clear()
         focusBeforeSearch = focus.focused
         searchFocus = FocusModel(initial: AnyHashable(SettingsSearchView.initialFocus))
     }

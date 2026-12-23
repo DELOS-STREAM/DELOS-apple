@@ -1,5 +1,6 @@
 #if DEBUG
 import CoreGraphics
+import DelosCore
 import DelosData
 import DelosHost
 import DelosInput
@@ -36,6 +37,7 @@ import UniformTypeIdentifiers
 ///                                       frames-start, frames-stop (on iOS the frame times of the commands between them, logged
 ///                                       the same way as `frames`)
 ///                                       interface-test (Debug info's Interface test starts, as its row does)
+///                                       bodies (logs what of Settings was drawn anew since the one before: ``BodyCount``)
 ///   -DelosDemoApps <n>                  how many apps (default 16; 0 empty)
 ///   -DelosDemoLibraryDelay <seconds>    the PC's apps come this long after the start (the library still loads when Home shows)
 ///   -DelosDemoInput controller|touch|keyboard|pointer   the kind of input the hints and the back arrow start with (controller: a pad counts as connected)
@@ -370,6 +372,16 @@ enum DemoHarness {
         #if canImport(UIKit)
         if name == "frames-start" { OverviewFrameLog.shared.start("frames") } else { OverviewFrameLog.shared.stop() }
         #endif
+        return true
+    }
+
+    /// `bodies`: from the first one on, what was drawn anew since the one before goes to the diagnostic log (``BodyCount``). True when
+    /// [name] was it.
+    @MainActor static func bodies(_ name: String) -> Bool {
+        guard name == "bodies" else { return false }
+        let counts = BodyCount.take()
+        BodyCount.start()
+        DiagLog.i("Bodies", counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", "))
         return true
     }
 

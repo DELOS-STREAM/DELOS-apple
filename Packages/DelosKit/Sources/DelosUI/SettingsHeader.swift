@@ -83,7 +83,7 @@ struct HeaderTitle: View {
 /// left edge (it keeps its whole width, or at most [titleKeeps] stage px where the tabs need the room: an app's name), the [tabs]
 /// placed by ``TabRowLayout`` between it and [button] (centred on the stage while that leaves them in their room, else flush
 /// against the button; scrolling where wider), and [button] (``SettingsLayout/searchSize(_:)`` across) flush with the content's
-/// right edge. A breathing row: while the button has the focus ([buttonLit]) the tabs give way toward the start
+/// right edge. A breathing row: while the button, the item [buttonID] of [focus], has the focus the tabs give way toward the start
 /// (``SettingsLayout/circleGive(_:gap:)``).
 struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
     let tabs: [TabSpec<ID>]
@@ -92,7 +92,7 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
     let focusID: (ID) -> String
     var height = SettingsLayout.tabsHeight
     var titleKeeps = Double.infinity
-    var buttonLit = false
+    let buttonID: String
     let onSelect: (ID) -> Void
     @ViewBuilder let title: () -> Title
     @ViewBuilder let button: () -> Button
@@ -104,6 +104,7 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
     @State private var tabsX = 0.0
 
     var body: some View {
+        let _ = BodyCount.note("header", of: focus)
         let edges = SettingsHeaderLayout.edges(stage)
         let size = SettingsLayout.searchSize(stage)
         let kept = min(titleWidth, titleKeeps)
@@ -118,8 +119,8 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
                    anchored: true, onSelect: onSelect)
                 .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
                 .tvFocusSection()
-                .breathingOffset(SettingsLayout.circleGive(size, gap: SettingsLayout.searchGap), beforeLit: false, afterLit: buttonLit,
-                                 axis: .horizontal, sign: -1)
+                .breathingOffset(SettingsLayout.circleGive(size, gap: SettingsLayout.searchGap), beforeLit: false,
+                                 afterLit: focus.isFocused(AnyHashable(buttonID)), axis: .horizontal, sign: -1)
             title()
                 .frame(width: stage.px(titleRoom), alignment: .leading)
                 .offset(x: stage.px(edges.left))
