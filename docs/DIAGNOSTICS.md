@@ -63,6 +63,7 @@ identifier; system name, version and build; chip and architecture; the Metal GPU
 and scale; the kind of network (Wi-Fi, Ethernet, cellular; never its name); locale; the UTC offset (not the region); and a fixed
 list of stream settings (codec, resolution, frame rate, bitrate, PyroWave chroma, HDR, frame pacing, variable refresh rate,
 upscaler). No PC names, addresses, keys or game list.
+After them comes a line `An app's own settings` for each app of the profile that overrides one of these, without its name.
 
 ## Debug info
 
