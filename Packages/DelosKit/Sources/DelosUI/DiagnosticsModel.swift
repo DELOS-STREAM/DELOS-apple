@@ -204,7 +204,8 @@ enum DeviceFacts {
         let bundle = Bundle.main
         let screen = screen
         let kind = kind
-        let settings = StreamSettingsSnapshot.read(StreamSettingsStore().load(profile: profileID ?? ""))
+        let profile = profileID ?? "", common = StreamSettingsStore().load(profile: profile)
+        let settings = StreamSettingsSnapshot.read(common) + StreamSettingsSnapshot.overrides(common, apps: GameSettingsStore().all(profile: profile))
         let network = await network()
         return DeviceInfo(
             delosVersion: bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?", buildType: buildType,

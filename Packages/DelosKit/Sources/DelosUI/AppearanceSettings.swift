@@ -70,7 +70,9 @@ struct AppearanceForm: Equatable {
         case .appearance:
             [themeRow] + (offersMaterialYou ? [materialYouRow] : [])
                 + [paletteRow, matchColorsRow, clockRow, backgroundRow, heroBackgroundRow, heroBlurRow, heroOpacityRow, interfaceSizeRow,
-                   motionRow, edgeBlurRow]
+                   motionRow]
+                // Where the edges never blur the row would change nothing (``EdgeDissolve/sigma(_:lowPower:reducedMotion:plates:)``)
+                + (GlassDetail.plates ? [] : [edgeBlurRow])
                 + (offersDiscordPresence ? [discordPresenceRow] : [])
         }
     }

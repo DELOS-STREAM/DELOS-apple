@@ -22,6 +22,12 @@ struct HDRRenderingTests {
         #expect(layer.colorspace?.name == CGColorSpace.itur_709)
     }
 
+    @Test func onlyAnIPhonesHDRDrawablesAreReadable() {
+        #expect(!LayerRetagger.framebufferOnly(isHDR: true, phone: true))
+        #expect(LayerRetagger.framebufferOnly(isHDR: false, phone: true))
+        #expect(LayerRetagger.framebufferOnly(isHDR: true, phone: false))
+    }
+
     /// PQ/HLG code values are passed through, not EOTF-decoded a second time beneath a PQ/HLG layer tag, and the HDR
     /// drawable's 10 bits hold them to within one code value (1/1023); through Sharpen only within one and a half, the
     /// half-float picture it sharpens rounding once more.

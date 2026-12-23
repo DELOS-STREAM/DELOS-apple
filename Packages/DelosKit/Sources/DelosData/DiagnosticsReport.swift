@@ -96,6 +96,16 @@ public enum StreamSettingsSnapshot {
             ("Upscaler", upscaler),
         ]
     }
+
+    /// The same settings where an app of the profile has its own, one line per app without its name: a stream uses these and not the
+    /// profile's (a tester's Balanced stream ran with its game's own Warp 2, DELOS-apple#103).
+    public static func overrides(_ profile: StreamSettings, apps: [GameSettingsOverride]) -> [(String, String)] {
+        let common = read(profile)
+        return apps.compactMap { app in
+            let own = zip(read(app.merged(onto: profile)), common).filter { $0.1 != $1.1 }.map { "\($0.0.0) \($0.0.1)" }
+            return own.isEmpty ? nil : ("An app's own settings", own.joined(separator: "; "))
+        }
+    }
 }
 
 /// A finished report: exactly the text that is shared, copied, saved or uploaded.

@@ -85,6 +85,24 @@ let diagnosticsInfo = DeviceInfo(
         #expect(snapshot["HDR"] == "on")
         #expect(snapshot["Upscaler"] == "off")
     }
+
+    @Test func theReportNamesWhatAnAppOverridesAndNotTheApp() {
+        let suite = "report-overrides-\(UUID().uuidString)"
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let store = GameSettingsStore(suiteName: suite)
+        var profile = StreamSettings(resolution: StreamResolution(width: 3840, height: 2160), fps: 60, bitrateKbps: 150_000)
+        profile.framePacing = .balanced
+        var warp = GameSettingsOverride(), same = GameSettingsOverride(), other = GameSettingsOverride()
+        warp.framePacing = .warp2
+        warp.hdr = !profile.hdr
+        same.framePacing = .balanced
+        other.fps = 30
+        store.save(warp, profile: "p", hostID: "secret-pc", appID: 77)
+        store.save(same, profile: "p", hostID: "secret-pc", appID: 78)
+        store.save(other, profile: "q", hostID: "secret-pc", appID: 77)
+        let lines = StreamSettingsSnapshot.overrides(profile, apps: store.all(profile: "p"))
+        #expect(lines.map { "\($0.0): \($0.1)" } == ["An app's own settings: HDR \(warp.hdr! ? "on" : "off"); Frame pacing warp2"])
+    }
 }
 
 /// The cases of docs/DIAGNOSTICS.md, "Crash capture and the report offer" (ProblemDetectorTest of DELOS for Android).

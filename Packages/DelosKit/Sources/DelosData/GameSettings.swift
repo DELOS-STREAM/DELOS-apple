@@ -382,6 +382,14 @@ public struct GameSettingsStore: Sendable {
         defaults.set(data, forKey: name)
     }
 
+    /// What each app with settings of its own overrides in the profile, on every PC, in a fixed order; without their ids.
+    public func all(profile: String) -> [GameSettingsOverride] {
+        let start = "\(Self.prefix)\(profile)."
+        return defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(start) }.sorted().compactMap { name in
+            defaults.data(forKey: name).flatMap { try? JSONDecoder().decode(GameSettingsOverride.self, from: $0) }
+        }
+    }
+
     /// The apps of the PC the profile overrides something for (the library's "custom" pill); codec bitrates alone do not
     /// count (`countGames` looks at the real keys only).
     public func customApps(profile: String, hostID: String) -> Set<Int> {

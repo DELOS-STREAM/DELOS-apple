@@ -88,6 +88,7 @@ import Testing
         #expect(EdgeDissolve.sigma(.off, lowPower: false, reducedMotion: false) == 0)
         #expect(EdgeDissolve.sigma(.strong, lowPower: true, reducedMotion: false) == 0)
         #expect(EdgeDissolve.sigma(.strong, lowPower: false, reducedMotion: true) == 0)
+        #expect(EdgeDissolve.sigma(.strong, lowPower: false, reducedMotion: false, plates: true) == 0)
     }
 }
 

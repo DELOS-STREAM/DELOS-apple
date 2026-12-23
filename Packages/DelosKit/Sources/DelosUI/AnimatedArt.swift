@@ -28,6 +28,11 @@ enum AnimatedPlayback {
         visible && foreground && !streaming && !reducedMotion && !systemReduceMotion
     }
 
+    /// Whether a playing cover holds the frame it shows: in the background, and on an Apple TV with an A12 or older ([plates]) through a
+    /// run of fast focus steps, where all the visible covers' new frames come on top of the glide (with the artwork still its row went
+    /// from 28 to 36 fps, DELOS-apple#93). It plays on from that frame when the run ends.
+    static func held(foreground: Bool, focusRun: Bool, plates: Bool = GlassDetail.plates) -> Bool { !foreground || (focusRun && plates) }
+
     /// Whether [layer] stops the library's animated artwork (`layerStopsDashboardArt`): a dialog covers the screen. A
     /// context menu does not: the covers stay visible beside its card (only dimmed), so they keep playing, without a restart.
     static func layerStopsLibraryArt(_ layer: Layers.Layer?) -> Bool {
@@ -249,6 +254,7 @@ struct AnimatedArtLayer: View {
     /// meanwhile, so a transparent animation does not show the first frame through it.
     var covering: Binding<Bool>?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.focusRun) private var focusRun
     @State private var player: AnimationPlayer?
     @State private var retainedKey: String?
     @State private var shown = false
@@ -265,7 +271,7 @@ struct AnimatedArtLayer: View {
         let foreground = scenePhase == .active
         ZStack {
             if let player, layered, !fit, alignment == .center {
-                AnimatedFramesLayer(player: player, key: source?.key, paused: !foreground)
+                AnimatedFramesLayer(player: player, key: source?.key, paused: AnimatedPlayback.held(foreground: foreground, focusRun: focusRun))
                     .opacity(shown ? 1 : 0)
             } else if let player {
                 TimelineView(.ambient(paused: !foreground)) { context in
