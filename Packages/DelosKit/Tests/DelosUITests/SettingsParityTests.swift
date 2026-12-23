@@ -127,6 +127,18 @@ import Testing
         #expect(LetterPicker.compactColumns(keys: 37) == 19)
     }
 
+    @Test func aTabRowMovesOnlyForATabThatIsNotSeenWhole() {
+        func go(_ offset: Double, _ start: Double, _ end: Double) -> Double {
+            TabRowLayout.intoView(offset: offset, start: start, end: end, room: 1000, spare: 56, length: 1600)
+        }
+        #expect(go(0, 300, 500) == 0)
+        #expect(go(0, 800, 1000) == 56)
+        #expect(go(56, 600, 780) == 56)
+        #expect(go(56, 1390, 1590) == 600)
+        #expect(go(600, 500, 700) == 444)
+        #expect(go(444, 10, 200) == 0)
+    }
+
     @Test func aFocusedSettingsItemNeverReachesItsNeighbour() {
         // Rows: the plate is the row grown by 1 % a side and the content lifts by 2 %
         let row = FocusSpacing.reach(size: SettingsLayout.rowMaxHeight, scale: 1.02, outset: 0, ring: 0, ringScales: false)

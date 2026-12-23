@@ -42,9 +42,10 @@ final class TvFocusTests: XCTestCase {
         XCTFail("\(step): the focus is on \(last), not on \(label)", line: line)
     }
 
-    /// Waits until a dialog's secret field has the focus: it has a value and no label.
+    /// Waits until a dialog's secret field has the focus: the system's field, or the one of the DELOS keyboard, whose label is its dots.
     private func expectKeyField(_ step: String, line: UInt = #line) {
-        let field = app.secureTextFields.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true AND (elementType == %d OR label BEGINSWITH '•')",
+                                                                             XCUIElement.ElementType.secureTextField.rawValue)).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "\(step): the focus is on \(focusedNow), not on the field", line: line)
     }
 
@@ -149,5 +150,24 @@ final class TvFocusTests: XCTestCase {
         }
         
         XCTAssertFalse(log.contains("WRONG"), log)
+    }
+
+    /// The tabs stand still while the focus walks over those in sight, and choosing one does not move the row either.
+    func testTheTabRowStandsStill() {
+        launch("-DelosScreen", "settings:stream", "-DelosGlass", "plate", "-DelosBackground", "still")
+        expectFocus("Aspect ratio", "Settings opened")
+        func x(_ tab: String) -> Double { app.buttons[tab].firstMatch.frame.midX }
+        func press(_ button: XCUIRemote.Button) { XCUIRemote.shared.press(button); RunLoop.current.run(until: .now + 1) }
+        let display = x("Display"), controls = x("Controls")
+        press(.up)
+        press(.right)
+        XCTAssertEqual(x("Controls"), controls, accuracy: 1, "Controls moved as Display took the focus")
+        press(.right)
+        XCTAssertEqual(x("Controls"), controls, accuracy: 1, "Controls moved as Audio took the focus")
+        XCTAssertEqual(x("Display"), display, accuracy: 1, "Display moved as it lost the focus")
+        XCUIRemote.shared.press(.select)
+        expectFocus("Surround sound", "Audio chosen")
+        RunLoop.current.run(until: .now + 1)
+        XCTAssertEqual(x("Controls"), controls, accuracy: 1, "the row moved as Audio was chosen")
     }
 }

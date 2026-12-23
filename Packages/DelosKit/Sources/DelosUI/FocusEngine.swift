@@ -879,8 +879,10 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
         // Only this item's own focus: a move redraws the item that loses the focus and the one that gains it. Reading the model's
         // focused item had every item of the screen drawn again at every move (DELOS-apple#93)
         let focused = model.isFocused(AnyHashable(id))
-        // The element a layer belongs to keeps its focus look while the layer has the system focus
-        let item = content(systemFocused || (blocked && focused))
+        // Lit only where the model has the focus too: on the way back into a restoring group (the tabs) the system's focus first lands on
+        // the nearest item, which flashed before the remembered one took over. The element a layer belongs to keeps its focus look
+        // while the layer has the system focus
+        let item = content(focused && (systemFocused || blocked))
             .pressLook(pressed)
             // The frames and actions are registered as on the other platforms: a context menu is placed beside its
             // item, and the root's commands (Play/Pause, a controller's X) open the focused item's menu

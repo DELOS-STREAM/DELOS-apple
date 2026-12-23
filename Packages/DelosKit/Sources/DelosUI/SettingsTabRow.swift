@@ -46,6 +46,8 @@ struct TabRow<ID: Hashable>: View {
     /// An anchored row (docs/DESIGN_SYSTEM.md, "Anchored row inertia"; ``RowAnchor``) whose badges stand outside the scroll: the
     /// settings header's (Android `SettingsHeader`). Where it scrolls, L1 stays at its start and R1 at its end, and the selected tab
     /// glides to the first slot (just clear of the start fade) until the row reaches its end; from there only the selection moves.
+    /// On tvOS the focus walks the tabs, so they stand still: the row moves only as far as the focused tab (else the selected one)
+    /// needs to be seen whole (``TabRowLayout/intoView(offset:start:end:room:spare:)``).
     var anchored = false
     let onSelect: (ID) -> Void
     @Environment(\.delosColors) private var colors
@@ -53,13 +55,19 @@ struct TabRow<ID: Hashable>: View {
     @Environment(\.reducedMotion) private var reduceMotion
     /// The row's natural width in points.
     @State private var natural = 0.0
-    /// Each tab's width (stage px), for its breath on tvOS.
-    @State private var tabWidths: [ID: Double] = [:]
+    #if os(tvOS)
+    /// Where an anchored row rests or glides to, and the room its tabs show in (points).
+    @State private var rest = 0.0
+    @State private var room = 0.0
+    #endif
     /// An anchored row: its glide, its scroll, each tab's start in the scrolled tabs (points), its badges' widths (points) and
     /// whether it has come to rest at its first selection yet (that one is placed at once, where the screen opens).
     @State private var anchor = RowAnchor()
     @State private var position = RowPosition(ScrollPosition(x: 0))
     @State private var starts: [ID: Double] = [:]
+    #if os(tvOS)
+    @State private var ends: [ID: Double] = [:]
+    #endif
     @State private var badges = (previous: 0.0, next: 0.0)
     @State private var anchoredOnce = false
 
@@ -144,6 +152,9 @@ struct TabRow<ID: Hashable>: View {
                         ForEach(tabs) { tab in
                             tabView(tab)
                                 .onGeometryChange(for: Double.self) { $0.frame(in: .named(TabRowLayout.anchoredSpace)).minX } action: { starts[tab.id] = $0 }
+                                #if os(tvOS)
+                                .onGeometryChange(for: Double.self) { $0.frame(in: .named(TabRowLayout.anchoredSpace)).maxX } action: { ends[tab.id] = $0 }
+                                #endif
                         }
                     }
                     .coordinateSpace(.named(TabRowLayout.anchoredSpace))
@@ -159,12 +170,9 @@ struct TabRow<ID: Hashable>: View {
             .anchoredRow(anchor, position: position)
             .scrollEdgeFade(.horizontal, .tabs, growth: .row)
             #if os(tvOS)
-            // As the list changes, the focus engine passes over a tab beside the selected one and scrolls the row to that tab: once it
-            // is done, the selected one goes back to its slot, unless the player is on the tabs
-            .onScrollPhaseChange { _, phase in
-                guard phase == .idle, !tabs.contains(where: { focus.focused == AnyHashable(focusID($0.id)) }) else { return }
-                anchorSelected()
-            }
+            // The row alone moves its tabs: the focus engine scrolled them to its own place at each step, against the row's glide
+            .scrollDisabled(true)
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { room = $0 }
             #endif
             .frame(width: max(width - badges.previous - badges.next, 0))
             ShoulderLabel(role: buttons.next)
@@ -172,6 +180,10 @@ struct TabRow<ID: Hashable>: View {
         }
         .onChange(of: selected, initial: true) { _, _ in anchorSelected() }
         .onChange(of: starts[selected]) { _, _ in if !anchoredOnce { anchorSelected() } }
+        #if os(tvOS)
+        .onChange(of: focusedTab) { _, _ in anchorSelected() }
+        .onChange(of: room) { _, _ in anchorSelected() }
+        #endif
     }
 
     /// Whether the tabs take the focus and its ring (``tabView(_:)``).
@@ -202,12 +214,28 @@ struct TabRow<ID: Hashable>: View {
     /// Glides the selected tab to the anchored row's first slot, clear of the start fade (Android `SettingsHeader`'s
     /// `ScrollAnchor.anchor`, `TAB_SCROLL_FADE`); the first time at once.
     private func anchorSelected() {
+        #if os(tvOS)
+        let shown = focusedTab ?? selected
+        guard let start = starts[shown], let end = ends[shown], room > 0 else { return }
+        let target = TabRowLayout.intoView(offset: rest, start: start + tabSide, end: end - tabSide, room: room, spare: stage.px(TabRowLayout.scrollSpare),
+                                           length: ends.values.max() ?? end)
+        guard target != rest || !anchoredOnce else { return }
+        rest = target
+        anchor.anchor(at: target, unit: stage.scale, reduced: reduceMotion || !anchoredOnce)
+        anchoredOnce = true
+        #else
         guard let start = starts[selected] else { return }
         anchor.anchor(at: start - stage.px(TabRowLayout.scrollFade), unit: stage.scale, reduced: reduceMotion || !anchoredOnce)
         anchoredOnce = true
+        #endif
     }
 
-    /// The room on each side of a tab: half the focus air on tvOS, where the tabs take the focus, else half the touch row's gap.
+    #if os(tvOS)
+    /// The tab that has the focus, if one has.
+    private var focusedTab: ID? { tabs.first { focus.isFocused(AnyHashable(focusID($0.id))) }?.id }
+    #endif
+
+    /// The room on each side of a tab: half of what a focused tab needs on tvOS, else half the touch row's gap.
     private var tabSide: CGFloat {
         #if os(tvOS)
         stage.px(TabRowLayout.tvTabGap / 2)
@@ -218,18 +246,13 @@ struct TabRow<ID: Hashable>: View {
 
     @ViewBuilder private func tabView(_ tab: TabSpec<ID>) -> some View {
         #if os(tvOS)
-        // A breathing row (Android SettingsScreen.kt `TabPill`): tabs rest the focus air apart and a focused tab's own side room
-        // opens by what its focus edge needs
-        let side = BreathingPair(before: nil, beforeSize: 0, after: TabFocus.look, afterSize: tabWidths[tab.id] ?? 0, gap: TabFocus.tvRest)
-        let lit = focus.isFocused(AnyHashable(focusID(tab.id)))
+        // The room of a focused tab is always there: opening it at each step (a breathing row, Android `TabPill`) pushed every tab
+        // behind it aside and let them creep back
         FocusItem(id: focusID(tab.id), model: focus, action: { onSelect(tab.id) }) { focused in
             pillView(tab)
                 .focusLook(focused, scale: TabRowLayout.tabScale, ring: TabRowLayout.tabRing, glowBlur: 0, glowY: 0)
         }
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { tabWidths[tab.id] = $0 / stage.px(1) }
         .padding(.horizontal, tabSide)
-        .breathingSpace(side, beforeLit: false, afterLit: lit, edge: .leading)
-        .breathingSpace(side, beforeLit: false, afterLit: lit, edge: .trailing)
         #else
         // Touch and mouse only: never a focus stop (Android `TabPill`)
         Button { onSelect(tab.id) } label: {

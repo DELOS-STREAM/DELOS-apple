@@ -413,10 +413,11 @@ enum TabRowLayout {
     static let rounding = 0.5
     /// A tab focused on tvOS (where the tabs are items of the focus) grows by ``tabScale`` with its ``tabRing`` px ring as far
     /// out, inside its scale; tabs are up to ``tabMaxWidth`` wide in any language (a label of about 18 characters, or a label
-    /// and its count of custom settings). On tvOS two tabs rest ``tvTabGap`` apart (the focus air) and breathe (``TabFocus``).
+    /// and its count of custom settings). On tvOS two tabs stand ``tvTabGap`` apart, enough for a focused one, and never move aside.
     /// The other platforms never focus a tab and keep ``tabGap``, scaled with the compact stage there.
     static let tabScale = 1.06, tabRing = 3.0, tabMaxWidth = 340.0
-    static let tvTabGap = TabFocus.tvRest, tabGap = 10.0, compactTabGap = 6.0
+    static let tvTabGap = TabFocus.tvRest + Breathing.target(TabFocus.look, size: tabMaxWidth, rest: TabFocus.tvRest)
+    static let tabGap = 10.0, compactTabGap = 6.0
     /// A scrolling row brings its selected tab into view with this much to spare at each side (Android `TabPill`, 56 px).
     static let scrollSpare = 56.0
     /// How far a scrolling tab row fades at a cut edge (``FadeEdges/tabs``): an anchored row's first slot starts there (Android
@@ -455,6 +456,15 @@ enum TabRowLayout {
         return Placement(x: placed, width: rowWidth, scrolls: false)
     }
 
+    /// Where a row resting at [offset] goes so that its tab from [start] to [end] is seen whole with [spare] on both sides in [room]:
+    /// nowhere while it already is, else the shortest way, inside the row's [length]. A tab wider than that shows its start.
+    static func intoView(offset: Double, start: Double, end: Double, room: Double, spare: Double, length: Double) -> Double {
+        var target = offset
+        if end + spare > target + room { target = end + spare - room }
+        if start - spare < target { target = start - spare }
+        return min(max(target, 0), max(length - room, 0))
+    }
+
     /// The x of a row centred on the stage when the visible row then stays inside [left]…[right] (less [slack] at each end), else
     /// its visible right edge is at [right].
     static func x(stageWidth: Double, rowWidth: Double, outset: Double, left: Double, right: Double, slack: Double = 0) -> Double {
@@ -468,7 +478,7 @@ enum TabRowLayout {
 }
 
 /// A tab's focus on a TV, the one place tabs take the focus (Android `TabFocus`, SettingsScreen.kt): its look, and how far
-/// apart two tabs rest there: the focus air; the focused tab's side room then breathes by its opening on both sides.
+/// apart two tabs would rest there without one: the focus air (``TabRowLayout/tvTabGap`` adds the focused tab's room).
 enum TabFocus {
     static let look = FocusLook(scale: TabRowLayout.tabScale, outset: TabRowLayout.tabRing, band: TabRowLayout.tabRing)
     static let tvRest = FocusSpacing.air
