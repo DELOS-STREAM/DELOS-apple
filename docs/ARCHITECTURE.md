@@ -3118,7 +3118,8 @@ is drawn again only when its content changes (a scroll, an animation), not at re
 offers the Edge blur row as the iPad does: Android's TV keeps the plain fade because its boxes are slow, an Apple TV is not
 (owner, 2026-12-16). The exception is an Apple TV with an A12 or older (`GlassDetail.plates`): its edges only fade and
 the row is away. With the blur and the glass off its library row went from 28 to 50 fps (interface test, DELOS-apple#93; the
-two were not measured apart).
+two were not measured apart). Its animated covers also hold
+their frame through a run of fast focus steps (`AnimatedPlayback.held`).
 
 ## Strings
 

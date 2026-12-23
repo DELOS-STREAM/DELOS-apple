@@ -68,7 +68,24 @@ import Testing
 }
 
 /// The frame clock of a playing animation: the Android platform's `AnimatedImageDrawable` (hwui `onDraw`) step by step.
+@Suite struct AnimatedCoverHoldTests {
+    @Test func onlyAnOldAppleTVHoldsItsCoversThroughARun() {
+        #expect(AnimatedPlayback.held(foreground: true, focusRun: true, plates: true))
+        #expect(!AnimatedPlayback.held(foreground: true, focusRun: true, plates: false))
+        #expect(!AnimatedPlayback.held(foreground: true, focusRun: false, plates: true))
+        #expect(AnimatedPlayback.held(foreground: false, focusRun: false, plates: false))
+    }
+}
+
 @Suite struct FrameClockTests {
+    /// A hold longer than many frames goes on with the next frame, for its whole time: nothing rushes by.
+    @Test func aLongHoldGoesOnWithTheNextFrame() {
+        var clock = FrameClock(durations: [40, 40, 40, 40], repeats: true, now: 0)
+        #expect(clock.draw(at: 1000, ready: true) && clock.index == 1)
+        #expect(!clock.draw(at: 1016, ready: true) && clock.index == 1)
+        #expect(clock.draw(at: 1048, ready: true) && clock.index == 2)
+    }
+
     /// The frames shown at display frames every [step] ms from 0 to [until], every frame decoded in time.
     private func shown(_ durations: [Int], repeats: Bool = true, step: Double = 1, until: Double) -> [Int] {
         var clock = FrameClock(durations: durations, repeats: repeats, now: 0)
