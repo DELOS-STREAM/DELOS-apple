@@ -52,9 +52,11 @@ extension StreamSettings {
 
     /// What the renderer needs from the settings besides the pacing and the frame rate, on a display of `displayWidth` ×
     /// `displayHeight` pixels (where the stream's resolution follows the display). HDR is asked for as ``StreamPlan`` asks
-    /// the host: with an HDR display and a 10-bit format to carry it.
+    /// the host: with an HDR display, a 10-bit format to carry it and a PC that encodes one, so an Apple TV does not switch
+    /// the TV to HDR for an SDR stream.
     public func videoRenderOptions(
-        displayWidth: Int, displayHeight: Int, decodable: VideoFormats, displaySupportsHDR: Bool, largeScreen: Bool = false
+        displayWidth: Int, displayHeight: Int, decodable: VideoFormats, displaySupportsHDR: Bool, hostSupportsHDR: Bool = true,
+        largeScreen: Bool = false
     ) -> VideoRenderOptions {
         let size = resolution(displayWidth: displayWidth, displayHeight: displayHeight, large: largeScreen)
         let formats = codec.formats(decodable: decodable, hdr: hdr && displaySupportsHDR, chroma444: pyroWaveChroma444)
@@ -62,7 +64,7 @@ extension StreamSettings {
             scaleMode: VideoScaleMode(value: text(.videoScaleMode)), upscaler: upscalerSettings,
             vrr: VariableRefreshRate(value: text(.vrr)), reduceRefreshRate: bool(.reduceRefreshRate),
             enforceDisplayMode: bool(.enforceDisplayMode), streamWidth: size.width, streamHeight: size.height, frameRate: fps,
-            hdr: !formats.isDisjoint(with: .tenBit), topAligned: bool(.enableViewTopCenter), asyncDecode: bool(.asyncDecode),
+            hdr: hostSupportsHDR && !formats.isDisjoint(with: .tenBit), topAligned: bool(.enableViewTopCenter), asyncDecode: bool(.asyncDecode),
             frameGeneration: FrameGenerationSettings(value: text(.frameGeneration)), ambient: ambientSettings)
     }
 }

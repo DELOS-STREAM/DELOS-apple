@@ -151,7 +151,7 @@ struct StreamScreen: View {
         let screen = device.screen(settings)
         var options = settings.videoRenderOptions(
             displayWidth: screen.width, displayHeight: screen.height, decodable: device.decodable,
-            displaySupportsHDR: device.hdrDisplay, largeScreen: device.largeScreen)
+            displaySupportsHDR: device.hdrDisplay, hostSupportsHDR: hosts.host(hostID)?.mayStreamHDR ?? true, largeScreen: device.largeScreen)
         options.reducedMotion = reducedMotion
         // This console model's PlayStation settings (#180): a PS4 and a PS5 keep their own
         let consoleSettings = PlayStationSettings(ps5: playStation?.console.target.isPS5 ?? true)
