@@ -43,7 +43,7 @@ final class DemoStreamSteps: StreamSteps {
             try? await Task.sleep(for: .milliseconds(40))
         }
         guard !Task.isCancelled else { throw .cancelled }
-        try? audioSession.prepare(microphone: false)
+        try? await audioSession.prepare(microphone: false)
         picture.start()
         sound.start()
         continuation.yield(.connectionStarted)
@@ -62,7 +62,7 @@ final class DemoStreamSteps: StreamSteps {
             sound.stop()
             picture.stop()
         }
-        audioSession.restore()
+        await audioSession.restore()
         continuation.finish()
     }
 

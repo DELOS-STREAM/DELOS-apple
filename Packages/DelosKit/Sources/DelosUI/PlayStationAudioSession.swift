@@ -57,7 +57,7 @@ struct PlayStationAudioRoutePolicy {
     private var speakerOverridden = false
     #endif
 
-    func prepare(microphone: Bool) throws {
+    func prepare(microphone: Bool) async throws {
         #if !os(macOS)
         guard previous == nil else { return }
         let session = AVAudioSession.sharedInstance()
@@ -79,7 +79,7 @@ struct PlayStationAudioRoutePolicy {
             }
         } catch {
             DiagLog.e("Audio", "PlayStation audio session setup failed: \(error)")
-            restore()
+            await restore()
             throw error
         }
         DiagLog.i("Audio", "PlayStation audio session active (microphone=\(microphone))")
@@ -163,23 +163,31 @@ struct PlayStationAudioRoutePolicy {
     }
     #endif
 
-    func restore() {
+    /// Gives the session back as it was. The system's calls block while the audio server is busy (a deactivation waits
+    /// for the outputs still running), so they run on a thread of their own: the player is in the library by then. A stop
+    /// waits for them, and with it the next stream (``StreamStops``), whose ``prepare(microphone:)`` comes after.
+    func restore() async {
         #if !os(macOS)
-        guard let previous else { return }
-        self.previous = nil
+        guard let (category, mode, options) = previous else { return }
+        previous = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try AudioSessionChanges.during {
-                #if os(iOS)
-                if speakerOverridden { try session.overrideOutputAudioPort(.none) }
-                speakerOverridden = false
-                #endif
-                try session.setActive(false, options: .notifyOthersOnDeactivation)
-                try session.setCategory(previous.0, mode: previous.1, options: previous.2)
-            }
-        } catch { DiagLog.e("Audio", "PlayStation audio session restore failed: \(error)") }
+        #if os(iOS)
+        let speakerOverridden = speakerOverridden
+        self.speakerOverridden = false
+        #endif
+        await runOnCoreThread("DELOS audio session restore") {
+            let session = AVAudioSession.sharedInstance()
+            do {
+                try AudioSessionChanges.during {
+                    #if os(iOS)
+                    if speakerOverridden { try session.overrideOutputAudioPort(.none) }
+                    #endif
+                    try session.setActive(false, options: .notifyOthersOnDeactivation)
+                    try session.setCategory(category, mode: mode, options: options)
+                }
+            } catch { DiagLog.e("Audio", "PlayStation audio session restore failed: \(error)") }
+        }
         #endif
     }
 }

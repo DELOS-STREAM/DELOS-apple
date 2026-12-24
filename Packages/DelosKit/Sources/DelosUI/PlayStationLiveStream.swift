@@ -170,7 +170,7 @@ final class PlayStationLiveStream: StreamSteps {
         let metered = await NetworkPath.isMetered()
         if metered { emit.yield(.notice(Self.meteredNotice(kbps: plan.meteredBitrateKbps))) }
         do {
-            try audioSession.prepare(microphone: wantsMicrophone)
+            try await audioSession.prepare(microphone: wantsMicrophone)
             try await startSession(ctrlTries: 15, internet: true, handover: false, metered: metered, opened: opened, configure: configure)
         } catch PSSession.Failure.noSessionID {
             // A console just waking: one more try with a fresh session (PsConnection's SESSION_ID_TRIES)
@@ -247,7 +247,7 @@ final class PlayStationLiveStream: StreamSteps {
             let receiver = receiver
             await runOnCoreThread("DELOS PlayStation stop") { receiver.cleanup() }
             steps.done("video and audio released")
-            audioSession.restore()
+            await audioSession.restore()
             steps.done("audio session restored")
         }
         emit.finish()
