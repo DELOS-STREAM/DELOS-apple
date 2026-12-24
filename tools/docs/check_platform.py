@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Fails when the user-facing documents name the other platform (AGENTS.md, "Keep the platforms apart").
+"""Fails when the changelog names the other platform (AGENTS.md, "Keep the platforms apart").
 
     python3 tools/docs/check_platform.py
 
-CHANGELOG.md and README.md describe DELOS for Apple on its own; port notes belong in issues. Exit code 0: clean;
+CHANGELOG.md describes DELOS for Apple on its own; port notes belong in issues. The README links the other systems on purpose. Exit code 0: clean;
 1: one `path:line: text` per offending line on standard output.
 
 Standard library only. Tests: python3 -m unittest discover -s tools/docs
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCUMENTS = ("CHANGELOG.md", "README.md")
+DOCUMENTS = ("CHANGELOG.md",)
 FORBIDDEN = re.compile(r"android", re.IGNORECASE)
 
 
