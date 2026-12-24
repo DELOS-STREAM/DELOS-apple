@@ -13,6 +13,11 @@ struct PictureGeometry {
     var presentationWidth: Int
     var presentationHeight: Int
 
+    /// The whole picture of `video` pixels at its own size: each of its pixels on one pixel of the target.
+    func isUnscaled(video: (width: Int, height: Int)) -> Bool {
+        crop == MetalPipelineCache.wholePicture && viewport.width == Double(video.width) && viewport.height == Double(video.height)
+    }
+
     /// [topAligned] (`checkbox_enable_view_top_center`): Fit puts the picture at the top of the target instead of the
     /// middle, and Fill cuts off only its bottom; Stretch fills the target either way.
     static func make(
@@ -58,17 +63,12 @@ struct UpscaleRequest {
 }
 
 /// What a drawing through the upscaler did, for the renderer's statistics and load decisions.
-/// Command buffers are thread-safe Metal objects; the report crosses into the pipeline's lock and completion handlers.
-struct UpscaleReport: @unchecked Sendable {
+struct UpscaleReport {
     /// The mode that ran.
     var mode: UpscalerMode
     var dimensions: UpscalerDimensions
     /// True when this frame was upscaled now, false when an earlier upscaled picture was presented again.
     var fresh: Bool
-    /// Sharpen only: the conversion and the pass in command buffers of their own, so their GPU times are known apart
-    /// (Android's `SharpenMeter` copy and pass spans).
-    var preparation: (any MTLCommandBuffer)?
-    var pass: (any MTLCommandBuffer)?
 }
 
 /// Draws decoded pictures into Metal textures: the pixel buffer's planes become textures through a
@@ -90,7 +90,8 @@ final class MetalFrameDrawer: @unchecked Sendable {
     private var arrivalTexture: (any MTLTexture)?
     /// The picture converted to RGB at its own size, the upscaler's input (Android's `colorTexture`).
     private var sourceTexture: (any MTLTexture)?
-    /// Sharpen only's output at the stream's size.
+    /// Sharpen only's output at the stream's size, for a picture that is scaled, posed or kept by DELOS Tide; a picture at
+    /// its own size is sharpened into the target itself (``UpscaleKey/sharpensIntoTarget``).
     private var sharpenedTexture: (any MTLTexture)?
     private var upscaled: (key: UpscaleKey, picture: UpscaledPicture)?
     /// DELOS Pearl's test before it shows a near-empty frame's previous picture again (``PearlSteps/reuseNearEmpty``) and
@@ -101,9 +102,11 @@ final class MetalFrameDrawer: @unchecked Sendable {
     private var drawn = 0
     /// What the last drawing through the upscaler did; nil when it was drawn directly.
     private(set) var lastReport: UpscaleReport?
-    /// Times the passes apart (``StreamPerf``'s breakdown); nil when nothing reads them or the GPU has no timestamps.
-    let passTimer: GPUPassTimer?
-    /// The last drawing's pass samples, to read once its command buffer has completed.
+    /// Every drawing's passes are timed (``StreamPerf``'s breakdown); otherwise only Sharpen only's (the statistics' reading).
+    private let timed: Bool
+    /// Times the passes apart; made at the first drawing that is timed, nil when the GPU has no timestamps.
+    private(set) lazy var passTimer = GPUPassTimer(device: device)
+    /// The last drawing's pass samples, to read once its command buffer has completed; nil when it was not timed.
     private(set) var lastPasses: GPUPassTimer.Drawing?
 
     private struct UpscaleKey: Equatable {
@@ -114,9 +117,12 @@ final class MetalFrameDrawer: @unchecked Sendable {
         var level: Int
         var sharpness: Int
         var format: MTLPixelFormat
+        /// Sharpen only at the picture's own size: the kept picture is the converted one, and each drawing sharpens it into
+        /// its target (Android draws `sharpen_only.frag` into its output too).
+        var sharpensIntoTarget: Bool
     }
 
-    /// `timed`: the passes' GPU times are sampled (``passTimer``).
+    /// `timed`: every drawing's passes are sampled (``passTimer``).
     init?(device: (any MTLDevice)? = MTLCreateSystemDefaultDevice(), timed: Bool = false) {
         guard let device, let queue = device.makeCommandQueue(),
               let library = try? device.makeDefaultLibrary(bundle: .module) else { return nil }
@@ -129,8 +135,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
         self.textureCache = textureCache
         cache = MetalPipelineCache(device: device, library: library)
         upscaler = MetalUpscaler(cache: cache)
-        passTimer = timed ? GPUPassTimer(device: device) : nil
-        cache.passObserver = passTimer
+        self.timed = timed
     }
 
     /// The rectangle of a `width` × `height` target the picture fills, in pixels: as large as fits, in the middle.
@@ -162,8 +167,10 @@ final class MetalFrameDrawer: @unchecked Sendable {
     ) -> Bool {
         lastReport = nil
         tideGenerated = false
-        passTimer?.begin()
-        defer { lastPasses = passTimer?.end() }
+        let timer = timed || upscale?.settings.mode == .sharpen ? passTimer : nil
+        cache.passObserver = timer
+        timer?.begin()
+        defer { lastPasses = timer?.end() }
         let output = target
         let width = CVPixelBufferGetWidth(pixelBuffer), height = CVPixelBufferGetHeight(pixelBuffer)
         let geometry = PictureGeometry.make(
@@ -306,12 +313,13 @@ final class MetalFrameDrawer: @unchecked Sendable {
         let settings = request.settings
         let mode = settings.mode
         let format: MTLPixelFormat = wide ? .rgba16Float : .rgba8Unorm
+        let sharpensIntoTarget = mode == .sharpen && arrival == nil && tide == nil && geometry.isUnscaled(video: size)
         let key = UpscaleKey(
             sequence: request.sequence, mode: mode, presentationWidth: geometry.presentationWidth,
             presentationHeight: geometry.presentationHeight, level: settings.supersamplingLevel,
-            sharpness: settings.sharpness, format: format)
+            sharpness: settings.sharpness, format: format, sharpensIntoTarget: sharpensIntoTarget)
         let sharpness = Float(settings.effectiveSharpness) / 100
-        var report: UpscaleReport
+        let report: UpscaleReport
         let picture: UpscaledPicture
         // DELOS Pearl: the drawn picture's quantiser record (by its presentation time) and, without frame generation, whether
         // it is a near-empty repeat of the picture Pearl last drew, which then shows again as frame generation shows an
@@ -346,15 +354,11 @@ final class MetalFrameDrawer: @unchecked Sendable {
                 sourceTexture = cache.texture(format, width: size.width, height: size.height, usage: MetalUpscaler.sourceUsage)
             }
             guard let source = sourceTexture else { return false }
-            let sharpenOnly = mode == .sharpen
-            // Sharpen only measures its preparation and its pass in separate command buffers.
-            guard let preparation = sharpenOnly ? queue.makeCommandBuffer() : commandBuffer else { return false }
             let whole = MTLViewport(
                 originX: 0, originY: 0, width: Double(size.width), height: Double(size.height), znear: 0, zfar: 1)
             guard convert(pixelBuffer, conversion: conversion, into: source, viewport: whole, crop: MetalPipelineCache.wholePicture,
-                          commandBuffer: preparation)
+                          commandBuffer: commandBuffer)
             else { return false }
-            if sharpenOnly { preparation.commit() }
             var frame = MetalPearl.Frame()
             if let streamQp {
                 frame.meanQstep = streamQp.meanQstep
@@ -372,17 +376,16 @@ final class MetalFrameDrawer: @unchecked Sendable {
                 qn: request.qn, frame: frame, commandBuffer: commandBuffer)
             else { return false }
             report = UpscaleReport(mode: mode, dimensions: made.dimensions, fresh: true)
-            if sharpenOnly {
+            if sharpensIntoTarget {
+                sharpenedTexture = nil
+            } else if mode == .sharpen {
                 if sharpenedTexture?.width != size.width || sharpenedTexture?.height != size.height || sharpenedTexture?.pixelFormat != format {
                     sharpenedTexture = cache.texture(format, width: size.width, height: size.height, usage: [.renderTarget, .shaderRead])
                 }
-                guard let sharpened = sharpenedTexture, let pass = queue.makeCommandBuffer(),
-                      upscaler.sharpen(made, sharpness: sharpness, into: sharpened, commandBuffer: pass)
+                guard let sharpened = sharpenedTexture,
+                      upscaler.sharpen(made, sharpness: sharpness, into: sharpened, commandBuffer: commandBuffer)
                 else { return false }
-                pass.commit()
                 made.texture = sharpened
-                report.preparation = preparation
-                report.pass = pass
             }
             picture = made
             upscaled = (key, picture)
@@ -400,9 +403,11 @@ final class MetalFrameDrawer: @unchecked Sendable {
             else { return false }
         } else {
             arrivalTexture = nil
-            guard upscaler.present(picture, sharpness: sharpness, into: target, viewport: geometry.viewport,
+            let drew = sharpensIntoTarget
+                ? upscaler.sharpen(picture, sharpness: sharpness, into: target, viewport: geometry.viewport, commandBuffer: commandBuffer)
+                : upscaler.present(picture, sharpness: sharpness, into: target, viewport: geometry.viewport,
                                    crop: geometry.crop, commandBuffer: commandBuffer)
-            else { return false }
+            guard drew else { return false }
         }
         lastReport = report
         return true
