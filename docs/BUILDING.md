@@ -43,7 +43,7 @@ transports/providers, never the configured endpoint or the owner's paired PC.
 | `sh tools/test.sh` | The package tests, the core's video packet counter test, the app build for the iOS and tvOS simulators and for the Mac, and the repository checks |
 | `cd Packages/DelosKit && swift test` | Only the package tests, on the Mac |
 | `sh tools/tv-focus.sh` | Where the Siri Remote takes the focus, in the Apple TV simulator (about 3 minutes) |
-| `python3 tools/effects/check_effects.py` | Every costly effect has a decided light look for an Apple TV with an A12 or older ([ARCHITECTURE.md](ARCHITECTURE.md#the-light-look)); part of `tools/test.sh` |
+| `python3 tools/effects/check_effects.py` | Every costly effect has a decided light look for Apple TV ([ARCHITECTURE.md](ARCHITECTURE.md#the-light-look)); part of `tools/test.sh` |
 | `python3 tools/l10n/import_android.py ../Delos` | Regenerates the String Catalog from a DELOS for Android checkout (after editing `tools/l10n/keys.txt`) |
 | `python3 tools/icon/generate_app_icon.py` | Redraws the app icon catalog (`App/Shared/Assets.xcassets`): iOS, iPadOS and macOS icons from the numbers of the Android icon's vector, the tvOS layered icons and top shelf from the approved artwork in `tools/icon/tvos/` (needs Pillow) |
 
@@ -70,7 +70,13 @@ client identity, none of the app's own data. `-DelosScreen <name>` then opens `s
 `-DelosDemoInput controller|touch|keyboard` sets the kind of input the hints and the back arrow start with (`controller` also
 counts a pad as connected, which the simulator lacks); `-DelosDemoProblem YES` shows the offer to report a crash of the last run;
 `-DelosScreen streampreview` is the interface test's stream menu over its moving picture, without a stream: the command `streammenu` opens
-and closes it, `streampage` its Statistics page; `-DelosLook light` draws the light look of an Apple TV with an A12,
+and closes it, `streampage` its Statistics page;
+`-DelosScreen stream` starts a stream of the demo PC: the real stream screen, controller, renderer, sound output and navigation with a
+picture made in the app, so leaving a stream can be checked without a PC (`-DelosDemoCommands "w6 streammenu w1 left w1 accept"` quits
+the app, one more `left` is Disconnect; the first menu shows its tips, which `back` ends). `-DelosDemoStreamStop <seconds|never>` and
+`-DelosDemoStreamQuit <seconds|never|fail>` say how long the connection's stop and the PC's answer to Quit app take,
+`-DelosDemoStreamEnds <seconds>` lets the PC end the stream itself;
+`-DelosLook light` draws the light look of Apple TV,
 `-DelosLook full` the full look on such an Apple TV (with or without the demo, [ARCHITECTURE.md](ARCHITECTURE.md#the-light-look));
 `-DelosMuteMedia YES` starts every trailer of the overview muted, so a simulator stays silent (`tools/sim-walkthrough.sh` always
 passes it; pass it whenever a simulator may play a video);

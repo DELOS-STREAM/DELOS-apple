@@ -18,7 +18,8 @@ import UniformTypeIdentifiers
 ///                                       pssettings (a PS5's settings, opened from the start screen as the console's menu does),
 ///                                       phonekey (Enter from phone: the SteamGridDB key by QR code),
 ///                                       reportcode, reportcode:log (a report's draft, a sent log for the phone, with a made-up link),
-///                                       streampreview (the interface test's stream menu over its moving picture, ``StreamMenuPreview``)
+///                                       streampreview (the interface test's stream menu over its moving picture, ``StreamMenuPreview``),
+///                                       stream (a stream of the demo PC that can be left, with its own arguments: ``DemoStreamSteps``)
 ///   -DelosStatsPreview compact|full     with the stats screen: offline warning/error figures, without a host connection
 ///   -DelosDemoCommands "w1 menu w1 down accept"   commands routed like a controller's: up down left right accept back menu options toast prevtab nexttab, w<seconds>;
 ///                                       over a stream: streammenu (opens or closes the stream menu, as a controller's Home tap; then
@@ -154,6 +155,10 @@ enum DemoHarness {
         let screen = UserDefaults.standard.string(forKey: "DelosScreen") ?? "start"
         switch screen {
         case "stats", "tidedock": navigator.openStream(hostID: hostID, appID: 1)
+        // A stream of the demo PC over its library (``DemoStreamSteps``)
+        case "stream":
+            navigator.openHome(hostID: hostID)
+            navigator.openStream(hostID: hostID, appID: 4)
         case "psdock":
             if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {
                 navigator.openStream(hostID: hostID, appID: 1)

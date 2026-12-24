@@ -1,0 +1,165 @@
+#if DEBUG
+import CoreVideo
+import DelosCore
+import DelosHost
+import DelosInput
+import DelosMedia
+import Foundation
+import QuartzCore
+import Synchronization
+
+/// DEBUG only: the demo PC's stream (`-DelosScreen stream`, or a game of the demo library). Everything but the PC and the core is
+/// the real one: ``StreamScreen``, ``StreamController``, the renderer, the sound output with its session, the input and the navigation, so
+/// leaving a stream can be looked at in a simulator (DELOS-apple#112). The picture is made here, the sound is silence.
+///   -DelosDemoStreamStop <seconds|never>       how long stopping the connection takes (default 0.3)
+///   -DelosDemoStreamQuit <seconds|never|fail>  how long the PC's answer to Quit app takes (default 0.3), or that it refuses
+///   -DelosDemoStreamEnds <seconds>             the PC ends the stream itself that long after it started
+@MainActor
+final class DemoStreamSteps: StreamSteps {
+    let pcName = "Meiton-PC"
+    let appName: String
+    let events: AsyncStream<StreamEvent>
+    /// A session that is never started: what is sent goes nowhere.
+    let input: (any StreamInputSink)? = StreamSession()
+    private let continuation: AsyncStream<StreamEvent>.Continuation
+    private let picture: DemoStreamPicture
+    /// The sound as ``LiveStream`` sets it up with "Sound on this device" on, the default.
+    private let audioSession = PlayStationAudioSession(soundOnDevice: true)
+    private let sound = DemoStreamSound()
+
+    init(appID: Int, renderer: any VideoRenderer) {
+        appName = DemoHarness.apps.first { $0.id == appID }?.title ?? "Desktop"
+        picture = DemoStreamPicture(renderer: renderer)
+        (events, continuation) = AsyncStream.makeStream()
+    }
+
+    func launch(display: DisplayInfo) async throws(LaunchFailure) {
+        try? await Task.sleep(for: .milliseconds(300))
+    }
+
+    func connect() async throws(StreamError) {
+        for stage in StreamStage.allCases {
+            continuation.yield(.stageStarting(stage))
+            try? await Task.sleep(for: .milliseconds(40))
+        }
+        guard !Task.isCancelled else { throw .cancelled }
+        try? audioSession.prepare(microphone: false)
+        picture.start()
+        sound.start()
+        continuation.yield(.connectionStarted)
+        let end = UserDefaults.standard.double(forKey: "DelosDemoStreamEnds")
+        guard end > 0 else { return }
+        Task { [continuation] in
+            try? await Task.sleep(for: .seconds(end))
+            continuation.yield(.terminated(.graceful))
+        }
+    }
+
+    func stop() async {
+        await Self.wait(UserDefaults.standard.string(forKey: "DelosDemoStreamStop"))
+        // The core's order: the sound, then the picture, on a thread of its own
+        await runOnCoreThread("DELOS demo stop") { [sound, picture] in
+            sound.stop()
+            picture.stop()
+        }
+        audioSession.restore()
+        continuation.finish()
+    }
+
+    func quitApp() async -> Bool {
+        let answer = UserDefaults.standard.string(forKey: "DelosDemoStreamQuit")
+        await Self.wait(answer)
+        return answer != "fail"
+    }
+
+    /// [time]: seconds, or `never`: the step does not return.
+    private static func wait(_ time: String?) async {
+        if time == "never" { await withUnsafeContinuation { (_: UnsafeContinuation<Void, Never>) in } }
+        try? await Task.sleep(for: .seconds(time.flatMap(Double.init) ?? 0.3))
+    }
+}
+
+/// A bar that moves over a grey 1080p picture, 60 decoded pictures a second into the stream's renderer from a thread of its own.
+private final class DemoStreamPicture: Sendable {
+    private let renderer: any VideoRenderer
+    private let output: VideoOutput
+    private let running = Mutex(false)
+
+    init(renderer: any VideoRenderer) {
+        self.renderer = renderer
+        output = VideoOutput(renderer: renderer, supportedFormats: .h264)
+    }
+
+    func start() {
+        running.withLock { $0 = true }
+        let thread = Thread { [self] in
+            let pictures = (0..<30).compactMap { Self.make(step: $0, of: 30) }
+            guard !pictures.isEmpty, output.setup(format: .h264, width: 1920, height: 1080, frameRate: 60) else { return }
+            var index = 0
+            while running.withLock({ $0 }) {
+                _ = renderer.enqueue(decoded: pictures[index % pictures.count], sourceTime: Double(index) / 60, decodeSeconds: 0.002,
+                                     completeAt: CACurrentMediaTime())
+                index += 1
+                Thread.sleep(forTimeInterval: 1.0 / 60)
+            }
+        }
+        thread.name = "DELOS demo picture"
+        thread.start()
+    }
+
+    func stop() {
+        running.withLock { $0 = false }
+        Thread.sleep(forTimeInterval: 0.05)
+        output.stop()
+        output.cleanup()
+    }
+
+    private static func make(step: Int, of steps: Int) -> CVPixelBuffer? {
+        let width = 1920, height = 1080
+        let attributes = [kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:]] as [CFString: Any]
+        var made: CVPixelBuffer?
+        CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes as CFDictionary, &made)
+        guard let picture = made else { return nil }
+        CVPixelBufferLockBaseAddress(picture, [])
+        defer { CVPixelBufferUnlockBaseAddress(picture, []) }
+        guard let luma = CVPixelBufferGetBaseAddressOfPlane(picture, 0), let chroma = CVPixelBufferGetBaseAddressOfPlane(picture, 1) else { return nil }
+        let bar = width * step / steps
+        for row in 0..<height {
+            let line = luma + row * CVPixelBufferGetBytesPerRowOfPlane(picture, 0)
+            memset(line, 90, width)
+            memset(line + bar, 200, min(80, width - bar))
+        }
+        memset(chroma, 128, CVPixelBufferGetBytesPerRowOfPlane(picture, 1) * height / 2)
+        return picture
+    }
+}
+
+/// Silence through the stream's own ``AudioOutput``, set up on a thread as the core does it.
+private final class DemoStreamSound: Sendable {
+    private let output = AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: true)
+    private let running = Mutex(false)
+
+    func start() {
+        running.withLock { $0 = true }
+        let thread = Thread { [self] in
+            let stereo = OpusMultistreamConfiguration(
+                sampleRate: 48000, channelCount: 2, streams: 1, coupledStreams: 1, samplesPerFrame: 240, mapping: [0, 1])
+            guard output.setup(configuration: .stereo, opus: stereo) else { return }
+            output.start()
+            while running.withLock({ $0 }) {
+                output.decodeAndPlay(nil)
+                Thread.sleep(forTimeInterval: 0.005)
+            }
+        }
+        thread.name = "DELOS demo sound"
+        thread.start()
+    }
+
+    func stop() {
+        output.stop()
+        running.withLock { $0 = false }
+        Thread.sleep(forTimeInterval: 0.02)
+        output.cleanup()
+    }
+}
+#endif

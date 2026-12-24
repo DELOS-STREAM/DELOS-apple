@@ -208,6 +208,9 @@ struct StreamScreen: View {
                 bridge.settings = PlayStationSettings(ps5: ps.console.target.isPS5)
                 return steps
             }
+            #if DEBUG
+            if DemoHarness.on { return DemoStreamSteps(appID: appID, renderer: renderer) }
+            #endif
             return LiveStream(
                 hosts: hosts, hostID: hostID, appID: appID, settings: test?.settings ?? settings, renderer: renderer, test: test?.recorder
             ) { text, kind in
