@@ -97,7 +97,7 @@ struct CheckBox: View {
         .background {
             RoundedRectangle(cornerRadius: corner + stage.px(1.5))
                 .stroke(colors.accent.color.opacity(0.35), lineWidth: stage.px(3)).padding(-stage.px(1.5))
-                .shadow(color: colors.glow.color, radius: stage.px(9))
+                .softShadow(color: colors.glow.color, radius: stage.px(9))
                 .opacity(focused ? 1 : 0)
                 .animation(reduced ? nil : Motion.out(Motion.focus), value: focused)
         }
@@ -105,8 +105,10 @@ struct CheckBox: View {
         .background {
             let grow = stage.px(20) * burst
             ZStack {
-                RoundedRectangle(cornerRadius: corner + grow / 2).fill(colors.glow.color.opacity(1 - burst))
-                    .padding(-grow / 2).blur(radius: stage.px(10))
+                if !LightLook.on {
+                    RoundedRectangle(cornerRadius: corner + grow / 2).fill(colors.glow.color.opacity(1 - burst))
+                        .padding(-grow / 2).blur(radius: stage.px(10))
+                }
                 RoundedRectangle(cornerRadius: corner + grow)
                     .stroke(colors.accent.color.opacity(0.7 * (1 - burst)), lineWidth: stage.px(2 * (1 - burst) + 1))
                     .padding(-grow)

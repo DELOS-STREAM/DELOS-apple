@@ -222,11 +222,14 @@ private struct ToastCard: View {
             // The soft drop shadow and the kind-colored halo (no glass: an opaque card reads over any frame of a stream):
             // drawn as the Android card draws them, in one-pixel-class rings that fade with the eased falloff
             .background {
-                Canvas { context, size in
-                    drawHalos(&context, size: size, look: look, glow: glow, spread: spread, opacity: opacity)
+                // Not in the light look: some dozens of strokes at every frame the toast shows. The opaque card and its colored edge stay
+                if !LightLook.on {
+                    Canvas { context, size in
+                        drawHalos(&context, size: size, look: look, glow: glow, spread: spread, opacity: opacity)
+                    }
+                    .padding(-unit * (ToastTiming.glowReach + 4))
+                    .allowsHitTesting(false)
                 }
-                .padding(-unit * (ToastTiming.glowReach + 4))
-                .allowsHitTesting(false)
             }
             .overlay { shape.inset(by: -unit).stroke(look.fill.opacity(0.35 * glow).color, lineWidth: unit) }
             .scaleEffect(reduced || age < 0 ? 1 : Motion.lerp(ToastTiming.fromScale, 1, step), anchor: .trailing)

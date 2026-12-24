@@ -44,7 +44,7 @@ extension EnvironmentValues {
 ///
 /// Not glass: primary buttons (solid main color, as on Android), focus rings, progress bars, cover art.
 ///
-/// An Apple TV with an A12 or older draws a plate in its place (``GlassPlate``, ``GlassDetail/plates``).
+/// An Apple TV with an A12 or older draws a plate in its place (``GlassPlate``, ``LightLook/on``).
 struct GlassShape<S: Shape>: View {
     /// What of the surface is drawn: in a ``GlassGroup`` the glass lies under all plates' tints and contents.
     enum Part { case whole, glass, tint }
@@ -71,13 +71,13 @@ struct GlassShape<S: Shape>: View {
 
     var body: some View {
         ZStack {
-            if #available(iOS 26, tvOS 26, macOS 26, *), !flat, !GlassDetail.plates {
+            if #available(iOS 26, tvOS 26, macOS 26, *), !flat, !LightLook.on {
                 if part != .tint { Color.clear.glassEffect(look.glass, in: shape) }
                 // The tint lies over the glass as a plain translucent fill. As the glass's own tint (`Glass.tint`) it turned the
                 // glass into a solid grey plate that showed nothing of the background (owner, 2026-12-15)
                 if part != .glass, let fill = look.fill { shape.fill(fill.color) }
             } else if part != .glass {
-                if flat || !GlassDetail.plates {
+                if flat || !LightLook.on {
                     shape.fill(tint.color)
                 } else {
                     GlassPlate(shape: shape, fill: GlassDetail.plate(tint, role: role, scrim: overMedia ? colors.scrim : nil))
@@ -123,37 +123,18 @@ enum GlassShare {
     static let tint = 0.5
 }
 
-/// How much of the glass this device draws, decided here alone.
+/// How the glass is drawn: in groups, and as plates in the light look (``LightLook``). An A12 at 4K drew the stream menu at 22 fps with
+/// Liquid Glass and at 54 without glass and blur (DELOS-apple#93; docs/ARCHITECTURE.md, "Glass").
 enum GlassDetail {
-    /// Every glass surface is a ``GlassPlate``: the Apple TVs with an A12 or older (Apple TV 4K 2nd generation, Apple TV 4K, Apple TV HD).
-    /// An A12 at 4K drew the stream menu at 22 fps with Liquid Glass and at 54 without (DELOS-apple#93; docs/ARCHITECTURE.md, "Glass").
-    /// -DelosGlass plate or glass forces either look in debug builds.
-    static let plates: Bool = {
-        #if DEBUG
-        if let look = UserDefaults.standard.string(forKey: "DelosGlass") { return look == "plate" }
-        #endif
-        #if os(tvOS)
-        return plates(appleTVChip: DeviceFacts.chip)
-        #else
-        return false
-        #endif
-    }()
-
     /// Neighbouring glass is drawn in one pass (``GlassGroup``). Not on iPhone and iPad, where each small glass reacts to the touch on it
     /// (`interactive`), which a glass drawn away from its element does not get; not where there is no glass.
     static let grouped: Bool = {
         #if os(iOS)
         return false
         #else
-        if #available(tvOS 26, macOS 26, *) { return !plates } else { return false }
+        if #available(tvOS 26, macOS 26, *) { return !LightLook.on } else { return false }
         #endif
     }()
-
-    /// Whether an Apple TV with this [chip] ("Apple A12") draws plates; a chip it does not know draws glass.
-    static func plates(appleTVChip chip: String) -> Bool {
-        guard let name = chip.firstMatch(of: /^Apple A(\d+)/), let generation = Int(name.1) else { return false }
-        return generation <= 12
-    }
 
     /// The fill of a plate for a surface with this [tint]. The tokens' alphas are meant for a flat fill, so a small plate has its own; a
     /// large one has a text to read over a picture nothing blurs, so it is at least ``readable``. Over the stream's video ([scrim]) both are
@@ -174,7 +155,7 @@ enum GlassDetail {
     static let lift = 0.3
 }
 
-/// Glass without its blur (``GlassDetail/plates``): the surface's tint (``GlassDetail/plate(_:role:scrim:)``) and the light the glass has
+/// Glass without its blur (``LightLook/on``): the surface's tint (``GlassDetail/plate(_:role:scrim:)``) and the light the glass has
 /// on its edge.
 private struct GlassPlate<S: Shape>: View {
     let shape: S

@@ -44,10 +44,12 @@ struct ProfileScreen: View {
         let avatar = AvatarBadge(avatar: .of(profile.avatar), size: side, iconSize: side / 2)
             .background {
                 // box-shadow: 0 30px 80px -24px glow: a blur of 80 (sigma 40) of the circle shrunk by the spread
-                Circle().fill(colors.glow.color)
-                    .padding(stage.px(24))
-                    .blur(radius: stage.px(40))
-                    .offset(y: stage.px(30))
+                if !LightLook.on {
+                    Circle().fill(colors.glow.color)
+                        .padding(stage.px(24))
+                        .blur(radius: stage.px(40))
+                        .offset(y: stage.px(30))
+                }
             }
         let texts = VStack(alignment: beside ? .leading : .center, spacing: stage.px(18 * stage.compactScale)) {
             Text(profile.name)

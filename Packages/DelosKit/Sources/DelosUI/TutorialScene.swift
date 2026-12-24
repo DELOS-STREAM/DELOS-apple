@@ -216,7 +216,7 @@ struct TutorialCovers: View {
             .clipShape(RoundedRectangle(cornerRadius: stage.px(26 * scale), style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: stage.px(26 * scale + 6), style: .continuous)
                 .inset(by: -stage.px(6)).stroke(colors.accent.color, lineWidth: stage.px(4)).opacity(focused ? 1 : 0))
-            .shadow(color: focused ? colors.glow.color : .clear, radius: stage.px(30))
+            .softShadow(color: focused ? colors.glow.color : .clear, radius: stage.px(30))
             .scaleEffect((focused ? HomeCompact.focusScale : 1) * (state.launching && i == selected ? 1.08 : 1))
             .offset(y: i == selected && goal == .info ? pull : 0)
             .animation(Motion.spring(Motion.focus), value: focused)

@@ -379,7 +379,7 @@ struct DockButton: View {
             .background {
                 if primary {
                     Circle().fill(colors.accent.color)
-                        .shadow(color: colors.accent.color.opacity(0.45), radius: stage.px(20 * size / 124), y: stage.px(14))
+                        .softShadow(color: colors.accent.color.opacity(0.45), radius: stage.px(20 * size / 124), y: stage.px(14))
                 } else {
                     Circle().fill(Color.white.opacity(focused ? 0.2 : hovered ? 0.18 : 0.08))
                         .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: stage.px(1)))

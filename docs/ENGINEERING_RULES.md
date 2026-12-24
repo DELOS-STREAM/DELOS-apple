@@ -25,6 +25,13 @@ slides, a still benchmark page, a light first profile). Those reductions were on
 limit, and the owner had to ask for the full look back (2026-12-16). Port a performance reduction only where the Apple
 device has the same limit; a platform being a TV is not a reason by itself.
 
+## Every effect has a decided light look
+
+An Apple TV with an A12 or older has that limit, measured (DELOS-apple#93), and draws the light look
+([ARCHITECTURE.md](ARCHITECTURE.md#the-light-look)). The full look's effects are never added there as they are (owner, 2026-12-24): a new or
+changed effect is finished only when `tools/effects/effects.txt` says what the light look does about it. `tools/effects/check_effects.py`
+fails without that, and a failure blocks the merge.
+
 ## Focus never touches the neighbour
 
 A focused item's ring, glow and lift never touch or overlap the next item, on every screen and every platform: cards,

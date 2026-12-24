@@ -174,7 +174,8 @@ enum Motion {
 /// focus stepped fast on a 4K 144 Hz TV): the Game info chip is a dark pill without Liquid Glass, the focused cover's glow is a plain
 /// shadow instead of the blurred, masked spread glow and the light sweep is off. The row's faded ends keep the dissolve (owner,
 /// 2026-12-21: no visible cost). The focus scale, ring and pulse stay. iPad and iPhone keep the full look.
-enum LiteLook {
+/// Not the light look of weak Apple TVs (``LightLook``), which adds to this one.
+enum PlainCovers {
     #if os(macOS) || os(tvOS)
     static let on = true
     #else

@@ -230,7 +230,7 @@ struct ChipFocus: ViewModifier {
     func body(content: Content) -> some View {
         let look = host ?? .chip
         content
-            .shadow(color: focused && look.glow ? colors.glow.color : .clear, radius: look.glow ? stage.px(25) : 0, y: stage.px(18))
+            .softShadow(color: focused && look.glow ? colors.glow.color : .clear, radius: look.glow ? stage.px(25) : 0, y: stage.px(18))
             .animation(.focusRing(focused: focused), value: focused)
             .scaleEffect(focusScale(focused: focused, pressed: pressed, focus: look.scale))
             .animation(.focusScale(pressed: pressed, reduced: reduced), value: ChipScaleState(focused: focused, pressed: pressed))

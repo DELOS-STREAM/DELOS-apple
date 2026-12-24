@@ -28,10 +28,10 @@ enum AnimatedPlayback {
         visible && foreground && !streaming && !reducedMotion && !systemReduceMotion
     }
 
-    /// Whether a playing cover holds the frame it shows: in the background, and on an Apple TV with an A12 or older ([plates]) through a
+    /// Whether a playing cover holds the frame it shows: in the background, and in the [light] look (``LightLook``) through a
     /// run of fast focus steps, where all the visible covers' new frames come on top of the glide (with the artwork still its row went
     /// from 28 to 36 fps, DELOS-apple#93). It plays on from that frame when the run ends.
-    static func held(foreground: Bool, focusRun: Bool, plates: Bool = GlassDetail.plates) -> Bool { !foreground || (focusRun && plates) }
+    static func held(foreground: Bool, focusRun: Bool, light: Bool = LightLook.on) -> Bool { !foreground || (focusRun && light) }
 
     /// Whether [layer] stops the library's animated artwork (`layerStopsDashboardArt`): a dialog covers the screen. A
     /// context menu does not: the covers stay visible beside its card (only dimmed), so they keep playing, without a restart.

@@ -43,6 +43,7 @@ transports/providers, never the configured endpoint or the owner's paired PC.
 | `sh tools/test.sh` | The package tests, the core's video packet counter test, the app build for the iOS and tvOS simulators and for the Mac, and the repository checks |
 | `cd Packages/DelosKit && swift test` | Only the package tests, on the Mac |
 | `sh tools/tv-focus.sh` | Where the Siri Remote takes the focus, in the Apple TV simulator (about 3 minutes) |
+| `python3 tools/effects/check_effects.py` | Every costly effect has a decided light look for an Apple TV with an A12 or older ([ARCHITECTURE.md](ARCHITECTURE.md#the-light-look)); part of `tools/test.sh` |
 | `python3 tools/l10n/import_android.py ../Delos` | Regenerates the String Catalog from a DELOS for Android checkout (after editing `tools/l10n/keys.txt`) |
 | `python3 tools/icon/generate_app_icon.py` | Redraws the app icon catalog (`App/Shared/Assets.xcassets`): iOS, iPadOS and macOS icons from the numbers of the Android icon's vector, the tvOS layered icons and top shelf from the approved artwork in `tools/icon/tvos/` (needs Pillow) |
 
@@ -69,8 +70,8 @@ client identity, none of the app's own data. `-DelosScreen <name>` then opens `s
 `-DelosDemoInput controller|touch|keyboard` sets the kind of input the hints and the back arrow start with (`controller` also
 counts a pad as connected, which the simulator lacks); `-DelosDemoProblem YES` shows the offer to report a crash of the last run;
 `-DelosScreen streampreview` is the interface test's stream menu over its moving picture, without a stream: the command `streammenu` opens
-and closes it, `streampage` its Statistics page; `-DelosGlass plate` draws the plates of an Apple TV with an A12 instead of Liquid Glass,
-`-DelosGlass glass` the glass on such an Apple TV (with or without the demo, [ARCHITECTURE.md](ARCHITECTURE.md#glass));
+and closes it, `streampage` its Statistics page; `-DelosLook light` draws the light look of an Apple TV with an A12,
+`-DelosLook full` the full look on such an Apple TV (with or without the demo, [ARCHITECTURE.md](ARCHITECTURE.md#the-light-look));
 `-DelosMuteMedia YES` starts every trailer of the overview muted, so a simulator stays silent (`tools/sim-walkthrough.sh` always
 passes it; pass it whenever a simulator may play a video);
 `-DelosDemoCommands "w3 menu w1 down accept"` routes commands through the real router like a controller would (`up down left right

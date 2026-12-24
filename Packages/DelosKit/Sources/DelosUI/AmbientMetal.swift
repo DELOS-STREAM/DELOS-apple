@@ -28,6 +28,17 @@ struct AmbientMetalBackground {
     var tints: BackdropTintClock
     /// Stands still on the frame it shows.
     var paused = false
+    /// One still picture (``LightLook``): at ``stillTime``, in the colours the moving one settles in, drawn again only for a change
+    /// (another game, the theme, the size).
+    var still = false
+    /// The still picture's place on the background's clock (`Backdrop.kt · STILL_BACKGROUND_T`).
+    static let stillTime = 14.0
+
+    /// Whether a still picture of [other] is this one's.
+    func looksLike(_ other: AmbientMetalBackground) -> Bool {
+        colors == other.colors && style == other.style && gameColors == other.gameColors && pending == other.pending
+            && heroActive == other.heroActive && still == other.still
+    }
 
     /// Whether this style is drawn here (the still one stays in SwiftUI).
     static func draws(_ style: BackgroundStyle) -> Bool { style != .still }
@@ -85,6 +96,7 @@ extension AmbientMetalBackground: UIViewRepresentable {
 
 final class AmbientMetalView: UIView {
     let renderer = AmbientRenderer()
+    private var foreground: (any NSObjectProtocol)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -98,6 +110,12 @@ final class AmbientMetalView: UIView {
         super.didMoveToWindow()
         renderer.layer.contentsScale = window?.interfaceDisplayScale ?? 1
         if window != nil { renderer.start(link: CADisplayLink(target: renderer, selector: #selector(AmbientRenderer.tick(_:)))) } else { renderer.stop() }
+        if let foreground { NotificationCenter.default.removeObserver(foreground) }
+        // Nothing may be drawn in the background: a still picture that changed there is drawn on the way back
+        foreground = window == nil ? nil : NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak renderer] _ in
+                MainActor.assumeIsolated { renderer?.redrawStill() }
+            }
     }
 
     override func layoutSubviews() {
@@ -120,9 +138,11 @@ final class AmbientRenderer: NSObject {
             guard let inputs else { return }
             let fps = inputs.heroActive ? 30 : AmbientSchedule.rate
             if fps != self.fps { self.fps = fps; applyRate() }
-            link?.isPaused = inputs.paused
+            let changed = oldValue.map { !inputs.looksLike($0) } ?? true
+            if changed { stillDrawn = false }
+            link?.isPaused = idle
             // A change (another game, the theme) shows at once, not at the next tick
-            if inputs.colors != oldValue?.colors || inputs.style != oldValue?.style { draw() }
+            if inputs.colors != oldValue?.colors || inputs.style != oldValue?.style || (inputs.still && changed) { draw() }
         }
     }
 
@@ -136,6 +156,9 @@ final class AmbientRenderer: NSObject {
     /// The share of the screen's resolution the background is drawn at (``AmbientResolution``).
     private var resolution = AmbientResolution()
     private var queued = AmbientQueue()
+    /// The layer shows the inputs' still picture; until it does (the GPU was busy, no size yet) the link asks again.
+    private var stillDrawn = false
+    var idle: Bool { inputs.map { $0.paused || ($0.still && stillDrawn) } ?? false }
 
     override init() {
         super.init()
@@ -152,7 +175,8 @@ final class AmbientRenderer: NSObject {
         stop()
         self.link = link
         applyRate()
-        link.isPaused = inputs?.paused == true
+        stillDrawn = false
+        link.isPaused = idle
         link.add(to: .main, forMode: .common)
     }
 
@@ -165,7 +189,14 @@ final class AmbientRenderer: NSObject {
         guard size != self.size else { return }
         self.size = size
         applyResolution()
+        redrawStill()
         draw()
+    }
+
+    /// The still picture is drawn again at the next tick.
+    func redrawStill() {
+        stillDrawn = false
+        link?.isPaused = idle
     }
 
     /// The drawable at the background's resolution; Core Animation scales it up to the layer, so the background keeps its place.
@@ -212,11 +243,15 @@ final class AmbientRenderer: NSObject {
                 self.queued.finished()
                 guard ms > 0 else { return }
                 InterfaceTestSignals.note(.background, value: ms, extra: self.resolution.scale)
+                // A picture drawn once has no frame rate to keep: always at the whole resolution
+                guard self.inputs?.still != true else { return }
                 guard self.resolution.record(gpuMs: ms, budgetMs: budget) else { return }
                 self.applyResolution()
             }
         }
         buffer.commit()
+        stillDrawn = true
+        link?.isPaused = idle
     }
 
     private func pipeline(_ name: String, library: MTLLibrary) -> MTLRenderPipelineState? {
@@ -250,8 +285,9 @@ final class AmbientRenderer: NSObject {
         -> (name: String, values: [Float])? {
         let colors = inputs.colors
         // The prototype advances its clock by 0.016 per 60 Hz frame (0.96 per second); reduced motion slows it down
-        let t = date.timeIntervalSince(inputs.start) * 0.96 * (inputs.slow ? 0.15 : 1)
-        let state = inputs.tints.advance(to: date, target: inputs.gameColors, baseTarget: inputs.heroActive ? 0.12 : 1)
+        let t = inputs.still ? AmbientMetalBackground.stillTime : date.timeIntervalSince(inputs.start) * 0.96 * (inputs.slow ? 0.15 : 1)
+        let state = inputs.still ? inputs.tints.settle(target: inputs.gameColors, baseTarget: inputs.heroActive ? 0.12 : 1)
+            : inputs.tints.advance(to: date, target: inputs.gameColors, baseTarget: inputs.heroActive ? 0.12 : 1)
         let (unit, canvas) = BackgroundParams.canvas(for: size)
         let game = (inputs.gameColors != nil || inputs.pending) ? state.game : nil
         let p = game.map { BackgroundParams(colors: colors, canvas: canvas, t: t, game: $0) }

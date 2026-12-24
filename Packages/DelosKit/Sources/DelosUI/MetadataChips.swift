@@ -127,7 +127,7 @@ struct NativeHDRChip: View {
                     startPoint: .topLeading, endPoint: .bottomTrailing))
                 .overlay(Capsule().fill(Color.black.opacity(0.12)))
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: stage.px(1)))
-                .shadow(color: indigo.opacity(0.35), radius: stage.px(8))
+                .softShadow(color: indigo.opacity(0.35), radius: stage.px(8))
         }
         .accessibilityElement(children: .combine)
     }

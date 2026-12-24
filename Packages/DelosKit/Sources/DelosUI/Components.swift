@@ -171,7 +171,7 @@ struct CircleItem: View {
                 .opacity(focused ? 1 : 0)
             }
         }
-        .background { if pulse { PulseRing(side: side) } }
+        .background { if pulse, !LightLook.on { PulseRing(side: side) } }
         // The glow of a round element, `FocusGlow(26, 70, -16)`: centered on the circle, not moved down
         .background {
             GlowDisc(radius: stage.px(side / 2), spread: -stage.px(16), blur: stage.px(70), color: colors.glow)

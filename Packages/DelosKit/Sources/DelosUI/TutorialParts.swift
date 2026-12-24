@@ -279,10 +279,11 @@ private struct TutorialStageCard<Content: View>: View {
         ZStack {
             // Liquid Glass under an ancestor clip cannot sample its backdrop.
             GlassShape(shape, tint: colors.surface.opacity(0.55), role: .panel)
-            TimelineView(.animation(paused: reduced)) { timeline in
+            let breathes = LightLook.loops(reduced: reduced)
+            TimelineView(.animation(paused: !breathes)) { timeline in
                 let period = StreamDockLayout.breathe * 2 / 1000
                 let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period * 2) / period
-                let breathe = reduced ? 0.5 : (1 - cos(min(phase, 2 - phase) * .pi)) / 2
+                let breathe = breathes ? (1 - cos(min(phase, 2 - phase) * .pi)) / 2 : 0.5
                 Canvas { context, size in
                     let pool = success ? tutorialGreen : colors.accent
                     let radius = min(size.width, size.height) * (0.62 + 0.06 * breathe)
@@ -432,9 +433,10 @@ private struct TutorialPulsingGlyph: View {
     @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
-        TimelineView(.animation(paused: reduced)) { timeline in
+        let breathes = LightLook.loops(reduced: reduced)
+        TimelineView(.animation(paused: !breathes)) { timeline in
             let ms = timeline.date.timeIntervalSinceReferenceDate * 1000 - offset
-            let press = reduced ? 1 : ms.truncatingRemainder(dividingBy: 1400) / 1400
+            let press = breathes ? ms.truncatingRemainder(dividingBy: 1400) / 1400 : 1
             let down = press < 0.1 ? press / 0.1 : press < 0.3 ? 1 - (press - 0.1) / 0.2 : 0
             GlyphButton(button: glyph, size: TutorialTryPill.glyph).scaleEffect(1 - 0.14 * down)
         }
@@ -625,6 +627,10 @@ struct TutorialCardGlows: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
+        if !LightLook.on { glows }
+    }
+
+    private var glows: some View {
         GeometryReader { proxy in
             let frames = cards.map { (rect: proxy[$0.bounds], corner: stage.px($0.corner)) }
             ForEach(Array(cards.enumerated()), id: \.offset) { i, card in
@@ -842,7 +848,7 @@ struct TutorialStartButton: View {
         .frame(height: stage.px(86))
         .background(Capsule().fill(colors.accent.color))
         .overlay(Capsule().inset(by: -stage.px(4)).stroke(colors.accent.color, lineWidth: stage.px(4)).opacity(focused ? 1 : 0))
-        .shadow(color: focused ? colors.glow.color : .clear, radius: stage.px(30))
+        .softShadow(color: focused ? colors.glow.color : .clear, radius: stage.px(30))
         .scaleEffect(focused ? 1.06 : 1)
         .animation(Motion.spring(Motion.focus), value: focused)
         .padding(stage.px(room))

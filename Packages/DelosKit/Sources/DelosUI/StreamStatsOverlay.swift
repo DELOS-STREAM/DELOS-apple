@@ -455,9 +455,13 @@ struct StreamStatsOverlay: View {
         .background {
             ZStack {
                 // Frosted glass as Android's notch window (owner, 2026-12-06: Liquid Glass did not suit the notch; Full keeps it): the
-                // system's blur under Android's 72 % plate
-                shape.fill(.ultraThinMaterial)
-                shape.fill(colors.bg.opacity(0.72).color)
+                // system's blur under Android's 72 % plate; in the light look a denser plate alone, no blur of the video at every frame
+                if LightLook.on {
+                    shape.fill(colors.bg.opacity(GlassDetail.readable).color)
+                } else {
+                    shape.fill(.ultraThinMaterial)
+                    shape.fill(colors.bg.opacity(0.72).color)
+                }
                 shape.fill(LinearGradient(
                     stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 0.42)],
                     startPoint: .leading, endPoint: .trailing))

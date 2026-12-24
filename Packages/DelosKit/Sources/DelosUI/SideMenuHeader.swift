@@ -145,7 +145,7 @@ struct SideMenuHeader: View {
 }
 
 /// The 12 px dot of a PC's state: green with its glow while online, the main color with a slow pulse while it streams,
-/// the second accent blinking while it connects, a ring while it sleeps, grey while offline. Reduced motion: no pulse.
+/// the second accent blinking while it connects, a ring while it sleeps, grey while offline. Reduced motion and the light look: no pulse.
 struct SidePCDot: View {
     let state: SidePCState
     @Environment(\.delosColors) private var colors
@@ -158,9 +158,9 @@ struct SidePCDot: View {
         Group {
             switch state {
             case .online:
-                Circle().fill(RGBA.onlineGreen.color).shadow(color: RGBA.onlineGreen.color, radius: stage.px(5))
+                Circle().fill(RGBA.onlineGreen.color).modifier(DotGlow(color: RGBA.onlineGreen.color, radius: stage.px(5)))
             case .streaming:
-                Circle().fill(colors.accent.color).shadow(color: colors.accent.color, radius: stage.px(beat ? 1 : 6))
+                Circle().fill(colors.accent.color).modifier(DotGlow(color: colors.accent.color, radius: stage.px(beat ? 1 : 6)))
                     .scaleEffect(beat ? 0.8 : 1)
             case .connecting:
                 Circle().fill(colors.accent2.color).opacity(beat ? 0.25 : 1)
@@ -173,7 +173,7 @@ struct SidePCDot: View {
         .frame(width: size, height: size)
         .task(id: "\(state) \(reducedMotion)") {
             beat = false
-            guard !reducedMotion, state == .streaming || state == .connecting else { return }
+            guard LightLook.loops(reduced: reducedMotion), state == .streaming || state == .connecting else { return }
             withAnimation(.easeInOut(duration: state == .streaming ? 0.8 : 0.5).repeatForever(autoreverses: true)) { beat = true }
         }
     }

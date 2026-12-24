@@ -2162,11 +2162,10 @@ GPU time per rendered frame in the Apple TV simulator (4K, an M6 Mac shared with
 The settings search went from 57 glass passes to 6.
 
 **Plates on an A12 or older.** The Apple TVs up to the A12 (Apple TV 4K 2nd generation, Apple TV 4K, Apple TV HD) draw every glass surface as a
-plate without blur: `GlassPlate`, the surface's tint and the light of the glass's edge. `GlassDetail.plates` decides it once from the chip's
-name; nothing else asks for the chip. A large plate is at least 84 % opaque so its text reads over a sharp picture, and over the stream's
-video plates are near the scrim's dark, as the glass is there. The blur of the stream behind its menu and of the screen under a dialog
-stay. Newer Apple TVs, iPhone, iPad and the Mac draw Liquid Glass. `-DelosGlass plate` shows the plates in any debug build. What this gives on
-an A12 itself has not been measured yet: the interface test's `look` line says `glass=plate` there.
+plate without blur: `GlassPlate`, the surface's tint and the light of the glass's edge ([The light look](#the-light-look)). A large plate is
+at least 84 % opaque so its text reads over a sharp picture, and over the stream's video plates are near the scrim's dark, as the glass is
+there. Newer Apple TVs, iPhone, iPad and the Mac draw Liquid Glass. What this gives on an A12 itself has not been measured yet: the interface
+test's `look` line says `glass=plate` there.
 
 `tools/ui/check_glass.py` (run by `tools/test.sh`) flags every line of `DelosUI` that fills a shape or a background with a
 translucent color (`.opacity(…)`, an `opacity:` or `alpha:` component, a material, the `surface`, `surface2`, `surface3` and
@@ -2178,6 +2177,41 @@ element and the gap is filled with the background color; the glow is a box-shado
 the chip's `14 / 40 / -12`; `focusLook(glowSpread:gap:)`), drawn as a blurred, shrunk copy of the element's shape and
 never under the element itself (its glass would show it through). A focused cover also has the online pulse. The circles of
 a row (`CircleRow`) share one ring that glides to the focused one over 560 ms (`GlideRing`, `glideRingHost`).
+
+## The light look
+
+The interface has two looks (owner, 2026-12-24; the rule, the same for every platform, is in
+[PERFORMANCE.md of DELOS for Android](https://github.com/DELOS-STREAM/DELOS-android/blob/main/docs/gui/PERFORMANCE.md#the-light-look)): the
+**full look** of every device, and the **light look** of an Apple TV with an A12 or older. Layout, texts, input, focus motion, entrances and
+behaviour are the same; an effect that only decorates is off there or has a cheap form. `LightLook.on` decides it once from the chip's name
+and nothing else asks for the chip; `-DelosLook light` or `full` forces either look in a debug build.
+
+| Part | Full look | Light look |
+|---|---|---|
+| Glass, materials | Liquid Glass | Plates (`GlassPlate`), the compact statistics too |
+| Blur of the video behind the stream menu, of the screen under a dialog, the side menu or the portal, and of what enters or leaves | yes | none (`softBlur`): the scrims and the plates carry the texts; the portal's scrim is 94 % |
+| Focus glows, drop shadows | blurred | none (`softShadow`, `GlowDisc`, `PlateGlow`): ring, scale and plate show the focus |
+| Shadows under texts | blurred | sharp (`textShadow`), none under a dark text of the light theme |
+| The animated background, the PlayStation one | moves | the chosen background as one still picture, drawn again only for another game, theme or size (`AmbientMetalBackground.still`); the PlayStation one without its dust |
+| The game background | tilts, an animated one plays | still, its first frame |
+| Pulses, bobs, breathing glows | run | still or away (`LightLook.loops`); the Play pill's sweep runs, as on a TV on Android |
+| Connecting to a PC | ripples over the whole screen | one arc orbiting in the orb, as `TvLoader` on Android |
+| A stream's start | the tunnel | the still scene of reduced motion |
+| Lists' ends | dissolve | fade (`EdgeDissolve.sigma`) |
+| Animated covers | play | play, and hold their frame through fast focus steps |
+| Still passes over the whole screen (the game background's fade, game info's backdrop) | drawn as layers | one texture each (`bakedInLightLook`) |
+
+At rest the library, settings and menus then draw no frame but the clock's, animated artwork, and a text or badges that scroll to be read. An
+effect uses the helpers of `LightLook.swift`, or asks `LightLook` itself. What each part gives on an A12 has not been measured; of the
+old look only glass and blur together, the edges' blur with the glass, and the animated covers were
+([What the glass costs](#what-the-glass-costs), [Edge dissolve](#edge-dissolve)).
+
+**The check** `python3 tools/effects/check_effects.py` (run by `tools/test.sh`) finds every call that costs time on each frame (blur, glass and
+materials, shadow, shader, offscreen layer, mask, clock, endless animation) and compares it with the ledger `tools/effects/effects.txt`, where
+each has its decision (`off`, `light`, `bounded`, `absent`) and the reason. An effect that is new or undecided fails it. It cannot see
+large gradients, big pictures and work done on every focus step: those are for the review.
+
+`PlainCovers` is something else: the plainer covers every Apple TV and the Mac have.
 
 ## Backgrounds
 
@@ -3132,7 +3166,7 @@ arguments. An item outside the strips gets no layer, and a layer
 is drawn again only when its content changes (a scroll, an animation), not at rest. Off, Low Power Mode and reduced motion
 (the profile's Animations or the system's Reduce Motion) draw the plain fade (`EdgeDissolve.sigma`). Apple TV dissolves and
 offers the Edge blur row as the iPad does: Android's TV keeps the plain fade because its boxes are slow, an Apple TV is not
-(owner, 2026-12-16). The exception is an Apple TV with an A12 or older (`GlassDetail.plates`): its edges only fade and
+(owner, 2026-12-16). The exception is an Apple TV with an A12 or older (`LightLook.on`): its edges only fade and
 the row is away. With the blur and the glass off its library row went from 28 to 50 fps (interface test, DELOS-apple#93; the
 two were not measured apart). Its animated covers also hold
 their frame through a run of fast focus steps (`AnimatedPlayback.held`).
@@ -3338,6 +3372,8 @@ thing off, through overrides in memory (`InterfaceTest.off`), each to a look the
 | `artwork` | Covers, logos and game backgrounds are still, the game background does not tilt (`shellCoversArt`, reduced motion's hero) |
 | `scale` | The interface is drawn at 1x (`displayScale`); iPhone and iPad only: Apple TV draws at 1x already (`TVInterfaceScale`), the Mac's scale is the system's |
 
+In the light look `ambient` and `glass` are not compared: neither is there to be switched off.
+
 At the end the GPU benchmark measures DELOS Pearl and DELOS Tide at the profile's stream size once (`GpuBenchmark.run`); the result goes
 into the log only, `GpuFitStore` keeps what it had.
 
@@ -3346,7 +3382,7 @@ into the log only, `GpuFitStore` keeps what it had.
 `grep "\[interface test\]"` finds all of it. A run stays under 25 KB with its times and tags (`InterfaceTestLog.limit`), so it fits into the
 128 KiB of a report beside a stream test's lines. First come `start` (version, build, model, system, chip), `output` (the screen's mode, the
 window, `drawn_at` the interface's scale, the interface's frame rate, Low Power Mode, heat), `look` (the profile's appearance, `glass=liquid` or
-`plate` before system 26 and on an Apple TV up to the A12, `lite_look`, the video renderer choice) and `library` (its size), then a line for every part of a step:
+`plate` before system 26 and on an Apple TV up to the A12, `light_look`, `plain_covers`, the video renderer choice) and `library` (its size), then a line for every part of a step:
 
     step=settings.open | cold s=1.2 fps=26.7 low1=2.3 max=440ms hitch=9/671ms(553.6ms/s) app=4/310ms first=447ms end=1355ms busy=76% block=265ms cpu=89% mem=147MB bg_gpu=0.07ms long=2 at=462ms screen=home>settings main=401ms list(46rows) | warm s=2.4 ...
 
