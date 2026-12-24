@@ -811,6 +811,10 @@ public struct DelosRoot: View {
     /// What the library knows about its games from the metadata service (off without one).
     @State private var metadata: GameMetadataModel
     @State private var appearance: Appearance
+    /// iPhone Duo's layout, animated from one pose to the next; nil on every other device.
+    @State private var duo: Duo?
+    /// The shown screen's buttons in iPhone Duo's rail.
+    @State private var railActions: [DuoRailAction] = []
     @State private var input: MenuInput?
     @State private var feedback: Feedback?
     @State private var introPlayback = IntroPlayback()
@@ -1027,7 +1031,7 @@ public struct DelosRoot: View {
                             // the back arrow closes the search the way B does
                             let search = navigator.chrome.settingsSearch
                             let capturesBack = search || navigator.chrome.overview || navigator.chrome.playStationPairing
-                            TopBar(
+                            let bar = TopBar(
                                 brand: true, navigation: search ? nil : navigation(entry),
                                 // Settings are the profile's, global for every PC (#179): no PC there, a badge names the settings instead
                                 pc: navigator.current.showsNavigation && !search && navigator.current != .settings ? connectedPC : nil,
@@ -1041,8 +1045,14 @@ public struct DelosRoot: View {
                                     else { feedback?.play(.back); go { navigator.back() } }
                                 } : nil,
                                 backMotion: navigator.current.animatesTopBarBack)
-                                // BarZoom zooms the whole bar
-                                .modifier(ZoomedBar())
+                            Group {
+                                if duo?.rail != nil {
+                                    DuoRail(bar: bar, actions: railActions)
+                                } else {
+                                    // BarZoom zooms the whole bar
+                                    bar.modifier(ZoomedBar())
+                                }
+                            }
                                 .modifier(LayerBackdropBlur(active: librarySheetOpen))
                                 // The game overview's viewer covers the whole screen, the bar too (as on Android): its count sits
                                 // where the brand is
@@ -1146,8 +1156,33 @@ public struct DelosRoot: View {
                 // the PlayStation tab and in a PlayStation stream
                 if VolumeDialModel.isSupported { VolumeDialHost(playStation: showsPlayStationDial, palette: overVideoPalette) }
             }
+            // A stream has the whole window and divides it itself; DELOS's own screens stand where the closed display's picture stays
+            .duoArea(duo, duo.map { shellInFront ? $0.main : $0.window })
+            #if os(iOS)
+            .overlay {
+                if let duo, shellInFront { DuoSide(entry: navigator.stack[navigator.stack.count - 1], actions: actions).environment(\.duo, duo) }
+                if let duo, let lower = duo.lower, shellInFront {
+                    DuoShellControls(input: input, values: streamSettings.load(profile: profiles.current?.id ?? ""),
+                                     palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos)
+                        .duoPlaced(lower, in: duo)
+                        .environment(\.stage, duo.stage(in: lower))
+                        .transition(.opacity)
+                }
+            }
+            #endif
         }
         .onPreferenceChange(VideoCoversBackdrop.self) { videoCoversBackdrop = $0 }
+        .onPreferenceChange(DuoRailActions.self) { railActions = $0 }
+        #if os(iOS)
+        .background { DuoProbe().ignoresSafeArea() }
+        // The one place where a pose becomes a layout: what stays does not move, the rest follows in this animation
+        .onChange(of: DuoDevice.shared.window, initial: true) { old, now in
+            let next = now.map { Duo($0, size: appearance.stageSize) }
+            guard let shown = duo, let next, old != nil else { return duo = next }
+            withAnimation(DuoMotion.animation(from: shown.pose, to: next.pose, reduced: systemReduceMotion || appearance.reducedMotion)) { duo = next }
+        }
+        .onChange(of: appearance.stageSize) { _, size in duo = DuoDevice.shared.window.map { Duo($0, size: size) } }
+        #endif
         // The shade follows a swipe, so it is already where the swipe left it when the swipe ends
         .onChange(of: playStation.swipe) { _, swipe in
             guard let swipe else {

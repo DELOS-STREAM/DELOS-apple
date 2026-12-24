@@ -36,7 +36,7 @@ final class LandscapeScene: NSObject, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
-        windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: OrientationLockedContainer.mask(for: windowScene)))
+        OrientationLockedContainer.requestLandscape(windowScene)
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) { phase = .inactive }
@@ -90,14 +90,23 @@ final class OrientationLockedContainer: UIViewController {
         content.didMove(toParent: self)
     }
 
-    /// Landscape, and on iPhone Duo's inner display portrait too (``OrientationRule``), read from the display the scene is
-    /// on now: folding or unfolding asks again.
+    /// Landscape, and on iPhone Duo portrait too (``OrientationRule``), read from the display the scene is on now: folding or
+    /// unfolding asks again.
     static func mask(for scene: UIWindowScene?) -> UIInterfaceOrientationMask {
         guard let scene else { return .landscape }
         let size = scene.screen.nativeBounds.size, scale = max(scene.screen.nativeScale, 1)
         let phone = scene.traitCollection.userInterfaceIdiom == .phone
-        return OrientationRule.allowsPortrait(phone: phone, width: size.width / scale, height: size.height / scale)
-            ? [.landscape, .portrait] : .landscape
+        return switch OrientationRule.turns(phone: phone, width: size.width / scale, height: size.height / scale) {
+        case .landscape: .landscape
+        case .both: [.landscape, .portrait]
+        }
+    }
+
+    /// Asks a landscape-only scene for landscape. Not on iPhone Duo: a request stays in force on the next display, so DELOS closed upright
+    /// stood as an upright band in the middle of the opened device; there the answers above are enough.
+    static func requestLandscape(_ scene: UIWindowScene?) {
+        guard let scene, mask(for: scene) == .landscape else { return }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape))
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
@@ -113,7 +122,7 @@ final class OrientationLockedContainer: UIViewController {
 
     private func updateOrientations() {
         setNeedsUpdateOfSupportedInterfaceOrientations()
-        view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: supportedInterfaceOrientations))
+        Self.requestLandscape(view.window?.windowScene)
     }
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { Self.mask(for: view.window?.windowScene) }

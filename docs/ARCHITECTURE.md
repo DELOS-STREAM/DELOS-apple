@@ -2056,7 +2056,7 @@ One code base; the differences are in `FocusItem`, the root's commands, the stag
 | Look and motion | The full look of the iPad (owner, 2026-12-16: Apple TV hardware does not need Android TV's reductions): the edge dissolve and its Settings row, Home's title and info row sliding with the focus, the library row's glide, the device benchmark's motes and breath, and a first profile with the default appearance (DELOS background, hero blur, animations on). Android's TV reductions exist for slow TV boxes (Android docs/gui/PERFORMANCE.md) and are not ported |
 | Status bar | No touch back button; a wired connection shows no Wi-Fi icon |
 | Storage (decision L7) | Hosts, profiles, per-profile settings, default PC, playtimes and played games are in `UserDefaults` on every platform, which is the one store tvOS keeps (Apple allows 500 KB; a heavy use of 6 profiles, 4 PCs and 80 apps each measures about 217 KB, `StorageMirrorTests`). The planned file store with a mirror was never built, so nothing needs mirroring. Files are caches: the images and, on tvOS, the artwork matches (`Caches/artwork-matches`). The client identity is in the Keychain |
-| Info.plist | `NSLocalNetworkUsageDescription` and `NSBonjourServices` apply; `UIRequiresFullScreen` and `UIStatusBarHidden` are iOS-only settings (`[sdk=iphone*]`) |
+| Info.plist | `NSLocalNetworkUsageDescription` and `NSBonjourServices` apply; `UIStatusBarHidden` is an iOS-only setting (`[sdk=iphone*]`), `UIRequiresFullScreen~ipad` an iPad-only key |
 
 The focus model's `unregister` leaves the focus where it was when a whole screen goes away, so going back returns to the item that was focused.
 

@@ -1,13 +1,17 @@
 import Foundation
 
-/// Which orientations the app turns to. DELOS is landscape only (DELOS for Android: `sensorLandscape`), with one
-/// exception: iPhone Duo's inner display held upright. iOS does not turn a landscape-only app there; it shows it as a
-/// band across the middle of the display (iOS 27.2 simulator), and Apple's guidance asks a game to fill the display in
-/// every pose. A phone's display whose shorter side has at least ``Stage/largeWindowSide`` points is that inner display;
-/// every other iPhone's is at most 440, and iPad and Apple TV stay landscape.
+/// Which orientations the app turns to. DELOS is landscape only (DELOS for Android: `sensorLandscape`), except on iPhone Duo (owner,
+/// 2026-12-24): its outer display is held upright and stands on its side like a tent, its inner display is used wide, upright and as a
+/// clamshell. Every other iPhone's
+/// display is at most ``largestPhoneSide`` points on its shorter side; iPad and Apple TV stay landscape.
 public enum OrientationRule {
-    /// Portrait too: on a phone (`phone`) whose display is `width` × `height` points.
-    public static func allowsPortrait(phone: Bool, width: Double, height: Double) -> Bool {
-        phone && min(width, height) >= Stage.largeWindowSide
+    public enum Turns: Sendable { case landscape, both }
+
+    /// The shorter side of the largest iPhone's display besides iPhone Duo's (440 × 956), points.
+    public static let largestPhoneSide = 440.0
+
+    /// For a phone (`phone`) whose display is `width` × `height` points.
+    public static func turns(phone: Bool, width: Double, height: Double) -> Turns {
+        phone && min(width, height) > largestPhoneSide ? .both : .landscape
     }
 }

@@ -116,6 +116,8 @@ public struct Stage: Equatable, Sendable {
     /// What the status bar of the screen in this stage can show, for its ``contentArea(_:_:reach:)`` (the shell sets it per
     /// screen, ``ScreenBarReach``; Android `StageMetrics.barReach`).
     public internal(set) var barReach: BarReach = .pills
+    /// iPhone Duo's room above and below the content (``Duo/stage(in:rail:)``); nil on every other device.
+    public private(set) var duo: DuoInsets?
 
     /// The smallest text size on this platform where it is one size on every stage: ``tvMinimumText`` on tvOS; elsewhere nil, the
     /// stage's own (``smallestText(scale:)``).
@@ -181,6 +183,16 @@ public struct Stage: Equatable, Sendable {
         )
     }
 
+    /// iPhone Duo's stage for a part of its window [size] points large ([unit] points per stage pixel, the same in every pose). No text on
+    /// it is under 11 points.
+    init(duo: DuoInsets?, size: CGSize, unit: Double, safe: EdgeInsets) {
+        self.init(scale: unit, width: size.width / unit, height: size.height / unit, shape: .compact, safe: safe, minimumText: Self.duoMinimumText)
+        self.duo = duo
+    }
+
+    /// The smallest text on iPhone Duo, points (Apple's guidelines name 11).
+    static let duoMinimumText = 11.0
+
     private init(scale: Double, width: Double, height: Double, shape: StageShape? = nil, safe: EdgeInsets, minimumText: Double) {
         self.scale = scale
         self.width = width
@@ -242,7 +254,7 @@ public struct Stage: Equatable, Sendable {
     /// The one scale of the non-text elements on a compact stage (covers, discs, avatars, gaps): the stage's height against
     /// the 1080 of the design, never under ``minCompactScale``; exactly 1 on every other shape. Text keeps its size.
     public var compactScale: Double {
-        compact ? min(max(height / Self.designHeight, Self.minCompactScale), 1) : 1
+        compact && duo == nil ? min(max(height / Self.designHeight, Self.minCompactScale), 1) : 1
     }
 
     /// A size in stage pixels, in points.
@@ -266,6 +278,7 @@ public struct Stage: Equatable, Sendable {
                              bottom: safe.bottom / zoom, trailing: safe.trailing / zoom),
             minimumText: minimumText)
         zoomed.barReach = barReach
+        zoomed.duo = duo
         return zoomed
     }
 }

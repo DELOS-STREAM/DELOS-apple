@@ -43,11 +43,10 @@ DELOS_KISHI_DRIVER = $(PRODUCT_BUNDLE_IDENTIFIER).kishidriver.dext
 DELOS_EMBED_KISHI_DRIVER = YES
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
-// The full-screen and status bar keys are iOS and iPadOS keys; the Apple TV build does not carry them
-INFOPLIST_KEY_UIRequiresFullScreen[sdk=iphone*] = YES
+// An iOS and iPadOS key; the Apple TV build does not carry it. UIRequiresFullScreen is for iPad alone (Info.plist)
 INFOPLIST_KEY_UIStatusBarHidden[sdk=iphone*] = YES
-// Portrait is listed for iPhone Duo's inner display only: OrientationLock and OrientationLockedContainer keep every other
-// iPhone landscape (OrientationRule)
+// Portrait is listed for iPhone Duo only: OrientationLock and OrientationLockedContainer keep every other iPhone landscape
+// (OrientationRule)
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 INFOPLIST_KEY_GCSupportsControllerUserInteraction = YES

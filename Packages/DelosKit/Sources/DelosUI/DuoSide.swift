@@ -1,0 +1,30 @@
+import SwiftUI
+
+/// The left half of the opened iPhone Duo (``Duo/side``): more of the shown screen's content beside the closed display's picture, which stays as it
+/// is (docs/ARCHITECTURE.md, "iPhone Duo"). Each screen has its panel in a file of its own. It never repeats what ``Duo/main`` shows.
+struct DuoSide: View {
+    let entry: Navigator.Entry
+    let actions: ShellActions
+    @Environment(\.duo) private var duo
+
+    var body: some View {
+        if let duo, let side = duo.side {
+            panel
+                .environment(\.stage, duo.stage(in: side))
+                .duoPlaced(side, in: duo)
+        }
+    }
+
+    @ViewBuilder private var panel: some View {
+        switch entry.screen {
+        case .home(let hostID): HomeDuoSide(hostID: hostID, focus: entry.focus, actions: actions)
+        case .settings: SettingsDuoSide(focus: entry.focus, actions: actions)
+        default: DuoSideRest()
+        }
+    }
+}
+
+/// The panel of a screen that has nothing more to show: DELOS's mark, resting on the background.
+struct DuoSideRest: View {
+    var body: some View { LogoMark().frame(maxWidth: .infinity, maxHeight: .infinity) }
+}

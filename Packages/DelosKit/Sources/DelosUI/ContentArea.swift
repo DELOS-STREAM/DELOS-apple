@@ -116,10 +116,22 @@ struct ContentArea: Equatable, Sendable {
     }
 }
 
+extension ContentArea {
+    /// iPhone Duo's (``DuoInsets``).
+    fileprivate init(top: Double, bottom: Double, stageHeight: Double) {
+        self.top = top
+        self.bottom = bottom
+        self.stageHeight = stageHeight
+    }
+}
+
 extension Stage {
     /// This stage's ``ContentArea`` under what this screen's status bar can show (``barReach``; Android `StageMetrics.contentArea`).
     func contentArea(_ header: ScreenHeader = .statusBar, _ footer: ScreenFooter = .hintBar, reach: Double = 0) -> ContentArea {
-        ContentArea(stageHeight: height, safeTop: safe.top, safeBottom: safe.bottom,
+        if let duo {
+            return ContentArea(top: (header == .edge ? ScreenInsets.gapTop : duo.top) + reach, bottom: safe.bottom + duo.bottom + reach, stageHeight: height)
+        }
+        return ContentArea(stageHeight: height, safeTop: safe.top, safeBottom: safe.bottom,
                     header: header, footer: footer, reach: reach, bar: barReach)
     }
 }

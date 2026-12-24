@@ -7,7 +7,9 @@ only with it; GCSupportsGameMode: the system's Game Mode, which lowers backgroun
 latency of controllers and headphones while DELOS is in front; NSHighResolutionCapable false: the Mac draws the window
 at 1x, because a 4K TV in a scaled mode made it draw 6400 x 3600 and miss frames, DELOS-apple#102, owner 2026-12-21;
 iOS and tvOS ignore it), and what DELOS opens from outside: art:// links
-(CFBundleURLTypes) and .art shortcut files (CFBundleDocumentTypes with their imported type, read in place).
+(CFBundleURLTypes),
+UIRequiresFullScreen for iPad alone (with it iPhone Duo kept DELOS in the outer display's shape, a band in the middle of the opened
+device), and .art shortcut files (CFBundleDocumentTypes with their imported type, read in place).
 UIBackgroundModes audio: while Picture in Picture shows a stream on iPhone and iPad, the app keeps running in the
 background with the stream's audio and its connection (StreamController.pictureInPicture); without the window the stream
 is closed when the app leaves, so nothing plays and the system suspends the app as before. DelosAppGroup: the App Group
@@ -30,6 +32,8 @@ this file with the keys it generates from the INFOPLIST_KEY_* settings in Shared
 	<true/>
 	<key>SUEnableAutomaticChecks</key>
 	<false/>
+	<key>UIRequiresFullScreen~ipad</key>
+	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>GCSupportsGameMode</key>
