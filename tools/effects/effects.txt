@@ -8,7 +8,7 @@ LightLook.swift | offscreen layer | 1 | bounded: bakedInLightLook is the light l
 
 # Backgrounds
 AmbientMetal.swift | clock | 2 | light: the link stands still once the still picture is drawn (AmbientMetalBackground.still)
-AmbientMetal.swift | shader | 1 | light: one drawing for each change of game, theme or size, none at rest
+AmbientMetal.swift | shader | 1 | light: the pattern is drawn once for a kind, theme and size (AmbientPattern) and only recoloured for a game, none at rest
 Backdrop.swift | clock | 3 | off: paused by Backdrop.still; the live game background and its tilt by ShellBackdrop's stillHero
 Backdrop.swift | shader | 2 | bounded: only behind the welcome film (inEffect), and still there
 Backdrop.swift | mask | 1 | bounded: a placeholder background only, and still; a picture has no mask
@@ -60,6 +60,7 @@ WheelScroll.swift | clock | 1 | absent: the Mac's mouse wheel
 VolumeDial.swift | clock | 1 | absent: VolumeDialModel.isSupported is iPhone and iPad
 
 # Loops
+HeldBlocks.swift | endless animation | 1 | off: LightLook.loops, the bars stand still; in the full look only while a direction is held
 PulseOutline.swift | endless animation | 1 | off: its callers, the start screen's PulseRing and the cover's FocusPulse, ask LightLook.on
 HomeScreen.swift | clock | 1 | off: FocusPulse, the same gate
 LayerBob.swift | endless animation | 1 | off: GameInfoHint.bobPaused (LightLook.loops)
