@@ -802,9 +802,19 @@ struct SettingsScreen: View {
 }
 
 extension StreamDevice {
+    /// What ``current`` read last: a settings screen that reads it once it appears starts with it instead of laying itself out twice,
+    /// once without and once with the answer (`SettingsCapabilities.kt:111 · last`).
+    @MainActor private(set) static var last: StreamDevice?
+
+    @MainActor static var current: StreamDevice {
+        let device = read()
+        last = device
+        return device
+    }
+
     /// This device's display, decoders and hardware. The display is the app's window in pixels (``AppScene``): on iPhone Duo
     /// the outer or the inner display, whichever the app is on now; on a full-screen iPhone, iPad or Apple TV the screen.
-    @MainActor static var current: StreamDevice {
+    @MainActor private static func read() -> StreamDevice {
         #if canImport(UIKit)
         let window = AppScene.window
         let screen = window?.windowScene?.screen
@@ -1093,6 +1103,7 @@ struct SettingRowView: View {
         .accessibilityHint(row.enabled ? row.impact.map(ImpactAxes.description) ?? "" : L("settings_screen_unavailable"))
         .accessibilityAddTraits(row.value.isToggle ? .isToggle : [])
         .modifier(RowResetAction(onReset: row.customLine == nil ? nil : onReset))
+        .sliderHold(focused && row.enabled && row.value.isSlider)
     }
 
     /// Whether this row has to stack at its width (``RowValueFit/under(room:name:value:gap:)``); before it is measured, no.
@@ -1103,7 +1114,6 @@ struct SettingRowView: View {
     /// The chips, the name, the value at the right and the notes on one line (``RowBodyLayout``).
     private var beside: some View {
         RowBodyLayout(gap: stage.cpx(RowValueFit.gap), chipsGap: stage.px(4), noteGap: stage.px(4),
-        .sliderHold(focused && row.enabled && row.value.isSlider)
                       minHeight: rowMinHeight(compact: compact || row.attached) - 2 * stage.cpx(RowValueFit.verticalPadding)) {
             chips
             nameLine
@@ -1317,6 +1327,10 @@ extension SettingValue {
         if case .toggle = self { true } else { false }
     }
 
+    var isSlider: Bool {
+        if case .slider = self { true } else { false }
+    }
+
     /// A switch or an action's chevron: its row's name wraps beside it on up to ``RowValueFit/nameLines`` lines.
     var wrapsName: Bool {
         switch self {
@@ -1327,10 +1341,6 @@ extension SettingValue {
 }
 
 extension SettingRow {
-    var isSlider: Bool {
-        if case .slider = self { true } else { false }
-    }
-
     /// What VoiceOver reads as the row's name: the label, then the line under it (a custom row's badge and the profile's
     /// value).
     var accessibilityLabel: String {
