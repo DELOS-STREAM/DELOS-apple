@@ -88,7 +88,7 @@ final class LiveStream: StreamSteps {
         let plan = StreamPlan(
             app: app, settings: settings, display: StreamResolution(width: display.pixelWidth, height: display.pixelHeight),
             decodable: formats, refreshRate: display.maxFramesPerSecond,
-            displaySupportsHDR: HDRDisplay.isSupported,
+            displaySupportsHDR: HDRDisplay.isSupported, hostSupportsHDR: record.streamsHDR,
             virtualDisplayReady: record.virtualDisplay?.capable == true && record.virtualDisplay?.driverReady == true,
             metered: metered, audioRoute: .current, largeScreen: display.largeScreen)
         let nvidia = record.isNvidiaServer
@@ -130,7 +130,8 @@ final class LiveStream: StreamSteps {
             self?.serverCommands = reply.info.serverCommands
         }
         self.plan = (StreamPlan.serverInformation(record, address: client.address, sessionURL: sessionURL), plan.configuration)
-        warnings = StreamWarnings.of(settings: settings, decodable: formats, displaySupportsHDR: HDRDisplay.isSupported, metered: metered)
+        warnings = StreamWarnings.of(settings: settings, decodable: formats, displaySupportsHDR: HDRDisplay.isSupported, metered: metered,
+                                     hdrUnsupportedByHost: plan.hdrUnsupportedByHost)
     }
 
     /// Called each time the PC did not answer the launch and is asked again (the loader's "unlocking" lines).

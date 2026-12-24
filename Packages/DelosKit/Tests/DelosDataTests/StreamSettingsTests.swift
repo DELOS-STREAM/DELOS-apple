@@ -386,6 +386,43 @@ import Testing
         #expect(plan.configuration.supportedVideoFormats.isDisjoint(with: .tenBit))
     }
 
+    /// Android's `negotiatedHdr` (NvConnection.java:300-304): no 10-bit codec on the PC, no HDR in the request, and the stream says so.
+    @Test func aPCWithoutA10BitCodecStreamsSDR() {
+        func plan(_ codec: VideoCodec, hdr: Bool = true, host: Bool) -> StreamPlan {
+            var s = StreamSettings()
+            s.codec = codec
+            s.hdr = hdr
+            return StreamPlan(
+                app: HostApp(id: 7, title: "Desktop"), settings: s, display: StreamResolution(width: 1920, height: 1080),
+                decodable: tenBitDevice.union(.pyroWave), refreshRate: 60, displaySupportsHDR: true, hostSupportsHDR: host)
+        }
+        for codec in [VideoCodec.automatic, .hevc, .av1, .pyroWave] {
+            let sdr = plan(codec, host: false)
+            #expect(!sdr.request.hdr && sdr.hdrUnsupportedByHost)
+            #expect(sdr.configuration.supportedVideoFormats.isDisjoint(with: .tenBit))
+            #expect(sdr.configuration.supportedVideoFormats.contains(.hevc))
+            #expect(plan(codec, host: true).request.hdr && !plan(codec, host: true).hdrUnsupportedByHost)
+        }
+        // Nothing was wanted, nothing to say
+        #expect(!plan(.automatic, hdr: false, host: false).hdrUnsupportedByHost)
+        #expect(!plan(.h264, host: false).hdrUnsupportedByHost)
+    }
+
+    @Test(arguments: [
+        (0, false, true), (0x1 | 0x100, false, false), (0x1 | 0x100 | 0x200, true, true), (0x1 | 0x20000, true, true),
+        (0x1 | 0x100 | 0x10000, false, false),
+    ])
+    func thePCsCodecsTellWhetherItStreamsHDR(modes: Int, streams: Bool, may: Bool) throws {
+        let info = try ServerInfo.parse(Data("""
+        <root status_code="200"><hostname>PC</hostname><uniqueid>pc</uniqueid><HttpsPort>47984</HttpsPort>\
+        <appversion>7.1.431.-1</appversion><PairStatus>1</PairStatus><ServerCodecModeSupport>\(modes)</ServerCodecModeSupport>\
+        <state>SUNSHINE_SERVER_FREE</state></root>
+        """.utf8))
+        let record = HostRecord(firstReply: ServerInfoReply(
+            info: info, address: HostAddress(host: "192.168.1.5", port: 47989), source: .plainHTTP))
+        #expect(record.streamsHDR == streams && record.mayStreamHDR == may)
+    }
+
     @Test func hdrIsStoredLeniently() throws {
         var s = StreamSettings()
         #expect(!s.hdr)

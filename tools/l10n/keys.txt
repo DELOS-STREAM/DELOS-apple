@@ -674,6 +674,7 @@ artwork_unreachable
 # Stream: loader, menu, exit and result overlay
 conn_app_minimized
 conn_app_not_found
+conn_hdr_unsupported_host
 conn_launch_failed
 conn_resume_failed
 conn_resume_foreign

@@ -151,7 +151,7 @@ struct StreamScreen: View {
         let screen = device.screen(settings)
         var options = settings.videoRenderOptions(
             displayWidth: screen.width, displayHeight: screen.height, decodable: device.decodable,
-            displaySupportsHDR: device.hdrDisplay, largeScreen: device.largeScreen)
+            displaySupportsHDR: device.hdrDisplay, hostSupportsHDR: hosts.host(hostID)?.mayStreamHDR ?? true, largeScreen: device.largeScreen)
         options.reducedMotion = reducedMotion
         // This console model's PlayStation settings (#180): a PS4 and a PS5 keep their own
         let consoleSettings = PlayStationSettings(ps5: playStation?.console.target.isPS5 ?? true)
@@ -712,7 +712,7 @@ struct StreamContent: View {
             guard guidePending, !controller.menuOpen, controller.phase == .streaming else { return }
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled, !controller.menuOpen, controller.phase == .streaming else { return }
-            controller.firstUse.showGuide(input: currentTutorialInput(), device: tutorialDevice(settings),
+            controller.firstUse.showGuide(input: guideInput(), device: tutorialDevice(settings),
                                           playStation: controller.menuVariant == .playStation)
         }
         // The overlay appears and goes with its animation while it is on, the stream has arrived and, with the menu open,

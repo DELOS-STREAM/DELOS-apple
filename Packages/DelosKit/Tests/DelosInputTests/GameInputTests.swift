@@ -281,6 +281,34 @@ private final class Record {
         #expect(!sink.sent.contains(.mouseButton(.middle, false)))
     }
 
+    @Test func turningTheMouseEmulationOffReleasesTheClicksItHolds() {
+        let sink = EventSink()
+        let record = Record()
+        var options = ControllerOptions()
+        options.motionSensors = false
+        let input = GameInput(sink: sink, options: options) {}
+        input.clock = { record.now }
+        input.onEvent = { record.events.append($0) }
+        let pad = GCController.withExtendedGamepad()
+        input.attach(pad)
+        let id = ObjectIdentifier(pad)
+        input.send(snapshot { $0.menu = true }, from: id)
+        record.now = 800
+        input.send(GamepadSnapshot(), from: id)
+        input.mouseButton(.middle, pressed: true)
+        input.send(snapshot { $0.a = true; $0.b = true }, from: id)
+        // A second long Start with A and B still down
+        record.now = 2000
+        input.send(snapshot { $0.a = true; $0.b = true; $0.menu = true }, from: id)
+        sink.clear()
+        record.now = 2800
+        input.send(snapshot { $0.a = true; $0.b = true }, from: id)
+        #expect(record.events == [.mouseEmulation(on: true), .mouseEmulation(on: false)])
+        #expect(sink.sent.contains(.mouseButton(.left, false)))
+        #expect(sink.sent.contains(.mouseButton(.right, false)))
+        #expect(!sink.sent.contains(.mouseButton(.middle, false)), "a real mouse's button stays held")
+    }
+
     private func snapshot(_ change: (inout GamepadSnapshot) -> Void) -> GamepadSnapshot {
         var pad = GamepadSnapshot()
         change(&pad)

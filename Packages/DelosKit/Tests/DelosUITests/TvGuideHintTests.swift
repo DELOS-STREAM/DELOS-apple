@@ -1,3 +1,4 @@
+@testable import DelosInput
 import Testing
 @testable import DelosUI
 
@@ -10,6 +11,22 @@ struct TvGuideHintTests {
         #expect(hint.text == L("hint_guide_title"))
         #expect(hint.rows.map(\.text) == [L("hint_guide_pc")])
         #expect(hint.note == L("hint_guide_note_tv"))
+    }
+
+    /// A touch or the pointer in the game does not take the hint away from a connected pad (336c9c0e5 of DELOS for Android).
+    @Test(arguments: [InputKind.touch, .pointer, .keyboard]) func guideHintFollowsAConnectedPad(lastUsed: InputKind) {
+        let glyphs = ControllerGlyphs()
+        glyphs.debugForce(.controller)
+        glyphs.note(lastUsed)
+        #expect(currentTutorialInput(glyphs) != .controller)
+        #expect(guideInput(glyphs) == .controller)
+    }
+
+    @Test func guideHintIsTheRemotesWhileTheRemoteIsUsed() {
+        let glyphs = ControllerGlyphs()
+        glyphs.debugForce(.controller)
+        glyphs.debugForceRemote()
+        #expect(guideInput(glyphs) == .remote)
     }
 
     @Test func tvNoteIsOnlyOnTV() throws {

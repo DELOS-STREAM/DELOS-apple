@@ -75,5 +75,8 @@ import Testing
         #expect(settings.videoRenderOptions(displayWidth: 1920, displayHeight: 1080, decodable: main10, displaySupportsHDR: true).hdr)
         #expect(!settings.videoRenderOptions(displayWidth: 1920, displayHeight: 1080, decodable: main10, displaySupportsHDR: false).hdr)
         #expect(!settings.videoRenderOptions(displayWidth: 1920, displayHeight: 1080, decodable: [.h264], displaySupportsHDR: true).hdr)
+        // A PC that cannot encode HDR: the TV is not switched to it either
+        #expect(!settings.videoRenderOptions(
+            displayWidth: 1920, displayHeight: 1080, decodable: main10, displaySupportsHDR: true, hostSupportsHDR: false).hdr)
     }
 }

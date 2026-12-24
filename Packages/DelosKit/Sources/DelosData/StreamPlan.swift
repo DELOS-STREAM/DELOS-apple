@@ -3,16 +3,30 @@ import DelosHost
 import struct DelosMedia.AudioOutputRoute
 import Foundation
 
+extension HostRecord {
+    /// The PC encodes HEVC Main10 or AV1 Main10, as its last answer says (NvConnection.java:301).
+    public var streamsHDR: Bool {
+        !ServerCodecModes(rawValue: Int32(truncatingIfNeeded: codecModeSupport)).isDisjoint(with: .hdr)
+    }
+
+    /// Before the launch asks the PC again: false only when a kept answer already says it cannot stream HDR.
+    public var mayStreamHDR: Bool { codecModeSupport == 0 || streamsHDR }
+}
+
 /// The launch request and the stream configuration for one stream: the same remote input key goes into both.
 public struct StreamPlan: Sendable {
     public let request: LaunchRequest
     public let configuration: StreamConfiguration
+    /// The settings and this device would stream HDR, but the PC cannot encode it: the stream is SDR and says so.
+    public let hdrUnsupportedByHost: Bool
 
     /// - Parameters:
     ///   - display: the display's size in pixels: the resolution while the settings have none.
     ///   - decodable: the video formats this device decodes; the settings' codec chooses which are offered (the host
     ///     picks one of them).
     ///   - displaySupportsHDR: the display shows HDR (`HDRDisplay`); without it a stored `hdr = true` is ignored.
+    ///   - hostSupportsHDR: the PC encodes a 10-bit codec (``HostRecord/streamsHDR``); without one no 10-bit format and no
+    ///     HDR go out (`negotiatedHdr`, NvConnection.java:300-304).
     ///   - virtualDisplayReady: the PC has a virtual display and its driver is ready (`vDisplaySupported &&
     ///     vDisplayDriverReady`); only then does `checkbox_use_virtual_display` ask for one (GameLauncher.kt:100-103).
     ///   - metered: the network is metered (expensive or Low Data Mode); the stream then asks for the metered bitrate
@@ -21,7 +35,7 @@ public struct StreamPlan: Sendable {
     ///   - audioRoute: the audio output at the start, which Surround's Auto choice asks for (``audioConfiguration(_:route:)``).
     public init(
         app: HostApp, settings: StreamSettings, display: StreamResolution, decodable: VideoFormats, refreshRate: Int, displaySupportsHDR: Bool,
-        virtualDisplayReady: Bool = false, metered: Bool = false, audioRoute: AudioOutputRoute = .stereo, largeScreen: Bool = false,
+        hostSupportsHDR: Bool = true, virtualDisplayReady: Bool = false, metered: Bool = false, audioRoute: AudioOutputRoute = .stereo, largeScreen: Bool = false,
         randomBytes: (Int) -> [UInt8] = StreamPlan.secureRandom
     ) {
         let key = randomBytes(RemoteInputKey.length)
@@ -30,10 +44,13 @@ public struct StreamPlan: Sendable {
         var iv = [UInt8](repeating: 0, count: RemoteInputKey.length)
         withUnsafeBytes(of: keyID.bigEndian) { for (i, byte) in $0.enumerated() { iv[i] = byte } }
         let audio = Self.audioConfiguration(settings, route: audioRoute)
-        let formats = settings.codec.formats(
+        var formats = settings.codec.formats(
             decodable: decodable, hdr: settings.hdr && displaySupportsHDR, chroma444: settings.pyroWaveChroma444)
-        // HDR is asked of the host only with a 10-bit format to carry it
-        let hdr = !formats.isDisjoint(with: .tenBit)
+        // HDR is asked of the host only with a 10-bit format to carry it, and only of a host that encodes one
+        let wantsHDR = !formats.isDisjoint(with: .tenBit)
+        let hdr = wantsHDR && hostSupportsHDR
+        hdrUnsupportedByHost = wantsHDR && !hostSupportsHDR
+        if hdrUnsupportedByHost { formats.subtract(.tenBit) }
         let size = settings.resolution(displayWidth: display.width, displayHeight: display.height, large: largeScreen)
         let fps = settings.streamFPS(refreshRate: refreshRate)
         request = LaunchRequest(
