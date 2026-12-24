@@ -878,7 +878,7 @@ extension StreamControllerTests {
         #expect(StreamScreen.capture(.options, controller: controller, focus: focus, fromRemote: true, hasGamepad: false))
         #expect(!controller.menuOpen)
         // A touch is not the PC's trackpad and not the menu's swipe
-        let area = StreamController.TouchArea(width: 2796, height: 1290, gestureInset: 63, scale: 3)
+        let area = StreamController.TouchArea(width: 2796, height: 1290, scale: 3)
         controller.touch(1, .began, at: CGPoint(x: 1400, y: 1150), area: area, time: 0)
         controller.touch(1, .moved, at: CGPoint(x: 1400, y: 600), area: area, time: 0.1)
         #expect(!controller.menuOpen)
@@ -902,8 +902,10 @@ extension StreamControllerTests {
         #expect(steps.stops == 0)
     }
 
-    /// A running stream on an iPhone 18 Pro Max in landscape (pixels): the home indicator keeps the bottom 21 points.
-    private static let phone = StreamController.TouchArea(width: 2868, height: 1320, gestureInset: 63, scale: 3)
+    /// A running stream on an iPhone 18 Pro Max in landscape (pixels).
+    private static let phone = StreamController.TouchArea(width: 2868, height: 1320, scale: 3)
+    /// iPhone Duo's outer display, its inner one, and the inner one held upright.
+    private static let duo = [(2034.0, 1398.0), (2853, 2007), (2007, 2853)].map { StreamController.TouchArea(width: $0.0, height: $0.1, scale: 3) }
 
     private func runningStream(swipe: Bool = true) async -> StreamController {
         let steps = FakeSteps()
@@ -916,13 +918,23 @@ extension StreamControllerTests {
         return controller
     }
 
+    /// "Swipe up from the bottom edge": a finger that starts in the last points of the screen opens the menu on every display.
+    /// iPhone Duo's outer display kept 34 points there for the home indicator, and such a swipe did nothing (player, 2026-12-21).
+    @Test func aSwipeUpFromTheVeryEdgeOpensTheMenuOnEveryDisplay() async {
+        for area in Self.duo + [Self.phone, StreamController.TouchArea(width: 2752, height: 2064, scale: 2)] {
+            for points in [1.0, 10, 20, 33] {
+                let controller = await runningStream()
+                let x = area.width / 2, y = area.height - points * area.scale
+                controller.touch(1, .began, at: CGPoint(x: x, y: y), area: area, time: 0)
+                controller.touch(1, .moved, at: CGPoint(x: x, y: y - area.height * 0.13), area: area, time: 0.1)
+                #expect(controller.menuOpen, "\(points) points above the edge of \(area)")
+            }
+        }
+    }
+
     @Test func aSwipeUpFromTheBandAboveTheBottomEdgeOpensTheMenu() async {
         let controller = await runningStream()
         let area = Self.phone
-        // The band: from 82 % of the height down to the edge's strip, at least 24 points (72 px) even though the home
-        // indicator keeps only 21 (63 px)
-        let zone = area.swipeZone
-        #expect(abs(zone.top - 1082.4) < 1e-6 && zone.bottom == CGFloat(1248))
         controller.touch(1, .began, at: CGPoint(x: 1400, y: 1200), area: area, time: 0)
         // 12 % of the height up (158.4 px) opens it, not before
         controller.touch(1, .moved, at: CGPoint(x: 1400, y: 1042), area: area, time: 0.05)
@@ -933,15 +945,15 @@ extension StreamControllerTests {
         #expect(controller.menuOpen)
     }
 
-    @Test func theLeftEdgeTheSystemStripAndASidewaysDragDoNotOpenIt() async {
+    @Test func theLeftEdgeAStartAboveTheBandAndASidewaysDragDoNotOpenIt() async {
         let controller = await runningStream()
         let area = Self.phone
         // The old left-edge swipe
         controller.touch(1, .began, at: CGPoint(x: 10, y: 600), area: area, time: 0)
         controller.touch(1, .moved, at: CGPoint(x: 900, y: 600), area: area, time: 0.1)
         controller.touch(1, .ended, at: CGPoint(x: 900, y: 600), area: area, time: 0.2)
-        // A start in the home indicator's strip
-        controller.touch(2, .began, at: CGPoint(x: 1400, y: 1300), area: area, time: 1)
+        // A start above the band (it begins at 82 % of the height, 1082.4 px)
+        controller.touch(2, .began, at: CGPoint(x: 1400, y: 1080), area: area, time: 1)
         controller.touch(2, .moved, at: CGPoint(x: 1400, y: 500), area: area, time: 1.1)
         controller.touch(2, .ended, at: CGPoint(x: 1400, y: 500), area: area, time: 1.2)
         // More sideways than up
@@ -958,9 +970,14 @@ extension StreamControllerTests {
         #expect(!controller.menuOpen)
     }
 
-    @Test func aScreenWithoutAHomeIndicatorStillKeeps24PointsAtTheEdge() {
-        let area = StreamController.TouchArea(width: 2420, height: 1668, gestureInset: 0, scale: 2)
-        #expect(area.swipeZone.bottom == CGFloat(1668 - 48))
+    /// The system defers its own swipe at the bottom edge only while the home indicator does not hide itself: in a stream
+    /// played by touch it must stay, or the swipe that should open the menu goes to the Home Screen.
+    @Test func theHomeIndicatorStaysOnlyInAStreamPlayedByTouch() {
+        #expect(!StreamEdgeGestures.hidesHomeIndicator(streaming: true, kind: .touch))
+        for kind in InputKind.allCases {
+            #expect(StreamEdgeGestures.hidesHomeIndicator(streaming: false, kind: kind))
+            if kind != .touch { #expect(StreamEdgeGestures.hidesHomeIndicator(streaming: true, kind: kind)) }
+        }
     }
 
     @Test func aNewAttemptHasAFreshLoader() async {

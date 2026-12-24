@@ -304,41 +304,18 @@ import Testing
 @Suite struct TouchMouseTests {
     // `StreamMenuSwipeTest` of DELOS for Android
 
-    @Test func zoneBoundsFor1080() {
-        expectZone(StreamMenuSwipe.zone(height: 1080, gestureInset: 0, minDeadEdge: 24), top: 885.6, bottom: 1056)
-        expectZone(StreamMenuSwipe.zone(height: 1080, gestureInset: 48, minDeadEdge: 24), top: 885.6, bottom: 1032)
-        expectZone(StreamMenuSwipe.zone(height: 1080, gestureInset: 150, minDeadEdge: 24), top: 885.6, bottom: 930)
+    /// The band is the bottom 18 % of the window, down to the edge itself: the player swipes "up from the bottom edge", and what
+    /// the system leaves to the stream there is the menu's. (Android keeps a strip at the edge for its system.)
+    @Test(arguments: [1080.0, 1320, 1398, 2007, 2853])
+    func theSwipeStartsInTheBandDownToTheEdge(height: Double) {
+        #expect(StreamMenuSwipe.starts(y: height * 0.82 + 1, height: height))
+        #expect(!StreamMenuSwipe.starts(y: height * 0.82 - 1, height: height))
+        #expect(StreamMenuSwipe.starts(y: height - 1, height: height))
+        #expect(StreamMenuSwipe.starts(y: height, height: height))
     }
 
-    private func expectZone(_ zone: SwipeZone, top: CGFloat, bottom: CGFloat) {
-        #expect(abs(zone.top - top) < 1e-6 && zone.bottom == bottom, "\(zone)")
-    }
-
-    @Test func minimumWinsOverSmallInset() {
-        #expect(StreamMenuSwipe.zone(height: 1080, gestureInset: 10, minDeadEdge: 24).bottom == 1056)
-    }
-
-    @Test func tinyHeightsStayValid() {
-        let z = StreamMenuSwipe.zone(height: 20, gestureInset: 0, minDeadEdge: 24)
-        #expect(z.bottom == 0)
-        #expect(z.top <= z.bottom)
-        #expect(!StreamMenuSwipe.starts(z, y: 5))
-        #expect(!StreamMenuSwipe.starts(StreamMenuSwipe.zone(height: 0, gestureInset: 0, minDeadEdge: 24), y: 0))
-    }
-
-    @Test func startIsInclusiveAtTopExclusiveAtBottom() {
-        let z = StreamMenuSwipe.zone(height: 1080, gestureInset: 0, minDeadEdge: 24)
-        #expect(StreamMenuSwipe.starts(z, y: z.top))
-        #expect(!StreamMenuSwipe.starts(z, y: z.top - 1))
-        #expect(StreamMenuSwipe.starts(z, y: z.bottom - 1))
-        #expect(!StreamMenuSwipe.starts(z, y: z.bottom))
-    }
-
-    @Test func theEdgeStripDoesNotStartAndTheBandAboveItDoes() {
-        let z = StreamMenuSwipe.zone(height: 1080, gestureInset: 0, minDeadEdge: 24)
-        #expect(StreamMenuSwipe.starts(z, y: 1080 * 0.94))
-        #expect(!StreamMenuSwipe.starts(z, y: 1056))
-        #expect(!StreamMenuSwipe.starts(z, y: 1079))
+    @Test func aSurfaceWithoutASizeHasNoBand() {
+        #expect(!StreamMenuSwipe.starts(y: 0, height: 0))
     }
 
     @Test func opensAtDistanceThreshold() {
@@ -357,27 +334,25 @@ import Testing
 
     @Test func aTouchInTheBandReachesTheGameUntilItIsAClearSwipe() {
         var swipe = MenuSwipe()
-        let zone = StreamMenuSwipe.zone(height: 1080, gestureInset: 0, minDeadEdge: 24)
         // A tap in the band is the game's
-        #expect(swipe.began(1, at: CGPoint(x: 500, y: 1000), zone: zone) == .pass)
+        #expect(swipe.began(1, at: CGPoint(x: 500, y: 1000), height: 1080) == .pass)
         #expect(swipe.moved(1, to: CGPoint(x: 505, y: 995), height: 1080) == .pass)
         #expect(swipe.ended(1) == .pass)
         // A swipe up: passes until recognized, captured once, then consumed to its end
-        #expect(swipe.began(2, at: CGPoint(x: 500, y: 1000), zone: zone) == .pass)
+        #expect(swipe.began(2, at: CGPoint(x: 500, y: 1000), height: 1080) == .pass)
         let moves = [950.0, 870, 700].map { swipe.moved(2, to: CGPoint(x: 500, y: $0), height: 1080) }
         #expect(moves == [.pass, .capture, .consume])
         #expect(swipe.ended(2) == .consume)
         // Above the band: never the menu's
-        #expect(swipe.began(3, at: CGPoint(x: 500, y: 500), zone: zone) == .pass)
+        #expect(swipe.began(3, at: CGPoint(x: 500, y: 500), height: 1080) == .pass)
         #expect(swipe.moved(3, to: CGPoint(x: 500, y: 100), height: 1080) == .pass)
         #expect(swipe.ended(3) == .pass)
     }
 
     @Test func aSecondFingerKeepsTheGestureForTheGame() {
         var swipe = MenuSwipe()
-        let zone = StreamMenuSwipe.zone(height: 1080, gestureInset: 0, minDeadEdge: 24)
-        #expect(swipe.began(1, at: CGPoint(x: 500, y: 1000), zone: zone) == .pass)
-        #expect(swipe.began(2, at: CGPoint(x: 700, y: 1000), zone: zone) == .pass)
+        #expect(swipe.began(1, at: CGPoint(x: 500, y: 1000), height: 1080) == .pass)
+        #expect(swipe.began(2, at: CGPoint(x: 700, y: 1000), height: 1080) == .pass)
         #expect(swipe.moved(1, to: CGPoint(x: 500, y: 700), height: 1080) == .pass)
         #expect(swipe.ended(1) == .pass)
         #expect(swipe.ended(2) == .pass)
