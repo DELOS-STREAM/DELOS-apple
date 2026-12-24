@@ -293,8 +293,7 @@ final class VideoHostView: UIView {
 
     private var touchArea: StreamController.TouchArea {
         let scale = pixelScale
-        return StreamController.TouchArea(
-            width: bounds.width * scale, height: bounds.height * scale, gestureInset: gestureInset * scale, scale: scale)
+        return StreamController.TouchArea(width: bounds.width * scale, height: bounds.height * scale, scale: scale)
     }
 
     /// Draws the renderer's layer through ``zoom``. The sublayer transform works about the middle of the view, so the zoom's
@@ -457,13 +456,6 @@ final class VideoHostView: UIView {
         }
         #endif
         return TouchSample(id: id, x: pixel.x, y: pixel.y, pressure: force, diameter: touch.majorRadius * 2 * scale)
-    }
-
-    /// The points at the bottom of this view that the system keeps for its home gesture (the home indicator's safe area).
-    private var gestureInset: CGFloat {
-        guard let window else { return 0 }
-        let bottom = convert(bounds, to: window).maxY
-        return max(0, bottom - (window.bounds.height - window.safeAreaInsets.bottom))
     }
 
     #if os(iOS)

@@ -156,7 +156,7 @@ public struct StreamSettings: Codable, Equatable, Sendable {
     /// `StreamMenuSettings.buttons`, #154): Select + Start on every device (until 1.7.1 only on Apple TV; Home is Guide on the
     /// PC, DELOS-android#320); a stored empty list turns the shortcut off.
     public var streamMenuButtons: [String] = ["select", "start"]
-    /// The swipe up from the band above the bottom edge opens the stream menu (`ui_stream_menu_swipe`).
+    /// The swipe up from the bottom edge opens the stream menu (`ui_stream_menu_swipe`).
     public var streamMenuSwipe = true
 
     /// The bitrate slider of Android (`seekbar_bitrate_kbps`): 1 to 1000 Mbps in steps of 1 Mbps.

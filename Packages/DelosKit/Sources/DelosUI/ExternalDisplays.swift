@@ -188,7 +188,8 @@ private final class ExternalTouchController: UIViewController {
     override func loadView() { view = ExternalTouchSurface(stream: stream) }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
     override var prefersStatusBarHidden: Bool { true }
-    override var prefersHomeIndicatorAutoHidden: Bool { true }
+    // Not hidden: the system defers no gesture at the bottom edge while the home indicator hides itself (``StreamEdgeGestures``)
+    override var prefersHomeIndicatorAutoHidden: Bool { false }
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
 }
 
@@ -215,8 +216,7 @@ private final class ExternalTouchSurface: UIView {
     private func report(_ touches: Set<UITouch>, _ phase: StreamController.TouchPhase) {
         guard let stream else { return }
         let scale = window?.windowScene?.screen.nativeScale ?? contentScaleFactor
-        let area = StreamController.TouchArea(
-            width: bounds.width * scale, height: bounds.height * scale, gestureInset: safeAreaInsets.bottom * scale, scale: scale)
+        let area = StreamController.TouchArea(width: bounds.width * scale, height: bounds.height * scale, scale: scale)
         let samples = touches.map { touch in
             let point = touch.location(in: self)
             return TouchSample(id: ObjectIdentifier(touch).hashValue, x: point.x * scale, y: point.y * scale)

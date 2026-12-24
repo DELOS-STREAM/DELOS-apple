@@ -130,7 +130,7 @@ struct StreamScreen: View {
         }
         #endif
         #if os(iOS)
-        .persistentSystemOverlays(.hidden)
+        // Works at the bottom edge only while the home indicator does not hide itself (``StreamEdgeGestures``)
         .defersSystemGestures(on: .all)
         #endif
     }

@@ -1260,7 +1260,7 @@ public struct DelosRoot: View {
         .onChange(of: navigator.current.isTutorial) { openLink() }
         #if os(iOS)
         .statusBarHidden()
-        .persistentSystemOverlays(.hidden)
+        .persistentSystemOverlays(StreamEdgeGestures.hidesHomeIndicator(streaming: !shellInFront, kind: ControllerGlyphs.shared.kind) ? .hidden : .automatic)
         #endif
         #if os(tvOS)
         // Menu is back (at the start screen the system's Home), Play/Pause the focused item's context menu; the

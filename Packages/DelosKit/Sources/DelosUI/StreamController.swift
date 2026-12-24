@@ -2175,18 +2175,11 @@ final class StreamController {
 
     enum TouchPhase { case began, moved, ended, cancelled }
 
-    /// The surface the touches arrive on, in pixels: its size, the strip at its bottom the system keeps for its home
-    /// gesture, and the pixels per point.
+    /// The surface the touches arrive on, in pixels: its size and the pixels per point.
     struct TouchArea: Equatable {
         var width: CGFloat
         var height: CGFloat
-        var gestureInset: CGFloat = 0
         var scale: CGFloat = 1
-
-        /// Where the swipe up that opens the menu starts.
-        var swipeZone: SwipeZone {
-            StreamMenuSwipe.zone(height: height, gestureInset: gestureInset, minDeadEdge: StreamMenuSwipe.minDeadEdge * scale)
-        }
     }
 
     // MARK: Loader
@@ -2214,7 +2207,7 @@ final class StreamController {
     }
 
     /// Touches on the stream that changed together, in pixels of [area]: the on-screen controls take the touches that land on
-    /// them, the swipe up from the band above the bottom edge opens the menu (unless the profile turned it off), the other
+    /// them, the swipe up from the bottom edge opens the menu (unless the profile turned it off), the other
     /// touches go to the touch screen in its mode (``TouchScreen``). While the controls are moved or resized, the stream
     /// gets no touch. DELOS Geranos takes every finger the menu's swipe leaves.
     func touches(_ touchPhase: TouchPhase, _ samples: [TouchSample], area: TouchArea, time: TimeInterval) {
@@ -2253,7 +2246,7 @@ final class StreamController {
             }
             // StreamMenu.kt (#159): the touch reaches the game until it is recognized as the menu swipe
             let decision: MenuSwipe.Decision = switch touchPhase {
-            case .began: sample.tool == .finger && menuSwipe ? swipe.began(id, at: point, zone: area.swipeZone) : .pass
+            case .began: sample.tool == .finger && menuSwipe ? swipe.began(id, at: point, height: area.height) : .pass
             case .moved: swipe.moved(id, to: point, height: area.height)
             case .ended, .cancelled: swipe.ended(id)
             }

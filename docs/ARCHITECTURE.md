@@ -119,6 +119,7 @@ filled in every pose. Every size comes from the window, never from the device:
   does not start at an odd size, no picture came and the stream ended with "This device couldn't start the video decoder" (a player,
   2026-12-24). The one pixel left over stays black: the picture is drawn pixel for pixel, never stretched by it
   (`PictureGeometry.oddSide`). The native size of the other display becomes the closest size of this one when Settings opens.
+- **The stream menu's swipe** starts at the very edge on both displays ([The stream menu](#the-stream-menu)).
 - **A fold during a stream** keeps the stream's resolution and codec (the PC is not asked again). The stream view lays
   out again: `MetalRenderer.resize` sets the new drawable size, and every pass sizes itself from the drawable each
   frame, so DELOS Pearl's textures, DELOS Tide's ring and the upscaler's textures are made again at the new output
@@ -1656,8 +1657,9 @@ A console stream that goes to the background is parked for the system's backgrou
 PLAYSTATION.md "Platform limits"); ending it when that time runs out, or at once without it, is client-initiated and shows
 no host-closed toast.
 
-During the stream the screen stays on (`isIdleTimerDisabled`), the system overlays are hidden and the system gestures
-deferred. `Navigator.commandCapture` gives the stream screen every controller and keyboard command first: while the
+During the stream the screen stays on (`isIdleTimerDisabled`), the status bar is hidden and the system gestures
+are deferred. The home indicator hides itself except in a stream played by touch (`StreamEdgeGestures`): the system defers
+nothing at the bottom edge while it hides, and the swipe that opens the stream menu went to the Home Screen instead. `Navigator.commandCapture` gives the stream screen every controller and keyboard command first: while the
 stream runs nothing reaches the screens behind it, the stream menu and the result overlay use the screen's focus, B
 closes the menu, and B while connecting leaves.
 
@@ -1820,12 +1822,14 @@ seconds without a press, or a tap anywhere, end it unchanged. The D-pad, the arr
 recorded; a key is stored as `key:` and its HID usage and named like Android's key code ("Ctrl left", "F5"). A quick
 double Start, held the second time for more than 750 ms, opens it too (`StartButtonHold`).
 A swipe up opens it on the touch screen (`StreamMenuSwipe`, unless the profile turned it off): it starts in the band
-between 82 % of the window's height and the strip the system keeps at the bottom edge (the home indicator's safe area,
-at least 24 points), and the menu opens once it has gone up 12 % of the height and more up than sideways. A touch that
+from 82 % of the window's height down to the bottom edge itself, and the menu opens once it has gone up 12 % of the height and more up than sideways. A touch that
 starts in the band reaches the PC in the chosen touchscreen mode until it is recognized as that swipe (`MenuSwipe`, issue
 #159 of DELOS for Android): then the menu opens and the touch is cancelled at the PC; a second finger leaves the gesture
-to the game; `defersSystemGestures` keeps the
-home indicator's own swipe from firing on the first touch. A hardware keyboard opens it with Control + Shift + M (Control + Option + Shift + M still works) or by
+to the game. `defersSystemGestures` keeps the home indicator's own swipe from firing on the first touch, which only works while
+the indicator does not hide itself (`StreamEdgeGestures`: it stays, dimmed by the system, in a stream played by touch, and
+hides with a controller, a keyboard or a pointer). Difference to Android, which keeps a strip of at least 24 dp at the edge out
+of the band because its system takes that swipe: until 1.7.3 the strip was here too (34 points on iPhone Duo's outer display),
+so a swipe "from the bottom edge", as the hint says, did nothing or left the stream. A hardware keyboard opens it with Control + Shift + M (Control + Option + Shift + M still works) or by
 holding Escape for a second (`MenuKeyShortcut`, [the Mac app](#the-mac-app)).
 While it is open, `GameInput` sends nothing and releases every held button, key and mouse button at the PC.
 SwiftUI's `scenePhase` tells the shell and the stream when the app leaves. SwiftUI only updates it while its own hosting controller is

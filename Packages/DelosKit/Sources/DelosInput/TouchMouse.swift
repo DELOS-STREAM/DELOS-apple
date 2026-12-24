@@ -1,34 +1,18 @@
 import DelosCore
 import Foundation
 
-/// The part of the window's height (top inclusive, bottom exclusive, pixels) where the open-the-menu swipe may start.
-public struct SwipeZone: Equatable, Sendable {
-    public var top: CGFloat
-    public var bottom: CGFloat
-
-    public init(top: CGFloat, bottom: CGFloat) {
-        self.top = top
-        self.bottom = bottom
-    }
-}
-
-/// The swipe up that opens the stream menu (`StreamMenuSwipe` of DELOS for Android). It starts in a band above the bottom
-/// edge, not at the edge itself: the strip the system keeps there for its own gesture (the home indicator) stays out of it.
+/// The swipe up that opens the stream menu (`StreamMenuSwipe` of DELOS for Android). It starts in the band at the bottom of
+/// the window, down to the edge itself. Android keeps a strip at the edge out of it, because its system takes a swipe that
+/// starts there. iOS and iPadOS hand it to a stream that defers the system's gestures (``StreamEdgeGestures`` in DelosUI), and
+/// "from the bottom edge" is what the hint says: with Android's strip such a swipe did nothing, and iPhone Duo's strip was
+/// 34 points high.
 public enum StreamMenuSwipe {
     /// The band's share of the window's height, and how far up from the start the swipe has to go.
     public static let band = 0.18
     public static let distance = 0.12
-    /// A flat minimum for the strip at the edge, in points: a screen without a home indicator reports no inset.
-    public static let minDeadEdge = 24.0
 
-    /// The band in a window [height] pixels high whose bottom [gestureInset] pixels are the system's, with the strip at least
-    /// [minDeadEdge] pixels.
-    public static func zone(height: CGFloat, gestureInset: CGFloat, minDeadEdge: CGFloat) -> SwipeZone {
-        let bottom = max(height - max(gestureInset, minDeadEdge), 0)
-        return SwipeZone(top: min(height * (1 - band), bottom), bottom: bottom)
-    }
-
-    public static func starts(_ zone: SwipeZone, y: CGFloat) -> Bool { y >= zone.top && y < zone.bottom }
+    /// Whether a touch that goes down at [y] of a window [height] pixels high starts in the band.
+    public static func starts(y: CGFloat, height: CGFloat) -> Bool { height > 0 && y >= height * (1 - band) }
 
     /// Up by ``distance`` of the height from the start, and more up than sideways.
     public static func opens(start: CGPoint, now: CGPoint, height: CGFloat) -> Bool {
@@ -58,14 +42,14 @@ public struct MenuSwipe: Sendable {
 
     public init() {}
 
-    /// A touch went down at [point].
-    public mutating func began(_ id: Int, at point: CGPoint, zone: SwipeZone) -> Decision {
+    /// A touch went down at [point] of a window [height] pixels high.
+    public mutating func began(_ id: Int, at point: CGPoint, height: CGFloat) -> Decision {
         down.insert(id)
         if down.count > 1 {
             candidate = nil
             return .pass
         }
-        candidate = StreamMenuSwipe.starts(zone, y: point.y) ? id : nil
+        candidate = StreamMenuSwipe.starts(y: point.y, height: height) ? id : nil
         start = point
         return .pass
     }
