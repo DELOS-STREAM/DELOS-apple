@@ -328,7 +328,8 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func value<T: Decodable>(_ key: CodingKeys) -> T? { try? c.decodeIfPresent(T.self, forKey: key) }
         let stored: Resolution? = value(.resolution)
-        if case .fixed(let size)? = stored, !size.isValid { resolution = nil } else { resolution = stored }
+        // An odd size of an earlier version is made even, as the profile's is (``StreamResolution/even``)
+        if case .fixed(let size)? = stored { resolution = size.isValid ? .fixed(size.even) : nil } else { resolution = stored }
         // Numbers are clamped to their ranges like the profile's
         var clamped = StreamSettings()
         let storedFPS: Int? = value(.fps)

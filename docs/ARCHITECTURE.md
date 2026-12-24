@@ -114,6 +114,11 @@ filled in every pose. Every size comes from the window, never from the device:
   rate, HDR headroom, brightness, diagnostics and keyboard frames come from the screen the window is on.
 - **Automatic resolution** is the HD class in the window's shape at the stream's start: 1280 × 880 folded, 1280 × 900
   unfolded. Settings and an app's settings show the value for the display the app is on now and follow a fold.
+- **Native resolution** is the display's own size with even sides: 2034 × 1398 folded, 2852 × 2006 unfolded
+  ([Settings](#settings), `StreamResolution.even`). Until 1.7.3 the stream asked for 2853 × 2007: the PC's encoder often
+  does not start at an odd size, no picture came and the stream ended with "This device couldn't start the video decoder" (a player,
+  2026-12-24). The one pixel left over stays black: the picture is drawn pixel for pixel, never stretched by it
+  (`PictureGeometry.oddSide`). The native size of the other display becomes the closest size of this one when Settings opens.
 - **A fold during a stream** keeps the stream's resolution and codec (the PC is not asked again). The stream view lays
   out again: `MetalRenderer.resize` sets the new drawable size, and every pass sizes itself from the drawable each
   frame, so DELOS Pearl's textures, DELOS Tide's ring and the upscaler's textures are made again at the new output
@@ -2365,7 +2370,11 @@ The first row of the Video section is the aspect ratio (`list_aspect_ratio`, `As
 `AspectRatios.kt`): Device native (the default, labelled with the screen's ratio, "Device native (4:3)"), 16:9, 16:10, 21:9,
 32:9, 4:3 and 3:2. It only filters the resolution list; the stream uses the chosen resolution. Each ratio offers four steps
 (HD, Full HD, 2K, 4K in its shape: wide shapes keep the class's height, tall ones its width); Device native offers them in
-the screen's shape plus the screen itself (13" iPad Pro: 1280 × 960, 1920 × 1440, 2560 × 1920, Native (2752 × 2064)). Sizes
+the screen's shape plus the screen itself (13" iPad Pro: 1280 × 960, 1920 × 1440, 2560 × 1920, Native (2752 × 2064)). Every
+size has even sides, each rounded down (`StreamResolution.even`, Android's `AspectRatios.even`): the screen's own (iPhone 15 Pro:
+2556 × 1178), a typed Custom resolution, one stored by an earlier version and, last, what the launch asks for
+(`StreamSettings.resolution(displayWidth:displayHeight:large:)`), because a PC's encoder often does not start at an odd size and 4:2:0
+PyroWave refuses one. PC render scale is a percentage the PC applies itself, rounding to even sides. Sizes
 above 4K plus a quarter (`AspectRatios.pixelLimit`) are left out. Every resolution is labelled by its numbers
 (`AspectRatios.name`); one that equals the display's own resolution keeps its Native name and stays only in Device native or
 a ratio of the same shape. A new ratio keeps the resolution when it is among its steps, else takes the step of the same
@@ -2380,7 +2389,7 @@ Device native's shape, Automatic and the upscaler's target follow it (iPhone 15 
 Switching it moves a resolution of the native list to the new list's of nearest height and keeps any other. A PlayStation
 stream keeps its fixed sizes and only places the picture. A stored value the device does not offer is replaced when Settings opens
 (`StreamChoices.normalized`, Android's `normalize`, checked against every ratio's sizes so the filter alone never drops one):
-the last preset, 60 fps, Automatic. Android has no "Automatic" resolution: here it is the first choice and reads
+the closest size the ratio offers, 60 fps, Automatic. Android has no "Automatic" resolution: here it is the first choice and reads
 "Automatic · 1564 × 720" (`videoformat_auto` and the display's resolution, joined by `settings_screen_dot_join`).
 Optimize game settings (GeForce Experience's `sops`) is no setting: DELOS for Android always sends it off, and so does
 `StreamPlan`.

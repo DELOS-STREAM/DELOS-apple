@@ -237,12 +237,75 @@ import Testing
         var s = StreamSettings(resolution: StreamResolution(width: 2732, height: 2048), fps: 120)
         s.codec = .av1
         let n = StreamChoices.normalized(s, displayWidth: 1290, displayHeight: 2796, maxFramesPerSecond: 60, decodable: [.h264, .hevc])
-        #expect(n.resolution == StreamResolution(width: 3840, height: 2160))
+        // The closest size this screen's shape offers (Android `StreamSettingsStore.normalizeResolution`)
+        #expect(n.resolution == StreamResolution(width: 4682, height: 2160))
         #expect(n.fps == 60)
         #expect(n.codec == .automatic)
         // What the device offers stays, and no resolution stays no resolution
         let kept = StreamSettings(fps: 30)
         #expect(StreamChoices.normalized(kept, displayWidth: 1290, displayHeight: 2796, maxFramesPerSecond: 120, decodable: .h264) == kept)
+    }
+
+    /// Screens and windows with an odd side, in pixels: iPhone Duo's inner display in both poses, iPhone 15 Pro and iPhone 11 Pro,
+    /// an iPad window in Split View and a Mac window; and even ones.
+    static let screens = [(2853, 2007), (2007, 2853), (2034, 1398), (1179, 2556), (1125, 2436), (1507, 1135), (3023, 1965), (2796, 1290), (1601, 1401)]
+        .map { StreamResolution(width: $0.0, height: $0.1) }
+
+    private func isEven(_ r: StreamResolution) -> Bool { r.width % 2 == 0 && r.height % 2 == 0 && r.width > 0 && r.height > 0 }
+
+    /// H.264, HEVC, AV1 and 4:2:0 PyroWave need even sides: with iPhone Duo's own 2853 × 2007 the PC's encoder never started and
+    /// the stream ended with "This device couldn't start the video decoder" (player, 2026-12-24).
+    @Test(arguments: screens) func everyOfferedResolutionIsEven(screen: StreamResolution) {
+        let ratios = AspectRatios.choices + [AspectRatios.all]
+        for aspect in ratios {
+            let list = StreamChoices.resolutions(
+                displayWidth: screen.width, displayHeight: screen.height, custom: StreamResolution(width: 1922, height: 1082), aspect: aspect)
+            #expect(list.allSatisfy { isEven($0.resolution) }, "\(aspect): \(list)")
+        }
+        // The screen's own size stays the native choice, one pixel less at most
+        let native = StreamChoices.resolutions(displayWidth: screen.width, displayHeight: screen.height).compactMap { choice -> StreamResolution? in
+            if case .native(let r, portrait: false) = choice { r } else { nil }
+        }
+        #expect(native == [StreamResolution(width: max(screen.width, screen.height), height: min(screen.width, screen.height)).even])
+        for large in [false, true] {
+            #expect(isEven(.forDisplay(pixelWidth: screen.width, pixelHeight: screen.height, large: large)))
+        }
+    }
+
+    /// Whatever chose the size, the launch request and the stream's configuration carry the same even one.
+    @Test(arguments: screens) func theStreamAsksThePCForAnEvenSize(screen: StreamResolution) {
+        for chosen in [nil, screen, StreamResolution(width: 1921, height: 1081), StreamResolution(width: 1, height: 1)] {
+            for large in [false, true] {
+                let plan = StreamPlan(
+                    app: HostApp(id: 7, title: "Desktop"), settings: StreamSettings(resolution: chosen), display: screen,
+                    decodable: [.h264, .hevc], refreshRate: 60, displaySupportsHDR: false, largeScreen: large)
+                #expect(isEven(StreamResolution(width: plan.request.width, height: plan.request.height)))
+                #expect(plan.request.width == plan.configuration.width && plan.request.height == plan.configuration.height)
+            }
+        }
+    }
+
+    @Test func aStoredOddResolutionBecomesTheEvenOne() throws {
+        let odd = StreamResolution(width: 2853, height: 2007), even = StreamResolution(width: 2852, height: 2006)
+        let stored = try JSONDecoder().decode(StreamSettings.self, from: JSONEncoder().encode(StreamSettings(resolution: odd)))
+        #expect(stored.resolution == even)
+        // Still the native choice, so opening Settings keeps it
+        #expect(StreamChoices.normalized(stored, displayWidth: 2853, displayHeight: 2007, maxFramesPerSecond: 60, decodable: [.h264]).resolution == even)
+        var game = GameSettingsOverride()
+        game.resolution = .fixed(odd)
+        let read = try JSONDecoder().decode(GameSettingsOverride.self, from: JSONEncoder().encode(game))
+        #expect(read.merged(onto: StreamSettings()).resolution == even)
+        var custom = StreamSettings()
+        custom.set(.customResolution, .text("1921x1081"))
+        #expect(StreamChoices.customResolution(custom) == StreamResolution(width: 1920, height: 1080))
+    }
+
+    /// The native size of iPhone Duo's outer display is no choice on the inner one: Settings opened there takes the closest size
+    /// of the inner display's shape, not a 16:9 4K stream.
+    @Test func theOtherDisplaysNativeSizeBecomesTheClosestOne() {
+        let outer = StreamSettings(resolution: StreamResolution(width: 2034, height: 1398))
+        let unfolded = StreamChoices.normalized(outer, displayWidth: 2853, displayHeight: 2007, maxFramesPerSecond: 60, decodable: [.h264])
+        #expect(unfolded.resolution == StreamResolution(width: 1920, height: 1350))
     }
 
     // MARK: The stream

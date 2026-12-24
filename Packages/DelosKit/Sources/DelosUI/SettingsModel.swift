@@ -1169,7 +1169,8 @@ struct StreamSettingsForm: Equatable {
             guard parts.count == 2, let w = parts[0], let h = parts[1], (1...32768).contains(w), (1...32768).contains(h) else {
                 return L("settings_error_resolution_format")
             }
-            settings.set(.customResolution, .text("\(w)x\(h)"))
+            // An odd side is stored as the even one the stream uses (``StreamResolution/even``)
+            settings.set(.customResolution, .text(StreamResolution(width: w, height: h).even.text))
         case SettingKey.customRefreshRate.rawValue:
             // A decimal comma as typed on a number pad in Czech, German, French and others (59,94) is the decimal point (Android
             // StreamSettingsStore.writeText)

@@ -30,6 +30,11 @@ public struct StreamResolution: Codable, Hashable, Sendable {
         AspectRatios.defaultResolution(width: pixelWidth, height: pixelHeight, large: large)
     }
 
+    /// This size with even sides, each rounded down (Android `AspectRatios.even`), never below 2: what a stream asks the PC
+    /// for. H.264, HEVC and AV1 share one colour sample between two pixels each way: a PC's encoder often does not start at an
+    /// odd size, and then no picture comes (iPhone Duo's inner display is 2853 × 2007), and PyroWave refuses one.
+    public var even: StreamResolution { StreamResolution(width: max(width & ~1, 2), height: max(height & ~1, 2)) }
+
     var isValid: Bool { (1...32768).contains(width) && (1...32768).contains(height) }
 }
 
@@ -239,8 +244,9 @@ public struct StreamSettings: Codable, Equatable, Sendable {
     }
 
     /// The resolution the stream asks for on a display of `pixelWidth` × `pixelHeight`; [large]: an iPad, Apple TV or Mac.
+    /// Always even (``StreamResolution/even``), whatever chose it.
     public func resolution(displayWidth: Int, displayHeight: Int, large: Bool = false) -> StreamResolution {
-        resolution ?? .forDisplay(pixelWidth: displayWidth, pixelHeight: displayHeight, large: large)
+        (resolution ?? .forDisplay(pixelWidth: displayWidth, pixelHeight: displayHeight, large: large)).even
     }
 
     /// The bitrate the stream asks for at [resolution]: the chosen one, else the default.
@@ -283,7 +289,8 @@ public struct StreamSettings: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = StreamSettings()
         func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T { (try? c.decodeIfPresent(T.self, forKey: key)) ?? fallback }
-        resolution = value(.resolution, d.resolution).flatMap { $0.isValid ? $0 : nil }
+        // An odd size a version up to 1.7.3 stored (iPhone Duo's own resolution) is that size made even, still the native one
+        resolution = value(.resolution, d.resolution).flatMap { $0.isValid ? $0.even : nil }
         fps = Self.clampFPS(value(.fps, d.fps))
         customFrameRateChosen = value(.customFrameRateChosen, d.customFrameRateChosen)
         bitrateKbps = value(.bitrateKbps, d.bitrateKbps).map(Self.clampBitrate)
@@ -362,14 +369,14 @@ public enum StreamChoices {
     public static let presetFrameRates = [30, 60, 90, 120, 144, 165, 240]
 
     /// The custom resolution of [settings] when it was typed and reads `<width>x<height>` (Android's
-    /// `[1-9][0-9]*x[1-9][0-9]*`).
+    /// `[1-9][0-9]*x[1-9][0-9]*`), with even sides (``StreamResolution/even``).
     public static func customResolution(_ settings: StreamSettings) -> StreamResolution? {
         guard settings.isSet(.customResolution) else { return nil }
         let parts = settings.text(.customResolution).split(separator: "x", omittingEmptySubsequences: false)
         guard parts.count == 2, let w = Int(parts[0]), let h = Int(parts[1]), !parts[0].hasPrefix("0"), !parts[1].hasPrefix("0"),
               parts.allSatisfy({ $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }) else { return nil }
         let r = StreamResolution(width: w, height: h)
-        return r.isValid ? r : nil
+        return r.isValid ? r.even : nil
     }
 
     /// The custom refresh rate of [settings] when it was typed and is a positive number: its text and nearest whole rate.
@@ -394,8 +401,9 @@ public enum StreamChoices {
         displayWidth: Int, displayHeight: Int, custom: StreamResolution? = nil, aspect: String = AspectRatios.native
     ) -> [Resolution] {
         var natives: [Resolution] = []
-        let w = max(displayWidth, displayHeight), h = min(displayWidth, displayHeight)
-        if w > 0, h > 0 {
+        if displayWidth > 0, displayHeight > 0 {
+            let own = StreamResolution(width: max(displayWidth, displayHeight), height: min(displayWidth, displayHeight)).even
+            let w = own.width, h = own.height
             if Double(w) / Double(h) < 1.3 {
                 natives.append(.native(StreamResolution(width: h, height: w), portrait: true))
             }
@@ -427,7 +435,8 @@ public enum StreamChoices {
     }
 
     /// The settings with every chosen value the device does not offer replaced (`StreamSettingsStore.normalize` of
-    /// DELOS for Android): a resolution by the last preset, a frame rate by 60, a codec by Automatic. [cutout] is the panel
+    /// DELOS for Android): a resolution by the closest one the aspect ratio offers (`AspectRatios.closest`; iPhone Duo's other
+    /// display has another native size), a frame rate by 60, a codec by Automatic. [cutout] is the panel
     /// without its camera cutout's band (``screen(display:cutout:settings:)``).
     public static func normalized(
         _ settings: StreamSettings, displayWidth: Int, displayHeight: Int, maxFramesPerSecond: Int, decodable: VideoFormats,
@@ -437,9 +446,13 @@ public enum StreamChoices {
         if let chosen = settings.resolution {
             // Device rules only: a saved resolution of another aspect ratio is never dropped here, only when the ratio changes
             let own = Self.screen(display: StreamResolution(width: displayWidth, height: displayHeight), cutout: cutout, settings: settings)
-            let list = resolutions(
-                displayWidth: own.width, displayHeight: own.height, custom: customResolution(settings), aspect: AspectRatios.all)
-            if !list.contains(where: { $0.resolution == chosen }) { next.resolution = StreamResolution.presets.last }
+            func offered(_ aspect: String) -> [StreamResolution] {
+                resolutions(displayWidth: own.width, displayHeight: own.height, custom: customResolution(settings), aspect: aspect)
+                    .map(\.resolution)
+            }
+            if !offered(AspectRatios.all).contains(chosen) {
+                next.resolution = AspectRatios.closest(chosen, in: offered(settings.text(.aspectRatio)))
+            }
         }
         let rates = frameRates(
             maxFramesPerSecond: maxFramesPerSecond, unlocked: settings.bool(.unlockFps), custom: customFrameRate(settings))

@@ -18,6 +18,11 @@ struct PictureGeometry {
         crop == MetalPipelineCache.wholePicture && viewport.width == Double(video.width) && viewport.height == Double(video.height)
     }
 
+    /// The pixels a target may have more than the picture each way and still show it unscaled: a stream at the screen's own
+    /// resolution has even sides, one pixel less than an odd screen side (iPhone Duo's inner display, 2853 × 2007). Scaling
+    /// the picture by that pixel would blur all of it.
+    static let oddSide = 1
+
     /// [topAligned] (`checkbox_enable_view_top_center`): Fit puts the picture at the top of the target instead of the
     /// middle, and Fill cuts off only its bottom; Stretch fills the target either way.
     static func make(
@@ -26,6 +31,11 @@ struct PictureGeometry {
         let whole = MTLViewport(originX: 0, originY: 0, width: Double(target.width), height: Double(target.height), znear: 0, zfar: 1)
         guard video.width > 0, video.height > 0, target.width > 0, target.height > 0 else {
             return PictureGeometry(viewport: whole, crop: MetalPipelineCache.wholePicture, presentationWidth: target.width, presentationHeight: target.height)
+        }
+        if video != target, (0...oddSide).contains(target.width - video.width), (0...oddSide).contains(target.height - video.height) {
+            return PictureGeometry(
+                viewport: MTLViewport(originX: 0, originY: 0, width: Double(video.width), height: Double(video.height), znear: 0, zfar: 1),
+                crop: MetalPipelineCache.wholePicture, presentationWidth: video.width, presentationHeight: video.height)
         }
         switch mode {
         case .fit:

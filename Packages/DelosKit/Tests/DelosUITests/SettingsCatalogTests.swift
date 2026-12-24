@@ -301,6 +301,9 @@ import Testing
     @Test func theTextRowsCheckWhatIsTyped() {
         var form = StreamSettingsForm(settings: StreamSettings(), device: phone)
         #expect(form.setText("edit_diy_w_h", "19x") == "Use width x height, for example 1920x1080")
+        // An odd side becomes the even one a PC's encoder takes
+        #expect(form.setText("edit_diy_w_h", "2853x2007") == nil)
+        #expect(form.settings.text(.customResolution) == "2852x2006")
         #expect(form.setText("edit_diy_w_h", " 3000X1500 ") == nil)
         #expect(form.resolutionOptions.last?.label == "Custom (3000 × 1500)")
         #expect(form.setText("custom_refresh_rate", "0") == "Enter a frame rate above 0 and up to 1000")

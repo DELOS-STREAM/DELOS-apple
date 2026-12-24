@@ -52,15 +52,17 @@ public enum AspectRatios {
     }
 
     private static func nativeSizes(_ width: Int, _ height: Int) -> [StreamResolution] {
-        let w = max(width, height), h = min(width, height)
-        guard w > 0, h > 0 else { return presets[0].sizes }
+        guard width > 0, height > 0 else { return presets[0].sizes }
+        // The screen itself is offered with even sides (iPhone Duo's inner display has 2853 × 2007 pixels)
+        let own = r(max(width, height), min(width, height)).even
+        let w = own.width, h = own.height
         let wide = w * 9 >= h * 16
         let classes = wide
             ? classHeights.map { line in r(even(Double(line) * Double(w) / Double(h)), line) }
             : classWidths.map { column in r(column, even(Double(column) * Double(h) / Double(w))) }
         // A tall screen above 1080 lines also offers its shape at 1080 lines: the default of a large screen (``defaultResolution``)
         let tall1080 = !wide && h > largeLines ? [large(w, h)] : []
-        return unique(classes + tall1080 + [r(w, h)]).sorted { pixels($0) < pixels($1) }
+        return unique(classes + tall1080 + [own]).sorted { pixels($0) < pixels($1) }
     }
 
     /// The lines of a large screen's default and the classic default every other screen starts from.
