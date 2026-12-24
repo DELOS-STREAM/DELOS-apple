@@ -406,7 +406,7 @@ struct UpdateOfferCard: View {
                         .foregroundStyle(colors.text.color)
                     Text(Self.sentence(state))
                         .font(DelosFonts.figtree(stage.tpx(22)))
-                        .lineSpacing(stage.tpx(22 * 0.45))
+                        .lineSpacing(stage.tpx(22) * 0.45)
                         .foregroundStyle(colors.text2.color)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -414,7 +414,7 @@ struct UpdateOfferCard: View {
             if case .offer = state, !candidate.notes.isEmpty {
                 Text(candidate.notes)
                     .font(DelosFonts.figtree(stage.tpx(18)))
-                    .lineSpacing(stage.tpx(18 * 0.45))
+                    .lineSpacing(stage.tpx(18) * 0.45)
                     .foregroundStyle(colors.text3.color)
                     .lineLimit(3)
                     .truncationMode(.tail)

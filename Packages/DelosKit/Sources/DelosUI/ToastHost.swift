@@ -270,7 +270,7 @@ private struct ToastCard: View {
                             .font(DelosFonts.figtree(stage.tpx(25), .semibold))
                             .tracking(stage.tpx(25) * 0.005)
                             // Line height 1.28 em; Figtree's own is 1.2 em
-                            .lineSpacing(stage.tpx(25 * (1.28 - 1.2)))
+                            .lineSpacing(stage.tpx(25) * (1.28 - 1.2))
                             .foregroundStyle(cardText.color)
                             .lineLimit(toast.maxLines)
                             .truncationMode(.tail)

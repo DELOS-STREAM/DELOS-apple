@@ -473,7 +473,7 @@ struct StartNotice: View {
     var body: some View {
         Text(text)
             .font(DelosFonts.figtree(stage.tpx(20)))
-            .lineSpacing(stage.tpx(20 * (1.4 - 1.2)))
+            .lineSpacing(stage.tpx(20) * (1.4 - 1.2))
             .foregroundStyle(colors.text3.color)
             .multilineTextAlignment(leading ? .leading : .center)
             .fixedSize(horizontal: false, vertical: true)

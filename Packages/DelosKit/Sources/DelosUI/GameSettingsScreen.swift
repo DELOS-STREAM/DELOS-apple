@@ -530,7 +530,7 @@ private struct GameSettingsPanel: View {
                           title: row?.row.label ?? L("settings_game_panel_title"), gpuFit: row?.row.gpuFit, source: AnyView(sourceBox(row))) {
             Text(helpText(row))
                 .font(DelosFonts.figtree(stage.tpx(22)))
-                .lineSpacing(stage.tpx(22 * 0.45))
+                .lineSpacing(stage.tpx(22) * 0.45)
                 .foregroundStyle(colors.text2.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -551,7 +551,7 @@ private struct GameSettingsPanel: View {
             sourceBox(row)
             Text(helpText(row))
                 .font(DelosFonts.figtree(stage.tpx(21)))
-                .lineSpacing(stage.tpx(21 * 0.45))
+                .lineSpacing(stage.tpx(21) * 0.45)
                 .foregroundStyle(colors.text2.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if row?.row.impact != nil {

@@ -1198,14 +1198,14 @@ struct SettingRowView: View {
                     CustomBadge()
                     Text(line)
                         .font(DelosFonts.figtree(stage.tpx(21)))
-                        .lineSpacing(stage.tpx(21 * 0.35))
+                        .lineSpacing(stage.tpx(21) * 0.35)
                         .foregroundStyle(colors.text3.color)
                         .lineLimit(1)
                 }
             } else if let note = row.note {
                 Text(note)
                     .font(DelosFonts.figtree(stage.tpx(21)))
-                    .lineSpacing(stage.tpx(21 * 0.35))
+                    .lineSpacing(stage.tpx(21) * 0.35)
                     .foregroundStyle(colors.text3.color)
             }
         }
@@ -1751,7 +1751,7 @@ private struct HelpDockArea: View, Equatable {
             if let note = row?.gpuFit { GpuFitHelp(note: note) }
             Text(row?.help ?? tab.help)
                 .font(DelosFonts.figtree(stage.tpx(23)))
-                .lineSpacing(stage.tpx(23 * 0.45))
+                .lineSpacing(stage.tpx(23) * 0.45)
                 .foregroundStyle(colors.text2.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if row?.enabled == false {
@@ -1762,7 +1762,7 @@ private struct HelpDockArea: View, Equatable {
             if let text = row?.value.heldText {
                 Text(text)
                     .font(DelosFonts.figtree(stage.tpx(24)))
-                    .lineSpacing(stage.tpx(24 * 0.3))
+                    .lineSpacing(stage.tpx(24) * 0.3)
                     .foregroundStyle(colors.accent.color)
             }
             HelpExtras(row: row, appearance: appearance, ambient: ambient, dock: true)
@@ -1952,7 +1952,7 @@ internal struct DescriptionPanel: View {
                           title: row?.label ?? tab.label, gpuFit: row?.gpuFit) {
             Text(row?.help ?? tab.help)
                 .font(DelosFonts.figtree(stage.tpx(24)))
-                .lineSpacing(stage.tpx(24 * 0.45))
+                .lineSpacing(stage.tpx(24) * 0.45)
                 .foregroundStyle(colors.text2.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1965,7 +1965,7 @@ internal struct DescriptionPanel: View {
             if let text = row?.value.heldText {
                 Text(text)
                     .font(DelosFonts.figtree(stage.tpx(24)))
-                    .lineSpacing(stage.tpx(24 * 0.3))
+                    .lineSpacing(stage.tpx(24) * 0.3)
                     .foregroundStyle(colors.accent.color)
             }
             HelpExtras(row: row, appearance: appearance, ambient: ambient)
