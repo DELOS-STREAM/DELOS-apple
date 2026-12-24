@@ -65,7 +65,7 @@ struct SideMenuHeader: View {
             .padding(.horizontal, stage.px(12))
             HStack(spacing: stage.px(28)) {
                 VStack(alignment: .leading, spacing: stage.px(6)) {
-                    Eyebrow(text: texts.eyebrowTime, color: colors.accent)
+                    Eyebrow(text: texts.eyebrowTime, color: colors.accentText)
                     HStack(alignment: .firstTextBaseline, spacing: stage.px(8)) {
                         Text(texts.full.number)
                             .font(DelosFonts.figtree(stage.tpx(31), .bold).monospacedDigit())

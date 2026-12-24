@@ -229,6 +229,21 @@ enum StreamMenuLayout {
     }
     static let hintSize = 24.0
     static let hintGlyph = 44.0
+    /// How far the gradient under the menu starts higher than on 16:9, a share of the stage's height: its stops are shares of that height,
+    /// but the dock keeps its size, so on a lower stage, or lifted from the bottom edge, its labels would stand on a brighter part. With
+    /// their middle at the same share of the gradient everywhere they read over a white picture on every shape. [tilesTop]: stage pixels
+    /// (`StreamMenuLayout.kt · gradientRise`).
+    static func gradientRise(stageHeight: Double, tilesTop: Double) -> Double {
+        let labelMiddle = StreamDockLayout.tile + StreamDockLayout.labelGap + StreamDockLayout.labelSize * 0.6
+        let designTop = Stage.designHeight - StreamDockLayout.topFromBottom
+        return min(max((designTop + labelMiddle) / Stage.designHeight - (tilesTop + labelMiddle) / stageHeight, 0), 0.3)
+    }
+
+    /// The shade under the title block: how far it reaches past the block at the sides and above and below, and its strength
+    /// (`HEAD_SHADE_X`, `HEAD_SHADE_Y`, `HEAD_SHADE_ALPHA`).
+    static let headShadeX = 620.0
+    static let headShadeY = 300.0
+    static let headShadeAlpha = 0.56
     static let captionSize = 28.0
     static let captionLineHeight = 1.4
     static let captionWidth = 1100.0
@@ -318,8 +333,8 @@ enum StreamMenuLayout {
     /// The lines the popover's help text reserves (`HELP_LINES`).
     static let helpLines = 2
 
-    /// The height of the popover's help box (`popoverHelpHeight`).
-    static let helpHeight = helpSize * helpLineHeight * Double(helpLines)
+    /// The height of the popover's help box (`popoverHelpHeight`); [size]: the help's as the stage draws it (``Stage/textStagePx(_:)``).
+    static func helpHeight(_ size: Double = helpSize) -> Double { size * helpLineHeight * Double(helpLines) }
 
     /// The height of [rows] rows with the gaps between them.
     static func rowsHeight(_ rows: Int) -> Double {
@@ -328,9 +343,9 @@ enum StreamMenuLayout {
 
     /// The card's height with [rows] rows when nothing scrolls, caret excluded; [insetRows]: that many more rows in an open
     /// inset group after the others' gap (``InsetGroup``; Android `StreamMenuLayout.kt:805-811 · popoverCardHeight`).
-    static func naturalHeight(rows: Int, insetRows: Int = 0) -> Double {
+    static func naturalHeight(rows: Int, insetRows: Int = 0, helpSize: Double = helpSize) -> Double {
         let inset = insetRows > 0 ? rowGap + InsetGroupLayout.height(rows: insetRows, rowHeight: rowHeight) : 0
-        return popoverPaddingY + popoverHead + popoverGapAfterHead + rowsHeight(rows) + inset + popoverHelpGap + helpHeight
+        return popoverPaddingY + popoverHead + popoverGapAfterHead + rowsHeight(rows) + inset + popoverHelpGap + helpHeight(helpSize)
             + popoverPaddingBottom
     }
 

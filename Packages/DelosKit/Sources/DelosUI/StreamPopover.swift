@@ -22,7 +22,7 @@ struct PopoverPlacement: Equatable {
             rows = list.count - inset
         case .pills: rows = 1; inset = 0
         }
-        let height = min(M.naturalHeight(rows: rows, insetRows: inset), maxHeight)
+        let height = min(M.naturalHeight(rows: rows, insetRows: inset, helpSize: stage.textStagePx(M.helpSize)), maxHeight)
         return PopoverPlacement(left: left, width: width, caretX: M.caretCenter(anchorX: anchorX, left: left, width: width), height: height)
     }
 }
@@ -173,7 +173,7 @@ private struct PopoverContent: View {
 
     var body: some View {
         let menu = controller.menu
-        let helpHeight = M.helpHeight
+        let helpHeight = M.helpHeight(stage.textStagePx(M.helpSize))
         // The rows' area: what is left of the card between the header and the help
         let chrome = M.popoverPaddingY + M.popoverHead + M.popoverGapAfterHead + M.popoverHelpGap + helpHeight + M.popoverPaddingBottom
         let rowsArea = max(height - chrome, 0)
@@ -253,7 +253,7 @@ private struct PopoverContent: View {
             VStack(alignment: .leading, spacing: stage.px(4)) {
                 HStack(spacing: stage.px(14)) {
                     // The product's icon before its name (StreamMenuPopover.kt:324)
-                    if let icon = titleIcon { SymbolView(symbol: icon, size: M.popoverTitle * 1.15, color: colors.accent) }
+                    if let icon = titleIcon { SymbolView(symbol: icon, size: M.popoverTitle * 1.15, color: colors.accentText) }
                     MarqueeLabel(text: title, active: true)
                         .font(DelosFonts.unbounded(stage.tpx(M.popoverTitle)))
                         .foregroundStyle(colors.text.color)
@@ -382,7 +382,7 @@ private struct BackCircle: View {
     @Environment(\.reducedMotion) private var reducedMotion
 
     var body: some View {
-        SymbolView(symbol: Symbols.chevronLeft, size: 36, color: colors.accent2)
+        SymbolView(symbol: Symbols.chevronLeft, size: 36, color: colors.accent2Text)
             .frame(width: stage.px(StreamMenuLayout.popoverHead), height: stage.px(StreamMenuLayout.popoverHead))
             .background(Circle().fill(.white.opacity(focused ? 0.20 : 0.10)))
             .overlay {
@@ -442,7 +442,7 @@ private struct PopoverRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            SymbolView(symbol: row.icon, size: M.rowIcon, color: focused ? colors.accent2 : colors.accent2.opacity(0.62), filled: focused)
+            SymbolView(symbol: row.icon, size: M.rowIcon, color: focused ? colors.accent2Text : colors.accent2Text.opacity(0.62), filled: focused)
                 .frame(width: stage.px(M.rowIconColumn))
             Spacer().frame(width: stage.px(M.rowColumnGap))
             // Scrolls while focused when it does not fit (StreamMenuPopover.kt:549-553)
@@ -485,12 +485,12 @@ private struct PopoverRow: View {
 
     @ViewBuilder private var value: some View {
         let text = DelosFonts.figtree(stage.tpx(M.rowSize), .medium)
-        let chevron = focused ? colors.accent : colors.text3.opacity(0.5)
+        let chevron = focused ? colors.accentText : colors.text3.opacity(0.5)
         if let confirmation = row.confirmation {
             // A check and a word instead of the chevron (StreamMenuPopover.kt:577-580)
             HStack(spacing: stage.px(8)) {
-                SymbolView(symbol: Symbols.check, size: 28, color: colors.accent)
-                Text(confirmation).font(DelosFonts.figtree(stage.tpx(M.rowSize), .semibold)).foregroundStyle(colors.accent.color).lineLimit(1)
+                SymbolView(symbol: Symbols.check, size: 28, color: colors.accentText)
+                Text(confirmation).font(DelosFonts.figtree(stage.tpx(M.rowSize), .semibold)).foregroundStyle(colors.accentText.color).lineLimit(1)
             }
         } else {
             switch row.value {
@@ -552,7 +552,7 @@ private struct PopoverSwitch: View {
                 .opacity(on ? 1 : 0)
                 .animation(fade, value: on)
             Circle()
-                .fill((on ? colors.onAccent : colors.text2).color)
+                .fill((on ? colors.onAccent2 : colors.text2).color)
                 .animation(fade, value: on)
                 .frame(width: stage.px(knob), height: stage.px(knob))
                 .offset(x: stage.px(6 + (on ? width - height : 0)))

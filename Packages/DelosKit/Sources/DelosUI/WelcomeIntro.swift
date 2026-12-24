@@ -118,7 +118,7 @@ struct WelcomeIntro: View {
             Text(L("tutorial_welcome").uppercased())
                 .font(DelosFonts.figtree(stage.tpx(26), .semibold))
                 .tracking(stage.tpx(26) * 0.32)
-                .foregroundStyle(colors.accent.color)
+                .foregroundStyle(colors.accentText.color)
                 .padding(.top, stage.px(36))
                 .modifier(IntroRise(time: time, start: IntroTimeline.kicker, rise: stage.px(24)))
             HStack(spacing: 0) {

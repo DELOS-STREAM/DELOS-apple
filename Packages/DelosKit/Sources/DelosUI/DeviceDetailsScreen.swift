@@ -64,7 +64,7 @@ private struct DetailsRow: View {
     var body: some View {
         HStack(spacing: 0) {
             HStack(spacing: stage.px(14)) {
-                SymbolView(symbol: DeviceDetailsTable.icon(row), size: 28, color: colors.accent2)
+                SymbolView(symbol: DeviceDetailsTable.icon(row), size: 28, color: colors.accent2Text)
                 Text(L(DeviceDetailsTable.label(row)))
                     .font(DelosFonts.figtree(stage.tpx(22), .semibold))
                     .foregroundStyle(colors.text2.color)

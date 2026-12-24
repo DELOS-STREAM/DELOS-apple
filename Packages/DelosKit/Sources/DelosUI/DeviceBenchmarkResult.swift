@@ -944,7 +944,7 @@ private struct ResultToolHeading: View {
 
     var body: some View {
         HStack(spacing: stage.px(14)) {
-            SymbolView(symbol: icon, size: 28, color: colors.accent2)
+            SymbolView(symbol: icon, size: 28, color: colors.accent2Text)
             Text(L(name)).font(DelosFonts.figtree(stage.tpx(22), .semibold)).foregroundStyle(colors.text2.color).lineLimit(1).fixedSize()
         }
     }

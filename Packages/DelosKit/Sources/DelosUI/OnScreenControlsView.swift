@@ -11,7 +11,7 @@ import UIKit
 /// dark glass, labels in Figtree capitals, and the profile's main colour filling whatever is pressed (with its contrasting
 /// colour for the label). Everything is drawn in pixels of the panel; [stroke] is one point (Android's one dp) in pixels.
 struct OscStyle {
-    /// The profile's main colour and the colour on it, of the dark theme (`delosColors(appearance.copy(dark = true))`).
+    /// The profile's main colour and the colour on it, over the video always the dark theme's (`overVideoColors`).
     let accent: RGBA
     let onAccent: RGBA
     let stroke: CGFloat

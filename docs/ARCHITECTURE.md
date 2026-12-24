@@ -78,8 +78,13 @@ in by its pixels) counts as held in the hands.
 
 `StageShape` (wide, standard, tall, compact) names the layout family, and `Stage.safe` holds the safe area in stage
 pixels: the window fills the screen, and content anchored to an edge keeps clear of the safe area itself. Views read the
-stage from the environment and write sizes as `stage.px(26)`; text as `stage.tpx(26)`, which only keeps Apple TV's
-smallest legible size (`Stage.minimumText`). Only a font size goes into `tpx`: a line's or a letter's spacing is a share of
+stage from the environment and write sizes as `stage.px(26)`; text as `stage.tpx(26)`, which keeps the platform's
+smallest text (`Stage.minimumText`): 11 points on iPhone, iPad and the Mac whatever the interface scale, at most 26 stage pixels
+(`Stage.smallestText(scale:)`; a player on an iPhone Duo found the text "teeny tiny", 2026-12-24; Android L18), Apple TV's own there. A layout
+counts the size that is drawn (`Stage.textStagePx`), never the design's constant: the stream menu's labels and pills, the popover's help,
+the badges, the start screen (`StartFit`). Where the raised size has no room the box keeps its design: the capitals over the streaming
+time fill their line and rise over it (`Eyebrow`), and shrink in the side menu's card. The statistics, the glyphs in a button's disc, the full
+keyboard's legends and the on-screen controls keep their own sizes. Only a font size goes into `tpx`: a line's or a letter's spacing is a share of
 it (`stage.tpx(24) * 0.45`, never `stage.tpx(24 * 0.45)`, which that floor raises to a whole letter's height).
 
 The interface scale (Settings → Appearance → Interface scale: Automatic or 80 to 120 % in steps of 5, `InterfaceSize`,
@@ -1674,7 +1679,7 @@ pill says Off, On or Compact (`StatisticsOverlay`). `StreamStatsOverlay` is DELO
 (`StatsOverlay.kt`), ported 1:1:
 
 - **Full** is the C panel in the profile's corner (`ui_stats_position`), 46 px plus the safe area from the edges: 660 stage
-  px wide, a 62 % plate of panel Liquid Glass with an accent wash, the header (title, the
+  px wide, a 72 % plate (`DelosColors.overVideoPlate`) of panel Liquid Glass with an accent wash, the header (title, the
   total latency and the drawn FPS), the trace of the last 42 real presentation intervals around the target, and the readings in groups
   (Frame cadence, Latency · client path, Link, Format & output).
 - **Compact** is the F notch hanging from the top edge, a fixed 64 px of frosted glass with labels 16, readings 22 and the
@@ -1748,10 +1753,15 @@ conditions remain: empty categories are omitted. Category rows reuse ordinary ac
 Back restores focus to the category on More. Send keys and Mouse mode return to Input, Commands to PC, and
 Rumble feel to Controller; Back from a category then returns to More.
 
+Everything drawn over the video (the menu with its popovers and tour, the statistics, toasts, the stream's hints, the volume dial, the full
+keyboard, the on-screen controls) is in the dark variant of the player's palette in both themes ([Readable colours](#readable-colours)).
+
 The menu is Android's "Console tiles" (`docs/gui/STREAM_MENU.md` of DELOS for Android), one for one where the platform has
 the action. `StreamMenu` (`StreamDock.swift`) is the dock: 150 px glass tiles with a 42 px radius, 40 px apart, the tiles'
 top 452 stage px above the bottom edge, one 186 px ring that glides (560 ms) and breathes (2.6 s), a dark ramp over the
-stream, which is blurred by 50 px, the game's name (Unbounded 36) and the A / B hints above the row's left end, and under
+stream, which is blurred by 50 px, the game's name (Unbounded 36) and the A / B hints above the row's left end on a soft oval shade
+in the ramp's colour (`HeadShade`: the ramp has only begun there; on a lower stage it starts higher, `gradientRise`, so the labels stand on the same
+dark part of it), and under
 the tiles the complete help of the focused tile (the caption, three lines, a new text slides up out of a blur). Its tiles
 rise 90 px from .8 one after the other (100 ms + 42 ms each, 620 ms, the spring) and leave the last first (46 px, .92,
 240 ms); one clock drives them all, and reduced motion keeps the fades only. The row wraps: Right on the last tile goes to
@@ -2230,6 +2240,19 @@ element and the gap is filled with the background color; the glow is a box-shado
 the chip's `14 / 40 / -12`; `focusLook(glowSpread:gap:)`), drawn as a blurred, shrunk copy of the element's shape and
 never under the element itself (its glass would show it through). A focused cover also has the online pulse. The circles of
 a row (`CircleRow`) share one ring that glides to the focused one over 560 ms (`GlideRing`, `glideRingHost`).
+
+## Readable colours
+
+Text reads in every palette, both themes, with Material You's hues and in the PlayStation theme (WCAG AA, 4.5:1; Android
+`docs/DESIGN_SYSTEM.md`, "Readable colours", C1 to C3). `ReadableColorsTests` checks all of them.
+
+| What | Where |
+|---|---|
+| `text2`, `text3` and the accents as text (`accentText`, `accent2Text`, `accent3Text`) are lifted in their own hue only where they do not read on the theme's surfaces. `accent`, `accent2`, `accent3` are for fills, rings and lines, never for a text or an icon | `DelosColors.makeLegible`, `Legibility.lifted` |
+| `onAccent`, `onAccent3`: the design's ink where it reads on the fill, else white or the dark ink. `onAccent2`: a mark on the second accent or the gradient to it, 3:1 | `Legibility.inkOn`, `markOn` |
+| Over the video always the dark variant of the player's palette (a console's stream: the PlayStation theme), with the system's dark glass; a new overlay takes it with one modifier | `View.overVideoColors()`, `\.delosOverVideoColors`, set by the root |
+| The app's own screens follow the theme, also over a stream's end: the loader, the exit scene, the result (`onScrim`) | `StreamScreen.swift` |
+| Home's info row and Game info's header in the light theme: the greys and the accent text move towards the text colour as far as the game background under them needs, without a dark shadow | `Legibility.header`, `textShadow(themed:)` |
 
 ## The light look
 
@@ -3641,8 +3664,13 @@ verified: any device, and with it the presentation times and the figures themsel
   rules, the parking point, the chord and the Escape hold with a recording sink, the termination hook with a leaver
   that never ends, the IOKit power source description.
 
+- Readable colours and the smallest text (2026-12-24): before and after in an iPhone 18 Pro Max and an iPad Pro 11-inch simulator, and with
+  `-DelosStage` in both windows of iPhone Duo: the stream menu over a white picture in German and Ukrainian, the statistics, Home, Game info,
+  Settings, App settings, Artwork, the start screen and the side menu in the light theme.
+
 ### Not verified
 
+- Readable colours over a real stream and on Apple TV and the Mac: only the unit tests and the simulators above.
 - The library filter and the compact home on a device, a controller and tvOS: the screens were looked at on an iPhone
   simulator with a debug-only fake PC (never committed) in `-DelosStage` windows, driven by launch arguments; Y, X, B and
   the focus in the sheet are covered by unit tests of the logic only. The metadata the chips are built from was a fake: the

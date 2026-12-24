@@ -286,6 +286,7 @@ struct GameOverview: View {
     let libraryFocus: FocusModel
     @Environment(GameMetadataModel.self) private var metadata
     @Environment(HomeArt.self) private var art
+    @Environment(\.heroLook) private var heroLook
     @Environment(HostStore.self) private var hosts
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
@@ -494,6 +495,11 @@ struct GameOverview: View {
 
     // MARK: Header
 
+    /// The theme's colors, in the light theme legible over the game background under the header (``Legibility/header(_:stage:opacity:hero:luma:)``).
+    private var headerColors: DelosColors {
+        Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.hero.flatMap { art.heroLumas[$0.id] })
+    }
+
     private func header(_ content: OverviewContent?) -> some View {
         let fit = layout
         let data = metadata.data(for: session.app)
@@ -511,8 +517,8 @@ struct GameOverview: View {
                 FocusColumn(gap: OverviewSpacing.headerGap, alignment: .leading) {
                     if let eyebrow = content?.eyebrow {
                         Text(eyebrow.uppercased())
-                            .font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.px(15 * 0.16))
-                            .foregroundStyle(colors.accent.color)
+                            .font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.tpx(15) * 0.16)
+                            .foregroundStyle(headerColors.accentText.color)
                             .modifier(Rise(index: 0, delay: OverviewMotion.headerDelay, shown: session.shown))
                     }
                     OverviewTitle(session: session, logo: art.cachedLogo(hostID: session.hostID, app: session.app))
@@ -577,9 +583,9 @@ struct GameOverview: View {
                 // Game info's first-use hint lifts the cue's own row (not the padding under it) above its scrim (GameOverview.kt)
                 HintLift(.gameInfo) {
                     HStack(spacing: stage.px(12)) {
-                        SymbolView(symbol: Symbols.expandMore, size: 24, color: colors.accent, filled: true)
+                        SymbolView(symbol: Symbols.expandMore, size: 24, color: colors.accentText, filled: true)
                         Text(cue.joined(separator: " · "))
-                            .font(DelosFonts.figtree(stage.tpx(20), .semibold)).tracking(stage.px(20 * 0.04))
+                            .font(DelosFonts.figtree(stage.tpx(20), .semibold)).tracking(stage.tpx(20) * 0.04)
                             .foregroundStyle(colors.text3.color)
                     }
                 }
@@ -639,10 +645,10 @@ struct GameOverview: View {
     /// next line (Android GameOverview.kt `HeaderRatings`, `RatingsFlow`); "loading" or "not available" until the details are there.
     @ViewBuilder private func ratings(_ content: OverviewContent?) -> some View {
         if let content {
-            HeaderRatings(content: content, active: session.ratingsOn)
+            HeaderRatings(content: content, active: session.ratingsOn).environment(\.delosColors, headerColors)
         } else {
             Text(session.detailsSettled ? L("overview_unavailable") : L("overview_loading"))
-                .font(DelosFonts.figtree(stage.tpx(23))).foregroundStyle(colors.text3.color)
+                .font(DelosFonts.figtree(stage.tpx(23))).foregroundStyle(headerColors.text3.color)
         }
     }
 
@@ -654,17 +660,17 @@ struct GameOverview: View {
             statColumn(eyebrow: texts.eyebrowTime, accent: true) {
                 HStack(alignment: .firstTextBaseline, spacing: stage.px(8)) {
                     Text(texts.full.number).font(DelosFonts.figtree(stage.tpx(31), .bold)).monospacedDigit().foregroundStyle(colors.text.color)
-                    Text(texts.full.unit).font(DelosFonts.figtree(stage.tpx(21), .semibold)).foregroundStyle(colors.text2.color)
+                    Text(texts.full.unit).font(DelosFonts.figtree(stage.tpx(21), .semibold)).foregroundStyle(headerColors.text2.color)
                 }
             }
             Rectangle().fill(colors.accent.opacity(0.7).color).frame(width: stage.px(2), height: stage.px(38))
             statColumn(eyebrow: texts.eyebrowLast, accent: false) {
-                Text(texts.last).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(colors.text2.color)
+                Text(texts.last).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(headerColors.text2.color)
             }
             if let completion {
                 Rectangle().fill(colors.text3.opacity(0.4).color).frame(width: stage.px(2), height: stage.px(38))
                 statColumn(eyebrow: "HowLongToBeat".uppercased(), accent: false) {
-                    Text(TagLook.completionText(completion)).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(colors.text2.color)
+                    Text(TagLook.completionText(completion)).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(headerColors.text2.color)
                 }
             }
         }
@@ -688,8 +694,11 @@ struct GameOverview: View {
 
     private func statColumn<V: View>(eyebrow: String, accent: Bool, @ViewBuilder value: () -> V) -> some View {
         VStack(alignment: .leading, spacing: stage.px(2)) {
-            Text(eyebrow).font(DelosFonts.figtree(stage.tpx(14), .bold)).tracking(stage.px(14 * 0.16))
-                .foregroundStyle((accent ? colors.accent : colors.text3).color)
+            Text(eyebrow).font(DelosFonts.figtree(stage.tpx(14), .bold)).tracking(stage.tpx(14) * 0.16)
+                .foregroundStyle((accent ? headerColors.accentText : headerColors.text3).color)
+                // Its line's height at its own size, so the stat row stays as high where the smallest text raises the capitals
+                .frame(height: stage.px(14 * 1.2))
+                .offset(y: stage.px((14 - stage.textStagePx(14)) * 0.35))
             value()
         }
     }
@@ -725,7 +734,7 @@ struct GameOverview: View {
             // About's heading: Game info's hint's alternate anchor, lifted while the cue is below a tablet's screen
             HintLift(.gameInfo, alternate: true, enabled: section == .about) {
             HStack(spacing: stage.px(14)) {
-                SymbolView(symbol: sectionIcon(section), size: 32, color: colors.accent2)
+                SymbolView(symbol: sectionIcon(section), size: 32, color: colors.accent2Text)
                 Text(sectionTitle(section)).font(DelosFonts.unbounded(stage.tpx(30), .semibold)).foregroundStyle(colors.text.color)
                 if section == .media {
                     Text("\(content.media.count)").font(DelosFonts.figtree(stage.tpx(15), .bold)).foregroundStyle(colors.text3.color)
@@ -830,7 +839,7 @@ struct GameOverview: View {
                       alignment: .leading, spacing: stage.px(30)) {
                 ForEach(content.groups, id: \.kind) { group in
                     VStack(alignment: .leading, spacing: stage.px(12)) {
-                        Text(groupTitle(group.kind).uppercased()).font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.px(15 * 0.16))
+                        Text(groupTitle(group.kind).uppercased()).font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.tpx(15) * 0.16)
                             .foregroundStyle(colors.text3.color)
                         if group.kind == .ageRatings {
                             WrapLayout(spacing: stage.px(OverviewSpacing.badgeGap)) {
@@ -928,8 +937,8 @@ struct GameOverview: View {
     }
 
     private func eyebrow(_ text: String, accent: Bool) -> some View {
-        Text(text.uppercased()).font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.px(15 * 0.16))
-            .foregroundStyle((accent ? colors.accent : colors.text3).color)
+        Text(text.uppercased()).font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.tpx(15) * 0.16)
+            .foregroundStyle((accent ? colors.accentText : colors.text3).color)
             .padding(.bottom, stage.px(8))
     }
 
@@ -942,7 +951,7 @@ struct GameOverview: View {
             ForEach(Array(content.links.enumerated()), id: \.element.id) { index, link in
                 OverviewFocusable(id: OverviewNavigation.link(index), focus: session.focus, corner: 32, pad: 0, scale: OverviewSpacing.linkScale) {
                     HStack(spacing: stage.px(14)) {
-                        SymbolView(symbol: linkIcon(link.kind), size: 28, color: colors.accent2)
+                        SymbolView(symbol: linkIcon(link.kind), size: 28, color: colors.accent2Text)
                         Text(linkName(link)).font(DelosFonts.figtree(stage.tpx(23), .semibold)).foregroundStyle(colors.text.color)
                         SymbolView(symbol: Symbols.linkOpenExternal, size: 21, color: colors.text3)
                     }
@@ -1396,7 +1405,7 @@ private struct SimilarCover: View {
             }
             if game.app != nil {
                 Text(L("overview_in_library"))
-                    .font(DelosFonts.figtree(stage.tpx(17), .bold)).foregroundStyle(colors.accent.color)
+                    .font(DelosFonts.figtree(stage.tpx(17), .bold)).foregroundStyle(colors.accentText.color)
                     .padding(.horizontal, stage.px(12)).padding(.vertical, stage.px(5))
                     .background(GlassShape(Capsule(), tint: .overArt(0.6), role: .badge, share: 1))
                     .padding(stage.px(15))
@@ -1703,11 +1712,11 @@ private struct FactTileView: View {
         let shape = RoundedRectangle(cornerRadius: stage.px(FactTile.radius), style: .continuous)
         let value = fact.note.map { L("home_meta_join", fact.value, $0) } ?? fact.value
         HStack(spacing: stage.px(FactTile.iconGap)) {
-            SymbolView(symbol: fact.icon, size: FactTile.icon, color: colors.accent2.opacity(0.85))
+            SymbolView(symbol: fact.icon, size: FactTile.icon, color: colors.accent2Text.opacity(0.85))
                 .frame(width: stage.px(FactTile.disc), height: stage.px(FactTile.disc))
                 .background(Circle().fill(colors.accent2.opacity(0.12).color))
             VStack(alignment: .leading, spacing: stage.px(FactTile.valueTop)) {
-                Text(fact.label.uppercased()).font(DelosFonts.figtree(stage.tpx(FactTile.label), .bold)).tracking(stage.px(FactTile.label * 0.16))
+                Text(fact.label.uppercased()).font(DelosFonts.figtree(stage.tpx(FactTile.label), .bold)).tracking(stage.tpx(FactTile.label) * 0.16)
                     .foregroundStyle(colors.text3.color)
                 Text(value).font(DelosFonts.figtree(stage.tpx(FactTile.value), .medium))
                     .foregroundStyle(colors.text.color)
@@ -1809,7 +1818,7 @@ private struct MediaThumb: View {
                     if making {
                         RingSpinner(size: 48)
                     } else {
-                        InkSymbol(symbol: Symbols.playerPlay, size: 32, color: colors.accent, filled: true, centroid: true)
+                        InkSymbol(symbol: Symbols.playerPlay, size: 32, color: colors.accentText, filled: true, centroid: true)
                             .softShadow(color: colors.accent.color.opacity(focused ? 0.7 : 0.35), radius: stage.px(focused ? 16 : 10))
                             .frame(width: stage.px(72), height: stage.px(72))
                             .background {

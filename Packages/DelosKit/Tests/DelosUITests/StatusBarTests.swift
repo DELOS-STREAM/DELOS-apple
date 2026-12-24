@@ -145,7 +145,7 @@ import Testing
         // The same points across: the bar's stage covers the window
         #expect(abs(bar.px(bar.width) - stage.px(stage.width)) < 1e-9)
         // Text in the bar is the zoom larger than text outside it
-        #expect(abs(bar.tpx(24) - stage.tpx(24) * zoom) < 1e-9)
+        #expect(abs(bar.tpx(30) - stage.tpx(30) * zoom) < 1e-9)
     }
 
     @Test func aZoomOfOneIsTheStage() {

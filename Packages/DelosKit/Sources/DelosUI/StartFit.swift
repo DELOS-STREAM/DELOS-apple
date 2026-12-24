@@ -229,8 +229,9 @@ enum StartFit {
         return nil
     }
 
-    /// The first layout that fits, a tablet's first (``tablet(_:_:)``); then ``Layout/besideNotice`` with the largest whole circle
-    /// down to ``minCircle`` that fits (L12); ``Layout/scroll`` when none does.
+    /// The first layout that fits, a tablet's first (``tablet(_:_:)``); then ``Layout/besideNotice``, else ``Layout/besideSmall`` (a long
+    /// notice is lower under the pill than beside it), with the largest whole circle down to ``minCircle`` that fits (L12);
+    /// ``Layout/scroll`` when none does.
     static func choose(_ parts: Parts, _ stage: Stage) -> Fit {
         if let tablet = tablet(parts, stage) { return tablet }
         if let base = todayGap(parts, stage) {
@@ -243,11 +244,13 @@ enum StartFit {
             let fit = fit(layout, parts, stage)
             if fit.height <= region(stage) + 0.5 { return fit }
         }
-        var side = Self.side(.besideNotice, stage).rounded(.up) - 1
-        while side >= minCircle {
-            let fit = fit(.besideNotice, parts, stage, side: side)
-            if fit.height <= region(stage) + 0.5 { return fit }
-            side -= 1
+        for layout in [Layout.besideNotice, .besideSmall] {
+            var side = Self.side(layout, stage).rounded(.up) - 1
+            while side >= minCircle {
+                let fit = fit(layout, parts, stage, side: side)
+                if fit.height <= region(stage) + 0.5 { return fit }
+                side -= 1
+            }
         }
         return fit(.scroll, parts, stage)
     }

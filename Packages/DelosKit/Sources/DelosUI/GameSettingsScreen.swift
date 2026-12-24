@@ -231,8 +231,8 @@ struct GameSettingsScreen: View {
         return VStack(alignment: .leading, spacing: stage.px(GameSettingsLayout.titleGap)) {
             Text(L("settings_game_eyebrow", hosts.host(hostID)?.name ?? "").uppercased(with: .current))
                 .font(DelosFonts.figtree(stage.tpx(GameSettingsLayout.eyebrowSize), .bold))
-                .tracking(stage.tpx(GameSettingsLayout.eyebrowSize) * 0.14)
-                .foregroundStyle(colors.accent2.color)
+                .tracking(stage.tpx(GameSettingsLayout.eyebrowSize) * 0.06)
+                .foregroundStyle(colors.accent2Text.color)
                 .lineLimit(1)
                 .textShadow(color: shadow, radius: stage.px(12), y: stage.px(3))
             MarqueeLabel(text: app.title, active: true)
@@ -588,10 +588,10 @@ private struct GameSettingsPanel: View {
         let shape = RoundedRectangle(cornerRadius: stage.px(20))
         return VStack(alignment: .leading, spacing: stage.px(8)) {
             HStack(spacing: stage.px(10)) {
-                SymbolView(symbol: icon, size: 24, color: custom ? tint : colors.text2, filled: true)
+                SymbolView(symbol: icon, size: 24, color: custom ? colors.accent3Text : colors.text2, filled: true)
                 Text(title)
                     .font(DelosFonts.figtree(stage.tpx(20), .bold))
-                    .foregroundStyle((custom ? tint : colors.text2).color)
+                    .foregroundStyle((custom ? colors.accent3Text : colors.text2).color)
             }
             Text(body)
                 .font(DelosFonts.figtree(stage.tpx(20)))
@@ -625,7 +625,7 @@ struct CustomBadge: View {
         .fixedSize()
         .padding(.leading, stage.px(7))
         .padding(.trailing, stage.px(10))
-        .frame(height: stage.px(26))
+        .frame(height: stage.px(BetaBadge.height(stage)))
         .background(Capsule().fill(colors.accent3.color))
     }
 }
@@ -648,7 +648,7 @@ struct RowResetButton: View {
         if visible {
             Button(action: onReset) {
                 HStack(spacing: stage.px(10)) {
-                    SymbolView(symbol: Symbols.reset, size: touch ? 28 : 24, color: tint)
+                    SymbolView(symbol: Symbols.reset, size: touch ? 28 : 24, color: colors.accent3Text)
                     if !touch {
                         Text(L("row_reset"))
                             .font(DelosFonts.figtree(stage.tpx(19), .bold))

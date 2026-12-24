@@ -255,7 +255,7 @@ private struct MenuRow: View {
     private typealias L = ContextMenuLayout
 
     var body: some View {
-        let iconColor = item.danger ? colors.menuDanger : focused ? colors.accent : colors.text2
+        let iconColor = item.danger ? colors.menuDanger : focused ? colors.accentText : colors.text2
         HStack(spacing: stage.px(18)) {
             SymbolView(symbol: item.icon, size: 30, color: iconColor, filled: focused)
             // Scrolls while focused when it does not fit (ContextMenuLayer.kt:513-517)

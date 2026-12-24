@@ -9,7 +9,7 @@ import AppKit
 #endif
 
 /// The statistics overlay as approved in `build/stats-proto` (DELOS for Android `StatsOverlay`, StatsOverlay.kt:79-150, #162):
-/// Full is the C panel (660 stage px, a 62 % plate of Liquid Glass with an accent wash, the frame-time trace, grouped
+/// Full is the C panel (660 stage px, a 72 % plate of Liquid Glass with an accent wash, the frame-time trace, grouped
 /// two-column readings) in the profile's corner (`ui_stats_position`); Compact the F notch (frosted glass, the sign, four
 /// pins, then every other reading in one endless swipeable row; owner 2026-12-10) hanging from the top edge. Full's readings
 /// have fixed right-aligned JetBrains Mono slots, Compact's their own width; an unavailable one shows "—", and a reading the
@@ -179,7 +179,7 @@ struct StreamStatsOverlay: View {
         .frame(width: stage.px(M.statsFullWidth))
         .background {
             ZStack {
-                GlassShape(shape, tint: colors.bg.opacity(0.62), role: .panel)
+                GlassShape(shape, tint: colors.bg.opacity(DelosColors.overVideoPlate), role: .panel)
                 shape.fill(LinearGradient(
                     stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 1)],
                     startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0)))
@@ -222,9 +222,9 @@ struct StreamStatsOverlay: View {
         let drawn = statistics.renderingFPS.flatMap { $0 >= 0 ? String(min(Int($0.rounded()), 999)) : nil } ?? "—"
         let total = statistics.totalLatencyMilliseconds.map { String(min(Int($0.rounded()), 999)) } ?? "—"
         return HStack(spacing: 0) {
-            SymbolView(symbol: Symbols.overlay, size: 20, color: colors.accent)
+            SymbolView(symbol: Symbols.overlay, size: 20, color: colors.accentText)
             Spacer().frame(width: stage.px(10))
-            kicker(L("stats_overlay_title"), size: 12, tracking: 0.075, color: colors.accent)
+            kicker(L("stats_overlay_title"), size: 12, tracking: 0.075, color: colors.accentText)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
                 Text(verbatim: total)
@@ -280,7 +280,7 @@ struct StreamStatsOverlay: View {
             let visible = metrics.filter { shown.contains($0) }
             if !visible.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    kicker(title, size: 12, tracking: 0.08, color: colors.accent2).padding(.bottom, stage.px(2))
+                    kicker(title, size: 12, tracking: 0.08, color: colors.accent2Text).padding(.bottom, stage.px(2))
                     ForEach(visible, id: \.self) { datum($0, rule: rules) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -308,7 +308,7 @@ struct StreamStatsOverlay: View {
                 }
                 .font(small)
                 .foregroundStyle(colors.text2.color)
-                StatsTrace(intervals: target > 0 ? intervals : nil, target: target, line: colors.line, stroke: colors.accent2,
+                StatsTrace(intervals: target > 0 ? intervals : nil, target: target, line: colors.line, stroke: colors.accent2Text,
                            width: stage.px(1.55), dot: stage.px(1))
                     .frame(height: stage.px(30))
             }
@@ -328,7 +328,7 @@ struct StreamStatsOverlay: View {
             }
             Spacer().frame(height: stage.px(6))
             VStack(alignment: .leading, spacing: 0) {
-                kicker(L("stats_overlay_format"), size: 12, tracking: 0.08, color: colors.accent2).padding(.bottom, stage.px(2))
+                kicker(L("stats_overlay_format"), size: 12, tracking: 0.08, color: colors.accent2Text).padding(.bottom, stage.px(2))
                 HStack(alignment: .top, spacing: stage.px(12)) {
                     ForEach(0..<2, id: \.self) { column in
                         VStack(spacing: 0) {
@@ -379,7 +379,7 @@ struct StreamStatsOverlay: View {
             return HStack(spacing: px(8)) {
                 Text(verbatim: tide ? "FPS" : shortLabel ?? labels[metric.rawValue])
                     .font(DelosFonts.mono(px(16)))
-                    .foregroundStyle((pin ? colors.accent : colors.text2).color)
+                    .foregroundStyle((pin ? colors.accentText : colors.text2).color)
                     .lineLimit(1)
                     .fixedSize()
                 // Each reading keeps the widest it has been, right-aligned in it, so a value that changes length each update
@@ -402,11 +402,11 @@ struct StreamStatsOverlay: View {
             HStack(spacing: px(10)) {
                 Text(verbatim: Symbols.overlay)
                     .font(DelosFonts.symbol(px(24), filled: false))
-                    .foregroundStyle(colors.accent.color)
+                    .foregroundStyle(colors.accentText.color)
                 Text(verbatim: sign)
                     .font(DelosFonts.mono(px(15), weight: 650))
                     .tracking(px(15) * 0.07)
-                    .foregroundStyle(colors.accent.color)
+                    .foregroundStyle(colors.accentText.color)
                     .lineLimit(1)
                     .fixedSize()
             }
@@ -425,7 +425,7 @@ struct StreamStatsOverlay: View {
                         Text(verbatim: pageTag(group.section).uppercased(with: locale))
                             .font(DelosFonts.mono(px(13), weight: 650))
                             .tracking(px(13) * 0.045)
-                            .foregroundStyle(colors.accent2.color)
+                            .foregroundStyle(colors.accent2Text.color)
                             .lineLimit(1)
                             .fixedSize()
                         ForEach(group.metrics, id: \.self) { datum($0, pin: false) }
@@ -460,7 +460,7 @@ struct StreamStatsOverlay: View {
                     shape.fill(colors.bg.opacity(GlassDetail.readable).color)
                 } else {
                     shape.fill(.ultraThinMaterial)
-                    shape.fill(colors.bg.opacity(0.72).color)
+                    shape.fill(colors.bg.opacity(DelosColors.overVideoPlate).color)
                 }
                 shape.fill(LinearGradient(
                     stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 0.42)],
@@ -759,6 +759,7 @@ struct StatisticsHealthPreview: View {
                 .ignoresSafeArea()
             StreamStatsOverlay(statistics: .healthPreview, compact: UserDefaults.standard.string(forKey: "DelosStatsPreview") != "full",
                                sentFPS: 60, motion: motion)
+                .overVideoColors()
         }
     }
 }

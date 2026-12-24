@@ -1559,6 +1559,7 @@ private struct GameInfo: View {
                 if !themes.isEmpty { ThemePill(themes: themes, gameColors: gameColors) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.delosColors, Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.hero.flatMap { art.heroLumas[$0.id] }))
             .heldBlocks(passing, HeldInfo.info)
             // Home's entrance (M1; HomeScreen.kt `infoIntro`): the info row rises in with the first covers
             .staggerEntrance(index: 0)
@@ -1711,17 +1712,39 @@ extension Legibility {
     /// home's right column lies ([luma] of the shown background, at [opacity] over the theme color); [colors] itself before the
     /// background is measured or without one (HomeScreen.kt `legibleOverHero`).
     static func overHero(_ colors: DelosColors, stage: Stage, tablet: HomeTablet, opacity: Double?, luma: HeroLuma?) -> DelosColors {
-        guard let luma, let opacity, opacity > 0 else { return colors }
-        let area = HeroArea.of(stageWidth: stage.width, stageHeight: stage.height)
-        // The hero area is the stage with a margin round it, centred on it
-        let dx = (area.width - stage.width) / 2, dy = (area.height - stage.height) / 2
         let right = stage.width - HomeLayout.side - stage.safe.trailing
-        let background = luma.over(left: (right - tablet.details + dx) / area.width, top: (tablet.bandTop + dy) / area.height,
-                                   right: (right + dx) / area.width, bottom: (tablet.bandTop + tablet.band + dy) / area.height,
-                                   under: luminance(colors.bg), opacity: opacity)
+        guard let background = heroLuminance(colors, stage: stage, opacity: opacity, luma: luma, left: right - tablet.details, top: tablet.bandTop,
+                                             right: right, bottom: tablet.bandTop + tablet.band) else { return colors }
         var legible = colors
         legible.text3 = toward(colors.text3, colors.text, background: background)
         return legible
+    }
+
+    /// [colors] for the light theme's small texts over the game background at the left of a screen's upper half (Home's info row, Game
+    /// info's header): the greys and the accent text move towards the text color as far as the background there needs. The dark theme
+    /// keeps its colors: its texts have a dark shadow there, which would only smudge dark text. [hero]: a game background is shown
+    /// (HomeScreen.kt `legibleHeader`).
+    static func header(_ colors: DelosColors, stage: Stage, opacity: Double?, hero: Bool, luma: HeroLuma?) -> DelosColors {
+        guard !colors.dark, hero, let opacity, opacity > 0 else { return colors }
+        let background = heroLuminance(colors, stage: stage, opacity: opacity, luma: luma, left: 0, top: stage.height * 0.1,
+                                       right: stage.width * 0.6, bottom: stage.height * 0.55)
+            ?? opacity * unmeasuredHero + (1 - opacity) * luminance(colors.bg)
+        return colors.mappingText { toward($0, colors.text, background: background) }
+    }
+
+    /// The luminance taken for a game background that is not measured (yet): the colored placeholder of an app without artwork, a mid tone.
+    private static let unmeasuredHero = 0.2
+
+    /// How bright the game background is in a rectangle of the stage, stage pixels ([luma] of the shown one, at [opacity] over the theme
+    /// color); nil before it is measured or without one.
+    private static func heroLuminance(_ colors: DelosColors, stage: Stage, opacity: Double?, luma: HeroLuma?, left: Double, top: Double,
+                                      right: Double, bottom: Double) -> Double? {
+        guard let luma, let opacity, opacity > 0 else { return nil }
+        let area = HeroArea.of(stageWidth: stage.width, stageHeight: stage.height)
+        // The hero area is the stage with a margin round it, centred on it
+        let dx = (area.width - stage.width) / 2, dy = (area.height - stage.height) / 2
+        return luma.over(left: (left + dx) / area.width, top: (top + dy) / area.height, right: (right + dx) / area.width,
+                         bottom: (bottom + dy) / area.height, under: luminance(colors.bg), opacity: opacity)
     }
 }
 
@@ -2276,7 +2299,7 @@ private struct HomeMessage: View {
     var body: some View {
         // A compact stage keeps the message off the edges and sets its icon and headline smaller
         VStack(spacing: stage.px(22)) {
-            SymbolView(symbol: icon, size: stage.compact ? 84 : 110, color: colors.accent, filled: true)
+            SymbolView(symbol: icon, size: stage.compact ? 84 : 110, color: colors.accentText, filled: true)
             Text(title)
                 .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 42 : 52)))
                 .foregroundStyle(colors.text.color)

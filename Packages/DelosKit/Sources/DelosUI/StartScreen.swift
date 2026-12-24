@@ -949,11 +949,11 @@ public struct DelosRoot: View {
 
     /// The palette's colors, or the system's with Material You colors (Mac).
     private var colors: DelosColors { playStation.showsPlayStation ? .playStation : DelosColors(appearance) }
-    /// The chosen palette in the dark theme, for what stays dark in either.
-    private var darkPalette: DelosColors {
+    /// The colors over the stream's video: the chosen palette's dark ones in either theme (`Colors.kt · overVideoColors`).
+    private var overVideoPalette: DelosColors {
         var look = appearance
         look.dark = true
-        return DelosColors(look)
+        return DelosColors(look).overVideo
     }
 
     #if os(macOS)
@@ -977,7 +977,15 @@ public struct DelosRoot: View {
     }
     #endif
 
-    /// The volume dial's PlayStation palette (Android `VolumeHud`: `PsMode.active` in the shell, a console's stream).
+    /// A stream (or the interface test's menu over its picture) is on screen: a toast lies over the video.
+    private var streamOnScreen: Bool {
+        switch navigator.current {
+        case .stream, .playStationStream, .streamMenuPreview: true
+        default: false
+        }
+    }
+
+    /// The PlayStation palette over the video and for the volume dial (Android `VolumeHud`: `PsMode.active` in the shell, a console's stream).
     private var showsPlayStationDial: Bool {
         if case .playStationStream = navigator.current { return true }
         return playStation.showsPlayStation
@@ -1122,7 +1130,7 @@ public struct DelosRoot: View {
                                 removal: .opacity.animation(.easeOut(duration: PortalLook.fadeOut))))
                     }
                 }
-                ToastHost(toasts: toasts)
+                ToastHost(toasts: toasts).overVideoColors(streamOnScreen)
                 #if os(tvOS)
                 ArrowPresses().frame(width: 0, height: 0)
                 if actions.interfaceTest.running { InterfaceTestPresses(layers: layers).frame(width: 0, height: 0) }
@@ -1136,7 +1144,7 @@ public struct DelosRoot: View {
                 #endif
                 // The hardware volume keys' dial, over the shell and the stream (iPhone and iPad); in the PlayStation palette on
                 // the PlayStation tab and in a PlayStation stream
-                if VolumeDialModel.isSupported { VolumeDialHost(playStation: showsPlayStationDial, palette: darkPalette) }
+                if VolumeDialModel.isSupported { VolumeDialHost(playStation: showsPlayStationDial, palette: overVideoPalette) }
             }
         }
         .onPreferenceChange(VideoCoversBackdrop.self) { videoCoversBackdrop = $0 }
@@ -1194,6 +1202,7 @@ public struct DelosRoot: View {
         }
         #endif
         .environment(\.delosColors, colors)
+        .environment(\.delosOverVideoColors, showsPlayStationDial ? DelosColors.playStation.overVideo : overVideoPalette)
         .environment(playStation)
         .environment(statusBarEdges)
         // The PlayStation tab's settings button and its console circles' Connect
@@ -1510,7 +1519,7 @@ public struct DelosRoot: View {
             if UserDefaults.standard.bool(forKey: "DelosDemo"), UserDefaults.standard.string(forKey: "DelosScreen") == "stats" {
                 StatisticsHealthPreview()
             } else if DemoHarness.on, UserDefaults.standard.string(forKey: "DelosScreen") == "tidedock" {
-                PlayStationMenuDemo(focus: entry.focus, variant: .pc)
+                PlayStationMenuDemo(focus: entry.focus, variant: .pc).overVideoColors()
             } else if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {
                 PlayStationMenuDemo(focus: entry.focus)
                     .environment(\.delosColors, UserDefaults.standard.bool(forKey: "DelosCameraDemo")

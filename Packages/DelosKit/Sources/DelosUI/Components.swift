@@ -193,7 +193,7 @@ struct CircleItem: View {
         let badge = 52.0 * scale
         return ZStack {
             Circle().fill(colors.accent2.color)
-            SymbolView(symbol: Symbols.check, size: 26 * scale, color: colors.onAccent)
+            SymbolView(symbol: Symbols.check, size: 26 * scale, color: colors.onAccent2)
         }
         .frame(width: stage.px(badge), height: stage.px(badge))
         .offset(x: stage.px(side - edge - badge / 2), y: stage.px(edge - badge / 2))

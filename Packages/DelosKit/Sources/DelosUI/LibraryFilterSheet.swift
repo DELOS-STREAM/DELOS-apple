@@ -190,7 +190,7 @@ struct LibraryFilterSheet: View {
             Spacer(minLength: 0)
             Text(LibraryFilter.resultLine(shown: state.matching, total: state.games.count, active: filters.active))
                 .font(DelosFonts.figtree(stage.tpx(24), .semibold))
-                .foregroundStyle((filters.active ? colors.accent3 : colors.text2).color)
+                .foregroundStyle((filters.active ? colors.accent3Text : colors.text2).color)
                 .lineLimit(1)
                 .padding(.horizontal, stage.px(26))
                 .padding(.vertical, stage.px(10))
@@ -237,7 +237,7 @@ struct LibraryFilterSheet: View {
     private func section<Chips: View>(_ index: Int, _ icon: String, _ title: String, @ViewBuilder chips: @escaping () -> Chips) -> some View {
         VStack(alignment: .leading, spacing: stage.px(LibraryFilterLayout.headingGap * k)) {
             HStack(spacing: stage.px(18)) {
-                SymbolView(symbol: icon, size: 32, color: colors.accent2, filled: true)
+                SymbolView(symbol: icon, size: 32, color: colors.accent2Text, filled: true)
                     .frame(width: stage.px(LibraryFilterLayout.headingHeight * k), height: stage.px(LibraryFilterLayout.headingHeight * k))
                     .background(Circle().fill(colors.accent.opacity(0.18).color))
                 Text(title)

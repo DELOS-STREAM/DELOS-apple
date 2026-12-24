@@ -13,7 +13,7 @@ struct TestPanel: CustomStringConvertible, Sendable {
     /// The window in points.
     var points: CGSize { CGSize(width: widthPx / (dpi / 160), height: heightPx / (dpi / 160)) }
 
-    func stage(_ size: Double = 1, safeArea: EdgeInsets = EdgeInsets(), minimumText: Double = 0) -> Stage {
+    func stage(_ size: Double = 1, safeArea: EdgeInsets = EdgeInsets(), minimumText: Double? = nil) -> Stage {
         Stage(size: points, safeArea: safeArea, sizing: StageSizing(size: size), minimumText: minimumText)
     }
 
@@ -109,7 +109,7 @@ struct PhysicalPanel: CustomStringConvertible, Sendable {
 
     func stage(_ size: Double = 1, safeArea: Bool = true) -> Stage {
         Stage(size: points, safeArea: safeArea ? safe : EdgeInsets(),
-              sizing: StageSizing(mmPerPoint: PanelSize.mmPerPoint(device, model: model, pixelsPerPoint: pixelsPerPoint), size: size), minimumText: 0)
+              sizing: StageSizing(mmPerPoint: PanelSize.mmPerPoint(device, model: model, pixelsPerPoint: pixelsPerPoint), size: size), minimumText: nil)
     }
 
     var description: String { name }
@@ -120,6 +120,6 @@ extension TestPanels {
     /// ``Stage/maxPhysicalTablet`` of the Odin's stage pixel), for the prototype's tablet stages (``tablets``).
     static func tabletStage(_ width: Double, _ height: Double) -> Stage {
         Stage(size: CGSize(width: width, height: height),
-              sizing: StageSizing(mmPerPoint: Stage.referenceMmPerPixel * Stage.maxPhysicalTablet), minimumText: 0)
+              sizing: StageSizing(mmPerPoint: Stage.referenceMmPerPixel * Stage.maxPhysicalTablet), minimumText: nil)
     }
 }

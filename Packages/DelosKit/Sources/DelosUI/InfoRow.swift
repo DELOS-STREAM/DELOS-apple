@@ -158,7 +158,7 @@ private struct StatRow: View {
         let parts = fit == .short ? texts.short : texts.full
         HStack(spacing: stage.px(22)) {
             VStack(alignment: .leading, spacing: 0) {
-                Eyebrow(text: texts.eyebrowTime, color: colors.accent)
+                Eyebrow(text: texts.eyebrowTime, color: colors.accentText)
                 HStack(alignment: .firstTextBaseline, spacing: stage.px(8)) {
                     Text(parts.number)
                         .font(DelosFonts.figtree(stage.tpx(31), .bold).monospacedDigit())
@@ -199,7 +199,10 @@ struct Eyebrow: View {
             .font(DelosFonts.figtree(stage.tpx(14), .bold))
             .tracking(stage.tpx(14) * 0.16)
             .foregroundStyle(color.color)
-            .frame(height: stage.tpx(StatLines.eyebrow))
+            // The line keeps its height, the block's, also where the platform's smallest text raises the capitals: they fill it
+            // and rise over it by what their lower half gains, so the air to the value stays the design's (`PlaytimeBlock.kt · Eyebrow`)
+            .frame(height: stage.px(StatLines.eyebrow))
+            .offset(y: stage.px((14 - stage.textStagePx(14)) * 0.35))
     }
 }
 

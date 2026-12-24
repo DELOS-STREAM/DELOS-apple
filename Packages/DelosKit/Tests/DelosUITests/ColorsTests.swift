@@ -37,6 +37,7 @@ import Testing
         // Text saturation is capped by the palette's background saturation (38): 30 stays 30
         #expect(c.text == hsl(222, 30, 96))
         #expect(c.onAccent3 == c.onAccent)
+        #expect(c.accentText == c.accent && c.text2 == hsl(222, 16, 76))
     }
 
     @Test func mutedPalettesKeepSurfacesAlmostNeutral() {

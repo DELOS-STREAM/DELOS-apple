@@ -111,20 +111,31 @@ public struct Stage: Equatable, Sendable {
     /// The safe area (notch, Dynamic Island, home indicator, TV overscan) in stage pixels on each edge.
     public let safe: EdgeInsets
     /// The smallest text or icon size in points ``tpx(_:)`` gives (0: none). On Apple TV the caption sizes of the design, which was
-    /// made for a handheld, are hard to read from the sofa, so they are raised to ``tvMinimumText``.
+    /// made for a handheld, are hard to read from the sofa, so they are raised to ``tvMinimumText``; elsewhere to ``smallestText(scale:)``.
     public let minimumText: Double
     /// What the status bar of the screen in this stage can show, for its ``contentArea(_:_:reach:)`` (the shell sets it per
     /// screen, ``ScreenBarReach``; Android `StageMetrics.barReach`).
     public internal(set) var barReach: BarReach = .pills
 
-    /// The smallest text size on this platform: ``tvMinimumText`` on tvOS, none elsewhere.
-    public static let platformMinimumText: Double = {
+    /// The smallest text size on this platform where it is one size on every stage: ``tvMinimumText`` on tvOS; elsewhere nil, the
+    /// stage's own (``smallestText(scale:)``).
+    public static let platformMinimumText: Double? = {
         #if os(tvOS)
         tvMinimumText
         #else
-        0
+        nil
         #endif
     }()
+    /// The smallest text and icon size on iPhone, iPad and the Mac: 11 points, the smallest Apple's guidelines name (owner's rule for
+    /// small text, 2026-12-24, after a player found it "teeny tiny"; `StagePlanner.MIN_TEXT`).
+    public static let smallestPoints = 11.0
+    /// ``smallestPoints`` never makes a text larger than this, stage pixels: where a stage pixel is smaller than on the Odin (a small
+    /// interface scale) a larger one would break the compact layouts and leave no difference between a note and the row it belongs to
+    /// (`StagePlanner.MAX_MIN_TEXT`).
+    public static let maxSmallestText = 26.0
+
+    /// The smallest text on a stage of [scale] points per stage pixel, points. A fixed size on the screen, whatever the interface scale.
+    public static func smallestText(scale: Double) -> Double { min(smallestPoints, maxSmallestText * scale) }
     /// 24 stage pixels at the Automatic interface scale, whatever the TV's stage is (``StageSizing/tvFitShare``): every layout was made
     /// with that floor. Under the 23 points Apple's tvOS guidelines name as the smallest size, over Android's TV, which has no floor.
     public static let tvMinimumText = 24.0 * StageSizing.tvFitShare
@@ -148,10 +159,10 @@ public struct Stage: Equatable, Sendable {
 
     /// - Parameters:
     ///   - sizing: the panel's physical size and the interface scale (``StageSizing``).
-    ///   - minimumText: the smallest text size in points, see ``minimumText``.
-    public init(size: CGSize, safeArea: EdgeInsets = EdgeInsets(), sizing: StageSizing = StageSizing(), minimumText: Double = Stage.platformMinimumText) {
+    ///   - minimumText: the smallest text size in points, see ``minimumText``; nil: ``smallestText(scale:)``.
+    public init(size: CGSize, safeArea: EdgeInsets = EdgeInsets(), sizing: StageSizing = StageSizing(), minimumText: Double? = Stage.platformMinimumText) {
         guard size.width > 0, size.height > 0 else {
-            self.init(scale: 1, width: Self.designWidth, height: Self.designHeight, safe: EdgeInsets(), minimumText: minimumText)
+            self.init(scale: 1, width: Self.designWidth, height: Self.designHeight, safe: EdgeInsets(), minimumText: minimumText ?? Self.smallestText(scale: 1))
             return
         }
         let fit = min(size.width / Self.designWidth, size.height / Self.designHeight)
@@ -166,7 +177,7 @@ public struct Stage: Equatable, Sendable {
             height: Self.snap(size.height / unit, Self.designHeight),
             safe: EdgeInsets(top: safeArea.top / unit, leading: safeArea.leading / unit,
                              bottom: safeArea.bottom / unit, trailing: safeArea.trailing / unit),
-            minimumText: minimumText
+            minimumText: minimumText ?? Self.smallestText(scale: unit)
         )
     }
 

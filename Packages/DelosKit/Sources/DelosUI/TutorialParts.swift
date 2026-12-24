@@ -54,7 +54,7 @@ struct TutorialKicker: View {
         Text(text.uppercased())
             .font(DelosFonts.figtree(stage.tpx(22), .semibold))
             .tracking(stage.tpx(22) * 0.24)
-            .foregroundStyle((color ?? colors.accent).color)
+            .foregroundStyle((color ?? colors.accentText).color)
     }
 }
 
@@ -542,11 +542,11 @@ struct TutorialChoiceCard: View {
                     .clipShape(shape)
             }
             if let stack {
-                SymbolView(symbol: icon, size: TutorialInputFit.stackIcon * scale, color: focused ? colors.accent : colors.text2, filled: focused)
+                SymbolView(symbol: icon, size: TutorialInputFit.stackIcon * scale, color: focused ? colors.accentText : colors.text2, filled: focused)
                     .frame(width: stage.px(stack.icon.right - stack.icon.left), height: stage.px(stack.icon.bottom - stack.icon.top))
                     .offset(x: stage.px(stack.icon.left), y: stage.px(stack.icon.top))
             } else {
-                SymbolView(symbol: icon, size: TutorialInputFit.cardIcon * scale * iconShare, color: focused ? colors.accent : colors.text2, filled: focused)
+                SymbolView(symbol: icon, size: TutorialInputFit.cardIcon * scale * iconShare, color: focused ? colors.accentText : colors.text2, filled: focused)
                     .padding(padding)
             }
             if let badge {

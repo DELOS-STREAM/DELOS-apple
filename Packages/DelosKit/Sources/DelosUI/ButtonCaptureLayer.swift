@@ -17,7 +17,7 @@ struct ButtonCaptureLayer: View {
         // A compact stage keeps the dialog's margins and sets the glyph and the gaps smaller (ButtonCapture.kt:94-106; L12, L13)
         let compact = stage.compact
         let content = VStack(spacing: stage.px(compact ? 18 : 26)) {
-            SymbolView(symbol: Symbols.sportsEsports, size: compact ? 52 : 72, color: colors.accent, filled: true)
+            SymbolView(symbol: Symbols.sportsEsports, size: compact ? 52 : 72, color: colors.accentText, filled: true)
             Text(L("shell_button_capture_title"))
                 .font(DelosFonts.unbounded(stage.tpx(36), .semibold))
                 .foregroundStyle(colors.text.color)

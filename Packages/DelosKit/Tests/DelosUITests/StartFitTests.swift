@@ -114,7 +114,7 @@ import Testing
         ]
         return phones.map { name, w, h, side, bottom in
             (name, Stage(size: CGSize(width: w, height: h), safeArea: EdgeInsets(top: 0, leading: side, bottom: bottom, trailing: side),
-                         sizing: StageSizing(mmPerPoint: mm(name), size: s), minimumText: 0))
+                         sizing: StageSizing(mmPerPoint: mm(name), size: s), minimumText: nil))
         } + [("Apple TV", TestPanels.appleTV(s))]
     }
 

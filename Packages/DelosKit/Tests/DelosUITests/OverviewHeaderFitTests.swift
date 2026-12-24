@@ -166,11 +166,11 @@ import Testing
     /// hint bar), the iPads and Apple TV (title-safe insets): every layout keeps the header (and the cue but in C2) in the first screen.
     @Test func applesStages() {
         let stages: [(String, Stage, OverviewHeaderLayout?)] = [
-            ("iPhone 16 Pro Max", Stage(size: CGSize(width: 956, height: 440), safeArea: EdgeInsets(top: 0, leading: 62, bottom: 21, trailing: 62), minimumText: 0), nil),
-            ("iPhone 16", Stage(size: CGSize(width: 852, height: 393), safeArea: EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59), minimumText: 0), nil),
-            ("iPhone SE", Stage(size: CGSize(width: 667, height: 375), minimumText: 0), nil),
-            ("iPad 11", Stage(size: CGSize(width: 1194, height: 834), safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0), minimumText: 0), .tablet),
-            ("iPad 13", Stage(size: CGSize(width: 1376, height: 1032), safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0), minimumText: 0), .tablet),
+            ("iPhone 16 Pro Max", Stage(size: CGSize(width: 956, height: 440), safeArea: EdgeInsets(top: 0, leading: 62, bottom: 21, trailing: 62), minimumText: nil), nil),
+            ("iPhone 16", Stage(size: CGSize(width: 852, height: 393), safeArea: EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59), minimumText: nil), nil),
+            ("iPhone SE", Stage(size: CGSize(width: 667, height: 375), minimumText: nil), nil),
+            ("iPad 11", Stage(size: CGSize(width: 1194, height: 834), safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0), minimumText: nil), .tablet),
+            ("iPad 13", Stage(size: CGSize(width: 1376, height: 1032), safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0), minimumText: nil), .tablet),
             ("Apple TV", TestPanels.appleTV(), .tablet),
         ]
         for s in TestPanels.sizes {
@@ -181,7 +181,7 @@ import Testing
                 let stage = Stage(size: CGSize(width: base.width * base.scale, height: base.height * base.scale),
                                   safeArea: EdgeInsets(top: base.safe.top * base.scale, leading: base.safe.leading * base.scale,
                                                        bottom: base.safe.bottom * base.scale, trailing: base.safe.trailing * base.scale),
-                                  sizing: StageSizing(mmPerPoint: mm, size: s, fitShare: name == "Apple TV" ? StageSizing.tvFitShare : 1), minimumText: 0)
+                                  sizing: StageSizing(mmPerPoint: mm, size: s, fitShare: name == "Apple TV" ? StageSizing.tvFitShare : 1), minimumText: nil)
                 let area = stage.contentArea(.statusBar, .hintBar).height
                 let n = need()
                 let f = overviewHeaderFit(stageWidth: stage.width - stage.safe.leading - stage.safe.trailing, areaHeight: area, need: n,

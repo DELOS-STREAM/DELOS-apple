@@ -638,7 +638,7 @@ struct SettingsSearchView: View {
     private func spaceKey(focused: Bool, size: Double, ring: Double = LetterPicker.compactRing) -> some View {
         Text(L("settings_screen_search_space"))
             .font(DelosFonts.figtree(stage.tpx(28), .semibold))
-            .foregroundStyle((focused ? colors.accent : colors.text).color)
+            .foregroundStyle((focused ? colors.accentText : colors.text).color)
             .lineLimit(1)
             .padding(.horizontal, stage.px(LetterPicker.widePadding))
             .frame(minWidth: stage.px(size), minHeight: stage.px(size), maxHeight: stage.px(size))
@@ -710,7 +710,7 @@ private struct LetterKey: View, Equatable {
         FocusItem(id: SettingsSearchView.letterID(index), model: focus, action: { [model, letter] in model.type(letter) }) { focused in
             Text(letter)
                 .font(DelosFonts.figtree(stage.tpx(28), .semibold))
-                .foregroundStyle((focused ? colors.accent : colors.text).color)
+                .foregroundStyle((focused ? colors.accentText : colors.text).color)
                 .lineLimit(1)
                 .frame(width: stage.px(size), height: stage.px(size))
                 .modifier(KeyFace(focused: focused, ring: ring))

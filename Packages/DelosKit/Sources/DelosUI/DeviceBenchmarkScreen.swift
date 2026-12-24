@@ -522,7 +522,7 @@ private struct DeviceBenchmarkRunning: View {
             Text(L("device_benchmark_title").uppercased(with: .current))
                 .font(DelosFonts.figtree(stage.tpx(26), .semibold))
                 .tracking(stage.tpx(26) * 0.32)
-                .foregroundStyle(colors.accent.color)
+                .foregroundStyle(colors.accentText.color)
                 .padding(.top, stage.px(gaps[0]))
             HStack(spacing: stage.px(16)) {
                 ToneDot(tone: .busy)

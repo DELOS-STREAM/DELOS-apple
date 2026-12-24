@@ -75,7 +75,7 @@ and closes it, `streampage` its Statistics page;
 picture made in the app, so leaving a stream can be checked without a PC (`-DelosDemoCommands "w6 streammenu w1 left w1 accept"` quits
 the app, one more `left` is Disconnect; the first menu shows its tips, which `back` ends). `-DelosDemoStreamStop <seconds|never>` and
 `-DelosDemoStreamQuit <seconds|never|fail>` say how long the connection's stop and the PC's answer to Quit app take,
-`-DelosDemoStreamEnds <seconds>` lets the PC end the stream itself; the command `startstream` starts it again from the library;
+`-DelosDemoStreamEnds <seconds>` lets the PC end the stream itself, `-DelosDemoStreamLuma <16...235>` sets how bright the picture is (235: white); the command `startstream` starts it again from the library;
 `-DelosLook light` draws the light look of Apple TV,
 `-DelosLook full` the full look on such an Apple TV (with or without the demo, [ARCHITECTURE.md](ARCHITECTURE.md#the-light-look));
 `-DelosMuteMedia YES` starts every trailer of the overview muted, so a simulator stays silent (`tools/sim-walkthrough.sh` always

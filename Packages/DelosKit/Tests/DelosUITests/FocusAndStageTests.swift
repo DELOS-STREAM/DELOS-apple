@@ -209,6 +209,25 @@ import Testing
         #expect(Stage(size: CGSize(width: 1920, height: 1080), minimumText: 0).tpx(16) == 16)
     }
 
+    /// Text is never under 11 points on a device in the hands or a Mac, and what was large enough keeps its size (`StagePlannerTest.kt ·
+    /// theSmallestTextIsElevenPointsOnThePanel`).
+    @Test func theSmallestTextIsElevenPoints() {
+        for panel in TestPanels.iPhones + [TestPanels.iPadPro13, TestPanels.iPadAir11, TestPanels.iPadMini] {
+            let stage = panel.stage()
+            #expect(stage.tpx(14) == 11 && stage.tpx(28) == stage.px(28), "\(panel)")
+        }
+        // The outer display of iPhone Duo: 678 × 466 points
+        let duo = Stage(size: CGSize(width: 678, height: 466), minimumText: nil)
+        #expect(duo.tpx(14) == 11)
+    }
+
+    @Test func theSmallestTextNeverOutgrowsTheRowsItBelongsTo() {
+        for panel in TestPanels.iPhones {
+            for size in TestPanels.sizes { #expect(panel.stage(size).textStagePx(0) <= Stage.maxSmallestText + 1e-9, "\(panel) at \(size)") }
+        }
+        #expect(TestPanels.micro.stage(0.8).textStagePx(14) <= Stage.maxSmallestText)
+    }
+
     @Test func aCableShowsTheEthernetIconAndWiFiComesFirst() {
         #expect(WifiStatus(satisfied: true, usesWifi: false, wired: true).icon == Symbols.ethernet)
         #expect(WifiStatus(satisfied: true, usesWifi: true, wired: true) == .connected)

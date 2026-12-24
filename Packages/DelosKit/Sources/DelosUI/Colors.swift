@@ -19,6 +19,24 @@ public struct RGBA: Hashable, Sendable {
 
     public func opacity(_ alpha: Double) -> RGBA { RGBA(red: red, green: green, blue: blue, alpha: alpha) }
 
+    public static let white = RGBA(red: 1, green: 1, blue: 1)
+    public static let black = RGBA(red: 0, green: 0, blue: 0)
+
+    /// This color drawn over the opaque [under].
+    func over(_ under: RGBA) -> RGBA {
+        RGBA(red: red * alpha + under.red * (1 - alpha), green: green * alpha + under.green * (1 - alpha), blue: blue * alpha + under.blue * (1 - alpha))
+    }
+
+    /// The hue in degrees and the saturation and lightness in percent of this color: what ``hsl(_:_:_:_:)`` makes it from
+    /// (`Colors.kt · Color.hsl`).
+    var hslParts: (hue: Double, saturation: Double, lightness: Double) {
+        let high = max(red, green, blue), low = min(red, green, blue)
+        let spread = high - low, light = (high + low) / 2
+        guard spread > 0 else { return (0, 0, light * 100) }
+        let hue = 60 * (high == red ? (green - blue) / spread : high == green ? 2 + (blue - red) / spread : 4 + (red - green) / spread)
+        return (hue, spread / (1 - abs(2 * light - 1)) * 100, light * 100)
+    }
+
     /// The dot of an online PC and the "PIN accepted" line (`OnlineGreen` of DELOS for Android), in every palette.
     public static let onlineGreen = RGBA(red: 0x3D / 255, green: 0xDC / 255, blue: 0x84 / 255)
 }
@@ -102,13 +120,22 @@ public struct DelosColors: Equatable, Sendable {
     public let surface3: RGBA
     public let line: RGBA
     public let text: RGBA
-    public let text2: RGBA
+    public private(set) var text2: RGBA
     /// Variable: text over a game background takes a more legible one (``Legibility``).
     public var text3: RGBA
     public let accent: RGBA
     public let accent2: RGBA
     public let accent3: RGBA
-    public let onAccent: RGBA
+    /// ``accent``, ``accent2`` and ``accent3`` as the color of a text or an icon on the theme's surfaces; the tokens themselves are
+    /// fills and lines (``makeLegible()``).
+    public private(set) var accentText: RGBA
+    public private(set) var accent2Text: RGBA
+    public private(set) var accent3Text: RGBA
+    /// What sits on an ``accent`` fill and on an ``accent3`` fill (``Legibility/inkOn(_:ink:hue:)``).
+    public private(set) var onAccent: RGBA
+    /// A mark (a tick, a switch's knob) on an ``accent2`` fill or on the gradient from ``accent`` to it (``Legibility/markOn(_:ink:hue:)``).
+    public private(set) var onAccent2: RGBA
+    public private(set) var onAccent3: RGBA
     public let glow: RGBA
     public let scrim: RGBA
     /// The saturation of the backgrounds (the palette's), percent: what ``inPalette(_:)`` scales by.
@@ -118,7 +145,7 @@ public struct DelosColors: Equatable, Sendable {
     public static let playStation = DelosColors(playStation: ())
     /// The statistics overlays' colours in a PlayStation stream (Android `playStationStatsColors`, PsShell.kt:59-63): the
     /// same deep background with a quarter of the navy's saturation (owner, 2026-12-06: the navy plate read too blue).
-    static let playStationStats = DelosColors(playStation: (), bg: hsl(220, 25, 7))
+    static let playStationStats = DelosColors(playStation: (), bg: hsl(220, 25, 7)).overVideo
 
     private init(playStation: Void, bg: RGBA = hsl(220, 85, 7)) {
         dark = true; materialYou = false
@@ -128,8 +155,10 @@ public struct DelosColors: Equatable, Sendable {
         line = hsl(210, 80, 75, 0.16)
         text = hsl(210, 40, 97); text2 = hsl(212, 45, 80); text3 = hsl(214, 30, 62)
         accent = hsl(212, 100, 59); accent2 = hsl(205, 100, 72); accent3 = hsl(190, 85, 68)
-        onAccent = RGBA(red: 1, green: 1, blue: 1)
+        accentText = accent; accent2Text = accent2; accent3Text = accent3
+        onAccent = .white; onAccent2 = .white; onAccent3 = .white
         glow = hsl(212, 100, 58, 0.5); scrim = hsl(222, 80, 3, 0.62)
+        makeLegible()
     }
 
     /// Material You without a system color (Android 11 and older there, a gray accent here): Mint's main hue.
@@ -174,6 +203,7 @@ public struct DelosColors: Equatable, Sendable {
             accent2 = my ? hsl(acc2, 70, 66) : soft ? hsl(acc2, 62, 68) : hsl(acc2, 85, 62)
             accent3 = my ? hsl(acc3, 70, 70) : soft ? hsl(acc3, 60, 72) : hsl(acc3, 85, 68)
             onAccent = hsl(acc, 55, 12)
+            onAccent2 = onAccent; onAccent3 = onAccent
             glow = my ? hsl(acc, 80, 60, 0.42) : hsl(acc, soft ? 70 : 95, 58, 0.45)
             scrim = hsl(base, 50, 3, 0.62)
         } else {
@@ -190,10 +220,59 @@ public struct DelosColors: Equatable, Sendable {
             accent = my ? hsl(acc, 58, 40) : soft ? hsl(acc - 6, 65, 46) : hsl(acc - 6, 92, 52)
             accent2 = my || soft ? hsl(acc2, 55, 40) : hsl(acc2, 80, 40)
             accent3 = my ? hsl(acc3, 55, 42) : soft ? hsl(acc3, 50, 44) : hsl(acc3, 75, 44)
-            onAccent = my ? RGBA(red: 1, green: 1, blue: 1) : hsl(acc, 60, 12)
+            onAccent = my ? .white : hsl(acc, 60, 12)
+            onAccent2 = onAccent; onAccent3 = .white
             glow = hsl(acc, 85, 50, 0.34)
             scrim = hsl(base, 30, 20, 0.35)
         }
+        accentText = accent; accent2Text = accent2; accent3Text = accent3
+        makeLegible()
+    }
+
+    /// Every text token readable (``Legibility/minContrast``) on every surface of the theme (``surface`` to ``surface3`` over ``bg``,
+    /// ``bg`` and ``bg2``): ``text2``, ``text3`` and the accents as text are lifted, lighter in a dark theme and darker in a light one,
+    /// just as far as they need, and what sits on the accent fills is the ink that reads there. A token that already passes keeps its
+    /// color (`Colors.kt · legible`).
+    private mutating func makeLegible() {
+        onAccent = Legibility.inkOn(accent, ink: onAccent, hue: accentHue)
+        onAccent2 = Legibility.markOn([accent, accent2], ink: onAccent2, hue: accentHue)
+        onAccent3 = Legibility.inkOn(accent3, ink: onAccent3, hue: accentHue)
+        self = readable(on: [bg, bg2, surface.over(bg), surface2.over(bg), surface3.over(bg)])
+    }
+
+    /// These colors for text that stands on nothing but the ``scrim`` over the app's background (the stream result), readable there
+    /// too (`Colors.kt · onScrim`).
+    var onScrim: DelosColors { readable(on: [scrim.over(bg), scrim.over(bg2)]) }
+
+    /// These dark colors with text that also reads on ``overVideoPlate`` of the background over a white picture (`Colors.kt · overVideo`).
+    var overVideo: DelosColors { readable(on: [bg.opacity(Self.overVideoPlate).over(.white)]) }
+
+    /// How much of the picture the dark behind a text over the video covers at least: the statistics' plates, and the stream menu's
+    /// gradient under the tiles' labels. Over a white picture less left the smaller text without contrast (`Colors.kt · OVER_VIDEO_PLATE`).
+    static let overVideoPlate = 0.72
+
+    /// These colors with [text2], [text3] and the accent as text changed by [change].
+    func mappingText(_ change: (RGBA) -> RGBA) -> DelosColors {
+        var colors = self
+        colors.text2 = change(text2)
+        colors.text3 = change(text3)
+        colors.accentText = change(accentText)
+        return colors
+    }
+
+    /// The text tokens lifted until they read on each of [surfaces]; the one nearest to the text decides: a dark theme's lightest, a
+    /// light theme's darkest.
+    private func readable(on surfaces: [RGBA]) -> DelosColors {
+        let luminances = surfaces.map(Legibility.luminance)
+        guard let hardest = dark ? luminances.max() : luminances.min() else { return self }
+        func lifted(_ color: RGBA) -> RGBA { Legibility.lifted(color, background: hardest, lighter: dark) }
+        var colors = self
+        colors.text2 = lifted(text2)
+        colors.text3 = lifted(text3)
+        colors.accentText = lifted(accentText)
+        colors.accent2Text = lifted(accent2Text)
+        colors.accent3Text = lifted(accent3Text)
+        return colors
     }
 
     /// The colors [appearance] chooses, with the system's color where it follows it.
@@ -208,20 +287,36 @@ public struct DelosColors: Equatable, Sendable {
     /// dark surface with a colour of its own takes it (owner, 2026-12-24; `Colors.kt:51 · DelosColors.inPalette`).
     public func inPalette(_ navy: RGBA) -> RGBA {
         if baseHue == Palette.delos.base, baseSat == Palette.delos.baseSat { return navy }
-        let high = max(navy.red, navy.green, navy.blue), low = min(navy.red, navy.green, navy.blue)
-        let spread = high - low, light = (high + low) / 2
-        guard spread > 0 else { return navy }
-        let hue = 60 * (high == navy.red ? (navy.green - navy.blue) / spread
-            : high == navy.green ? 2 + (navy.blue - navy.red) / spread : 4 + (navy.red - navy.green) / spread)
-        let sat = spread / (1 - abs(2 * light - 1))
-        return hsl(hue + baseHue - Palette.delos.base, sat * 100 * baseSat / Palette.delos.baseSat, light * 100, navy.alpha)
+        let (hue, sat, light) = navy.hslParts
+        guard sat > 0 else { return navy }
+        return hsl(hue + baseHue - Palette.delos.base, sat * baseSat / Palette.delos.baseSat, light, navy.alpha)
     }
-
-    /// What sits on an ``accent3`` fill: dark on the light colors of the dark theme, white on the light theme's.
-    public var onAccent3: RGBA { dark ? onAccent : RGBA(red: 1, green: 1, blue: 1) }
 }
 
 extension EnvironmentValues {
     /// The color tokens of the current theme.
     @Entry public var delosColors = DelosColors(palette: .delos, dark: true)
+    /// The colors of everything drawn over the stream's video (``SwiftUI/View/overVideoColors()``): the root gives the dark variant of the
+    /// player's palette, or the PlayStation theme's.
+    @Entry var delosOverVideoColors = DelosColors(palette: .delos, dark: true).overVideo
+}
+
+extension View {
+    /// Draws the view in the colors of what lies over the stream's video (the stream menu, the statistics, toasts, hints, the volume
+    /// dial, the full keyboard): always the dark variant of the player's palette, whatever the theme. The video is a picture, not a
+    /// surface of the app, so what lies on it cannot follow the app's light theme: dark text on it was lost over any picture (a player,
+    /// 2026-12-24; `Colors.kt · overVideoColors`). The one place that decides it. [on] false: the app's own colors.
+    func overVideoColors(_ on: Bool = true) -> some View { modifier(OverVideoColors(on: on)) }
+}
+
+private struct OverVideoColors: ViewModifier {
+    let on: Bool
+    @Environment(\.delosColors) private var colors
+    @Environment(\.delosOverVideoColors) private var overVideo
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        // The system's glass and materials are the dark ones too
+        content.environment(\.delosColors, on ? overVideo : colors).environment(\.colorScheme, on ? .dark : scheme)
+    }
 }

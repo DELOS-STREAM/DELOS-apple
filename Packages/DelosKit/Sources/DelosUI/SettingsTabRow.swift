@@ -288,7 +288,7 @@ struct TabRow<ID: Hashable>: View {
             if tab.badge > 0 {
                 Text("\(tab.badge)")
                     .font(DelosFonts.figtree(stage.tpx(16), .bold))
-                    .foregroundStyle((on ? colors.onAccent : colors.accent3).color)
+                    .foregroundStyle((on ? colors.onAccent : colors.accent3Text).color)
                     .padding(.horizontal, stage.px(9))
                     .padding(.vertical, stage.px(2))
                     .background {

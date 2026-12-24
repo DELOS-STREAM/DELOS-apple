@@ -276,14 +276,14 @@ private struct OptionsList: View {
     /// with a check; [icon] leads an item that is an action (the reset).
     private func optionView(_ label: String, icon: String? = nil, current: Bool, focused: Bool) -> some View {
         HStack(spacing: stage.px(18)) {
-            if let icon { SymbolView(symbol: icon, size: 30, color: focused ? colors.accent : colors.text2) }
+            if let icon { SymbolView(symbol: icon, size: 30, color: focused ? colors.accentText : colors.text2) }
             // Scrolls while focused when it does not fit (RowPicker.kt:299-302)
             MarqueeLabel(text: label, active: focused)
                 .font(DelosFonts.figtree(stage.tpx(25), .semibold))
                 .foregroundStyle(colors.text.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if current {
-                SymbolView(symbol: Symbols.check, size: 30, color: focused ? colors.accent : colors.text2)
+                SymbolView(symbol: Symbols.check, size: 30, color: focused ? colors.accentText : colors.text2)
             }
         }
         .padding(.leading, stage.px(24))
@@ -469,7 +469,7 @@ private struct HoldStepButton: View {
 
     var body: some View {
         let atEnd = direction < 0 ? model.value <= model.spec.min : model.value >= model.spec.max
-        SymbolView(symbol: direction < 0 ? Symbols.chevronLeft : Symbols.chevronRight, size: 44, color: colors.accent2)
+        SymbolView(symbol: direction < 0 ? Symbols.chevronLeft : Symbols.chevronRight, size: 44, color: colors.accent2Text)
             .frame(width: stage.px(L.touch), height: stage.px(L.touch))
             .background(Circle().fill(.white.opacity(holding == nil ? 0.10 : 0.22)))
             .opacity(atEnd ? 0.4 : 1)

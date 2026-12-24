@@ -7,6 +7,9 @@ enum Legibility {
     /// WCAG 2's contrast for normal text (AA).
     static let minContrast = 4.5
 
+    /// WCAG 2's contrast for a shape that carries meaning (an icon, a mark).
+    static let minMark = 3.0
+
     /// WCAG 2's contrast ratio of two relative luminances.
     static func contrast(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }
 
@@ -34,6 +37,41 @@ enum Legibility {
         }
         return mix(high)
     }
+
+    /// [text] made [lighter] (or darker) in its own hue and saturation until it reads over a background of luminance [background];
+    /// itself where it already does (`Legibility.kt · lifted`).
+    static func lifted(_ text: RGBA, background: Double, lighter: Bool) -> RGBA {
+        if contrast(luminance(text), background) >= minContrast { return text }
+        let (hue, saturation, lightness) = text.hslParts
+        var l = lightness
+        while l > 0, l < 100 {
+            l = min(max(l + (lighter ? step : -step), 0), 100)
+            let lifted = hsl(hue, saturation, l)
+            if contrast(luminance(lifted), background) >= minContrast { return lifted }
+        }
+        return lighter ? .white : .black
+    }
+
+    /// What is written on a [fill]: the design's [ink] where it reads; else white or the dark ink of [hue], whichever stands out more,
+    /// the dark one darkened as far as it needs. One of the two always reads: no fill is too close to both black and white
+    /// (`Legibility.kt · inkOn`).
+    static func inkOn(_ fill: RGBA, ink: RGBA, hue: Double) -> RGBA {
+        let under = luminance(fill)
+        if contrast(luminance(ink), under) >= minContrast { return ink }
+        let dark = hsl(hue, 60, 12)
+        if contrast(1, under) >= max(minContrast, contrast(luminance(dark), under)) { return .white }
+        return lifted(dark, background: under, lighter: false)
+    }
+
+    /// A mark (a tick, a knob) that lies on all of [fills], a gradient's ends: the design's [ink] where it holds ``minMark`` on each,
+    /// else white, the dark ink of [hue] or black, whichever does best (`Legibility.kt · markOn`).
+    static func markOn(_ fills: [RGBA], ink: RGBA, hue: Double) -> RGBA {
+        func worst(_ c: RGBA) -> Double { fills.map { contrast(luminance(c), luminance($0)) }.min() ?? 0 }
+        return worst(ink) >= minMark ? ink : [.white, hsl(hue, 60, 12), .black].max { worst($0) < worst($1) } ?? ink
+    }
+
+    /// The lightness step of ``lifted(_:background:lighter:)``, percent: under what the eye tells apart.
+    private static let step = 0.5
 }
 
 /// How bright a game background is where, as drawn (blurred and faded, before the theme color under it): a coarse grid of the

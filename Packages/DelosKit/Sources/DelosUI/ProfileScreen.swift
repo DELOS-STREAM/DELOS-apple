@@ -111,7 +111,7 @@ struct ProfileChip: View {
                 .font(DelosFonts.figtree(stage.tpx(24), .semibold))
                 .foregroundStyle(colors.text.color)
                 .lineLimit(stage.compact ? 1 : nil)
-            SymbolView(symbol: Symbols.expandMore, size: 28, color: focused ? colors.accent : colors.text3)
+            SymbolView(symbol: Symbols.expandMore, size: 28, color: focused ? colors.accentText : colors.text3)
                 .fixedSize()
         }
         .padding(.leading, stage.px(6))

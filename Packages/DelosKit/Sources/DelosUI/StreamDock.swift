@@ -129,7 +129,7 @@ struct StreamMenu: View {
     /// How far the dock rises so that its caption stays clear of the safe area (the home indicator).
     /// [labelLines]: the lines the tiles' labels take (``DockLabels/lines(_:playStation:stage:)``).
     static func lift(_ stage: Stage, labelLines: Int = 1) -> Double {
-        let labelHeight = D.labelSize * M.labelLineHeight * Double(labelLines)
+        let labelHeight = stage.textStagePx(D.labelSize) * M.labelLineHeight * Double(labelLines)
         // The caption's top edge below the tiles' top edge (below the label's lines, its gap and 8)
         let captionTop = D.tile + D.labelGap + labelHeight + M.captionGap + 8
         let bottom = stage.height - D.topFromBottom + captionTop + M.captionHeight
@@ -149,7 +149,7 @@ struct StreamMenu: View {
 
     /// The lines the labels of this dock's tiles take, with either name of the DELOS Pearl tile (Android `rememberDockLabelLines`).
     private var labelLines: Int { DockLabels.lines(tiles, playStation: controller.menuVariant == .playStation, stage: stage) }
-    private var labelHeight: Double { D.labelSize * M.labelLineHeight * Double(labelLines) }
+    private var labelHeight: Double { stage.textStagePx(D.labelSize) * M.labelLineHeight * Double(labelLines) }
     /// The caption's top edge below the tiles' top edge (below the label's lines, its gap and 8).
     private var captionTop: Double { D.tile + D.labelGap + labelHeight + M.captionGap + 8 }
     private var lift: Double { Self.lift(stage, labelLines: labelLines) }
@@ -336,13 +336,14 @@ struct StreamMenu: View {
             ? Motion.progress(t, delay: 0, duration: D.gradientIn, Motion.ease)
             : 1 - Motion.progress(exitT, delay: 0, duration: D.gradientOut, Motion.ease)
         let ink = RGBA(red: 4 / 255, green: 6 / 255, blue: 14 / 255)
+        let rise = M.gradientRise(stageHeight: stage.height, tilesTop: top)
         return ZStack {
             LinearGradient(stops: [
                 .init(color: ink.opacity(0).color, location: 0),
-                .init(color: ink.opacity(0).color, location: 0.34),
-                .init(color: ink.opacity(0.22).color, location: 0.48),
-                .init(color: ink.opacity(0.55).color, location: 0.66),
-                .init(color: ink.opacity(0.80).color, location: 0.84),
+                .init(color: ink.opacity(0).color, location: 0.34 - rise),
+                .init(color: ink.opacity(0.22).color, location: 0.48 - rise),
+                .init(color: ink.opacity(0.55).color, location: 0.66 - rise),
+                .init(color: ink.opacity(0.80).color, location: 0.84 - rise),
                 .init(color: ink.opacity(0.90).color, location: 1),
             ], startPoint: .top, endPoint: .bottom)
             ink.opacity(M.scrimPopover).color
@@ -596,6 +597,7 @@ private struct DockHead: View {
             .overlay(alignment: .bottomLeading) {
                 block
                     .onGeometryChange(for: Double.self) { $0.size.width } action: { onWidth($0 / stage.scale) }
+                    .background { HeadShade() }
                     .frame(width: room, alignment: .leading).fixedSize().offset(y: -stage.px(M.headBottom))
             }
             .opacity(min(max(p, 0), 1) * (1 - leaving) * (hidden ? 0 : 1))
@@ -612,6 +614,31 @@ private struct DockHead: View {
                 .lineLimit(1)
                 .stillShadow(color: .black.opacity(0.55), radius: stage.px(8), y: stage.px(2))
         }
+    }
+}
+
+/// The soft shade under the dock's head: the gradient under the menu has only begun where the name and the hints stand, so over a
+/// bright picture they had nothing dark behind them. An oval in the gradient's colour, even under the text and gone well outside it;
+/// over a dark picture it is not seen. A plain gradient, no blur (`StreamMenuBar.kt · drawHeadShade`).
+private struct HeadShade: View {
+    @Environment(\.stage) private var stage
+
+    private typealias M = StreamMenuLayout
+
+    /// A bell curve, so the shade has no edge to see.
+    private static let stops: [Gradient.Stop] = (0...12).map { i in
+        let at = Double(i) / 12
+        let end = exp(-1 / (2 * 0.42 * 0.42))
+        let share = (exp(-at * at / (2 * 0.42 * 0.42)) - end) / (1 - end)
+        return .init(color: RGBA(red: 4 / 255, green: 6 / 255, blue: 14 / 255, alpha: M.headShadeAlpha * share).color, location: at)
+    }
+
+    var body: some View {
+        EllipticalGradient(stops: Self.stops, center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
+            .padding(.horizontal, -stage.px(M.headShadeX))
+            .padding(.vertical, -stage.px(M.headShadeY))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -734,7 +761,7 @@ struct DockTile: View {
                 }
                 .overlay {
                     ZStack(alignment: .topTrailing) {
-                        SymbolView(symbol: spec.icon, size: D.icon, color: on ? colors.accent : colors.text, filled: focused)
+                        SymbolView(symbol: spec.icon, size: D.icon, color: on ? colors.accentText : colors.text, filled: focused)
                             .scaleEffect(focused ? D.iconFocusScale : 1)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         if let on = spec.on, spec.showState {
@@ -751,7 +778,7 @@ struct DockTile: View {
             let words = labelFit.broken ? brokenLabel : spec.label
             Text(words)
                 .font(DelosFonts.figtree(stage.tpx(D.labelSize), .semibold))
-                .foregroundStyle((focused ? colors.accent : colors.text2).color)
+                .foregroundStyle((focused ? colors.accentText : colors.text2).color)
                 .multilineTextAlignment(.center)
                 .lineLimit(labelFit.lines)
                 .truncationMode(.tail)
@@ -763,7 +790,7 @@ struct DockTile: View {
                              radius: stage.px(6), y: stage.px(2))
                 // Centred on its lines' middle, the first line where a one-line label stands
                 .offset(y: stage.px(D.tile / 2 + D.labelGap + 18
-                    + Double(labelFit.lines - 1) * D.labelSize * M.labelLineHeight / 2))
+                    + (stage.textStagePx(D.labelSize) * Double(labelFit.lines) - D.labelSize) * M.labelLineHeight / 2))
                 // Slides clear of the focused tile's ring on its growth's timing, ease-out (Android StreamMenuBar.kt `TileCell`)
                 .labelSlide(focused, distance: D.labelFocusShift)
                 .animation(.easeOut(duration: Motion.fade / 1000), value: focused)
@@ -805,16 +832,17 @@ struct DockTile: View {
 
     private func pill(on: Bool, text: String?) -> some View {
         let word = text ?? (on ? L("common_on") : L("common_off"))
+        let height = max(D.pillHeight, stage.textStagePx(D.pillSize) + 10)
         return Text(word)
             .font(DelosFonts.figtree(stage.tpx(D.pillSize), .bold))
             .tracking(stage.tpx(D.pillSize) * 0.02)
             .foregroundStyle((on ? colors.onAccent : colors.text2).color)
             .lineLimit(1)
             .padding(.horizontal, stage.px(D.pillPaddingX))
-            .frame(height: stage.px(D.pillHeight))
+            .frame(height: stage.px(height))
             .background {
                 // Off, the shadow is as faint as its translucent pill makes it
-                StillShadow(corner: stage.px(D.pillHeight / 2), color: on ? colors.glow : RGBA(red: 0, green: 0, blue: 0, alpha: 0.55 * 0.78),
+                StillShadow(corner: stage.px(height / 2), color: on ? colors.glow : RGBA(red: 0, green: 0, blue: 0, alpha: 0.55 * 0.78),
                             radius: stage.px(10), y: stage.px(8), under: 1)
                 Capsule()
                     .fill((on ? colors.accent : colors.inPalette(RGBA(red: 22 / 255, green: 28 / 255, blue: 48 / 255, alpha: 0.78))).color)

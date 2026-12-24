@@ -1051,7 +1051,7 @@ struct SettingRowView: View {
 
     private func plate(compact: Bool) -> some View {
         HStack(spacing: stage.cpx(RowValueFit.gap)) {
-            SymbolView(symbol: row.icon, size: 34, color: focused ? colors.accent2 : colors.accent2.opacity(0.62), filled: focused)
+            SymbolView(symbol: row.icon, size: 34, color: focused ? colors.accent2Text : colors.accent2Text.opacity(0.62), filled: focused)
                 .frame(width: stage.cpx(compact ? RowValueFit.iconCompact : RowValueFit.icon), alignment: .leading)
                 // Stacked, the icon's ink keeps the row's inset from the left edge as the pill does from the right (Rows.kt `iconShift`)
                 .offset(x: narrow && (rowStack?.stacked ?? needsStack) ? -stage.px(RowValueFit.iconInk) : 0)
@@ -1159,7 +1159,7 @@ struct SettingRowView: View {
         switch row.value {
         case .choice(let label, let options, let selected):
             SelectorPill(focused: focused) {
-                ChoiceValue(index: selected ?? 0, count: options.count, arrows: focused ? colors.accent2 : colors.text3, onStep: onStep, spread: true) {
+                ChoiceValue(index: selected ?? 0, count: options.count, arrows: focused ? colors.accent2Text : colors.text3, onStep: onStep, spread: true) {
                     HStack(spacing: stage.px(12)) {
                         if let swatch = row.swatch {
                             Circle().fill(swatch.color).frame(width: stage.px(26), height: stage.px(26))
@@ -1272,7 +1272,7 @@ struct SettingRowView: View {
     private var danger: Bool { row.id == SettingKey.ignoreGpuFit.rawValue }
 
     @ViewBuilder private var value: some View {
-        let arrows = focused ? colors.accent2 : colors.text3
+        let arrows = focused ? colors.accent2Text : colors.text3
         switch row.value {
         case .toggle(let on):
             SettingSwitch(on: on)
@@ -1439,7 +1439,7 @@ private struct SettingSwitch: View {
                 .animation(fade, value: on)
             Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1))
             Circle()
-                .fill((on ? colors.onAccent : colors.text2).color)
+                .fill((on ? colors.onAccent2 : colors.text2).color)
                 .animation(fade, value: on)
                 .frame(width: stage.px(knob), height: stage.px(knob))
                 .offset(x: stage.px(6 + (on ? width - height : 0)))
@@ -1782,7 +1782,7 @@ private struct HelpDockArea: View, Equatable {
                 Text(text)
                     .font(DelosFonts.figtree(stage.tpx(24)))
                     .lineSpacing(stage.tpx(24) * 0.3)
-                    .foregroundStyle(colors.accent.color)
+                    .foregroundStyle(colors.accentText.color)
             }
             HelpExtras(row: row, appearance: appearance, ambient: ambient, dock: true)
             // The legend goes into the body when the header has no room for it
@@ -1985,7 +1985,7 @@ internal struct DescriptionPanel: View {
                 Text(text)
                     .font(DelosFonts.figtree(stage.tpx(24)))
                     .lineSpacing(stage.tpx(24) * 0.3)
-                    .foregroundStyle(colors.accent.color)
+                    .foregroundStyle(colors.accentText.color)
             }
             HelpExtras(row: row, appearance: appearance, ambient: ambient)
             // What the three chips mean: right under the help on a compact stage's narrow panel

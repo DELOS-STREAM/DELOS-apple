@@ -62,7 +62,7 @@ struct PsModelLayer: View {
             let shape = RoundedRectangle(cornerRadius: stage.px(28), style: .continuous)
             let small = stage.compact
             VStack(spacing: stage.px(small ? 10 : 14)) {
-                SymbolView(symbol: PlayStationConsoleIcon.glyph(ps5: ps5), size: small ? 60 : 80, color: colors.accent2, filled: focused)
+                SymbolView(symbol: PlayStationConsoleIcon.glyph(ps5: ps5), size: small ? 60 : 80, color: colors.accent2Text, filled: focused)
                 Text(verbatim: ps5 ? "PlayStation 5" : "PlayStation 4")
                     .font(DelosFonts.figtree(stage.tpx(small ? 24 : 28), .semibold))
                     .foregroundStyle(colors.text.color)

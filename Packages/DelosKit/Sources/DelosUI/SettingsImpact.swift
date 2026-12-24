@@ -197,8 +197,8 @@ extension ImpactLevel {
     func color(_ colors: DelosColors) -> RGBA {
         switch self {
         case .none: colors.text3
-        case .low: colors.accent2
-        case .medium: colors.accent
+        case .low: colors.accent2Text
+        case .medium: colors.accentText
         case .high: ImpactRed.value
         }
     }
