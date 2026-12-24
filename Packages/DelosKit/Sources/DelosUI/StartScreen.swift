@@ -359,7 +359,11 @@ struct StartPcCard: View {
         .padding(.horizontal, stage.px(44))
         .padding(.vertical, stage.px(StartFit.cardPad))
         .frame(height: stage.px(StartFit.cardHeight(cover)), alignment: .top)
-        .background { OverviewCard() }
+        // The surface's panel glass with the line's edge (DeviceScreens.kt:444), not the overview's navy
+        .background {
+            GlassShape(shape, tint: colors.surface, role: .panel)
+                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+        }
         .clipShape(shape)
     }
 
