@@ -17,7 +17,7 @@ import GameController
 
 /// The colors of the keyboard, from the theme (`KeyboardPalette.kt`): the bar and the keys in the background's hue, a
 /// focused key inverted (the text color as fill), sticky in the accent, pressed in the second accent. For the default Delos
-/// palette these are the prototype's; the light theme gets a light bar.
+/// palette these are the prototype's.
 struct KeyboardPalette: Equatable {
     let barTop: RGBA, barBottom: RGBA
     let key: RGBA, quiet: RGBA
@@ -33,6 +33,7 @@ struct KeyboardPalette: Equatable {
     let pressed: RGBA, onPressed: RGBA
     let popup: RGBA, onPopup: RGBA
 
+    /// [c]: the colors over the video, always dark (``SwiftUI/View/overVideoColors(_:)``).
     init(_ c: DelosColors) {
         let base = c.baseHue
         text = c.text
@@ -41,31 +42,20 @@ struct KeyboardPalette: Equatable {
         onText = c.bg
         focus = c.text
         onFocus = c.bg
-        hideIcon = c.accent2
+        hideIcon = c.accent2Text
         latched = c.accent
         onLatched = c.onAccent
         pressed = c.accent2
         popup = c.text
         onPopup = c.bg
-        if c.dark {
-            barTop = hsl(base, 44, 13)
-            barBottom = hsl(base, 47, 9.5)
-            key = hsl(base, 39, 20)
-            quiet = hsl(base, 42, 14.5)
-            hide = hsl(c.accent3Hue + 30, 28, 18)
-            focusTop = hsl(base, 17, 42)
-            latchedBarFocused = hsl(c.accentHue, 100, 43)
-            onPressed = hsl(c.accent2Hue, 85, 9)
-        } else {
-            barTop = hsl(base, 30, 92)
-            barBottom = hsl(base, 34, 88)
-            key = hsl(base, 40, 99)
-            quiet = hsl(base, 30, 94)
-            hide = hsl(c.accent3Hue + 30, 40, 92)
-            focusTop = hsl(base, 15, 70)
-            latchedBarFocused = hsl(c.accentHue, 100, 38)
-            onPressed = RGBA(red: 1, green: 1, blue: 1)
-        }
+        barTop = hsl(base, 44, 13)
+        barBottom = hsl(base, 47, 9.5)
+        key = hsl(base, 39, 20)
+        quiet = hsl(base, 42, 14.5)
+        hide = hsl(c.accent3Hue + 30, 28, 18)
+        focusTop = hsl(base, 17, 42)
+        latchedBarFocused = hsl(c.accentHue, 100, 43)
+        onPressed = Legibility.inkOn(c.accent2, ink: hsl(c.accent2Hue, 85, 9), hue: c.accent2Hue)
     }
 }
 

@@ -296,14 +296,14 @@ struct PlayStationPairingScreen: View {
                 HStack(spacing: stage.px(12)) {
                     Text(done ? "✓" : String(n))
                         .font(DelosFonts.figtree(stage.tpx(21), .bold))
-                        .foregroundStyle((active ? colors.onAccent : done ? colors.accent2 : colors.text3).color)
+                        .foregroundStyle((active ? colors.onAccent : done ? colors.accent2Text : colors.text3).color)
                         .frame(width: stage.px(42), height: stage.px(42))
                         .background(active ? colors.accent.color : .clear, in: Circle())
                         .overlay(Circle().strokeBorder((active ? colors.accent : colors.line).color, lineWidth: stage.px(1.5)))
                     if !mini || active {
                         Text(L(Self.stepKeys[index]))
                             .font(DelosFonts.figtree(stage.tpx(23)))
-                            .foregroundStyle((active ? colors.text : done ? colors.accent2 : colors.text3).color)
+                            .foregroundStyle((active ? colors.text : done ? colors.accent2Text : colors.text3).color)
                             .fixedSize()
                     }
                 }
@@ -522,7 +522,7 @@ struct PlayStationPairingScreen: View {
 
     private var pinEyebrow: some View {
         Text(pinEyebrowText)
-            .font(DelosFonts.figtree(stage.tpx(20), .bold)).tracking(stage.tpx(20) * 0.08).foregroundStyle(colors.accent2.color)
+            .font(DelosFonts.figtree(stage.tpx(20), .bold)).tracking(stage.tpx(20) * 0.08).foregroundStyle(colors.accent2Text.color)
             .fixedSize(horizontal: false, vertical: true)
     }
 

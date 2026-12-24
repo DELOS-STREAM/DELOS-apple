@@ -14,6 +14,7 @@ import Synchronization
 ///   -DelosDemoStreamStop <seconds|never>       how long stopping the connection takes (default 0.3)
 ///   -DelosDemoStreamQuit <seconds|never|fail>  how long the PC's answer to Quit app takes (default 0.3), or that it refuses
 ///   -DelosDemoStreamEnds <seconds>             the PC ends the stream itself that long after it started
+///   -DelosDemoStreamLuma <16...235>            how bright the grey picture is (default 90; 235 is white), for what is drawn over it
 @MainActor
 final class DemoStreamSteps: StreamSteps {
     let pcName = "Meiton-PC"
@@ -124,9 +125,10 @@ private final class DemoStreamPicture: Sendable {
         defer { CVPixelBufferUnlockBaseAddress(picture, []) }
         guard let luma = CVPixelBufferGetBaseAddressOfPlane(picture, 0), let chroma = CVPixelBufferGetBaseAddressOfPlane(picture, 1) else { return nil }
         let bar = width * step / steps
+        let gray = UserDefaults.standard.object(forKey: "DelosDemoStreamLuma") == nil ? 90 : UserDefaults.standard.integer(forKey: "DelosDemoStreamLuma")
         for row in 0..<height {
             let line = luma + row * CVPixelBufferGetBytesPerRowOfPlane(picture, 0)
-            memset(line, 90, width)
+            memset(line, Int32(gray), width)
             memset(line + bar, 200, min(80, width - bar))
         }
         memset(chroma, 128, CVPixelBufferGetBytesPerRowOfPlane(picture, 1) * height / 2)

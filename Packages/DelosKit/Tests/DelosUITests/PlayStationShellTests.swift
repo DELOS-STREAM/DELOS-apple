@@ -15,11 +15,13 @@ import Testing
         #expect(colors.line == hsl(210, 80, 75, 0.16))
         #expect(colors.text == hsl(210, 40, 97))
         #expect(colors.text2 == hsl(212, 45, 80))
-        #expect(colors.text3 == hsl(214, 30, 62))
+        // hsl(214, 30, 62), lifted to read on the raised surfaces too
+        #expect(Legibility.contrast(Legibility.luminance(colors.text3), Legibility.luminance(colors.surface3.over(colors.bg))) >= 4.5)
         #expect(colors.accent == hsl(212, 100, 59))
         #expect(colors.accent2 == hsl(205, 100, 72))
         #expect(colors.accent3 == hsl(190, 85, 68))
-        #expect(colors.onAccent == RGBA(red: 1, green: 1, blue: 1))
+        // White on this blue is 3.2:1: the dark ink reads
+        #expect(colors.onAccent == hsl(212, 60, 12))
         #expect(colors.glow == hsl(212, 100, 58, 0.5))
         #expect(colors.scrim == hsl(222, 80, 3, 0.62))
     }

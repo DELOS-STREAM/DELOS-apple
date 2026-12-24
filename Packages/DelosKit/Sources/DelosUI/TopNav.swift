@@ -125,7 +125,7 @@ struct TopNav: View {
         let size = buttonSize
         // The icon's color follows the pill under it (dark while the accent pill is there); at rest the primary text color, full
         // white on the dark palettes (owner, 2026-12-19: the muted text2 read greyish on the bar's glass)
-        let iconColor = focused ? colors.onAccent : button.current ? colors.accent : colors.text
+        let iconColor = focused ? colors.onAccent : button.current ? colors.accentText : colors.text
         return ZStack {
             // The glow of a round element (`focusEffects`' circle branch: full up to the circle with the spread, then fading), 10 / 30 / -8
             GlowDisc(radius: stage.px(size / 2), spread: stage.px(-8), blur: stage.px(30), color: colors.glow)

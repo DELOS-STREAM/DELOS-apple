@@ -86,6 +86,7 @@ struct StreamMenuPreview: View {
                            value: model.open)
             if mounted {
                 StreamMenu(focus: focus, controller: model.controller, open: model.open)
+                    .overVideoColors()
                     .environment(\.glassOverMedia, true)
             }
             #if os(tvOS)

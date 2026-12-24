@@ -271,12 +271,12 @@ struct FirstUseHintCard: View {
             HStack(alignment: .center, spacing: stage.px(HintSize.discGap)) {
                 ZStack {
                     Circle().fill(colors.accent2.opacity(0.16).color)
-                    SymbolView(symbol: content.icon, size: 30, color: colors.accent2, filled: true)
+                    SymbolView(symbol: content.icon, size: 30, color: colors.accent2Text, filled: true)
                 }
                 .frame(width: stage.px(HintSize.disc), height: stage.px(HintSize.disc))
                 VStack(alignment: .leading, spacing: stage.px(4)) {
                     HStack(spacing: stage.px(10)) {
-                        Text(L("hint_tip").uppercased()).foregroundStyle(colors.accent2.color)
+                        Text(L("hint_tip").uppercased()).foregroundStyle(colors.accent2Text.color)
                         if let step = content.step { Text(step).foregroundStyle(colors.text2.color) }
                     }
                     .font(DelosFonts.figtree(stage.tpx(16), .bold))
@@ -374,7 +374,7 @@ private struct HintRowLine: View {
         HStack(spacing: stage.px(14)) {
             let sideGlyphs = row.sideGlyphs
             if !sideGlyphs.isEmpty { GlyphAlternatives(alternatives: sideGlyphs, size: 28) }
-            if let icon = row.icon { SymbolView(symbol: icon, size: 30, color: colors.accent, filled: true) }
+            if let icon = row.icon { SymbolView(symbol: icon, size: 30, color: colors.accentText, filled: true) }
             GlyphTextView(text: row.text, size: 21, weight: .medium, color: colors.text2, lineHeight: 1.2)
                 .layoutPriority(1)
             if let result = row.result {

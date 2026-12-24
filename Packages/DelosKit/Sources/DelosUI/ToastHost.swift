@@ -179,13 +179,17 @@ private let cardRing = RGBA(red: 0xA0 / 255, green: 0xB9 / 255, blue: 0xE6 / 255
 /// follow the palette (its secondary and third colors).
 private func kindColors(_ kind: ToastKind, _ colors: DelosColors) -> (fill: RGBA, on: RGBA) {
     switch kind {
-    case .info: (colors.accent2, hsl(colors.accent2Hue, 85, 9))
+    case .info:
+        // The card is dark in every theme, so the light theme's darker accent is lifted to read on it
+        infoColors(Legibility.lifted(colors.accent2, background: Legibility.luminance(colors.inPalette(cardTop)), lighter: true), hue: colors.accent2Hue)
     case .success: (RGBA(red: 0x5E / 255, green: 0xE0 / 255, blue: 0xA0 / 255), RGBA(red: 0x04 / 255, green: 0x26 / 255, blue: 0x1A / 255))
     case .warning: (RGBA(red: 1, green: 0x9D / 255, blue: 0x48 / 255), RGBA(red: 0x2E / 255, green: 0x15 / 255, blue: 0))
     case .error: (RGBA(red: 1, green: 0x65 / 255, blue: 0x77 / 255), RGBA(red: 0x33 / 255, green: 0x06 / 255, blue: 0x0D / 255))
     case .action: (hsl(colors.accent3Hue, 100, 80), hsl(colors.accent3Hue, 60, 15))
     }
 }
+
+private func infoColors(_ fill: RGBA, hue: Double) -> (fill: RGBA, on: RGBA) { (fill, Legibility.inkOn(fill, ink: hsl(hue, 85, 9), hue: hue)) }
 
 private func mix(_ a: RGBA, _ b: RGBA, _ t: Double) -> RGBA {
     RGBA(red: Motion.lerp(a.red, b.red, t), green: Motion.lerp(a.green, b.green, t), blue: Motion.lerp(a.blue, b.blue, t),

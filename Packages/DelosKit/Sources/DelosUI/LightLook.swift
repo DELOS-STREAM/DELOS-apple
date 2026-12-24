@@ -61,7 +61,7 @@ private struct TextShadow: ViewModifier {
         if LightLook.on {
             content.shadow(color: themed && !colors.dark ? .clear : color, radius: 0, y: min(max(y, 1), 2))
         } else {
-            content.shadow(color: color, radius: radius, y: y)
+            content.shadow(color: themed && !colors.dark ? .clear : color, radius: radius, y: y)
         }
     }
 }

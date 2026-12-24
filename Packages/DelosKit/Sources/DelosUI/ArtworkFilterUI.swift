@@ -369,7 +369,7 @@ struct ArtworkFilterStrip: View {
         return HStack(spacing: stage.px(12)) {
                 Text(tab.resultLine(shown: images, total: total, all: !filters.active))
                     .font(DelosFonts.figtree(stage.tpx(20), .semibold))
-                    .foregroundStyle(colors.accent3.color)
+                    .foregroundStyle(colors.accent3Text.color)
                     .lineLimit(1)
                     .padding(.horizontal, stage.px(20))
                     .padding(.vertical, stage.px(7))
@@ -449,7 +449,7 @@ struct ArtworkFilterSheet: View {
                 if let images = state.images {
                     Text(state.tab.resultLine(shown: images, total: state.total, all: false))
                         .font(DelosFonts.figtree(stage.tpx(22), .semibold))
-                        .foregroundStyle(colors.accent3.color)
+                        .foregroundStyle(colors.accent3Text.color)
                         .lineLimit(1)
                         .padding(.horizontal, stage.px(22))
                         .padding(.vertical, stage.px(8))
@@ -591,7 +591,7 @@ struct ArtworkFilterSheet: View {
         let compact = optionsMax != nil
         return HStack(spacing: stage.px(compact ? 20 : 30)) {
             HStack(spacing: stage.px(compact ? 14 : 18)) {
-                SymbolView(symbol: icon, size: 28, color: colors.accent2, filled: true)
+                SymbolView(symbol: icon, size: 28, color: colors.accent2Text, filled: true)
                     .frame(width: stage.px(compact ? 44 : 52), height: stage.px(compact ? 44 : 52))
                     .background(Circle().fill(colors.accent.opacity(0.18).color))
                 Text(title)

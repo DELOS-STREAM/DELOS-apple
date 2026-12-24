@@ -489,7 +489,7 @@ private struct ArtworkContent: View, Equatable {
                 Text(L("artwork_header"))
                     .font(DelosFonts.figtree(stage.tpx(20), .semibold))
                     .tracking(stage.tpx(20) * 0.14)
-                    .foregroundStyle(colors.accent2.color)
+                    .foregroundStyle(colors.accent2Text.color)
                 Text("SteamGridDB")
                     .font(DelosFonts.unbounded(stage.tpx(40)))
                     .foregroundStyle(colors.text.color)
@@ -921,7 +921,7 @@ private struct ArtworkGameChip: View {
             inner: widths.chip - 14 - 22 - 40 - 16, nameWidth: widths.name, countWidth: widths.count + 28, gap: 16))
         let shape = RoundedRectangle(cornerRadius: stage.px(22))
         HStack(spacing: stage.px(16)) {
-            SymbolView(symbol: Symbols.sportsEsports, size: 24, color: colors.accent2, filled: true)
+            SymbolView(symbol: Symbols.sportsEsports, size: 24, color: colors.accent2Text, filled: true)
                 .frame(width: stage.px(40), height: stage.px(40))
                 .background(Circle().fill(colors.accent2.opacity(0.2).color))
             MarqueeLabel(text: name, active: true)
@@ -996,7 +996,7 @@ private struct NoImages: View {
 
     private var filtered: some View {
         VStack(spacing: stage.px(18)) {
-            SymbolView(symbol: Symbols.search, size: 90, color: colors.accent, filled: true)
+            SymbolView(symbol: Symbols.search, size: 90, color: colors.accentText, filled: true)
             Text(tab.none)
                 .font(DelosFonts.unbounded(stage.tpx(34)))
                 .foregroundStyle(colors.text.color)
@@ -1049,7 +1049,7 @@ private struct ArtworkMessage: View {
 
     var body: some View {
         VStack(spacing: stage.px(18)) {
-            SymbolView(symbol: icon, size: 90, color: colors.accent, filled: true)
+            SymbolView(symbol: icon, size: 90, color: colors.accentText, filled: true)
             Text(title)
                 .font(DelosFonts.unbounded(stage.tpx(34)))
                 .foregroundStyle(colors.text.color)

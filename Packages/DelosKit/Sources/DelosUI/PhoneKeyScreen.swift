@@ -416,7 +416,7 @@ struct PhoneKeyStep: View {
                     let shape = RoundedRectangle(cornerRadius: stage.px(18), style: .continuous)
                     Text(url)
                         .font(DelosFonts.figtree(stage.tpx(22), .semibold).monospacedDigit())
-                        .foregroundStyle(colors.accent2.color)
+                        .foregroundStyle(colors.accent2Text.color)
                         .padding(.horizontal, stage.px(20))
                         .padding(.vertical, stage.px(12))
                         .background {

@@ -346,7 +346,7 @@ struct OverviewTag: View {
 
     var body: some View {
         HStack(spacing: stage.px(8)) {
-            if let icon { SymbolView(symbol: icon, size: 23, color: genre ? colors.text : colors.accent2) }
+            if let icon { SymbolView(symbol: icon, size: 23, color: genre ? colors.text : colors.accent2Text) }
             Text(label).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle((genre ? colors.text : colors.text2).color).lineLimit(1)
         }
         .padding(.horizontal, stage.px(16))
@@ -659,10 +659,10 @@ struct GameInfoHint: View {
             HStack(spacing: stage.px(2)) {
                 SymbolView(symbol: Symbols.touchApp, size: 26, color: RGBA(red: 1, green: 1, blue: 1), filled: true)
                 VStack(spacing: -stage.px(15)) {
-                    SymbolView(symbol: Symbols.expandLess, size: 22, color: colors.accent, filled: true)
+                    SymbolView(symbol: Symbols.expandLess, size: 22, color: colors.accentText, filled: true)
                         .brightness(0.35 * upper)
                         .shadow(color: colors.accent.color.opacity(0.9 * upper), radius: stage.px(10 * upper))
-                    SymbolView(symbol: Symbols.expandLess, size: 22, color: colors.accent, filled: true)
+                    SymbolView(symbol: Symbols.expandLess, size: 22, color: colors.accentText, filled: true)
                         .opacity(0.6 + 0.4 * lower)
                         .brightness(0.35 * lower)
                         .shadow(color: colors.accent.color.opacity(0.9 * lower), radius: stage.px(10 * lower))
@@ -672,7 +672,7 @@ struct GameInfoHint: View {
                 .modifier(Bob(up: true, paused: bobPaused || ready > 0))
             }
         case .pointer:
-            bobbing(SymbolView(symbol: Symbols.expandMore, size: 26, color: colors.accent, filled: true))
+            bobbing(SymbolView(symbol: Symbols.expandMore, size: 26, color: colors.accentText, filled: true))
         }
     }
 

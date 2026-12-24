@@ -607,7 +607,7 @@ struct OverviewDockTitle: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
-            Text("\(index + 1)").font(DelosFonts.unbounded(stage.tpx(34), .bold)).foregroundStyle(colors.accent.color).fixedSize()
+            Text("\(index + 1)").font(DelosFonts.unbounded(stage.tpx(34), .bold)).foregroundStyle(colors.accentText.color).fixedSize()
             Text(Self.count(count)).fixedSize()
             MarqueeLabel(text: title, active: true, bounce: true)
         }

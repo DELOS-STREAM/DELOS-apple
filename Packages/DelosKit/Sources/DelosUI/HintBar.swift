@@ -88,7 +88,7 @@ struct HintBar: View {
                 Text(noteLabel)
                     .font(DelosFonts.figtree(stage.tpx(20), .semibold))
                     .tracking(stage.tpx(20) * 0.14)
-                    .foregroundStyle(colors.accent3.color)
+                    .foregroundStyle(colors.accent3Text.color)
             }
             Text(note ?? "")
                 .font(DelosFonts.figtree(stage.tpx(21)))

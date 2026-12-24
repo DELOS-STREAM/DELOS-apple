@@ -262,7 +262,7 @@ final class VolumeDialModel {
 struct VolumeDialHost: View {
     /// The PlayStation tab or a PlayStation stream: the dial in the PlayStation palette (Android `VolumeHud`'s `playStation`).
     let playStation: Bool
-    /// The dark theme's colours of the chosen palette (Android `VolumeDial`'s `palette`).
+    /// The chosen palette's colours over the video (Android `VolumeDial`'s `palette`).
     let palette: DelosColors
     @State private var model = VolumeDialModel()
     @Environment(\.stage) private var stage
@@ -319,6 +319,8 @@ struct VolumeDial: View {
         let text: RGBA
         let text2: RGBA
         let accent: RGBA
+        /// ``accent`` as the colour of the Bluetooth glyph on its badge.
+        let accentText: RGBA
         let badge: RGBA
         /// The glass's tint: the darker end of the prototype's 72 % gradient.
         let glass: RGBA
@@ -328,12 +330,12 @@ struct VolumeDial: View {
             Look(
                 text: RGBA(red: 0xEE / 255, green: 0xF3 / 255, blue: 0xFB / 255),
                 text2: RGBA(red: 0xB9 / 255, green: 0xC5 / 255, blue: 0xD8 / 255),
-                accent: palette.accent,
+                accent: palette.accent, accentText: palette.accentText,
                 badge: palette.inPalette(RGBA(red: 0x17 / 255, green: 0x23 / 255, blue: 0x35 / 255)),
                 glass: palette.inPalette(RGBA(red: 0x0A / 255, green: 0x11 / 255, blue: 0x1D / 255, alpha: 0.72)))
         }
         static let playStation = Look(
-            text: DelosColors.playStation.text, text2: DelosColors.playStation.text2, accent: DelosColors.playStation.accent,
+            text: DelosColors.playStation.text, text2: DelosColors.playStation.text2, accent: DelosColors.playStation.accent, accentText: DelosColors.playStation.overVideo.accentText,
             badge: DelosColors.playStation.surface.opacity(1), glass: DelosColors.playStation.bg.opacity(0.72))
     }
 
@@ -360,7 +362,7 @@ struct VolumeDial: View {
                     if !muted, route == .bluetooth {
                         Text(Symbols.volumeBluetooth)
                             .font(DelosFonts.symbol(stage.tpx(22), filled: false))
-                            .foregroundStyle(look.accent.color)
+                            .foregroundStyle(look.accentText.color)
                             .frame(width: stage.px(24), height: stage.px(28))
                             .background(look.badge.color, in: RoundedRectangle(cornerRadius: stage.px(8)))
                             .offset(x: stage.px(10), y: stage.px(3))

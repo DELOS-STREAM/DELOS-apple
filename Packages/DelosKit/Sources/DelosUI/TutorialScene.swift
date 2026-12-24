@@ -157,7 +157,7 @@ struct TutorialCovers: View {
                 TutorialInfoCard().transition(.move(edge: .bottom).combined(with: .opacity))
             }
             if state.launching {
-                TutorialChip(icon: Symbols.playArrow, text: L("tutorial_starting"), tint: colors.accent)
+                TutorialChip(icon: Symbols.playArrow, text: L("tutorial_starting"), tint: colors.accentText)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .padding(.top, stage.px(20))
             }
@@ -263,8 +263,8 @@ private struct TutorialInfoCard: View {
         let shape = RoundedRectangle(cornerRadius: stage.px(30), style: .continuous)
         VStack(alignment: .leading, spacing: stage.px(18)) {
             Text(L("overview_game_info").uppercased())
-                .font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.px(15 * 0.16))
-                .foregroundStyle(colors.accent.color)
+                .font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.tpx(15) * 0.16)
+                .foregroundStyle(colors.accentText.color)
             Text(L("tutorial_game")).font(DelosFonts.unbounded(stage.tpx(44), .bold)).foregroundStyle(colors.text.color)
             Text(L("tutorial_info_played")).font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color)
             HStack(spacing: stage.px(12)) {
@@ -311,7 +311,7 @@ private struct TutorialDock: View {
                 let fits = DockLabels.fits(Self.items.map { Self.spec($0).label }, stage: stage)
                 ForEach(Array(Self.items.enumerated()), id: \.offset) { i, item in tile(item, index: i, labelFit: fits[i]) }
             }
-            .padding(.bottom, stage.px(D.labelGap + D.labelSize + 30))
+            .padding(.bottom, stage.px(D.labelGap + stage.textStagePx(D.labelSize) + 30))
             .fixedSize()
             .scaleEffect(scale, anchor: .bottom)
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)

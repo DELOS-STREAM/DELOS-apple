@@ -136,7 +136,7 @@ import Testing
                 let stage = Stage(size: CGSize(width: base.width * base.scale, height: base.height * base.scale),
                                   safeArea: EdgeInsets(top: base.safe.top * base.scale, leading: base.safe.leading * base.scale,
                                                        bottom: base.safe.bottom * base.scale, trailing: base.safe.trailing * base.scale),
-                                  sizing: StageSizing(mmPerPoint: name == "Apple TV" ? nil : phone, size: s, fitShare: name == "Apple TV" ? StageSizing.tvFitShare : 1), minimumText: 0)
+                                  sizing: StageSizing(mmPerPoint: name == "Apple TV" ? nil : phone, size: s, fitShare: name == "Apple TV" ? StageSizing.tvFitShare : 1), minimumText: nil)
                 let side = stage.compact ? Compact.side : 120
                 let width = stage.width - 2 * side - stage.safe.leading - stage.safe.trailing
                 let area = stage.contentArea().height

@@ -74,6 +74,15 @@ struct StreamMenuModelTests {
         // The Brightness card: 30 + 64 + 12 + 72 + 18 + 2 lines of help (24 x 1.4) + 24
         #expect(abs(L.naturalHeight(rows: 1) - (30 + 64 + 12 + 72 + 18 + 67.2 + 24)) < 0.001)
         #expect(abs(L.captionHeight - 117.6) < 0.001)
+    }
+
+    /// The labels stand on as dark a part of the menu's gradient on every shape as on 16:9 (`DockGeometryTest.kt`).
+    @Test func theGradientRisesWithTheLabelsOnALowerStage() {
+        #expect(L.gradientRise(stageHeight: 1080, tilesTop: 628) == 0)
+        for stage in TestPanels.iPhones.map({ $0.stage() }) + TestPanels.small.map({ $0.stage() }) {
+            let top = StreamMenu.tilesTop(stage), middle = 150 + 24 + 24 * 0.6
+            #expect((top + middle) / stage.height + L.gradientRise(stageHeight: stage.height, tilesTop: top) >= (628 + middle) / 1080 - 0.001)
+        }
         // From the card's bottom (734) up to the 120 margin: 614, as Android's popoverMaxHeight
         #expect(L.maxHeight(stageHeight: 1080) == 614)
         #expect(L.maxHeight(stageHeight: 1440) == 974)

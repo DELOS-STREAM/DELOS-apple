@@ -523,6 +523,7 @@ struct StreamContent: View {
     let settings: StreamSettings
     let palette: Palette
     var sentFPS: Double = 0
+    @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(HomeArt.self) private var art: HomeArt?
@@ -612,6 +613,7 @@ struct StreamContent: View {
             // The Delos full keyboard over the picture and the on-screen controls, under the launch scene and the menu
             if controller.fullKeyboard.present, controller.phase == .streaming {
                 FullKeyboardLayer(state: controller.fullKeyboard)
+                    .overVideoColors()
                     .ignoresSafeArea()
                     .softBlur(radius: controller.menuOpen ? stage.px(StreamDockLayout.videoBlur) : 0)
             }
@@ -648,6 +650,7 @@ struct StreamContent: View {
                 .overlay {
                     StreamHintLayers(hints: controller.firstUse, menuOpen: controller.menuOpen && dockShown)
                 }
+                .overVideoColors()
             case .leaving, .ended:
                 if exitScene, let exitPortal, let leavingSince {
                     StreamExitScene(
@@ -661,6 +664,7 @@ struct StreamContent: View {
                                         hostID: hostID, appID: appID)
                     },
                     onBack: { controller.dismiss() })
+                    .environment(\.delosColors, colors.onScrim)
             }
             #if os(tvOS)
             // Menu and Play/Pause reach the app only through a focused view: while nothing else is focusable (the
@@ -889,7 +893,7 @@ struct StreamContent: View {
 
 /// True while the video covers the whole screen: the animated background behind it is not drawn then, so it costs the
 /// GPU nothing during the stream.
-/// A PlayStation stream's statistics on their calmer plate (Android StreamStatsPanel.android.kt:309); a PC's keep the theme.
+/// A PlayStation stream's statistics on their calmer plate (Android StreamStatsPanel.android.kt:309); a PC's keep the menu's colors.
 private struct PlayStationStatsColors: ViewModifier {
     let on: Bool
     @Environment(\.delosColors) private var colors
@@ -924,7 +928,7 @@ private struct StreamResultLayer: View {
                 ZStack {
                     Circle().fill(colors.accent.opacity(0.16).color)
                         .overlay(Circle().strokeBorder(colors.accent.opacity(0.42).color, lineWidth: stage.px(2)))
-                    SymbolView(symbol: Symbols.sentimentDissatisfied, size: 128, color: colors.accent, filled: true)
+                    SymbolView(symbol: Symbols.sentimentDissatisfied, size: 128, color: colors.accentText, filled: true)
                 }
                 .frame(width: stage.px(220), height: stage.px(220))
                 Text(text.title)

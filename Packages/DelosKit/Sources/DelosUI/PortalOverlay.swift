@@ -202,7 +202,7 @@ struct PortalOverlay: View {
                     endRadius: hypot(size * 0.6, size * 0.65)))
                 .frame(width: size, height: size)
                 .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(PortalLook.orbLine)))
-            SymbolView(symbol: portal.icon, size: PortalLook.orbIcon, color: colors.accent, filled: true)
+            SymbolView(symbol: portal.icon, size: PortalLook.orbIcon, color: colors.accentText, filled: true)
             if LightLook.on, !reduced { orbit }
         }
         .frame(width: size, height: size)

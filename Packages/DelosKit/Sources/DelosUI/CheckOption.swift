@@ -88,7 +88,7 @@ struct CheckBox: View {
             shape.fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
                 .opacity(checked ? 1 : 0)
             CheckMark().trim(from: 0, to: drawn)
-                .stroke(colors.onAccent.color, style: StrokeStyle(lineWidth: stage.px(4), lineCap: .round, lineJoin: .round))
+                .stroke(colors.onAccent2.color, style: StrokeStyle(lineWidth: stage.px(4), lineCap: .round, lineJoin: .round))
                 .frame(width: stage.px(24), height: stage.px(24))
         }
         .animation(reduced ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: checked)

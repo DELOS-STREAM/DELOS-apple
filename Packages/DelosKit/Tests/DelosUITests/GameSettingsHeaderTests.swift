@@ -19,7 +19,7 @@ import Testing
         ]
         return TestPanels.sizes.flatMap { size in
             panels.map { ("\($0) at \(size)", $0.stage(size)) }
-                + apple.map { name, w, h, mm in ("\(name) at \(size)", Stage(size: CGSize(width: w, height: h), sizing: StageSizing(mmPerPoint: mm, size: size), minimumText: 0)) }
+                + apple.map { name, w, h, mm in ("\(name) at \(size)", Stage(size: CGSize(width: w, height: h), sizing: StageSizing(mmPerPoint: mm, size: size), minimumText: nil)) }
                 + [("tv at \(size)", TestPanels.appleTV(size))]
         }
     }
