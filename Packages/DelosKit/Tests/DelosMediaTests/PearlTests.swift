@@ -338,7 +338,7 @@ import Testing
         // The simulators have no timestamp counter; every Mac and device GPU the app runs on does
         guard let timer = GPUPassTimer(device: drawer.device) else { return }
         drawer.cache.passObserver = timer
-        defer { drawer.cache.passObserver = drawer.passTimer }
+        defer { drawer.cache.passObserver = nil }
         let source = try Self.picture.texture(drawer.device)
         let output = try #require(drawer.cache.texture(.rgba8Unorm, width: 122, height: 90, usage: [.shaderRead, .shaderWrite]))
         let command = try #require(drawer.queue.makeCommandBuffer())

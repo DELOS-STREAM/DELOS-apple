@@ -206,8 +206,8 @@ struct UpscaledPicture {
 
 /// DELOS Pearl reconstructs and sharpens the stream's RGB picture at the upscaler's internal size, the Sharpness setting
 /// being its gated extra sharpening (``MetalPearl``; DelosOutput.java:789-797 of DELOS for Android). The presentation pass
-/// then resamples the picture into the view. Sharpen only applies CAS at the stream's size. HDR retains its encoded PQ/HLG
-/// values in 0–1. Used from the renderer's drawing thread only.
+/// then resamples the picture into the view. Sharpen only applies CAS at the stream's size, into the view itself when the
+/// picture is shown at that size. HDR retains its encoded PQ/HLG values in 0–1. Used from the renderer's drawing thread only.
 final class MetalUpscaler {
     /// What the stream's RGB picture (the upscalers' colour input) must allow besides being drawn into.
     static let sourceUsage: MTLTextureUsage = [.renderTarget, .shaderRead]
@@ -268,14 +268,15 @@ final class MetalUpscaler {
         return encoded ? UpscaledPicture(texture: output, dimensions: dimensions) : nil
     }
 
-    /// Sharpens at the stream's size.
+    /// Sharpens at the stream's size into `viewport` of `target`, which has that size (nil: the whole target).
     func sharpen(
-        _ picture: UpscaledPicture, sharpness: Float, into target: any MTLTexture, commandBuffer: any MTLCommandBuffer
+        _ picture: UpscaledPicture, sharpness: Float, into target: any MTLTexture, viewport: MTLViewport? = nil,
+        commandBuffer: any MTLCommandBuffer
     ) -> Bool {
         let stream = (width: picture.texture.width, height: picture.texture.height)
         return cache.draw(
             "casFragment", into: target, textures: [picture.texture],
-            uniforms: SharpenUniforms(sampled: stream, strength: sharpness), clear: true, pass: .sharpen,
+            uniforms: SharpenUniforms(sampled: stream, strength: sharpness), viewport: viewport, clear: true, pass: .sharpen,
             commandBuffer: commandBuffer)
     }
 

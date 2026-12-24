@@ -835,7 +835,7 @@ row first: 8-bit, or half floats for 10-bit streams, which keep HDR's encoded PQ
 | Mode (`UpscalerMode`) | Passes |
 |---|---|
 | DELOS Pearl (`pearl`) | One compute pass (`MetalPearl`, the `pearl` pass of the timer) of the kernels of `PearlShaders.metal`: `pearlDeblock` at the stream's size, `pearlNetFeatures`, `pearlNetContext` and `pearlNetHeads` at half of it, the steps' `pearlCdefStats` and `pearlCdefDirections` (per 4 × 4 cell and 8 × 8 block), `pearlSmooth`, the steps' `pearlChange` (at a quarter), `pearlDetail` with the Sharpness setting and the steps' `pearlCarry` at the stream's size, `pearlUpscale` into the output at the internal size (the steps run only while their inputs are there, [below](#pearl-steps)). Then `presentFragment` samples it into the picture's place (bilinear only) |
-| Sharpen only (`sharpen`) | No scaling: `casFragment` (FidelityFX CAS on the five-sample cross) at the stream's size, then a plain bilinear presentation |
+| Sharpen only (`sharpen`) | No scaling: `casFragment` (FidelityFX CAS on the five-sample cross) at the stream's size. A picture shown at its own size (no scaling or crop, no arrival, no DELOS Tide) is sharpened straight into its place on the view, as Android's output stage does; otherwise into a texture of the stream's size, then a plain bilinear presentation |
 
 `PearlFilter` and `NacreNet` (DelosMedia) are the CPU references of the kernels and the one place their constants are
 explained, ports of Android's `PearlFilter.java` and `NacreNet.java` with the same numbers. `PearlFilterTests` carries
@@ -1036,7 +1036,8 @@ presentation size, which Pearl writes directly (Stretch included). Pearl's pictu
 when the stream's size or bit depth changes, its upscaled picture and its output when the internal size or bit depth changes.
 A drawing of the same frame again (a resize, the arrival) presents the upscaled picture again unless the Sharpness
 changed, which Pearl and Sharpen only apply before the presentation; during the arrival the upscaled picture is what the
-arrival poses.
+arrival poses. Sharpen only at the picture's own size keeps the converted picture instead and sharpens it again; its passes
+are all in the drawing's one command buffer.
 
 The sizes the user sees come from the same rule before a frame is drawn: `UpscalerSizes.plan` composes `PictureGeometry`
 and `UpscalerDimensions.plan` for a stream on a display, and the drawing reports `UpscalerSizes` in the counters.
@@ -1267,8 +1268,9 @@ The statistics include Android's 1 % low (`FrameTimes`: actual drawable presenta
 for the display layer), Render latency (decoded picture to the drawable's
 `presentedTime`, average / nearest-rank 95th percentile / maximum per window, `StageWindow`; the display layer reports no
 presented time), the upscaler's time (the "Pearl" row: the drawing's command-buffer GPU time while the upscaler draws, as
-Android shows its output stage's), the Sharpen pass (pass and conversion in command buffers of their own) and the GPU
-busy refresh callbacks.
+Android shows its output stage's), the Sharpen pass and its conversion (`GPUPassTimer`'s samples, taken in every build while
+Sharpen only draws; a GPU without a timestamp counter shows neither, only the upscaler's time) and the GPU busy refresh
+callbacks.
 
 Metal's shown-frame count, frame-time samples and watchdog progress use positive drawable presentation feedback,
 not selection or submission. Encoding failures, GPU errors and skipped drawables do not count as shown. Offscreen

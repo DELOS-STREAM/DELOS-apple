@@ -46,8 +46,9 @@ fragment float4 casFragment(VideoVertex in [[stage_in]],
 // MARK: Presentation
 
 // The presentation pass (DELOS for Android's supersample_present.frag): samples the picture DELOS Pearl made at the
-// internal size (already sharpened, Sharpness included) or Sharpen only's into its place on the view, bilinearly; with
-// supersampling this is the downscale. The input stays in the encoded domain.
+// internal size (already sharpened, Sharpness included) or Sharpen only's scaled one into its place on the view, bilinearly;
+// with supersampling this is the downscale. The input stays in the encoded domain. Sharpen only at the view's size needs no
+// such pass: casFragment draws into the view.
 fragment float4 presentFragment(VideoVertex in [[stage_in]],
                                 texture2d<float> ps0 [[texture(0)]]) {
     return float4(ps0.sample(upscaleLinear, in.coordinate, level(0)).rgb, 1.0);
