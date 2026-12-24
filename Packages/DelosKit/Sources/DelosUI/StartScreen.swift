@@ -944,6 +944,12 @@ public struct DelosRoot: View {
 
     /// The palette's colors, or the system's with Material You colors (Mac).
     private var colors: DelosColors { playStation.showsPlayStation ? .playStation : DelosColors(appearance) }
+    /// The chosen palette in the dark theme, for what stays dark in either.
+    private var darkPalette: DelosColors {
+        var look = appearance
+        look.dark = true
+        return DelosColors(look)
+    }
 
     #if os(macOS)
     /// What Discord's status shows (`presenceState`, LinuxShell.kt): the stream on screen with its game's name (DELOS when it has
@@ -1122,7 +1128,7 @@ public struct DelosRoot: View {
                 #endif
                 // The hardware volume keys' dial, over the shell and the stream (iPhone and iPad); in the PlayStation palette on
                 // the PlayStation tab and in a PlayStation stream
-                if VolumeDialModel.isSupported { VolumeDialHost(playStation: showsPlayStationDial) }
+                if VolumeDialModel.isSupported { VolumeDialHost(playStation: showsPlayStationDial, palette: darkPalette) }
             }
         }
         .onPreferenceChange(VideoCoversBackdrop.self) { videoCoversBackdrop = $0 }

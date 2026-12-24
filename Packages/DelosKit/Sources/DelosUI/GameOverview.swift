@@ -1033,7 +1033,7 @@ struct OverviewCard: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
-        let tint = RGBA(red: 22 / 255, green: 32 / 255, blue: 60 / 255, alpha: 0.46)
+        let tint = colors.inPalette(RGBA(red: 22 / 255, green: 32 / 255, blue: 60 / 255, alpha: 0.46))
         ZStack {
             if flat {
                 shape.fill(tint.color)
