@@ -996,9 +996,7 @@ final class MetalPipeline: @unchecked Sendable {
             state.withLock { $0.ambientMoving = moving }
         }
         let step = work.generation?.isStep ?? false
-        guard step ? drawn : afterDrawing(
-            drawn: drawn, upscaled: work.upscale != nil, report: drawer.lastReport, commandBuffer: commandBuffer, now: now)
-        else {
+        guard step ? drawn : afterDrawing(drawn: drawn, upscaled: work.upscale != nil, report: drawer.lastReport) else {
             drawingFailed(work)
             return
         }
@@ -1033,9 +1031,8 @@ final class MetalPipeline: @unchecked Sendable {
             // Timed-present variants assert with display-link drawables. The link owns the presentation schedule.
             commandBuffer.present(drawable)
         }
-        nonisolated(unsafe) let parts = work.upscale == nil ? nil : drawer.lastReport.map { ($0.preparation, $0.pass) }
         let mode = work.upscale == nil ? nil : drawer.lastReport?.mode
-        let passes = drawer.lastPasses, timer = drawer.passTimer, parks = parks, probe = probe
+        let passes = drawer.lastPasses, timer = passes == nil ? nil : drawer.passTimer, parks = parks, probe = probe
         // The generation GPU time is the steps' between two pictures (Android times `generate()`, DelosOutput.java:1026-1031)
         let generated = drawer.tideGenerated && step
         let anchor = tick.onOutput ? AnchorTiming(work, taken: now) : nil
@@ -1056,11 +1053,8 @@ final class MetalPipeline: @unchecked Sendable {
                 }
             }
             let late = succeeded && onDisplay && timing.gpuFinishedLate(at: buffer.gpuEndTime)
-            func seconds(_ part: (any MTLCommandBuffer)?) -> Double {
-                guard let part, part.status == .completed else { return 0 }
-                return part.gpuEndTime - part.gpuStartTime
-            }
-            let total = buffer.gpuEndTime - buffer.gpuStartTime + seconds(parts?.0) + seconds(parts?.1)
+            let total = buffer.gpuEndTime - buffer.gpuStartTime
+            let times = succeeded ? passes.flatMap { timer?.times(of: $0) } : nil
             self?.state.withLock { s in
                 s.presentation.gpuCompleted(ticket: ticket, succeeded: succeeded)
                 if late {
@@ -1068,6 +1062,12 @@ final class MetalPipeline: @unchecked Sendable {
                     if s.budgetMeasured { s.budget.miss() }
                 }
                 if parks, succeeded { s.gpuTimes.add(total) }
+                if succeeded, let mode {
+                    s.upscalerMilliseconds = smoothedMilliseconds(s.upscalerMilliseconds, total * 1000)
+                    if mode == .sharpen, let pass = times?[.sharpen] {
+                        s.sharpen.record(passSeconds: pass, prepareSeconds: times?[.conversion])
+                    }
+                }
                 if succeeded, let anchor {
                     switch anchor {
                     case .drawn(let taken): s.anchorPacer.anchorDrawn(taken: taken, end: buffer.gpuEndTime)
@@ -1082,8 +1082,7 @@ final class MetalPipeline: @unchecked Sendable {
             guard let perf else { return }
             perf.gpuFinished(
                 seconds: total, late: late, failed: !succeeded, upscaler: mode,
-                passes: succeeded ? passes.flatMap { timer?.times(of: $0) } : nil, kind: kind,
-                queued: succeeded ? buffer.gpuStartTime - committing : nil)
+                passes: times, kind: kind, queued: succeeded ? buffer.gpuStartTime - committing : nil)
         }
         commandBuffer.commit()
         let submitted = clock()
@@ -1176,10 +1175,8 @@ final class MetalPipeline: @unchecked Sendable {
         return true
     }
 
-    /// Books a drawing: the upscaler's failures and its load windows. False when nothing was drawn.
-    private func afterDrawing(
-        drawn: Bool, upscaled: Bool, report: UpscaleReport?, commandBuffer: any MTLCommandBuffer, now: Double
-    ) -> Bool {
+    /// Books a drawing: the upscaler's failures and what it did. False when nothing was drawn.
+    private func afterDrawing(drawn: Bool, upscaled: Bool, report: UpscaleReport?) -> Bool {
         guard upscaled else {
             if drawn { state.withLock { $0.upscaledOnScreen = nil } }
             return drawn
@@ -1195,20 +1192,6 @@ final class MetalPipeline: @unchecked Sendable {
         state.withLock { s in
             s.upscalerFailures = 0
             s.upscaledOnScreen = report
-        }
-        nonisolated(unsafe) let parts = (report.preparation, report.pass)
-        commandBuffer.addCompletedHandler { [weak self] buffer in
-            func seconds(_ part: (any MTLCommandBuffer)?) -> Double? {
-                guard let part, part.status == .completed else { return nil }
-                return part.gpuEndTime - part.gpuStartTime
-            }
-            let frame = buffer.gpuEndTime - buffer.gpuStartTime
-            let prepare = seconds(parts.0), pass = seconds(parts.1)
-            self?.state.withLock { s in
-                let total = frame + (prepare ?? 0) + (pass ?? 0)
-                s.upscalerMilliseconds = smoothedMilliseconds(s.upscalerMilliseconds, total * 1000)
-                if let pass { s.sharpen.record(passSeconds: pass, prepareSeconds: prepare) }
-            }
         }
         return true
     }

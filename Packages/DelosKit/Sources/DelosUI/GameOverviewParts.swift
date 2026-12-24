@@ -159,7 +159,7 @@ private struct OverviewRingHost: ViewModifier {
                                 .stroke(colors.accent.color, lineWidth: stage.px(OverviewSpacing.ring))
                         }
                     }
-                    .shadow(color: colors.glow.color, radius: stage.px(15))
+                    .softShadow(color: colors.glow.color, radius: stage.px(15))
                     .opacity(ring.alpha)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -626,8 +626,8 @@ struct GameInfoHint: View {
         .background {
             GlassShape(Capsule(), tint: .overArt(hovered ? 0.78 : 0.6), share: 1)
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: stage.px(1)))
-                // The Mac's and Apple TV's lighter cover look (``LiteLook``): the dark pill without the glass
-                .environment(\.glassFlat, LiteLook.on)
+                // The Mac's and Apple TV's lighter cover look (``PlainCovers``): the dark pill without the glass
+                .environment(\.glassFlat, PlainCovers.on)
         }
         .contentShape(Capsule())
         .pointerHover { hovered = $0 && kind == .pointer }
@@ -685,8 +685,8 @@ struct GameInfoHint: View {
         }
     }
 
-    /// No clock while hidden, in the background or with reduced motion.
-    private var bobPaused: Bool { reduced || !active || scenePhase != .active }
+    /// No clock while hidden, in the background, with reduced motion or in the light look.
+    private var bobPaused: Bool { !LightLook.loops(reduced: reduced) || !active || scenePhase != .active }
 }
 
 /// The hint's bob: 5 px down and back over 2.2 s; touch's chevrons rise 10 px and fade in and out over 2.2 s, looping.

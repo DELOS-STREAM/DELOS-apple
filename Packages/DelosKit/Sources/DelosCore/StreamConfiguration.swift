@@ -103,6 +103,8 @@ public struct ServerCodecModes: OptionSet, Sendable, Hashable {
     public static let pyroWave444 = ServerCodecModes(rawValue: SCM_PYROWAVE_444)
     public static let pyroWaveHDR10 = ServerCodecModes(rawValue: SCM_PYROWAVE_HDR10)
     public static let pyroWaveHDR10_444 = ServerCodecModes(rawValue: SCM_PYROWAVE_HDR10_444)
+    /// What a host needs one of to stream HDR (the 0x20200 of NvConnection.java:301).
+    public static let hdr: ServerCodecModes = [.hevcMain10, .av1Main10]
 }
 
 /// The color space the host encodes in.

@@ -416,10 +416,12 @@ private struct FocusPlate: View {
         shape.fill(colors.accent.opacity(0.17).color)
             .overlay { shape.strokeBorder(colors.accent.color, lineWidth: stage.px(StreamMenuLayout.rowRing)) }
             .overlay {
-                shape.inset(by: stage.px(StreamMenuLayout.rowRing))
-                    .stroke(colors.accent.opacity(0.22).color, lineWidth: stage.px(14))
-                    .blur(radius: stage.px(12))
-                    .clipShape(shape.inset(by: stage.px(StreamMenuLayout.rowRing)))
+                if !LightLook.on {
+                    shape.inset(by: stage.px(StreamMenuLayout.rowRing))
+                        .stroke(colors.accent.opacity(0.22).color, lineWidth: stage.px(14))
+                        .blur(radius: stage.px(12))
+                        .clipShape(shape.inset(by: stage.px(StreamMenuLayout.rowRing)))
+                }
             }
     }
 }

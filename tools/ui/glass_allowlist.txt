@@ -13,6 +13,7 @@ RowPopover.swift | shape.fill(colors.bg2.opacity(0.35).color) | tint over the bl
 StreamScreen.swift | colors.scrim.color.ignoresSafeArea() | scrim of the stream's result
 StreamScreen.swift | Color.black.ignoresSafeArea().opacity( | the picture's fade to black
 HintLift.swift | Color.black.opacity(dim) | the first-use hint's dim under the lifted element
+MacUpdates.swift | Color.black.opacity(visible ? ProblemOfferCard.scrim : 0) | scrim behind the update card (Android OfferScrim)
 ProblemOfferCard.swift | Color.black.opacity(visible ? Self.scrim : 0) | scrim behind the problem offer card (Android OfferScrim)
 
 # Focus plates, glows and knob halos: focus marks, not surfaces
@@ -105,6 +106,8 @@ FirstUseHint.swift | Circle().fill(Color.white.opacity(0.14)) | the Close chip's
 FirstUseHint.swift | .background(Capsule().fill(Color.white.opacity(0.08))) | the Close chip's tint inside the hint's glass
 StreamStatsOverlay.swift | shape.fill(.ultraThinMaterial) | Compact notch is frosted glass like Android's blurred notch window (owner, 2026-12-06: Liquid Glass did not suit the notch)
 StreamStatsOverlay.swift | shape.fill(colors.bg.opacity(0.72).color) | Android's 72 % plate over the notch's frosted glass (StatsOverlay.kt CompactStrip)
+StreamStatsOverlay.swift | shape.fill(colors.bg.opacity(GlassDetail.readable).color) | the light look's plate of the notch, without the frosted glass (LightLook)
+LightLook.swift | content.background(Circle().fill(color.opacity(0.25)).scaleEffect(1.5)) | the halo of a small state dot in the light look (DotGlow)
 StatusDot.swift | Circle().fill(Color.white.opacity(0.1)) | the off dot's faint light on its upper edge, inside the 14 px dot (Android StatusDot)
 
 # CheckOption (pairing's "Also play over the internet" row)

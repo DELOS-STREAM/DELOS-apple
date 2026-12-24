@@ -1568,7 +1568,7 @@ private struct GameInfo: View {
                                 .lineSpacing(stage.tpx(HomeLayout.aboutSize * 0.5) - stage.px(6))
                                 .lineLimit(tablet.lines)
                                 .foregroundStyle(colors.text.color)
-                                .shadow(color: .black.opacity(0.55), radius: stage.px(4), y: stage.px(2))
+                                .textShadow(color: .black.opacity(0.55), radius: stage.px(4), y: stage.px(2), themed: true)
                                 .padding(.top, stage.px(HomeLayout.tabletGap))
                         }
                     }
@@ -2030,7 +2030,7 @@ private struct Cover: View, Equatable {
         .frame(width: stage.px(width), height: stage.px(geometry.height))
         .clipShape(shape)
         // The online pulse of the start screen, around the selected game (`focusPulse`), inside the scaled layer
-        .background { if focused { FocusPulse(corner: geometry.corner, copy: copy) } }
+        .background { if focused, !LightLook.on { FocusPulse(corner: geometry.corner, copy: copy) } }
         // Android's TILE_FOCUS_SCALE; the wide first cover grows only to the left, so it never covers its neighbour. The
         // ring is `FocusRing(5, 5)` with the gap in the background color, the glow `FocusGlow(30, 80, -18)`
         .focusLook(focused, scale: CoverGeometry.focusScale, ring: CoverGeometry.ring, glowBlur: 80, glowY: 30, corner: geometry.corner,

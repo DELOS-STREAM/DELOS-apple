@@ -134,7 +134,8 @@ public struct StageWindow: Sendable {
 /// preparation it needs before it, here the Y'CbCr to RGB conversion at the stream's size, which the direct drawing does in
 /// the same pass as its placing.
 public struct SharpenCost: Sendable, Equatable {
-    /// True when the times are the GPU's own (always on Metal: each part runs in a command buffer of its own).
+    /// True when the times are the GPU's own (always on Metal: without a timestamp counter there is no cost at all, and the
+    /// upscaler's time, the whole drawing's, is what is known).
     public var gpuTimed: Bool
     public var passAverageMilliseconds: Double
     public var passMaximumMilliseconds: Double
@@ -159,8 +160,8 @@ public struct SharpenCost: Sendable, Equatable {
     }
 }
 
-/// Collects Sharpen only's GPU times over a window (Android `SharpenMeter.java`, with Metal's command buffer times instead
-/// of timer queries).
+/// Collects Sharpen only's GPU times over a window (Android `SharpenMeter.java`, with Metal's timestamp counter,
+/// ``GPUPassTimer``, instead of timer queries).
 struct SharpenMeter {
     private var pass = (sum: 0.0, maximum: 0.0, count: 0)
     private var prepare = (sum: 0.0, maximum: 0.0, count: 0)

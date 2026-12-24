@@ -151,7 +151,7 @@ struct StreamScreen: View {
         let screen = device.screen(settings)
         var options = settings.videoRenderOptions(
             displayWidth: screen.width, displayHeight: screen.height, decodable: device.decodable,
-            displaySupportsHDR: device.hdrDisplay, largeScreen: device.largeScreen)
+            displaySupportsHDR: device.hdrDisplay, hostSupportsHDR: hosts.host(hostID)?.mayStreamHDR ?? true, largeScreen: device.largeScreen)
         options.reducedMotion = reducedMotion
         // This console model's PlayStation settings (#180): a PS4 and a PS5 keep their own
         let consoleSettings = PlayStationSettings(ps5: playStation?.console.target.isPS5 ?? true)
@@ -596,7 +596,7 @@ struct StreamContent: View {
                     .opacity(pictureOpacity(cover))
                     // The stream behind the menu is blurred (it follows the gradient behind the tiles)
                     // Sharp while the Upscaler or Visuals page is open, so its changes can be judged (StreamMenuRoot.kt:167-170,298-300)
-                    .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp ? stage.px(StreamDockLayout.videoBlur) : 0)
+                    .softBlur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp ? stage.px(StreamDockLayout.videoBlur) : 0)
                     .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: StreamDockLayout.gradientIn / 1000), value: controller.menu.page.showsVideoSharp)
                     .animation(
                         .timingCurve(0.25, 0.1, 0.25, 1, duration: (controller.menuOpen ? StreamDockLayout.gradientIn : StreamDockLayout.gradientOut) / 1000),
@@ -621,7 +621,7 @@ struct StreamContent: View {
             if controller.fullKeyboard.present, controller.phase == .streaming {
                 FullKeyboardLayer(state: controller.fullKeyboard)
                     .ignoresSafeArea()
-                    .blur(radius: controller.menuOpen ? stage.px(StreamDockLayout.videoBlur) : 0)
+                    .softBlur(radius: controller.menuOpen ? stage.px(StreamDockLayout.videoBlur) : 0)
             }
             if let director, director.isActive, launching {
                 LaunchLoader(director: director, card: card, onCancel: {
@@ -731,7 +731,7 @@ struct StreamContent: View {
             guard guidePending, !controller.menuOpen, controller.phase == .streaming else { return }
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled, !controller.menuOpen, controller.phase == .streaming else { return }
-            controller.firstUse.showGuide(input: currentTutorialInput(), device: tutorialDevice(settings),
+            controller.firstUse.showGuide(input: guideInput(), device: tutorialDevice(settings),
                                           playStation: controller.menuVariant == .playStation)
         }
         // The overlay appears and goes with its animation while it is on, the stream has arrived and, with the menu open,

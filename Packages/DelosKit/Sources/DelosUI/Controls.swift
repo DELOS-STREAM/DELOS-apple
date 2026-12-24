@@ -275,7 +275,7 @@ private struct FocusLookModifier: ViewModifier {
             .background {
                 // The glow with its spread: the element's shape grown by the spread, blurred (CSS blur 2 sigma) and moved down; not
                 // under the element itself, whose glass would show it through
-                if glowSpread != 0, glowBlur > 0, !LiteLook.on {
+                if glowSpread != 0, glowBlur > 0, !PlainCovers.on {
                     ZStack {
                         if let corner {
                             RoundedRectangle(cornerRadius: max(stage.px(corner + glowSpread), 0), style: .continuous).fill(colors.glow.color)
@@ -325,11 +325,11 @@ private struct FocusLookModifier: ViewModifier {
                 .opacity(focused ? 1 : 0)
             }
             .overlay {
-                if sweep, !LiteLook.on {
+                if sweep, !PlainCovers.on {
                     if let corner { SweepLight(shape: RoundedRectangle(cornerRadius: stage.px(corner)), focused: focused) } else { SweepLight(shape: Capsule(), focused: focused) }
                 }
             }
-            .shadow(color: focused && glowBlur > 0 && (glowSpread == 0 || LiteLook.on) ? colors.glow.color : .clear,
+            .softShadow(color: focused && glowBlur > 0 && (glowSpread == 0 || PlainCovers.on) ? colors.glow.color : .clear,
                     radius: stage.px(focusGlow(glowBlur, pressed: pressed) / 2), y: stage.px(glowY))
             .animation(focusRun ? nil : .focusRing(focused: focused), value: focused)
             .scaleEffect(focusScale(focused: focused, pressed: pressed, focus: scale), anchor: anchor)

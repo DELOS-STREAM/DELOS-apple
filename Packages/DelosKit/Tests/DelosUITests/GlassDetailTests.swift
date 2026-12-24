@@ -2,18 +2,8 @@ import Foundation
 import Testing
 @testable import DelosUI
 
-/// Which devices draw plates instead of Liquid Glass (``GlassDetail``), and that a text on a plate reads.
+/// The plates of the light look (``GlassDetail``): a text on one reads.
 @Suite struct GlassDetailTests {
-    @Test(arguments: [("Apple A8", true), ("Apple A10X", true), ("Apple A12", true), ("Apple A15", false), ("Apple A17 Pro", false),
-                      ("Apple M4", false), ("Apple iOS simulator", false), ("unknown", false)])
-    func anAppleTVUpToTheA12DrawsPlates(chip: String, plates: Bool) {
-        #expect(GlassDetail.plates(appleTVChip: chip) == plates)
-    }
-
-    @Test func noOtherDeviceDrawsPlates() {
-        #expect(!GlassDetail.plates)
-    }
-
     /// The worst place: a white picture behind a large plate, nothing blurring it; WCAG AA for text (4.5:1).
     @Test(arguments: Palette.allCases, [true, false]) func aTextReadsOnALargePlateOverAnyPicture(palette: Palette, dark: Bool) {
         let c = DelosColors(palette: palette, dark: dark)
@@ -27,6 +17,11 @@ import Testing
             let card = over(GlassDetail.plate(c.surface3, role: .panel, scrim: c.scrim), worst)
             #expect(contrast(c.text, card) >= 4.5)
         }
+        // The portal into a PC over a screen that does not blur
+        #expect(contrast(c.text, over(c.bg.opacity(PortalLook.lightScrim), worst)) >= 4.5)
+        #expect(contrast(c.text2, over(c.bg.opacity(PortalLook.lightScrim), worst)) >= 4.5)
+        // The compact statistics over the video
+        #expect(contrast(c.text, over(c.bg.opacity(GlassDetail.readable), worst)) >= 4.5)
     }
 
     @Test func aSmallPlateKeepsItsTokenAndLetsTheVideoThrough() {

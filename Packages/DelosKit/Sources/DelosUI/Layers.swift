@@ -293,7 +293,7 @@ struct LayerBackdropBlur: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .blur(radius: active && !flat ? stage.px(6) * CGFloat(progress.map { min(max($0, 0), 1) } ?? 1) : 0)
+            .softBlur(radius: active && !flat ? stage.px(6) * CGFloat(progress.map { min(max($0, 0), 1) } ?? 1) : 0)
             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (active ? Motion.scrim : Motion.exit) / 1000), value: active)
     }
 }

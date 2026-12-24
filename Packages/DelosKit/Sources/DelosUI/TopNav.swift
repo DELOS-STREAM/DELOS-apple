@@ -222,9 +222,14 @@ struct GlowDisc: View {
     }
 
     var body: some View {
+        // The light look shows the focus by the ring or the accent fill alone
+        if !LightLook.on { glow }
+    }
+
+    private var glow: some View {
         let inner = max(radius + spread, 1)
         let outer = inner + blur
-        Circle()
+        return Circle()
             .fill(RadialGradient(
                 stops: Self.stops(inner: inner, outer: outer).map { .init(color: color.opacity(color.alpha * $0.share).color, location: $0.location) },
                 center: .center, startRadius: 0, endRadius: outer))
@@ -422,6 +427,6 @@ struct SideBoxMaterialize: Transition {
         content
             .scaleEffect(phase.isIdentity ? 1 : scale, anchor: .leading)
             .offset(x: phase.isIdentity ? 0 : shift)
-            .blur(radius: phase.isIdentity ? 0 : blur)
+            .softBlur(radius: phase.isIdentity ? 0 : blur)
     }
 }

@@ -594,13 +594,7 @@ public final class GameInput {
         padOrder.removeAll { $0 == id }
         pad.forgetGestures()
         pad.emulationTimer?.cancel()
-        if var emulation = pad.emulation {
-            for action in emulation.buttons([]) {
-                if case let .button(button, _) = action, heldMouseButtons.remove(button) != nil {
-                    try? sink.sendMouseButton(button, pressed: false)
-                }
-            }
-        }
+        releaseEmulatedMouseButtons(pad)
         pad.batteryTimer?.cancel()
         pad.haptics.stop()
         if pad.number == 0 { deviceHaptics.stop() }
@@ -834,9 +828,21 @@ public final class GameInput {
                 }
             }
         } else {
+            releaseEmulatedMouseButtons(pad)
             pad.emulation = nil
         }
         onEvent?(.mouseEmulation(on: pad.emulation != nil))
+    }
+
+    /// Releases the clicks that A and B hold in the mouse emulation, so none stays down on the PC when the controller goes away or
+    /// the emulation is turned off mid-press (`releaseEmulatedMouseButtons`, ControllerHandler.java:3706-3714).
+    private func releaseEmulatedMouseButtons(_ pad: Pad) {
+        guard var emulation = pad.emulation else { return }
+        for action in emulation.buttons([]) {
+            if case let .button(button, _) = action, heldMouseButtons.remove(button) != nil {
+                try? sink.sendMouseButton(button, pressed: false)
+            }
+        }
     }
 
     /// The controller is the mouse: its buttons click and scroll, the PC's controller gets a neutral state.

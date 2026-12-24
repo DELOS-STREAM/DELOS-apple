@@ -1,7 +1,8 @@
 import DelosCore
 import SwiftUI
 
-/// Navy, slow blue ribbons and depth-layered dust. The still frame keeps every light under reduced motion.
+/// Navy, slow blue ribbons and depth-layered dust. The still frame keeps every light under reduced motion; the light look's has no dust
+/// (as on a TV on Android).
 struct PlayStationBackground: View {
     @Environment(\.reducedMotion) private var reducedMotion
     private static let epoch = Date.now
@@ -10,9 +11,10 @@ struct PlayStationBackground: View {
     /// so the new view never got its dust.
     @State private var dust = PlayStationDust()
     var body: some View {
-        TimelineView(.ambient(fps: 30, paused: reducedMotion)) { timeline in
-            let time = reducedMotion ? 0 : timeline.date.timeIntervalSince(Self.epoch)
-            // A paused timeline (reduced motion) still draws again once the dust is made
+        let moves = LightLook.loops(reduced: reducedMotion)
+        TimelineView(.ambient(fps: 30, paused: !moves)) { timeline in
+            let time = moves ? timeline.date.timeIntervalSince(Self.epoch) : 0
+            // A paused timeline still draws again once the dust is made
             let _ = dust.made
             Canvas { context, size in
                 let scale = min(size.width / 1920, size.height / 1080)
@@ -47,7 +49,7 @@ struct PlayStationBackground: View {
                     context.stroke(ribbon, with: .linearGradient(Gradient(colors: [.clear, line, .clear]),
                         startPoint: .zero, endPoint: CGPoint(x: w, y: 0)), lineWidth: 2.8)
                 }
-                dust.draw(in: &context, time: time, width: w, height: h)
+                if !LightLook.on { dust.draw(in: &context, time: time, width: w, height: h) }
             }
         }
         .ignoresSafeArea().allowsHitTesting(false)

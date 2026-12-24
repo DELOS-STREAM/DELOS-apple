@@ -297,6 +297,8 @@ final class InterfaceTest {
 
     /// Apple TV draws its interface at 1x already (``TVInterfaceScale``); the Mac's scale is the window server's.
     private func canSwitchOff(_ effect: InterfaceTestEffect) -> Bool {
+        // The light look has neither a moving background nor glass and blur to switch off
+        if LightLook.on, effect == .ambient || effect == .glass { return false }
         guard effect == .scale else { return true }
         #if os(iOS)
         return (AppScene.window?.traitCollection.displayScale ?? 1) >= 2
@@ -499,9 +501,9 @@ final class InterfaceTest {
         log.line("output screen=\(DeviceFacts.screen) window=\(Int(size.width))x\(Int(size.height))pt drawn_at=\(InterfaceTestLog.number(drawn, 1))x"
             + " interface_rate=\(InterfaceTestLog.number(1 / InterfaceTestMeter.period, 0))fps interface_size=\(look.interfaceSize)%"
             + " low_power=\(word(ProcessInfo.processInfo.isLowPowerModeEnabled)) heat=\(InterfaceTestLog.heat(ProcessInfo.processInfo.thermalState.rawValue))")
-        let glass = if #available(iOS 26, tvOS 26, macOS 26, *), !GlassDetail.plates { "liquid" } else { "plate" }
+        let glass = if #available(iOS 26, tvOS 26, macOS 26, *), !LightLook.on { "liquid" } else { "plate" }
         log.line("look background=\(look.background.rawValue) game_background=\(word(look.heroBackground)) blur=\(look.heroBlur) opacity=\(look.heroOpacity)%"
-            + " edge_blur=\(look.edgeBlur.rawValue) glass=\(glass) lite_look=\(word(LiteLook.on)) reduced_motion=\(word(reducedMotion)) theme=\(look.dark ? "dark" : "light")"
+            + " edge_blur=\(look.edgeBlur.rawValue) glass=\(glass) light_look=\(word(LightLook.on)) plain_covers=\(word(PlainCovers.on)) reduced_motion=\(word(reducedMotion)) theme=\(look.dark ? "dark" : "light")"
             + " video_renderer=\(RendererChoice.read().rawValue)")
         log.line("library apps=\(library(actions).count) pcs=\(actions.hosts.paired.count) profiles=\(actions.profiles.profiles.all.count)"
             + " covers=\(word(actions.artwork.enabled)) metadata=\(word(actions.metadata.enabled))")

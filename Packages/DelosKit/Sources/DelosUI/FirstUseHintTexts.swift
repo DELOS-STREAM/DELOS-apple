@@ -4,12 +4,18 @@ import GameController
 
 /// The input in use now, as the tutorial and the hints name it (`FirstUseHintTexts.kt · currentTutorialInput`): a TV remote, touch, the
 /// keyboard or the pointer, or a controller.
-@MainActor func currentTutorialInput() -> TutorialInput {
-    switch ControllerGlyphs.shared.kind {
+@MainActor func currentTutorialInput(_ glyphs: ControllerGlyphs = .shared) -> TutorialInput {
+    switch glyphs.kind {
     case .touch: .touch
     case .keyboard, .pointer: .keyboard
-    case .controller: ControllerGlyphs.shared.remote != nil ? .remote : .controller
+    case .controller: glyphs.remote != nil ? .remote : .controller
     }
+}
+
+/// The input the Guide hint teaches (`guideInput`, FirstUseHintTexts.kt:48): a connected pad's, whatever touched the game last. In a
+/// stream the pointer or a touch comes without meaning to leave the pad, and the hint is about the pad's Guide all the same.
+@MainActor func guideInput(_ glyphs: ControllerGlyphs = .shared) -> TutorialInput {
+    glyphs.hasGamepad && glyphs.remote == nil ? .controller : currentTutorialInput(glyphs)
 }
 
 /// What this device has (`ControllerGlyphsInput.android.kt`): a touch screen (iPhone, iPad), a keyboard or a mouse connected now (always

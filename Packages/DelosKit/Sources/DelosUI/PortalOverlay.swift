@@ -26,6 +26,13 @@ enum PortalLook {
     static let flashFrom = 0.5
     static let flashGrowth = 15.5
     static let flashDuration = 0.9
+    /// The background's opacity behind the orb in the light look: the texts read over a sharp screen.
+    static let lightScrim = 0.94
+    /// The light look's sign that it goes on, in place of the ripples: an accent arc (its share of the turn) orbiting inside the orb's edge,
+    /// a turn every ``orbitPeriod`` s, ``orbitLine`` px wide and as far inside (`TvLoader.kt · OrbitArc`).
+    static let orbitSweep = 0.13
+    static let orbitPeriod = 1.35
+    static let orbitLine = 12.0
     /// The orb at the burst: scale 1.6 over 0.8 s, fading out over 0.6 s.
     static let coreScale = 1.6
     static let coreScaleDuration = 0.8
@@ -73,7 +80,7 @@ struct PortalOverlay: View {
     var body: some View {
         ZStack {
             scrim
-            if !reduced {
+            if LightLook.loops(reduced: reduced) {
                 TimelineView(.animation) { timeline in
                     ripples(at: timeline.date)
                 }
@@ -97,8 +104,13 @@ struct PortalOverlay: View {
         .accessibilityValue(portal.sub)
     }
 
-    /// radial-gradient(bg 25 % at the center → bg 70 % at 75 %)
-    private var scrim: some View {
+    /// radial-gradient(bg 25 % at the center → bg 70 % at 75 %); in the light look, where the screen behind does not blur, near the solid
+    /// background (Android's `TvLoader`)
+    @ViewBuilder private var scrim: some View {
+        if LightLook.on { colors.bg.opacity(PortalLook.lightScrim).color } else { fullScrim }
+    }
+
+    private var fullScrim: some View {
         GeometryReader { proxy in
             Rectangle().fill(RadialGradient(
                 stops: [
@@ -191,8 +203,22 @@ struct PortalOverlay: View {
                 .frame(width: size, height: size)
                 .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(PortalLook.orbLine)))
             SymbolView(symbol: portal.icon, size: PortalLook.orbIcon, color: colors.accent, filled: true)
+            if LightLook.on, !reduced { orbit }
         }
         .frame(width: size, height: size)
+    }
+}
+
+private extension PortalOverlay {
+    /// The light look's orbiting arc: the one thing that moves there, no larger than the orb.
+    var orbit: some View {
+        TimelineView(.ambient()) { context in
+            let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: PortalLook.orbitPeriod) / PortalLook.orbitPeriod
+            Circle().inset(by: stage.px(PortalLook.orbitLine)).trim(from: 0, to: PortalLook.orbitSweep)
+                .stroke(colors.accent.color, style: StrokeStyle(lineWidth: stage.px(PortalLook.orbitLine), lineCap: .round))
+                .rotationEffect(.degrees(turn * 360))
+        }
+        .frame(width: stage.px(PortalLook.orb), height: stage.px(PortalLook.orb))
     }
 }
 
@@ -203,7 +229,7 @@ struct PortalBackdropBlur: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .blur(radius: active ? stage.px(PortalLook.blur) : 0)
+            .softBlur(radius: active ? stage.px(PortalLook.blur) : 0)
             .animation(.easeOut(duration: active ? PortalLook.fadeIn : PortalLook.fadeOut), value: active)
     }
 }

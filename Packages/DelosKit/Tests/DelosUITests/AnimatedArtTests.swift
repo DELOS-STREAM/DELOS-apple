@@ -70,10 +70,10 @@ import Testing
 /// The frame clock of a playing animation: the Android platform's `AnimatedImageDrawable` (hwui `onDraw`) step by step.
 @Suite struct AnimatedCoverHoldTests {
     @Test func onlyAnOldAppleTVHoldsItsCoversThroughARun() {
-        #expect(AnimatedPlayback.held(foreground: true, focusRun: true, plates: true))
-        #expect(!AnimatedPlayback.held(foreground: true, focusRun: true, plates: false))
-        #expect(!AnimatedPlayback.held(foreground: true, focusRun: false, plates: true))
-        #expect(AnimatedPlayback.held(foreground: false, focusRun: false, plates: false))
+        #expect(AnimatedPlayback.held(foreground: true, focusRun: true, light: true))
+        #expect(!AnimatedPlayback.held(foreground: true, focusRun: true, light: false))
+        #expect(!AnimatedPlayback.held(foreground: true, focusRun: false, light: true))
+        #expect(AnimatedPlayback.held(foreground: false, focusRun: false, light: false))
     }
 }
 

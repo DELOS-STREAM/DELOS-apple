@@ -24,7 +24,8 @@ struct GPUPassTimes: Sendable, Equatable {
     }
 }
 
-/// Times the passes of a drawing apart with the GPU's timestamp counter (``StreamPerf``'s breakdown; debug builds). The
+/// Times the passes of a drawing apart with the GPU's timestamp counter (``StreamPerf``'s breakdown in debug builds, and
+/// Sharpen only's readings of the statistics, ``SharpenMeter``, in every build). The
 /// pipeline cache shows it each pass descriptor before the encoder is made (``GPUPassObserver``), and it attaches two
 /// samples of a counter sample buffer: the start and the end of a render pass's fragment stage (where a full-screen
 /// pass spends much of its time on a tile-based GPU), or of a compute pass (DELOS Pearl's). Vertex work and other

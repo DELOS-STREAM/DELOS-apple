@@ -1,0 +1,117 @@
+# The light look of every costly effect (check_effects.py explains the format; docs/ARCHITECTURE.md, "The light look")
+# Light device: an Apple TV with an A12 or older (LightLook.on). Its interface is drawn at 1920 x 1080 (TVInterfaceScale).
+
+# The helpers every other file uses: softBlur, softShadow, textShadow, DotGlow, bakedInLightLook
+LightLook.swift | blur | 1 | off: softBlur draws nothing with LightLook.on
+LightLook.swift | shadow | 4 | light: softShadow and DotGlow are off, textShadow has radius 0
+LightLook.swift | offscreen layer | 1 | bounded: bakedInLightLook is the light look's own way to draw several still passes once
+
+# Backgrounds
+AmbientMetal.swift | clock | 2 | light: the link stands still once the still picture is drawn (AmbientMetalBackground.still)
+AmbientMetal.swift | shader | 1 | light: one drawing for each change of game, theme or size, none at rest
+Backdrop.swift | clock | 3 | off: paused by Backdrop.still; the live game background and its tilt by ShellBackdrop's stillHero
+Backdrop.swift | shader | 2 | bounded: only behind the welcome film (inEffect), and still there
+Backdrop.swift | mask | 1 | bounded: a placeholder background only, and still; a picture has no mask
+Backdrop.swift | offscreen layer | 2 | light: the game background's fade is one texture (bakedInLightLook); the other is the welcome film's
+HeroTiltLayer.swift | clock | 2 | off: HeroArt draws the plain picture while its background is still (stillHero)
+HeroTiltLayer.swift | endless animation | 1 | off: the same, no tilt
+HeroLoop.swift | endless animation | 2 | off: no animated game background is loaded (stillHero)
+PlayStationBackground.swift | clock | 1 | off: LightLook.loops, the still frame without its dust
+AmbientPreview.swift | clock | 1 | off: LightLook.loops, the settled light
+AmbientPreview.swift | blur | 2 | bounded: a still picture in the help panel of the Ambient mode rows, drawn when a value changes
+
+# Glass and blur
+Glass.swift | glass | 2 | light: GlassPlate for the glass; GlassDetail.grouped is off, so there is no group
+RowPopover.swift | glass | 1 | off: LightLook.on, before tvOS 26 too; the card's plate carries the text
+GameOverview.swift | glass | 1 | light: OverviewCard draws GlassShape's plate before tvOS 26 too
+StreamStatsOverlay.swift | glass | 1 | light: a plate of GlassDetail.readable instead of the material over the video
+EdgeDissolve.swift | shader | 2 | off: EdgeDissolve.sigma is 0, so no layer is made
+EdgeDissolve.swift | visual effect | 3 | off: the same; the modifier that remains draws nothing
+EdgeFade.swift | mask | 1 | light: the plain fade of a list's ends is what the light look has instead of the dissolve
+SettingsMotion.swift | mask | 2 | light: GlidingGlass is the light look's own edge (DELOS-apple#93); PlateGlow's is off
+SettingsMotion.swift | blur | 1 | off: PlateGlow
+SettingsMotion.swift | offscreen layer | 1 | off: PlateGlow
+ScreenshotEffect.swift | blur | 1 | absent: the Screenshot button exists on iPhone, iPad and Mac only
+ScreenshotEffect.swift | clock | 1 | absent: the same
+ScreenshotEffect.swift | shader | 1 | absent: the same
+StreamScreen.swift | blur | 1 | absent: the on-screen controls (iOS); the video and the keyboard use softBlur
+PlayStationMenuDemo.swift | blur | 1 | absent: a debug screen for screenshots
+
+# Focus
+Controls.swift | blur | 1 | off: PlainCovers.on, every Apple TV
+Controls.swift | mask | 1 | off: the same glow
+Controls.swift | offscreen layer | 1 | off: the same glow
+Controls.swift | clock | 1 | bounded: RingSpinner, a small ring only while something loads
+TopNav.swift | mask | 1 | off: GlowDisc
+TopNav.swift | offscreen layer | 1 | off: GlowDisc
+CheckOption.swift | blur | 1 | off: LightLook.on; the burst keeps its ring
+ProfileScreen.swift | blur | 1 | off: LightLook.on
+StreamPopover.swift | blur | 1 | off: LightLook.on, the plate keeps its fill and ring
+StreamPopover.swift | shadow | 1 | bounded: the slider's knob, 6 px round one small circle on the focused page
+GameOverviewDock.swift | shadow | 2 | bounded: the knobs of the trailer's bar and volume, 2 px round a 24 px circle
+GameOverviewParts.swift | shadow | 2 | absent: the touch hint's chevrons
+GameOverviewParts.swift | clock | 2 | off: Bob by LightLook.loops; the focus ring's runs only while it glides
+ArtworkFilterUI.swift | clock | 1 | bounded: runs only while the focus ring glides
+ContextMenuLayer.swift | mask | 1 | bounded: the lit top edge of one card, still once the menu is open
+ContextMenuLayer.swift | offscreen layer | 1 | bounded: the same edge
+ScrollGlide.swift | clock | 2 | bounded: runs only while a row glides; this is the focus motion itself
+DisplayFrames.swift | clock | 2 | bounded: runs only while the settings list glides or the welcome film plays
+WheelScroll.swift | clock | 1 | absent: the Mac's mouse wheel
+VolumeDial.swift | clock | 1 | absent: VolumeDialModel.isSupported is iPhone and iPad
+
+# Loops
+PulseOutline.swift | endless animation | 1 | off: its callers, the start screen's PulseRing and the cover's FocusPulse, ask LightLook.on
+HomeScreen.swift | clock | 1 | off: FocusPulse, the same gate
+LayerBob.swift | endless animation | 1 | off: GameInfoHint.bobPaused (LightLook.loops)
+SideMenuHeader.swift | endless animation | 1 | off: SidePCDot by LightLook.loops; the colour tells the state
+StatusDot.swift | endless animation | 1 | bounded: a 14 px dot that pulses only while something is being checked
+GameOverview.swift | endless animation | 1 | bounded: the Play pill's sweep, a 4 px band, as on a TV on Android (owner, 2026-11-30)
+AnimatedArt.swift | clock | 1 | light: artwork the player chose; it holds its frame through fast focus steps (AnimatedPlayback.held)
+AnimatedFramesLayer.swift | clock | 2 | light: the same
+MetadataChips.swift | clock | 1 | bounded: moves only badges that do not fit, so they can be read; an offset
+SettingsReading.swift | clock | 1 | bounded: moves only a focused text that does not fit, so it can be read
+PairScreens.swift | clock | 1 | bounded: a 30 px spinner while pairing waits
+StatusBar.swift | clock | 2 | bounded: the clock, once a minute; an Apple TV has no battery to charge
+
+# Entrances, one-off effects
+Entrance.swift | visual effect | 2 | bounded: opacity, offset and scale of an entrance, no layer effect
+Layers.swift | visual effect | 1 | bounded: a dialog's offset while it enters and leaves
+ToastHost.swift | visual effect | 1 | bounded: the toast's offset
+ToastHost.swift | clock | 1 | light: runs while a toast shows, without the halo's Canvas
+FirstUseHint.swift | clock | 2 | bounded: the bubble's shimmer and ripple, about a second once it lands
+FirstUseHint.swift | mask | 1 | bounded: the 3 px light on the edge of one small bubble, still
+DeviceBenchmarkResult.swift | mask | 1 | bounded: the fade of a pager's ends, only while its pages turn
+DeviceBenchmarkScreen.swift | clock | 1 | off: still by LightLook.loops
+WelcomeIntro.swift | shader | 2 | bounded: the film of the first start, a few seconds; the wave and the curtain are gone when it ends
+IntroDust.swift | shader | 1 | bounded: the same film, 1,200 small quads, removed when it ends
+LaunchScene.swift | shader | 1 | off: LaunchLoader draws the still scene of reduced motion
+LaunchScene.swift | offscreen layer | 1 | off: the same
+LaunchScene.swift | clock | 4 | bounded: the progress bar while a stream starts, a fade while it ends; one of them is touch only
+PortalOverlay.swift | clock | 2 | light: no ripples (LightLook.loops); one arc orbits in the orb instead, as TvLoader's on Android
+TutorialParts.swift | clock | 4 | light: the stage card and the glyph are still (LightLook.loops); the sparks last 0.9 s; the finger is touch only
+TutorialParts.swift | blur | 1 | off: TutorialCardGlows
+
+# Game info
+GameOverview.swift | mask | 4 | bounded: the page's fade is one pass while it scrolls and keeps it off the status bar; the left shade is baked, the others small
+GameOverview.swift | offscreen layer | 1 | bounded: the flying cover, half a second
+GameOverview.swift | visual effect | 1 | light: the media tiles have no parallax
+GameSettingsScreen.swift | mask | 1 | bounded: a still picture strip at the top of the page
+
+# Stream menu and overlay
+StillShadow.swift | shadow | 2 | bounded: made once and kept as a texture (docs/ARCHITECTURE.md, "What the glass costs")
+StillShadow.swift | offscreen layer | 1 | bounded: the texture itself, drawn again only for another text
+StreamDock.swift | blur | 2 | off: LightLook.on, the ring alone
+StreamDock.swift | clock | 2 | light: the ring does not breathe (LightLook.loops); the menu's own runs only while it opens or closes
+StreamDock.swift | mask | 1 | off: DockPlates exists only with GlassDetail.grouped
+StreamCamera.swift | blur | 1 | absent: the Screenshot button exists on iPhone, iPad and Mac only
+StreamCamera.swift | clock | 1 | absent: the same
+StreamCamera.swift | shadow | 3 | absent: the same
+StreamStatsOverlay.swift | clock | 3 | bounded: runs while the box opens or closes; Compact's row moves at 30 a second only where it does not fit
+StreamStatsOverlay.swift | mask | 3 | bounded: the ends of a row that runs and two edges of one small box
+StreamStatsOverlay.swift | shadow | 1 | bounded: 1 px under the figures, which must read over any picture
+VideoSurface.swift | clock | 2 | bounded: keeps the display's rate during a stream and draws nothing
+
+# Measuring
+InterfaceTestMeter.swift | clock | 2 | bounded: only during the interface test, which it is
+InterfaceTestMeter.swift | shader | 1 | bounded: a 2 x 2 pixel layer, only during the interface test
+OverviewFrameLog.swift | clock | 1 | absent: debug builds

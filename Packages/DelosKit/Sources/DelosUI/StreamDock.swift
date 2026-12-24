@@ -581,7 +581,7 @@ private struct DockHead: View {
             MarqueeLabel(text: title, active: true)
                 .font(DelosFonts.unbounded(stage.px(M.titleSize)))
                 .foregroundStyle(colors.text.color)
-                .shadow(color: .black.opacity(0.55), radius: stage.px(8), y: stage.px(2))
+                .textShadow(color: .black.opacity(0.55), radius: stage.px(8), y: stage.px(2))
             if inRow {
                 HStack(spacing: stage.px(32)) { hints }
             } else {
@@ -645,7 +645,7 @@ private struct DockCaption: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(colors.text.color)
                 // A new text at every step of the focus: no still texture
-                .shadow(color: .black.opacity(0.65), radius: stage.px(7), y: stage.px(2))
+                .textShadow(color: .black.opacity(0.65), radius: stage.px(7), y: stage.px(2))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .id(text)
                 .transition(.asymmetric(
@@ -668,7 +668,7 @@ private struct CaptionShift: ViewModifier {
         content
             .opacity(settled)
             .offset(y: stage.px(18 * (1 - settled)))
-            .blur(radius: stage.px(6 * (1 - settled)))
+            .softBlur(radius: stage.px(6 * (1 - settled)))
     }
 }
 
@@ -962,7 +962,8 @@ private struct DockPlates: View {
 }
 
 /// The dock's one ring: a gold 186 box that glides to the focused tile (560 ms, overshooting) and breathes (2.6 s),
-/// behind the tiles. It shares the focused tile's entrance, including its delay, opacity, scale and rise.
+/// behind the tiles; in the light look the ring alone, still (its glows would be blurred again at every frame over the video).
+/// It shares the focused tile's entrance, including its delay, opacity, scale and rise.
 private struct DockRing: View {
     let index: Int
     let t: Double
@@ -977,9 +978,10 @@ private struct DockRing: View {
 
     var body: some View {
         let entrance = DockTileEntrance(t: t, exitT: exitT, index: index, count: count, reduced: reducedMotion)
-        TimelineView(.ambient(paused: reducedMotion)) { timeline in
+        let breathes = LightLook.loops(reduced: reducedMotion)
+        TimelineView(.ambient(paused: !breathes)) { timeline in
             let phase = (timeline.date.timeIntervalSinceReferenceDate * 1000).truncatingRemainder(dividingBy: D.breathe) / D.breathe
-            let b = reducedMotion ? 0 : Self.breathing(phase < 0.5 ? phase * 2 : 2 - phase * 2)
+            let b = breathes ? Self.breathing(phase < 0.5 ? phase * 2 : 2 - phase * 2) : 0
             ring(breath: b)
         }
         .scaleEffect(entrance.scale)
@@ -997,15 +999,19 @@ private struct DockRing: View {
         return shape.strokeBorder(colors.accent.color, lineWidth: stage.px(D.ringWidth))
             .overlay {
                 // inset 0 0 30px −4px, breathing to 36px −2px
-                shape.inset(by: stage.px(D.ringWidth)).stroke(colors.accent.opacity(0.22).color, lineWidth: stage.px(Motion.lerp(14, 18, b)))
-                    .blur(radius: stage.px(Motion.lerp(12, 15, b)))
-                    .clipShape(shape.inset(by: stage.px(D.ringWidth)))
+                if !LightLook.on {
+                    shape.inset(by: stage.px(D.ringWidth)).stroke(colors.accent.opacity(0.22).color, lineWidth: stage.px(Motion.lerp(14, 18, b)))
+                        .blur(radius: stage.px(Motion.lerp(12, 15, b)))
+                        .clipShape(shape.inset(by: stage.px(D.ringWidth)))
+                }
             }
             // 0 0 44px 4px glow, breathing to 62px 8px
             .background {
-                shape.fill(colors.glow.opacity(Motion.lerp(1.0, 1.0, b)).color)
-                    .blur(radius: stage.px(Motion.lerp(22, 31, b)))
-                    .opacity(Motion.lerp(0.55, 0.7, b))
+                if !LightLook.on {
+                    shape.fill(colors.glow.opacity(Motion.lerp(1.0, 1.0, b)).color)
+                        .blur(radius: stage.px(Motion.lerp(22, 31, b)))
+                        .opacity(Motion.lerp(0.55, 0.7, b))
+                }
             }
     }
 }

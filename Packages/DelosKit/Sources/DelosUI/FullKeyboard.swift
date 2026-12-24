@@ -179,7 +179,7 @@ private struct KeyboardBar: View {
             // The group the opacity setting dims: the bar, its shadow, the keys and the ring. Touches on it never reach the stream
             ZStack(alignment: .top) {
                 LinearGradient(colors: [palette.barTop.color, palette.barBottom.color], startPoint: .top, endPoint: .bottom)
-                    .shadow(color: .black.opacity(0.5), radius: stage.px(30), y: stage.px(-24))
+                    .softShadow(color: .black.opacity(0.5), radius: stage.px(30), y: stage.px(-24))
                     .opacity(shown ? 1 : 0)
                     .animation(
                         .timingCurve(0.25, 0.1, 0.25, 1, duration: (shown ? Motion.cardFadeIn : Motion.exit) / 1000), value: shown)
@@ -511,7 +511,7 @@ private struct KeyPopupLayer: View {
                         .padding(.horizontal, stage.px(24))
                         .frame(minWidth: stage.px(metrics.keyHeight * Self.minWidth), minHeight: stage.px(metrics.keyHeight * Self.height))
                         .background(RoundedRectangle(cornerRadius: stage.px(14)).fill(palette.popup.color))
-                        .shadow(color: .black.opacity(0.7), radius: stage.px(17), y: stage.px(16))
+                        .softShadow(color: .black.opacity(0.7), radius: stage.px(17), y: stage.px(16))
                         .fixedSize()
                         // From 88 % of its height below its place and 0.9 big to its place at full size, centered over the key
                         .scaleEffect(on || reduced ? 1 : 0.9, anchor: .bottom)

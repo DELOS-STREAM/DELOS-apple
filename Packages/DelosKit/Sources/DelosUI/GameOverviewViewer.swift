@@ -219,7 +219,7 @@ struct OverviewViewer: View {
         // the sharp video once the player plays
         return ViewerImage(item: item, tall: tall, maxPixels: max(1920, Int(max(target.width, target.height))))
             .frame(width: target.width, height: target.height)
-            .blur(radius: item.kind == .video ? stage.px(16) : 0, opaque: true)
+            .softBlur(radius: item.kind == .video ? stage.px(16) : 0, opaque: true)
             .clipped()
             // A screenshot's letterbox fades with the flight: at the tile only the picture is left
             .background(Color.black.opacity(from == nil ? 1 : z))
@@ -386,7 +386,7 @@ struct OverviewViewer: View {
     private func neighbor(_ item: OverviewContent.Media, target: CGRect) -> some View {
         ViewerImage(item: item, tall: stage.height > 1200, maxPixels: max(1920, Int(max(target.width, target.height))))
             .frame(width: target.width, height: target.height)
-            .blur(radius: item.kind == .video ? stage.px(16) : 0, opaque: true)
+            .softBlur(radius: item.kind == .video ? stage.px(16) : 0, opaque: true)
             .clipped()
             .allowsHitTesting(false)
             .accessibilityHidden(true)

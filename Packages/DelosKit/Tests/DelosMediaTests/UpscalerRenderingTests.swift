@@ -133,12 +133,17 @@ import Testing
         pipeline.waitForDecodes()
         pipeline.tick(RefreshTick(presentation: 1.06, refresh: 1.0 / 60, drawable: nil))
         #expect(pipeline.upscalerStatus == .on(.sharpen))
-        // The GPU times arrive in the command buffers' completion handlers
+        // The GPU times arrive in the command buffer's completion handler
         Thread.sleep(forTimeInterval: 0.3)
         counters = pipeline.counters()
         #expect(counters.upscale == UpscalerSizes(mode: .sharpen, internalWidth: 64, internalHeight: 64, presentationWidth: 128, presentationHeight: 128))
-        #expect(counters.sharpen?.prepareName == "conversion")
-        #expect(counters.sharpen?.gpuTimed == true)
+        // The simulators have no timestamp counter: no reading of the pass rather than a guess
+        if GPUPassTimer(device: pipeline.drawer.device) != nil {
+            #expect(counters.sharpen?.prepareName == "conversion")
+            #expect(counters.sharpen?.gpuTimed == true)
+        } else {
+            #expect(counters.sharpen == nil)
+        }
 
         pipeline.setUpscaler(UpscalerSettings(enabled: false, mode: .sharpen))
         #expect(pipeline.upscalerStatus == .stopping)

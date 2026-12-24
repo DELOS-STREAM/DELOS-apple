@@ -20,7 +20,7 @@ struct PopoverGlass<S: CaretCard>: View {
                 if #available(iOS 26, tvOS 26, macOS 26, *) {
                     shape.fill(colors.bg2.opacity(0.35).color)
                 } else {
-                    shape.fill(.regularMaterial)
+                    if !LightLook.on { shape.fill(.regularMaterial) }
                     shape.fill(colors.bg2.opacity(0.35).color)
                 }
             }

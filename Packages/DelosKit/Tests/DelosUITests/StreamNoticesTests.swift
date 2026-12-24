@@ -187,6 +187,15 @@ private let display = DisplayInfo(pixelWidth: 2000, pixelHeight: 1000, maxFrames
             == [L("stream_warn_pyrowave_444_hdr")])
     }
 
+    @Test func aPCThatCannotStreamHDRIsSaidLast() {
+        var settings = StreamSettings()
+        settings.hdr = true
+        let decodable: VideoFormats = [.h264, .hevc, .hevcMain10]
+        #expect(StreamWarnings.of(settings: settings, decodable: decodable, displaySupportsHDR: true, metered: true, hdrUnsupportedByHost: true)
+            == [L("conn_metered"), L("conn_hdr_unsupported_host")])
+        #expect(L("conn_hdr_unsupported_host") != "conn_hdr_unsupported_host")
+    }
+
     @Test func theExitSceneSaysQuittingTheAppWithoutAName() {
         #expect(StreamText.quitting(appName: "") == L("stream_exit_quitting_game"))
         #expect(StreamText.quitting(appName: "Hades") == L("stream_exit_quitting", "Hades"))

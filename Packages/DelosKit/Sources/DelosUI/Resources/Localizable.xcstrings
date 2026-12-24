@@ -11220,6 +11220,71 @@
         }
       }
     },
+    "conn_hdr_unsupported_host": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafická karta PC neumí streamovat HDR · stream bude v SDR"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die GPU des PCs kann kein HDR streamen · der Stream läuft in SDR"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PC's GPU cannot stream HDR · the stream will be SDR"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La GPU del PC no puede transmitir HDR · el stream será SDR"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le GPU du PC ne peut pas streamer en HDR · le stream sera en SDR"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCのGPUはHDRをストリーミングできません · ストリームはSDRになります"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC의 GPU가 HDR 스트리밍을 지원하지 않아요 · 스트림은 SDR로 진행돼요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A GPU do PC não consegue transmitir HDR · o stream será SDR"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відеокарта ПК не може транслювати HDR · стрім буде в SDR"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC 的 GPU 不支持 HDR 串流 · 将以 SDR 串流"
+          }
+        }
+      }
+    },
     "conn_launch_failed": {
       "extractionState": "manual",
       "localizations": {

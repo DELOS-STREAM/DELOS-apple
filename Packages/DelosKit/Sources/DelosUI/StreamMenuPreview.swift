@@ -81,7 +81,7 @@ struct StreamMenuPreview: View {
             AmbientMetalBackground(colors: DelosColors(palette: .delos, dark: true), style: .shader("delosPlasma"), gameColors: nil, pending: false,
                                    heroActive: false, slow: false, start: start, tints: tints)
                 .ignoresSafeArea()
-                .blur(radius: model.open && !flat ? stage.px(StreamDockLayout.videoBlur) : 0)
+                .softBlur(radius: model.open && !flat ? stage.px(StreamDockLayout.videoBlur) : 0)
                 .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (model.open ? StreamDockLayout.gradientIn : StreamDockLayout.gradientOut) / 1000),
                            value: model.open)
             if mounted {
