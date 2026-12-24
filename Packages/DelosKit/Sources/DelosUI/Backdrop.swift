@@ -54,7 +54,7 @@ struct Backdrop: View {
     var animate = true
     /// The game background does not tilt, as with reduced motion; the animated background stands still.
     var stillHero = false, stillAmbient = false
-    /// The light look (``LightLook``): the animated background is one still picture, drawn again only when what it shows changes
+    /// The light look (``LightLook``): the DELOS background is one still picture, drawn once and recoloured when what it shows changes
     /// (``AmbientMetalBackground/still``).
     var still = false
     /// The backdrop lies in a layer effect, which cannot draw a view of its own (it shows SwiftUI's yellow placeholder for it): every
@@ -99,12 +99,15 @@ struct Backdrop: View {
     private func animated(gameColors: GameColors?, pending: Bool, heroActive: Bool) -> some View {
         let kind = appearance.background
         if !inEffect, AmbientMetalBackground.draws(BackgroundStyle(kind)) {
+            let background = AmbientMetalBackground(colors: colors, style: BackgroundStyle(kind), gameColors: gameColors, pending: pending,
+                                                    heroActive: heroActive, slow: systemReduceMotion, start: start, tints: tints,
+                                                    paused: stillAmbient, still: still)
             return AnyView(
-                AmbientMetalBackground(colors: colors, style: BackgroundStyle(kind), gameColors: gameColors, pending: pending,
-                                       heroActive: heroActive, slow: systemReduceMotion, start: start, tints: tints,
-                                       paused: stillAmbient, still: still)
-                    .blendMode(colors.dark ? .screen : .normal)
-                    .allowsHitTesting(false))
+                Group {
+                    if still, background.patternShare == nil { RestedBackground(background: background) } else { background }
+                }
+                .blendMode(colors.dark ? .screen : .normal)
+                .allowsHitTesting(false))
         }
         // Under a game background the animated one is a faint light: it repaints at 30 Hz at most
         return AnyView(TimelineView(.ambient(fps: heroActive ? 30 : AmbientSchedule.rate, paused: stillAmbient || still || kind == .still && !heroActive)) { context in
@@ -194,6 +197,37 @@ struct Backdrop: View {
                     )
                 )
                 .blendMode(blend)
+        }
+    }
+}
+
+/// The light look's still background whose colours do not come apart into three lights (``AmbientPattern/share(_:dark:)``): it is drawn
+/// again for a game, only once the focus has rested on the game (`Backdrop.kt · TvCanvasBackground`).
+private struct RestedBackground: View {
+    let background: AmbientMetalBackground
+    @State private var shown: GameColors?
+
+    private struct Key: Equatable {
+        let colors: GameColors?
+        let pending: Bool
+    }
+
+    init(background: AmbientMetalBackground) {
+        self.background = background
+        _shown = State(initialValue: background.gameColors)
+    }
+
+    var body: some View {
+        var rested = background
+        rested.gameColors = shown
+        rested.pending = false
+        return rested.task(id: Key(colors: background.gameColors, pending: background.pending)) {
+            guard !background.pending, shown != background.gameColors else { return }
+            if shown != nil {
+                try? await Task.sleep(for: .milliseconds(AmbientPattern.recolourAfter))
+                guard !Task.isCancelled else { return }
+            }
+            shown = background.gameColors
         }
     }
 }

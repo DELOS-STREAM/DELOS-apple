@@ -27,14 +27,26 @@ Lights lights(half4 c1, half4 c2, half4 c3, float glow) {
 float glslMod(float x, float y) { return x - y * floor(x / y); }
 float2 glslMod(float2 x, float y) { return x - y * floor(x / y); }
 
-// precise::sin: the hash needs the full precision of large arguments, as AGSL's highp sin gives it
-float hash(float2 p) { return fract(precise::sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+// Without the usual fract(sin(x) * 43758.5), which blows the last bit of x up to the whole result
+float hash(float2 p) {
+    float3 q = fract(float3(p.x, p.y, p.x) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// The noise's own hash of a whole-numbered corner, in whole numbers below 2^23, which a float holds exactly: neighbouring cells work the
+// corner they share out apart, and a GPU may round the two differently (Android's Mali TV drew Nebula in blocks, 2026-12-24)
+float turn(float v) {
+    v = glslMod((v * 34.0 + 1.0) * v, 289.0);
+    return v > 288.5 ? 0.0 : v;
+}
+float corner(float2 p) { return turn(glslMod(turn(glslMod(p.x, 289.0)) + p.y, 289.0)) / 288.0; }
 
 float noise(float2 p) {
     float2 i = floor(p);
     float2 f = fract(p);
     float2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), u.x), mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), u.x), u.y);
+    return mix(mix(corner(i), corner(i + float2(1.0, 0.0)), u.x), mix(corner(i + float2(0.0, 1.0)), corner(i + float2(1.0, 1.0)), u.x), u.y);
 }
 
 float fbm(float2 p) {

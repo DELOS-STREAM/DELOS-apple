@@ -36,18 +36,38 @@ import Testing
     }
 
     private func metal(_ inputs: AmbientMetalBackground, date: Date) throws -> [UInt8] {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let library = try device.makeDefaultLibrary(bundle: .module)
         let (name, uniforms) = try #require(AmbientRenderer.uniforms(inputs, size: Self.size, scale: Self.scale, date: date))
+        // A still background's pattern first, in code colours; its function is then the one that gives it the lights
+        let key = AmbientPattern.Key(style: inputs.style, dark: inputs.colors.dark, size: Self.size, scale: Self.scale / (inputs.patternShare ?? 1))
+        let pattern = inputs.patternShare == nil ? [] : try AmbientPattern.parts(key).map {
+            try render($0.name, $0.values, share: inputs.patternShare ?? 1, format: AmbientRenderer.patternFormat)
+        }
+        let target = try render(name, uniforms, textures: pattern)
+        let width = target.width, height = target.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        target.getBytes(&bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+        return bytes
+    }
+
+    private static let device = MTLCreateSystemDefaultDevice()
+
+    private func render(_ name: String, _ uniforms: [Float], share: Double = 1, format: MTLPixelFormat = .bgra8Unorm,
+                        textures: [MTLTexture] = []) throws -> MTLTexture {
+        let device = try #require(Self.device)
+        let library = try device.makeDefaultLibrary(bundle: .module)
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library.makeFunction(name: "delosAmbientVertex")
         try #require(library.functionNames.contains(name))
         descriptor.fragmentFunction = library.makeFunction(name: name)
-        descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        descriptor.colorAttachments[0].pixelFormat = format
+        let shaders = name == "delosAmbientContour" ? ["delosContour"] : name == "delosAmbientLights" ? Array(AmbientRenderer.shaderIndex.keys) : []
+        let linked = MTLLinkedFunctions()
+        linked.functions = shaders.compactMap { library.makeFunction(name: $0) }
+        descriptor.fragmentLinkedFunctions = linked
         let pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
-        let width = Int(Self.size.width * Self.scale), height = Int(Self.size.height * Self.scale)
-        let texture = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
-        texture.usage = [.renderTarget]
+        let width = Int(Self.size.width * Self.scale / share), height = Int(Self.size.height * Self.scale / share)
+        let texture = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: width, height: height, mipmapped: false)
+        texture.usage = [.renderTarget, .shaderRead]
         texture.storageMode = .shared
         let target = try #require(device.makeTexture(descriptor: texture))
         let pass = MTLRenderPassDescriptor()
@@ -58,14 +78,40 @@ import Testing
         let encoder = try #require(buffer.makeRenderCommandEncoder(descriptor: pass))
         encoder.setRenderPipelineState(pipeline)
         encoder.setFragmentBytes(uniforms, length: MemoryLayout<Float>.stride * uniforms.count, index: 0)
+        if let first = textures.first { encoder.setFragmentTextures([first, textures.last], range: 0..<2) }
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
         buffer.commit()
         buffer.waitUntilCompleted()
         #expect(buffer.status == .completed, "\(String(describing: buffer.error))")
-        var bytes = [UInt8](repeating: 0, count: width * height * 4)
-        target.getBytes(&bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
-        return bytes
+        return target
+    }
+
+    /// The light look's still background, a pattern in code colours that only takes the lights (``AmbientPattern``), is the picture the
+    /// background's own function draws, with the palette's colours and a game's.
+    @Test(arguments: [BackgroundKind.contour, .nebula, .plasma, .lava, .caustics, .bokeh, .orbit, .tide, .silk], [true, false])
+    func theRecolouredPatternIsTheBackground(_ kind: BackgroundKind, dark: Bool) throws {
+        let style = BackgroundStyle(kind)
+        // In the light theme Tide and Silk do not come apart into three lights
+        guard AmbientPattern.share(style, dark: dark) != nil else {
+            #expect(!dark && (kind == .tide || kind == .silk))
+            return
+        }
+        let start = Date(timeIntervalSinceReferenceDate: 0), date = start.addingTimeInterval(AmbientMetalBackground.stillTime / 0.96)
+        for game in [nil, GameColors(hues: [10, 200, 300], saturations: [0.5, 0.8, 1])] {
+            func background(still: Bool) -> AmbientMetalBackground {
+                let tints = BackdropTintClock()
+                _ = tints.settle(target: game, baseTarget: 0.12)
+                return AmbientMetalBackground(colors: DelosColors(palette: .delos, dark: dark), style: style, gameColors: game, pending: false,
+                                              heroActive: true, slow: false, start: start, tints: tints, still: still)
+            }
+            let drawn = try metal(background(still: true), date: date), before = try metal(background(still: false), date: date)
+            let apart = zip(drawn, before).map { abs(Int($0) - Int($1)) }
+            // Tide's nearest wave is a little lighter than its light can be (55 % of 50, `Backdrop.kt · drawTide(coded)`)
+            let levels = kind == .tide ? 9 : 6
+            let far = Double(apart.count { $0 > levels }) / Double(apart.count), mean = Double(apart.reduce(0, +)) / Double(apart.count)
+            #expect(far < 0.01 && mean < 1.5, "\(kind) dark \(dark): \(far * 100) % of the values differ by more than \(levels) levels, \(mean) on average, \(apart.max() ?? 0) at most")
+        }
     }
 
     @Test(arguments: [BackgroundKind.aurora, .tide, .silk], [true, false])

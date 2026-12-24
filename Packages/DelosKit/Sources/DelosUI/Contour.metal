@@ -69,3 +69,28 @@ fragment half4 delosAmbientContour(AmbientVertexOut in [[stage_in]], constant fl
     half4 lines = delosContour(point, half4(0.0), u[3], float2(u[4], u[5]), u[6], half4(ambientColor(u, 20)), half4(ambientColor(u, 24)), u[7]);
     return half4(delosAmbientBlend(float4(lines), d, dark));
 }
+
+// The light look's still background: its pattern in code colours (AmbientPattern.swift), [first] and for Silk [second], given the
+// lights it stands for. Pure red, green and blue become the three lights, and any mix of them the same mix of the lights, so the picture
+// is the one the background's own function draws. Uniforms: 9 Contour's glow radius (0: none), 10 the parts, 11 whether the lights add
+// up, 20-31 and 32-43 the parts' lights, 44-51 the glow's two colors.
+static float4 recoloured(texture2d<float> pattern, float2 uv, constant float *u, int lights) {
+    constexpr sampler smooth(filter::linear, address::clamp_to_edge);
+    float4 s = pattern.sample(smooth, uv);
+    return float4(s.r * ambientColor(u, lights).rgb + s.g * ambientColor(u, lights + 4).rgb + s.b * ambientColor(u, lights + 8).rgb, s.a);
+}
+
+fragment half4 delosAmbientRecolour(AmbientVertexOut in [[stage_in]], constant float *u [[buffer(0)]],
+                                    texture2d<float> first [[texture(0)]], texture2d<float> second [[texture(1)]]) {
+    float2 point = in.position.xy / u[2], uv = point / float2(u[0], u[1]);
+    bool plus = u[11] > 0.5;
+    float4 d = delosAmbientBase(u, point);
+    if (u[9] > 0.0) {
+        float r = clamp(length(point - float2(u[0] * 0.66, u[1] * 0.5)) / u[9], 0.0, 1.0);
+        float4 inner = ambientColor(u, 44), outer = ambientColor(u, 48);
+        d = delosAmbientBlend(mix(float4(inner.rgb * inner.a, inner.a), float4(outer.rgb * outer.a, outer.a), r), d, plus);
+    }
+    if (u[10] > 0.5) d = delosAmbientBlend(recoloured(first, uv, u, 20), d, plus);
+    if (u[10] > 1.5) d = delosAmbientBlend(recoloured(second, uv, u, 32), d, plus);
+    return half4(d);
+}

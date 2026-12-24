@@ -79,6 +79,38 @@ import Testing
         #expect(!renderer.idle)
     }
 
+    /// Another game or palette only recolours the pattern; another kind, theme or size draws it.
+    @MainActor @Test func aPatternIsDrawnOnce() {
+        let renderer = AmbientRenderer()
+        renderer.resize(CGSize(width: 64, height: 36))
+        var shown = background(.contour)
+        renderer.inputs = shown
+        #expect(renderer.patternsDrawn == 1)
+        shown.gameColors = GameColors(hues: [10, 200, 300], saturations: [0.5, 0.8, 1.1])
+        renderer.inputs = shown
+        shown.colors = DelosColors(palette: .ember, dark: true)
+        renderer.inputs = shown
+        #expect(renderer.patternsDrawn == 1)
+    }
+
+    /// What has edges is as sharp as the screen; Aurora, only soft gradients, is drawn smaller and again for each game.
+    @Test func whatHasEdgesIsAsSharpAsTheScreen() {
+        for kind in [BackgroundKind.contour, .caustics, .bokeh, .orbit, .tide, .silk] {
+            #expect(AmbientPattern.share(BackgroundStyle(kind), dark: true) == 1)
+            #expect(AmbientPattern.canvasShare(BackgroundStyle(kind)) == 1)
+        }
+        #expect(AmbientPattern.share(BackgroundStyle(.aurora), dark: true) == nil && AmbientPattern.canvasShare(BackgroundStyle(.aurora)) == 4)
+        #expect(AmbientPattern.share(BackgroundStyle(.tide), dark: false) == nil && AmbientPattern.share(BackgroundStyle(.silk), dark: false) == nil)
+    }
+
+    /// The help of a background that stands still promises no motion.
+    @Test func aStillBackgroundsHelpPromisesNoMotion() {
+        for kind in BackgroundKind.allCases {
+            #expect(AppearanceForm.backgroundHelp(kind, still: true) == L("settings_native_background_description_still"))
+            #expect(AppearanceForm.backgroundHelp(kind, still: false).contains(AppearanceForm.help(kind)))
+        }
+    }
+
     @MainActor private func background(_ kind: BackgroundKind) -> AmbientMetalBackground {
         AmbientMetalBackground(colors: DelosColors(palette: .delos, dark: true), style: BackgroundStyle(kind), gameColors: nil, pending: false,
                                heroActive: false, slow: false, start: Date(timeIntervalSinceReferenceDate: 0), tints: BackdropTintClock(), still: true)
