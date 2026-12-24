@@ -1,5 +1,5 @@
 # The light look of every costly effect (check_effects.py explains the format; docs/ARCHITECTURE.md, "The light look")
-# Light device: an Apple TV with an A12 or older (LightLook.on). Its interface is drawn at 1920 x 1080 (TVInterfaceScale).
+# Light device: Apple TV, every model (LightLook.on). Its interface is drawn at 1920 x 1080 (TVInterfaceScale).
 
 # The helpers every other file uses: softBlur, softShadow, textShadow, DotGlow, bakedInLightLook
 LightLook.swift | blur | 1 | off: softBlur draws nothing with LightLook.on

@@ -44,7 +44,7 @@ extension EnvironmentValues {
 ///
 /// Not glass: primary buttons (solid main color, as on Android), focus rings, progress bars, cover art.
 ///
-/// An Apple TV with an A12 or older draws a plate in its place (``GlassPlate``, ``LightLook/on``).
+/// Apple TV draws a plate in its place (``GlassPlate``, ``LightLook/on``).
 struct GlassShape<S: Shape>: View {
     /// What of the surface is drawn: in a ``GlassGroup`` the glass lies under all plates' tints and contents.
     enum Part { case whole, glass, tint }

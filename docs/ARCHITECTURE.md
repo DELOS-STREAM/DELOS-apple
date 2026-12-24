@@ -2169,10 +2169,10 @@ GPU time per rendered frame in the Apple TV simulator (4K, an M6 Mac shared with
 
 The settings search went from 57 glass passes to 6.
 
-**Plates on an A12 or older.** The Apple TVs up to the A12 (Apple TV 4K 2nd generation, Apple TV 4K, Apple TV HD) draw every glass surface as a
+**Plates on Apple TV.** Every Apple TV (until 2026-12-24 only those up to the A12) draws every glass surface as a
 plate without blur: `GlassPlate`, the surface's tint and the light of the glass's edge ([The light look](#the-light-look)). A large plate is
 at least 84 % opaque so its text reads over a sharp picture, and over the stream's video plates are near the scrim's dark, as the glass is
-there. Newer Apple TVs, iPhone, iPad and the Mac draw Liquid Glass. What this gives on an A12 itself has not been measured yet: the interface
+there. iPhone, iPad and the Mac draw Liquid Glass. What this gives on an A12 itself has not been measured yet: the interface
 test's `look` line says `glass=plate` there.
 
 `tools/ui/check_glass.py` (run by `tools/test.sh`) flags every line of `DelosUI` that fills a shape or a background with a
@@ -2190,9 +2190,9 @@ a row (`CircleRow`) share one ring that glides to the focused one over 560 ms (`
 
 The interface has two looks (owner, 2026-12-24; the rule, the same for every platform, is in
 [PERFORMANCE.md of DELOS for Android](https://github.com/DELOS-STREAM/DELOS-android/blob/main/docs/gui/PERFORMANCE.md#the-light-look)): the
-**full look** of every device, and the **light look** of an Apple TV with an A12 or older. Layout, texts, input, focus motion, entrances and
-behaviour are the same; an effect that only decorates is off there or has a cheap form. `LightLook.on` decides it once from the chip's name
-and nothing else asks for the chip; `-DelosLook light` or `full` forces either look in a debug build.
+**full look** of every device, and the **light look** of every Apple TV, for now, as of every Android TV (owner, 2026-12-24). Layout, texts, input, focus motion, entrances and
+behaviour are the same; an effect that only decorates is off there or has a cheap form. `LightLook.on` decides it once, in
+one place; `-DelosLook light` or `full` forces either look in a debug build.
 
 | Part | Full look | Light look |
 |---|---|---|
@@ -3202,7 +3202,7 @@ arguments. An item outside the strips gets no layer, and a layer
 is drawn again only when its content changes (a scroll, an animation), not at rest. Off, Low Power Mode and reduced motion
 (the profile's Animations or the system's Reduce Motion) draw the plain fade (`EdgeDissolve.sigma`). Apple TV dissolves and
 offers the Edge blur row as the iPad does: Android's TV keeps the plain fade because its boxes are slow, an Apple TV is not
-(owner, 2026-12-16). The exception is an Apple TV with an A12 or older (`LightLook.on`): its edges only fade and
+(owner, 2026-12-16). The exception is Apple TV (`LightLook.on`): its edges only fade and
 the row is away. With the blur and the glass off its library row went from 28 to 50 fps (interface test, DELOS-apple#93; the
 two were not measured apart). Its animated covers also hold
 their frame through a run of fast focus steps (`AnimatedPlayback.held`).
@@ -3418,7 +3418,7 @@ into the log only, `GpuFitStore` keeps what it had.
 `grep "\[interface test\]"` finds all of it. A run stays under 25 KB with its times and tags (`InterfaceTestLog.limit`), so it fits into the
 128 KiB of a report beside a stream test's lines. First come `start` (version, build, model, system, chip), `output` (the screen's mode, the
 window, `drawn_at` the interface's scale, the interface's frame rate, Low Power Mode, heat), `look` (the profile's appearance, `glass=liquid` or
-`plate` before system 26 and on an Apple TV up to the A12, `light_look`, `plain_covers`, the video renderer choice) and `library` (its size), then a line for every part of a step:
+`plate` before system 26 and on Apple TV, `light_look`, `plain_covers`, the video renderer choice) and `library` (its size), then a line for every part of a step:
 
     step=settings.open | cold s=1.2 fps=26.7 low1=2.3 max=440ms hitch=9/671ms(553.6ms/s) app=4/310ms first=447ms end=1355ms busy=76% block=265ms cpu=89% mem=147MB bg_gpu=0.07ms long=2 at=462ms screen=home>settings main=401ms list(46rows) | warm s=2.4 ...
 

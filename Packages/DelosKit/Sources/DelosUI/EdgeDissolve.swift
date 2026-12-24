@@ -26,7 +26,7 @@ enum EdgeDissolve {
     /// The blur this interface draws at a fade's outer end, stage pixels (0: the plain fade): the profile's [setting], unless
     /// Low Power Mode is on or motion is reduced (`EdgeFadeNode.sigma`, EdgeDissolve.kt:308-319, and `dissolveDeviceBlock`,
     /// EdgeDissolveEffects.android.kt:37-44; Android's TV block is not ported).
-    /// [light]: an Apple TV with an A12 or older (``LightLook/on``), where the edges only fade: with them and the glass off its
+    /// [light]: Apple TV (``LightLook/on``), where the edges only fade: with them and the glass off its
     /// library row went from 28 to 50 fps (DELOS-apple#93).
     static func sigma(_ setting: EdgeBlur, lowPower: Bool, reducedMotion: Bool, light: Bool = LightLook.on) -> Double {
         guard !lowPower, !reducedMotion, !light else { return 0 }

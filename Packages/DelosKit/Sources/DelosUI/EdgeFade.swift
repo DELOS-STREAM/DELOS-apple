@@ -133,7 +133,7 @@ struct EdgeFadeMask: ViewModifier, Animatable {
                 // no backdrop: a light-theme chip came out a dark grey plate under its dark text (Home's info chips, 2026-12-19).
                 // The glass there is its tint token alone, the theme's own colour (``EnvironmentValues/glassFlat``)
                 let flat = content.environment(\.glassFlat, true)
-                // Where no edge ever blurs (an Apple TV with an A12, the setting off) no layer either: Home's badges were drawn into it
+                // Where no edge ever blurs (Apple TV, the setting off) no layer either: Home's badges were drawn into it
                 // again at every frame they faded or moved (DELOS-apple#93). The setting makes the content anew, a rare change
                 if dissolve, edgeBlur > 0 { flat.edgeDissolve(fade, along: bleed, across: outset) } else { flat }
             }

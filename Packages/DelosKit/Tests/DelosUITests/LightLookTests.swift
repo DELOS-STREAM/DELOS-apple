@@ -5,14 +5,13 @@ import Testing
 
 /// Which devices draw the light look (``LightLook``), and what a still picture of the animated background is.
 @Suite struct LightLookTests {
-    @Test(arguments: [("Apple A8", true), ("Apple A10X", true), ("Apple A12", true), ("Apple A15", false), ("Apple A17 Pro", false),
-                      ("Apple M4", false), ("Apple iOS simulator", false), ("unknown", false)])
-    func anAppleTVUpToTheA12DrawsTheLightLook(chip: String, light: Bool) {
-        #expect(LightLook.on(appleTVChip: chip) == light)
-    }
-
-    @Test func noOtherDeviceDrawsTheLightLook() {
+    /// Every Apple TV draws it, nothing else does.
+    @Test func onlyAppleTVDrawsTheLightLook() {
+        #if os(tvOS)
+        #expect(LightLook.on)
+        #else
         #expect(!LightLook.on)
+        #endif
     }
 
     @Test func aDecorativeLoopRunsOnlyInTheFullLookWithMotion() {

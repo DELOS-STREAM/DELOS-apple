@@ -27,7 +27,7 @@ device has the same limit; a platform being a TV is not a reason by itself.
 
 ## Every effect has a decided light look
 
-An Apple TV with an A12 or older has that limit, measured (DELOS-apple#93), and draws the light look
+An Apple TV with an A12 or older has that limit, measured (DELOS-apple#93); every Apple TV draws the light look for now (owner, 2026-12-24)
 ([ARCHITECTURE.md](ARCHITECTURE.md#the-light-look)). The full look's effects are never added there as they are (owner, 2026-12-24): a new or
 changed effect is finished only when `tools/effects/effects.txt` says what the light look does about it. `tools/effects/check_effects.py`
 fails without that, and a failure blocks the merge.
