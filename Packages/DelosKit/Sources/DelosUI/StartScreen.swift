@@ -1117,6 +1117,7 @@ public struct DelosRoot: View {
                 }
                 ToastHost(toasts: toasts)
                 #if os(tvOS)
+                ArrowPresses().frame(width: 0, height: 0)
                 if actions.interfaceTest.running { InterfaceTestPresses(layers: layers).frame(width: 0, height: 0) }
                 #else
                 // The interface test runs: a touch or a click anywhere ends it and reaches nothing under it

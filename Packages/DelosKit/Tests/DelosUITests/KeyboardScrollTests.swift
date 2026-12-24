@@ -92,8 +92,8 @@ final class LibraryRow {
         input?.lift("key right")
         let seen = counts.count
         #expect(seen >= 5)
-        // The press is 0 and each repeat the next number: none is missing and none comes twice
-        #expect(counts == Array(0..<seen))
+        // The press is 0, and the repeats that become steps (``HoldPace``) keep the numbers they have among all: none comes twice
+        #expect(counts.first == 0 && zip(counts, counts.dropFirst()).allSatisfy { $0 < $1 })
         #expect(row.focusSteps == seen)
         #expect(row.targets.count == seen)
         // Every step, the press and each repeat, is the same retargeted glide to the next cover

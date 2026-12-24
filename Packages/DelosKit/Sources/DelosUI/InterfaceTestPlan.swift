@@ -87,7 +87,7 @@ enum InterfaceTestGuard {
 enum InterfaceTestMove: Equatable, Sendable {
     /// A press, then [ms] for what it starts.
     case press(InterfaceTestPress, ms: Int)
-    /// A press held: [count] steps at ``MenuInput/repeatEvery``.
+    /// A press held: [count] steps at the pace of a held direction (``HoldPace/step``).
     case hold(InterfaceTestPress, InterfaceTestCount)
     /// A screen opens with the shared screen transition, as its button in the interface opens it.
     case show(InterfaceTestPlace, ms: Int)
@@ -102,7 +102,8 @@ enum InterfaceTestCount: Equatable, Sendable {
     /// To the other end of the library's row, or of Settings' longest list, at most ``limit``.
     case library, list
 
-    static let limit = 30
+    /// A second and a half of a held direction.
+    static let limit = 10
 }
 
 /// What has to be found before a step can run; not measured.
@@ -263,8 +264,8 @@ enum InterfaceTestPlan {
     static func ms(_ move: InterfaceTestMove, library: Int, list: Int) -> Int {
         switch move {
         case .press(_, let ms), .show(_, let ms), .streamMenu(_, let ms), .streamPage(_, let ms), .wait(let ms): ms
-        case .hold(_, .library): steps(library) * 50
-        case .hold(_, .list): steps(list) * 50
+        case .hold(_, .library): steps(library) * HoldPace.stepMs
+        case .hold(_, .list): steps(list) * HoldPace.stepMs
         }
     }
 

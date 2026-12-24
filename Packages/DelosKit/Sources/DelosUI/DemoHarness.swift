@@ -350,14 +350,17 @@ enum DemoHarness {
         OverviewFrameLog.shared.start(name)
         #endif
         let end = ContinuousClock.now + .seconds(2)
+        let pace = HoldPace.shared
+        _ = pace.drops(command, repeatCount: 0)
         router.route(command, repeatCount: 0)
         try? await Task.sleep(for: MenuInput.repeatAfter)
         var count = 1
         while ContinuousClock.now < end {
-            router.route(command, repeatCount: count)
+            if !pace.drops(command, repeatCount: count) { router.route(command, repeatCount: count) }
             count += 1
             try? await Task.sleep(for: MenuInput.repeatEvery)
         }
+        pace.release()
         try? await Task.sleep(for: .seconds(1))
         #if canImport(UIKit)
         OverviewFrameLog.shared.stop()

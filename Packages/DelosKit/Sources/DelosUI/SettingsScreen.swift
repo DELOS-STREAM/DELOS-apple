@@ -1103,6 +1103,7 @@ struct SettingRowView: View {
     /// The chips, the name, the value at the right and the notes on one line (``RowBodyLayout``).
     private var beside: some View {
         RowBodyLayout(gap: stage.cpx(RowValueFit.gap), chipsGap: stage.px(4), noteGap: stage.px(4),
+        .sliderHold(focused && row.enabled && row.value.isSlider)
                       minHeight: rowMinHeight(compact: compact || row.attached) - 2 * stage.cpx(RowValueFit.verticalPadding)) {
             chips
             nameLine
@@ -1326,6 +1327,10 @@ extension SettingValue {
 }
 
 extension SettingRow {
+    var isSlider: Bool {
+        if case .slider = self { true } else { false }
+    }
+
     /// What VoiceOver reads as the row's name: the label, then the line under it (a custom row's badge and the profile's
     /// value).
     var accessibilityLabel: String {
