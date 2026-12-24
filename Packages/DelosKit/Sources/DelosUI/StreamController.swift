@@ -1789,6 +1789,10 @@ final class StreamController {
     /// With Picture in Picture the stream stays: shown in its window, it is watched (``pictureInPicture(_:)``); while the
     /// window may still come (it starts as the app leaves), the stream is closed only after ``pictureInPictureGrace`` without
     /// it, and the returned task ends then.
+    ///
+    /// On iPhone and iPad a short absence (``shortAbsence``) keeps the stream too: the Notification Center pulled over the
+    /// whole screen is the background for the system, and a look at it must not cost a new connection. An Apple-only rule:
+    /// Android's notification shade does not stop the activity.
     @discardableResult
     func enteredBackground() -> Task<Void, Never>? {
         inBackground = true
@@ -1797,16 +1801,45 @@ final class StreamController {
             if phase == .streaming, parkConsole() { return nil }
             return endConsoleForBackground()
         }
-        guard pictureInPictureMayStart else { return suspend() }
-        let grace = pictureInPictureGrace
+        let wait = max(pictureInPictureMayStart ? pictureInPictureGrace : .zero, absenceKept())
+        guard wait > .zero else { return suspend() }
         let task = Task { [weak self] in
-            try? await Task.sleep(for: grace)
+            try? await Task.sleep(for: wait)
             guard !Task.isCancelled, let self, self.inBackground, !self.pictureInPictureShown else { return }
-            self.pictureInPictureWait = nil
-            await self.suspend()?.value
+            // The stop takes background time of its own (StreamStops)
+            let closed = self.suspend()
+            self.endBackgroundWait()
+            await closed?.value
         }
-        pictureInPictureWait = task
+        backgroundWait = task
         return task
+    }
+
+    /// How long the running stream stays while the app is away; zero where the system grants no time for it, and during a
+    /// stream test, whose readings would be wrong.
+    private func absenceKept() -> Duration {
+        guard shortAbsence > .zero, phase == .streaming, test?.active != true, let grace = backgroundGrace,
+              let granted = grace.begin(expired: { [weak self] in self?.absenceExpired() }) else { return .zero }
+        let keep = min(shortAbsence, granted - Self.parkMargin)
+        guard keep > .zero else {
+            grace.end()
+            return .zero
+        }
+        return keep
+    }
+
+    /// The system wants its time back before the wait is over: the stream is closed now.
+    private func absenceExpired() {
+        if inBackground, !pictureInPictureShown { suspend() }
+        endBackgroundWait()
+    }
+
+    /// The wait in the background is over, whichever way: its time goes back to the system.
+    private func endBackgroundWait() {
+        guard backgroundWait != nil else { return }
+        backgroundWait?.cancel()
+        backgroundWait = nil
+        backgroundGrace?.end()
     }
 
     /// A console stream that cannot wait in the background ends, as Disconnect does: the game keeps running on the console,
@@ -1866,8 +1899,7 @@ final class StreamController {
     /// stopped. A stream that Picture in Picture kept is the player's again.
     func returnedToForeground() {
         inBackground = false
-        pictureInPictureWait?.cancel()
-        pictureInPictureWait = nil
+        endBackgroundWait()
         leavePictureInPicture()
         if consoleParked {
             takeBackConsole()
@@ -1914,8 +1946,8 @@ final class StreamController {
     static let parkKeep: Duration = .seconds(5 * 60)
     /// Kept back from the time the system grants, so the session is closed cleanly before the app is suspended.
     static let parkMargin: Duration = .seconds(5)
-    /// The system's time in the background (``SystemBackgroundGrace`` on iPhone, iPad and Apple TV); nil: a console
-    /// session is not kept.
+    /// The system's time in the background (``SystemBackgroundGrace`` on iPhone, iPad and Apple TV), for a parked console
+    /// session or a short absence; nil: neither is kept.
     @ObservationIgnored var backgroundGrace: (any BackgroundGrace)?
     /// A console session waits in the background (``parkConsole()``).
     @ObservationIgnored private(set) var consoleParked = false
@@ -1996,7 +2028,12 @@ final class StreamController {
     @ObservationIgnored private(set) var pictureInPictureShown = false
     /// How long the background waits for the window before the stream is closed as without it.
     @ObservationIgnored var pictureInPictureGrace: Duration = .seconds(2)
-    @ObservationIgnored private var pictureInPictureWait: Task<Void, Never>?
+    /// How long a running PC stream stays while the app is away; the screen sets ``shortAbsenceKeep`` on iPhone and iPad.
+    @ObservationIgnored var shortAbsence: Duration = .zero
+    /// Long enough for a look at the notifications, short enough that the sound of a game left with Home soon ends.
+    static let shortAbsenceKeep: Duration = .seconds(5)
+    /// The background waits before it closes the stream (``enteredBackground()``).
+    @ObservationIgnored private var backgroundWait: Task<Void, Never>?
     @ObservationIgnored private var inBackground = false
 
     /// What AVKit's Picture in Picture window did (``PictureInPictureEvent``).
@@ -2005,8 +2042,7 @@ final class StreamController {
         case .starting:
             guard pictureInPictureMayStart, !pictureInPictureShown else { return }
             pictureInPictureShown = true
-            pictureInPictureWait?.cancel()
-            pictureInPictureWait = nil
+            endBackgroundWait()
             hideMenu()
             systemKeyboardShown = false
             closeFullKeyboard()
@@ -2018,8 +2054,7 @@ final class StreamController {
         case .failed:
             guard inBackground else { return leavePictureInPicture() }
             // The window did not come: the stream is closed as without it
-            pictureInPictureWait?.cancel()
-            pictureInPictureWait = nil
+            endBackgroundWait()
             suspend()
         case .stopped(let restored):
             guard pictureInPictureShown else { return }
@@ -2044,8 +2079,7 @@ final class StreamController {
     /// The stream ends or is closed: whatever the window did, nothing is resumed.
     private func endPictureInPicture() {
         pictureInPictureShown = false
-        pictureInPictureWait?.cancel()
-        pictureInPictureWait = nil
+        endBackgroundWait()
     }
 
     // MARK: Leaving
