@@ -3,9 +3,10 @@ import Foundation
 import UIKit
 #endif
 
-/// Time the system grants an app in the background before it suspends it, to keep a console session open
-/// (``StreamController`` parks it, PsSessionPark of DELOS for Android). Android keeps a parked session for 5 minutes; iOS,
-/// iPadOS and tvOS suspend the app instead, and a background task buys only a short while (about 30 seconds).
+/// Time the system grants an app in the background before it suspends it: to keep a console session open
+/// (``StreamController`` parks it, PsSessionPark of DELOS for Android) and to finish the stop of a stream (``StreamStops``).
+/// Android keeps a parked session for 5 minutes; iOS, iPadOS and tvOS suspend the app instead, and a background task buys only
+/// a short while (about 30 seconds).
 @MainActor
 protocol BackgroundGrace: AnyObject {
     /// Starts the grace and returns how long it lasts; nil where the system grants none. `expired` runs if the system
@@ -19,11 +20,17 @@ protocol BackgroundGrace: AnyObject {
 /// UIKit's background task (`beginBackgroundTask(withName:expirationHandler:)`).
 @MainActor
 final class SystemBackgroundGrace: BackgroundGrace {
+    /// The task's name in the system's log.
+    private let name: String
     private var task = UIBackgroundTaskIdentifier.invalid
+
+    init(name: String) {
+        self.name = name
+    }
 
     func begin(expired: @escaping @MainActor () -> Void) -> Duration? {
         end()
-        task = UIApplication.shared.beginBackgroundTask(withName: "PlayStation session park") {
+        task = UIApplication.shared.beginBackgroundTask(withName: name) {
             MainActor.assumeIsolated { expired() }
         }
         guard task != .invalid else { return nil }

@@ -5,14 +5,13 @@ import Testing
 
 /// Which devices draw the light look (``LightLook``), and what a still picture of the animated background is.
 @Suite struct LightLookTests {
-    @Test(arguments: [("Apple A8", true), ("Apple A10X", true), ("Apple A12", true), ("Apple A15", false), ("Apple A17 Pro", false),
-                      ("Apple M4", false), ("Apple iOS simulator", false), ("unknown", false)])
-    func anAppleTVUpToTheA12DrawsTheLightLook(chip: String, light: Bool) {
-        #expect(LightLook.on(appleTVChip: chip) == light)
-    }
-
-    @Test func noOtherDeviceDrawsTheLightLook() {
+    /// Every Apple TV draws it, nothing else does.
+    @Test func onlyAppleTVDrawsTheLightLook() {
+        #if os(tvOS)
+        #expect(LightLook.on)
+        #else
         #expect(!LightLook.on)
+        #endif
     }
 
     @Test func aDecorativeLoopRunsOnlyInTheFullLookWithMotion() {
@@ -77,6 +76,38 @@ import Testing
         #expect(renderer.idle)
         renderer.redrawStill()
         #expect(!renderer.idle)
+    }
+
+    /// Another game or palette only recolours the pattern; another kind, theme or size draws it.
+    @MainActor @Test func aPatternIsDrawnOnce() {
+        let renderer = AmbientRenderer()
+        renderer.resize(CGSize(width: 64, height: 36))
+        var shown = background(.contour)
+        renderer.inputs = shown
+        #expect(renderer.patternsDrawn == 1)
+        shown.gameColors = GameColors(hues: [10, 200, 300], saturations: [0.5, 0.8, 1.1])
+        renderer.inputs = shown
+        shown.colors = DelosColors(palette: .ember, dark: true)
+        renderer.inputs = shown
+        #expect(renderer.patternsDrawn == 1)
+    }
+
+    /// What has edges is as sharp as the screen; Aurora, only soft gradients, is drawn smaller and again for each game.
+    @Test func whatHasEdgesIsAsSharpAsTheScreen() {
+        for kind in [BackgroundKind.contour, .caustics, .bokeh, .orbit, .tide, .silk] {
+            #expect(AmbientPattern.share(BackgroundStyle(kind), dark: true) == 1)
+            #expect(AmbientPattern.canvasShare(BackgroundStyle(kind)) == 1)
+        }
+        #expect(AmbientPattern.share(BackgroundStyle(.aurora), dark: true) == nil && AmbientPattern.canvasShare(BackgroundStyle(.aurora)) == 4)
+        #expect(AmbientPattern.share(BackgroundStyle(.tide), dark: false) == nil && AmbientPattern.share(BackgroundStyle(.silk), dark: false) == nil)
+    }
+
+    /// The help of a background that stands still promises no motion.
+    @Test func aStillBackgroundsHelpPromisesNoMotion() {
+        for kind in BackgroundKind.allCases {
+            #expect(AppearanceForm.backgroundHelp(kind, still: true) == L("settings_native_background_description_still"))
+            #expect(AppearanceForm.backgroundHelp(kind, still: false).contains(AppearanceForm.help(kind)))
+        }
     }
 
     @MainActor private func background(_ kind: BackgroundKind) -> AmbientMetalBackground {

@@ -258,12 +258,12 @@ struct LaunchScene: View {
             }
             Text(card.parameters)
                 .font(DelosFonts.figtree(stage.tpx(LaunchLook.parametersSize)))
-                .tracking(stage.tpx(LaunchLook.parametersTracking))
+                .tracking(stage.tpx(LaunchLook.parametersSize) * LaunchLook.parametersTracking / LaunchLook.parametersSize)
                 .foregroundStyle(colors.text2.color)
                 .padding(.top, stage.px(18))
             Text(line ?? card.greeting)
                 .font(DelosFonts.figtree(stage.tpx(LaunchLook.stageSize)))
-                .lineSpacing(stage.tpx(LaunchLook.stageSize * (LaunchLook.stageLineHeight - 1)))
+                .lineSpacing(stage.tpx(LaunchLook.stageSize) * (LaunchLook.stageLineHeight - 1))
                 .foregroundStyle(colors.text.color)
                 .multilineTextAlignment(.center)
                 .padding(.top, stage.px(15))
@@ -271,7 +271,7 @@ struct LaunchScene: View {
                 .padding(.top, stage.px(15))
             Text(LaunchText.percent(progress))
                 .font(DelosFonts.figtree(stage.tpx(LaunchLook.percentSize)))
-                .tracking(stage.tpx(LaunchLook.percentTracking))
+                .tracking(stage.tpx(LaunchLook.percentSize) * LaunchLook.percentTracking / LaunchLook.percentSize)
                 .monospacedDigit()
                 .foregroundStyle(colors.text2.color)
                 .padding(.top, stage.px(12))
@@ -332,11 +332,13 @@ struct LaunchTunnel: View {
 
 /// Leaving a stream (`StreamExit` of DELOS for Android): the portal opens over the stream ("Disconnecting", "Quitting
 /// <game>", the PC below), the DELOS background comes in under it, and the last moments fade the scene into the flat
-/// background color that the library then lights up from. The stream's own blur, zoom and fade are
-/// ``StreamExitMotion``.
+/// background color that the library then lights up from. With Quit game the portal waits, with its text and pulses, until
+/// the PC has quit the game (Shell.kt:554-570). The stream's own blur, zoom and fade are ``StreamExitMotion``.
 struct StreamExitScene: View {
     let portal: Portal
     let since: Date
+    /// ``StreamController/leavingOver``.
+    let over: Date?
     let reducedMotion: Bool
     let focus: FocusModel
     @Environment(\.delosColors) private var colors
@@ -349,7 +351,8 @@ struct StreamExitScene: View {
                 .animation(.easeOut(duration: PortalLook.fadeIn), value: shown)
             TimelineView(.animation) { timeline in
                 colors.bg.color
-                    .opacity(ExitLook.flat(at: timeline.date.timeIntervalSince(since), reduced: reducedMotion))
+                    .opacity(ExitLook.flat(
+                        at: timeline.date.timeIntervalSince(since), over: over?.timeIntervalSince(since), reduced: reducedMotion))
                     .ignoresSafeArea()
             }
             .allowsHitTesting(false)

@@ -32,12 +32,19 @@ public struct StageSizing: Equatable, Sendable {
 
     /// The Mac's screen is a monitor or a TV of unknown size, looked at like an iPad: its stage gets the iPad Pro 13-inch's
     /// density at Automatic, about 2290 stage pixels across a 1920-point-wide window instead of 1920 (owner, 2026-12-20: on a
-    /// 55-inch TV the Mac's interface was larger than the iPad's). Apple TV keeps the fit, as Android's TV does.
+    /// 55-inch TV the Mac's interface was larger than the iPad's).
     public static let macFitShare = 0.84
-    /// ``macFitShare`` on the Mac, the whole fit elsewhere.
+    /// Apple TV: a TV is the largest screen DELOS runs on, so every screen takes its tablet layout with all of its information, as on
+    /// an iPad (owner, 2026-12-24). Android's TV takes .8 (`StagePlanner.kt · TV_FIT_SHARE`: 2400 × 1350 stage pixels) and draws to the
+    /// screen's edges. Apple TV keeps its title-safe area (``Stage/tvTitleSafeArea``, 60 points above and below), so the stage is larger by
+    /// it: the same layout stands inside that frame. The one number for it; ``Stage/tvMinimumText`` follows.
+    public static let tvFitShare = 0.684
+    /// ``macFitShare`` on the Mac, ``tvFitShare`` on Apple TV, the whole fit elsewhere.
     public static var platformFitShare: Double {
         #if os(macOS)
         macFitShare
+        #elseif os(tvOS)
+        tvFitShare
         #else
         1
         #endif
@@ -103,9 +110,8 @@ public struct Stage: Equatable, Sendable {
     public let shape: StageShape
     /// The safe area (notch, Dynamic Island, home indicator, TV overscan) in stage pixels on each edge.
     public let safe: EdgeInsets
-    /// The smallest text or icon size in points ``tpx(_:)`` gives (0: none). On Apple TV text under 24 points is hard to
-    /// read from the sofa (Apple's tvOS guidelines name 23 as the smallest size), so the caption sizes of the 1920 × 1080
-    /// design, which was made for a handheld, are raised to it.
+    /// The smallest text or icon size in points ``tpx(_:)`` gives (0: none). On Apple TV the caption sizes of the design, which was
+    /// made for a handheld, are hard to read from the sofa, so they are raised to ``tvMinimumText``.
     public let minimumText: Double
     /// What the status bar of the screen in this stage can show, for its ``contentArea(_:_:reach:)`` (the shell sets it per
     /// screen, ``ScreenBarReach``; Android `StageMetrics.barReach`).
@@ -119,7 +125,9 @@ public struct Stage: Equatable, Sendable {
         0
         #endif
     }()
-    public static let tvMinimumText = 24.0
+    /// 24 stage pixels at the Automatic interface scale, whatever the TV's stage is (``StageSizing/tvFitShare``): every layout was made
+    /// with that floor. Under the 23 points Apple's tvOS guidelines name as the smallest size, over Android's TV, which has no floor.
+    public static let tvMinimumText = 24.0 * StageSizing.tvFitShare
 
     /// The title-safe area of Apple TV in points (60 above and below, 90 at the sides), which content keeps within: the
     /// system's safe area there is 60 and 80 and falls short of it.

@@ -440,8 +440,10 @@ struct RatingsFlow: Layout {
         // at. Offered the row's width, an item measured differently in measuring and in placing, the flow counted one line and
         // drew two, and the age badge ran under Play (owner's Mac and iPad, 2026-12-16)
         let sizes = subviews.map { s -> CGSize in
-            let ideal = s.sizeThatFits(.unspecified)
-            return width.isFinite && ideal.width > width ? s.sizeThatFits(ProposedViewSize(width: width, height: nil)) : ideal
+            // Its height at that width: a text that wraps in its own cap (the age rating's) counts as one line without a width
+            let ideal = s.sizeThatFits(.unspecified).width
+            let own = width.isFinite ? min(ideal, width) : ideal
+            return CGSize(width: own, height: s.sizeThatFits(ProposedViewSize(width: own, height: nil)).height)
         }
         let lines = OverviewRatingsFit.lines(width: Double(width), widths: sizes.map { Double($0.width) }, gap: Double(gap))
         let heights = lines.map { line in line.map { sizes[$0].height }.max() ?? 0 }

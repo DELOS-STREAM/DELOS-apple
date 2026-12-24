@@ -672,13 +672,15 @@ final class MetalPipeline: @unchecked Sendable {
     }
 
     func flush() {
-        drawing.lock()
-        defer { drawing.unlock() }
         submissions.lock()
         defer { submissions.unlock() }
         // Drain callbacks from the old session before clearing its pictures. discardPending alone leaves
-        // asynchronous VideoToolbox frames able to enter the freshly flushed queue.
+        // asynchronous VideoToolbox frames able to enter the freshly flushed queue. This waits for the decoder, so
+        // without the drawing lock: the main thread takes that one as the view leaves its window (`endWaitingRefresh`)
+        // and stops the display link, whose callback takes it too; a decoder that hangs would hold the interface.
         decoder.invalidate()
+        drawing.lock()
+        defer { drawing.unlock() }
         pictureCadence.withLock { $0 = nil }
         abFrames.forgetPending()
         // The waiting refresh leaves the lock first: its drawable is released outside it (see `expireParked`)
@@ -703,10 +705,9 @@ final class MetalPipeline: @unchecked Sendable {
     }
 
     func invalidate() {
-        drawing.lock()
-        defer { drawing.unlock() }
         submissions.lock()
         defer { submissions.unlock() }
+        drawing.lock()
         expiryTimer?.cancel()
         expiryTimer = nil
         let released = state.withLock { s -> ParkedRefresh? in
@@ -719,7 +720,8 @@ final class MetalPipeline: @unchecked Sendable {
             s.tide.reset()
             return parked
         }
-        withExtendedLifetime(released) {}
+        withExtendedLifetime(released) { drawing.unlock() }
+        // As in `flush`: never waited for with the drawing lock held
         decoder.invalidate()
     }
 

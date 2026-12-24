@@ -32,9 +32,9 @@ struct PlayStationSettingsScreen: View {
     @State private var psnSignedIn = PSNTokenStore.shared.isSignedIn
     /// One switch at a time: turning on may wait for PSN's refresh.
     @State private var switching = false
-    /// The device the rows are for, read once the screen appears (not with every view value): it hides the rows a device has
+    /// The device the rows are for, as read last and again once the screen appears (not with every view value): it hides the rows a device has
     /// no use for, as Settings on a PC (PsSettingsScreen.kt:230, caps.hidden).
-    @State private var device: StreamDevice?
+    @State private var device = StreamDevice.last
     /// The row focused first: the internet play switch after its sign-in screen, else the tab's first.
     @State private var startRow: String?
     /// The search, as in Settings (Android `Screen.PsSettingsSearch`): its own focus while it is open, the query and the row to
@@ -121,7 +121,8 @@ struct PlayStationSettingsScreen: View {
                                            rowPopup: popup?.kind), from: focus)
         }
         .task {
-            if device == nil { device = .current }
+            let now = StreamDevice.current
+            if device != now { device = now }
             try? await Task.sleep(for: .milliseconds(150))
             if let row = startRow, rows.contains(where: { $0.id == row }) { focus.focus(row) }
             else if let first = rows.first { focus.focus(first.id) }

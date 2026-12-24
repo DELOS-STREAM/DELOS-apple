@@ -55,7 +55,7 @@ struct StatusLine: View {
             StatusDot(on: on)
             text
                 .font(DelosFonts.figtree(stage.tpx(20)))
-                .lineSpacing(stage.tpx(20 * (1.4 - 1.2)))
+                .lineSpacing(stage.tpx(20) * (1.4 - 1.2))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: stage.px(stage.width - 2 * 72 - 26))
@@ -151,7 +151,7 @@ struct GpuFitHelp: View {
             StatusPill(tone: note.state.tone, label: L(note.state == .testing ? "settings_gpu_fit_testing" : "settings_gpu_fit_tested"))
             Text(note.text)
                 .font(DelosFonts.figtree(stage.tpx(20)))
-                .lineSpacing(stage.tpx(20 * (1.4 - 1.2)))
+                .lineSpacing(stage.tpx(20) * (1.4 - 1.2))
                 .foregroundStyle(note.state.tone.color.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)

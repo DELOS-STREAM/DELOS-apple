@@ -1,28 +1,22 @@
 import SwiftUI
 
-/// Which of the interface's two looks this device draws (owner, 2026-12-24; docs/ARCHITECTURE.md, "The light look"). The full look is
-/// everybody's; the light look is for the Apple TVs with an A12 or older (Apple TV 4K 2nd generation, Apple TV 4K, Apple TV HD), whose GPU
-/// is behind at 4K. Both have the same layout, texts, input and behaviour: only what decorates differs. Every costly effect decides here
+/// Which of the interface's two looks this device draws (docs/ARCHITECTURE.md, "The light look"). The full look is everybody's; the light
+/// look is for now every Apple TV's, as it is every Android TV's (owner, 2026-12-24; until then only an A12's or older one's, whose GPU is
+/// behind at 4K). Both have the same layout, texts, input and behaviour: only what decorates differs. Every costly effect decides here
 /// what the light look does about it, and tools/effects/check_effects.py fails for one that has not.
 enum LightLook {
-    /// This device draws the light look. Decided once, here alone; nothing else asks for the chip.
+    /// This device draws the light look. Decided once, here alone.
     /// -DelosLook light or full forces either look in debug builds.
     static let on: Bool = {
         #if DEBUG
         if let look = UserDefaults.standard.string(forKey: "DelosLook") { return look == "light" }
         #endif
         #if os(tvOS)
-        return on(appleTVChip: DeviceFacts.chip)
+        return true
         #else
         return false
         #endif
     }()
-
-    /// Whether an Apple TV with this [chip] ("Apple A12") draws the light look; one with a chip it does not know draws the full look.
-    static func on(appleTVChip chip: String) -> Bool {
-        guard let name = chip.firstMatch(of: /^Apple A(\d+)/), let generation = Int(name.1) else { return false }
-        return generation <= 12
-    }
 
     /// Whether a loop that only decorates runs (a pulse, a bob, a breathing glow; `LocalAmbientMotion` of DELOS for Android): not with
     /// [reduced] motion, not in the light look, where a screen at rest draws no frames.

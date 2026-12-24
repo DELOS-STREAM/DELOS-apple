@@ -150,14 +150,14 @@ final class LiveStream: StreamSteps {
     func connect() async throws(StreamError) {
         guard let plan else { throw .cancelled }
         // The session is set up before the core sets up the audio output, as a console stream's (PlayStationLiveStream)
-        try? audioSession?.prepare(microphone: false)
+        try? await audioSession?.prepare(microphone: false)
         video.configure(
             bitrateKbps: plan.configuration.bitrateKbps, colorSpace: plan.configuration.colorSpace,
             colorRange: plan.configuration.colorRange)
         do {
             try await session.start(server: plan.server, configuration: plan.configuration)
         } catch {
-            audioSession?.restore()
+            await audioSession?.restore()
             throw error
         }
         negotiatedVideo = await session.negotiatedVideo
@@ -167,7 +167,7 @@ final class LiveStream: StreamSteps {
 
     func stop() async {
         await session.stop()
-        audioSession?.restore()
+        await audioSession?.restore()
     }
 
     /// Whether the stream's sound leaves a USB DualSense for the device (`checkbox_sound_on_device`, on by default as on
@@ -183,12 +183,7 @@ final class LiveStream: StreamSteps {
             return false
         }
         DiagLog.i("Quit", "Quit from the stream menu")
-        do {
-            try await client.cancel(pin: pin)
-            return true
-        } catch {
-            return false
-        }
+        return await QuitRequest.send { try await client.cancel(pin: pin) }
     }
 
     /// Vibepollo's paired HTTPS command (`NvConnection.setRuntimeBitrate`, NvConnection.java:508-513) to the PC this

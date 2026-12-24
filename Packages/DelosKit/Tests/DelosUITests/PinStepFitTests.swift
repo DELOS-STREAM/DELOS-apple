@@ -127,7 +127,7 @@ import Testing
             ("iPhone 16 Pro Max", Stage(size: CGSize(width: 956, height: 440), safeArea: EdgeInsets(top: 0, leading: 62, bottom: 21, trailing: 62))),
             ("iPhone 16", Stage(size: CGSize(width: 852, height: 393), safeArea: EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59))),
             ("iPhone SE", Stage(size: CGSize(width: 667, height: 375))),
-            ("Apple TV", Stage(size: CGSize(width: 1920, height: 1080), safeArea: Stage.tvTitleSafeArea)),
+            ("Apple TV", TestPanels.appleTV()),
         ]
         let phone = PanelSize.mmPerPoint(.phone, model: "", pixelsPerPoint: 3)
         for s in sizes {
@@ -136,7 +136,7 @@ import Testing
                 let stage = Stage(size: CGSize(width: base.width * base.scale, height: base.height * base.scale),
                                   safeArea: EdgeInsets(top: base.safe.top * base.scale, leading: base.safe.leading * base.scale,
                                                        bottom: base.safe.bottom * base.scale, trailing: base.safe.trailing * base.scale),
-                                  sizing: StageSizing(mmPerPoint: name == "Apple TV" ? nil : phone, size: s), minimumText: 0)
+                                  sizing: StageSizing(mmPerPoint: name == "Apple TV" ? nil : phone, size: s, fitShare: name == "Apple TV" ? StageSizing.tvFitShare : 1), minimumText: 0)
                 let side = stage.compact ? Compact.side : 120
                 let width = stage.width - 2 * side - stage.safe.leading - stage.safe.trailing
                 let area = stage.contentArea().height

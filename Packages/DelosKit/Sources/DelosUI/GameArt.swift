@@ -1,5 +1,6 @@
 import DelosData
 import DelosHost
+import DelosMedia
 import ImageIO
 import Observation
 import SwiftUI
@@ -108,7 +109,8 @@ final class HomeArt {
         let key = sgdbKey(hostID: hostID, appID: appID, kind: kind)
         if let image = images[key] { return image }
         guard let data = await artwork.image(hostID: hostID, appID: appID, kind: kind),
-              let image = await Self.decode(data, maxPixels: kind == .logo ? 1200 : kind == .hero ? Self.heroPixels : 1500) else { return nil }
+              let image = await Self.decode(data, maxPixels: kind == .logo ? LogoSize.longest : kind == .hero ? Self.heroPixels : 1500,
+                                            fit: kind == .logo ? LogoSize.box : nil) else { return nil }
         images[key] = image
         return image
     }
@@ -201,16 +203,21 @@ final class HomeArt {
         return source
     }
 
-    /// Decodes an image no larger than [maxPixels] on its longer side, off the main thread.
-    nonisolated static func decode(_ data: Data, maxPixels: Int) async -> CGImage? {
+    /// Decodes an image no larger than [maxPixels] on its longer side, and than [fit] where there is one, off the main thread.
+    nonisolated static func decode(_ data: Data, maxPixels: Int, fit: CGSize? = nil) async -> CGImage? {
         await Task.detached(priority: .userInitiated) {
             InterfaceTestSignals.timed(.decode) {
                 guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+                var side = maxPixels
+                if let fit, let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                   let width = facts[kCGImagePropertyPixelWidth] as? Int, let height = facts[kCGImagePropertyPixelHeight] as? Int {
+                    side = min(side, LogoSize.side(width: width, height: height, box: fit))
+                }
                 return CGImageSourceCreateThumbnailAtIndex(source, 0, [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
                     kCGImageSourceCreateThumbnailWithTransform: true,
                     kCGImageSourceShouldCacheImmediately: true,
-                    kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+                    kCGImageSourceThumbnailMaxPixelSize: side,
                 ] as CFDictionary)
             }
         }.value
@@ -298,5 +305,35 @@ extension MemoryCache where Value == CGImage {
     /// A cache of decoded images: a bitmap costs width × height × 4 bytes.
     init(imageBytes: Int) {
         self.init(costLimit: imageBytes) { $0.width * $0.height * 4 }
+    }
+}
+
+/// The size a game's title logo is decoded at (`SteamGridDb.kt · decodeTitleLogo`, `logoSize`): its title box on this screen, at the
+/// largest interface scale. The screen draws a picture smaller by reading its nearest pixels alone, which made the edges of a logo several
+/// times its box jagged, a tall one's most. ImageIO's reduction takes in every pixel, so it needs no halves on the way (Android's
+/// `halvings`).
+enum LogoSize {
+    /// Never larger than this, pixels.
+    static let longest = 1200
+
+    /// The title box, pixels of this screen.
+    @MainActor static var box: CGSize {
+        #if canImport(UIKit)
+        let window = AppScene.window
+        let size = window?.bounds.size ?? .zero, scale = window?.interfaceDisplayScale ?? 1
+        #else
+        let screen = NSScreen.main
+        let size = screen?.frame.size ?? .zero, scale = Double(screen?.backingScaleFactor ?? 1)
+        #endif
+        let stage = Stage(size: size, sizing: StageSizing(mmPerPoint: PanelSize.current(displayScale: scale),
+                                                        size: Double(InterfaceSize.options.max() ?? 100) / 100, fitShare: StageSizing.platformFitShare))
+        return CGSize(width: stage.px(HomeLayout.titleMaxBeside) * scale, height: stage.px(HomeLayout.titleBoxMax - 2 * HomeLayout.logoPad) * scale)
+    }
+
+    /// The longer side of a [width] x [height] logo that fits in [box], never enlarged.
+    static func side(width: Int, height: Int, box: CGSize) -> Int {
+        guard width > 0, height > 0, box.width > 0, box.height > 0 else { return longest }
+        let share = min(box.width / Double(width), box.height / Double(height), 1)
+        return max(Int((Double(max(width, height)) * share).rounded()), 1)
     }
 }

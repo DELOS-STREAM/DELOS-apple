@@ -262,6 +262,8 @@ final class VolumeDialModel {
 struct VolumeDialHost: View {
     /// The PlayStation tab or a PlayStation stream: the dial in the PlayStation palette (Android `VolumeHud`'s `playStation`).
     let playStation: Bool
+    /// The dark theme's colours of the chosen palette (Android `VolumeDial`'s `palette`).
+    let palette: DelosColors
     @State private var model = VolumeDialModel()
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
@@ -276,7 +278,7 @@ struct VolumeDialHost: View {
                     // not animated, so the exit dropped it 16 px in one frame and only then faded it out
                     TimelineView(.animation(paused: !model.moving)) { context in
                         let frame = model.moving ? motion.frame(at: context.date) : motion.end
-                        VolumeDial(level: model.level, initialLevel: model.initialLevel, route: model.route, playStation: playStation)
+                        VolumeDial(level: model.level, initialLevel: model.initialLevel, route: model.route, look: playStation ? .playStation : .of(palette))
                             .frame(width: side, height: side)
                             .opacity(frame.opacity)
                             .offset(y: stage.px(frame.drop))
@@ -305,14 +307,14 @@ struct VolumeDial: View {
     /// The volume before the keys: the ring fills from it.
     let initialLevel: Double
     let route: VolumeRoute
-    let playStation: Bool
+    let look: Look
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     /// The level the ring draws, retargeted from where it is (nil: the initial level).
     @State private var fill: Double?
 
-    /// The dial's colours: the approved prototype's (`volume-C-final.html`), or the PlayStation palette's (Android
-    /// `VolumeDial`'s `playStation`). It stays dark over the video and the shell in either.
+    /// The dial's colours: the approved prototype's (`volume-C-final.html`) in the chosen palette, or the PlayStation palette's (Android
+    /// `VolumeDial`'s `palette` and `playStation`). It stays dark over the video and the shell in either.
     struct Look: Equatable {
         let text: RGBA
         let text2: RGBA
@@ -321,19 +323,21 @@ struct VolumeDial: View {
         /// The glass's tint: the darker end of the prototype's 72 % gradient.
         let glass: RGBA
 
-        static let delos = Look(
-            text: RGBA(red: 0xEE / 255, green: 0xF3 / 255, blue: 0xFB / 255),
-            text2: RGBA(red: 0xB9 / 255, green: 0xC5 / 255, blue: 0xD8 / 255),
-            accent: RGBA(red: 0xF6 / 255, green: 0xB7 / 255, blue: 0x3C / 255),
-            badge: RGBA(red: 0x17 / 255, green: 0x23 / 255, blue: 0x35 / 255),
-            glass: RGBA(red: 0x0A / 255, green: 0x11 / 255, blue: 0x1D / 255, alpha: 0.72))
+        /// The prototype's in [palette] (the dark theme's colours), with the palette's accent (VolumeDial.kt:43-49).
+        static func of(_ palette: DelosColors) -> Look {
+            Look(
+                text: RGBA(red: 0xEE / 255, green: 0xF3 / 255, blue: 0xFB / 255),
+                text2: RGBA(red: 0xB9 / 255, green: 0xC5 / 255, blue: 0xD8 / 255),
+                accent: palette.accent,
+                badge: palette.inPalette(RGBA(red: 0x17 / 255, green: 0x23 / 255, blue: 0x35 / 255)),
+                glass: palette.inPalette(RGBA(red: 0x0A / 255, green: 0x11 / 255, blue: 0x1D / 255, alpha: 0.72)))
+        }
         static let playStation = Look(
             text: DelosColors.playStation.text, text2: DelosColors.playStation.text2, accent: DelosColors.playStation.accent,
             badge: DelosColors.playStation.surface.opacity(1), glass: DelosColors.playStation.bg.opacity(0.72))
     }
 
     var body: some View {
-        let look = playStation ? Look.playStation : Look.delos
         let muted = VolumeDialModel.percent(level) == 0
         ZStack {
             // The body is the top bar's glass (one glass pass, its own rim and light), in the palette's tint: the ring,
@@ -375,7 +379,7 @@ struct VolumeDial: View {
         }
         .environment(\.colorScheme, .dark)
         // Switching between the PC and the PlayStation world while the dial shows cross-fades its colours (Android: 600 ms)
-        .animation(reducedMotion ? nil : Motion.fastOutSlowIn(600), value: playStation)
+        .animation(reducedMotion ? nil : Motion.fastOutSlowIn(600), value: look)
         .onAppear { follow(level) }
         .onChange(of: level) { _, now in follow(now) }
     }

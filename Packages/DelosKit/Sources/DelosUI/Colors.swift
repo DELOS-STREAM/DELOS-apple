@@ -111,6 +111,8 @@ public struct DelosColors: Equatable, Sendable {
     public let onAccent: RGBA
     public let glow: RGBA
     public let scrim: RGBA
+    /// The saturation of the backgrounds (the palette's), percent: what ``inPalette(_:)`` scales by.
+    public let baseSat: Double
 
     /// The fixed, always-dark console palette, independent of the current PC profile.
     public static let playStation = DelosColors(playStation: ())
@@ -120,7 +122,7 @@ public struct DelosColors: Equatable, Sendable {
 
     private init(playStation: Void, bg: RGBA = hsl(220, 85, 7)) {
         dark = true; materialYou = false
-        baseHue = 220; accentHue = 212; accent2Hue = 205; accent3Hue = 190
+        baseHue = 220; accentHue = 212; accent2Hue = 205; accent3Hue = 190; baseSat = Palette.delos.baseSat
         self.bg = bg; bg2 = hsl(218, 80, 12)
         surface = hsl(216, 60, 16, 0.72); surface2 = hsl(214, 62, 21, 0.84); surface3 = hsl(214, 58, 25, 0.94)
         line = hsl(210, 80, 75, 0.16)
@@ -153,6 +155,7 @@ public struct DelosColors: Equatable, Sendable {
         accentHue = acc
         accent2Hue = acc2
         accent3Hue = acc3
+        baseSat = my ? 30 : palette.baseSat
         if dark {
             let sat = my ? 30 : palette.baseSat
             // Surfaces and text keep a floor and a ceiling, so the muted palettes stay almost neutral
@@ -198,6 +201,20 @@ public struct DelosColors: Equatable, Sendable {
         self.init(
             palette: Palette(appearance.palette), dark: appearance.dark,
             materialYou: appearance.materialYou && SystemAccent.supported, systemHue: SystemAccent.hue)
+    }
+
+    /// A fixed [navy] of the prototypes (a card, a glass tint: drawn in the DELOS palette) in this palette: turned by as much as the
+    /// palette's background is turned from DELOS's and as saturated, as light as before; the DELOS palette keeps the navy itself. Every
+    /// dark surface with a colour of its own takes it (owner, 2026-12-24; `Colors.kt:51 · DelosColors.inPalette`).
+    public func inPalette(_ navy: RGBA) -> RGBA {
+        if baseHue == Palette.delos.base, baseSat == Palette.delos.baseSat { return navy }
+        let high = max(navy.red, navy.green, navy.blue), low = min(navy.red, navy.green, navy.blue)
+        let spread = high - low, light = (high + low) / 2
+        guard spread > 0 else { return navy }
+        let hue = 60 * (high == navy.red ? (navy.green - navy.blue) / spread
+            : high == navy.green ? 2 + (navy.blue - navy.red) / spread : 4 + (navy.red - navy.green) / spread)
+        let sat = spread / (1 - abs(2 * light - 1))
+        return hsl(hue + baseHue - Palette.delos.base, sat * 100 * baseSat / Palette.delos.baseSat, light * 100, navy.alpha)
     }
 
     /// What sits on an ``accent3`` fill: dark on the light colors of the dark theme, white on the light theme's.

@@ -168,7 +168,8 @@ struct ToastHost: View {
     }
 }
 
-/// The card's fixed colors: an opaque navy so it reads over any background and over a stream.
+/// The card's own colors, in the palette's hue (``DelosColors/inPalette(_:)``): an opaque navy so it reads over any background and over
+/// a stream.
 private let cardTop = RGBA(red: 0x17 / 255, green: 0x22 / 255, blue: 0x3C / 255)
 private let cardBottom = RGBA(red: 0x0E / 255, green: 0x16 / 255, blue: 0x28 / 255)
 private let cardText = RGBA(red: 0xEE / 255, green: 0xF3 / 255, blue: 0xFB / 255)
@@ -269,7 +270,7 @@ private struct ToastCard: View {
                             .font(DelosFonts.figtree(stage.tpx(25), .semibold))
                             .tracking(stage.tpx(25) * 0.005)
                             // Line height 1.28 em; Figtree's own is 1.2 em
-                            .lineSpacing(stage.tpx(25 * (1.28 - 1.2)))
+                            .lineSpacing(stage.tpx(25) * (1.28 - 1.2))
                             .foregroundStyle(cardText.color)
                             .lineLimit(toast.maxLines)
                             .truncationMode(.tail)
@@ -279,7 +280,7 @@ private struct ToastCard: View {
                 if let action = toast.action {
                     HStack(spacing: stage.px(10)) {
                         // Only a controller has a button for the action; a finger or a pointer presses the chip itself
-                        if ControllerGlyphs.shared.kind == .controller { GlyphButton(.north, disc: cardText, ink: cardBottom) }
+                        if ControllerGlyphs.shared.kind == .controller { GlyphButton(.north, disc: cardText, ink: colors.inPalette(cardBottom)) }
                         Text(action.label)
                             .font(DelosFonts.figtree(stage.tpx(24), .heavy))
                             .foregroundStyle(mix(gold, RGBA(red: 1, green: 1, blue: 1), 0.45).color)
@@ -300,11 +301,11 @@ private struct ToastCard: View {
             .padding(.bottom, stage.px(20))
         }
         .fixedSize()
-        .background(LinearGradient(colors: [cardTop.color, cardBottom.color], startPoint: .top, endPoint: .bottom))
+        .background(LinearGradient(colors: [colors.inPalette(cardTop).color, colors.inPalette(cardBottom).color], startPoint: .top, endPoint: .bottom))
         .overlay { if !reduced { sweep(age: age) } }
         .overlay(alignment: .bottomLeading) { timerLine(age: age, gold: gold) }
         .clipShape(shape)
-        .overlay { shape.strokeBorder(cardRing.color, lineWidth: stage.px(1)) }
+        .overlay { shape.strokeBorder(colors.inPalette(cardRing).color, lineWidth: stage.px(1)) }
     }
 
     /// The drop shadow and the glow behind the card, laid out as `drawBehind` of Android's card: [size] is the canvas, which

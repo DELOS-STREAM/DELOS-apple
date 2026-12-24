@@ -111,13 +111,23 @@ final class StreamController {
     private(set) var leavingQuit = false
     /// The leaving that runs comes from the stream menu: the exit scene plays, and the stream ends after ``leavingHold``.
     private(set) var leavingScene = false
+    /// When the exit scene had nothing left to wait for: at once with Disconnect, once the PC has answered with Quit app
+    /// (``quitWait`` at most); nil while it waits.
+    private(set) var leavingOver: Date?
     /// An intentional client-side end is not a host-closed notification (Android StreamResult.kt).
     private(set) var endedByClient = false
     /// The PC's name (the exit scene's second line).
     var pcName: String { steps.pcName }
     /// How long a leaving from the stream menu keeps the exit scene up at least (`StreamExit`: 1.5 s, 0.7 s with reduced
-    /// motion); the screen sets it. Zero: the stream ends as soon as it has stopped.
+    /// motion); the screen sets it. Zero: the stream ends at once.
     @ObservationIgnored var leavingHold: Duration = .zero
+    /// How long the exit scene still fades after the PC has quit the game (``ExitLook/fade(reduced:)``); the screen sets it.
+    @ObservationIgnored var leavingFade: Duration = .zero
+    /// How long the exit scene waits for the PC to quit the game after ``leavingHold`` (Shell.kt:566, `waited < 25_000`).
+    @ObservationIgnored var quitWait: Duration = .seconds(25)
+    /// How long a new attempt waits for the stream before it, and when the loader says so (tests shorten them).
+    @ObservationIgnored var previousStreamPatience = StreamStops.patience
+    @ObservationIgnored var previousStreamToldAfter = StreamStops.toldAfter
     private(set) var line = ""
     /// The loader's progress, 0…1: each stage adds 8 % up to 92 %, the running stream fills it (Android's
     /// `StreamLoader`).
@@ -367,7 +377,6 @@ final class StreamController {
         negotiatedVideo = nil
         line = StageLines.line(.platform, pcName: steps.pcName)
         let steps = self.steps
-        let cleanup = self.cleanup
         steps.waiting = { [weak self] in self?.waitingForPC(from: id) }
         listener = Task { [weak self] in
             for await event in steps.events {
@@ -375,14 +384,10 @@ final class StreamController {
             }
         }
         attempt = Task { [weak self] in
-            await cleanup?.value
-            guard self?.isCurrent(id) == true else { return }
-            // An earlier stream's stop and Quit game must be over first, or a late quit of that stream would quit the game
-            // launched now; cancelling the loader ends the wait (DelosStreamActivity.java:1643-1651)
-            if let stops = self?.stops, stops.busy {
-                DiagLog.i("Stream", "Waiting for the previous stream to stop")
-                guard await stops.awaitIdle(keepWaiting: { self?.isCurrent(id) == true }) else { return }
-            }
+            // This stream's own earlier attempt, an earlier stream's stop and its Quit game must be over first, or a late quit
+            // of that stream would quit the game launched now; cancelling the loader ends the wait
+            // (DelosStreamActivity.java:1643-1651)
+            guard await self?.previousStreamStopped(before: id) == true else { return }
             self?.prepareAttempt?()
             let baseline = await self?.presentedFrames?() ?? 0
             guard self?.isCurrent(id) == true else { return }
@@ -411,6 +416,30 @@ final class StreamController {
                     self.fail(text)
                 }
             }
+        }
+    }
+
+    /// Waits for the streams before this attempt to stop. A wait the player notices is told in the loader, and one that does
+    /// not end (a stop that hangs) ends the attempt with words instead of loading for ever; false then, and when the attempt
+    /// was cancelled meanwhile.
+    private func previousStreamStopped(before id: Int) async -> Bool {
+        guard isCurrent(id) else { return false }
+        guard stops.busy else { return true }
+        DiagLog.i("Stream", "Waiting for the previous stream to stop")
+        let telling = Task { [weak self, previousStreamToldAfter] in
+            try? await Task.sleep(for: previousStreamToldAfter)
+            guard !Task.isCancelled, let self, self.isCurrent(id), self.phase == .connecting else { return }
+            self.line = StageLines.line(.previousStream, pcName: self.steps.pcName)
+        }
+        defer { telling.cancel() }
+        switch await stops.awaitIdle(atMost: previousStreamPatience, keepWaiting: { isCurrent(id) }) {
+        case .idle: return isCurrent(id)
+        case .unwanted: return false
+        case .tooLong:
+            DiagLog.w("Stream", "The previous stream has not stopped, this one does not start")
+            fail(StreamText.previousStream())
+            await steps.stop()
+            return false
         }
     }
 
@@ -1798,7 +1827,13 @@ final class StreamController {
     @discardableResult
     private func suspend() -> Task<Void, Never>? {
         test?.end(.background)
-        return close()
+        guard let closed = close() else { return nil }
+        DiagLog.i("Stream", "In the background: the stream is closed until the app is back")
+        Task {
+            await closed.value
+            DiagLog.i("Stream", "The stream closed for the background has stopped")
+        }
+        return closed
     }
 
     /// Closes the connection and shows the loader until ``resume()``; the game keeps running on the PC.
@@ -2015,9 +2050,11 @@ final class StreamController {
 
     // MARK: Leaving
 
-    /// Leaves the stream: Disconnect (`quit` false) keeps the app running on the PC, Quit app ends it there too. A
-    /// call while the stream is already leaving returns when that leaving is over (the app waits for it before it
-    /// quits).
+    /// Leaves the stream: Disconnect (`quit` false) keeps the app running on the PC, Quit app ends it there too. As on
+    /// Android the player does not wait for the stop, which goes on behind the library and holds back the next stream
+    /// (``StreamStops``, DelosStreamActivity.java:1741-1835): Disconnect ends with its exit scene (``leavingHold``), Quit app
+    /// once the PC has answered, at most ``quitWait`` later (Shell.kt:554-570); its result is a toast in the library. A
+    /// call while the stream is already leaving returns when it has left the screen.
     func leave(quit: Bool, scene: Bool = false) async {
         switch phase {
         case .leaving:
@@ -2040,40 +2077,54 @@ final class StreamController {
         let steps = self.steps
         leavingQuit = quit
         leavingScene = scene
+        leavingOver = quit ? nil : .distantPast
         phase = .leaving(quit ? StreamText.quitting(appName: steps.appName) : L("stream_exit_disconnecting"))
         stopInput()
         let psRest = quit && menuVariant == .playStation
         let psActions = playStationActions
         let hold = scene ? leavingHold : .zero
+        let fade = scene ? leavingFade : .zero
+        let quitWait = quitWait
+        let began = ContinuousClock.now
+        // Each step with its time since the leaving began, so a leaving that hangs shows the last step that finished
+        @MainActor func logStep(_ step: String) {
+            DiagLog.i("Stream", "Leaving: \(step) after \(Int(began.duration(to: .now) / .milliseconds(1))) ms")
+        }
+        DiagLog.i("Stream", quit ? "Leaving: Quit app" : "Leaving: Disconnect")
         // A new stream waits until this stop and Quit game's request are over (StreamStops; DelosStreamActivity.java:1710-1722)
         let running = stops.begin()
-        let task = Task { @MainActor [weak self] in
+        let stopped = psRest ? nil : endAttempt()
+        // The screen may be gone before this is over: it holds what it still needs
+        let toast = toast
+        let finished = Task { @MainActor in
             defer { running.end() }
-            let began = ContinuousClock.now
-            // Each step with its time since the leaving began, so a leaving that hangs shows the last step that finished
-            func logStep(_ step: String) {
-                DiagLog.i("Stream", "Leaving: \(step) after \(Int(began.duration(to: .now) / .milliseconds(1))) ms")
-            }
-            DiagLog.i("Stream", quit ? "Leaving: Quit app" : "Leaving: Disconnect")
-            if psRest {
+            if let stopped {
+                await stopped.value
+            } else {
                 await psActions?.restMode()
                 logStep("rest mode asked")
+                await self.endAttempt().value
             }
-            guard let owner = self else { return }
-            let stopped = owner.endAttempt()
-            await stopped.value
             logStep("stream stopped")
-            if quit && !psRest {
-                guard await steps.quitApp() else {
-                    self?.phase = .failed(StreamText.quitFailure(appName: steps.appName))
-                    return
-                }
-                // DelosStreamActivity.java:1642-1647: a long success toast
-                self?.toast?(StreamText.quitSuccess(appName: steps.appName), .success, ToastTiming.streamLongMs)
+            guard quit, !psRest else { return }
+            // DelosStreamActivity.java:1822-1831: a long toast either way
+            if await steps.quitApp() {
+                logStep("the PC quit the app")
+                toast?(StreamText.quitSuccess(appName: steps.appName), .success, ToastTiming.streamLongMs)
+            } else {
+                logStep("the PC did not quit the app")
+                toast?(StreamText.quitFailure(appName: steps.appName), .error, ToastTiming.streamLongMs)
             }
-            running.end()
+        }
+        let task = Task { @MainActor [weak self] in
+            var end = began.advanced(by: hold)
+            if quit {
+                if await !finishes(finished, within: hold + quitWait) { logStep("no longer waiting for the PC") }
+                self?.leavingOver = Date()
+                end = max(end, .now.advanced(by: fade))
+            }
             // The exit scene plays out before the library comes back
-            try? await ContinuousClock().sleep(until: began.advanced(by: hold))
+            try? await ContinuousClock().sleep(until: end)
             self?.phase = .ended
             logStep("back to the library")
         }

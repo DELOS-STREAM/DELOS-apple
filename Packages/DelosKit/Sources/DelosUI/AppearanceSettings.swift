@@ -2,7 +2,7 @@ import DelosData
 import Foundation
 
 /// The rows of the current profile's ``Appearance`` in Settings (the native rows of `nativeSettings` in DELOS for
-/// Android): Appearance → theme, palette, matching the app's colors, clock, animated background, the app background
+/// Android): Appearance → theme, palette, matching the app's colors, clock, DELOS background, the app background
 /// with its blur and opacity, interface scale (``InterfaceSize``) and animations; the interface sounds under Audio and the interface
 /// haptics under Controls, where Android has them. Each change applies at once.
 ///
@@ -211,11 +211,16 @@ struct AppearanceForm: Equatable {
 
     private var backgroundRow: SettingRow {
         let label = Self.label(appearance.background)
-        // Android's description of the row names its Android version; the chosen background's explanation stands alone
+        // Android's description of the row names its Android version; the chosen background's explanation stands alone. The light look shows
+        // every kind as a still picture: its help promises no motion (NativeSettings.kt:322)
         return SettingRow(
             id: Self.background, tab: .appearance, section: interface, icon: Symbols.animation, label: L("settings_native_background_title"),
             value: .choice(label: label, options: BackgroundKind.allCases.map(Self.label), selected: BackgroundKind.allCases.firstIndex(of: appearance.background)),
-            help: Self.details(value: label, explanation: Self.help(appearance.background), about: nil))
+            help: Self.backgroundHelp(appearance.background, still: LightLook.on))
+    }
+
+    static func backgroundHelp(_ background: BackgroundKind, still: Bool) -> String {
+        details(value: label(background), explanation: still ? nil : help(background), about: still ? L("settings_native_background_description_still") : nil)
     }
 
     private var motionRow: SettingRow {

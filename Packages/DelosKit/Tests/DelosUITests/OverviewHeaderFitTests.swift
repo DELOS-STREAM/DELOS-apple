@@ -171,7 +171,7 @@ import Testing
             ("iPhone SE", Stage(size: CGSize(width: 667, height: 375), minimumText: 0), nil),
             ("iPad 11", Stage(size: CGSize(width: 1194, height: 834), safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0), minimumText: 0), .tablet),
             ("iPad 13", Stage(size: CGSize(width: 1376, height: 1032), safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0), minimumText: 0), .tablet),
-            ("Apple TV", Stage(size: CGSize(width: 1920, height: 1080), safeArea: Stage.tvTitleSafeArea, minimumText: 0), nil),
+            ("Apple TV", TestPanels.appleTV(), .tablet),
         ]
         for s in TestPanels.sizes {
             for (name, base, expected) in stages {
@@ -181,14 +181,12 @@ import Testing
                 let stage = Stage(size: CGSize(width: base.width * base.scale, height: base.height * base.scale),
                                   safeArea: EdgeInsets(top: base.safe.top * base.scale, leading: base.safe.leading * base.scale,
                                                        bottom: base.safe.bottom * base.scale, trailing: base.safe.trailing * base.scale),
-                                  sizing: StageSizing(mmPerPoint: mm, size: s), minimumText: 0)
+                                  sizing: StageSizing(mmPerPoint: mm, size: s, fitShare: name == "Apple TV" ? StageSizing.tvFitShare : 1), minimumText: 0)
                 let area = stage.contentArea(.statusBar, .hintBar).height
                 let n = need()
                 let f = overviewHeaderFit(stageWidth: stage.width - stage.safe.leading - stage.safe.trailing, areaHeight: area, need: n,
                                           compact: stage.compact)
                 if let expected, s <= 1 { #expect(f.layout == expected, "\(name) \(s)") }
-                // Apple TV keeps today's header at the Automatic size and smaller; a larger interface is a smaller stage
-                if name == "Apple TV", s <= 1 { #expect(f.layout == .today, "\(name) \(s)") }
                 // The iPhones at the Odin's physical size and larger: C (the SE's short stage C2); at 80 % their larger stage can keep
                 // today's header
                 if name.hasPrefix("iPhone"), s >= 1 { #expect(f.layout != .today, "\(name) \(s)") }

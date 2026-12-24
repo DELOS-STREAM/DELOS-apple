@@ -1033,7 +1033,7 @@ struct OverviewCard: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
-        let tint = RGBA(red: 22 / 255, green: 32 / 255, blue: 60 / 255, alpha: 0.46)
+        let tint = Self.tint(colors)
         ZStack {
             if flat {
                 shape.fill(tint.color)
@@ -1048,6 +1048,11 @@ struct OverviewCard: View {
             shape.strokeBorder(Color.white.opacity(0.1), lineWidth: stage.px(1))
         }
         // No drop shadow: the glass's edge and rim set it apart, as every large glass surface (G1)
+    }
+
+    /// The prototype's navy in the dark theme, the surface colour in the light one (OverviewParts.kt:349).
+    static func tint(_ colors: DelosColors) -> RGBA {
+        colors.dark ? colors.inPalette(RGBA(red: 22 / 255, green: 32 / 255, blue: 60 / 255, alpha: 0.46)) : colors.surface
     }
 }
 
@@ -1658,20 +1663,26 @@ enum FactTile {
     static let label = 14.0
     static let value = 21.0
     static let valueTop = 5.0
+    /// Figtree's line, per pixel of its size, with its rounding to whole points.
+    static let line = 1.25
+
+    /// The rows of [count] facts, two to a row.
+    static func rows(_ count: Int) -> Int { (count + 1) / 2 }
 }
 
 /// About's facts card (developer, publisher, released, ported, engine, series), its padding inside the card (GameOverview.kt
 /// `FactsCard`): two columns of quiet tiles (white 4 %, hairline 6 %), each with its icon in a 48 px second-accent disc and the
 /// label over the value; the tiles of a row share its height, an odd last tile takes the whole row, values wrap instead of being
-/// cut. Game info's About and a tablet home's details column.
+/// cut. Game info's About and a tablet home's details column, whose height leaves room for only so many [rows] (nil: all).
 struct FactsCard: View {
     let content: OverviewContent
+    var rows: Int?
     @Environment(\.stage) private var stage
 
     var body: some View {
         let rows = stride(from: 0, to: content.facts.count, by: 2).map { Array(content.facts[$0..<min($0 + 2, content.facts.count)]) }
         VStack(spacing: stage.px(FactTile.gap)) {
-            ForEach(rows, id: \.first!.label) { pair in
+            ForEach(rows.prefix(self.rows ?? rows.count), id: \.first!.label) { pair in
                 HStack(spacing: stage.px(FactTile.gap)) {
                     ForEach(pair, id: \.label) { FactTileView(fact: $0).frame(maxWidth: .infinity, maxHeight: .infinity) }
                 }

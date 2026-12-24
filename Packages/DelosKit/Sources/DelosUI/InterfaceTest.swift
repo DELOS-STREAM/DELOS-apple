@@ -321,9 +321,12 @@ final class InterfaceTest {
             try give(press, repeatCount: 0, router)
             try await pause(ms)
         case let .hold(press, count):
+            // Held as the player holds it: what follows the focus waits for the release (``HoldPace/holding``)
+            defer { HoldPace.shared.release() }
             for step in 0..<InterfaceTestPlan.steps(count == .library ? library(router.actions).count : tabRows.values.max() ?? 0) {
+                _ = HoldPace.shared.drops(press.command, repeatCount: step)
                 try give(press, repeatCount: step, router)
-                try await pause(50)
+                try await pause(HoldPace.stepMs)
             }
         case let .show(place, ms):
             meter?.command()

@@ -817,7 +817,7 @@ struct DockTile: View {
                 StillShadow(corner: stage.px(D.pillHeight / 2), color: on ? colors.glow : RGBA(red: 0, green: 0, blue: 0, alpha: 0.55 * 0.78),
                             radius: stage.px(10), y: stage.px(8), under: 1)
                 Capsule()
-                    .fill(on ? colors.accent.color : RGBA(red: 22 / 255, green: 28 / 255, blue: 48 / 255, alpha: 0.78).color)
+                    .fill((on ? colors.accent : colors.inPalette(RGBA(red: 22 / 255, green: 28 / 255, blue: 48 / 255, alpha: 0.78))).color)
             }
             // A new text pops in from 0.6
             .id(word)

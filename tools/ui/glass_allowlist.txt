@@ -65,7 +65,7 @@ MetadataChips.swift | .overlay(Capsule().fill(Color.black.opacity(0.12))) | shad
 RowPopover.swift | RoundedRectangle(cornerRadius: stage.px(28)).fill(colors.surface2.color) | value field inside the popover card
 RowPopover.swift | .background(Circle().fill(.white.opacity(holding == nil ? 0.10 : 0.22))) | stepper inside the popover card
 StreamDock.swift | shape.fill(RGBA(red: 5 / 255, green: 7 / 255, blue: 15 / 255).opacity(0.28).color) | shade under a tile's own glass
-StreamDock.swift | RGBA(red: 22 / 255, green: 28 / 255, blue: 48 / 255, alpha: 0.78).color) | on/off pill on a glass tile
+StreamDock.swift | RGBA(red: 22 / 255, green: 28 / 255, blue: 48 / 255, alpha: 0.78))).color) | on/off pill on a glass tile
 StreamPopover.swift | .background(Circle().fill(.white.opacity(focused ? 0.20 : 0.10))) | back button inside the popover card
 StreamPopover.swift | .background(Capsule().fill(.white.opacity(0.10))) | option pill inside the popover card
 ToastHost.swift | .background(Capsule().fill(gold.opacity(0.16).color)) | action pill inside the opaque toast
@@ -78,6 +78,7 @@ HomeScreen.swift | shape.fill(colors.surface2.color) | a cover's base under its 
 
 # Before iOS, iPadOS, tvOS and macOS 26: a material where Liquid Glass is not available
 GameOverview.swift | shape.fill(.ultraThinMaterial) | OverviewCard before 26
+GameOverview.swift | alpha: 0.46)) : colors.surface | OverviewCard's tint, not a fill: the card gives it to its GlassShape
 RowPopover.swift | shape.fill(.regularMaterial) | blur of the rows behind the popover before 26
 
 # Marks, separators and halos: no surface holds content

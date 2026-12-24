@@ -330,6 +330,7 @@ private struct SliderPopupContent: View {
         .padding(stage.px(L.sliderPad))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onDisappear { model.commit() }
+        .sliderHold(true)
     }
 }
 
@@ -606,4 +607,22 @@ extension View {
         gesture(DragGesture(minimumDistance: 0).onChanged { onChanged($0.location) }.onEnded { _ in onEnded() })
         #endif
     }
+}
+
+/// While [active] a held Left or Right moves a slider's value and keeps the key repeat's pace (``SliderHold``).
+private struct SliderHoldModifier: ViewModifier {
+    let active: Bool
+    @State private var hold = SliderHold()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { hold.active = active }
+            .onChange(of: active) { _, now in hold.active = now }
+            .onDisappear { hold.active = false }
+    }
+}
+
+extension View {
+    /// This view is a slider that takes a held Left or Right while [active] (`HoldPace.kt:53 · SliderHold`).
+    func sliderHold(_ active: Bool) -> some View { modifier(SliderHoldModifier(active: active)) }
 }

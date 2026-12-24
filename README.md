@@ -52,7 +52,7 @@ DELOS streams games from your PC or your PlayStation 5 to your iPhone, iPad, App
 | 🕹️ | **Controllers** | Rumble feels and strength, motion and touchpad to the PC, and short haptic taps in the menus. A wired Razer Kishi V3 Pro or Pro XL rumbles on a Mac and on an iPad with an M-series chip (on the iPad through DELOS's own driver, turned on once in Settings → DELOS → Drivers), and the Pro XL plays PS5 and PC DualSense haptics as detailed vibration. A wired DualSense's own haptic motors are not reachable on Apple systems; its rumble and adaptive triggers work. |
 | 📐 | **Every screen** | Layouts for iPhone, iPad, Mac windows and the TV; the Camera cutout setting keeps the game beside a notch or the Dynamic Island; Picture in Picture and external displays on iPhone and iPad; the Apple TV Top Shelf shows your recent games. Until you pick a resolution, iPad, Apple TV and Mac stream at 1080p and iPhone at 720p, in the screen's own shape. |
 | 🎚️ | **Settings and statistics** | Per-game settings, help for every option and a search; a full statistics panel with a frame-time chart or a slim glass notch at the top. |
-| 🎨 | **Look and languages** | Eight palettes, animated backgrounds, profiles with avatars, interface sounds, VoiceOver and ten languages. |
+| 🎨 | **Look and languages** | Eight palettes, eleven DELOS backgrounds, profiles with avatars, interface sounds, VoiceOver and ten languages. |
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
 

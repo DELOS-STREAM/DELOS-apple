@@ -668,7 +668,7 @@ private struct DeviceBenchmarkCannot: View {
             Text(L("device_benchmark_cannot_note"))
                 .font(DelosFonts.figtree(stage.tpx(26)))
                 .foregroundStyle(colors.text2.color)
-                .lineSpacing(stage.tpx(26 * 0.4))
+                .lineSpacing(stage.tpx(26) * 0.4)
                 .frame(maxWidth: stage.px(1000))
                 .padding(.top, stage.px(14))
                 .staggerEntrance(index: 1, base: 0, step: step)

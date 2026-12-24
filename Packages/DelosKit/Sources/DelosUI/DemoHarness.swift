@@ -18,11 +18,13 @@ import UniformTypeIdentifiers
 ///                                       pssettings (a PS5's settings, opened from the start screen as the console's menu does),
 ///                                       phonekey (Enter from phone: the SteamGridDB key by QR code),
 ///                                       reportcode, reportcode:log (a report's draft, a sent log for the phone, with a made-up link),
-///                                       streampreview (the interface test's stream menu over its moving picture, ``StreamMenuPreview``)
+///                                       streampreview (the interface test's stream menu over its moving picture, ``StreamMenuPreview``),
+///                                       stream (a stream of the demo PC that can be left, with its own arguments: ``DemoStreamSteps``)
 ///   -DelosStatsPreview compact|full     with the stats screen: offline warning/error figures, without a host connection
 ///   -DelosDemoCommands "w1 menu w1 down accept"   commands routed like a controller's: up down left right accept back menu options toast prevtab nexttab, w<seconds>;
 ///                                       over a stream: streammenu (opens or closes the stream menu, as a controller's Home tap; then
 ///                                       the directions, accept and back drive the dock, its pages and Quit game);
+///                                       over the library: startstream (the stream of -DelosScreen stream again, after leaving it);
 ///                                       over streampreview: streammenu too, and streampage (opens or closes the Statistics page);
 ///                                       every command waits until something can take it (the library loaded, no PC being woken);
 ///                                       input kinds: touch (a finger begins a touch, through the window's probe), click (the pointer's), pad (a controller's button);
@@ -154,6 +156,10 @@ enum DemoHarness {
         let screen = UserDefaults.standard.string(forKey: "DelosScreen") ?? "start"
         switch screen {
         case "stats", "tidedock": navigator.openStream(hostID: hostID, appID: 1)
+        // A stream of the demo PC over its library (``DemoStreamSteps``)
+        case "stream":
+            navigator.openHome(hostID: hostID)
+            navigator.openStream(hostID: hostID, appID: 4)
         case "psdock":
             if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {
                 navigator.openStream(hostID: hostID, appID: 1)
@@ -325,8 +331,8 @@ enum DemoHarness {
     }
 
     /// `streammenu` over a stream: the stream menu opens (or closes) through the stream's own input path, as the Siri
-    /// Remote's menu command does there, the same ``StreamController/openMenu()`` a controller's Home tap calls. True when
-    /// [name] was one.
+    /// Remote's menu command does there, the same ``StreamController/openMenu()`` a controller's Home tap calls.
+    /// `startstream` over the library: the demo stream again (a game started there asks the PC first). True when [name] was one.
     @MainActor static func streamMenu(_ name: String, navigator: Navigator, router: ShellRouter) -> Bool {
         if let preview = router.actions.interfaceTest.streamMenu, navigator.current == .streamMenuPreview {
             switch name {
@@ -334,6 +340,10 @@ enum DemoHarness {
             case "streampage": preview.setPage(!preview.controller.menu.isOpen)
             default: return false
             }
+            return true
+        }
+        if name == "startstream" {
+            if !navigator.current.isStream { navigator.openStream(hostID: hostID, appID: 4) }
             return true
         }
         guard name == "streammenu" else { return false }
@@ -351,14 +361,17 @@ enum DemoHarness {
         OverviewFrameLog.shared.start(name)
         #endif
         let end = ContinuousClock.now + .seconds(2)
+        let pace = HoldPace.shared
+        _ = pace.drops(command, repeatCount: 0)
         router.route(command, repeatCount: 0)
         try? await Task.sleep(for: MenuInput.repeatAfter)
         var count = 1
         while ContinuousClock.now < end {
-            router.route(command, repeatCount: count)
+            if !pace.drops(command, repeatCount: count) { router.route(command, repeatCount: count) }
             count += 1
             try? await Task.sleep(for: MenuInput.repeatEvery)
         }
+        pace.release()
         try? await Task.sleep(for: .seconds(1))
         #if canImport(UIKit)
         OverviewFrameLog.shared.stop()

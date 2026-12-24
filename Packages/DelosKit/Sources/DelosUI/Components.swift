@@ -73,7 +73,7 @@ struct Heading: View {
                 Text(sub)
                     .font(DelosFonts.figtree(stage.tpx(26)))
                     .foregroundStyle(colors.text2.color)
-                    .lineSpacing(stage.tpx(26 * 0.4))
+                    .lineSpacing(stage.tpx(26) * 0.4)
                     .frame(maxWidth: stage.px(stage.compact ? stage.width - 144 : 1000))
             }
         }
@@ -244,7 +244,7 @@ struct CircleItemText: View {
                 if let meta {
                     HStack(alignment: .top, spacing: stage.px(8)) {
                         // On the first line's middle, also when two lines are reserved
-                        if let metaDot { Circle().fill(metaDot.color).frame(width: stage.px(12), height: stage.px(12)).padding(.top, stage.tpx(6)) }
+                        if let metaDot { Circle().fill(metaDot.color).frame(width: stage.px(12), height: stage.px(12)).padding(.top, stage.px(Self.dotTop(stage))) }
                         Text(meta)
                             .font(DelosFonts.figtree(stage.tpx(22)))
                             .foregroundStyle(colors.text3.color)
@@ -256,6 +256,10 @@ struct CircleItemText: View {
             }
         }
     }
+
+    /// From the status line's top to its dot (stage px), on the first line's middle: 6 with the text at its own size, lower by half of what
+    /// the line grows where the stage's smallest text is larger (Apple TV).
+    static func dotTop(_ stage: Stage) -> Double { 6 + (stage.textStagePx(22) - 22) * 1.2 / 2 }
 
     /// The label, broken into its lines [wrapped] stage px wide (``LabelWrap``, one line per `\n`), or as it is (nil).
     private func labelText(wrapped: Double?) -> some View {

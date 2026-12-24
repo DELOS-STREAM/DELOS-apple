@@ -472,6 +472,11 @@ private struct PopoverRow: View {
         .accessibilityValue(row.accessibilityValue)
         .accessibilityHint(row.enabled ? "" : L("settings_screen_unavailable"))
         .accessibilityAddTraits(isToggle ? .isToggle : [])
+        .sliderHold(focused && row.enabled && isSlider)
+    }
+
+    private var isSlider: Bool {
+        if case .slider = row.value { true } else { false }
     }
 
     private var isToggle: Bool {

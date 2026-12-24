@@ -175,6 +175,43 @@ enum DisplayLayerModel {
         #expect(counters.totalFrames == 1 && counters.droppedFrames == 0 && counters.decodedFrames == 1)
     }
 
+    /// Leaving a stream whose decoder hangs (DELOS-apple#112): the stop's flush waits for the decoder, and the view that
+    /// leaves its window meanwhile (`MetalRenderer.detached()` on the main thread) and the display link's callback it stops
+    /// must not wait with it.
+    @Test func aFlushThatWaitsForTheDecoderHoldsNeitherTheViewNorTheDisplayLink() throws {
+        let pipeline = try #require(MetalPipeline(pacing: .phaseLock, fps: 60))
+        var stream = try ReplayStream(fixture: "frames.h264", codec: .h264)
+        let decoding = DispatchSemaphore(value: 0)
+        let released = DispatchSemaphore(value: 0)
+        pipeline.observeDecoded { _ in
+            decoding.signal()
+            released.wait()
+        }
+        #expect(pipeline.enqueue(try stream.sample(0), completeAt: nil))
+        try #require(decoding.wait(timeout: .now() + 10) == .success)
+
+        let flushed = DispatchSemaphore(value: 0)
+        Thread {
+            pipeline.flush()
+            flushed.signal()
+        }.start()
+        #expect(flushed.wait(timeout: .now() + 0.2) == .timedOut, "the flush waits for the picture still decoding")
+
+        let left = DispatchSemaphore(value: 0)
+        let refresh = refresh
+        Thread {
+            pipeline.tick(RefreshTick(presentation: 1.02, refresh: refresh, drawable: nil))
+            pipeline.endWaitingRefresh()
+            left.signal()
+        }.start()
+        #expect(left.wait(timeout: .now() + 10) == .success, "the view waits for the decoder")
+
+        released.signal()
+        #expect(flushed.wait(timeout: .now() + 10) == .success)
+        pipeline.observeDecoded(nil)
+        pipeline.invalidate()
+    }
+
     /// The total latency's client part (#191, Moonlight's way): from the frame complete until the drawing that shows it was
     /// committed for the display, no presentation estimate added; a refresh that shows the same picture again adds nothing.
     @Test func theClientTimeEndsWhenThePicturesDrawingIsCommitted() throws {

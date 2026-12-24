@@ -293,6 +293,9 @@ enum ExitLook {
 
     static func handoff(reduced: Bool) -> Double { reduced ? reducedHandoffSeconds : handoffSeconds }
 
+    /// From the flat fade's start until the library comes back: what is left of the scene once the PC has quit the game.
+    static func fade(reduced: Bool) -> Double { handoff(reduced: reduced) - (reduced ? reducedFlatAt : flatAt) }
+
     /// How far the stream has zoomed in, as a scale, at [time].
     static func scale(at time: Double, reduced: Bool) -> Double {
         reduced ? 1 : 1 + (zoom - 1) * Motion.easeOut(LaunchLook.unit(time / zoomSeconds))
@@ -308,9 +311,11 @@ enum ExitLook {
         Motion.easeOut(LaunchLook.unit(time / (reduced ? reducedCoverSeconds : coverSeconds)))
     }
 
-    /// How much of the scene is faded into the flat color (0…1).
-    static func flat(at time: Double, reduced: Bool) -> Double {
-        let start = reduced ? reducedFlatAt : flatAt
+    /// How much of the scene is faded into the flat color (0…1). `over`: when there was nothing left to wait for (Quit game
+    /// keeps the portal and its text until the PC has answered); nil while the scene still waits.
+    static func flat(at time: Double, over: Double? = 0, reduced: Bool) -> Double {
+        guard let over else { return 0 }
+        let start = max(reduced ? reducedFlatAt : flatAt, over)
         return Motion.easeOut(LaunchLook.unit((time - start) / (reduced ? reducedFlatSeconds : flatSeconds)))
     }
 }

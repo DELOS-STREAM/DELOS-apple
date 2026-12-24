@@ -9,7 +9,7 @@ struct BetaBadge: View {
     var body: some View {
         Text(L("setting_badge_beta").uppercased(with: locale))
             .font(DelosFonts.figtree(stage.tpx(14), .heavy))
-            .tracking(stage.tpx(14 * 0.06))
+            .tracking(stage.tpx(14) * 0.06)
             .foregroundStyle(colors.accent2.color)
             .padding(.horizontal, stage.px(11))
             .frame(height: stage.px(26))

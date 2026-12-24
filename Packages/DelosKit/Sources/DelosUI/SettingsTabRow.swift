@@ -278,6 +278,8 @@ struct TabRow<ID: Hashable>: View {
                     .font(DelosFonts.figtree(stage.tpx(SettingsLayout.tabLabel), .semibold))
                     .foregroundStyle((on ? colors.onAccent : colors.text2).color)
                     .lineLimit(1)
+                    // The row takes its tabs' own widths: a label is never cut for a fraction of a point ("PC" on Apple TV's stage)
+                    .fixedSize()
                     .padding(.leading, tab.icon != nil ? gap : 0)
             }
             // The count of this tab's custom per-app settings: a quiet accent3 pill, dark on the selected tab's accent pill. It pops in

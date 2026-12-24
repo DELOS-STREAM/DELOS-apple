@@ -9,7 +9,7 @@ import Testing
     private let unboundedInk = 1.24
 
     /// Android's panels, the 13" and 11" iPads, a large and a small iPhone in landscape, iPhone SE (points, with their physical size),
-    /// and Apple TV with its 24 pt smallest text.
+    /// and Apple TV with its smallest text.
     private func stages() -> [(String, Stage)] {
         let panels = TestPanels.all + [TestPanel(name: "21:9", widthPx: 2520, heightPx: 1080, dpi: 369), TestPanel(name: "RG DDS bottom", widthPx: 960, heightPx: 720, dpi: 300)]
         let apple: [(String, Double, Double, Double?)] = [
@@ -20,7 +20,7 @@ import Testing
         return TestPanels.sizes.flatMap { size in
             panels.map { ("\($0) at \(size)", $0.stage(size)) }
                 + apple.map { name, w, h, mm in ("\(name) at \(size)", Stage(size: CGSize(width: w, height: h), sizing: StageSizing(mmPerPoint: mm, size: size), minimumText: 0)) }
-                + [("tv at \(size)", Stage(size: CGSize(width: 1920, height: 1080), sizing: StageSizing(size: size), minimumText: Stage.tvMinimumText))]
+                + [("tv at \(size)", TestPanels.appleTV(size))]
         }
     }
 
@@ -29,6 +29,17 @@ import Testing
             let nameBox = GameSettingsLayout.headHeight(stage) - stage.textStagePx(16) * 1.2 - 4
             #expect(nameBox >= stage.textStagePx(GameSettingsLayout.nameSize) * max(1.35, unboundedInk) - 0.01, "\(name): the name gets \(nameBox) px")
         }
+    }
+
+    /// The wide list ends the same distance short of the panel on every stage, the ones whose panel grows with them too: on Apple TV's
+    /// the rows and their values ran under it.
+    @Test func thePerGameListEndsShortOfThePanel() {
+        typealias L = GameSettingsLayout
+        for (name, stage) in stages() where !stage.compact {
+            let panelLeft = stage.width - stage.safe.trailing - SettingsLayout.titleX - SettingsFit.widePanel(stage)
+            #expect(abs(panelLeft - (stage.safe.leading + L.listX + L.listWidth(stage)) - 38) < 0.01, "\(name)")
+        }
+        #expect(abs(L.listWidth(TestPanels.odin.stage()) - 1080) < 0.01)
     }
 
     /// The list and the panel keep the global settings' distances under the header row, and the banner holds the row.

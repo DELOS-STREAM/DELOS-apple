@@ -102,7 +102,7 @@ import Testing
     ]
 
     /// Every iPhone in landscape (points, with the sensor housing's side insets and the home indicator) and Apple TV (its
-    /// title-safe area and 24 pt smallest text).
+    /// title-safe area and smallest text).
     private func apple(_ s: Double) -> [(String, Stage)] {
         // Their model identifiers give the panel's ppi (PanelSize)
         let models = ["iPhone 16 Pro Max": "iPhone17,2", "iPhone 16 Pro": "iPhone17,1", "iPhone 16 Plus": "iPhone17,4", "iPhone 16": "iPhone17,3",
@@ -115,8 +115,7 @@ import Testing
         return phones.map { name, w, h, side, bottom in
             (name, Stage(size: CGSize(width: w, height: h), safeArea: EdgeInsets(top: 0, leading: side, bottom: bottom, trailing: side),
                          sizing: StageSizing(mmPerPoint: mm(name), size: s), minimumText: 0))
-        } + [("Apple TV", Stage(size: CGSize(width: 1920, height: 1080), safeArea: Stage.tvTitleSafeArea, sizing: StageSizing(size: s),
-                                minimumText: Stage.tvMinimumText))]
+        } + [("Apple TV", TestPanels.appleTV(s))]
     }
 
     private let sizes = TestPanels.sizes
@@ -266,12 +265,12 @@ import Testing
     /// an iPhone in landscape is a compact stage of about 1320–2010 × 740–925 px that keeps 300–450 px for the column (the sensor
     /// housing, the home indicator, the zoomed bars and the PC | PlayStation switch take the rest), lower than any of Android's
     /// shapes: the same chain scrolls there at every size, as it would on an Android phone of that stage. Apple TV is a standard
-    /// stage up to 100 %; at 120 % it is the Odin's compact 1600 × 900 (Android: a larger interface makes the Odin's stage compact).
+    /// stage at every size (``StageSizing/tvFitShare``).
     @Test func everyIPhoneInLandscapeAndAppleTVFitTheirArea() {
         for s in sizes {
             for (name, stage) in apple(s) {
                 // An iPhone in landscape is lower than 960 stage px from the Automatic size up and so compact (owner, 2026-12-18)
-                if name.hasPrefix("iPhone") { if s >= 1 { #expect(stage.compact, "\(name)") } } else { #expect(stage.compact == (s > 1), "\(name) \(s)") }
+                if name.hasPrefix("iPhone") { if s >= 1 { #expect(stage.compact, "\(name)") } } else { #expect(!stage.compact, "\(name) \(s)") }
                 for lang in words.keys {
                     let (p, st) = parts(lang, stage)
                     let fit = StartFit.choose(p, st)

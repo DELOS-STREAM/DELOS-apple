@@ -589,7 +589,7 @@ private struct DebugDetails: View {
         VStack(alignment: .leading, spacing: stage.px(compact ? HelpDockLayout.rowGap : 18)) {
             Text(row?.description ?? L("debug_panel_default"))
                 .font(DelosFonts.figtree(stage.tpx(compact ? 21 : 22)))
-                .lineSpacing(stage.tpx((compact ? 21 : 22) * 0.45))
+                .lineSpacing(stage.tpx(compact ? 21 : 22) * 0.45)
                 .foregroundStyle(colors.text2.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(DissolvePart(on: dissolves))
@@ -600,11 +600,11 @@ private struct DebugDetails: View {
                     .modifier(DissolvePart(on: dissolves))
             }
             if let details = row?.details {
-                VStack(alignment: .leading, spacing: stage.tpx(16 * 0.4)) {
+                VStack(alignment: .leading, spacing: stage.px(stage.textStagePx(16) * 0.4)) {
                     let lines = details.components(separatedBy: "\n")
                     ForEach(lines.indices, id: \.self) { index in
                         Text(lines[index].isEmpty ? " " : lines[index])
-                            .lineSpacing(stage.tpx(16 * 0.4))
+                            .lineSpacing(stage.tpx(16) * 0.4)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .modifier(DissolvePart(on: dissolves))
                     }

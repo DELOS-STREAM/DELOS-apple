@@ -359,7 +359,11 @@ struct StartPcCard: View {
         .padding(.horizontal, stage.px(44))
         .padding(.vertical, stage.px(StartFit.cardPad))
         .frame(height: stage.px(StartFit.cardHeight(cover)), alignment: .top)
-        .background { OverviewCard() }
+        // The surface's panel glass with the line's edge (DeviceScreens.kt:444), not the overview's navy
+        .background {
+            GlassShape(shape, tint: colors.surface, role: .panel)
+                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+        }
         .clipShape(shape)
     }
 
@@ -473,7 +477,7 @@ struct StartNotice: View {
     var body: some View {
         Text(text)
             .font(DelosFonts.figtree(stage.tpx(20)))
-            .lineSpacing(stage.tpx(20 * (1.4 - 1.2)))
+            .lineSpacing(stage.tpx(20) * (1.4 - 1.2))
             .foregroundStyle(colors.text3.color)
             .multilineTextAlignment(leading ? .leading : .center)
             .fixedSize(horizontal: false, vertical: true)
@@ -945,6 +949,12 @@ public struct DelosRoot: View {
 
     /// The palette's colors, or the system's with Material You colors (Mac).
     private var colors: DelosColors { playStation.showsPlayStation ? .playStation : DelosColors(appearance) }
+    /// The chosen palette in the dark theme, for what stays dark in either.
+    private var darkPalette: DelosColors {
+        var look = appearance
+        look.dark = true
+        return DelosColors(look)
+    }
 
     #if os(macOS)
     /// What Discord's status shows (`presenceState`, LinuxShell.kt): the stream on screen with its game's name (DELOS when it has
@@ -1114,6 +1124,7 @@ public struct DelosRoot: View {
                 }
                 ToastHost(toasts: toasts)
                 #if os(tvOS)
+                ArrowPresses().frame(width: 0, height: 0)
                 if actions.interfaceTest.running { InterfaceTestPresses(layers: layers).frame(width: 0, height: 0) }
                 #else
                 // The interface test runs: a touch or a click anywhere ends it and reaches nothing under it
@@ -1125,7 +1136,7 @@ public struct DelosRoot: View {
                 #endif
                 // The hardware volume keys' dial, over the shell and the stream (iPhone and iPad); in the PlayStation palette on
                 // the PlayStation tab and in a PlayStation stream
-                if VolumeDialModel.isSupported { VolumeDialHost(playStation: showsPlayStationDial) }
+                if VolumeDialModel.isSupported { VolumeDialHost(playStation: showsPlayStationDial, palette: darkPalette) }
             }
         }
         .onPreferenceChange(VideoCoversBackdrop.self) { videoCoversBackdrop = $0 }
@@ -1317,6 +1328,7 @@ public struct DelosRoot: View {
             if now == .active { introPlayback.resume() } else { introPlayback.pause() }
             // A process the system ends while the app is in front is an unclean exit (Apple TV's only signal of one)
             CrashReporter.setForeground(now == .active)
+            DiagLog.i("Scene", "The app is \(now == .active ? "in front" : now == .inactive ? "inactive" : "in the background")")
         }
     }
 

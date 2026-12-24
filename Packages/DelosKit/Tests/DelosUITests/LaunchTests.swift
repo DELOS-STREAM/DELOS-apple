@@ -330,6 +330,13 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
         // The flat color is complete before the library comes back
         #expect(ExitLook.flat(at: ExitLook.handoff(reduced: false), reduced: false) == 1)
         #expect(ExitLook.flat(at: ExitLook.handoff(reduced: true), reduced: true) == 1)
+        // Quit game: not before the PC has answered, then all of it in the time the scene still has
+        #expect(ExitLook.flat(at: 20, over: nil, reduced: false) == 0)
+        #expect(ExitLook.flat(at: 1.0, over: 0.5, reduced: false) == 0)
+        for reduced in [false, true] {
+            #expect(ExitLook.flat(at: 6, over: 6, reduced: reduced) == 0)
+            #expect(ExitLook.flat(at: 6 + ExitLook.fade(reduced: reduced), over: 6, reduced: reduced) == 1)
+        }
     }
 }
 

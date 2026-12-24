@@ -802,9 +802,19 @@ struct SettingsScreen: View {
 }
 
 extension StreamDevice {
+    /// What ``current`` read last: a settings screen that reads it once it appears starts with it instead of laying itself out twice,
+    /// once without and once with the answer (`SettingsCapabilities.kt:111 · last`).
+    @MainActor private(set) static var last: StreamDevice?
+
+    @MainActor static var current: StreamDevice {
+        let device = read()
+        last = device
+        return device
+    }
+
     /// This device's display, decoders and hardware. The display is the app's window in pixels (``AppScene``): on iPhone Duo
     /// the outer or the inner display, whichever the app is on now; on a full-screen iPhone, iPad or Apple TV the screen.
-    @MainActor static var current: StreamDevice {
+    @MainActor private static func read() -> StreamDevice {
         #if canImport(UIKit)
         let window = AppScene.window
         let screen = window?.windowScene?.screen
@@ -1093,6 +1103,7 @@ struct SettingRowView: View {
         .accessibilityHint(row.enabled ? row.impact.map(ImpactAxes.description) ?? "" : L("settings_screen_unavailable"))
         .accessibilityAddTraits(row.value.isToggle ? .isToggle : [])
         .modifier(RowResetAction(onReset: row.customLine == nil ? nil : onReset))
+        .sliderHold(focused && row.enabled && row.value.isSlider)
     }
 
     /// Whether this row has to stack at its width (``RowValueFit/under(room:name:value:gap:)``); before it is measured, no.
@@ -1198,14 +1209,14 @@ struct SettingRowView: View {
                     CustomBadge()
                     Text(line)
                         .font(DelosFonts.figtree(stage.tpx(21)))
-                        .lineSpacing(stage.tpx(21 * 0.35))
+                        .lineSpacing(stage.tpx(21) * 0.35)
                         .foregroundStyle(colors.text3.color)
                         .lineLimit(1)
                 }
             } else if let note = row.note {
                 Text(note)
                     .font(DelosFonts.figtree(stage.tpx(21)))
-                    .lineSpacing(stage.tpx(21 * 0.35))
+                    .lineSpacing(stage.tpx(21) * 0.35)
                     .foregroundStyle(colors.text3.color)
             }
         }
@@ -1314,6 +1325,10 @@ struct SettingRowView: View {
 extension SettingValue {
     var isToggle: Bool {
         if case .toggle = self { true } else { false }
+    }
+
+    var isSlider: Bool {
+        if case .slider = self { true } else { false }
     }
 
     /// A switch or an action's chevron: its row's name wraps beside it on up to ``RowValueFit/nameLines`` lines.
@@ -1755,7 +1770,7 @@ private struct HelpDockArea: View, Equatable {
             if let note = row?.gpuFit { GpuFitHelp(note: note) }
             Text(row?.help ?? tab.help)
                 .font(DelosFonts.figtree(stage.tpx(23)))
-                .lineSpacing(stage.tpx(23 * 0.45))
+                .lineSpacing(stage.tpx(23) * 0.45)
                 .foregroundStyle(colors.text2.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if row?.enabled == false {
@@ -1766,7 +1781,7 @@ private struct HelpDockArea: View, Equatable {
             if let text = row?.value.heldText {
                 Text(text)
                     .font(DelosFonts.figtree(stage.tpx(24)))
-                    .lineSpacing(stage.tpx(24 * 0.3))
+                    .lineSpacing(stage.tpx(24) * 0.3)
                     .foregroundStyle(colors.accent.color)
             }
             HelpExtras(row: row, appearance: appearance, ambient: ambient, dock: true)
@@ -1956,7 +1971,7 @@ internal struct DescriptionPanel: View {
                           title: row?.label ?? tab.label, gpuFit: row?.gpuFit) {
             Text(row?.help ?? tab.help)
                 .font(DelosFonts.figtree(stage.tpx(24)))
-                .lineSpacing(stage.tpx(24 * 0.45))
+                .lineSpacing(stage.tpx(24) * 0.45)
                 .foregroundStyle(colors.text2.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1969,7 +1984,7 @@ internal struct DescriptionPanel: View {
             if let text = row?.value.heldText {
                 Text(text)
                     .font(DelosFonts.figtree(stage.tpx(24)))
-                    .lineSpacing(stage.tpx(24 * 0.3))
+                    .lineSpacing(stage.tpx(24) * 0.3)
                     .foregroundStyle(colors.accent.color)
             }
             HelpExtras(row: row, appearance: appearance, ambient: ambient)

@@ -30,7 +30,7 @@ public enum MenuCommand: Sendable, Hashable {
 /// Turns game controller and keyboard input into ``MenuCommand``s: the D-pad, the left stick (past half of its travel,
 /// once per push), A, B, X, Y, L1, R1, L2, R2 and both menu buttons, and the shell's keys (``keyCommand(_:typing:modified:)``). Each press
 /// emits one command; a direction held down repeats like a held key on Android: after 500 ms, every 50 ms, with the
-/// number of the repeat (0 for the press itself).
+/// number of the repeat (0 for the press itself), of which ``HoldPace`` lets one through every 150 ms; a slider gets them all.
 ///
 /// Used on iPhone, iPad and Mac, where a controller does not drive SwiftUI's focus. tvOS uses the system focus engine
 /// for the directions and A, and Menu is its exit command; there ``MenuInput`` only brings the commands the system has
@@ -70,6 +70,8 @@ public final class MenuInput {
     private var held: (source: AnyHashable, repeating: Task<Void, Never>)?
     /// The current task lets lifecycle tests check cancellation without waiting for a repeat deadline.
     var repeatTask: Task<Void, Never>? { held?.repeating }
+    /// Which repeats of a held direction become steps, and whether one is held (``HoldPace``).
+    private let pace: HoldPace
     /// Every source that is down now. A second "down" of a source that has not come up is the system's own key repeat
     /// (or a device that reports twice), not a new press: it would start the repeats again and move the focus a step
     /// ahead of them.
@@ -98,18 +100,20 @@ public final class MenuInput {
         self.only = only
         self.handler = handler
         glyphs = .shared
+        pace = .shared
         repeatAfter = Self.repeatAfter
         repeatEvery = Self.repeatEvery
     }
 
-    /// For tests: the repeat timing and the controller-presence fixture of the hints.
+    /// For tests: the repeat timing, the controller-presence fixture of the hints and a pace of their own.
     init(
         only: Set<MenuCommand>? = nil, repeatAfter: Duration, repeatEvery: Duration,
-        glyphs: ControllerGlyphs = .shared, handler: @escaping @MainActor (MenuCommand, _ repeatCount: Int) -> Void
+        glyphs: ControllerGlyphs = .shared, pace: HoldPace = HoldPace(), handler: @escaping @MainActor (MenuCommand, _ repeatCount: Int) -> Void
     ) {
         self.only = only
         self.handler = handler
         self.glyphs = glyphs
+        self.pace = pace
         self.repeatAfter = repeatAfter
         self.repeatEvery = repeatEvery
     }
@@ -216,6 +220,7 @@ public final class MenuInput {
         glyphs.note(input)
         release(nil)
         self.fromReturn = fromReturn
+        _ = pace.drops(command, repeatCount: 0, at: clock())
         handler(command, 0)
         self.fromReturn = false
         guard Self.repeats(command) else { return }
@@ -226,7 +231,8 @@ public final class MenuInput {
             while true {
                 do { try await Task.sleep(for: delay) } catch { return }
                 guard let self else { return }
-                self.handler(command, count)
+                // The cursor of a text field keeps the key repeat's pace (`ShellActivity.android.kt:310`)
+                if self.typing || !self.pace.drops(command, repeatCount: count, at: self.clock()) { self.handler(command, count) }
                 count += 1
                 delay = every
             }
@@ -288,6 +294,7 @@ public final class MenuInput {
     /// Forgets what is down: the app lost the keyboard (another app, a locked screen), so an "up" may never come.
     public func forgetDown() {
         release(nil)
+        if !emits(.up) { HoldWatch.shared.forget() }
         down.removeAll()
         padOptionsDown.removeAll()
         sourceDevices.removeAll()
@@ -297,6 +304,7 @@ public final class MenuInput {
     /// A removed device cannot send key-up events. Only its held controls and repeat are forgotten.
     func disconnect(_ device: ObjectIdentifier) {
         for (source, owner) in sourceDevices where owner == device { lift(source) }
+        if !emits(.up), let direction = stickDirection[device] { HoldWatch.shared.ended(Self.stickSource(device, direction)) }
         stickDirection[device] = nil
     }
 
@@ -308,6 +316,15 @@ public final class MenuInput {
         guard next != previous else { return }
         if let previous { lift(Self.stickSource(id, previous)) }
         if let next { press(next, from: Self.stickSource(id, next), device: id) }
+    }
+
+    /// The stick of a controller whose directions are the system's: held in a direction, or let go.
+    private func stickWatched(x: Float, y: Float, from id: ObjectIdentifier) {
+        let previous = stickDirection[id], next = Self.stickCommand(x: x, y: y, previous: previous)
+        stickDirection[id] = next
+        guard next != previous else { return }
+        if let previous { HoldWatch.shared.ended(Self.stickSource(id, previous)) }
+        if let next { HoldWatch.shared.began(Self.stickSource(id, next)) }
     }
 
     /// Any intentional pad input updates the hints, as Android's `ControllerGlyphs` does, even when it has no menu command.
@@ -332,6 +349,7 @@ public final class MenuInput {
         guard let held, source == nil || held.source == source else { return }
         held.repeating.cancel()
         self.held = nil
+        pace.release()
     }
 
     nonisolated static func repeats(_ command: MenuCommand) -> Bool {
@@ -377,8 +395,13 @@ public final class MenuInput {
         }
         pad.leftThumbstick.valueChangedHandler = { [weak self] _, x, y in
             MainActor.assumeIsolated {
-                guard let self, self.capturePadStick?(Double(x), -Double(y)) != true, self.emits(.up) else { return }
-                self.stickMoved(x: x, y: y, from: id)
+                guard let self, self.capturePadStick?(Double(x), -Double(y)) != true else { return }
+                if self.emits(.up) {
+                    self.stickMoved(x: x, y: y, from: id)
+                } else {
+                    // tvOS: the focus engine steps for the stick; here only whether it is held (``HoldWatch``)
+                    self.stickWatched(x: x, y: y, from: id)
+                }
             }
         }
     }

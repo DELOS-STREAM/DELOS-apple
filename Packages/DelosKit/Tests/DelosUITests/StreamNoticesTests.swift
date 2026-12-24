@@ -204,7 +204,7 @@ private let display = DisplayInfo(pixelWidth: 2000, pixelHeight: 1000, maxFrames
     @Test func theQuitMessagesAreGenericWithoutAName() {
         #expect(StreamText.quitSuccess(appName: "") == L("stream_quit_success_generic"))
         #expect(StreamText.quitSuccess(appName: "Hades") == L("applist_quit_success") + " Hades")
-        #expect(StreamText.quitFailure(appName: "").title == L("applist_quit_fail"))
-        #expect(StreamText.quitFailure(appName: "Hades").title == L("stream_quit_failed", "Hades"))
+        #expect(StreamText.quitFailure(appName: "") == L("applist_quit_fail"))
+        #expect(StreamText.quitFailure(appName: "Hades") == L("stream_quit_failed", "Hades"))
     }
 }

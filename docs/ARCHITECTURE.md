@@ -54,9 +54,12 @@ or an iPad), one stage pixel has the physical size it has on the AYN Odin 2 Port
 (`Stage.maxPhysical`), and the stage is never smaller than 1080 × 720 stage pixels (`minStageWidth`, `minStageHeight`;
 the smallest supported display is 4 in at 4:3, where text is 86 % of the Odin's). An iPhone 16 in landscape (852 × 393
 points) is therefore a compact 1790 × 825 stage, an iPad 11 a 2405 × 1680 one. Apple TV, a Mac and the iPhone and iPad
-app on a Mac have no known size and keep the point rule: one stage pixel is never smaller than 0.43 points. Apple TV
-scales the stage to the window; the Mac takes 84 % of that (`StageSizing.macFitShare`), the iPad Pro 13-inch's density, so
-a 1920 × 1080-point screen (a 4K TV) is a 2286 × 1286 stage with the iPad's layouts (owner, 2026-12-20).
+app on a Mac have no known size and keep the point rule: one stage pixel is never smaller than 0.43 points. The Mac
+takes 84 % of the window's fit (`StageSizing.macFitShare`), the iPad Pro 13-inch's density, so a 1920 × 1080-point screen (a
+4K TV) is a 2286 × 1286 stage with the iPad's layouts (owner, 2026-12-20). Apple TV takes 68.4 % (`StageSizing.tvFitShare`):
+a 2807 × 1579 stage, so every screen has its tablet layout with all of its information (owner, 2026-12-24). Android's TV takes
+80 %, 2400 × 1350 drawn to the screen's edges; Apple TV keeps its title-safe area, and the same layout stands inside it, with
+everything 14 % smaller than there. `HomeStandardInfoTests` lays Home's right column out on that stage.
 
 `PanelSize` gives the size of a point: Apple publishes no API for a panel's size, so it comes from the panel's published
 density by model identifier (`SIMULATOR_MODEL_IDENTIFIER` on a simulator) and the screen's `nativeScale` (Display Zoom
@@ -76,7 +79,8 @@ in by its pixels) counts as held in the hands.
 `StageShape` (wide, standard, tall, compact) names the layout family, and `Stage.safe` holds the safe area in stage
 pixels: the window fills the screen, and content anchored to an edge keeps clear of the safe area itself. Views read the
 stage from the environment and write sizes as `stage.px(26)`; text as `stage.tpx(26)`, which only keeps Apple TV's
-smallest legible size (`Stage.minimumText`).
+smallest legible size (`Stage.minimumText`). Only a font size goes into `tpx`: a line's or a letter's spacing is a share of
+it (`stage.tpx(24) * 0.45`, never `stage.tpx(24 * 0.45)`, which that floor raises to a whole letter's height).
 
 The interface scale (Settings → Appearance → Interface scale: Automatic or 80 to 120 % in steps of 5, `InterfaceSize`,
 stored as `ui_interface_size`; the old `ui_scale` is dropped, not migrated) scales the whole stage: a larger interface is
@@ -162,8 +166,11 @@ A row's start is measured at the scroll viewport's clip, so a row partly scrolle
 grid items do not count as an ordinary row. Up and Down remember the item they left: reversing the direction returns to
 it (Android `RowNavigation`). A focus on an item that is not there (a library that is still loading
 or has no games) falls to the first item in reading order (`FocusModel.focusFirstItem`), never to an arbitrary one. A direction held down repeats as a held key does on
-Android (after 500 ms, every 50 ms); the handler gets the number of the repeat (`Navigator.commandRepeat`), which the
-settings use to speed up a slider and to stop a held Up at the first row.
+Android (after 500 ms, every 50 ms), of which `HoldPace` lets one through every 150 ms (owner, 2026-12-24, Android
+`ui/HoldPace.kt`: twenty covers a second are more than anybody reads); a press of its own is never dropped, and a held Left or
+Right on a slider gets every repeat (`View.sliderHold(_:)`). The handler gets the number of the repeat among all of them
+(`Navigator.commandRepeat`), which the settings use to speed up a slider, as fast as before, and to stop a held Up at the first
+row. While a direction repeats `HoldPace.holding` is true, and Home waits for the release ([The library row](#the-library-row)).
 `FocusItem` wraps a view for both engines. It registers its frame when the frame changes and refreshes its action, cue,
 menu and `moves` at every drawing (`FocusModel.refresh`), so A runs what the item shows now (a settings switch flips the
 value it shows, a row switched on by another one takes A). A modifier around a `FocusItem` must not come and go with the
@@ -737,7 +744,7 @@ so `VideoOutput` and `VideoSamples` are unchanged:
 | `CAMetalDisplayLink` | Supplies a drawable, CPU submission deadline (`targetTimestamp`) and estimated presentation time (`targetPresentationTimestamp`) on its own thread at the refresh plan's rate. GPU work may continue after the CPU deadline. The link owns presentation scheduling: timed-present variants are not used. A stopped ticker finishes its active callback before reattachment can encode with a replacement. Idle refreshes retain the layer's last picture; resize, upscaler changes and the launch arrival can redraw it without counting a new picture |
 | `MetalFrameDrawer` | The pixel buffer's planes become textures through a `CVMetalTextureCache` (no copy), `VideoShaders.metal` converts Y'CbCr to RGB and the picture is placed on the drawable on black by the scale mode (`PictureGeometry`: Fit, Fill with the edges cut off through the vertex shader's crop, Stretch). `ColorConversion` reads range and bit depth from the pixel format and the matrix and transfer function from the buffer's attachments; BT.601, BT.709 and BT.2020 matrices, limited and full range, 8 and 10 bits. The transfer function stays as encoded and the layer is tagged with the matching colour space (BT.709, BT.2020, PQ, HLG): tone mapping and linearising for HDR start in the shader, where `VideoUniforms.transfer` is already passed. With the upscaler on, the picture is converted at its own size first and `MetalUpscaler` draws it |
 | Arrival | The launch scene's arrival on the live picture (`LaunchArrival`, `arrivalFragment` in `VideoShaders.metal`). `startArrival(duration:)` starts it on the renderer's own clock; at each refresh the pose is computed for that refresh's presentation time from the exit's opening (0…1 over 2.2 s). From 55 % of the opening until its end the picture is converted into an RGB texture of its own size (8-bit, or half floats for 10-bit pictures, so HDR's encoded values pass unchanged), its mip levels are generated, and the pass draws it into the fitted rectangle: zoom (118 % with a blur of 20 source pixels, read from the mip levels, until 68 %), then a spring that settles to 100 % with a squash, a skew of at most 0.55°, a wave and an RGB split of up to 9 source pixels. At the end, or at `cancelArrival()` when the scene goes away early, the picture is drawn through the plain path again, byte for byte the picture without the arrival. `ArrivalRenderingTests` compares the pass with a CPU reference of the shader (0.012 per channel) and checks the blur, the identity and a 10-bit PQ picture in a half-float target; `ArrivalPipelineTests` drives it with a virtual clock |
-| `MetalPipeline` | Serializes encoding and flush against the mutable drawer, and decoder submission against session invalidation; queue/counter updates use a separate short lock. A two-drawing GPU cap applies with the upscaler on or off. Busy refreshes leave pictures in the bounded queue. Actual GPU completion releases the cap; no timeout pretends unfinished work completed. A ticket ledger separates selection, submission, GPU completion and positive drawable presentation feedback |
+| `MetalPipeline` | Serializes encoding and flush against the mutable drawer, and decoder submission against session invalidation; queue/counter updates use a separate short lock. A flush waits for the decoder before it takes the drawing lock, which the main thread and the display link's callback take too as a stream leaves the screen, so a decoder that hangs does not hold the interface. A two-drawing GPU cap applies with the upscaler on or off. Busy refreshes leave pictures in the bounded queue. Actual GPU completion releases the cap; no timeout pretends unfinished work completed. A ticket ledger separates selection, submission, GPU completion and positive drawable presentation feedback |
 
 `checkbox_enable_view_top_center` places a picture that leaves room at the top: `PictureGeometry` puts Fit's viewport at
 the top and lets Fill cut off only the bottom (Stretch fills the view either way); the display layer, whose gravity can
@@ -1588,7 +1595,8 @@ that talk to the PC and the core are behind the `StreamSteps` protocol, so the t
 | Launch | `HostStore.refresh` asks the PC again over its pinned connection: offline and "not paired" end here. The app is found in the loaded app list (else it is loaded). `StreamPlan` with the current profile's `StreamSettings` and the formats VideoToolbox decodes in hardware (`DecoderSupport`: H.264 always, HEVC and AV1 8-bit where supported, the Main10 profiles where `HardwareProbe` finds a hardware session), of which the chosen codec offers some. The app is resumed when the PC runs it, another running app is quit first, else it is launched (`NvConnection.startApp` of DELOS for Android) |
 | Connect | `StreamSession.start` with `VideoOutput(DisplayLayerRenderer)` and `AudioOutput`, the server information of the launch's session URL. Each `stageStarting` event tells a line of the stage (Android's `stream_loader_lines_*`) and adds 8 % to the progress, up to 92 % (the launch scene starts at 30 % and does the same, below) |
 | Stream | `connectionStarted`: the video shows, `GameInput` starts; rumble events go to the controllers. A termination shows the result overlay (`StreamText.termination`, Android's `describeStreamFailure`); a graceful end goes back (without Android's toast "The PC ended the stream" yet) |
-| Leave | Disconnect stops the session (the app keeps running on the PC); Quit app also asks the PC to quit it (`cancel`), and a refusal shows "The PC did not quit …". Leaving the screen any other way disconnects. From the stream menu the exit scene plays first (below) |
+| Leave | Disconnect stops the session (the app keeps running on the PC); Quit app then asks the PC to quit it (`QuitRequest`: `cancel` up to 12 times, 1.5 s apart, for 20 s, since the PC refuses while it still tears the stream down), and the library says how it went in a toast ("Successfully quit …", "The PC did not quit …"). Leaving the screen any other way disconnects. From the stream menu the exit scene plays first (below). As on Android the player does not wait for the stop: it goes on behind the library, however long it takes |
+| The next stream | It contacts the PC only once every earlier stop and quit is over (`StreamStops`), or a late quit would end the game just launched. A wait of more than 1 s is told in the loader ("Waiting for the last stream to close"), which can be cancelled; after 30 s the stream does not start and the result says why, with Try again (Android waits without a word or an end) |
 
 ### Cancelling the loader
 
@@ -1624,7 +1632,9 @@ The exit scene (`StreamExit`, `StreamExitScene`, `StreamExitMotion`) plays when 
 menu: OPEN cue, the picture blurs up to 50 px over 0.45 s and zooms to 112 % over 2.4 s while the DELOS background comes in
 over it (0.7 s), and the portal opens over it ("Disconnecting", or "Quitting <game>", the PC's name below, a home or power
 icon); from 1.15 s the scene fades into the flat background color over 0.33 s, and the library returns at 1.5 s
-(`StreamController.leavingHold`; B while connecting and a lost stream have no scene). With reduced motion: no blur and no zoom,
+(`StreamController.leavingHold`; B while connecting and a lost stream have no scene). With Quit app the portal stays, with its
+text and pulses, until the PC has quit the game, at most 25 s more (`quitWait`, Android's `Shell.kt`), and only then fades
+(`leavingOver`). With reduced motion: no blur and no zoom,
 the background in 0.25 s, the flat fade from 0.35 s over 0.2 s, the library at 0.7 s. Not ported: the burst that Android finishes in the
 library.
 
@@ -1813,13 +1823,20 @@ to the game; `defersSystemGestures` keeps the
 home indicator's own swipe from firing on the first touch. A hardware keyboard opens it with Control + Shift + M (Control + Option + Shift + M still works) or by
 holding Escape for a second (`MenuKeyShortcut`, [the Mac app](#the-mac-app)).
 While it is open, `GameInput` sends nothing and releases every held button, key and mouse button at the PC.
+SwiftUI's `scenePhase` tells the shell and the stream when the app leaves. SwiftUI only updates it while its own hosting controller is
+the window's root, which on iPhone and iPad is `OrientationLockedContainer`, so there it stayed `active` for good and no stream
+closed (1.7.0 to 1.7.2). The scene's delegate, `LandscapeScene`, keeps the phase from the callbacks it gets, and `FedScenePhase` puts it
+into the environment of the scene's views; Apple TV and the Mac have no container and keep the system's. Inactive (Control
+Center, a notification, a look at the app switcher) only releases the held keys: the stream goes on. A fold or unfold of
+iPhone Duo changes no phase. The Notification Center pulled over the whole screen is the background for the system.
 When the app goes to the background during a stream, iOS suspends it and the connection would break; the stream is
 closed at once instead (as Disconnect: the game keeps running on the PC), the loader shows, and on return the same game
 is resumed with a new connection (`StreamController.enteredBackground` / `returnedToForeground`), unless Picture in
-Picture keeps it ([below](#picture-in-picture)).
+Picture keeps it ([below](#picture-in-picture)). While a stop runs, `StreamStops` holds a background task, so the system lets it
+finish (about 30 s at most) before it suspends the app.
 Each attempt (the first, the return from the background, Try again) has an identity: what an ended attempt reports or
 returns afterwards (a launch that fails late, a connect that completes late, queued events) is ignored. A new attempt
-launches only once the previous one has stopped, since the core runs one connection at a time; leaving uses the steps
+launches only once the previous one has stopped (`StreamStops`), since the core runs one connection at a time; leaving uses the steps
 of the attempt that ran.
 
 ### Picture in Picture
@@ -1947,7 +1964,7 @@ Mac parts are behind `#if os(macOS)` in `App/` and in the package.
 | Part | On the Mac |
 |---|---|
 | Window | One `Window` scene (a second window would be a second interface over the one streaming core), hidden title bar, opens at 1920 × 1080 points (the system keeps it on the screen), resizes to any shape from 960 × 540 (the Stage adapts; the traffic lights lie over its corner, and 960 × 540 keeps the first status bar button below them) and goes full screen. Closing it ends the app |
-| Quitting | `MacAppDelegate` answers Command-Q, the menu's Quit and the window's close with `.terminateLater`, has `StreamShutdown` leave every registered stream (Disconnect: the game keeps running on the PC; `StreamController.leave` joins a leaving that is already running) and quits when they are closed or after 5 s |
+| Quitting | `MacAppDelegate` answers Command-Q, the menu's Quit and the window's close with `.terminateLater`, has `StreamShutdown` leave every registered stream (Disconnect: the game keeps running on the PC; `StreamController.leave` joins a leaving that is already running), waits for streams that still stop behind the library (`StreamStops`) and quits when they are closed or after 5 s |
 | Video | `VideoSurface`'s AppKit host (`NSViewRepresentable`) holds the renderer's layer on black, placed by the scale mode. The renderer's drawable and the screen size it reports are the panel's own pixel density, not a HiDPI backing store denser than the panel (`PanelScale`, owner 2026-12-14): the backing scale capped at the native mode's pixel width over the screen's width in points, never below 1 pixel a point. A 4K TV in "looks like 3200 × 1800" has a 6400 × 3600 backing store; the stream, DELOS Pearl, DELOS Tide and the presentation draw at 3840 × 2160 (scale 1.2), and a Retina panel in a native 2x mode keeps 2x. It reports that size and the planned refresh rate, a display link (`NSView.displayLink`) asks the screen for the plan's frame rate, as on iPhone and iPad, and a display mode switch the plan asks for is made for this app only |
 | Display and Settings | `StreamDevice.current` reads `NSScreen.main` the same way (`PanelScale.pixels`), so the resolution choices, the stream plan and the device benchmark see the size the stream is drawn at. The audio session code is iOS-only (`AVAudioSession` does not exist on the Mac) |
 | Wheel scrolling | A mouse wheel's notches (not a trackpad's precise scrolling or its momentum, which stay the system's) move the scroll view under the pointer smoothly, in every scroll view of the window (`WheelScroll.swift`, `smoothWheelScrolling` at the root): each notch adds `Motion.wheelLine` (40) points to a target the content follows on a spring (`Motion.wheelStiffness` 56, `wheelDamping` 12, mass 1; the DELOS website's inertial wheel), so fast notches add up and run further. The scroll view is the one whose own frame holds the pointer (hit testing alone misses or over-reaches rows whose clip is off), nested ones first; a plain wheel over a sideways row at least half the window wide scrolls it sideways, and Game info's rows keep their focus room outside their scroll views, so they take the wheel only over their items and anywhere else the page scrolls. A spin stays on the scroll view it began on while its notches follow within `Motion.wheelBoostReset`, so a row the page brings under the pointer does not take it. Anything else that moves the content meanwhile takes over; off with reduced motion |
@@ -2012,9 +2029,10 @@ One code base; the differences are in `FocusItem`, the root's commands, the stag
 | Text fields | The `TextField` itself takes the focus and select opens the system keyboard; a `FocusItem` around it would take the select. `Navigator.textEditing` does nothing on tvOS: the keyboard is a screen of its own that ends itself, Menu closes it |
 | Stream | Menu and Play/Pause reach the app only through a focused view, so the loader and the running stream hold the focus on an invisible item. Play/Pause opens the stream menu; so does Menu when no game controller is connected (a controller's Menu is Start for the PC); either closes it. A controller's X that the system also reports as Play/Pause goes to the PC only (`MenuInput.playPause`). `GameInput` is unchanged |
 | Sharing | No browser, share sheet or pasteboard: a sent log or report goes to the phone as a QR code (`ReportCodeScreen`, `Screen.reportCode`) on the page the SteamGridDB key uses too (`QrPage`, PhoneKeyScreen.swift; its sizes from `PhoneKeyLayout.plan`), as on an Android TV ([DIAGNOSTICS.md](DIAGNOSTICS.md#on-an-apple-tv)) |
-| Safe area | `Stage.safe` is at least the title-safe area, 60 points above and below and 90 at the sides (the system's own is 60 and 80). 1080p and 4K Apple TVs both give 1920 × 1080 points, so one stage pixel is one point |
-| Text | `Stage.minimumText` (24 points on tvOS) is the floor of `tpx`: the captions of the handheld design (16 to 23 px) are raised to it. A deviation from Android that the owner may veto |
-| Look and motion | The full look of the iPad (owner, 2026-12-16: Apple TV hardware does not need Android TV's reductions): the edge dissolve and its Settings row, Home's title and info row sliding with the focus, the library row's glide, the device benchmark's motes and breath, and a first profile with the default appearance (animated background, hero blur, animations on). Android's TV reductions exist for slow TV boxes (Android docs/gui/PERFORMANCE.md) and are not ported |
+| Held direction | The focus engine repeats a held direction by itself: first after 0.5 s, then every 110 to 220 ms, 125 on average (Apple TV simulator, tvOS 27, Siri Remote, 2026-12-24). A technical limit: no public API sets that pace, so the 150 ms of the other devices do not hold there. Refusing a step that comes too soon (`shouldUpdateFocus(in:)` of a controller around the root, tried) makes the engine try again when it likes, 150 to 400 ms after the last step. `HoldWatch` knows that a direction is down (the window's arrow presses, `ArrowPresses`, and a controller's stick) and sets `HoldPace.holding` after 400 ms, so Home shows the bars and looks nothing up as elsewhere. A slider steps once for a press, when it is let go: SwiftUI reports a direction nobody takes (`onMoveCommand`) only then |
+| Safe area | `Stage.safe` is at least the title-safe area, 60 points above and below and 90 at the sides (the system's own is 60 and 80). 1080p and 4K Apple TVs both give 1920 × 1080 points; the stage is larger by that area than Android's TV's ([The stage](#the-stage)) |
+| Text | `Stage.minimumText` is the floor of `tpx`: 24 stage pixels at the Automatic interface scale (`Stage.tvMinimumText`, 16.4 points), so the captions of the handheld design (14 to 23 px) are raised to it. It shrinks with the stage: the layouts were made with it. Android's TV has no floor. A deviation from Android that the owner may veto |
+| Look and motion | The full look of the iPad (owner, 2026-12-16: Apple TV hardware does not need Android TV's reductions): the edge dissolve and its Settings row, Home's title and info row sliding with the focus, the library row's glide, the device benchmark's motes and breath, and a first profile with the default appearance (DELOS background, hero blur, animations on). Android's TV reductions exist for slow TV boxes (Android docs/gui/PERFORMANCE.md) and are not ported |
 | Status bar | No touch back button; a wired connection shows no Wi-Fi icon |
 | Storage (decision L7) | Hosts, profiles, per-profile settings, default PC, playtimes and played games are in `UserDefaults` on every platform, which is the one store tvOS keeps (Apple allows 500 KB; a heavy use of 6 profiles, 4 PCs and 80 apps each measures about 217 KB, `StorageMirrorTests`). The planned file store with a mirror was never built, so nothing needs mirroring. Files are caches: the images and, on tvOS, the artwork matches (`Caches/artwork-matches`). The client identity is in the Keychain |
 | Info.plist | `NSLocalNetworkUsageDescription` and `NSBonjourServices` apply; `UIRequiresFullScreen` and `UIStatusBarHidden` are iOS-only settings (`[sdk=iphone*]`) |
@@ -2185,10 +2203,10 @@ GPU time per rendered frame in the Apple TV simulator (4K, an M6 Mac shared with
 
 The settings search went from 57 glass passes to 6.
 
-**Plates on an A12 or older.** The Apple TVs up to the A12 (Apple TV 4K 2nd generation, Apple TV 4K, Apple TV HD) draw every glass surface as a
+**Plates on Apple TV.** Every Apple TV (until 2026-12-24 only those up to the A12) draws every glass surface as a
 plate without blur: `GlassPlate`, the surface's tint and the light of the glass's edge ([The light look](#the-light-look)). A large plate is
 at least 84 % opaque so its text reads over a sharp picture, and over the stream's video plates are near the scrim's dark, as the glass is
-there. Newer Apple TVs, iPhone, iPad and the Mac draw Liquid Glass. What this gives on an A12 itself has not been measured yet: the interface
+there. iPhone, iPad and the Mac draw Liquid Glass. What this gives on an A12 itself has not been measured yet: the interface
 test's `look` line says `glass=plate` there.
 
 `tools/ui/check_glass.py` (run by `tools/test.sh`) flags every line of `DelosUI` that fills a shape or a background with a
@@ -2206,9 +2224,9 @@ a row (`CircleRow`) share one ring that glides to the focused one over 560 ms (`
 
 The interface has two looks (owner, 2026-12-24; the rule, the same for every platform, is in
 [PERFORMANCE.md of DELOS for Android](https://github.com/DELOS-STREAM/DELOS-android/blob/main/docs/gui/PERFORMANCE.md#the-light-look)): the
-**full look** of every device, and the **light look** of an Apple TV with an A12 or older. Layout, texts, input, focus motion, entrances and
-behaviour are the same; an effect that only decorates is off there or has a cheap form. `LightLook.on` decides it once from the chip's name
-and nothing else asks for the chip; `-DelosLook light` or `full` forces either look in a debug build.
+**full look** of every device, and the **light look** of every Apple TV, for now, as of every Android TV (owner, 2026-12-24). Layout, texts, input, focus motion, entrances and
+behaviour are the same; an effect that only decorates is off there or has a cheap form. `LightLook.on` decides it once, in
+one place; `-DelosLook light` or `full` forces either look in a debug build.
 
 | Part | Full look | Light look |
 |---|---|---|
@@ -2216,7 +2234,9 @@ and nothing else asks for the chip; `-DelosLook light` or `full` forces either l
 | Blur of the video behind the stream menu, of the screen under a dialog, the side menu or the portal, and of what enters or leaves | yes | none (`softBlur`): the scrims and the plates carry the texts; the portal's scrim is 94 % |
 | Focus glows, drop shadows | blurred | none (`softShadow`, `GlowDisc`, `PlateGlow`): ring, scale and plate show the focus |
 | Shadows under texts | blurred | sharp (`textShadow`), none under a dark text of the light theme |
-| The animated background, the PlayStation one | moves | the chosen background as one still picture, drawn again only for another game, theme or size (`AmbientMetalBackground.still`); the PlayStation one without its dust |
+| The DELOS background, the PlayStation one | moves | the chosen background as one still picture, drawn once and only recoloured for another game or palette ([Backgrounds](#the-still-background)); the PlayStation one without its dust |
+| Home's description and right column (tablet layout) | fade through with the focus | wait until the row has glided (`SettledDetails`, 260 ms), take the game in the same views, a frame each, and fade in; the rings are filled at once |
+| The bars while a direction is held | breathe | stand still |
 | The game background | tilts, an animated one plays | still, its first frame |
 | Pulses, bobs, breathing glows | run | still or away (`LightLook.loops`); the Play pill's sweep runs, as on a TV on Android |
 | Connecting to a PC | ripples over the whole screen | one arc orbiting in the orb, as `TvLoader` on Android |
@@ -2234,6 +2254,11 @@ old look only glass and blur together, the edges' blur with the glass, and the a
 materials, shadow, shader, offscreen layer, mask, clock, endless animation) and compares it with the ledger `tools/effects/effects.txt`, where
 each has its decision (`off`, `light`, `bounded`, `absent`) and the reason. An effect that is new or undecided fails it. It cannot see
 large gradients, big pictures and work done on every focus step: those are for the review.
+
+A dark surface with a colour of its own (the prototypes' navy: the overview's cards, the notifications, the stream menu's pills, the volume
+dial) takes it through `DelosColors.inPalette(_:)`, which turns it to the chosen palette and leaves it as it is in the DELOS palette;
+the overview's cards take the surface colour in the light theme instead, and the dial's ring has the palette's accent. Context menus
+and popovers have the palette's surface colour already.
 
 `PlainCovers` is something else: the plainer covers every Apple TV and the Mac have.
 
@@ -2256,7 +2281,7 @@ leaves the background's pace alone, as on Android). `BackgroundParams` is Androi
 | Still | the base gradient | the base gradient |
 
 The Metal ports differ from the AGSL text only where Metal must: GLSL's `mod()` is written out (`x - y * floor(x / y)`,
-Metal's `fmod` keeps the sign of `x`), `atan` is `atan2`, the hash uses `precise::sin` (large arguments), and Orbit's
+Metal's `fmod` keeps the sign of `x`), `atan` is `atan2`, and Orbit's
 `pow(d, 2.0)` of a negative `d` is `d * d`. Tide always samples its waves at the right edge too: Android stops at the
 last multiple of 12 pixels, which is the edge only at 16:9, and on a wider screen the waves would slope down to the
 corner. The fallback of Android below version 13 (Aurora in place of a shader) is not needed. Material You has no
@@ -2288,6 +2313,17 @@ over the whole backdrop, so it asks for `ShellBackdrop(inEffect: true)`, which d
 (1.7.2 did not: its welcome was the placeholder). With Contour and the shaders, the tilt and the pulse moved, the main thread in the
 library at rest went from 0 % to 76 % idle on that Mac. Aurora followed after a tester's Apple TV 4K (2nd generation) was 77 % busy
 in the library at rest (DELOS-apple#93); in the Apple TV simulator that went from 11 % to 2 %.
+
+### The still background
+
+In the light look a background is one picture (`AmbientMetalBackground.still`), at one place of its clock. Drawn anew for every game it
+cost an Android TV's GPU up to 670 ms (Bokeh), so the pattern is drawn once and only takes the game's colours (owner, 2026-12-24;
+Android `Backdrop.kt · TvPatternBackground`): `AmbientPattern` draws the kind's own fragment function into a texture with its three
+lights in pure red, green and blue, and `delosAmbientRecolour` maps those to the game's or the palette's lights over the base
+gradient. The backgrounds only mix their lights, so the picture is the same (`CanvasBackgroundMetalTests` compares both). Tide's waves
+are shades of one light each; Silk's ribbons run into a second shade, a second texture. What has edges is as sharp as the screen, soft
+clouds alone are smaller (Nebula and Lava half, Plasma a quarter). Aurora, and Tide and Silk in the light theme, do not come apart into
+three lights: they are drawn again, 420 ms after the focus came to rest on a game (`RestedBackground`), Aurora at a quarter of the size.
 
 ### The game background
 
@@ -2436,9 +2472,9 @@ choice next to the whole rates (`StreamSettings.customFrameRateChosen`) that lau
 
 **Appearance** (`AppearanceForm`, the native rows of Android's `nativeSettings`): the Appearance tab has Theme (Dark,
 Light), Color palette (all eight; the value shows a dot of the palette's main hue, `hsl(accent, 90, 60)`, and the panel
-the main, secondary and accent colors as 120 × 72 swatches), Clock (System, 12-hour, 24-hour), Animated background (all
-eleven), Interface scale (Automatic, or 80 to 120 % in steps of 5; the arrows hold at both ends) and Animations (Full, Reduced); Interface sounds sits in
-the Audio tab and Interface haptics in the Controls tab, all under the Interface section (Interface haptics, and its side
+the main, secondary and accent colors as 120 × 72 swatches), Clock (System, 12-hour, 24-hour), DELOS background (all
+eleven; in the light look its help says that it stands still), Interface scale (Automatic, or 80 to 120 % in steps of 5;
+the arrows hold at both ends) and Animations (Full, Reduced); Interface sounds sits in the Audio tab and Interface haptics in the Controls tab, all under the Interface section (Interface haptics, and its side
 menu switch, only where something can vibrate: the device's own motor or a connected controller with rumble motors,
 `DeviceHardware.interfaceHaptics`; an Apple TV with only the Siri Remote has neither). Under it, the Controls tab's
 Stream menu section (`StreamSettingsForm.streamMenuRows`, kept in the profile's `StreamSettings`) has Stream menu buttons
@@ -3197,6 +3233,16 @@ item; a view that reads `focused` itself is redrawn at every step), the covers a
 (`LibraryCovers`), so the library's redraws at each step do not rebuild them, and the root reads the game background in
 `ShellBackdrop`, so a new focused game's background redraws the backdrop alone.
 
+While a direction is held (`HoldPace.holding`) nothing is looked up, decoded, blurred or laid out for the games passed: `HomeFollow`
+keeps the info block and the game background at the game the hold left, and quiet rounded bars stand in the places of the logo, the info
+row, the description and the ratings (`HeldBlocks.swift`, `HeldInfo`; Android `ui/HeldBlocks.kt`): the text color at 14 %, breathing to
+55 % of that, still with reduced motion and in the light look. The game the hold stops on enters as after a single press. A single press
+never shows the bars; quick presses closer than 200 ms keep the block's game until they pause for 120 ms (owner, 2026-12-21).
+
+On a stage with a tablet's room (`HomeLayout.tablet`) the covers give up some of their growth where that lets the whole right column in
+(`detailsNeed`: the ratings and three rows of facts); where the column is still too low, the facts card leaves out the rows that do not
+fit whole, down to one, then goes.
+
 ### Edge fades
 
 Every scrolling row and list fades where content is cut off, as Android's `fadeEdges(stage, scroll, …)` and `fadeMask`
@@ -3237,7 +3283,7 @@ arguments. An item outside the strips gets no layer, and a layer
 is drawn again only when its content changes (a scroll, an animation), not at rest. Off, Low Power Mode and reduced motion
 (the profile's Animations or the system's Reduce Motion) draw the plain fade (`EdgeDissolve.sigma`). Apple TV dissolves and
 offers the Edge blur row as the iPad does: Android's TV keeps the plain fade because its boxes are slow, an Apple TV is not
-(owner, 2026-12-16). The exception is an Apple TV with an A12 or older (`LightLook.on`): its edges only fade and
+(owner, 2026-12-16). The exception is Apple TV (`LightLook.on`): its edges only fade and
 the row is away. With the blur and the glass off its library row went from 28 to 50 fps (interface test, DELOS-apple#93; the
 two were not measured apart). Its animated covers also hold
 their frame through a run of fast focus steps (`AnimatedPlayback.held`).
@@ -3453,7 +3499,7 @@ into the log only, `GpuFitStore` keeps what it had.
 `grep "\[interface test\]"` finds all of it. A run stays under 25 KB with its times and tags (`InterfaceTestLog.limit`), so it fits into the
 128 KiB of a report beside a stream test's lines. First come `start` (version, build, model, system, chip), `output` (the screen's mode, the
 window, `drawn_at` the interface's scale, the interface's frame rate, Low Power Mode, heat), `look` (the profile's appearance, `glass=liquid` or
-`plate` before system 26 and on an Apple TV up to the A12, `light_look`, `plain_covers`, the video renderer choice) and `library` (its size), then a line for every part of a step:
+`plate` before system 26 and on Apple TV, `light_look`, `plain_covers`, the video renderer choice) and `library` (its size), then a line for every part of a step:
 
     step=settings.open | cold s=1.2 fps=26.7 low1=2.3 max=440ms hitch=9/671ms(553.6ms/s) app=4/310ms first=447ms end=1355ms busy=76% block=265ms cpu=89% mem=147MB bg_gpu=0.07ms long=2 at=462ms screen=home>settings main=401ms list(46rows) | warm s=2.4 ...
 

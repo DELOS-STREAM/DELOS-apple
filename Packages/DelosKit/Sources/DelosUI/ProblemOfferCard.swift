@@ -64,19 +64,19 @@ struct ProblemOfferCard: View {
                         .foregroundStyle(colors.text.color)
                     Text(Self.sentence(problem.kind))
                         .font(DelosFonts.figtree(stage.tpx(22)))
-                        .lineSpacing(stage.tpx(22 * 0.35))
+                        .lineSpacing(stage.tpx(22) * 0.35)
                         .foregroundStyle(colors.text2.color)
                 }
             }
             Text(Self.summary(problem))
                 .font(DelosFonts.figtree(stage.tpx(18)))
-                .lineSpacing(stage.tpx(18 * 0.35))
+                .lineSpacing(stage.tpx(18) * 0.35)
                 .foregroundStyle(colors.text3.color)
                 .lineLimit(2)
                 .truncationMode(.tail)
             Text(ReportOutcomeText.cardNote)
                 .font(DelosFonts.figtree(stage.tpx(20)))
-                .lineSpacing(stage.tpx(20 * 0.4))
+                .lineSpacing(stage.tpx(20) * 0.4)
                 .foregroundStyle(colors.text2.color)
                 .fixedSize(horizontal: false, vertical: true)
         }

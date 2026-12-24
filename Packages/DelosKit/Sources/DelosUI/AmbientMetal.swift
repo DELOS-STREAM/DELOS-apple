@@ -28,8 +28,8 @@ struct AmbientMetalBackground {
     var tints: BackdropTintClock
     /// Stands still on the frame it shows.
     var paused = false
-    /// One still picture (``LightLook``): at ``stillTime``, in the colours the moving one settles in, drawn again only for a change
-    /// (another game, the theme, the size).
+    /// One still picture (``LightLook``): at ``stillTime``, in the colours the moving one settles in, drawn once and only recoloured for
+    /// another game or palette (``AmbientPattern``); a kind that has no pattern is drawn again for it.
     var still = false
     /// The still picture's place on the background's clock (`Backdrop.kt · STILL_BACKGROUND_T`).
     static let stillTime = 14.0
@@ -39,6 +39,11 @@ struct AmbientMetalBackground {
         colors == other.colors && style == other.style && gameColors == other.gameColors && pending == other.pending
             && heroActive == other.heroActive && still == other.still
     }
+
+    /// How many times smaller than the screen the still background's pattern is; nil: it has none (``AmbientPattern/share(_:dark:)``).
+    var patternShare: Double? { still ? AmbientPattern.share(style, dark: colors.dark) : nil }
+    /// How many times smaller than the screen the background is drawn: a still one of soft gradients alone.
+    var stillShare: Double { still ? AmbientPattern.canvasShare(style) : 1 }
 
     /// Whether this style is drawn here (the still one stays in SwiftUI).
     static func draws(_ style: BackgroundStyle) -> Bool { style != .still }
@@ -140,6 +145,7 @@ final class AmbientRenderer: NSObject {
             if fps != self.fps { self.fps = fps; applyRate() }
             let changed = oldValue.map { !inputs.looksLike($0) } ?? true
             if changed { stillDrawn = false }
+            if inputs.stillShare != oldValue?.stillShare { applyResolution() }
             link?.isPaused = idle
             // A change (another game, the theme) shows at once, not at the next tick
             if inputs.colors != oldValue?.colors || inputs.style != oldValue?.style || (inputs.still && changed) { draw() }
@@ -156,6 +162,10 @@ final class AmbientRenderer: NSObject {
     /// The share of the screen's resolution the background is drawn at (``AmbientResolution``).
     private var resolution = AmbientResolution()
     private var queued = AmbientQueue()
+    /// The still background's pattern in code colours, a texture for each part, kept until its kind, theme or size changes.
+    private var pattern: (key: AmbientPattern.Key, textures: [MTLTexture])?
+    /// How often a pattern was drawn: a change of colours draws none.
+    private(set) var patternsDrawn = 0
     /// The layer shows the inputs' still picture; until it does (the GPU was busy, no size yet) the link asks again.
     private var stillDrawn = false
     var idle: Bool { inputs.map { $0.paused || ($0.still && stillDrawn) } ?? false }
@@ -206,7 +216,7 @@ final class AmbientRenderer: NSObject {
     }
 
     /// Drawable pixels per point: the screen's, times the background's resolution.
-    private var drawScale: Double { Double(layer.contentsScale) * resolution.scale }
+    private var drawScale: Double { Double(layer.contentsScale) * resolution.scale / (inputs?.stillShare ?? 1) }
 
     private func applyRate() {
         let rate = Float(1 / AmbientSchedule.period(fps: fps, refresh: AmbientSchedule.displayRefresh))
@@ -218,11 +228,12 @@ final class AmbientRenderer: NSObject {
     private func draw() {
         guard let inputs, size.width > 0, size.height > 0, let queue, let library,
               let (name, uniforms) = Self.uniforms(inputs, size: size, scale: drawScale, date: .now),
-              let pipeline = pipeline(name, library: library) else { return }
+              let pipeline = pipeline(name, format: layer.pixelFormat, library: library) else { return }
         // A GPU that is behind has no drawable free: asking for one would hold the main thread until it has
         let now = CACurrentMediaTime()
         guard queued.mayDraw(at: now), let drawable = layer.nextDrawable(), let buffer = queue.makeCommandBuffer() else { return }
         queued.drew(at: now)
+        let textures = inputs.patternShare.map { patternTextures(inputs, share: $0, library: library, buffer: buffer) } ?? []
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = drawable.texture
         pass.colorAttachments[0].loadAction = .dontCare
@@ -231,6 +242,8 @@ final class AmbientRenderer: NSObject {
         encoder.setRenderPipelineState(pipeline)
         var values = uniforms
         encoder.setFragmentBytes(&values, length: MemoryLayout<Float>.stride * values.count, index: 0)
+        // A pattern of one part is bound in both places: the function names two
+        if let first = textures.first { encoder.setFragmentTextures([first, textures.last], range: 0..<2) }
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
         buffer.present(drawable)
@@ -254,12 +267,44 @@ final class AmbientRenderer: NSObject {
         link?.isPaused = idle
     }
 
-    private func pipeline(_ name: String, library: MTLLibrary) -> MTLRenderPipelineState? {
-        if let pipeline = pipelines[name] { return pipeline }
+    /// The textures of the still background's pattern (``AmbientPattern``), drawn into [buffer] when there are none for its kind, theme and
+    /// size yet; [share]: how many times smaller than the screen.
+    private func patternTextures(_ inputs: AmbientMetalBackground, share: Double, library: MTLLibrary, buffer: MTLCommandBuffer) -> [MTLTexture] {
+        let key = AmbientPattern.Key(style: inputs.style, dark: inputs.colors.dark, size: size, scale: drawScale / share)
+        if let pattern, pattern.key == key { return pattern.textures }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: Self.patternFormat, width: max(1, Int((size.width * key.scale).rounded())), height: max(1, Int((size.height * key.scale).rounded())),
+            mipmapped: false)
+        descriptor.usage = [.renderTarget, .shaderRead]
+        descriptor.storageMode = .private
+        var textures: [MTLTexture] = []
+        for (name, uniforms) in AmbientPattern.parts(key) {
+            guard let pipeline = pipeline(name, format: Self.patternFormat, library: library), let texture = device?.makeTexture(descriptor: descriptor) else { return [] }
+            let pass = MTLRenderPassDescriptor()
+            pass.colorAttachments[0].texture = texture
+            pass.colorAttachments[0].loadAction = .dontCare
+            pass.colorAttachments[0].storeAction = .store
+            guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return [] }
+            encoder.setRenderPipelineState(pipeline)
+            encoder.setFragmentBytes(uniforms, length: MemoryLayout<Float>.stride * uniforms.count, index: 0)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            encoder.endEncoding()
+            textures.append(texture)
+        }
+        pattern = (key, textures)
+        patternsDrawn += 1
+        return textures
+    }
+
+    static let patternFormat = MTLPixelFormat.rgba8Unorm
+
+    private func pipeline(_ name: String, format: MTLPixelFormat, library: MTLLibrary) -> MTLRenderPipelineState? {
+        let key = "\(name)/\(format.rawValue)"
+        if let pipeline = pipelines[key] { return pipeline }
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library.makeFunction(name: "delosAmbientVertex")
         descriptor.fragmentFunction = library.makeFunction(name: name)
-        descriptor.colorAttachments[0].pixelFormat = layer.pixelFormat
+        descriptor.colorAttachments[0].pixelFormat = format
         // The SwiftUI shaders are `[[stitchable]]` (visible) functions: the fragment calls them, so they are linked in
         let shaders = switch name {
         case "delosAmbientContour": ["delosContour"]
@@ -272,12 +317,12 @@ final class AmbientRenderer: NSObject {
             descriptor.fragmentLinkedFunctions = linked
         }
         guard let device, let pipeline = try? device.makeRenderPipelineState(descriptor: descriptor) else { return nil }
-        pipelines[name] = pipeline
+        pipelines[key] = pipeline
         return pipeline
     }
 
     /// The shader kinds' index in `delosAmbientLights` (Backgrounds.metal).
-    private static let shaderIndex = ["delosNebula": 0, "delosPlasma": 1, "delosLava": 2, "delosCaustics": 3, "delosBokeh": 4, "delosOrbit": 5]
+    static let shaderIndex = ["delosNebula": 0, "delosPlasma": 1, "delosLava": 2, "delosCaustics": 3, "delosBokeh": 4, "delosOrbit": 5]
 
     /// The fragment function and its uniforms (the layout `AmbientUniforms` in Contour.metal reads) for [inputs] at [date]:
     /// the same values the SwiftUI layers took (`Backdrop.animated`).
@@ -292,31 +337,18 @@ final class AmbientRenderer: NSObject {
         let game = (inputs.gameColors != nil || inputs.pending) ? state.game : nil
         let p = game.map { BackgroundParams(colors: colors, canvas: canvas, t: t, game: $0) }
             ?? BackgroundParams(colors: colors, canvas: canvas, t: t)
-        let top = p.dark ? hsl(p.base, 40, 8) : hsl(p.base, 45, 96)
-        let bottom = p.dark ? hsl(p.base, 38, 5) : hsl(p.base, 38, 90)
-        func rgba(_ c: RGBA) -> [Float] { [Float(c.red), Float(c.green), Float(c.blue), Float(c.alpha)] }
-        var head = [Float](repeating: 0, count: 12)
-        head[0] = Float(size.width)
-        head[1] = Float(size.height)
-        head[2] = Float(scale)
-        head[3] = Float(unit)
-        head[4] = Float(p.w)
-        head[5] = Float(p.h)
-        head[6] = Float(p.t)
-        head[7] = p.dark ? 1 : 0
-        head[8] = Float(state.baseAlpha)
-        head += rgba(top)
-        head += rgba(bottom)
+        if inputs.patternShare != nil {
+            return ("delosAmbientRecolour", AmbientPattern.recolour(inputs.style, p, size: size, scale: scale, unit: unit, baseAlpha: state.baseAlpha))
+        }
+        var head = head(p, size: size, scale: scale, unit: unit, baseAlpha: state.baseAlpha)
         switch inputs.style {
         case .contour:
             let lightness = p.dark ? 68.0 : 40.0
             // The lowest level in the main color, the highest in the secondary one; the glow under the lines
             let c1 = hsl(p.acc, 80 * p.s(p.acc), lightness)
             let c2 = hsl(p.tint, 80 * p.s(p.tint), lightness)
-            let glowIn = hsl(p.acc, 80 * p.sat1, p.dark ? 50 : 70, p.dark ? 0.14 : 0.2)
-            let glowOut = hsl(p.acc, 80, 50, 0)
             head[9] = Float(size.width * 0.55)
-            for c in [c1, c2, glowIn, glowOut] { head += rgba(c) }
+            for c in [c1, c2] + contourGlow(p) { head += rgba(c) }
             return ("delosAmbientContour", head)
         case let .shader(name):
             guard let index = shaderIndex[name] else { return nil }
@@ -332,6 +364,21 @@ final class AmbientRenderer: NSObject {
             return nil
         }
     }
+
+    /// The uniforms every background begins with: the size, the scale and the canvas, the clock, the theme and the base gradient.
+    static func head(_ p: BackgroundParams, size: CGSize, scale: Double, unit: Double, baseAlpha: Double) -> [Float] {
+        let top = p.dark ? hsl(p.base, 40, 8) : hsl(p.base, 45, 96)
+        let bottom = p.dark ? hsl(p.base, 38, 5) : hsl(p.base, 38, 90)
+        let head = [size.width, size.height, scale, unit, p.w, p.h, p.t, p.dark ? 1 : 0, baseAlpha, 0, 0, 0].map { Float($0) }
+        return head + rgba(top) + rgba(bottom)
+    }
+
+    /// The glow under Contour's lines: its colour in the middle and at its end.
+    static func contourGlow(_ p: BackgroundParams) -> [RGBA] {
+        [hsl(p.acc, 80 * p.sat1, p.dark ? 50 : 70, p.dark ? 0.14 : 0.2), hsl(p.acc, 80, 50, 0)]
+    }
+
+    private static func rgba(_ c: RGBA) -> [Float] { [Float(c.red), Float(c.green), Float(c.blue), Float(c.alpha)] }
 }
 
 /// The background's drawings on their way: at most ``limit`` of the layer's three drawables wait for the GPU, so the next one is there
@@ -361,8 +408,8 @@ struct AmbientQueue: Equatable {
 enum AmbientCanvas {
     static func shapes(_ kind: BackgroundKind, _ p: BackgroundParams) -> (name: String, values: [Float]) {
         switch kind {
-        case .tide: ("delosAmbientTide", tide(p))
-        case .silk: ("delosAmbientSilk", silk(p))
+        case .tide: ("delosAmbientTide", tide(CanvasBackgrounds.tideWaves(p)))
+        case .silk: ("delosAmbientSilk", silk(CanvasBackgrounds.silkRibbons(p), t: p.t))
         default: ("delosAmbientAurora", aurora(p))
         }
     }
@@ -376,16 +423,16 @@ enum AmbientCanvas {
         }.map(Float.init)
     }
 
-    private static func tide(_ p: BackgroundParams) -> [Float] {
-        CanvasBackgrounds.tideWaves(p).flatMap { wave -> [Double] in
+    static func tide(_ waves: [CanvasBackgrounds.Wave]) -> [Float] {
+        waves.flatMap { wave -> [Double] in
             [wave.y, wave.amplitude, wave.amplitude * 0.35, wave.frequency, wave.frequency * 2.3,
              phase(wave.phase), phase(wave.phase2), 0] + color(wave.color)
         }.map(Float.init)
     }
 
-    private static func silk(_ p: BackgroundParams) -> [Float] {
-        CanvasBackgrounds.silkRibbons(p).flatMap { ribbon -> [Double] in
-            [ribbon.y, 0.006, phase(ribbon.phase), 0.013, phase(ribbon.phase2), 0.0042, phase(ribbon.width), phase(p.t)]
+    static func silk(_ ribbons: [CanvasBackgrounds.Ribbon], t: Double) -> [Float] {
+        ribbons.flatMap { ribbon -> [Double] in
+            [ribbon.y, 0.006, phase(ribbon.phase), 0.013, phase(ribbon.phase2), 0.0042, phase(ribbon.width), phase(t)]
                 + color(ribbon.start) + color(ribbon.end) + color(ribbon.sheen)
         }.map(Float.init)
     }
