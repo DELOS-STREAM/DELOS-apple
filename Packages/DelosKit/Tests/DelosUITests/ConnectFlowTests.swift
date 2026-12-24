@@ -221,6 +221,8 @@ final class FakeConnectEnvironment: ConnectEnvironment {
         #expect(flow.phase == .connecting)
         #expect(flow.portal?.label == L("devices_portal_connecting_title", "Desk"))
         #expect(flow.portal?.sub == L("devices_portal_connecting_note"))
+        // The PC does not say which server it runs: no name is claimed ("Vibepollo · paired" was shown for an Apollo PC)
+        #expect(flow.portal?.sub == "Paired")
         #expect(flow.portal?.cancellable == false)
         #expect(environment.libraryLoads == 1)
 

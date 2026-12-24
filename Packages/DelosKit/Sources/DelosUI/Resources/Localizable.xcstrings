@@ -5580,61 +5580,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tvoje PC (Vibepollo)"
+            "value": "Tvoje PC"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dein PC (Vibepollo)"
+            "value": "Dein PC"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your PC (Vibepollo)"
+            "value": "Your PC"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu PC (Vibepollo)"
+            "value": "Tu PC"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ton PC (Vibepollo)"
+            "value": "Ton PC"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "お使いのPC（Vibepollo）"
+            "value": "お使いのPC"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "내 PC (Vibepollo)"
+            "value": "내 PC"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seu PC (Vibepollo)"
+            "value": "Seu PC"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Твій ПК (Vibepollo)"
+            "value": "Твій ПК"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的 PC（Vibepollo）"
+            "value": "你的 PC"
           }
         }
       }
@@ -26174,61 +26174,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "IP adresa nebo název PC s Vibepollo, případně i s portem."
+            "value": "IP adresa nebo název PC s Vibepollo, Apollo nebo Sunshine, případně i s portem."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "IP-Adresse oder Hostname des PCs, auf dem Vibepollo läuft, optional mit Port."
+            "value": "IP-Adresse oder Hostname des PCs, auf dem Vibepollo, Apollo oder Sunshine läuft, optional mit Port."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The IP address or host name of the PC running Vibepollo, optionally with a port."
+            "value": "The IP address or host name of the PC running Vibepollo, Apollo or Sunshine, optionally with a port."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La dirección IP o el nombre de host del PC que ejecuta Vibepollo, opcionalmente con un puerto."
+            "value": "La dirección IP o el nombre de host del PC que ejecuta Vibepollo, Apollo o Sunshine, opcionalmente con un puerto."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’adresse IP ou le nom d’hôte du PC qui exécute Vibepollo, avec un port si besoin."
+            "value": "L’adresse IP ou le nom d’hôte du PC qui exécute Vibepollo, Apollo ou Sunshine, avec un port si besoin."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepolloを実行するPCのIPアドレスまたはホスト名です。ポートも指定できます。"
+            "value": "Vibepollo、Apollo、Sunshineのいずれかを実行するPCのIPアドレスまたはホスト名です。ポートも指定できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo를 실행 중인 PC의 IP 주소 또는 호스트 이름이에요. 포트는 선택 사항이에요."
+            "value": "Vibepollo, Apollo 또는 Sunshine을 실행 중인 PC의 IP 주소 또는 호스트 이름이에요. 포트는 선택 사항이에요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O endereço IP ou nome do host do PC que executa o Vibepollo, opcionalmente com uma porta."
+            "value": "O endereço IP ou nome do host do PC que executa o Vibepollo, Apollo ou Sunshine, opcionalmente com uma porta."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "IP-адреса або ім’я хоста ПК із Vibepollo, за потреби з портом."
+            "value": "IP-адреса або ім’я хоста ПК із Vibepollo, Apollo або Sunshine, за потреби з портом."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "运行 Vibepollo 的 PC 的 IP 地址或主机名，可附带端口。"
+            "value": "运行 Vibepollo、Apollo 或 Sunshine 的 PC 的 IP 地址或主机名，可附带端口。"
           }
         }
       }
@@ -27734,61 +27734,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo · spárováno"
+            "value": "Spárováno"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo · gekoppelt"
+            "value": "Gekoppelt"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo · paired"
+            "value": "Paired"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo · emparejado"
+            "value": "Emparejado"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo · associé"
+            "value": "Associé"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo · ペアリング済み"
+            "value": "ペアリング済み"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo · 페어링됨"
+            "value": "페어링됨"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo · pareado"
+            "value": "Pareado"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo · спарено"
+            "value": "Спарено"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo · 已配对"
+            "value": "已配对"
           }
         }
       }
@@ -57349,61 +57349,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přidej aplikace ve webovém rozhraní Vibepollo, objeví se tu automaticky."
+            "value": "Přidej aplikace ve webovém rozhraní serveru na svém PC, objeví se tu automaticky."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Füge Apps in der Vibepollo-Weboberfläche hinzu, sie erscheinen dann automatisch hier."
+            "value": "Füge Apps in der Weboberfläche des Servers auf deinem PC hinzu, sie erscheinen dann automatisch hier."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add apps in Vibepollo's web UI, they show up here automatically."
+            "value": "Add apps in the web UI of the server on your PC, they show up here automatically."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añade aplicaciones en la interfaz web de Vibepollo y aparecerán aquí automáticamente."
+            "value": "Añade aplicaciones en la interfaz web del servidor de tu PC y aparecerán aquí automáticamente."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute des applis dans l’interface web de Vibepollo, elles apparaissent ici automatiquement."
+            "value": "Ajoute des applis dans l’interface web du serveur sur ton PC, elles apparaissent ici automatiquement."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "VibepolloのWeb UIでアプリを追加すると、ここに自動で表示されます。"
+            "value": "PCのサーバーのWeb UIでアプリを追加すると、ここに自動で表示されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo 웹 UI에서 앱을 추가하면 여기에 자동으로 표시돼요."
+            "value": "PC 서버의 웹 UI에서 앱을 추가하면 여기에 자동으로 표시돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adicione apps na interface web do Vibepollo e eles aparecem aqui automaticamente."
+            "value": "Adicione apps na interface web do servidor no seu PC e eles aparecem aqui automaticamente."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Додай програми у вебінтерфейсі Vibepollo, і вони з’являться тут автоматично."
+            "value": "Додай програми у вебінтерфейсі сервера на ПК, і вони з’являться тут автоматично."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Vibepollo 的网页界面中添加应用，它们会自动显示在这里。"
+            "value": "在 PC 上服务器的网页界面中添加应用，它们会自动显示在这里。"
           }
         }
       }
@@ -62229,61 +62229,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo v tomto PC neumí test spojení. Aktualizuj ho."
+            "value": "Toto PC neumí test spojení. Test potřebuje v PC aktuální Vibepollo."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Vibepollo dieses PCs kann die Verbindung nicht testen. Aktualisiere es."
+            "value": "Dieser PC kann die Verbindung nicht testen. Der Test braucht dort ein aktuelles Vibepollo."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This PC's Vibepollo cannot test the link. Update it."
+            "value": "This PC cannot test the link. The test needs a current Vibepollo on it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El Vibepollo de este PC no puede probar el enlace. Actualízalo."
+            "value": "Este PC no puede probar el enlace. La prueba necesita un Vibepollo actualizado en él."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le Vibepollo de ce PC ne peut pas tester la liaison. Mets-le à jour."
+            "value": "Ce PC ne peut pas tester la liaison. Le test a besoin d’un Vibepollo à jour sur ce PC."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このPCのVibepolloは回線テストに対応していません。アップデートしてください。"
+            "value": "このPCは回線テストに対応していません。テストにはPCに最新のVibepolloが必要です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 PC의 Vibepollo는 연결 테스트를 지원하지 않아요. 업데이트해 주세요."
+            "value": "이 PC는 연결 테스트를 지원하지 않아요. 테스트하려면 PC에 최신 Vibepollo가 필요해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Vibepollo deste PC não consegue testar o link. Atualize-o."
+            "value": "Este PC não consegue testar o link. O teste precisa de um Vibepollo atualizado nele."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo на цьому ПК не вміє перевіряти канал. Онови його."
+            "value": "Цей ПК не вміє перевіряти канал. Для перевірки на ньому потрібен актуальний Vibepollo."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此 PC 上的 Vibepollo 不支持链路测试。请更新。"
+            "value": "此 PC 不支持链路测试。测试需要 PC 上装有最新的 Vibepollo。"
           }
         }
       }
@@ -64699,61 +64699,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo v tomto PC zatím neumí test spojení. Aktualizuj ho."
+            "value": "Toto PC zatím neumí test spojení. Test potřebuje v PC aktuální Vibepollo."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Vibepollo dieses PCs kann die Verbindung noch nicht testen. Aktualisiere es."
+            "value": "Dieser PC kann die Verbindung noch nicht testen. Der Test braucht dort ein aktuelles Vibepollo."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This PC's Vibepollo cannot test the link yet. Update it."
+            "value": "This PC cannot test the link yet. The test needs a current Vibepollo on it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El Vibepollo de este PC aún no puede probar el enlace. Actualízalo."
+            "value": "Este PC aún no puede probar el enlace. La prueba necesita un Vibepollo actualizado en él."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le Vibepollo de ce PC ne peut pas encore tester la liaison. Mets-le à jour."
+            "value": "Ce PC ne peut pas encore tester la liaison. Le test a besoin d’un Vibepollo à jour sur ce PC."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このPCのVibepolloはまだ回線テストに対応していません。アップデートしてください。"
+            "value": "このPCはまだ回線テストに対応していません。テストにはPCに最新のVibepolloが必要です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 PC의 Vibepollo는 아직 연결 테스트를 지원하지 않아요. 업데이트해 주세요."
+            "value": "이 PC는 아직 연결 테스트를 지원하지 않아요. 테스트하려면 PC에 최신 Vibepollo가 필요해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Vibepollo deste PC ainda não consegue testar o link. Atualize-o."
+            "value": "Este PC ainda não consegue testar o link. O teste precisa de um Vibepollo atualizado nele."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo на цьому ПК ще не вміє перевіряти канал. Онови його."
+            "value": "Цей ПК ще не вміє перевіряти канал. Для перевірки на ньому потрібен актуальний Vibepollo."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此 PC 上的 Vibepollo 暂不支持链路测试。请更新。"
+            "value": "此 PC 暂不支持链路测试。测试需要 PC 上装有最新的 Vibepollo。"
           }
         }
       }
@@ -74673,61 +74673,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pomocí jednorázového kódu z Vibepollo."
+            "value": "Pomocí jednorázového kódu z tvého PC."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mit dem Einmalcode von Vibepollo."
+            "value": "Mit dem Einmalcode von deinem PC."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Using the one-time code from Vibepollo."
+            "value": "Using the one-time code from your PC."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con el código de un solo uso de Vibepollo."
+            "value": "Con el código de un solo uso de tu PC."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avec le code à usage unique de Vibepollo."
+            "value": "Avec le code à usage unique de ton PC."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepolloのワンタイムコードを使用しています。"
+            "value": "PCのワンタイムコードを使用しています。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo의 일회용 코드를 사용해요."
+            "value": "PC의 일회용 코드를 사용해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usando o código único do Vibepollo."
+            "value": "Usando o código único do seu PC."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовується одноразовий код із Vibepollo."
+            "value": "Використовується одноразовий код із твого ПК."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用来自 Vibepollo 的一次性代码。"
+            "value": "使用来自 PC 的一次性代码。"
           }
         }
       }
@@ -75388,61 +75388,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ve webovém rozhraní Vibepollo vytvoř jednorázový PIN s heslem a pak oboje zadej tady."
+            "value": "Ve webovém rozhraní serveru na svém PC vytvoř jednorázový PIN s heslem a pak oboje zadej tady."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erstelle in der Vibepollo-Weboberfläche eine Einmal-PIN mit Passphrase und gib beides hier ein."
+            "value": "Erstelle in der Weboberfläche des Servers auf deinem PC eine Einmal-PIN mit Passphrase und gib beides hier ein."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In the Vibepollo web UI, create a one-time PIN with a passphrase, then enter both here."
+            "value": "In the web UI of the server on your PC, create a one-time PIN with a passphrase, then enter both here."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En la interfaz web de Vibepollo, crea un PIN de un solo uso con una frase de contraseña y escribe ambos aquí."
+            "value": "En la interfaz web del servidor de tu PC, crea un PIN de un solo uso con una frase de contraseña y escribe ambos aquí."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dans l’interface web de Vibepollo, crée un PIN à usage unique avec une phrase secrète, puis saisis les deux ici."
+            "value": "Dans l’interface web du serveur sur ton PC, crée un PIN à usage unique avec une phrase secrète, puis saisis les deux ici."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "VibepolloのWeb UIでパスフレーズ付きのワンタイムPINを作成し、両方をここに入力してください。"
+            "value": "PCのサーバーのWeb UIでパスフレーズ付きのワンタイムPINを作成し、両方をここに入力してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo 웹 UI에서 암호가 포함된 일회용 PIN을 만든 뒤 둘 다 여기에 입력해 주세요."
+            "value": "PC 서버의 웹 UI에서 암호가 포함된 일회용 PIN을 만든 뒤 둘 다 여기에 입력해 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Na interface web do Vibepollo, crie um PIN único com uma frase secreta e digite os dois aqui."
+            "value": "Na interface web do servidor no seu PC, crie um PIN único com uma frase secreta e digite os dois aqui."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "У вебінтерфейсі Vibepollo створи одноразовий PIN із парольною фразою, потім введи обидва тут."
+            "value": "У вебінтерфейсі сервера на ПК створи одноразовий PIN із парольною фразою, потім введи обидва тут."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Vibepollo 网页界面中创建带口令的一次性 PIN，然后在此输入两者。"
+            "value": "在 PC 上服务器的网页界面中创建带口令的一次性 PIN，然后在此输入两者。"
           }
         }
       }
@@ -76182,61 +76182,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zatím nebylo nalezeno žádné PC. Spusť Vibepollo na svém PC, nebo zadej jeho adresu."
+            "value": "Zatím nebylo nalezeno žádné PC. Spusť na svém PC Vibepollo, Apollo nebo Sunshine, nebo zadej jeho adresu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Noch kein PC gefunden. Starte Vibepollo auf deinem PC oder gib seine Adresse ein."
+            "value": "Noch kein PC gefunden. Starte Vibepollo, Apollo oder Sunshine auf deinem PC oder gib seine Adresse ein."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No PC found yet. Start Vibepollo on your PC, or enter its address."
+            "value": "No PC found yet. Start Vibepollo, Apollo or Sunshine on your PC, or enter its address."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aún no se ha encontrado ningún PC. Inicia Vibepollo en tu PC o introduce su dirección."
+            "value": "Aún no se ha encontrado ningún PC. Inicia Vibepollo, Apollo o Sunshine en tu PC o introduce su dirección."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun PC trouvé pour l’instant. Lance Vibepollo sur ton PC, ou saisis son adresse."
+            "value": "Aucun PC trouvé pour l’instant. Lance Vibepollo, Apollo ou Sunshine sur ton PC, ou saisis son adresse."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "PCがまだ見つかりません。PCでVibepolloを起動するか、アドレスを入力してください。"
+            "value": "PCがまだ見つかりません。PCでVibepollo、Apollo、Sunshineのいずれかを起動するか、アドレスを入力してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "아직 PC를 찾지 못했어요. PC에서 Vibepollo를 실행하거나 주소를 직접 입력해 주세요."
+            "value": "아직 PC를 찾지 못했어요. PC에서 Vibepollo, Apollo 또는 Sunshine을 실행하거나 주소를 직접 입력해 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nenhum PC encontrado ainda. Inicie o Vibepollo no seu PC ou digite o endereço dele."
+            "value": "Nenhum PC encontrado ainda. Inicie o Vibepollo, Apollo ou Sunshine no seu PC ou digite o endereço dele."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "ПК ще не знайдено. Запусти Vibepollo на ПК або введи його адресу."
+            "value": "ПК ще не знайдено. Запусти Vibepollo, Apollo або Sunshine на ПК або введи його адресу."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚未发现 PC。请在 PC 上启动 Vibepollo，或输入其地址。"
+            "value": "尚未发现 PC。请在 PC 上启动 Vibepollo、Apollo 或 Sunshine，或输入其地址。"
           }
         }
       }
@@ -76897,61 +76897,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otevři v PC webové rozhraní Vibepollo, přejdi na PIN a napiš kód."
+            "value": "Otevři v PC webové rozhraní serveru, přejdi na PIN a napiš kód."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffne die Vibepollo-Weboberfläche auf deinem PC, geh zu PIN und gib den Code ein."
+            "value": "Öffne auf deinem PC die Weboberfläche des Servers, geh zu PIN und gib den Code ein."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open the Vibepollo web UI on your PC, go to PIN and type the code."
+            "value": "Open the web UI of the server on your PC, go to PIN and type the code."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre la interfaz web de Vibepollo en tu PC, ve a PIN y escribe el código."
+            "value": "Abre la interfaz web del servidor en tu PC, ve a PIN y escribe el código."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre l’interface web de Vibepollo sur ton PC, va dans PIN et saisis le code."
+            "value": "Ouvre l’interface web du serveur sur ton PC, va dans PIN et saisis le code."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "PCでVibepolloのWeb UIを開き、「PIN」でコードを入力してください。"
+            "value": "PCでサーバーのWeb UIを開き、「PIN」でコードを入力してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC에서 Vibepollo 웹 UI를 열고 PIN 메뉴에서 코드를 입력해 주세요."
+            "value": "PC에서 서버의 웹 UI를 열고 PIN 메뉴에서 코드를 입력해 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abra a interface web do Vibepollo no seu PC, vá em PIN e digite o código."
+            "value": "Abra a interface web do servidor no seu PC, vá em PIN e digite o código."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Відкрий вебінтерфейс Vibepollo на ПК, перейди до PIN і введи код."
+            "value": "Відкрий на ПК вебінтерфейс сервера, перейди до PIN і введи код."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 PC 上打开 Vibepollo 网页界面，进入 PIN 页面并输入此代码。"
+            "value": "在 PC 上打开服务器的网页界面，进入 PIN 页面并输入此代码。"
           }
         }
       }
@@ -77027,61 +77027,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Čekám na Vibepollo…"
+            "value": "Čekám na PC…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Warte auf Vibepollo…"
+            "value": "Warte auf deinen PC…"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for Vibepollo…"
+            "value": "Waiting for your PC…"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esperando a Vibepollo…"
+            "value": "Esperando a tu PC…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "En attente de Vibepollo…"
+            "value": "En attente de ton PC…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepolloを待機中…"
+            "value": "PCを待機中…"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo 대기 중…"
+            "value": "PC 대기 중…"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aguardando o Vibepollo…"
+            "value": "Aguardando o seu PC…"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Чекаємо на Vibepollo…"
+            "value": "Чекаємо на ПК…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在等待 Vibepollo…"
+            "value": "正在等待 PC…"
           }
         }
       }
@@ -123812,61 +123812,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pošle požadovaný bitrate do Vibepollo. Přijatá hodnota může být nižší. Uložené výchozí hodnoty se nemění."
+            "value": "Pošle požadovaný bitrate do PC. Přijatá hodnota může být nižší. Uložené výchozí hodnoty se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sendet die Bitrate an Vibepollo; der Host kann sie senken. Gespeicherte Standardwerte bleiben."
+            "value": "Sendet die Bitrate an den PC; er kann sie senken. Gespeicherte Standardwerte bleiben."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sends the requested bitrate to Vibepollo. The accepted value can be lower. Saved defaults are unchanged."
+            "value": "Sends the requested bitrate to the PC. The accepted value can be lower. Saved defaults are unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envía a Vibepollo el bitrate solicitado. El valor aceptado puede ser menor. Los valores predeterminados guardados no cambian."
+            "value": "Envía al PC el bitrate solicitado. El valor aceptado puede ser menor. Los valores predeterminados guardados no cambian."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envoie le débit à Vibepollo, qui peut le réduire. Ne change pas les valeurs enregistrées."
+            "value": "Envoie le débit au PC, qui peut le réduire. Ne change pas les valeurs enregistrées."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "要求したビットレートをVibepolloに送信します。受け入れられる値は、より低い場合があります。保存済みの既定値は変わりません。"
+            "value": "要求したビットレートをPCに送信します。受け入れられる値は、より低い場合があります。保存済みの既定値は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "요청한 비트레이트를 Vibepollo로 보내요. 적용되는 값은 더 낮을 수 있어요. 저장된 기본값은 바뀌지 않아요."
+            "value": "요청한 비트레이트를 PC로 보내요. 적용되는 값은 더 낮을 수 있어요. 저장된 기본값은 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envia o bitrate ao Vibepollo. O PC pode aceitar menos. Não altera os padrões salvos."
+            "value": "Envia o bitrate ao PC, que pode aceitar menos. Não altera os padrões salvos."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Надсилає запитаний бітрейт у Vibepollo. Прийняте значення може бути нижчим. Збережені типові значення не змінюються."
+            "value": "Надсилає запитаний бітрейт на ПК. Прийняте значення може бути нижчим. Збережені типові значення не змінюються."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将请求的码率发送给 Vibepollo。实际接受的值可能更低。已保存的默认值不变。"
+            "value": "将请求的码率发送给 PC。实际接受的值可能更低。已保存的默认值不变。"
           }
         }
       }
@@ -131417,61 +131417,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "V PC nejsou nastavené žádné příkazy. Vibepollo je umí přidat ve svém webovém rozhraní."
+            "value": "V PC nejsou nastavené žádné příkazy. Vibepollo a Apollo je umí přidat ve svém webovém rozhraní."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auf dem PC sind keine Befehle eingerichtet. Vibepollo kann sie in seiner Weboberfläche hinzufügen."
+            "value": "Auf dem PC sind keine Befehle eingerichtet. Vibepollo und Apollo können sie in ihrer Weboberfläche hinzufügen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No commands are set up on the PC. Vibepollo can add them in its web UI."
+            "value": "No commands are set up on the PC. Vibepollo and Apollo can add them in their web UI."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hay comandos configurados en el PC. Vibepollo puede añadirlos en su interfaz web."
+            "value": "No hay comandos configurados en el PC. Vibepollo y Apollo pueden añadirlos en su interfaz web."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune commande n’est configurée sur le PC. Vibepollo peut en ajouter dans son interface web."
+            "value": "Aucune commande n’est configurée sur le PC. Vibepollo et Apollo peuvent en ajouter dans leur interface web."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "PCにコマンドが設定されていません。VibepolloのWeb UIで追加できます。"
+            "value": "PCにコマンドが設定されていません。VibepolloとApolloのWeb UIで追加できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC에 설정된 명령이 없어요. Vibepollo 웹 UI에서 추가할 수 있어요."
+            "value": "PC에 설정된 명령이 없어요. Vibepollo와 Apollo의 웹 UI에서 추가할 수 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nenhum comando configurado no PC. O Vibepollo pode adicioná-los na interface web."
+            "value": "Nenhum comando configurado no PC. O Vibepollo e o Apollo podem adicioná-los na interface web."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "На ПК не налаштовано жодних команд. Vibepollo може додати їх у веб-інтерфейсі."
+            "value": "На ПК не налаштовано жодних команд. Vibepollo та Apollo можуть додати їх у вебінтерфейсі."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC 上未设置任何命令。Vibepollo 可在其网页界面中添加。"
+            "value": "PC 上未设置任何命令。Vibepollo 和 Apollo 可在其网页界面中添加。"
           }
         }
       }

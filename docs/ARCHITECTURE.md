@@ -357,7 +357,7 @@ fake clock (`ConnectClock`) and a fake network (`ConnectEnvironment`; `AppConnec
 | Press | OPEN cue; nothing if a portal is already up |
 | PC not online | `HostStore.wake` sends the packet; the portal says "Waking up <PC>" · "Wake-up signal sent · B cancels". A PC without a MAC address (or a packet that did not go) gets "Waiting for <PC>" · "Turn the PC on · B cancels" instead, and is waited for just the same |
 | Waiting | The PC is asked again at once and every 3 s (`HostStore.refresh`; discovery finds it too) for at most 120 s. B, a tap or a click cancels without a word (BACK cue). After 120 s: ERROR cue and the toast "<PC> did not wake up"; pressing the PC again is the retry |
-| Connecting | "Connecting to <PC>" · "Vibepollo · paired" (not cancellable) for at least 2.1 s (0.6 s with reduced motion) while the PC's apps load, for at most 5 s |
+| Connecting | "Connecting to <PC>" · "Paired" (not cancellable; never the name of the PC's server, see [Host software](#host-software)) for at least 2.1 s (0.6 s with reduced motion) while the PC's apps load, for at most 5 s |
 | Arrival | SELECT cue, the burst (flash and the orb flying at the viewer), the library opens 380 ms later through the usual screen transition, the burst ends 500 ms after that |
 
 `PortalOverlay` is the port of Android's `PortalOverlay`: the screen behind blurs (22 stage px, `PortalBackdropBlur`), a
@@ -2964,6 +2964,15 @@ The screens (DelosUI, as DELOS for Android's `DeviceScreens.kt`, `PairScreens.kt
   address the ERROR cue and "<PC> cannot be reached" stop it; a virtual display the settings want but the PC cannot make
   (`checkbox_use_virtual_display`, its driver not ready) is said in a warning and the main display is streamed. Quit on
   such a PC says "DELOS is still connecting to <PC>" (`home_quit_starting`).
+
+### Host software
+
+DELOS does not name the PC's server software. Sunshine, Apollo and Vibepollo answer `/serverinfo` with the same `appversion`
+and `GfeVersion`, and none sends its name. The `PyroWave…` fields tell a current Vibepollo, and `Permission` an Apollo or a
+Vibepollo, but an older Vibepollo without PyroWave looks like Apollo. So the texts say "PC" or "the server on your PC", and
+name Vibepollo, Apollo or Sunshine only where it is what a feature needs or what to install: until 1.7.3 the connecting portal
+said "Vibepollo · paired" for every PC (a player with Apollo). GeForce Experience is known by its `state`
+(`ServerInfo.isNvidiaServer`). The same rule as DELOS for Android.
 
 ### Devices
 
