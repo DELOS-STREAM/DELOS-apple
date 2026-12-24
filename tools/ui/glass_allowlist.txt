@@ -53,6 +53,7 @@ ContextMenuLayer.swift | shape.fill(.white.opacity(0.26)) | the card's lit top e
 ContextMenuLayer.swift | .background(Circle().fill(.white.opacity(0.10))) | back button inside the menu card
 ContextMenuLayer.swift | Rectangle().fill(.white.opacity(0.10)) | divider inside the menu card
 ContextMenuLayer.swift | shape.fill(fill.opacity(0.85).color) | the header's game tile inside the menu card
+TextKeyboardLayer.swift | .fill(ink.opacity(0.55).color) | the space bar's mark, on the opaque key
 FullKeyboard.swift | palette.onLatched.opacity(0.85) | a latched key's bar, on the opaque key
 FullKeyboard.swift | .fill(content.opacity(content.alpha * 0.55).color) | a key's legend mark, on the opaque key
 Components.swift | .background(Capsule().fill(colors.text.opacity(focused ? RowValueFit.pillFillFocused : RowValueFit.pillFill).color)) | a settings row's value pill, a faint tint inside the row

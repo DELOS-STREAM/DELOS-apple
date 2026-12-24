@@ -34,7 +34,8 @@ SettingsMotion.swift | offscreen layer | 1 | off: PlateGlow
 ScreenshotEffect.swift | blur | 1 | absent: the Screenshot button exists on iPhone, iPad and Mac only
 ScreenshotEffect.swift | clock | 1 | absent: the same
 ScreenshotEffect.swift | shader | 1 | absent: the same
-StreamScreen.swift | blur | 1 | absent: the on-screen controls (iOS); the video and the keyboard use softBlur
+GeranosControls.swift | clock | 1 | absent: touch controls (iOS)
+StreamScreen.swift | blur | 2 | absent: the on-screen controls and DELOS Geranos (iOS); the video and the keyboard use softBlur
 PlayStationMenuDemo.swift | blur | 1 | absent: a debug screen for screenshots
 
 # Focus
