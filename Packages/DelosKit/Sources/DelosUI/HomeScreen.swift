@@ -265,6 +265,9 @@ struct HomeScreen: View {
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.shellCoversArt) private var shellCoversArt
+    /// iPhone Duo's layout; nil on every other device.
+    @Environment(\.duo) private var duo
+    private let duoLink = HomeDuoLink.shared
     @State private var loadFailed = false
     /// The library filter's sheet (Y, or a tap on the hint bar's Filter): its focus is new each time it opens.
     @State private var sheetOpen = false
@@ -338,12 +341,29 @@ struct HomeScreen: View {
             .modifier(LayerBackdropBlur(active: sheetOpen))
             sheet(listed: listed)
             overviewLayer(listed: listed)
-            HomeHintObserver(overview: overview, label: offeredNow ? LibraryFilter.hintLabel(filters) : nil,
+            HomeHintObserver(overview: overview, viewer: overview ?? duoLink.pictures, label: offeredNow ? LibraryFilter.hintLabel(filters) : nil,
                              sheetOpen: sheetOpen, navigator: navigator, focus: focus)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { homeOrigin = $0 }
-        .screenModal(sheetOpen ? sheetFocus : overview?.focus)
+        .screenModal(sheetOpen ? sheetFocus : overview?.focus ?? duoLink.pictures?.focus)
+        // iPhone Duo: the library's filter is in the rail, and its left half shows what is open here
+        .duoRailActions(duo?.rail != nil && offeredNow && overview == nil
+            ? [DuoRailAction(id: "filter", icon: Symbols.filter, label: LibraryFilter.hintLabel(filters)) { openSheet() }] : [])
+        .onChange(of: DuoShown(overview: duo == nil ? nil : overview.map(ObjectIdentifier.init), sheet: duo != nil && sheetOpen), initial: true) { _, now in
+            guard duo != nil || duoLink.overview != nil || duoLink.sheetOpen else { return }
+            duoLink.library = listed
+            duoLink.jump = { jump($0) }
+            duoLink.overview = now.overview == nil ? nil : overview
+            duoLink.sheetOpen = now.sheet
+            duoLink.closeSheet = { closeSheet() }
+        }
+        .onChange(of: duoLink.pictures?.viewer) { old, now in
+            guard old != nil, now == nil, let session = duoLink.pictures else { return }
+            duoLink.closed()
+            // A tap took the focus from the cover: it comes back, so the next tap there starts the game
+            if ControllerGlyphs.shared.kind == .touch { focus.focus(session.coverID) }
+        }
         // Runs on every return to the library (the screen is made again) as well as for another PC: only another PC's game
         // background is dropped, so coming back from Settings does not fade the same background out and in again (Android
         // clears it only without games, `HomeScreen.kt`)
@@ -418,6 +438,12 @@ struct HomeScreen: View {
     }
 
 
+    /// What iPhone Duo's left half has to know of this screen.
+    private struct DuoShown: Equatable {
+        let overview: ObjectIdentifier?
+        let sheet: Bool
+    }
+
     // MARK: Game overview
 
     @ViewBuilder private func overviewLayer(listed: [HostApp]) -> some View {
@@ -430,10 +456,17 @@ struct HomeScreen: View {
                 .onChange(of: session.viewer) { _, now in
                     if now == nil { session.viewerControlsVisible = true }
                 }
-            if let index = session.viewer, session.viewerMedia.indices.contains(index) {
-                OverviewViewer(session: session, media: session.viewerMedia, index: index,
-                               onControlsVisibilityChanged: { session.viewerControlsVisible = $0 })
-            }
+            viewer(session)
+        }
+        // A picture opened beside the library (``HomeDuoLink/pictures``)
+        if let pictures = duoLink.pictures { viewer(pictures) }
+    }
+
+    @ViewBuilder private func viewer(_ session: OverviewSession) -> some View {
+        if let index = session.viewer, session.viewerMedia.indices.contains(index) {
+            OverviewViewer(session: session, media: session.viewerMedia, index: index,
+                           onControlsVisibilityChanged: { session.viewerControlsVisible = $0 })
+                .modifier(DuoWholeWindow())
         }
     }
 
@@ -716,6 +749,7 @@ struct HomeScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // Centred in the content area, clear of the status bar and the hint bar (FilterModal.kt, L1–L2)
                 .contentAreaPadding()
+                .duoClearOfRail()
                 .transition(popTransition)
         }
     }
@@ -787,6 +821,11 @@ struct HomeScreen: View {
     private func capture(_ command: MenuCommand) -> Bool {
         if sheetOpen { return captureSheet(command) }
         if let overview { return captureOverview(command, overview) }
+        if let pictures = duoLink.pictures, let index = pictures.viewer {
+            OverviewViewer.handle(command, session: pictures, media: pictures.viewerMedia)
+            if pictures.viewer != index { actions.layers.feedback?.play(.move) }
+            return true
+        }
         if command == .down, let app = focusedApp, metadata.hasOverview(app) {
             openOverview(app)
             return true
@@ -822,6 +861,8 @@ struct HomeScreen: View {
 /// Dock changes invalidate only the hint publisher, not the library's artwork and cover row.
 private struct HomeHintObserver: View {
     let overview: OverviewSession?
+    /// The session whose viewer may be open: the overview's, or a picture's of iPhone Duo's left half.
+    let viewer: OverviewSession?
     let label: String?
     let sheetOpen: Bool
     let navigator: Navigator
@@ -832,7 +873,7 @@ private struct HomeHintObserver: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onChange(of: ScreenFilter(label: label, open: sheetOpen, overview: overview != nil,
-                                      viewer: viewerItem, viewerControlsVisible: overview?.viewerControlsVisible ?? true),
+                                      viewer: viewerItem, viewerControlsVisible: viewer?.viewerControlsVisible ?? true),
                       initial: true) { _, now in
                 navigator.setHints(ScreenHints(sheetOpen: now.open, filterLabel: now.label, overview: now.overview,
                                                overviewViewer: now.viewer, overviewViewerControlsVisible: now.viewerControlsVisible),
@@ -849,7 +890,7 @@ private struct HomeHintObserver: View {
     }
 
     private var viewerItem: OverviewViewerItem? {
-        guard let session = overview, let index = session.viewer, session.viewerMedia.indices.contains(index) else { return nil }
+        guard let session = viewer, let index = session.viewer, session.viewerMedia.indices.contains(index) else { return nil }
         guard session.viewerMedia[index].kind == .video else { return .screenshot }
         return session.video.error == nil ? .video(playing: session.video.playing, muted: session.video.muted, focus: session.video.controls.focus) : .unplayable
     }
@@ -989,6 +1030,8 @@ struct GameLibrary: View {
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.overviewDescent) private var descent
     @Environment(\.overviewLauncher) private var launcher
+    /// iPhone Duo's layout; nil on every other device.
+    @Environment(\.duo) private var duo
     /// The row's scroll position, read only by the row's own host (``RowPosition``).
     @State private var position = RowPosition(ScrollPosition(edge: .leading))
     /// The glide of the focus steps and of the wrap.
@@ -1019,6 +1062,10 @@ struct GameLibrary: View {
         if case .context = layers.layer { true } else { false }
     }
 
+    private var metrics: HomeMetrics {
+        HomeMetrics(stage: stage, duo: duo, rich: duo == nil || apps.contains { HomeDuoParts.of($0, metadata).ratings })
+    }
+
     var body: some View {
         let ids = apps.map(\.id)
         let focusedIndex = apps.firstIndex { focus.focused == AnyHashable(Self.id($0)) }
@@ -1030,7 +1077,7 @@ struct GameLibrary: View {
         // The game the info block shows, and the one the focus rests on (HomeScreen.kt:285 `rested`)
         let shown = apps.first { $0.id == follower.shown } ?? focused
         let rested = apps.first { $0.id == follower.rested } ?? focused
-        let metrics = HomeMetrics(stage: stage)
+        let metrics = metrics
         let covers = metrics.covers
         let host = hosts.host(hostID)
         let running = host.flatMap { $0.runningAppID == 0 ? nil : $0.runningAppID }
@@ -1041,7 +1088,7 @@ struct GameLibrary: View {
         ZStack(alignment: .topLeading) {
             GameInfo(hostID: hostID, app: shown, pcName: host?.name ?? "", running: running == shown.id,
                      virtualDisplay: VirtualDisplayChip.shows(app: shown, support: host?.virtualDisplay),
-                     playtime: actions.playtime(hostID: hostID, appID: shown.id), metrics: metrics,
+                     playtime: actions.playtime(hostID: hostID, appID: shown.id), metrics: metrics, focus: focus,
                      titleAway: descent.active, travel: follower.travel, passing: follower.passing)
                 // The info block's own entrance window, in step with the covers' (HomeScreen.kt `infoIntro`)
                 .entranceScope()
@@ -1091,8 +1138,14 @@ struct GameLibrary: View {
             .onChange(of: RowSpots.Layout(
                 places: CoverPlaces(start: stage.px(start), pad: stage.px(metrics.rowPad), covers: covers, scale: stage.scale),
                 count: apps.count,
-                reach: stage.px(max(RowFade.start, metrics.fadeSolid) + EdgeDissolve.focusRoom + RowSpots.slack)), initial: true) { _, now in
+                reach: stage.px(max(metrics.fadeStart, metrics.fadeSolid) + EdgeDissolve.focusRoom + RowSpots.slack)), initial: true) { _, now in
                 spots.configure(now)
+            }
+            // iPhone Duo turned or half folded has covers of another size: the focused one stays at the row's start
+            .onChange(of: covers) { _, _ in
+                guard duo != nil else { return }
+                follow.glide.stop()
+                withAnimation(DuoMotion.animation(reduced: reduceMotion)) { position.scrollTo(x: place(current)) }
             }
             .onScrollGeometryChange(for: RowSpots.Geometry.self) { geometry in
                 RowSpots.Geometry(offset: geometry.contentOffset.x, viewport: geometry.containerSize.width)
@@ -1100,8 +1153,9 @@ struct GameLibrary: View {
             // The ends fade where covers go on behind them, so the first and the last cover's ring and glow stay whole; the
             // mask reaches far above and below the row for the focused cover's glow and ring
             .scrollEdgeFade(.horizontal, FadeEdges(
-                start: FadeEdge(solid: RowFade.start), end: FadeEdge(solid: metrics.fadeSolid, clear: metrics.fadeClear)),
+                start: FadeEdge(solid: metrics.fadeStart), end: FadeEdge(solid: metrics.fadeSolid, clear: metrics.fadeClear)),
                 growth: .row, outset: 1000, dissolve: true, shift: follow.glide.shift)
+            .padding(.trailing, stage.px(metrics.rowInset))
             .padding(.top, stage.px(metrics.coverTop - metrics.rowPad))
             .opacity(rowAlpha)
             .offset(x: stage.px(rowBounce))
@@ -1151,6 +1205,14 @@ struct GameLibrary: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // iPhone Duo's left half shows the game of the info block
+        .onChange(of: duo == nil ? nil : HomeDuoLink.Game(hostID: hostID, app: shown, travel: follower.travel, passing: follower.passing), initial: true) { _, now in
+            guard let now else { return }
+            HomeDuoLink.shared.game = now
+        }
+        .onChange(of: duo == nil ? nil : apps.first.map { AnyHashable(Self.id($0)) }, initial: true) { _, now in
+            if let now { HomeDuoLink.shared.first = now }
+        }
         .firstUseHint(firstUse, host: actions.hints, ready: !apps.isEmpty, content: FirstUseHintTexts.home(),
                       place: descent.active || layers.isOpen || actions.connection.isActive ? nil : .aboveEnd)
         .onChange(of: descent.active || menuOpen) { _, now in
@@ -1173,6 +1235,7 @@ struct GameLibrary: View {
             focus.carry = nil
             cancelWrap()
             infoRelease?.cancel()
+            if duo != nil, HomeDuoLink.shared.game?.hostID == hostID { HomeDuoLink.shared.game = nil }
         }
         // The information of the game the focus rests on is looked up (the store decides from its cache whether it is due), not that of
         // the games a held direction passes (#102)
@@ -1213,7 +1276,7 @@ struct GameLibrary: View {
         }
     }
 
-    private func place(_ index: Int) -> Double { stage.px(HomeMetrics(stage: stage).covers.itemStart(index)) }
+    private func place(_ index: Int) -> Double { stage.px(metrics.covers.itemStart(index)) }
 
     /// Puts cover [index] at the row's start at once; a glide stops.
     private func scroll(to index: Int) {
@@ -1263,7 +1326,7 @@ struct GameLibrary: View {
                 guard !Task.isCancelled else { return }
                 withAnimation(.easeOut(duration: 0.26)) { rowAlpha = 1 }
             }
-            let covers = HomeMetrics(stage: stage).covers
+            let covers = metrics.covers
             let distance = abs(covers.itemStart(target) - covers.itemStart(source))
             follow.glide.run(to: place(target), duration: 0.36, curve: LibraryWrap.curve)
             while follow.glide.isGliding {
@@ -1502,6 +1565,7 @@ private struct GameInfo: View {
     let virtualDisplay: Bool
     let playtime: Playtime
     let metrics: HomeMetrics
+    let focus: FocusModel
     /// The overview is open: the title fades out here and the overview's fades in (``TitleCrossfade``), and back.
     let titleAway: Bool
     /// Which way the title and the info row slide as the game changes (``Motion/infoTravel(from:to:slides:)``).
@@ -1520,12 +1584,23 @@ private struct GameInfo: View {
     var body: some View {
         // Up to two genres and two themes: Steam's user tags when the game has them, else IGDB's lists; the facts first
         let data = metadata.data(for: app)
-        let genres = GameTags.topGenres(data?.candidate?.genres.filter { !$0.name.isEmpty } ?? [], steamTags: data?.steamTags ?? [])
-        let themes = GameTags.topThemes(data?.candidate?.themes.filter { !$0.name.isEmpty } ?? [], steamTags: data?.steamTags ?? [])
-        let hdr = data?.hdrBadge
-        let completion = data?.completionSeconds.map(CompletionLength.init(seconds:))
-        // The colors of the animated background: the cover's, the game background's while those are unknown
-        let gameColors = matchGameColors ? art.gameColors(GameArt.key(hostID, app.id)) : nil
+        let badges = GameBadges(
+            running: running ? pcName : nil, hdr: data?.hdrBadge, completion: data?.completionSeconds.map(CompletionLength.init(seconds:)),
+            virtualDisplay: virtualDisplay,
+            genres: GameTags.topGenres(data?.candidate?.genres.filter { !$0.name.isEmpty } ?? [], steamTags: data?.steamTags ?? []),
+            themes: GameTags.topThemes(data?.candidate?.themes.filter { !$0.name.isEmpty } ?? [], steamTags: data?.steamTags ?? []),
+            // The colors of the animated background: the cover's, the game background's while those are unknown
+            gameColors: matchGameColors ? art.gameColors(GameArt.key(hostID, app.id)) : nil)
+        if let duo = metrics.duo {
+            HomeDuoInfo(hostID: hostID, app: app, playtime: playtime, badges: badges, metrics: metrics, layout: duo, focus: focus,
+                        titleAway: titleAway, travel: travel, passing: passing)
+                .environment(\.delosColors, Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.hero.flatMap { art.heroLumas[$0.id] }))
+        } else {
+            standard(badges, known: data != nil)
+        }
+    }
+
+    @ViewBuilder private func standard(_ badges: GameBadges, known: Bool) -> some View {
         // Another game (M1; HomeScreen.kt `title`): the old title leaves like the info row's old content, over the new one's place and
         // taking no room (``AnyTransition/titleLeave(travel:distance:)``); the new one enters by itself
         let title = ZStack(alignment: .leading) {
@@ -1540,24 +1615,8 @@ private struct GameInfo: View {
         .frame(minWidth: stage.px(min(HeldInfo.titleWidth, metrics.logoWidth(stageWidth: stage.width))), alignment: .leading)
         .heldBlocks(passing, HeldInfo.title)
         let info = InfoRow(playtime: playtime, height: metrics.infoHeight,
-                    hasFacts: running || hdr != nil || completion != nil || virtualDisplay,
-                    hasTags: !genres.isEmpty || !themes.isEmpty, above: metrics.blockAbove || metrics.beside,
-                    identity: GameArt.key(hostID, app.id), travel: travel, revision: data != nil, away: passing) {
-                if running { InfoChip(icon: Symbols.running, label: L("home_chip_running_on", pcName)) }
-                switch hdr {
-                case .hdr: NativeHDRChip()
-                case .sdr: InfoChip(icon: Symbols.sdr, label: "SDR")
-                case .unknown: InfoChip(icon: Symbols.hdrUnknown, label: L("metadata_hdr_unverified"))
-                case nil: EmptyView()
-                }
-                if let completion {
-                    InfoChip(icon: Symbols.completionTime, label: L("home_chip_hltb", TagLook.completionText(completion)))
-                }
-                if virtualDisplay { InfoChip(icon: Symbols.screenShare, label: L("home_chip_virtual_display")) }
-            } tags: {
-                if !genres.isEmpty { GenrePill(genres: genres, gameColors: gameColors) }
-                if !themes.isEmpty { ThemePill(themes: themes, gameColors: gameColors) }
-            }
+                    hasFacts: badges.hasFacts, hasTags: badges.hasTags, above: metrics.blockAbove || metrics.beside,
+                    identity: GameArt.key(hostID, app.id), travel: travel, revision: known, away: passing) { badges.facts } tags: { badges.tags }
             .frame(maxWidth: .infinity, alignment: .leading)
             .environment(\.delosColors, Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.hero.flatMap { art.heroLumas[$0.id] }))
             .heldBlocks(passing, HeldInfo.info)
@@ -1797,11 +1856,13 @@ enum TitleFace: Equatable {
 /// The SteamGridDB logo in the title box (fitted, at the start), else the name in a gradient from the text color into
 /// the game background's main color; the space is kept while the logo is being looked for. Both enter by sliding in
 /// from 32 px to the left over 800 ms. DELOS's own entries have no logo: they show their name.
-private struct GameTitle: View {
+struct GameTitle: View {
     let hostID: String
     let app: HostApp
     let metrics: HomeMetrics
     let width: Double
+    /// The title box's height on iPhone Duo, which fits the name to it (``HomeDuoTitle``); nil elsewhere.
+    var box: Double?
     /// The side it enters from (``Motion/infoTravel(from:to:slides:)``; 0: from the right, as always).
     var travel = 0
     @Environment(HomeArt.self) private var art
@@ -1825,7 +1886,7 @@ private struct GameTitle: View {
         ZStack(alignment: .leading) {
             if let logo {
                 let box = CGSize(width: stage.px(min(metrics.logoWidth(stageWidth: stage.width), width)),
-                                 height: stage.px(metrics.titleBox - 2 * metrics.logoPad))
+                                 height: stage.px(self.box ?? metrics.titleBox - 2 * metrics.logoPad))
                 // The chosen animated logo plays while anything may play: the focused game's logo is always on screen
                 LogoArt(logo: logo, animation: animation, box: box, playing: artMotion)
                     .accessibilityElement()
@@ -1833,19 +1894,25 @@ private struct GameTitle: View {
                     .modifier(TitleEntrance(key: key + "/logo", reduced: reduceMotion, travel: travel))
                     .transition(Self.faceChange)
             } else if resolved {
-                let size = HomeLayout.titleSize(app.title, compact: metrics.compact)
+                let fit = box.map { HomeDuoTitle.fit(app.title, width: width, box: $0) }
+                let size = fit?.size ?? HomeLayout.titleSize(app.title, compact: metrics.compact)
                 let placeholder = GameArt(hostID: hostID, app: app)
-                Text(app.title)
-                    .font(DelosFonts.unbounded(stage.tpx(size), .bold))
-                    .tracking(-0.01 * stage.tpx(size))
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: stage.tpx(size) * (HomeDuoTitle.line - 1.24)) {
+                    ForEach(fit?.lines ?? [app.title], id: \.self) { line in
+                        Text(line)
+                            .font(DelosFonts.unbounded(stage.tpx(size), .bold))
+                            .tracking(-0.01 * stage.tpx(size))
+                            .lineLimit(1)
+                    }
+                }
+                    .accessibilityElement(children: .combine)
                     .foregroundStyle(LinearGradient(
                         stops: [.init(color: colors.text.color, location: 0.25),
                                 .init(color: hsl(art.heroHue(key) ?? placeholder.hue2, 70, 58).color, location: 1)],
                         startPoint: .top, endPoint: .bottom))
                     // Beside the info row (B+) and in a box only as tall as the title needs (U2) the title's ink is centred on the box;
                     // beside, the title is at most a logo's width
-                    .padding(.trailing, metrics.beside ? 0 : stage.px(metrics.compact ? HomeCompact.side : HomeLayout.side))
+                    .padding(.trailing, metrics.beside || fit != nil ? 0 : stage.px(metrics.compact ? HomeCompact.side : HomeLayout.side))
                     .frame(maxWidth: stage.px(metrics.beside ? metrics.logoWidth(stageWidth: stage.width) : width), alignment: .leading)
                     .offset(y: metrics.beside || metrics.inkCentred ? -HomeLayout.titleInkShift * stage.tpx(size) : 0)
                     .modifier(TitleEntrance(key: key, reduced: reduceMotion, travel: travel))
@@ -1855,7 +1922,7 @@ private struct GameTitle: View {
         // The same game's logo replacing its name, or its name coming back while new artwork downloads (M1): the old face fades out
         // while the new one makes its entrance, a crossfade
         .animation(InfoFade.animation, value: TitleFace(logo: logo != nil, resolved: resolved))
-        .frame(height: stage.px(metrics.titleBox), alignment: .leading)
+        .frame(height: stage.px(box ?? metrics.titleBox), alignment: .leading)
         .task(id: "\(key)#\(art.artwork.revision(hostID: hostID, appID: app.id))") {
             // DELOS's own entries keep their name as the logo; without SteamGridDB the name shows at once
             let lookup = BundledArtwork.kind(app) == nil && art.artwork.enabled
@@ -2024,7 +2091,7 @@ private struct Cover: View, Equatable {
     static let chipBottom = 22.0
 
     /// The Game info hint inside the focused cover, at its bottom (not on a compact stage, whose covers are small).
-    private var hint: Bool { focused && !focusRun && (!stage.compact || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app) }
+    private var hint: Bool { focused && !focusRun && (!stage.compact || geometry.roomy || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app) }
 
     var body: some View {
         // Home's first-use hint lifts the focused cover above its scrim (HomeScreen.kt `hintLift`): the copy is made from this cover's
@@ -2041,6 +2108,7 @@ private struct Cover: View, Equatable {
         .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
         // The overview's flight starts from the picture this cover shows and lands on it (``OverviewLauncher/pictures``)
         .onChange(of: shown.map(ObjectIdentifier.init), initial: true) { _, _ in launcher?.pictures[app.id] = shown }
+        .onAppear { BodyCount.note("cover-made") }
         .onDisappear { launcher?.pictures[app.id] = nil }
         .task(id: touchCueActive) {
             guard touchCueActive, !touchLiftShown else { return }
@@ -2060,10 +2128,11 @@ private struct Cover: View, Equatable {
     /// The cover as drawn, its focus look included; [copy]: the lifted copy over the hint's scrim, which shows the still under its own
     /// player of the animation and writes nothing back.
     private func face(focused: Bool, copy: Bool) -> some View {
+        let _ = BodyCount.note(copy ? "cover-copy" : "cover")
         let width = wide ? geometry.wide : geometry.tile
         let tone = CoverTone.of(focused: focused, menuOpen: menuOpen)
         let shape = RoundedRectangle(cornerRadius: stage.px(geometry.corner))
-        let hint = focused && !focusRun && (!stage.compact || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app)
+        let hint = focused && !focusRun && (!stage.compact || geometry.roomy || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app)
         return ZStack(alignment: .topLeading) {
             shape.fill(colors.surface2.color)
             ZStack {
@@ -2133,7 +2202,7 @@ private struct Cover: View, Equatable {
                         .frame(height: stage.px(geometry.height * 0.36))
                         .allowsHitTesting(false)
                         .transition(.opacity)
-                    GameInfoHint(kind: ControllerGlyphs.shared.kind, onOpen: openInfo, active: visible && artMotion, layered: !copy, appID: app.id)
+                    GameInfoHint(kind: geometry.roomy ? HomeDuoHint.kind(ControllerGlyphs.shared.kind, width: width, stage: stage) : ControllerGlyphs.shared.kind, onOpen: openInfo, active: visible && artMotion, layered: !copy, appID: app.id)
                         .onGeometryChange(for: CGSize.self) { $0.size } action: { chipSize = $0 }
                         .padding(.bottom, stage.px(Self.chipBottom))
                         .transition(.opacity.combined(with: .offset(y: stage.px(8))))
@@ -2316,6 +2385,7 @@ private struct HomeMessage: View {
         // Centred in the content area, clear of the status bar and the hint bar (HomeScreen.kt `HomeMessage`, L1–L2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentAreaPadding()
+        .duoClearOfRail()
     }
 }
 
@@ -2347,6 +2417,7 @@ private struct FilteredLibraryEmpty: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Centred in the content area (MetadataUi.kt `FilteredLibraryEmpty`, L1–L2)
         .contentAreaPadding()
+        .duoClearOfRail()
         .onAppear {
             art.hero = nil
             focus.focus(LibraryFilterIDs.emptyReset)

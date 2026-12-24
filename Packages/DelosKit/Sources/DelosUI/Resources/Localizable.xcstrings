@@ -57343,6 +57343,71 @@
         }
       }
     },
+    "home_desktop_about": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celá tvoje plocha ve streamu: okna, prohlížeč i každý spouštěč, který máš, s myší na dotykové obrazovce."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein ganzer Desktop als Stream: Fenster, Browser und jeder Launcher, den du hast, mit der Maus auf dem Touchscreen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your whole desktop, streamed: windows, browser and every launcher you have, with the mouse on the touch screen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo tu escritorio en el stream: ventanas, navegador y todos tus launchers, con el ratón en la pantalla táctil."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout ton bureau en stream : fenêtres, navigateur et tous tes launchers, avec la souris sur l’écran tactile."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デスクトップをまるごとストリーム。ウィンドウもブラウザもお持ちのランチャーも、タッチ画面のマウスで操作できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "데스크톱 전체를 스트리밍하세요. 창, 브라우저, 모든 런처를 터치 화면의 마우스로 조작할 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toda a sua área de trabalho no stream: janelas, navegador e todos os seus launchers, com o mouse na tela sensível ao toque."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увесь твій робочий стіл у стрімі: вікна, браузер і всі твої лаунчери, з мишею на сенсорному екрані."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "串流你的整个桌面：窗口、浏览器和你的所有启动器，在触摸屏上使用鼠标。"
+          }
+        }
+      }
+    },
     "home_empty_note": {
       "extractionState": "manual",
       "localizations": {

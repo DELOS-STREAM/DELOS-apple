@@ -7,6 +7,10 @@ import Foundation
 struct CoverGeometry: Equatable {
     let scale: Double
     let start: Double
+    /// The first cover's width where it is not three covers and two gaps (iPhone Duo, ``HomeDuoLayout``).
+    var wideWidth: Double?
+    /// The covers have room for the Game info hint also on a compact stage.
+    var roomy = false
 
     static let prototypeTile = 300.0, prototypeHeight = 450.0, prototypeGap = 44.0, prototypeCorner = 26.0
     static let focusScale = 1.055
@@ -19,7 +23,7 @@ struct CoverGeometry: Equatable {
     /// Between two covers: the prototype's 44 scaled, but at least the focus spacing rule's room for a focused cover
     /// (``HomeCompact/coverGap(_:)``: 45.6 at scale 1). The wide first cover keeps the prototype's 44 inside it.
     var gap: Double { HomeCompact.coverGap(scale) }
-    var wide: Double { 3 * tile + 2 * Self.prototypeGap * scale }
+    var wide: Double { wideWidth ?? 3 * tile + 2 * Self.prototypeGap * scale }
     var corner: Double { Self.prototypeCorner * scale }
 
     /// The room after the last cover (`CoverGeometry.endPadding`): the focused wide first cover grows only to the left, so
@@ -61,17 +65,46 @@ struct HomeMetrics: Equatable {
     /// The left edge of the title and the info row, and the width the info row may take.
     let infoStart: Double
     let infoWidth: Double
+    /// The row's left fade ends this far from the edge.
+    let fadeStart: Double
     /// The row's right fade: opaque up to this far from the edge, clear at the least distance.
     let fadeSolid: Double
     let fadeClear: Double
     /// The row's end padding, including the safe area.
     let rowEnd: Double
+    /// The row's viewport ends this far from the stage's trailing edge: at iPhone Duo's rail, else 0.
+    let rowInset: Double
+    /// iPhone Duo's own layout; nil elsewhere.
+    let duo: HomeDuoLayout?
 
     /// The standard layouts' room above and below the covers, and the compact one's.
     static let standardRowPad = 40.0, compactRowPad = 48.0
 
-    init(stage: Stage) {
+    /// [duo]: iPhone Duo's layout, whose covers are larger where the library has nothing to show above them ([rich] false).
+    init(stage: Stage, duo pose: Duo? = nil, rich: Bool = true) {
         compact = stage.compact
+        duo = HomeDuoLayout(stage: stage, duo: pose, rich: rich)
+        rowInset = duo?.rowInset ?? 0
+        fadeStart = duo?.fadeStart ?? RowFade.start
+        if let duo {
+            titleTop = duo.top
+            titleBox = HomeCompact.titleMax
+            titleGap = HomeDuoLayout.gap
+            infoHeight = StatLines.row
+            coverTop = duo.coverTop
+            blockAbove = false
+            beside = false
+            inkCentred = false
+            tablet = nil
+            covers = duo.covers
+            rowPad = Self.compactRowPad
+            infoStart = duo.side
+            infoWidth = duo.width
+            fadeSolid = duo.fadeEnd
+            fadeClear = duo.rowInset > 0 ? 0 : HomeCompact.fadeClear
+            rowEnd = covers.endPadding(start: covers.start)
+            return
+        }
         if stage.compact {
             let home = HomeCompact.layout(
                 stageWidth: stage.width, stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom)

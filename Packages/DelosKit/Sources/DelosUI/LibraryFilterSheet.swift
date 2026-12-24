@@ -58,7 +58,7 @@ struct LibraryFilterSheet: View {
     @State private var chipViewport = CGRect.zero
 
     /// The compact stage's smaller numbers (`cpx`).
-    private var k: Double { stage.compactScale }
+    private var k: Double { stage.duo == nil ? stage.compactScale : Stage.minCompactScale }
 
     var body: some View {
         let filters = state.filters
@@ -163,11 +163,12 @@ struct LibraryFilterSheet: View {
                 .padding(.horizontal, stage.px(12))
                 .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { footerHeight = $0 }
         }
-        .padding(.horizontal, stage.px(40))
+        .padding(.horizontal, stage.px(stage.duo == nil ? 40 : 20))
         .padding(.top, stage.px(44 * k))
         .padding(.bottom, stage.px(44))
         // 1240 on a stage that has it; the compact one keeps the 48 px margin and the display cutout on each side (FilterModal.kt)
-        .frame(width: stage.px(stage.compact ? stage.width - 2 * SettingsLayout.margin(stage) : min(1240, stage.width - 60)))
+        .frame(width: stage.px(stage.duo != nil ? stage.width - stage.safe.trailing - 2 * Duo.margin
+                               : stage.compact ? stage.width - 2 * SettingsLayout.margin(stage) : min(1240, stage.width - 60)))
         .background {
             GlassShape(shape, tint: colors.surface3, role: .panel)
                 .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
@@ -181,24 +182,57 @@ struct LibraryFilterSheet: View {
         onEdit(edit)
     }
 
-    private func header(_ filters: MetadataFilters) -> some View {
-        HStack(spacing: stage.px(24)) {
-            Text(L("filters_title"))
-                .font(DelosFonts.unbounded(stage.tpx(40)))
-                .foregroundStyle(colors.text.color)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            Text(LibraryFilter.resultLine(shown: state.matching, total: state.games.count, active: filters.active))
-                .font(DelosFonts.figtree(stage.tpx(24), .semibold))
-                .foregroundStyle((filters.active ? colors.accent3Text : colors.text2).color)
-                .lineLimit(1)
-                .padding(.horizontal, stage.px(26))
-                .padding(.vertical, stage.px(10))
-                .background {
-                    Capsule().fill((filters.active ? colors.accent.opacity(0.16) : colors.surface).color)
-                        .overlay(Capsule().strokeBorder((filters.active ? colors.accent.opacity(0.45) : colors.line).color, lineWidth: stage.px(1)))
+    @ViewBuilder private func header(_ filters: MetadataFilters) -> some View {
+        if stage.duo == nil {
+            HStack(spacing: stage.px(24)) {
+                title
+                Spacer(minLength: 0)
+                result(filters)
+            }
+        } else {
+            // iPhone Duo's narrow area: a long title keeps its words, the count stands under it
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: stage.px(24)) {
+                    title
+                    Spacer(minLength: 0)
+                    result(filters)
                 }
+                VStack(alignment: .leading, spacing: stage.px(14)) {
+                    title
+                    result(filters)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
+    }
+
+    private var title: some View {
+        Text(L("filters_title"))
+            .font(DelosFonts.unbounded(stage.tpx(40)))
+            .foregroundStyle(colors.text.color)
+            .lineLimit(1)
+    }
+
+    private func result(_ filters: MetadataFilters) -> some View {
+        Text(LibraryFilter.resultLine(shown: state.matching, total: state.games.count, active: filters.active))
+            .font(DelosFonts.figtree(stage.tpx(24), .semibold))
+            .foregroundStyle((filters.active ? colors.accent3Text : colors.text2).color)
+            .lineLimit(1)
+            .padding(.horizontal, stage.px(26))
+            .padding(.vertical, stage.px(10))
+            .background {
+                Capsule().fill((filters.active ? colors.accent.opacity(0.16) : colors.surface).color)
+                    .overlay(Capsule().strokeBorder((filters.active ? colors.accent.opacity(0.45) : colors.line).color, lineWidth: stage.px(1)))
+            }
+    }
+
+    /// iPhone Duo's main area is too narrow for both labels in some languages: Reset is its symbol alone there.
+    private var roundReset: Bool {
+        guard stage.duo != nil else { return false }
+        let font = DelosFonts.figtreeFont(stage.tpx(24), weight: 600)
+        let labels = [L("filters_reset"), LibraryFilter.showLabel(matching: state.matching)].reduce(0) { $0 + Double(DelosFonts.width($1, font)) / stage.scale }
+        // Two compact pills' symbols and padding, the row's open gap and the sheet's own
+        return labels + 2 * (2 * 28 + 30 + 12) + 44 > stage.width - stage.safe.trailing - 2 * Duo.margin - 2 * (20 + 12)
     }
 
     private func footer(active: Bool) -> some View {
@@ -208,16 +242,29 @@ struct LibraryFilterSheet: View {
             FocusRow(gap: 24, anchor: .end) {
                 if active {
                     FocusItem(id: LibraryFilterIDs.reset, model: focus, clickCue: nil, action: onReset) { focused in
-                        pill(L("filters_reset"), Symbols.reset, focused: focused, primary: false)
+                        reset(focused: focused)
                     }
                 } else {
-                    pill(L("filters_reset"), Symbols.reset, focused: false, primary: false).opacity(0.4)
+                    reset(focused: false).opacity(0.4)
                 }
                 // The confirm cue comes from [onConfirm], which also closes the sheet
                 FocusItem(id: LibraryFilterIDs.show, model: focus, clickCue: nil, action: onConfirm) { focused in
                     pill(LibraryFilter.showLabel(matching: state.matching), Symbols.check, focused: focused, primary: true)
                 }
             }
+        }
+    }
+
+    @ViewBuilder private func reset(focused: Bool) -> some View {
+        if roundReset {
+            SymbolView(symbol: Symbols.reset, size: 30, color: colors.text, filled: focused)
+                .frame(width: stage.px(64), height: stage.px(64))
+                .background { GlassShape(Circle(), tint: colors.surface).overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
+                .focusLook(focused, scale: GlideLook.pill.scale, ring: GlideLook.pill.ring, glowBlur: 50, glowY: 18)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L("filters_reset"))
+        } else {
+            pill(L("filters_reset"), Symbols.reset, focused: focused, primary: false)
         }
     }
 

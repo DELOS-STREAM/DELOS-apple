@@ -1765,7 +1765,7 @@ private struct BandTrailer: View {
 /// it. A Steam trailer shows its own still (a frame a sixth of the way in, ``HLSStill``); while that is made the tile shows
 /// a spinner and no picture, and only a still that cannot be made falls back to the shared poster. [size]: a tablet gallery's
 /// tile (stage px), without the carousel's rim.
-private struct MediaThumb: View {
+struct MediaThumb: View {
     let item: OverviewContent.Media
     let tall: Bool
     let focused: Bool
