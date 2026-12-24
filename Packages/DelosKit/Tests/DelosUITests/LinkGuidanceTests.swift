@@ -20,7 +20,7 @@ import Testing
         let g = LinkGuidance(format: pw, info: .none, tested: nil)
         #expect(g.line == "Recommended: 225 Mbps · not tested on this link")
         #expect(g.testUnavailable == .hostOutdated)
-        #expect(g.testRowText(nowMs: now, transport: .wifi, zone: utc) == "This PC's Vibepollo cannot test the link yet. Update it.")
+        #expect(g.testRowText(nowMs: now, transport: .wifi, zone: utc) == "This PC cannot test the link yet. The test needs a current Vibepollo on it.")
     }
 
     @Test func aTestedLinkShowsItsAgeAndThePictureItCarries() {
@@ -163,7 +163,7 @@ import Testing
         let ready = LinkGuidance(format: pw, info: supported, tested: nil)
         #expect(LinkGuidanceRows.testPress(host: try host(online: false), guidance: ready) == .offline("Desk is offline"))
         #expect(LinkGuidanceRows.testPress(host: try host(), guidance: LinkGuidance(format: pw, info: .none, tested: nil))
-            == .unavailable("This PC's Vibepollo cannot test the link yet. Update it."))
+            == .unavailable("This PC cannot test the link yet. The test needs a current Vibepollo on it."))
         #expect(LinkGuidanceRows.testPress(host: try host(), guidance: ready) == .run)
     }
 
