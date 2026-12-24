@@ -1324,6 +1324,7 @@ public struct DelosRoot: View {
             if now == .active { introPlayback.resume() } else { introPlayback.pause() }
             // A process the system ends while the app is in front is an unclean exit (Apple TV's only signal of one)
             CrashReporter.setForeground(now == .active)
+            DiagLog.i("Scene", "The app is \(now == .active ? "in front" : now == .inactive ? "inactive" : "in the background")")
         }
     }
 

@@ -237,7 +237,7 @@ struct StreamScreen: View {
             controller.menuVariant = .playStation
             controller.playStationActions = bridge
             #if canImport(UIKit)
-            controller.backgroundGrace = SystemBackgroundGrace()
+            controller.backgroundGrace = SystemBackgroundGrace(name: "PlayStation session park")
             #endif
         }
         controller.presentedFrames = { await renderer.presentationCounters()?.totalFrames ?? 0 }

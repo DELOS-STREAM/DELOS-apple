@@ -7,7 +7,11 @@ import Foundation
 /// The app's streams share ``shared``.
 @MainActor
 final class StreamStops {
+    #if canImport(UIKit)
+    static let shared = StreamStops(grace: SystemBackgroundGrace(name: "Stream stop"))
+    #else
     static let shared = StreamStops()
+    #endif
 
     /// How often a waiting stream asks whether it should still wait (the player can cancel its loader meanwhile), `POLL_MS`.
     static let pollMs = 100
@@ -20,6 +24,13 @@ final class StreamStops {
     enum Wait { case idle, unwanted, tooLong }
 
     private var running = 0
+    /// iOS suspends the app soon after it left the screen, which is when most streams are closed: while a stop runs, the
+    /// system is asked for the time to finish it, or the PC would hear nothing until the app is back.
+    private let grace: (any BackgroundGrace)?
+
+    init(grace: (any BackgroundGrace)? = nil) {
+        self.grace = grace
+    }
 
     /// Whether a stop still runs.
     var busy: Bool { running > 0 }
@@ -27,6 +38,7 @@ final class StreamStops {
     /// A stop starts; whoever runs it ends it with ``Stop/end()``, whatever happens.
     func begin() -> Stop {
         running += 1
+        if running == 1 { _ = grace?.begin(expired: { [weak self] in self?.grace?.end() }) }
         return Stop(owner: self)
     }
 
@@ -44,6 +56,7 @@ final class StreamStops {
 
     fileprivate func ended() {
         running -= 1
+        if running == 0 { grace?.end() }
     }
 
     /// One running stop; ending it again does nothing.

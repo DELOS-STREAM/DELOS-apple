@@ -1822,10 +1822,17 @@ to the game; `defersSystemGestures` keeps the
 home indicator's own swipe from firing on the first touch. A hardware keyboard opens it with Control + Shift + M (Control + Option + Shift + M still works) or by
 holding Escape for a second (`MenuKeyShortcut`, [the Mac app](#the-mac-app)).
 While it is open, `GameInput` sends nothing and releases every held button, key and mouse button at the PC.
+SwiftUI's `scenePhase` tells the shell and the stream when the app leaves. SwiftUI only updates it while its own hosting controller is
+the window's root, which on iPhone and iPad is `OrientationLockedContainer`, so there it stayed `active` for good and no stream
+closed (1.7.0 to 1.7.2). The scene's delegate, `LandscapeScene`, keeps the phase from the callbacks it gets, and `FedScenePhase` puts it
+into the environment of the scene's views; Apple TV and the Mac have no container and keep the system's. Inactive (Control
+Center, a notification, a look at the app switcher) only releases the held keys: the stream goes on. A fold or unfold of
+iPhone Duo changes no phase. The Notification Center pulled over the whole screen is the background for the system.
 When the app goes to the background during a stream, iOS suspends it and the connection would break; the stream is
 closed at once instead (as Disconnect: the game keeps running on the PC), the loader shows, and on return the same game
 is resumed with a new connection (`StreamController.enteredBackground` / `returnedToForeground`), unless Picture in
-Picture keeps it ([below](#picture-in-picture)).
+Picture keeps it ([below](#picture-in-picture)). While a stop runs, `StreamStops` holds a background task, so the system lets it
+finish (about 30 s at most) before it suspends the app.
 Each attempt (the first, the return from the background, Try again) has an identity: what an ended attempt reports or
 returns afterwards (a launch that fails late, a connect that completes late, queued events) is ignored. A new attempt
 launches only once the previous one has stopped (`StreamStops`), since the core runs one connection at a time; leaving uses the steps

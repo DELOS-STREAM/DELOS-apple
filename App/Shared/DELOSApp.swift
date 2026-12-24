@@ -26,16 +26,39 @@ final class OrientationLock: NSObject, UIApplicationDelegate {
 /// Asks the scene's geometry for landscape when it connects, and once SwiftUI has made its window, puts the hosting
 /// controller inside ``OrientationLockedContainer``, the root view controller iPadOS asks for the orientations (SwiftUI's
 /// own hosting controller cannot be told).
+///
+/// SwiftUI looks for its hosting controller at the window's root to tell it the scene's phase: inside the container it is not
+/// found, and `scenePhase` stayed `active` for good, so no stream closed in the background (every version up to 1.7.2). The
+/// delegate therefore keeps the phase itself, and ``FedScenePhase`` gives it to the views.
+@Observable
 final class LandscapeScene: NSObject, UIWindowSceneDelegate {
+    private(set) var phase = ScenePhase.inactive
+
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
         windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: OrientationLockedContainer.mask(for: windowScene)))
     }
 
+    func sceneWillEnterForeground(_ scene: UIScene) { phase = .inactive }
+    func sceneWillResignActive(_ scene: UIScene) { phase = .inactive }
+    func sceneDidEnterBackground(_ scene: UIScene) { phase = .background }
+
     func sceneDidBecomeActive(_ scene: UIScene) {
+        phase = .active
         guard let window = (scene as? UIWindowScene)?.keyWindow, let root = window.rootViewController,
               !(root is OrientationLockedContainer) else { return }
         window.rootViewController = OrientationLockedContainer(content: root)
+    }
+}
+
+/// Gives the views the phase of their scene as its delegate knows it (``LandscapeScene``); SwiftUI puts the delegate into the
+/// environment of the scene's views.
+private struct FedScenePhase: ViewModifier {
+    @Environment(LandscapeScene.self) private var scene: LandscapeScene?
+    @Environment(\.scenePhase) private var systemPhase
+
+    func body(content: Content) -> some View {
+        content.environment(\.scenePhase, scene?.phase ?? systemPhase)
     }
 }
 
@@ -137,6 +160,9 @@ struct DELOSApp: App {
             DelosRoot(links: links)
                 .tvInterfaceScale()
                 .onOpenURL { links.receive($0) }
+                #if os(iOS)
+                .modifier(FedScenePhase())
+                #endif
         }
         #endif
     }

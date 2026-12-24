@@ -23,6 +23,7 @@ unless the user starts it**: there is no analytics, no automatic upload, no acco
 | Source | Tag | What |
 |---|---|---|
 | Process start | `App` | version, build type, build, pid |
+| The app's scene | `Scene` | the app came to the front, became inactive (Control Center, a notification, the app switcher) or went to the background |
 | Streaming core | `Core` | the core's own log messages (connection stages, RTSP, errors), at most 60 a second |
 | Stream session | `Stream` | started, negotiated video (codec, chroma, HDR, size, rate, bitrate), encryption, start failed or cancelled, stopped, a stop that takes longer than 2 s (while it hangs and when it ends), each step of leaving a stream with its time (a console stream's stop steps under `PlayStation`), the result of a failed stream, the PC closing it |
 | Stream test | `Stream`, each line starting `[stream test]` | what a guided stream test measured ([ARCHITECTURE.md](ARCHITECTURE.md#stream-test)); only while one runs |

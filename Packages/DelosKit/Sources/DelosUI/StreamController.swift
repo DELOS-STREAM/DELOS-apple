@@ -1755,7 +1755,13 @@ final class StreamController {
     @discardableResult
     private func suspend() -> Task<Void, Never>? {
         test?.end(.background)
-        return close()
+        guard let closed = close() else { return nil }
+        DiagLog.i("Stream", "In the background: the stream is closed until the app is back")
+        Task {
+            await closed.value
+            DiagLog.i("Stream", "The stream closed for the background has stopped")
+        }
+        return closed
     }
 
     /// Closes the connection and shows the loader until ``resume()``; the game keeps running on the PC.

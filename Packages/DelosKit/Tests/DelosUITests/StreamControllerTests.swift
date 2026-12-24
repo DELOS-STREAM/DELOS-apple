@@ -285,6 +285,19 @@ private func streaming(_ steps: FakeSteps, stops: StreamStops = StreamStops()) a
         #expect(made.steps[1].launchedOn == iPhone)
     }
 
+    /// Control Center, a notification or a look at the app switcher makes the app inactive and active again: the held keys come
+    /// up at the PC and the connection stays.
+    @Test func aShortInactiveKeepsTheStream() async {
+        let steps = FakeSteps()
+        let controller = await streaming(steps)
+        await controller.focusLost()?.value
+        #expect(controller.phase == .streaming && !controller.suspended)
+        controller.returnedToForeground()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(controller.phase == .streaming && steps.stops == 0)
+        await controller.leave(quit: false)
+    }
+
     @Test func theReturnLaunchesOnlyOnceTheClosedConnectionHasStopped() async {
         final class Made { var steps: [FakeSteps] = [] }
         let made = Made()
@@ -1259,6 +1272,34 @@ extension StreamControllerTests {
         try? await Task.sleep(for: .milliseconds(250))
         #expect(steps.launchedOn == nil)
         #expect(controller.phase == .ended)
+    }
+
+    /// Most streams are closed as the app goes to the background, where the system would suspend it in the middle of the stop.
+    @Test func aRunningStopHoldsTheSystemsBackgroundTime() {
+        @MainActor final class Grace: BackgroundGrace {
+            var running = 0
+            var expired: (@MainActor () -> Void)?
+            func begin(expired: @escaping @MainActor () -> Void) -> Duration? {
+                running += 1
+                self.expired = expired
+                return .seconds(30)
+            }
+            func end() { running = 0 }
+        }
+        let grace = Grace()
+        let stops = StreamStops(grace: grace)
+        let first = stops.begin()
+        let second = stops.begin()
+        #expect(grace.running == 1)
+        first.end()
+        #expect(grace.running == 1, "a stop still runs")
+        second.end()
+        #expect(grace.running == 0)
+        // A stop that hangs: the time is given back when the system asks for it, or it ends the app
+        let hanging = stops.begin()
+        grace.expired?()
+        #expect(grace.running == 0 && stops.busy)
+        hanging.end()
     }
 
     @Test func endingAStopTwiceDoesNotReleaseAnotherOne() async {
