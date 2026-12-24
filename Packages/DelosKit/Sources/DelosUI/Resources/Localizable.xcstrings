@@ -95574,67 +95574,132 @@
         }
       }
     },
+    "settings_native_background_description_still": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vybere vzor za rozhraním. Na tomto zařízení je to nehybný obrázek, aby nabídky zůstaly plynulé."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wählt das Muster hinter der Oberfläche. Auf diesem Gerät ist es ein ruhendes Bild, damit die Menüs flüssig bleiben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chooses the pattern behind the interface. On this device it is a still picture, so menus stay smooth."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige el patrón detrás de la interfaz. En este dispositivo es una imagen fija, para que los menús sigan siendo fluidos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisit le motif derrière l'interface. Sur cet appareil, c'est une image fixe, pour que les menus restent fluides."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターフェースの背後に表示するパターンを選びます。このデバイスでは、メニューを滑らかに保つため静止画になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터페이스 뒤에 표시할 패턴을 선택해요. 이 기기에서는 메뉴가 부드럽게 움직이도록 정지 이미지로 표시돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhe o padrão atrás da interface. Neste dispositivo ele é uma imagem parada, para que os menus continuem fluidos."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вибирає візерунок за інтерфейсом. На цьому пристрої це нерухоме зображення, щоб меню залишалися плавними."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择界面后方的图案。在此设备上它是静止图片，使菜单保持流畅。"
+          }
+        }
+      }
+    },
     "settings_native_background_title": {
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Animované pozadí"
+            "value": "Pozadí DELOS"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Animierter Hintergrund"
+            "value": "DELOS-Hintergrund"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Animated background"
+            "value": "DELOS background"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fondo animado"
+            "value": "Fondo de DELOS"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrière-plan animé"
+            "value": "Arrière-plan DELOS"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アニメーション背景"
+            "value": "DELOS の背景"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "움직이는 배경"
+            "value": "DELOS 배경"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fundo animado"
+            "value": "Fundo do DELOS"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Анімоване тло"
+            "value": "Тло DELOS"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "动态背景"
+            "value": "DELOS 背景"
           }
         }
       }
@@ -97920,61 +97985,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Použije paletu DELOS: tmavě námořnická modrá s jantarovými, azurovými a růžovými akcenty pro nabídky a animovaná pozadí. Pro použití vypni barvy Material You. Barvy streamované hry se nemění."
+            "value": "Použije paletu DELOS: tmavě námořnická modrá s jantarovými, azurovými a růžovými akcenty pro nabídky a pozadí DELOS. Pro použití vypni barvy Material You. Barvy streamované hry se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzt die DELOS-Palette: tiefes Marineblau mit Akzenten in Bernstein, Cyan und Pink für Menüs und animierte Hintergründe. Schalte Material You-Farben aus, um sie zu verwenden. Die Farben des gestreamten Spiels bleiben unverändert."
+            "value": "Nutzt die DELOS-Palette: tiefes Marineblau mit Akzenten in Bernstein, Cyan und Pink für Menüs und den DELOS-Hintergrund. Schalte Material You-Farben aus, um sie zu verwenden. Die Farben des gestreamten Spiels bleiben unverändert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses the DELOS palette: deep navy with amber, cyan and pink accents for menus and animated backgrounds. Turn Material You colors off to use it. Streamed game colors are unchanged."
+            "value": "Uses the DELOS palette: deep navy with amber, cyan and pink accents for menus and the DELOS background. Turn Material You colors off to use it. Streamed game colors are unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa la paleta DELOS: azul marino oscuro con acentos ámbar, cian y rosa para los menús y los fondos animados. Desactiva los colores de Material You para usarla. Los colores del juego transmitido no cambian."
+            "value": "Usa la paleta DELOS: azul marino oscuro con acentos ámbar, cian y rosa para los menús y el fondo de DELOS. Desactiva los colores de Material You para usarla. Los colores del juego transmitido no cambian."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise la palette DELOS : bleu marine profond avec des accents ambre, cyan et rose pour les menus et les arrière-plans animés. Désactive les couleurs Material You pour l'utiliser. Les couleurs du jeu streamé ne changent pas."
+            "value": "Utilise la palette DELOS : bleu marine profond avec des accents ambre, cyan et rose pour les menus et l'arrière-plan DELOS. Désactive les couleurs Material You pour l'utiliser. Les couleurs du jeu streamé ne changent pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS のパレットを使用します。メニューやアニメーション背景が、ディープネイビーにアンバー、シアン、ピンクのアクセントになります。使用するには Material You のカラーをオフにしてください。ストリーミング中のゲームの色は変わりません。"
+            "value": "DELOS のパレットを使用します。メニューや DELOS の背景が、ディープネイビーにアンバー、シアン、ピンクのアクセントになります。使用するには Material You のカラーをオフにしてください。ストリーミング中のゲームの色は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS 팔레트를 사용해요. 메뉴와 애니메이션 배경에 짙은 네이비와 앰버, 시안, 핑크 강조색을 적용해요. 사용하려면 Material You 색상을 꺼 주세요. 스트리밍되는 게임 색상은 바뀌지 않아요."
+            "value": "DELOS 팔레트를 사용해요. 메뉴와 DELOS 배경에 짙은 네이비와 앰버, 시안, 핑크 강조색을 적용해요. 사용하려면 Material You 색상을 꺼 주세요. 스트리밍되는 게임 색상은 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa a paleta DELOS: azul-marinho escuro com detalhes em âmbar, ciano e rosa nos menus e fundos animados. Desative as cores do Material You para usá-la. As cores do jogo transmitido não mudam."
+            "value": "Usa a paleta DELOS: azul-marinho escuro com detalhes em âmbar, ciano e rosa nos menus e no fundo do DELOS. Desative as cores do Material You para usá-la. As cores do jogo transmitido não mudam."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовує палітру DELOS: глибокий темно-синій з бурштиновими, блакитними й рожевими акцентами для меню та анімованого тла. Щоб її застосувати, вимкни кольори Material You. Кольори гри в стрімі не змінюються."
+            "value": "Використовує палітру DELOS: глибокий темно-синій з бурштиновими, блакитними й рожевими акцентами для меню та тла DELOS. Щоб її застосувати, вимкни кольори Material You. Кольори гри в стрімі не змінюються."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用 DELOS 配色：深海军蓝搭配琥珀色、青色和粉色点缀，用于菜单和动态背景。需关闭Material You配色才能使用。串流游戏的颜色不受影响。"
+            "value": "使用 DELOS 配色：深海军蓝搭配琥珀色、青色和粉色点缀，用于菜单和 DELOS 背景。需关闭Material You配色才能使用。串流游戏的颜色不受影响。"
           }
         }
       }
@@ -97985,61 +98050,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Použije tlumenou modrošedou s jemnými levandulovými akcenty pro nabídky a animovaná pozadí. Vyber ji pro tlumené barvy; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
+            "value": "Použije tlumenou modrošedou s jemnými levandulovými akcenty pro nabídky a pozadí DELOS. Vyber ji pro tlumené barvy; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzt gedämpftes Blaugrau mit sanften Lavendel-Akzenten für Menüs und animierte Hintergründe. Wähle sie für gedeckte Farben; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
+            "value": "Nutzt gedämpftes Blaugrau mit sanften Lavendel-Akzenten für Menüs und den DELOS-Hintergrund. Wähle sie für gedeckte Farben; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses subdued blue-grey with soft lavender accents for menus and animated backgrounds. Choose it for muted colors; Material You colors must be off. Streamed game colors are unchanged."
+            "value": "Uses subdued blue-grey with soft lavender accents for menus and the DELOS background. Choose it for muted colors; Material You colors must be off. Streamed game colors are unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa gris azulado apagado con suaves acentos lavanda para los menús y los fondos animados. Elígela para colores atenuados; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
+            "value": "Usa gris azulado apagado con suaves acentos lavanda para los menús y el fondo de DELOS. Elígela para colores atenuados; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise un gris-bleu atténué avec de doux accents lavande pour les menus et les arrière-plans animés. Choisis-la pour des couleurs sobres ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
+            "value": "Utilise un gris-bleu atténué avec de doux accents lavande pour les menus et l'arrière-plan DELOS. Choisis-la pour des couleurs sobres ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "メニューやアニメーション背景に、落ち着いたブルーグレーと柔らかなラベンダーのアクセントを使用します。控えめな色にしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
+            "value": "メニューや DELOS の背景に、落ち着いたブルーグレーと柔らかなラベンダーのアクセントを使用します。控えめな色にしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "메뉴와 애니메이션 배경에 차분한 블루 그레이와 부드러운 라벤더 강조색을 사용해요. 은은한 색상을 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
+            "value": "메뉴와 DELOS 배경에 차분한 블루 그레이와 부드러운 라벤더 강조색을 사용해요. 은은한 색상을 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa cinza-azulado suave com detalhes em lavanda clara nos menus e fundos animados. Escolha para cores discretas; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
+            "value": "Usa cinza-azulado suave com detalhes em lavanda clara nos menus e no fundo do DELOS. Escolha para cores discretas; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовує приглушений синьо-сірий з м’якими лавандовими акцентами для меню та анімованого тла. Обери її для стриманих кольорів; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
+            "value": "Використовує приглушений синьо-сірий з м’якими лавандовими акцентами для меню та тла DELOS. Обери її для стриманих кольорів; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用柔和的蓝灰色搭配淡薰衣草色点缀，用于菜单和动态背景。适合想要低饱和度颜色时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
+            "value": "使用柔和的蓝灰色搭配淡薰衣草色点缀，用于菜单和 DELOS 背景。适合想要低饱和度颜色时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
           }
         }
       }
@@ -98050,61 +98115,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Použije tmavě modrozelenou s teplými červenooranžovými a jantarovými akcenty pro nabídky a animovaná pozadí. Vyber ji pro teplejší akcenty; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
+            "value": "Použije tmavě modrozelenou s teplými červenooranžovými a jantarovými akcenty pro nabídky a pozadí DELOS. Vyber ji pro teplejší akcenty; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzt dunkles Petrol mit warmen Rotorange- und Bernstein-Akzenten für Menüs und animierte Hintergründe. Wähle sie für wärmere Akzente; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
+            "value": "Nutzt dunkles Petrol mit warmen Rotorange- und Bernstein-Akzenten für Menüs und den DELOS-Hintergrund. Wähle sie für wärmere Akzente; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses dark teal with warm red-orange and amber accents for menus and animated backgrounds. Choose it for warmer accents; Material You colors must be off. Streamed game colors are unchanged."
+            "value": "Uses dark teal with warm red-orange and amber accents for menus and the DELOS background. Choose it for warmer accents; Material You colors must be off. Streamed game colors are unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa verde azulado oscuro con acentos rojo anaranjado y ámbar para los menús y los fondos animados. Elígela para acentos más cálidos; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
+            "value": "Usa verde azulado oscuro con acentos rojo anaranjado y ámbar para los menús y el fondo de DELOS. Elígela para acentos más cálidos; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise un bleu-vert sombre avec des accents rouge orangé chaud et ambre pour les menus et les arrière-plans animés. Choisis-la pour des accents plus chauds ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
+            "value": "Utilise un bleu-vert sombre avec des accents rouge orangé chaud et ambre pour les menus et l'arrière-plan DELOS. Choisis-la pour des accents plus chauds ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "メニューやアニメーション背景に、ダークティールと暖かみのあるレッドオレンジ、アンバーのアクセントを使用します。暖色系のアクセントにしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
+            "value": "メニューや DELOS の背景に、ダークティールと暖かみのあるレッドオレンジ、アンバーのアクセントを使用します。暖色系のアクセントにしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "메뉴와 애니메이션 배경에 어두운 틸과 따뜻한 적주황, 앰버 강조색을 사용해요. 따뜻한 강조색을 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
+            "value": "메뉴와 DELOS 배경에 어두운 틸과 따뜻한 적주황, 앰버 강조색을 사용해요. 따뜻한 강조색을 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa verde-azulado escuro com detalhes em vermelho-alaranjado quente e âmbar nos menus e fundos animados. Escolha para detalhes mais quentes; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
+            "value": "Usa verde-azulado escuro com detalhes em vermelho-alaranjado quente e âmbar nos menus e no fundo do DELOS. Escolha para detalhes mais quentes; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовує темний бірюзовий з теплими червоно-помаранчевими й бурштиновими акцентами для меню та анімованого тла. Обери її для тепліших акцентів; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
+            "value": "Використовує темний бірюзовий з теплими червоно-помаранчевими й бурштиновими акцентами для меню та тла DELOS. Обери її для тепліших акцентів; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用深青色搭配暖红橙色和琥珀色点缀，用于菜单和动态背景。适合想要更暖色调点缀时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
+            "value": "使用深青色搭配暖红橙色和琥珀色点缀，用于菜单和 DELOS 背景。适合想要更暖色调点缀时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
           }
         }
       }
@@ -98115,61 +98180,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Použije neutrální grafitově šedou s jemnými ledově modrými akcenty pro nabídky a animovaná pozadí. Vyber ji pro nejméně barevnou paletu; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
+            "value": "Použije neutrální grafitově šedou s jemnými ledově modrými akcenty pro nabídky a pozadí DELOS. Vyber ji pro nejméně barevnou paletu; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzt neutrales Graphitgrau mit sanften eisblauen Akzenten für Menüs und animierte Hintergründe. Wähle sie für die farbärmste Palette; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
+            "value": "Nutzt neutrales Graphitgrau mit sanften eisblauen Akzenten für Menüs und den DELOS-Hintergrund. Wähle sie für die farbärmste Palette; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses neutral graphite grey with soft icy-blue accents for menus and animated backgrounds. Choose it for the least colorful palette; Material You colors must be off. Streamed game colors are unchanged."
+            "value": "Uses neutral graphite grey with soft icy-blue accents for menus and the DELOS background. Choose it for the least colorful palette; Material You colors must be off. Streamed game colors are unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa gris grafito neutro con suaves acentos azul hielo para los menús y los fondos animados. Elígela para la paleta menos colorida; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
+            "value": "Usa gris grafito neutro con suaves acentos azul hielo para los menús y el fondo de DELOS. Elígela para la paleta menos colorida; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise un gris graphite neutre avec de doux accents bleu glacier pour les menus et les arrière-plans animés. Choisis-la pour la palette la moins colorée ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
+            "value": "Utilise un gris graphite neutre avec de doux accents bleu glacier pour les menus et l'arrière-plan DELOS. Choisis-la pour la palette la moins colorée ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "メニューやアニメーション背景に、ニュートラルなグラファイトグレーと柔らかなアイスブルーのアクセントを使用します。最も色味の少ないパレットにしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
+            "value": "メニューや DELOS の背景に、ニュートラルなグラファイトグレーと柔らかなアイスブルーのアクセントを使用します。最も色味の少ないパレットにしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "메뉴와 애니메이션 배경에 중성적인 그래파이트 그레이와 부드러운 아이시 블루 강조색을 사용해요. 가장 색감이 적은 팔레트를 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
+            "value": "메뉴와 DELOS 배경에 중성적인 그래파이트 그레이와 부드러운 아이시 블루 강조색을 사용해요. 가장 색감이 적은 팔레트를 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa cinza-grafite neutro com detalhes em azul-gelo suave nos menus e fundos animados. Escolha para a paleta menos colorida; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
+            "value": "Usa cinza-grafite neutro com detalhes em azul-gelo suave nos menus e no fundo do DELOS. Escolha para a paleta menos colorida; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовує нейтральний графітово-сірий з м’якими крижано-блакитними акцентами для меню та анімованого тла. Обери її для найменш барвистої палітри; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
+            "value": "Використовує нейтральний графітово-сірий з м’якими крижано-блакитними акцентами для меню та тла DELOS. Обери її для найменш барвистої палітри; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用中性石墨灰搭配淡冰蓝色点缀，用于菜单和动态背景。适合想要色彩最少的配色时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
+            "value": "使用中性石墨灰搭配淡冰蓝色点缀，用于菜单和 DELOS 背景。适合想要色彩最少的配色时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
           }
         }
       }
@@ -98180,61 +98245,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Použije teplou tmavě hnědou s kobaltově modrými a azurovými akcenty pro nabídky a animovaná pozadí. Vyber ji pro modré akcenty na teplém základu; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
+            "value": "Použije teplou tmavě hnědou s kobaltově modrými a azurovými akcenty pro nabídky a pozadí DELOS. Vyber ji pro modré akcenty na teplém základu; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzt warmes Dunkelbraun mit Akzenten in Kobaltblau und Cyan für Menüs und animierte Hintergründe. Wähle sie für blaue Akzente auf warmer Basis; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
+            "value": "Nutzt warmes Dunkelbraun mit Akzenten in Kobaltblau und Cyan für Menüs und den DELOS-Hintergrund. Wähle sie für blaue Akzente auf warmer Basis; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses warm dark brown with cobalt blue and cyan accents for menus and animated backgrounds. Choose it for blue accents on a warm base; Material You colors must be off. Streamed game colors are unchanged."
+            "value": "Uses warm dark brown with cobalt blue and cyan accents for menus and the DELOS background. Choose it for blue accents on a warm base; Material You colors must be off. Streamed game colors are unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa marrón oscuro cálido con acentos azul cobalto y cian para los menús y los fondos animados. Elígela para acentos azules sobre una base cálida; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
+            "value": "Usa marrón oscuro cálido con acentos azul cobalto y cian para los menús y el fondo de DELOS. Elígela para acentos azules sobre una base cálida; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise un brun foncé chaud avec des accents bleu cobalt et cyan pour les menus et les arrière-plans animés. Choisis-la pour des accents bleus sur une base chaude ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
+            "value": "Utilise un brun foncé chaud avec des accents bleu cobalt et cyan pour les menus et l'arrière-plan DELOS. Choisis-la pour des accents bleus sur une base chaude ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "メニューやアニメーション背景に、暖かみのあるダークブラウンとコバルトブルー、シアンのアクセントを使用します。暖色のベースに青のアクセントを合わせたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
+            "value": "メニューや DELOS の背景に、暖かみのあるダークブラウンとコバルトブルー、シアンのアクセントを使用します。暖色のベースに青のアクセントを合わせたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "메뉴와 애니메이션 배경에 따뜻한 짙은 갈색과 코발트 블루, 시안 강조색을 사용해요. 따뜻한 바탕에 파란 강조색을 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
+            "value": "메뉴와 DELOS 배경에 따뜻한 짙은 갈색과 코발트 블루, 시안 강조색을 사용해요. 따뜻한 바탕에 파란 강조색을 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa marrom escuro quente com detalhes em azul-cobalto e ciano nos menus e fundos animados. Escolha para detalhes azuis sobre uma base quente; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
+            "value": "Usa marrom escuro quente com detalhes em azul-cobalto e ciano nos menus e no fundo do DELOS. Escolha para detalhes azuis sobre uma base quente; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовує теплий темно-коричневий з кобальтово-синіми й блакитними акцентами для меню та анімованого тла. Обери її для синіх акцентів на теплій основі; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
+            "value": "Використовує теплий темно-коричневий з кобальтово-синіми й блакитними акцентами для меню та тла DELOS. Обери її для синіх акцентів на теплій основі; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用暖深棕色搭配钴蓝色和青色点缀，用于菜单和动态背景。适合想要暖色底配蓝色点缀时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
+            "value": "使用暖深棕色搭配钴蓝色和青色点缀，用于菜单和 DELOS 背景。适合想要暖色底配蓝色点缀时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
           }
         }
       }
@@ -98245,61 +98310,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Použije tmavě modrozelenou s jemnými zelenými a azurovými akcenty pro nabídky a animovaná pozadí. Vyber ji pro barvy mořské pěny; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
+            "value": "Použije tmavě modrozelenou s jemnými zelenými a azurovými akcenty pro nabídky a pozadí DELOS. Vyber ji pro barvy mořské pěny; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzt dunkles Petrol mit sanften Grün- und Cyan-Akzenten für Menüs und animierte Hintergründe. Wähle sie für Meeresschaum-Farben; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
+            "value": "Nutzt dunkles Petrol mit sanften Grün- und Cyan-Akzenten für Menüs und den DELOS-Hintergrund. Wähle sie für Meeresschaum-Farben; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses dark teal with soft green and cyan accents for menus and animated backgrounds. Choose it for sea-foam colors; Material You colors must be off. Streamed game colors are unchanged."
+            "value": "Uses dark teal with soft green and cyan accents for menus and the DELOS background. Choose it for sea-foam colors; Material You colors must be off. Streamed game colors are unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa verde azulado oscuro con suaves acentos verdes y cian para los menús y los fondos animados. Elígela para colores verde espuma de mar; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
+            "value": "Usa verde azulado oscuro con suaves acentos verdes y cian para los menús y el fondo de DELOS. Elígela para colores verde espuma de mar; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise un bleu-vert sombre avec de doux accents vert et cyan pour les menus et les arrière-plans animés. Choisis-la pour des couleurs vert d'eau ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
+            "value": "Utilise un bleu-vert sombre avec de doux accents vert et cyan pour les menus et l'arrière-plan DELOS. Choisis-la pour des couleurs vert d'eau ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "メニューやアニメーション背景に、ダークティールと柔らかなグリーン、シアンのアクセントを使用します。シーフォーム系の色にしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
+            "value": "メニューや DELOS の背景に、ダークティールと柔らかなグリーン、シアンのアクセントを使用します。シーフォーム系の色にしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "메뉴와 애니메이션 배경에 어두운 틸과 부드러운 그린, 시안 강조색을 사용해요. 씨폼 색상을 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
+            "value": "메뉴와 DELOS 배경에 어두운 틸과 부드러운 그린, 시안 강조색을 사용해요. 씨폼 색상을 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa verde-azulado escuro com detalhes em verde suave e ciano nos menus e fundos animados. Escolha para cores de verde-água; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
+            "value": "Usa verde-azulado escuro com detalhes em verde suave e ciano nos menus e no fundo do DELOS. Escolha para cores de verde-água; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовує темний бірюзовий з м’якими зеленими й блакитними акцентами для меню та анімованого тла. Обери її для кольорів морської піни; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
+            "value": "Використовує темний бірюзовий з м’якими зеленими й блакитними акцентами для меню та тла DELOS. Обери її для кольорів морської піни; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用深青色搭配柔和的绿色和青色点缀，用于菜单和动态背景。适合想要海沫色调时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
+            "value": "使用深青色搭配柔和的绿色和青色点缀，用于菜单和 DELOS 背景。适合想要海沫色调时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
           }
         }
       }
@@ -98310,61 +98375,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Použije sytě fialovou s purpurovými, fialovými a zlatými akcenty pro nabídky a animovaná pozadí. Vyber ji pro rozhraní ve fialových tónech; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
+            "value": "Použije sytě fialovou s purpurovými, fialovými a zlatými akcenty pro nabídky a pozadí DELOS. Vyber ji pro rozhraní ve fialových tónech; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzt tiefes Violett mit Akzenten in Magenta, Lila und Gold für Menüs und animierte Hintergründe. Wähle sie für eine lilafarbene Oberfläche; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
+            "value": "Nutzt tiefes Violett mit Akzenten in Magenta, Lila und Gold für Menüs und den DELOS-Hintergrund. Wähle sie für eine lilafarbene Oberfläche; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses deep violet with magenta, purple and gold accents for menus and animated backgrounds. Choose it for a purple-toned interface; Material You colors must be off. Streamed game colors are unchanged."
+            "value": "Uses deep violet with magenta, purple and gold accents for menus and the DELOS background. Choose it for a purple-toned interface; Material You colors must be off. Streamed game colors are unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa violeta intenso con acentos magenta, morado y dorado para los menús y los fondos animados. Elígela para una interfaz en tonos morados; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
+            "value": "Usa violeta intenso con acentos magenta, morado y dorado para los menús y el fondo de DELOS. Elígela para una interfaz en tonos morados; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise un violet profond avec des accents magenta, pourpre et or pour les menus et les arrière-plans animés. Choisis-la pour une interface aux tons violets ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
+            "value": "Utilise un violet profond avec des accents magenta, pourpre et or pour les menus et l'arrière-plan DELOS. Choisis-la pour une interface aux tons violets ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "メニューやアニメーション背景に、ディープバイオレットとマゼンタ、パープル、ゴールドのアクセントを使用します。紫系のインターフェースにしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
+            "value": "メニューや DELOS の背景に、ディープバイオレットとマゼンタ、パープル、ゴールドのアクセントを使用します。紫系のインターフェースにしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "메뉴와 애니메이션 배경에 짙은 바이올렛과 마젠타, 퍼플, 골드 강조색을 사용해요. 보라색 톤 인터페이스를 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
+            "value": "메뉴와 DELOS 배경에 짙은 바이올렛과 마젠타, 퍼플, 골드 강조색을 사용해요. 보라색 톤 인터페이스를 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa violeta escuro com detalhes em magenta, roxo e dourado nos menus e fundos animados. Escolha para uma interface em tons de roxo; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
+            "value": "Usa violeta escuro com detalhes em magenta, roxo e dourado nos menus e no fundo do DELOS. Escolha para uma interface em tons de roxo; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовує глибокий фіолетовий з пурпуровими, бузковими й золотими акцентами для меню та анімованого тла. Обери її для інтерфейсу у фіолетових тонах; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
+            "value": "Використовує глибокий фіолетовий з пурпуровими, бузковими й золотими акцентами для меню та тла DELOS. Обери її для інтерфейсу у фіолетових тонах; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用深紫罗兰色搭配品红、紫色和金色点缀，用于菜单和动态背景。适合想要紫色调界面时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
+            "value": "使用深紫罗兰色搭配品红、紫色和金色点缀，用于菜单和 DELOS 背景。适合想要紫色调界面时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
           }
         }
       }
@@ -98375,61 +98440,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Použije švestkovou s růžovými, korálovými a modrými akcenty pro nabídky a animovaná pozadí. Vyber ji pro akcenty v růžových tónech; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
+            "value": "Použije švestkovou s růžovými, korálovými a modrými akcenty pro nabídky a pozadí DELOS. Vyber ji pro akcenty v růžových tónech; barvy Material You musí být vypnuté. Barvy streamované hry se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzt Pflaume mit Akzenten in Pink, Koralle und Blau für Menüs und animierte Hintergründe. Wähle sie für rosafarbene Akzente; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
+            "value": "Nutzt Pflaume mit Akzenten in Pink, Koralle und Blau für Menüs und den DELOS-Hintergrund. Wähle sie für rosafarbene Akzente; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses plum with pink, coral and blue accents for menus and animated backgrounds. Choose it for pink-toned accents; Material You colors must be off. Streamed game colors are unchanged."
+            "value": "Uses plum with pink, coral and blue accents for menus and the DELOS background. Choose it for pink-toned accents; Material You colors must be off. Streamed game colors are unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa ciruela con acentos rosa, coral y azul para los menús y los fondos animados. Elígela para acentos en tonos rosados; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
+            "value": "Usa ciruela con acentos rosa, coral y azul para los menús y el fondo de DELOS. Elígela para acentos en tonos rosados; los colores de Material You deben estar desactivados. Los colores del juego transmitido no cambian."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise un prune avec des accents rose, corail et bleu pour les menus et les arrière-plans animés. Choisis-la pour des accents rosés ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
+            "value": "Utilise un prune avec des accents rose, corail et bleu pour les menus et l'arrière-plan DELOS. Choisis-la pour des accents rosés ; les couleurs Material You doivent être désactivées. Les couleurs du jeu streamé ne changent pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "メニューやアニメーション背景に、プラムとピンク、コーラル、ブルーのアクセントを使用します。ピンク系のアクセントにしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
+            "value": "メニューや DELOS の背景に、プラムとピンク、コーラル、ブルーのアクセントを使用します。ピンク系のアクセントにしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "메뉴와 애니메이션 배경에 플럼과 핑크, 코랄, 블루 강조색을 사용해요. 핑크 톤 강조색을 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
+            "value": "메뉴와 DELOS 배경에 플럼과 핑크, 코랄, 블루 강조색을 사용해요. 핑크 톤 강조색을 원하면 선택하세요. Material You 색상은 꺼져 있어야 해요. 스트리밍되는 게임 색상은 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa ameixa com detalhes em rosa, coral e azul nos menus e fundos animados. Escolha para detalhes em tons de rosa; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
+            "value": "Usa ameixa com detalhes em rosa, coral e azul nos menus e no fundo do DELOS. Escolha para detalhes em tons de rosa; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовує сливовий з рожевими, кораловими й синіми акцентами для меню та анімованого тла. Обери її для рожевих акцентів; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
+            "value": "Використовує сливовий з рожевими, кораловими й синіми акцентами для меню та тла DELOS. Обери її для рожевих акцентів; кольори Material You мають бути вимкнені. Кольори гри в стрімі не змінюються."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用梅紫色搭配粉色、珊瑚色和蓝色点缀，用于菜单和动态背景。适合想要粉色调点缀时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
+            "value": "使用梅紫色搭配粉色、珊瑚色和蓝色点缀，用于菜单和 DELOS 背景。适合想要粉色调点缀时选择；需关闭Material You配色。串流游戏的颜色不受影响。"
           }
         }
       }
@@ -99805,61 +99870,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přizpůsobí animované pozadí barvám z obrázků vybrané aplikace. Vyžaduje vypnuté barvy Material You; samotná streamovaná hra se nemění."
+            "value": "Přizpůsobí pozadí DELOS barvám z obrázků vybrané aplikace. Vyžaduje vypnuté barvy Material You; samotná streamovaná hra se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passt den animierten Hintergrund an Farben aus dem Artwork der ausgewählten App an. Erfordert ausgeschaltete Material You-Farben; das gestreamte Spiel selbst bleibt unverändert."
+            "value": "Passt den DELOS-Hintergrund an Farben aus dem Artwork der ausgewählten App an. Erfordert ausgeschaltete Material You-Farben; das gestreamte Spiel selbst bleibt unverändert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adapts the animated background to colors sampled from the selected app's artwork. Requires Material You colors off; the streamed game itself is unchanged."
+            "value": "Adapts the DELOS background to colors sampled from the selected app's artwork. Requires Material You colors off; the streamed game itself is unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adapta el fondo animado a colores tomados de las ilustraciones de la app seleccionada. Requiere desactivar los colores de Material You; el juego transmitido no cambia."
+            "value": "Adapta el fondo de DELOS a colores tomados de las ilustraciones de la app seleccionada. Requiere desactivar los colores de Material You; el juego transmitido no cambia."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adapte l'arrière-plan animé aux couleurs extraites des visuels de l'appli sélectionnée. Nécessite de désactiver les couleurs Material You ; le jeu streamé lui-même ne change pas."
+            "value": "Adapte l'arrière-plan DELOS aux couleurs extraites des visuels de l'appli sélectionnée. Nécessite de désactiver les couleurs Material You ; le jeu streamé lui-même ne change pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "選択中のアプリのアートワークから抽出した色にアニメーション背景を合わせます。Material You の色をオフにする必要があります。ストリーミング中のゲーム自体は変わりません。"
+            "value": "選択中のアプリのアートワークから抽出した色に DELOS の背景を合わせます。Material You の色をオフにする必要があります。ストリーミング中のゲーム自体は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "선택한 앱의 아트워크에서 추출한 색상에 맞춰 애니메이션 배경을 조정해요. Material You 색상이 꺼져 있어야 해요. 스트리밍되는 게임 자체는 바뀌지 않아요."
+            "value": "선택한 앱의 아트워크에서 추출한 색상에 맞춰 DELOS 배경을 조정해요. Material You 색상이 꺼져 있어야 해요. 스트리밍되는 게임 자체는 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adapta o fundo animado às cores extraídas da arte do app selecionado. Requer as cores Material You desativadas; o jogo transmitido não muda."
+            "value": "Adapta o fundo do DELOS às cores extraídas da arte do app selecionado. Requer as cores Material You desativadas; o jogo transmitido não muda."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Підлаштовує анімоване тло під кольори з графіки вибраного застосунку. Потрібно вимкнути кольори Material You; сама гра в стрімі не змінюється."
+            "value": "Підлаштовує тло DELOS під кольори з графіки вибраного застосунку. Потрібно вимкнути кольори Material You; сама гра в стрімі не змінюється."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "根据所选应用图片中取样的颜色调整动态背景。需要关闭Material You颜色；串流游戏本身不受影响。"
+            "value": "根据所选应用图片中取样的颜色调整 DELOS 背景。需要关闭Material You颜色；串流游戏本身不受影响。"
           }
         }
       }
@@ -100910,61 +100975,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vybere barvy prvků rozhraní a animovaných pozadí. Pro výběr palety vypni barvy Material You; streamovaný obraz se nemění."
+            "value": "Vybere barvy prvků rozhraní a pozadí DELOS. Pro výběr palety vypni barvy Material You; streamovaný obraz se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wählt die Farben für Bedienelemente und animierte Hintergründe. Schalte Material You-Farben aus, um eine Palette auszuwählen; das gestreamte Bild bleibt unverändert."
+            "value": "Wählt die Farben für Bedienelemente und den DELOS-Hintergrund. Schalte Material You-Farben aus, um eine Palette auszuwählen; das gestreamte Bild bleibt unverändert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chooses the colors used by interface elements and animated backgrounds. Turn Material You colors off to select a palette; the streamed picture is unchanged."
+            "value": "Chooses the colors used by interface elements and the DELOS background. Turn Material You colors off to select a palette; the streamed picture is unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige los colores de los elementos de la interfaz y de los fondos animados. Desactiva los colores de Material You para seleccionar una paleta; la imagen transmitida no cambia."
+            "value": "Elige los colores de los elementos de la interfaz y del fondo de DELOS. Desactiva los colores de Material You para seleccionar una paleta; la imagen transmitida no cambia."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisit les couleurs des éléments de l'interface et des arrière-plans animés. Désactive les couleurs Material You pour sélectionner une palette ; l'image streamée ne change pas."
+            "value": "Choisit les couleurs des éléments de l'interface et de l'arrière-plan DELOS. Désactive les couleurs Material You pour sélectionner une palette ; l'image streamée ne change pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "インターフェース要素とアニメーション背景に使う色を選びます。パレットを選ぶには Material You の色をオフにしてください。ストリーミング映像は変わりません。"
+            "value": "インターフェース要素と DELOS の背景に使う色を選びます。パレットを選ぶには Material You の色をオフにしてください。ストリーミング映像は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "인터페이스 요소와 애니메이션 배경에 쓰이는 색상을 선택해요. 팔레트를 고르려면 Material You 색상을 꺼 주세요. 스트리밍 화면은 바뀌지 않아요."
+            "value": "인터페이스 요소와 DELOS 배경에 쓰이는 색상을 선택해요. 팔레트를 고르려면 Material You 색상을 꺼 주세요. 스트리밍 화면은 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escolhe as cores usadas pelos elementos da interface e pelos fundos animados. Desative as cores Material You para selecionar uma paleta; a imagem transmitida não muda."
+            "value": "Escolhe as cores usadas pelos elementos da interface e pelo fundo do DELOS. Desative as cores Material You para selecionar uma paleta; a imagem transmitida não muda."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вибирає кольори елементів інтерфейсу й анімованого тла. Вимкни кольори Material You, щоб вибрати палітру; зображення стріму не змінюється."
+            "value": "Вибирає кольори елементів інтерфейсу й тла DELOS. Вимкни кольори Material You, щоб вибрати палітру; зображення стріму не змінюється."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择界面元素和动态背景使用的颜色。关闭Material You颜色后才能选择配色；串流画面不受影响。"
+            "value": "选择界面元素和 DELOS 背景使用的颜色。关闭Material You颜色后才能选择配色；串流画面不受影响。"
           }
         }
       }
@@ -109504,61 +109569,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Motiv, barvy a animované pozadí. Změny se projeví okamžitě."
+            "value": "Motiv, barvy a pozadí DELOS. Změny se projeví okamžitě."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Theme, Farben und animierter Hintergrund. Änderungen gelten sofort."
+            "value": "Theme, Farben und DELOS-Hintergrund. Änderungen gelten sofort."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Theme, colors and the animated background. Changes apply immediately."
+            "value": "Theme, colors and the DELOS background. Changes apply immediately."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tema, colores y fondo animado. Los cambios se aplican al instante."
+            "value": "Tema, colores y fondo de DELOS. Los cambios se aplican al instante."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thème, couleurs et arrière-plan animé. Les changements s’appliquent tout de suite."
+            "value": "Thème, couleurs et arrière-plan DELOS. Les changements s’appliquent tout de suite."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "テーマ、色、アニメーション背景です。変更はすぐに反映されます。"
+            "value": "テーマ、色、DELOS の背景です。変更はすぐに反映されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "테마, 색상, 움직이는 배경을 설정해요. 변경 사항은 바로 적용돼요."
+            "value": "테마, 색상, DELOS 배경을 설정해요. 변경 사항은 바로 적용돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tema, cores e plano de fundo animado. As mudanças valem na hora."
+            "value": "Tema, cores e fundo do DELOS. As mudanças valem na hora."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Тема, кольори й анімоване тло. Зміни застосовуються одразу."
+            "value": "Тема, кольори й тло DELOS. Зміни застосовуються одразу."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "主题、颜色和动态背景。更改立即生效。"
+            "value": "主题、颜色和 DELOS 背景。更改立即生效。"
           }
         }
       }
@@ -115547,61 +115612,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pozadí"
+            "value": "Pozadí DELOS"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hintergrund"
+            "value": "DELOS-Hintergrund"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Background"
+            "value": "DELOS background"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fondo"
+            "value": "Fondo de DELOS"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrière-plan"
+            "value": "Arrière-plan DELOS"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "背景"
+            "value": "DELOS の背景"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "배경"
+            "value": "DELOS 배경"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plano de fundo"
+            "value": "Fundo do DELOS"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Тло"
+            "value": "Тло DELOS"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "背景"
+            "value": "DELOS 背景"
           }
         }
       }
