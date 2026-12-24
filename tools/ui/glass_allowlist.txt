@@ -13,6 +13,7 @@ RowPopover.swift | shape.fill(colors.bg2.opacity(0.35).color) | tint over the bl
 StreamScreen.swift | colors.scrim.color.ignoresSafeArea() | scrim of the stream's result
 StreamScreen.swift | Color.black.ignoresSafeArea().opacity( | the picture's fade to black
 HintLift.swift | Color.black.opacity(dim) | the first-use hint's dim under the lifted element
+MacUpdates.swift | Color.black.opacity(visible ? ProblemOfferCard.scrim : 0) | scrim behind the update card (Android OfferScrim)
 ProblemOfferCard.swift | Color.black.opacity(visible ? Self.scrim : 0) | scrim behind the problem offer card (Android OfferScrim)
 
 # Focus plates, glows and knob halos: focus marks, not surfaces
