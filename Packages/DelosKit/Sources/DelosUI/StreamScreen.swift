@@ -712,7 +712,7 @@ struct StreamContent: View {
             guard guidePending, !controller.menuOpen, controller.phase == .streaming else { return }
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled, !controller.menuOpen, controller.phase == .streaming else { return }
-            controller.firstUse.showGuide(input: currentTutorialInput(), device: tutorialDevice(settings),
+            controller.firstUse.showGuide(input: guideInput(), device: tutorialDevice(settings),
                                           playStation: controller.menuVariant == .playStation)
         }
         // The overlay appears and goes with its animation while it is on, the stream has arrived and, with the menu open,
