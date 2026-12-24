@@ -77,6 +77,7 @@ HomeScreen.swift | shape.fill(colors.surface2.color) | a cover's base under its 
 
 # Before iOS, iPadOS, tvOS and macOS 26: a material where Liquid Glass is not available
 GameOverview.swift | shape.fill(.ultraThinMaterial) | OverviewCard before 26
+GameOverview.swift | alpha: 0.46)) : colors.surface | OverviewCard's tint, not a fill: the card gives it to its GlassShape
 RowPopover.swift | shape.fill(.regularMaterial) | blur of the rows behind the popover before 26
 
 # Marks, separators and halos: no surface holds content

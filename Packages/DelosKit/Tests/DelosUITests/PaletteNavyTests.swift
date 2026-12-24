@@ -36,11 +36,17 @@ import Testing
         #expect(abs(colors(.ember).inPalette(navy.opacity(0.72)).alpha - 0.72) < 0.01)
     }
 
-    /// The volume dial keeps the approved look in the DELOS palette and follows the others.
+    /// The volume dial has the palette's accent, the DELOS palette's too, and its glass turns with the palette.
     @Test func theVolumeDialFollowsThePalette() {
-        #expect(VolumeDial.Look.of(colors(.delos)) == .delos)
-        let mint = VolumeDial.Look.of(colors(.mint))
-        #expect(mint.accent == colors(.mint).accent && mint.glass != VolumeDial.Look.delos.glass && mint.glass.alpha == VolumeDial.Look.delos.glass.alpha)
-        #expect(mint.text == VolumeDial.Look.delos.text)
+        for palette in Palette.allCases { #expect(VolumeDial.Look.of(colors(palette)).accent == colors(palette).accent) }
+        let delos = VolumeDial.Look.of(colors(.delos)), mint = VolumeDial.Look.of(colors(.mint))
+        #expect(mint.glass != delos.glass && abs(mint.glass.alpha - delos.glass.alpha) < 0.01)
+        #expect(mint.text == delos.text)
+    }
+
+    /// The overview's cards are dark in the dark theme alone: in the light one their text is dark.
+    @Test(arguments: Palette.allCases) func theOverviewsCardsAreLightInTheLightTheme(_ palette: Palette) {
+        #expect(light(OverviewCard.tint(colors(palette))) < 0.2)
+        #expect(OverviewCard.tint(colors(palette, dark: false)) == colors(palette, dark: false).surface)
     }
 }

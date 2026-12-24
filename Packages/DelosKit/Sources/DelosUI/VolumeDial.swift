@@ -323,17 +323,14 @@ struct VolumeDial: View {
         /// The glass's tint: the darker end of the prototype's 72 % gradient.
         let glass: RGBA
 
-        static let delos = Look(
-            text: RGBA(red: 0xEE / 255, green: 0xF3 / 255, blue: 0xFB / 255),
-            text2: RGBA(red: 0xB9 / 255, green: 0xC5 / 255, blue: 0xD8 / 255),
-            accent: RGBA(red: 0xF6 / 255, green: 0xB7 / 255, blue: 0x3C / 255),
-            badge: RGBA(red: 0x17 / 255, green: 0x23 / 255, blue: 0x35 / 255),
-            glass: RGBA(red: 0x0A / 255, green: 0x11 / 255, blue: 0x1D / 255, alpha: 0.72))
-        /// The prototype's in [palette] (the dark theme's colours); it was drawn in the DELOS palette, which keeps it as it is.
+        /// The prototype's in [palette] (the dark theme's colours), with the palette's accent (VolumeDial.kt:43-49).
         static func of(_ palette: DelosColors) -> Look {
-            let own = palette.baseHue == Palette.delos.base && palette.accentHue == Palette.delos.accent
-            return Look(text: delos.text, text2: delos.text2, accent: own ? delos.accent : palette.accent,
-                        badge: palette.inPalette(delos.badge), glass: palette.inPalette(delos.glass))
+            Look(
+                text: RGBA(red: 0xEE / 255, green: 0xF3 / 255, blue: 0xFB / 255),
+                text2: RGBA(red: 0xB9 / 255, green: 0xC5 / 255, blue: 0xD8 / 255),
+                accent: palette.accent,
+                badge: palette.inPalette(RGBA(red: 0x17 / 255, green: 0x23 / 255, blue: 0x35 / 255)),
+                glass: palette.inPalette(RGBA(red: 0x0A / 255, green: 0x11 / 255, blue: 0x1D / 255, alpha: 0.72)))
         }
         static let playStation = Look(
             text: DelosColors.playStation.text, text2: DelosColors.playStation.text2, accent: DelosColors.playStation.accent,

@@ -2223,7 +2223,8 @@ large gradients, big pictures and work done on every focus step: those are for t
 
 A dark surface with a colour of its own (the prototypes' navy: the overview's cards, the notifications, the stream menu's pills, the volume
 dial) takes it through `DelosColors.inPalette(_:)`, which turns it to the chosen palette and leaves it as it is in the DELOS palette;
-context menus and popovers have the palette's surface colour already.
+the overview's cards take the surface colour in the light theme instead, and the dial's ring has the palette's accent. Context menus
+and popovers have the palette's surface colour already.
 
 `PlainCovers` is something else: the plainer covers every Apple TV and the Mac have.
 
