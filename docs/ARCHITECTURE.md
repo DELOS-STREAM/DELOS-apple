@@ -1827,9 +1827,11 @@ the window's root, which on iPhone and iPad is `OrientationLockedContainer`, so 
 closed (1.7.0 to 1.7.2). The scene's delegate, `LandscapeScene`, keeps the phase from the callbacks it gets, and `FedScenePhase` puts it
 into the environment of the scene's views; Apple TV and the Mac have no container and keep the system's. Inactive (Control
 Center, a notification, a look at the app switcher) only releases the held keys: the stream goes on. A fold or unfold of
-iPhone Duo changes no phase. The Notification Center pulled over the whole screen is the background for the system.
-When the app goes to the background during a stream, iOS suspends it and the connection would break; the stream is
-closed at once instead (as Disconnect: the game keeps running on the PC), the loader shows, and on return the same game
+iPhone Duo changes no phase. The Notification Center pulled over the whole screen is the background for the system,
+so on iPhone and iPad a running PC stream stays for a short absence (`StreamController.shortAbsence`, 5 s, within a background task;
+Apple-only: Android's shade does not stop the activity); a stream that still connects, a stream test and Apple TV do not wait.
+When the app goes to the background for longer, iOS suspends it and the connection would break; the stream is
+closed instead (as Disconnect: the game keeps running on the PC), the loader shows, and on return the same game
 is resumed with a new connection (`StreamController.enteredBackground` / `returnedToForeground`), unless Picture in
 Picture keeps it ([below](#picture-in-picture)). While a stop runs, `StreamStops` holds a background task, so the system lets it
 finish (about 30 s at most) before it suspends the app.

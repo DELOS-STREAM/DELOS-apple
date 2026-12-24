@@ -239,6 +239,11 @@ struct StreamScreen: View {
             #if canImport(UIKit)
             controller.backgroundGrace = SystemBackgroundGrace(name: "PlayStation session park")
             #endif
+        } else {
+            #if os(iOS)
+            controller.backgroundGrace = SystemBackgroundGrace(name: "Short absence")
+            controller.shortAbsence = StreamController.shortAbsenceKeep
+            #endif
         }
         controller.presentedFrames = { await renderer.presentationCounters()?.totalFrames ?? 0 }
         // The Release log's video readings every 10 s (DELOS-apple#103), without closing the overlay's windows

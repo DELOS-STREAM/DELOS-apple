@@ -1274,6 +1274,49 @@ extension StreamControllerTests {
         #expect(controller.phase == .ended)
     }
 
+    /// iPhone and iPad: a look at the Notification Center over the whole screen keeps the stream and gives the time back.
+    @Test func aShortAbsenceKeepsTheStream() async {
+        let steps = FakeSteps(), grace = AbsenceGrace(.seconds(30))
+        let controller = await streaming(steps)
+        controller.backgroundGrace = grace
+        controller.shortAbsence = .milliseconds(200)
+        let wait = controller.enteredBackground()
+        #expect(grace.running && controller.phase == .streaming)
+        controller.returnedToForeground()
+        await wait?.value
+        try? await Task.sleep(for: .milliseconds(250))
+        #expect(!grace.running && controller.phase == .streaming && !controller.suspended && steps.stops == 0)
+        await controller.leave(quit: false)
+    }
+
+    @Test func aLongAbsenceClosesTheStream() async {
+        let steps = FakeSteps(), grace = AbsenceGrace(.seconds(30))
+        let controller = await streaming(steps)
+        controller.backgroundGrace = grace
+        controller.shortAbsence = .milliseconds(20)
+        await controller.enteredBackground()?.value
+        #expect(!grace.running && controller.suspended && steps.stops == 1)
+    }
+
+    /// The system takes its time back early, or grants too little: the stream is closed at once, never left to break.
+    @Test func withoutTheSystemsTimeAnAbsenceClosesTheStreamAtOnce() async {
+        let early = FakeSteps(), grace = AbsenceGrace(.seconds(30))
+        let first = await streaming(early)
+        first.backgroundGrace = grace
+        first.shortAbsence = .seconds(5)
+        _ = first.enteredBackground()
+        grace.expired?()
+        #expect(!grace.running && first.suspended)
+        for granted in [Duration.seconds(3), nil] {
+            let steps = FakeSteps(), grace = AbsenceGrace(granted)
+            let controller = await streaming(steps)
+            controller.backgroundGrace = grace
+            controller.shortAbsence = .seconds(5)
+            _ = controller.enteredBackground()
+            #expect(!grace.running && controller.suspended)
+        }
+    }
+
     /// Most streams are closed as the app goes to the background, where the system would suspend it in the middle of the stop.
     @Test func aRunningStopHoldsTheSystemsBackgroundTime() {
         @MainActor final class Grace: BackgroundGrace {
@@ -1344,4 +1387,19 @@ extension StreamControllerTests {
         #expect(controller.phase == .streaming)
         await controller.leave(quit: false)
     }
+}
+
+/// The system's background time as a test sets it: `granted` nil grants none.
+@MainActor private final class AbsenceGrace: BackgroundGrace {
+    let granted: Duration?
+    var expired: (@MainActor () -> Void)?
+    private(set) var running = false
+    init(_ granted: Duration?) { self.granted = granted }
+    func begin(expired: @escaping @MainActor () -> Void) -> Duration? {
+        guard let granted else { return nil }
+        self.expired = expired
+        running = true
+        return granted
+    }
+    func end() { running = false }
 }
