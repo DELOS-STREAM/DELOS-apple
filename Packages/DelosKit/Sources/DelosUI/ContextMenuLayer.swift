@@ -214,7 +214,7 @@ private struct RowPlate: View {
         let shape = RoundedRectangle(cornerRadius: stage.px(ContextMenuLayout.rowRadius), style: .continuous)
         shape.fill(color.opacity(0.17).color)
             .overlay { shape.strokeBorder(color.color, lineWidth: stage.px(ContextMenuLayout.rowRing)) }
-            .shadow(color: color.opacity(0.45).color, radius: stage.px(10))
+            .softShadow(color: color.opacity(0.45).color, radius: stage.px(10))
             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.rowFocus / 1000), value: color)
     }
 }

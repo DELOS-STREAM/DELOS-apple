@@ -89,9 +89,10 @@ struct AmbientPreview: View {
         case .glow:
             if let glow {
                 let topAndBottom = screen.height - picture.height >= screen.width - picture.width
-                TimelineView(.animation(paused: reducedMotion)) { timeline in
-                    // Held still with Reduce Motion: the light as it stands once the smoothing has settled
-                    let state = reducedMotion ? glow.settled(topAndBottom: topAndBottom) : glow.advance(to: timeline.date, topAndBottom: topAndBottom)
+                let moves = LightLook.loops(reduced: reducedMotion)
+                TimelineView(.animation(paused: !moves)) { timeline in
+                    // Held still with Reduce Motion and in the light look: the light as it stands once the smoothing has settled
+                    let state = moves ? glow.advance(to: timeline.date, topAndBottom: topAndBottom) : glow.settled(topAndBottom: topAndBottom)
                     Canvas { context, size in
                         Self.drawGlow(state, in: &context, screen: size, picture: picture, margin: Float(margin))
                     }

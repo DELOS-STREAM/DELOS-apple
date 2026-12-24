@@ -58,10 +58,13 @@ struct WelcomeIntro: View {
                         .float2(center), .float(radius), .float(wave), .float(stage.scale), .float2(proxy.size)),
                         maxSampleOffset: CGSize(width: stage.px(100), height: stage.px(100)),
                         isEnabled: !reduced && time >= IntroTimeline.shock && wave < 1)
-                Color.black
-                    .colorEffect(ShaderLibrary.bundle(.module).delosIntroCurtain(
-                        .float2(center), .float(radius), .float(stage.px(150)), .float(time < IntroTimeline.shock ? 0 : wave)))
-                    .allowsHitTesting(false)
+                // Open (the shader's clear end), it is gone: the prompt after it waits as long as the player does
+                if wave < 1 {
+                    Color.black
+                        .colorEffect(ShaderLibrary.bundle(.module).delosIntroCurtain(
+                            .float2(center), .float(radius), .float(stage.px(150)), .float(time < IntroTimeline.shock ? 0 : wave)))
+                        .allowsHitTesting(false)
+                }
                 if !reduced && time < IntroTimeline.shock + 2600 {
                     IntroDust(time: time, center: center, side: logoSide, stageScale: stage.scale, size: proxy.size,
                               accent: colors.accent, accent2: colors.accent2)

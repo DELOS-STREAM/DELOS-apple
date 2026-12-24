@@ -234,11 +234,11 @@ struct GameSettingsScreen: View {
                 .tracking(stage.tpx(GameSettingsLayout.eyebrowSize) * 0.14)
                 .foregroundStyle(colors.accent2.color)
                 .lineLimit(1)
-                .shadow(color: shadow, radius: stage.px(12), y: stage.px(3))
+                .textShadow(color: shadow, radius: stage.px(12), y: stage.px(3))
             MarqueeLabel(text: app.title, active: true)
                 .font(DelosFonts.unbounded(stage.tpx(GameSettingsLayout.nameSize)))
                 .foregroundStyle(colors.text.color)
-                .shadow(color: shadow, radius: stage.px(12), y: stage.px(3))
+                .textShadow(color: shadow, radius: stage.px(12), y: stage.px(3))
         }
     }
 

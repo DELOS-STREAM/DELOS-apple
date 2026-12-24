@@ -56,7 +56,7 @@ struct PlaceholderArt: View {
                         .font(DelosFonts.unbounded(fitted))
                         .foregroundStyle(.white)
                         .lineSpacing(0)
-                        .shadow(color: .black.opacity(0.45), radius: stage.px(12), y: stage.px(4))
+                        .textShadow(color: .black.opacity(0.45), radius: stage.px(12), y: stage.px(4))
                         .onGeometryChange(for: CGSize.self) { $0.size } action: { laidTitle = $0 }
                         .padding(.horizontal, stage.px(titleInset))
                         .padding(.bottom, stage.px(titleBottom))

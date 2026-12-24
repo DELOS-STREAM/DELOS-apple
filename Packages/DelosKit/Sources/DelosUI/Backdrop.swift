@@ -17,7 +17,7 @@ struct ShellBackdrop: View {
 
     var body: some View {
         Backdrop(appearance: appearance, hero: showsLibrary ? art.hero : nil, animate: animate && off != .artwork,
-                 stillHero: off == .artwork, stillAmbient: off == .ambient, inEffect: inEffect)
+                 stillHero: off == .artwork || LightLook.on, stillAmbient: off == .ambient, still: LightLook.on, inEffect: inEffect)
     }
 }
 
@@ -54,6 +54,9 @@ struct Backdrop: View {
     var animate = true
     /// The game background does not tilt, as with reduced motion; the animated background stands still.
     var stillHero = false, stillAmbient = false
+    /// The light look (``LightLook``): the animated background is one still picture, drawn again only when what it shows changes
+    /// (``AmbientMetalBackground/still``).
+    var still = false
     /// The backdrop lies in a layer effect, which cannot draw a view of its own (it shows SwiftUI's yellow placeholder for it): every
     /// background is then drawn in SwiftUI, as the Metal one would be.
     var inEffect = false
@@ -99,16 +102,17 @@ struct Backdrop: View {
             return AnyView(
                 AmbientMetalBackground(colors: colors, style: BackgroundStyle(kind), gameColors: gameColors, pending: pending,
                                        heroActive: heroActive, slow: systemReduceMotion, start: start, tints: tints,
-                                       paused: stillAmbient)
+                                       paused: stillAmbient, still: still)
                     .blendMode(colors.dark ? .screen : .normal)
                     .allowsHitTesting(false))
         }
         // Under a game background the animated one is a faint light: it repaints at 30 Hz at most
-        return AnyView(TimelineView(.ambient(fps: heroActive ? 30 : AmbientSchedule.rate, paused: stillAmbient || kind == .still && !heroActive)) { context in
+        return AnyView(TimelineView(.ambient(fps: heroActive ? 30 : AmbientSchedule.rate, paused: stillAmbient || still || kind == .still && !heroActive)) { context in
             let _ = BodyCount.note("backdrop")
             // The prototype advances its clock by 0.016 per 60 Hz frame (0.96 per second); reduced motion slows it down
-            let t = context.date.timeIntervalSince(start) * 0.96 * (systemReduceMotion ? 0.15 : 1)
-            let state = tints.advance(to: context.date, target: gameColors, baseTarget: heroActive ? 0.12 : 1)
+            let t = still ? AmbientMetalBackground.stillTime : context.date.timeIntervalSince(start) * 0.96 * (systemReduceMotion ? 0.15 : 1)
+            let state = still ? tints.settle(target: gameColors, baseTarget: heroActive ? 0.12 : 1)
+                : tints.advance(to: context.date, target: gameColors, baseTarget: heroActive ? 0.12 : 1)
             GeometryReader { proxy in
                 let (unit, canvas) = BackgroundParams.canvas(for: proxy.size)
                 let game = (gameColors != nil || pending) ? state.game : nil
@@ -229,6 +233,14 @@ struct BackdropTints: Equatable {
         }
         baseAlpha = baseAlpha.map { $0 + (baseTarget - $0) * Self.smoothing(0.05, dt) } ?? baseTarget
     }
+
+    /// Where ``advance(dt:target:baseTarget:)`` ends, at once: a still background has no further frame to get there.
+    mutating func settle(target: GameColors?, baseTarget: Double) {
+        if let target, target.hues.count >= 3, target.saturations.count >= 3 {
+            game = Game(hues: Array(target.hues.prefix(3)), saturations: Array(target.saturations.prefix(3)))
+        }
+        baseAlpha = baseTarget
+    }
 }
 
 /// Holds ``BackdropTints`` across the frames of the timeline, outside SwiftUI's state (it changes on every frame).
@@ -242,6 +254,12 @@ final class BackdropTintClock {
         last = date
         tints.advance(dt: dt, target: target, baseTarget: baseTarget)
         return (tints.game, tints.baseAlpha ?? baseTarget)
+    }
+
+    /// The settled values (``BackdropTints/settle(target:baseTarget:)``).
+    func settle(target: GameColors?, baseTarget: Double) -> (game: BackdropTints.Game?, baseAlpha: Double) {
+        tints.settle(target: target, baseTarget: baseTarget)
+        return (tints.game, baseTarget)
     }
 }
 
@@ -296,6 +314,7 @@ private struct HeroFade: View {
                            startPoint: .leading, endPoint: .trailing)
         }
         .compositingGroup()
+        .bakedInLightLook()
         .opacity(0.9)
         .allowsHitTesting(false)
     }
@@ -380,14 +399,7 @@ private struct HeroArt: View {
                 }
             }
             // The placeholder fades out diagonally over the screen (the rendered picture has the fade in it)
-            .mask {
-                if art.image == nil {
-                    LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.3), .init(color: .clear, location: 0.95)],
-                                   startPoint: .topTrailing, endPoint: .bottomLeading)
-                } else {
-                    Color.black
-                }
-            }
+            .modifier(PlaceholderFade(on: art.image == nil))
             .clipped()
             .task(id: "\(blur)/\(area.width)x\(area.height)") {
                 rendered = await homeArt.background(art, blur: blur, area: area)
@@ -426,6 +438,23 @@ private struct HeroArt: View {
     private struct HoldKey: Equatable {
         let playing: Bool
         let live: Bool
+    }
+}
+
+/// The diagonal fade of a placeholder background. A picture gets no mask at all: one that hides nothing is still a pass over the whole
+/// screen at every frame.
+private struct PlaceholderFade: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on {
+            content.mask {
+                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.3), .init(color: .clear, location: 0.95)],
+                               startPoint: .topTrailing, endPoint: .bottomLeading)
+            }
+        } else {
+            content
+        }
     }
 }
 

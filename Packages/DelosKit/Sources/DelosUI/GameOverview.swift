@@ -668,7 +668,7 @@ struct GameOverview: View {
                 }
             }
         }
-        .shadow(color: .black.opacity(0.6), radius: stage.px(4), y: stage.px(2))
+        .textShadow(color: .black.opacity(0.6), radius: stage.px(4), y: stage.px(2), themed: true)
     }
 
     /// The glance strip under a compact header (C, C2; audit P1 #9, Android GameOverview.kt `GlanceSection`): the ratings and the stat
@@ -1037,6 +1037,8 @@ struct OverviewCard: View {
         ZStack {
             if flat {
                 shape.fill(tint.color)
+            } else if LightLook.on {
+                GlassShape(shape, tint: tint, role: .panel)
             } else if #available(iOS 26, tvOS 26, macOS 26, *) {
                 GlassShape(shape, tint: tint, role: .panel)
             } else {
@@ -1129,7 +1131,7 @@ private struct OverviewButton: View {
                 if focused && active {
                     // A 4 px band 2–6 px outside the pill, the pill's own capsule
                     Capsule().strokeBorder(colors.accent.color, lineWidth: stage.px(4)).padding(-stage.px(OverviewSpacing.buttonRingOut))
-                        .shadow(color: colors.glow.color, radius: stage.px(primary && reduced ? 22 : 15))
+                        .softShadow(color: colors.glow.color, radius: stage.px(primary && reduced ? 22 : 15))
                         .matchedGeometryEffect(id: "overview-button-ring", in: ringNamespace)
                         .animation(.timingCurve(0.3, 1.22, 0.42, 1, duration: 0.56), value: focused)
                     if primary && scenePhase == .active && !covered && !reduced && ControllerGlyphs.shared.kind != .touch { PlayPerimeterSweep() }
@@ -1288,7 +1290,7 @@ struct OverviewCover: View {
             .frame(width: stage.px(layout.cover), height: stage.px(layout.coverHeight))
             .clipShape(RoundedRectangle(cornerRadius: stage.px(30), style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: stage.px(30), style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: stage.px(1)))
-            .shadow(color: .black.opacity(0.7), radius: stage.px(60), y: stage.px(50))
+            .softShadow(color: .black.opacity(0.7), radius: stage.px(60), y: stage.px(50))
             .scaleEffect(OverviewMotion.pullScale(pull))
             .opacity(session.landed ? 1 : 0)
             .accessibilityHidden(true)
@@ -1433,7 +1435,7 @@ private struct OverviewTitle: View {
                     .font(DelosFonts.unbounded(stage.tpx(68), .bold))
                     .lineSpacing(0)
                     .foregroundStyle(LinearGradient(colors: [colors.text.color, colors.accent2.color], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: .bottom))
-                    .shadow(color: .black.opacity(0.4), radius: stage.px(14), y: stage.px(6))
+                    .textShadow(color: .black.opacity(0.4), radius: stage.px(14), y: stage.px(6), themed: true)
                     .frame(maxWidth: stage.px(1150), alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1498,6 +1500,7 @@ private struct OverviewBackdrop: View {
                         .frame(width: stage.px(area.width), height: stage.px(area.height))
                         .saturation(OverviewMotion.deepSaturation)
                         .colorMultiply(Color(white: OverviewMotion.deepBrightness))
+                        .bakedInLightLook()
                         .opacity(deep)
                         .scaleEffect(reduced ? 1 : OverviewMotion.heroZoom(scroll))
                         .offset(y: reduced ? 0 : stage.px(OverviewMotion.heroDrift(scroll)))
@@ -1513,6 +1516,7 @@ private struct OverviewBackdrop: View {
                                                .init(color: .black, location: OverviewMotion.shadeSolid / stage.height)],
                                        startPoint: .top, endPoint: .bottom)
                     }
+                    .bakedInLightLook()
                     .opacity(shade)
             }
         }
@@ -1783,7 +1787,7 @@ private struct MediaThumb: View {
                 // view's): the picture's centre minus theirs is its distance from the carousel's middle. Mixing it with the
                 // frame in the scroll view's space put every tile left of the right edge at its rim, so only the right two
                 // moved.
-                guard let visible = proxy.bounds(of: .scrollView(axis: .horizontal)) else { return content.offset(x: 0) }
+                guard !LightLook.on, let visible = proxy.bounds(of: .scrollView(axis: .horizontal)) else { return content.offset(x: 0) }
                 return content.offset(x: OverviewMotion.parallaxShift(distance: proxy.size.width / 2 - visible.midX, width: proxy.size.width))
             }
             .frame(width: stage.px(width), height: stage.px(height))
@@ -1795,7 +1799,7 @@ private struct MediaThumb: View {
                         RingSpinner(size: 48)
                     } else {
                         InkSymbol(symbol: Symbols.playerPlay, size: 32, color: colors.accent, filled: true, centroid: true)
-                            .shadow(color: colors.accent.color.opacity(focused ? 0.7 : 0.35), radius: stage.px(focused ? 16 : 10))
+                            .softShadow(color: colors.accent.color.opacity(focused ? 0.7 : 0.35), radius: stage.px(focused ? 16 : 10))
                             .frame(width: stage.px(72), height: stage.px(72))
                             .background {
                                 GlassShape(Circle(), tint: .overArt(0.20), role: .badge, share: 1)
@@ -1809,7 +1813,7 @@ private struct MediaThumb: View {
                 if let name = item.name {
                     MarqueeLabel(text: name, active: focused, bounce: true)
                         .font(DelosFonts.figtree(stage.tpx(19), .bold)).foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.7), radius: stage.px(5)).padding(.horizontal, stage.px(16)).padding(.bottom, stage.px(14))
+                        .textShadow(color: .black.opacity(0.7), radius: stage.px(5)).padding(.horizontal, stage.px(16)).padding(.bottom, stage.px(14))
                 }
             }
         }
@@ -1898,7 +1902,7 @@ struct OverviewFlight: View {
         ZStack(alignment: .topLeading) {
             // One shadow radius for the whole flight (an animated radius would re-blur it on every frame)
             clip.fill(Color.black)
-                .shadow(color: .black.opacity(Motion.lerp(0.5, 0.7, p)), radius: stage.px(50), y: stage.px(Motion.lerp(30, 50, p)))
+                .softShadow(color: .black.opacity(Motion.lerp(0.5, 0.7, p)), radius: stage.px(50), y: stage.px(Motion.lerp(30, 50, p)))
             ZStack(alignment: .topLeading) {
                 card(path)
                 if fromArt == nil || toArt == nil || fromArt !== toArt {
@@ -1913,7 +1917,7 @@ struct OverviewFlight: View {
             ZStack {
                 clip.outset(gap / 2).stroke(colors.bg.color, lineWidth: gap)
                 clip.outset(gap + band / 2).stroke(colors.accent.color, lineWidth: band)
-                    .shadow(color: colors.glow.color.opacity(1 - p), radius: stage.px(30))
+                    .softShadow(color: colors.glow.color.opacity(1 - p), radius: stage.px(30))
             }
             .opacity(1 - p)
         }

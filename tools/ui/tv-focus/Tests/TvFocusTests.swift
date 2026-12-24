@@ -150,7 +150,7 @@ final class TvFocusTests: XCTestCase {
     /// Select on a tab of Settings gives the focus to that tab's first row, wherever the tab stands in the scrolling row, and Up from
     /// there leads back to that tab.
     func testSelectingATabFocusesItsFirstRow() {
-        launch("-DelosScreen", "settings:stream", "-DelosGlass", "plate")
+        launch("-DelosScreen", "settings:stream", "-DelosLook", "light")
         expectFocus("Aspect ratio", "Settings opened")
         let tabs = ["Stream", "Display", "Audio", "Controls", "Appearance", "Covers", "Devices", "About"]
         var at = 0
@@ -175,7 +175,7 @@ final class TvFocusTests: XCTestCase {
 
     /// The tabs stand still while the focus walks over those in sight, and choosing one does not move the row either.
     func testTheTabRowStandsStill() {
-        launch("-DelosScreen", "settings:stream", "-DelosGlass", "plate", "-DelosBackground", "still")
+        launch("-DelosScreen", "settings:stream", "-DelosLook", "light", "-DelosBackground", "still")
         expectFocus("Aspect ratio", "Settings opened")
         func x(_ tab: String) -> Double { app.buttons[tab].firstMatch.frame.midX }
         func press(_ button: XCUIRemote.Button) { XCUIRemote.shared.press(button); RunLoop.current.run(until: .now + 1) }

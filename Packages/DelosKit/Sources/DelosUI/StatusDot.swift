@@ -19,14 +19,14 @@ struct StatusDot: View {
         ZStack {
             // Off: the dim dot (text3 55 % into the background), its shadow a little below it, a faint light on its upper edge
             Circle().fill(Self.dim(colors).color)
-                .shadow(color: .black.opacity(0.6), radius: size * 0.2, y: size * 0.15)
+                .textShadow(color: .black.opacity(0.6), radius: size * 0.2, y: size * 0.15)
                 .overlay {
                     Circle().fill(Color.white.opacity(0.1)).scaleEffect(0.7).offset(y: -size * 0.125)
                 }
                 .opacity(on ? 0 : 1)
             // On: green with its glow (Android `dotGlow`, reaching 5/6 of the radius beyond the dot)
             Circle().fill(color.color)
-                .shadow(color: color.color.opacity(0.8), radius: size * 5 / 12)
+                .modifier(DotGlow(color: color.color.opacity(0.8), radius: size * 5 / 12))
                 .opacity(on ? 1 : 0)
         }
         .frame(width: size, height: size)

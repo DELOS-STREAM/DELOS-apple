@@ -149,7 +149,8 @@ struct LaunchLoader: View {
                 LaunchScene(
                     card: card, line: director.line, progress: director.timeline.progress(at: now),
                     opening: director.timeline.opening(at: now), time: now - director.start, run: director.run,
-                    reducedMotion: director.timeline.reducedMotion, lift: lift)
+                    // The light look has the still scene, not the tunnel (as on a TV on Android, StreamLoader.kt `still`)
+                    reducedMotion: director.timeline.reducedMotion || LightLook.on, lift: lift)
             }
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
@@ -372,7 +373,7 @@ struct StreamExitMotion<Content: View>: View {
             let time = since.map { timeline.date.timeIntervalSince($0) }
             content(time.map { ExitLook.cover(at: $0, reduced: reducedMotion) } ?? 0)
                 .scaleEffect(time.map { ExitLook.scale(at: $0, reduced: reducedMotion) } ?? 1)
-                .blur(radius: time.map { stage.px(ExitLook.blurRadius(at: $0, reduced: reducedMotion)) } ?? 0)
+                .softBlur(radius: time.map { stage.px(ExitLook.blurRadius(at: $0, reduced: reducedMotion)) } ?? 0)
         }
     }
 }

@@ -149,7 +149,7 @@ struct SettingsFocusPlate: View {
     }
 
     private func glides() {
-        guard GlassDetail.plates, !reduced else { return }
+        guard LightLook.on, !reduced else { return }
         if !gliding { gliding = true }
         arrival?.cancel()
         arrival = Task {
@@ -178,7 +178,7 @@ struct GlidingGlass<S: InsettableShape>: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        if gliding, GlassDetail.plates, !flat, !overMedia {
+        if gliding, LightLook.on, !flat, !overMedia {
             let line = Double(stage.px(1.5))
             // How far the mask reaches past the shape: half of the line lies outside it, and the mask's own soft ends stay off the line
             let past = line / 2 + 2
@@ -214,9 +214,14 @@ struct PlateGlow: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
+        // The light look has the plate and its ring alone: the blur and its mask were drawn again at every frame the plate glides
+        if !LightLook.on { glow }
+    }
+
+    private var glow: some View {
         let spread = stage.px(24), radius = stage.px(corner)
         let glow = tint.map { RGBA(red: $0.red, green: $0.green, blue: $0.blue, alpha: colors.glow.alpha) } ?? colors.glow
-        RoundedRectangle(cornerRadius: max(radius - spread, 0))
+        return RoundedRectangle(cornerRadius: max(radius - spread, 0))
             .fill(glow.color)
             .frame(width: max(size.width - 2 * spread, 0), height: max(size.height - 2 * spread, 0))
             .blur(radius: stage.px(25))
