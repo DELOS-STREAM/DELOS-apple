@@ -152,8 +152,28 @@ Only the owner's Mac releases (the owner signs every release, as on Android). On
 
 | What | Command | Result |
 |---|---|---|
-| iPhone, iPad and Apple TV to TestFlight | `sh tools/release-testflight.sh` | both builds uploaded to App Store Connect, then, once processed, added to the external group "DELOS testers" (`tools/testflight-distribute.py`; the first build of a version is submitted for Beta App Review); the ipas stay in `~/Releases/DELOS-apple-<build>/` |
+| iPhone, iPad and Apple TV to TestFlight | `sh tools/release-testflight.sh` | both builds uploaded to App Store Connect, then, once processed, added to the external group "DELOS testers" (`tools/testflight-distribute.py`; the first build of a version is submitted for Beta App Review); a background process then tells the DELOS bot when the build is public ("Telling the bot"); the ipas stay in `~/Releases/DELOS-apple-<build>/` |
 | Mac disk image | `sh tools/release-mac.sh <version> [notes.md]` | `~/Releases/DELOS-<version>/DELOS-<version>-mac.dmg`, Developer ID signed, notarized, stapled, Gatekeeper accepted, and `appcast.xml` (Sparkle's feed: the image signed with the update key, the notes from `notes.md` embedded); upload both to the release `v<version>`, so installed copies update themselves |
+
+**Telling the bot.** The DELOS bot announces a version on Discord once, when Android, Linux and TestFlight are all public. A
+build in the external group is not: Beta App Review can take a day. So `release-testflight.sh` ends with
+`python3 tools/testflight-distribute.py <build> --watch-public`: a background process that survives the terminal, asks App Store
+Connect every five minutes and, once the build is in testing in "DELOS testers" on iOS **and** tvOS, runs
+`DELOS_ANNOUNCE_COMMAND` with `<version> --testflight <build>` added, until that succeeds. Then it ends. The version is the build's
+own `MARKETING_VERSION`. Only one watch runs; a newer build replaces it. It does not survive a restart of the Mac: start it again
+(a launchd agent would, but macOS keeps agents off the local network until the user allows it, Apple TN3179). The App Store
+Connect key never leaves the Mac. The command is a line in `~/.appstoreconnect/delos.env` (its value is in the bot's own README);
+without it `release-testflight.sh` stops before it builds.
+
+| You want to | Command |
+|---|---|
+| See whether a build is public (tells nobody) | `python3 tools/testflight-distribute.py <build> --check-public` |
+| Follow the watch | `tail ~/Library/Logs/DELOS/testflight-public.log` |
+| Start it again after a restart, or for a build uploaded by hand | `python3 tools/testflight-distribute.py <build> --watch-public` |
+| Wait in the terminal instead | `python3 tools/testflight-distribute.py <build> --wait-public` |
+| Stop it | `kill $(cat ~/Library/Logs/DELOS/testflight-public.pid)` |
+
+A rejected review does not end the watch (the build can be sent again); the log names the state, and Apple writes an e-mail.
 
 **Mac update key** (once, on the owner's Mac): DELOS for Mac updates itself with Sparkle, which installs only updates signed
 with an EdDSA key. `sh tools/release-mac.sh keys` downloads Sparkle's tools, makes the key, keeps its private half in the login

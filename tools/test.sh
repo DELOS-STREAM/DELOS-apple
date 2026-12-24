@@ -39,6 +39,7 @@ python3 tools/ui/check_glass.py
 python3 -m unittest discover -s tools/ui 2>&1 | tail -n 1
 python3 tools/effects/check_effects.py
 python3 -m unittest discover -s tools/effects 2>&1 | tail -n 1
+python3 tools/test_testflight_distribute.py
 sh tools/hooks/test-commit-msg.sh
 sh tools/hooks/test-check-branch-name.sh
 echo "== all checks passed"

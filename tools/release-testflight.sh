@@ -11,12 +11,15 @@
 #     ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8 and ~/.appstoreconnect/delos.env with
 #     ASC_KEY_ID=<key id> and ASC_ISSUER_ID=<issuer id>. Xcode's own upload fails for this team ("Unexpected nil property
 #     at path: 'Actor/relationships/providerId'"); the API key does not go through the Xcode account.
+#   - in the same delos.env, DELOS_ANNOUNCE_COMMAND='<command>': what tells the DELOS bot that a build is public
+#     (docs/BUILDING.md, "Telling the bot").
 # DELOS_UPLOAD_ONLY=YES uploads without giving the build to the testers.
 # DELOS_EMBED_KISHI_DRIVER=YES once Apple approves the DriverKit entitlements (DELOS-apple#89); NO until then.
 set -eu
 cd "$(dirname "$0")/.."
 . "$HOME/.appstoreconnect/delos.env"
 : "${ASC_KEY_ID:?missing in ~/.appstoreconnect/delos.env}" "${ASC_ISSUER_ID:?missing in ~/.appstoreconnect/delos.env}"
+[ "${DELOS_UPLOAD_ONLY:-NO}" = YES ] || : "${DELOS_ANNOUNCE_COMMAND:?missing in ~/.appstoreconnect/delos.env, see docs/BUILDING.md}"
 kishi=${DELOS_EMBED_KISHI_DRIVER:-NO}
 build=$(sed -n 's/^CURRENT_PROJECT_VERSION = //p' Config/Version.xcconfig)
 out="$HOME/Releases/DELOS-apple-$build"
@@ -59,9 +62,11 @@ for platform in iOS tvOS; do
 done
 echo "uploaded build $build (ipas in $out)"
 # Once App Store Connect has processed it, the build goes to the external testers (first build of a version: submitted
-# for Beta App Review)
+# for Beta App Review). A background process then waits until they can install it and tells the bot, which announces the version
+# when Android and Linux are out too
 if [ "${DELOS_UPLOAD_ONLY:-NO}" = YES ]; then
-    echo "not given to the testers: python3 tools/testflight-distribute.py $build"
+    echo "not given to the testers: python3 tools/testflight-distribute.py $build && python3 tools/testflight-distribute.py $build --watch-public"
 else
     python3 tools/testflight-distribute.py "$build"
+    python3 tools/testflight-distribute.py "$build" --watch-public
 fi
