@@ -58,9 +58,9 @@ enum Motion {
     /// box's width) follows the geometry spring (``geometrySpring``).
     static let infoOut = 120.0
     static let infoInDelay = 80.0
-    /// Focus steps closer than this (ms) are a run (a held D-pad repeats every 50 ms, a held key about as often): Home's info block
-    /// holds its game through the run and fades through to the focused one once no step came for ``infoHoldSettle`` ms
-    /// (owner, 2026-12-21; DELOS-apple#102).
+    /// Single focus steps closer than this (ms) are a run: Home's info block holds its game through the run and fades through to the
+    /// focused one once no step came for ``infoHoldSettle`` ms (owner, 2026-12-21; DELOS-apple#102). A held direction waits for its
+    /// release instead (``HomeFollow``).
     static let infoHoldStep = 200.0
     static let infoHoldSettle = 120
     /// Along with that fade-through the info row and the title slide ``infoSlide`` stage pixels in the direction of the move

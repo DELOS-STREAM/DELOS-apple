@@ -130,7 +130,7 @@ struct GameSettingsScreen: View {
                 } else {
                     // The list spans from 132 to 38 short of the panel, which starts where the global settings' panel does
                     list(rows, current: current)
-                        .frame(width: stage.px(stage.width - GameSettingsLayout.listWidthLess - stage.safe.leading - stage.safe.trailing))
+                        .frame(width: stage.px(GameSettingsLayout.listWidth(stage)))
                         .padding(.leading, stage.px(GameSettingsLayout.listX + stage.safe.leading))
                         // tvOS: the list's focus section spans the stage, under the help too, so Down from any tab lands on its
                         // nearest row (as in Settings)
@@ -686,8 +686,13 @@ enum GameSettingsLayout {
     /// From the header row's bottom to the list's top edge, and the list's padding over its first row: its first row 44 px under
     /// the row (compact 20), as in the global settings.
     static let headToList = 14.0, listInnerTop = 30.0, compactListInnerTop = 20.0, listX = 132.0
-    /// The list spans from ``listX`` to the panel's left edge (38 px short of it): the stage width less this, 1080 at 1920.
-    static let listWidthLess = 840.0
+    /// The list's right edge stays this far from the panel.
+    static let listGap = 38.0
+    /// The wide layout's list, from ``listX`` to ``listGap`` short of the panel, whatever the panel's width is
+    /// (``SettingsFit/widePanel(_:)``): 1080 at 1920, where the panel is 520 wide (`GameSettingsLayout.LIST_WIDTH_LESS`).
+    static func listWidth(_ stage: Stage) -> Double {
+        stage.width - stage.safe.leading - stage.safe.trailing - listX - listGap - SettingsFit.widePanel(stage) - SettingsLayout.titleX
+    }
     /// The 520 px panel's top under the list's: level with the list's first row less the 14 px the global settings' list keeps.
     static let panelBelowList = listInnerTop - 14
     /// The banner reaches this far under the header row (its art fades out under the list's top); compact: a shorter banner.

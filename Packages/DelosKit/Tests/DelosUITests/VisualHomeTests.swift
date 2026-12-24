@@ -119,7 +119,7 @@ import Testing
     }
 
     @Test func aTVStageKeepsTheBoxInsideItsTitleSafeArea() {
-        let s = stage(1920, 1080, safe: Stage.tvTitleSafeArea)
+        let s = TestPanels.appleTV()
         let frame = SideMenuStyle(device: .tv, stage: s).frame(s)
         #expect(frame.minX > s.safe.leading && frame.minY > s.safe.top && frame.maxY < s.height - s.safe.bottom)
     }

@@ -76,6 +76,8 @@ struct InfoRow<Facts: View, Tags: View>: View {
     var travel = 0
     /// What the badges show for the same game changed (its metadata arrived, HomeScreen.kt `infoOf`): they fade in (``FadeThrough``).
     var revision: AnyHashable = 0
+    /// The game is not drawn, its row keeps its place: the focus runs past it and quiet bars stand there (``SwiftUI/View/heldBlocks(_:_:anchor:)``).
+    var away = false
     @ViewBuilder let facts: () -> Facts
     @ViewBuilder let tags: () -> Tags
     @Environment(\.stage) private var stage
@@ -106,7 +108,7 @@ struct InfoRow<Facts: View, Tags: View>: View {
     /// [content] fading through when ``identity`` changes (``FadeThrough``), fading in when only [revision] does.
     @ViewBuilder private func fading<V: View>(_ content: V, revision: AnyHashable = 0) -> some View {
         if let identity {
-            FadeThrough(identity: identity, revision: revision, travel: travel) { content }
+            FadeThrough(identity: identity, revision: revision, travel: travel, away: away) { content }
         } else {
             content
         }
@@ -251,6 +253,9 @@ struct FadeThrough<Content: View>: View {
     let identity: AnyHashable
     var revision: AnyHashable = 0
     let travel: Int
+    /// The content is not drawn and keeps its place. Set on the content itself: what leaves keeps the last value it had, so a game that
+    /// was away does not show again on its way out.
+    var away = false
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
 
@@ -260,6 +265,7 @@ struct FadeThrough<Content: View>: View {
                 content().id(revision).transition(.directionalFadeThrough(travel: 0, distance: 0))
             }
             .animation(InfoFade.animation, value: revision)
+            .opacity(away ? 0 : 1)
             .id(identity)
             .transition(.directionalFadeThrough(travel: travel, distance: stage.px(Motion.infoSlide)))
         }

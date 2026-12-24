@@ -88,6 +88,15 @@ extension TestPanels {
     static let appleNotTablets = [iPadMini, iPadMiniA20] + iPhones
 }
 
+extension TestPanels {
+    /// An Apple TV's stage at the interface scale [size]: 1920 × 1080 points at every resolution, its share of the fit, its title-safe
+    /// area and its smallest text, as the app plans it (``StageSizing/tvFitShare``).
+    static func appleTV(_ size: Double = 1) -> Stage {
+        Stage(size: CGSize(width: 1920, height: 1080), safeArea: Stage.tvTitleSafeArea,
+              sizing: StageSizing(size: size, fitShare: StageSizing.tvFitShare), minimumText: Stage.tvMinimumText)
+    }
+}
+
 /// A panel of known size (an iPad, an iPhone) as the app sees it: its window in [points], its model's panel density
 /// (``PanelSize``) and its safe area; its stage at the Automatic size is planned physically, as ``Stage`` does on the device.
 struct PhysicalPanel: CustomStringConvertible, Sendable {

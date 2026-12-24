@@ -1,3 +1,5 @@
+import DelosData
+import SwiftUI
 import Testing
 @testable import DelosUI
 
@@ -96,6 +98,50 @@ import Testing
         #expect(wide.map { close($0.column, pro.width - 2 * H.side - H.columnsGap - $0.details) } == true)
         #expect(capped >= 1)
     }
+
+    @Test func aTVShowsTheWholeRightColumn() throws {
+        // Android's TV (960 × 540 dp at .8): 2400 × 1350, where the covers give up some of their growth for the ratings and all of the facts
+        let android = try #require(H.tablet(stageWidth: 2400, stageHeight: 1350))
+        #expect(android.band >= H.detailsNeed && android.coverScale >= 1 && android.coverScale < RoomShare.coverCap)
+        #expect(android.lines == H.aboutLines)
+        // Apple TV: the same inside its title-safe area, with its smallest text
+        let stage = TestPanels.appleTV()
+        let tablet = try #require(HomeMetrics(stage: stage).tablet)
+        #expect(close(stage.textStagePx(0), 24) && H.detailsNeed(textFloor: 24) > H.detailsNeed && close(H.detailsNeed(textFloor: 0), H.detailsNeed))
+        #expect(tablet.band >= H.detailsNeed(textFloor: stage.textStagePx(0)), "band \(tablet.band)")
+        #expect(tablet.coverScale >= 1 && tablet.lines == H.aboutLines && tablet.details == H.detailsWidth)
+        // Both columns end inside the title-safe area
+        #expect(close(tablet.column + H.columnsGap + tablet.details, stage.width - stage.safe.leading - stage.safe.trailing - 2 * H.side))
+    }
+
+    #if os(macOS)
+    /// Laid out for real on Apple TV's stage: the ratings on one line, six facts and one of them on two lines fit the band whole; where
+    /// the ratings take a second line two rows of facts still do.
+    @MainActor @Test func theRightColumnFitsItsBandOnAppleTV() throws {
+        _ = DelosFonts.register()
+        let stage = TestPanels.appleTV(), tablet = try #require(HomeMetrics(stage: stage).tablet)
+        func height(_ descriptors: [String], rows: Int) throws -> Double {
+            let details = GameDetails(
+                id: 1, name: "Hollow Meridian", firstReleaseDate: 1_758_153_600, rating: 82, ratingCount: 1284, criticRating: 86, criticRatingCount: 42,
+                companies: [.init(name: "Driftlight Studios and Northvale Interactive", developer: true), .init(name: "Northvale", publisher: true),
+                            .init(name: "Glasswork", porting: true)],
+                ageRatings: [.init(organization: "PEGI", rating: "18", descriptors: descriptors)], franchises: ["Meridian"], engines: ["Unreal Engine 5"])
+            let content = OverviewContent(details: details, library: [], region: "CZ")
+            #expect(content.facts.count == 6)
+            let column = VStack(alignment: .leading, spacing: stage.px(H.detailsGap)) {
+                HeaderRatings(content: content, active: true)
+                FactsCard(content: content, rows: rows).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            let size = ImageRenderer(content: column.frame(width: stage.px(tablet.details)).environment(\.stage, stage)).nsImage?.size
+            return Double(try #require(size).height) / stage.scale
+        }
+        let whole = try height(["Violence"], rows: 3)
+        #expect(whole <= tablet.band, "\(whole) of \(tablet.band)")
+        let long = ["Blood and Gore", "Intense Violence", "Strong Language"]
+        let (all, two) = (try height(long, rows: 3), try height(long, rows: 2))
+        #expect(all > tablet.band && two <= tablet.band, "\(all), \(two) of \(tablet.band)")
+    }
+    #endif
 
     @Test func aLowTabletBandGivesUpTheLogosRoomBeforeTheDescription() {
         // A 16:10 11 in tablet at 145 % (2052 × 1283): the title box gives way to what the title needs, the description keeps its lines

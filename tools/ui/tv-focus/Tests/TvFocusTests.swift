@@ -191,4 +191,18 @@ final class TvFocusTests: XCTestCase {
         RunLoop.current.run(until: .now + 1)
         XCTAssertEqual(x("Controls"), controls, accuracy: 1, "the row moved as Audio was chosen")
     }
+
+    /// A direction held runs through the row, and the game it stops on is the one shown. The pace is the focus engine's own.
+    func testAHeldDirectionRunsThroughTheGames() {
+        launch("-DelosScreen", "home")
+        expectFocus("Celeste", "Home opened")
+        // Some six games, not round the row's end
+        XCUIRemote.shared.press(.right, forDuration: 1.3)
+        RunLoop.current.run(until: .now + 1.5)
+        XCTAssertFalse(["Celeste", "Hades"].contains { focusedNow.hasPrefix($0) }, "The focus stopped on \(focusedNow)")
+        let game = String(focusedNow.prefix { $0 != "," })
+        // Its cover and its title, a text or a logo
+        let named = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", game)).count
+        XCTAssertGreaterThan(named, 1, "\(game) has the focus and is not shown")
+    }
 }

@@ -108,6 +108,18 @@ struct HomeLayout: Equatable {
     /// iPad Pro stage it was drawn for (2405 wide: the room beside the left column), less only where the room beside the left column
     /// is less (`HomeStandard.DETAILS_WIDTH`).
     static let detailsWidth = 788.0
+    /// Tablet (A): the height of the whole right column: the rings, ``detailsGap`` and the facts card with its three rows, one of them with
+    /// a value in two lines (`HomeStandard.DETAILS_NEED`).
+    static let detailsNeed = 494.0
+
+    /// ``detailsNeed`` with no text under [textFloor] stage pixels (Apple TV, ``Stage/minimumText``): what the tiles' lines grow by.
+    static func detailsNeed(textFloor: Double) -> Double {
+        func rows(_ floor: Double) -> Double {
+            let label = max(FactTile.label, floor) * FactTile.line + FactTile.valueTop, value = max(FactTile.value, floor) * FactTile.line
+            return 2 * max(FactTile.disc, label + value) + max(FactTile.disc, label + 2 * value)
+        }
+        return detailsNeed + rows(textFloor) - rows(0)
+    }
 
     static func ringReach(_ height: Double) -> Double { HomeCompact.ringReach(height) }
 
@@ -138,15 +150,21 @@ struct HomeLayout: Equatable {
             - ScreenInsets.headerContent(.statusBar, safeTop: safeTop) - ScreenInsets.gapTop
     }
 
-    /// The tablet variant A (``HomeTablet``) on a stage [stageWidth] × [stageHeight] whose content area is clearly taller than the
-    /// Odin's (``RoomShare/tablet(compact:areaHeight:)``); nil elsewhere or where the band does not hold its left column: the title
+    /// The tablet variant A (``HomeTablet``) on a stage [stageHeight] high and [stageWidth] wide between its safe area's sides, whose
+    /// content area is clearly taller than the Odin's (``RoomShare/tablet(compact:areaHeight:)``); nil elsewhere or where the band does not hold its left column: the title
     /// box gives way first, down to what the title needs (``titleNeed``), then the description's lines, down to one (L12;
-    /// `HomeStandardInfo.kt · HomeStandard.tablet`).
-    static func tablet(stageWidth: Double, stageHeight: Double, safeTop: Double = 0, safeBottom: Double = 0) -> HomeTablet? {
+    /// `HomeStandardInfo.kt · HomeStandard.tablet`). [textFloor]: the stage's smallest text (``Stage/textStagePx(_:)`` of 0).
+    static func tablet(stageWidth: Double, stageHeight: Double, safeTop: Double = 0, safeBottom: Double = 0, textFloor: Double = 0) -> HomeTablet? {
         let area = ContentArea(stageHeight: stageHeight, safeTop: safeTop, safeBottom: safeBottom, header: .statusBar, footer: .hintBar)
         guard RoomShare.tablet(compact: false, areaHeight: area.height) else { return nil }
-        let scale = RoomShare.of(stageWidth: stageWidth, areaHeight: area.height, cap: RoomShare.coverCap)
-        let band = ringTop(stageHeight: stageHeight, safeBottom: safeBottom, scale: scale) - infoRingGap - area.top
+        let grown = RoomShare.of(stageWidth: stageWidth, areaHeight: area.height, cap: RoomShare.coverCap)
+        func band(at scale: Double) -> Double { ringTop(stageHeight: stageHeight, safeBottom: safeBottom, scale: scale) - infoRingGap - area.top }
+        // The covers give up some of their growth where that lets the whole right column in (L12; owner, 2026-12-24: a 16:9 TV)
+        let need = detailsNeed(textFloor: textFloor)
+        var scale = grown
+        while scale > 1, band(at: scale) < need { scale = max(1, scale - 0.01) }
+        if band(at: scale) < need { scale = grown }
+        let band = band(at: scale)
         let room = stageWidth - 2 * side
         let details = min(detailsWidth, room - min(columnMax, room * columnShare) - columnsGap)
         let column = room - columnsGap - details
@@ -161,8 +179,9 @@ struct HomeLayout: Equatable {
 
     /// The layout; [safeTop] and [safeBottom] are the display cutout. A tablet's (``tablet(stageWidth:stageHeight:safeTop:safeBottom:)``,
     /// first in the chain) where it applies, else the standard one on a stage [stageHeight] high.
-    init(safeTop: Double = 0, stageHeight: Double = HomeLayout.designHeight, safeBottom: Double = 0, stageWidth: Double = Stage.designWidth) {
-        if let tablet = Self.tablet(stageWidth: stageWidth, stageHeight: stageHeight, safeTop: safeTop, safeBottom: safeBottom) {
+    init(safeTop: Double = 0, stageHeight: Double = HomeLayout.designHeight, safeBottom: Double = 0, stageWidth: Double = Stage.designWidth,
+         textFloor: Double = 0) {
+        if let tablet = Self.tablet(stageWidth: stageWidth, stageHeight: stageHeight, safeTop: safeTop, safeBottom: safeBottom, textFloor: textFloor) {
             titleTop = tablet.bandTop
             titleBox = tablet.titleBox
             titleGap = Self.tabletGap
@@ -976,14 +995,10 @@ struct GameLibrary: View {
     @State private var follow = RowAnchor()
     /// Where the focused game stood, for the one that takes its place when it disappears.
     @State private var lastIndex = 0
-    /// Which way Home's title and info row slide for the focused game (``Motion/infoTravel(from:to:slides:)``).
-    @State private var infoTravel = 0
-    /// While the focus steps faster than ``Motion/infoHoldStep`` (a held D-pad repeats every 50 ms), the info block keeps the game
-    /// it showed when the run began (its index) and fades through to the focused one once the steps pause for ``Motion/infoHoldSettle``
-    /// (owner, 2026-12-21: on the Mac at 144 Hz every step's fade-through, ratings and facts piled up and the row stuttered; at a
-    /// normal pace each step looks as before). Nil: the block follows the focus.
-    @State private var heldInfo: Int?
-    @State private var lastStep = Date.distantPast
+    /// The games the info block and the game background follow the focus to, through a held direction and quick presses.
+    @State private var follower = HomeFollow()
+    /// Quick presses paused: the body asks ``follower`` again.
+    @State private var settled = 0
     @State private var infoRelease: Task<Void, Never>?
     /// Where the row shows its content, for each cover near an edge (``RowSpots``).
     @State private var spots = RowSpots()
@@ -1010,8 +1025,11 @@ struct GameLibrary: View {
         // Before the library takes the focus, the game it will take it with is the one shown
         let current = focusedIndex ?? LibraryFocus.initial(apps: ids, focused: nil, remembered: actions.homeGame(hostID: hostID))
         let focused = apps[current]
-        // The game the info block shows: the focused one, or the one it holds through a run of fast steps
-        let shown = heldInfo.flatMap { apps.indices.contains($0) ? apps[$0] : nil } ?? focused
+        let _ = settled
+        let _ = follower.update(focused: focused.id, index: current, ids: ids, holding: HoldPace.shared.holding, slides: !reduceMotion)
+        // The game the info block shows, and the one the focus rests on (HomeScreen.kt:285 `rested`)
+        let shown = apps.first { $0.id == follower.shown } ?? focused
+        let rested = apps.first { $0.id == follower.rested } ?? focused
         let metrics = HomeMetrics(stage: stage)
         let covers = metrics.covers
         let host = hosts.host(hostID)
@@ -1024,7 +1042,7 @@ struct GameLibrary: View {
             GameInfo(hostID: hostID, app: shown, pcName: host?.name ?? "", running: running == shown.id,
                      virtualDisplay: VirtualDisplayChip.shows(app: shown, support: host?.virtualDisplay),
                      playtime: actions.playtime(hostID: hostID, appID: shown.id), metrics: metrics,
-                     titleAway: descent.active, travel: infoTravel)
+                     titleAway: descent.active, travel: follower.travel, passing: follower.passing)
                 // The info block's own entrance window, in step with the covers' (HomeScreen.kt `infoIntro`)
                 .entranceScope()
                 .padding(.leading, stage.px(metrics.infoStart))
@@ -1047,7 +1065,7 @@ struct GameLibrary: View {
                     .anchoredRowContent(follow)
                     .focusDrivenScroll()
             }
-            .environment(\.focusRun, heldInfo != nil)
+            .environment(\.focusRun, follower.running)
             .entranceScope()
             .scrollClipDisabled()
             // The row is moved by the focus alone: without this a hardware keyboard's arrow keys also scroll the
@@ -1104,7 +1122,7 @@ struct GameLibrary: View {
                     return
                 }
                 let arrived = wrapTarget == now
-                followInfo(from: old, to: now)
+                settleInfo()
                 lastIndex = now
                 actions.rememberHomeGame(hostID: hostID, appID: apps[now].id)
                 // One focus step, one scroll target: this is the only thing that scrolls the row besides the player's own
@@ -1156,56 +1174,42 @@ struct GameLibrary: View {
             cancelWrap()
             infoRelease?.cancel()
         }
-        // The focused game's information is looked up (the store decides from its cache whether it is due)
-        .task(id: focused.id) {
-            // Not for every game a held arrow passes: for the one the focus rests on (#102)
+        // The information of the game the focus rests on is looked up (the store decides from its cache whether it is due), not that of
+        // the games a held direction passes (#102)
+        .task(id: rested.id) {
+            // Nor for every game quick presses pass
             try? await Task.sleep(for: .milliseconds(Motion.infoHoldStep))
             guard !Task.isCancelled else { return }
-            metadata.ensure(focused)
+            metadata.ensure(rested)
             // Focused about a second: its overview's details are fetched ahead
             try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled, metadata.hasOverview(focused) else { return }
-            await metadata.loadDetails(focused)
+            guard !Task.isCancelled, metadata.hasOverview(rested) else { return }
+            await metadata.loadDetails(rested)
         }
         // The game background follows the focus with a short delay, so it does not flicker while scrolling fast; it is loaded
         // again only when this game's own artwork changes, not at another game's download
-        .task(id: "\(GameArt.key(hostID, focused.id))#\(art.artwork.revision(hostID: hostID, appID: focused.id))") {
-            // The delay comes first: a held arrow passes a game every 50 ms, and each one's hero was read, decoded and stored
-            // before the delay cancelled it (#102)
+        .task(id: "\(GameArt.key(hostID, rested.id))#\(art.artwork.revision(hostID: hostID, appID: rested.id))") {
+            // The delay comes first: quick presses pass several games, and each one's hero was read, decoded and stored before the
+            // delay cancelled it (#102)
             try? await Task.sleep(for: .milliseconds(140))
             guard !Task.isCancelled else { return }
-            let (image, animation) = await heroImage(focused)
+            let (image, animation) = await heroImage(rested)
             guard !Task.isCancelled else { return }
-            let hero = GameArt(hostID: hostID, app: focused, image: image, animation: animation)
+            let hero = GameArt(hostID: hostID, app: rested, image: image, animation: animation)
             // The same picture again (the library shown anew, the same revision) leaves the backdrop alone
             if art.hero != hero { art.hero = hero }
         }
     }
 
-    /// The info block follows a focus step from [old] to [now]: at once after a pause, held through a run of fast steps and released
-    /// to the focused game when they pause (``heldInfo``).
-    private func followInfo(from old: Int?, to now: Int) {
-        let time = Date.now
-        let rapid = time.timeIntervalSince(lastStep) * 1000 < Motion.infoHoldStep
-        lastStep = time
+    /// After a run of quick presses the info block takes the focused game once no step came for ``Motion/infoHoldSettle`` ms.
+    private func settleInfo() {
         infoRelease?.cancel()
-        guard rapid, let old else {
-            // Which way the title and the info row slide: along the focus's move, not with reduced motion
-            if let held = heldInfo {
-                heldInfo = nil
-                infoTravel = Motion.infoTravel(from: held, to: now, slides: !reduceMotion)
-            } else {
-                infoTravel = Motion.infoTravel(from: old ?? -1, to: now, slides: !reduceMotion)
-            }
-            return
-        }
-        if heldInfo == nil { heldInfo = old }
+        guard follower.settling else { return }
         infoRelease = Task {
             try? await Task.sleep(for: .milliseconds(Motion.infoHoldSettle))
-            guard !Task.isCancelled, let held = heldInfo else { return }
-            let target = lastIndex
-            infoTravel = Motion.infoTravel(from: held, to: target, slides: !reduceMotion)
-            heldInfo = nil
+            guard !Task.isCancelled else { return }
+            follower.settle()
+            settled += 1
         }
     }
 
@@ -1502,6 +1506,8 @@ private struct GameInfo: View {
     let titleAway: Bool
     /// Which way the title and the info row slide as the game changes (``Motion/infoTravel(from:to:slides:)``).
     var travel = 0
+    /// The focus runs past the games: quiet bars stand in place of the block's content (``HeldInfo``).
+    var passing = false
     @Environment(GameMetadataModel.self) private var metadata
     @Environment(HomeArt.self) private var art
     @Environment(\.matchGameColors) private var matchGameColors
@@ -1509,6 +1515,7 @@ private struct GameInfo: View {
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.delosColors) private var colors
     @Environment(\.heroLook) private var heroLook
+    @State private var settled = SettledDetails()
 
     var body: some View {
         // Up to two genres and two themes: Steam's user tags when the game has them, else IGDB's lists; the facts first
@@ -1523,15 +1530,19 @@ private struct GameInfo: View {
         // taking no room (``AnyTransition/titleLeave(travel:distance:)``); the new one enters by itself
         let title = ZStack(alignment: .leading) {
             GameTitle(hostID: hostID, app: app, metrics: metrics, width: metrics.infoWidth, travel: travel)
+                .opacity(passing ? 0 : 1)
                 .id(GameArt.key(hostID, app.id))
                 .transition(.titleLeave(travel: travel, distance: stage.px(Motion.infoSlide)))
         }
         .animation(InfoFade.animation, value: GameArt.key(hostID, app.id))
         .modifier(TitleCrossfade(shown: titleAway, here: false))
+        // The name's or logo's own width does not cut the bar (HomeScreen.kt:1153)
+        .frame(minWidth: stage.px(min(HeldInfo.titleWidth, metrics.logoWidth(stageWidth: stage.width))), alignment: .leading)
+        .heldBlocks(passing, HeldInfo.title)
         let info = InfoRow(playtime: playtime, height: metrics.infoHeight,
                     hasFacts: running || hdr != nil || completion != nil || virtualDisplay,
                     hasTags: !genres.isEmpty || !themes.isEmpty, above: metrics.blockAbove || metrics.beside,
-                    identity: GameArt.key(hostID, app.id), travel: travel, revision: data != nil) {
+                    identity: GameArt.key(hostID, app.id), travel: travel, revision: data != nil, away: passing) {
                 if running { InfoChip(icon: Symbols.running, label: L("home_chip_running_on", pcName)) }
                 switch hdr {
                 case .hdr: NativeHDRChip()
@@ -1547,6 +1558,8 @@ private struct GameInfo: View {
                 if !genres.isEmpty { GenrePill(genres: genres, gameColors: gameColors) }
                 if !themes.isEmpty { ThemePill(themes: themes, gameColors: gameColors) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .heldBlocks(passing, HeldInfo.info)
             // Home's entrance (M1; HomeScreen.kt `infoIntro`): the info row rises in with the first covers
             .staggerEntrance(index: 0)
         if let tablet = metrics.tablet {
@@ -1554,42 +1567,45 @@ private struct GameInfo: View {
             // left column, the ratings and the facts in the right one, both centred on the band above the grown covers. Both enter with
             // Home (M1) and fade through with the game along the move; details that arrive while the game is shown fade in (the fade
             // alone), as does a box a game has and the last did not (HomeScreen.kt `TabletDetails`)
-            let details = metadata.details(for: app)
             let key = GameArt.key(hostID, app.id)
+            let now = SettledDetails.Shown(game: key, details: metadata.details(for: app))
+            let details = now.details
             HStack(alignment: .center, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     title
                     Spacer().frame(height: stage.px(metrics.titleGap))
                     info.frame(maxWidth: .infinity, alignment: .leading)
-                    FadeThrough(identity: key, revision: details != nil, travel: travel) {
-                        if let summary = details?.summary {
-                            Text(summary)
-                                .font(DelosFonts.figtree(stage.tpx(HomeLayout.aboutSize)))
-                                .lineSpacing(stage.tpx(HomeLayout.aboutSize * 0.5) - stage.px(6))
-                                .lineLimit(tablet.lines)
-                                .foregroundStyle(colors.text.color)
-                                .textShadow(color: .black.opacity(0.55), radius: stage.px(4), y: stage.px(2), themed: true)
-                                .padding(.top, stage.px(HomeLayout.tabletGap))
+                    Group {
+                        if LightLook.on {
+                            // The description's place is always as high as its lines, so the title and the info row stand still
+                            about(settled.about ?? now, lines: tablet.lines)
+                                .opacity(passing ? 0 : settled.opacity(now))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                                .frame(height: stage.px(HomeLayout.tabletGap + Double(tablet.lines) * HomeLayout.aboutLine))
+                        } else {
+                            FadeThrough(identity: key, revision: details != nil, travel: travel, away: passing) { about(now, lines: tablet.lines) }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
+                    .heldBlocks(passing, HeldInfo.about, anchor: .top)
                     .staggerEntrance(index: 1)
                 }
                 // Each column centred on the band by itself: content that is leaving or arriving moves neither the other column nor
                 // the band (HomeScreen.kt: both centred on the band)
                 .frame(width: stage.px(tablet.column), height: stage.px(tablet.band), alignment: .leading)
                 Spacer(minLength: 0)
-                FadeThrough(identity: key, revision: details != nil, travel: travel) {
-                    if let details {
-                        HomeTabletDetails(content: OverviewContent(details: details, library: [], region: Locale.current.region?.identifier),
-                                          band: tablet.band)
-                            // The ratings' and the facts' grey labels stay legible over the game background under them (Legibility)
-                            .environment(\.delosColors, Legibility.overHero(colors, stage: stage, tablet: tablet, opacity: heroLook?.opacity,
-                                                                            luma: art.hero.flatMap { art.heroLumas[$0.id] }))
+                Group {
+                    if LightLook.on {
+                        right(settled.right ?? now, tablet: tablet).opacity(passing ? 0 : settled.opacity(now))
+                    } else {
+                        FadeThrough(identity: key, revision: details != nil, travel: travel, away: passing) { right(now, tablet: tablet) }
                     }
                 }
                 .frame(width: stage.px(tablet.details), height: stage.px(tablet.band), alignment: .leading)
+                .heldBlocks(passing, HeldInfo.details)
                 .staggerEntrance(index: 2)
             }
+            .task(id: now) { if LightLook.on { await settled.take(now) } }
             // A column whose height changes with the game or with details that arrived glides to its new place on the geometry spring, so
             // the band's centring never jumps (HomeScreen.kt `detailsSize`); the fades carry their own timing
             .animation(reduceMotion ? nil : geometrySpring, value: key)
@@ -1616,6 +1632,80 @@ private struct GameInfo: View {
     }
 }
 
+extension GameInfo {
+    /// A tablet home's description of a game, nothing while its details are not known.
+    @ViewBuilder private func about(_ shown: SettledDetails.Shown, lines: Int) -> some View {
+        if let summary = shown.details?.summary {
+            Text(summary)
+                .font(DelosFonts.figtree(stage.tpx(HomeLayout.aboutSize)))
+                .lineSpacing(stage.tpx(HomeLayout.aboutSize) * 0.5 - stage.px(6))
+                .lineLimit(lines)
+                // At its lines' own height: on Apple TV's stage it was otherwise cut to one line in a place high enough for two
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(colors.text.color)
+                .textShadow(color: .black.opacity(0.55), radius: stage.px(4), y: stage.px(2), themed: true)
+                .padding(.top, stage.px(HomeLayout.tabletGap))
+        }
+    }
+
+    /// Its right column.
+    @ViewBuilder private func right(_ shown: SettledDetails.Shown, tablet: HomeTablet) -> some View {
+        if let details = shown.details {
+            HomeTabletDetails(content: OverviewContent(details: details, library: [], region: Locale.current.region?.identifier), band: tablet.band)
+                // The ratings' and the facts' grey labels stay legible over the game background under them (Legibility)
+                .environment(\.delosColors, Legibility.overHero(colors, stage: stage, tablet: tablet, opacity: heroLook?.opacity,
+                                                                luma: art.hero.flatMap { art.heroLumas[$0.id] }))
+        }
+    }
+}
+
+/// The light look's description and right column (`HomeScreen.kt · rememberSettledDetails`): they wait until the row has glided to the
+/// game (``wait``), then take it one after the other, a frame each, in the same views, and fade in. Laid out while the row moves, beside
+/// the old game's on their way out, they made every tenth frame of an Android TV late.
+@MainActor
+@Observable
+final class SettledDetails {
+    struct Shown: Equatable {
+        let game: String
+        let details: GameDetails?
+
+        /// Whether [other] shows the same: the same game, its details there or not in both.
+        func same(_ other: Shown?) -> Bool { game == other?.game && (details == nil) == (other?.details == nil) }
+    }
+
+    /// From the focus step to the first of them, ms (`TV_DETAILS_MS`).
+    static let wait = 260
+
+    /// What each shows; nil: nothing was taken yet, the first game is there at once.
+    private(set) var about: Shown?
+    private(set) var right: Shown?
+    private var fade = 1.0
+
+    /// Nothing while they still hold another game than the one [now] shown.
+    func opacity(_ now: Shown) -> Double {
+        guard let about, let right else { return 1 }
+        return now.same(about) && now.same(right) ? fade : 0
+    }
+
+    func take(_ now: Shown) async {
+        if let about, let right, !now.same(about) || !now.same(right) {
+            fade = 0
+            try? await Task.sleep(for: .milliseconds(Self.wait))
+            guard !Task.isCancelled else { return }
+        }
+        about = now
+        try? await Task.sleep(for: Self.frame)
+        guard !Task.isCancelled else { return }
+        right = now
+        guard fade < 1 else { return }
+        try? await Task.sleep(for: Self.frame)
+        guard !Task.isCancelled else { return }
+        withAnimation(Motion.fastOutSlowIn(Motion.fade)) { fade = 1 }
+    }
+
+    private static let frame = Duration.milliseconds(17)
+}
+
 extension Legibility {
     /// [colors] with the dim text (``DelosColors/text3``) as legible as ``Legibility`` asks over the game background where a tablet
     /// home's right column lies ([luma] of the shown background, at [opacity] over the theme color); [colors] itself before the
@@ -1625,7 +1715,7 @@ extension Legibility {
         let area = HeroArea.of(stageWidth: stage.width, stageHeight: stage.height)
         // The hero area is the stage with a margin round it, centred on it
         let dx = (area.width - stage.width) / 2, dy = (area.height - stage.height) / 2
-        let right = stage.width - HomeLayout.side
+        let right = stage.width - HomeLayout.side - stage.safe.trailing
         let background = luma.over(left: (right - tablet.details + dx) / area.width, top: (tablet.bandTop + dy) / area.height,
                                    right: (right + dx) / area.width, bottom: (tablet.bandTop + tablet.band + dy) / area.height,
                                    under: luminance(colors.bg), opacity: opacity)
@@ -1637,24 +1727,26 @@ extension Legibility {
 
 /// A tablet home's right column (variant A, ``HomeTablet``; HomeScreen.kt · HomeTabletDetails): the critics' and players' rings and
 /// the age rating as Game info's header shows them, their rings filling as the game comes in, and under them About's facts card
-/// while it fits the [band] (stage px). The card fills the column whatever its text (HomeScreen.kt measures it at the column's width);
-/// long values wrap inside it.
-private struct HomeTabletDetails: View {
+/// with the rows that fit the [band] whole (stage px; `GameOverview.kt · WholeRows`). The card fills the column whatever its text
+/// (HomeScreen.kt measures it at the column's width); long values wrap inside it.
+struct HomeTabletDetails: View {
     let content: OverviewContent
     let band: Double
     @Environment(\.stage) private var stage
     @State private var active = false
 
     var body: some View {
-        // The facts card under the ratings only where both fit the band, else the ratings alone
+        // In the light look the rings are there at once: they take the next game in place (HomeScreen.kt: `reducedMotion || tv`)
+        let filled = active || LightLook.on
+        // The facts card under the ratings with as many whole rows as fit the band, else the ratings alone
         ViewThatFits(in: .vertical) {
-            if !content.facts.isEmpty {
+            ForEach(Array(stride(from: FactTile.rows(content.facts.count), through: 1, by: -1)), id: \.self) { rows in
                 VStack(alignment: .leading, spacing: stage.px(HomeLayout.detailsGap)) {
-                    HeaderRatings(content: content, active: active)
-                    FactsCard(content: content).frame(maxWidth: .infinity, alignment: .leading).background(OverviewCard())
+                    HeaderRatings(content: content, active: filled)
+                    FactsCard(content: content, rows: rows).frame(maxWidth: .infinity, alignment: .leading).background(OverviewCard())
                 }
             }
-            HeaderRatings(content: content, active: active)
+            HeaderRatings(content: content, active: filled)
         }
         .frame(maxHeight: stage.px(band))
         .onAppear { active = true }
@@ -1877,7 +1969,7 @@ private struct Cover: View, Equatable {
     @Environment(\.stage) private var stage
     @Environment(\.artMotion) private var artMotion
     @Environment(\.displayScale) private var displayScale
-    /// A run of fast focus steps is going on: the Game info hint waits for the cover the focus stops on (``GameLibrary/heldInfo``).
+    /// A run of fast focus steps is going on: the Game info hint waits for the cover the focus stops on (``HomeFollow``).
     @Environment(\.focusRun) private var focusRun
     @State private var shown: CGImage?
     /// The animation of the SteamGridDB cover shown, when it is one.
@@ -2253,7 +2345,7 @@ extension FocusDirection {
 
 
 extension EnvironmentValues {
-    /// Home's focus is in a run of fast steps (a held D-pad): what follows the focused game with an animation of its own (the info
-    /// block, the cover's Game info hint) waits for the game the run stops on (``GameLibrary``; DELOS-apple#102).
+    /// Home's focus is in a run of steps (a held D-pad, quick presses): what follows the focused game with an animation of its own (the info
+    /// block, the cover's Game info hint) waits for the game the run stops on (``HomeFollow``; DELOS-apple#102).
     @Entry var focusRun = false
 }

@@ -186,14 +186,26 @@ import Testing
         let safe = Stage.safeArea(system: system, minimum: Stage.tvTitleSafeArea)
         #expect(safe.top == 60 && safe.bottom == 60 && safe.leading == 90 && safe.trailing == 90)
         #expect(Stage.safeArea(system: EdgeInsets(top: 0, leading: 59, bottom: 0, trailing: 0), minimum: EdgeInsets()).leading == 59)
-        // A 1080p and a 4K Apple TV both give the app 1920 × 1080 points: one stage pixel is one point
-        let stage = Stage(size: CGSize(width: 1920, height: 1080), safeArea: safe, minimumText: Stage.tvMinimumText)
-        #expect(stage.scale == 1 && stage.safe.leading == 90)
+        // A 1080p and a 4K Apple TV both give the app 1920 × 1080 points
+        let stage = TestPanels.appleTV()
+        #expect(stage.scale == StageSizing.tvFitShare && abs(stage.safe.leading * stage.scale - 90) < 1e-9)
+    }
+
+    /// The legibility floor does not take the TV's share back: at every interface scale the stage is as large as the share makes it.
+    @Test(arguments: [0.8, 1, 1.2])
+    func theTVsShareHoldsAtEveryInterfaceScale(size: Double) {
+        let stage = TestPanels.appleTV(size)
+        #expect(abs(stage.scale - StageSizing.tvFitShare * size) < 1e-9 && stage.scale > Stage.minPointsPerPixel)
+        #expect(!stage.compact && stage.shape == .standard)
+        // Android's TV stage, 2400 × 1350, inside the title-safe area
+        if size == 1 {
+            #expect(stage.height - stage.safe.top - stage.safe.bottom >= 1350 && stage.width - stage.safe.leading - stage.safe.trailing >= 2400)
+        }
     }
 
     @Test func captionsAreRaisedToTheTVMinimumAndLargerTextIsKept() {
-        let tv = Stage(size: CGSize(width: 1920, height: 1080), minimumText: Stage.tvMinimumText)
-        #expect(tv.tpx(16) == 24 && tv.tpx(26) == 26)
+        let tv = TestPanels.appleTV()
+        #expect(abs(tv.tpx(16) - tv.px(24)) < 1e-9 && tv.tpx(26) == tv.px(26) && abs(tv.textStagePx(16) - 24) < 1e-9)
         #expect(Stage(size: CGSize(width: 1920, height: 1080), minimumText: 0).tpx(16) == 16)
     }
 
