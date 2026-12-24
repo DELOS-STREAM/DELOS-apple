@@ -273,6 +273,7 @@ struct StreamScreen: View {
             toasts?.show(L(on ? "pan_zoom_mode_enabled" : "pan_zoom_mode_disabled"), icon: Symbols.info, durationMs: ToastTiming.streamShortMs)
         }
         controller.leavingHold = .seconds(ExitLook.handoff(reduced: reducedMotion))
+        controller.leavingFade = .seconds(ExitLook.fade(reduced: reducedMotion))
         controller.warningsDisabled = settings.bool(.disableWarnings)
         // The Bitrate page's recommendation: the last link test of this PC on this kind of network (StreamMenu.kt:420-436)
         controller.bitrateRecommendation = { [hostID, settings] in
@@ -644,7 +645,8 @@ struct StreamContent: View {
                 }
             case .leaving, .ended:
                 if exitScene, let exitPortal, let leavingSince {
-                    StreamExitScene(portal: exitPortal, since: leavingSince, reducedMotion: reducedMotion, focus: focus)
+                    StreamExitScene(
+                        portal: exitPortal, since: leavingSince, over: controller.leavingOver, reducedMotion: reducedMotion, focus: focus)
                 }
             case .failed(let text):
                 StreamResultLayer(

@@ -23,15 +23,17 @@ private final class FakeSteps: StreamSteps {
     /// A console's steps, reported after ``stages``.
     var consoleStages: [ConsoleStage] = []
     var quitSucceeds = true
-    /// `launch` waits for ``finishLaunch()``, `stop` for ``finishStop()``.
+    /// `launch` waits for ``finishLaunch()``, `stop` for ``finishStop()``, `quitApp` for ``finishQuit()``.
     var holdsLaunch = false
     var holdsStop = false
+    var holdsQuit = false
     private(set) var launchedOn: DisplayInfo?
     private(set) var stops = 0
     private(set) var quits = 0
     private var gate: CheckedContinuation<Void, Never>?
     private var launchGate: CheckedContinuation<Void, Never>?
     private var stopGate: CheckedContinuation<Void, Never>?
+    private var quitGate: CheckedContinuation<Void, Never>?
 
     init() {
         (events, continuation) = AsyncStream.makeStream(of: StreamEvent.self)
@@ -83,8 +85,16 @@ private final class FakeSteps: StreamSteps {
 
     func quitApp() async -> Bool {
         quits += 1
+        if holdsQuit { await withCheckedContinuation { quitGate = $0 } }
         return quitSucceeds
     }
+
+    func finishQuit() {
+        quitGate?.resume()
+        quitGate = nil
+    }
+
+    var isQuitting: Bool { quitGate != nil }
 }
 
 @MainActor
@@ -98,6 +108,25 @@ private let iPhone = DisplayInfo(pixelWidth: 1290, pixelHeight: 2796, maxFramesP
 
 @MainActor private final class PresentedFrameCount {
     var value = 17
+}
+
+@MainActor private final class Toasts {
+    private(set) var items: [(text: String, kind: ToastKind?)] = []
+
+    func attach(to controller: StreamController) {
+        controller.toast = { [self] text, kind, _ in items.append((text, kind)) }
+    }
+}
+
+/// A controller whose stream runs.
+@MainActor
+private func streaming(_ steps: FakeSteps, stops: StreamStops = StreamStops()) async -> StreamController {
+    let controller = StreamController(stops: stops) { steps }
+    controller.start(display: iPhone)
+    await eventually { steps.isConnecting }
+    steps.finishConnect()
+    await eventually { controller.phase == .streaming }
+    return controller
 }
 
 @MainActor
@@ -427,32 +456,30 @@ private let iPhone = DisplayInfo(pixelWidth: 1290, pixelHeight: 2796, maxFramesP
             await controller.leave(quit: quit)
             #expect(controller.phase == .ended)
             #expect(!controller.menuOpen)
+            await eventually { steps.stops == 1 }
             #expect(steps.stops == 1)
             #expect(steps.quits == (quit ? 1 : 0))
         }
     }
 
-    @Test func aRefusedQuitIsReported() async {
+    /// DelosStreamActivity.java:1822-1831: the library comes back with an error toast, not the result of a lost stream.
+    @Test func aRefusedQuitIsAToastInTheLibrary() async {
         let steps = FakeSteps()
         steps.quitSucceeds = false
-        let controller = StreamController { steps }
-        controller.start(display: iPhone)
-        await eventually { steps.isConnecting }
-        steps.finishConnect()
-        await eventually { controller.phase == .streaming }
+        let toasts = Toasts()
+        let controller = await streaming(steps)
+        toasts.attach(to: controller)
         await controller.leave(quit: true)
-        #expect(controller.phase == .failed(StreamText.quitFailure(appName: "Desktop")))
+        #expect(controller.phase == .ended)
+        #expect(toasts.items.map(\.text) == [StreamText.quitFailure(appName: "Desktop")])
+        #expect(toasts.items.map(\.kind) == [.error])
     }
 
-    @Test func aSecondLeaveWaitsForTheFirstToFinish() async {
+    @Test func aSecondLeaveReturnsWithTheFirst() async {
         let steps = FakeSteps()
         steps.holdsStop = true
-        let controller = StreamController { steps }
-        controller.start(display: iPhone)
-        await eventually { steps.isConnecting }
-        steps.finishConnect()
-        await eventually { controller.phase == .streaming }
-        let first = Task { await controller.leave(quit: false) }
+        let controller = await streaming(steps)
+        let first = Task { await controller.leave(quit: true) }
         await eventually { steps.isStopping }
         // What the app does on Command-Q after the screen's own leaving has begun
         var secondReturned = false
@@ -461,12 +488,12 @@ private let iPhone = DisplayInfo(pixelWidth: 1290, pixelHeight: 2796, maxFramesP
             secondReturned = true
         }
         try? await Task.sleep(for: .milliseconds(50))
-        #expect(!secondReturned && controller.phase != .ended, "the disconnect is not over")
+        #expect(!secondReturned && controller.phase != .ended, "the PC has not quit the app")
         steps.finishStop()
         await first.value
         await second.value
         #expect(secondReturned && controller.phase == .ended)
-        #expect(steps.stops == 1)
+        #expect(steps.stops == 1 && steps.quits == 1)
     }
 
     @Test func leavingWhileConnectingIsNoFailure() async {
@@ -659,7 +686,64 @@ extension StreamControllerTests {
         #expect(steps.quits == 1)
     }
 
-    @Test func aLeavingWithoutTheSceneEndsAsSoonAsTheStreamStopped() async {
+    /// DELOS-apple#112: the stop goes on behind the library (DelosStreamActivity.java:1741-1770), however long it takes.
+    @Test func disconnectBringsTheLibraryBackWhileTheStopStillRuns() async {
+        let steps = FakeSteps()
+        steps.holdsStop = true
+        let stops = StreamStops()
+        let controller = await streaming(steps, stops: stops)
+        controller.leavingHold = .milliseconds(100)
+        await controller.leave(quit: false, scene: true)
+        #expect(controller.phase == .ended)
+        #expect(controller.leavingOver == .distantPast, "the scene has nothing to wait for")
+        #expect(steps.isStopping && stops.busy)
+        steps.finishStop()
+        await eventually { !stops.busy }
+        #expect(!stops.busy)
+    }
+
+    /// Shell.kt:554-570: the portal and its text stay until the PC has quit the game.
+    @Test func quitKeepsItsSceneUntilThePCHasAnswered() async {
+        let steps = FakeSteps()
+        steps.holdsQuit = true
+        let controller = await streaming(steps)
+        controller.leavingHold = .milliseconds(20)
+        controller.leavingFade = .milliseconds(100)
+        let leaving = Task { await controller.leave(quit: true, scene: true) }
+        await eventually { steps.isQuitting }
+        try? await Task.sleep(for: .milliseconds(80))
+        guard case .leaving = controller.phase else { Issue.record("left before the PC answered"); return }
+        #expect(controller.leavingOver == nil)
+        let answered = ContinuousClock.now
+        steps.finishQuit()
+        await leaving.value
+        #expect(controller.phase == .ended)
+        #expect(controller.leavingOver != nil)
+        #expect(ContinuousClock.now - answered >= .milliseconds(95), "the scene still fades")
+    }
+
+    /// Shell.kt:566: after 25 s the library comes back anyway; the PC's late answer is a toast there, with the stream's screen
+    /// long gone.
+    @Test func aQuitWithoutAnAnswerEndsAnywayAndItsResultComesLater() async {
+        let steps = FakeSteps()
+        steps.holdsQuit = true
+        let toasts = Toasts()
+        let stops = StreamStops()
+        var controller: StreamController? = await streaming(steps, stops: stops)
+        #expect(controller?.quitWait == .seconds(25))
+        controller?.quitWait = .milliseconds(80)
+        toasts.attach(to: controller!)
+        await controller?.leave(quit: true, scene: true)
+        #expect(controller?.phase == .ended)
+        #expect(stops.busy && toasts.items.isEmpty)
+        controller = nil
+        steps.finishQuit()
+        await eventually { !stops.busy }
+        #expect(toasts.items.map(\.text) == [StreamText.quitSuccess(appName: "Desktop")])
+        #expect(toasts.items.map(\.kind) == [.success])
+    }
+
+    @Test func aLeavingWithoutTheSceneEndsAtOnce() async {
         let steps = FakeSteps()
         let controller = StreamController { steps }
         controller.leavingHold = .seconds(30)
@@ -670,19 +754,6 @@ extension StreamControllerTests {
         await controller.leave(quit: false)
         #expect(controller.phase == .ended)
         #expect(!controller.leavingScene && !controller.leavingQuit)
-    }
-
-    @Test func aFailedQuitShowsTheResultWithoutWaitingForTheScene() async {
-        let steps = FakeSteps()
-        steps.quitSucceeds = false
-        let controller = StreamController { steps }
-        controller.leavingHold = .seconds(30)
-        controller.start(display: iPhone)
-        await eventually { steps.isConnecting }
-        steps.finishConnect()
-        await eventually { controller.phase == .streaming }
-        await controller.leave(quit: true, scene: true)
-        if case .failed = controller.phase {} else { Issue.record("expected the result overlay") }
     }
 
     @Test func theNameOfTheGameAndThePCAreTheLaunchScenesWords() {
@@ -1125,6 +1196,57 @@ extension StreamControllerTests {
         await newStream.leave(quit: false)
     }
 
+    /// The player is told what the loader waits for, and can still cancel it.
+    @Test func aNewStreamSaysThatItWaitsForTheOldOne() async {
+        let stops = StreamStops()
+        let running = stops.begin()
+        let controller = StreamController(stops: stops) { FakeSteps() }
+        controller.previousStreamToldAfter = .milliseconds(20)
+        controller.previousStreamPatience = .seconds(600)
+        controller.start(display: iPhone)
+        #expect(controller.line != L("stream_loader_lines_previous_stream"))
+        await eventually { controller.line == L("stream_loader_lines_previous_stream") }
+        #expect(controller.line == L("stream_loader_lines_previous_stream"))
+        #expect(controller.phase == .connecting && controller.loaderCancellable)
+        await controller.leave(quit: false)
+        running.end()
+    }
+
+    /// A stop that never returns (DELOS-apple#112): the player reads that the stream did not start; Try again works as soon as
+    /// the old stream has stopped after all.
+    @Test func aNewStreamDoesNotWaitForEver() async {
+        let stops = StreamStops()
+        let running = stops.begin()
+        let steps = FakeSteps()
+        let controller = StreamController(stops: stops) { steps }
+        #expect(controller.previousStreamPatience == .seconds(30))
+        controller.previousStreamPatience = .milliseconds(20)
+        controller.start(display: iPhone)
+        await eventually { controller.phase != .connecting }
+        #expect(controller.phase == .failed(StreamText.previousStream()))
+        #expect(steps.launchedOn == nil)
+        running.end()
+        controller.retry()
+        await eventually { steps.isConnecting }
+        #expect(steps.launchedOn == iPhone)
+        await controller.leave(quit: false)
+    }
+
+    /// A stop that is over sooner is not worth a word.
+    @Test func aShortWaitForTheOldStreamIsNotTold() async {
+        let stops = StreamStops()
+        let running = stops.begin()
+        let steps = FakeSteps()
+        let controller = StreamController(stops: stops) { steps }
+        controller.start(display: iPhone)
+        let line = controller.line
+        try? await Task.sleep(for: .milliseconds(150))
+        running.end()
+        await eventually { steps.isConnecting }
+        #expect(steps.isConnecting && controller.line == line)
+        await controller.leave(quit: false)
+    }
+
     @Test func aStreamLeftWhileItWaitsNeverContactsThePC() async {
         let stops = StreamStops()
         let running = stops.begin()
@@ -1148,7 +1270,7 @@ extension StreamControllerTests {
         #expect(stops.busy, "the second stop still runs")
         second.end()
         #expect(!stops.busy)
-        #expect(await stops.awaitIdle { false })
+        #expect(await stops.awaitIdle(atMost: .zero) { false } == .idle)
     }
 
     @Test func aConnectionWithoutAnyShownFrameFailsToStartAndStops() async {

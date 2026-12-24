@@ -11,6 +11,13 @@ final class StreamStops {
 
     /// How often a waiting stream asks whether it should still wait (the player can cancel its loader meanwhile), `POLL_MS`.
     static let pollMs = 100
+    /// How long a new stream waits for the old one before it gives up with words (``StreamText/previousStream()``): longer
+    /// than Quit game asks the PC (``QuitRequest``). Android waits without an end; there the player can only cancel.
+    nonisolated static let patience: Duration = .seconds(30)
+    /// A wait this long is told in the loader; most stops are over sooner.
+    nonisolated static let toldAfter: Duration = .seconds(1)
+
+    enum Wait { case idle, unwanted, tooLong }
 
     private var running = 0
 
@@ -23,14 +30,16 @@ final class StreamStops {
         return Stop(owner: self)
     }
 
-    /// Waits until no stop runs: true then, false once `keepWaiting` says the new stream is no longer wanted. A stream calls
-    /// it before it contacts the PC.
-    func awaitIdle(keepWaiting: @MainActor () -> Bool) async -> Bool {
+    /// Waits until no stop runs, at most `limit`; ends with `unwanted` once `keepWaiting` says the new stream is no longer
+    /// wanted. A stream calls it before it contacts the PC.
+    func awaitIdle(atMost limit: Duration, keepWaiting: @MainActor () -> Bool = { true }) async -> Wait {
+        let end = ContinuousClock.now.advanced(by: limit)
         while running > 0 {
-            if !keepWaiting() { return false }
+            if !keepWaiting() { return .unwanted }
+            if ContinuousClock.now >= end { return .tooLong }
             try? await Task.sleep(for: .milliseconds(Self.pollMs))
         }
-        return true
+        return .idle
     }
 
     fileprivate func ended() {

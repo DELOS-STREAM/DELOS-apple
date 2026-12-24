@@ -172,10 +172,14 @@ enum StreamText {
     }
 
     /// The PC was asked to quit the game and did not (`stream_quit_failed`); without a name the plain "Failed to quit"
-    /// (`applist_quit_fail`, DelosStreamActivity.java:1802-1808).
-    static func quitFailure(appName: String) -> ResultText {
-        let title = appName.isEmpty ? L("applist_quit_fail") : L("stream_quit_failed", appName)
-        return ResultText(title: title, sentence: "", details: nil)
+    /// (`applist_quit_fail`, DelosStreamActivity.java:1824-1830).
+    static func quitFailure(appName: String) -> String {
+        appName.isEmpty ? L("applist_quit_fail") : L("stream_quit_failed", appName)
+    }
+
+    /// The stream before this one did not stop (``StreamStops/patience``).
+    static func previousStream() -> ResultText {
+        ResultText(title: L("stream_result_start_title"), sentence: L("stream_result_previous_stream"), details: nil)
     }
 
     /// The exit scene's label of Quit game (StreamExit.kt:79-83): the game's name, or "Quitting the app" without one.
@@ -198,6 +202,8 @@ enum StageLines {
         case platform, nameResolution, rtsp, controlStream, videoStream, audioStream, inputStream
         /// The PC did not answer the launch yet and is asked again (`unlocking_or_starting`, DelosStreamActivity.java:1663).
         case unlocking
+        /// The stream before this one still stops (``StreamStops``); Android waits without a word.
+        case previousStream
         /// A console: woken and asked for its session (Android `PsConnection.STAGE_WAKE`), then the stream opened (`STAGE_STREAM`).
         case playStationWake, playStationSession
         /// Internet play's steps (PsRemoteStep.stage, StreamLoader.STAGE_LINES of DELOS for Android); both holes share theirs.
@@ -261,6 +267,8 @@ enum StageLines {
              L("stream_loader_lines_input_stream_2", pc)]
         case .unlocking:
             [L("stream_loader_lines_unlocking_0", pc), L("stream_loader_lines_unlocking_1", pc)]
+        case .previousStream:
+            [L("stream_loader_lines_previous_stream")]
         case .playStationWake:
             [L("stream_loader_lines_ps_wake_0", pc), L("stream_loader_lines_ps_wake_1", pc), L("stream_loader_lines_ps_wake_2", pc)]
         case .playStationSession:

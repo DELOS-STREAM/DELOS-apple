@@ -886,5 +886,29 @@
     "pt-BR": "A parte da interface terminou. Agora inicie um jogo de um PC e continue se movendo nele.",
     "uk": "Частину з інтерфейсом завершено. Тепер запусти гру з ПК і постійно рухайся в ній.",
     "zh-Hans": "界面部分已完成。现在从电脑启动一款游戏，并持续移动。"
+  },
+  "stream_loader_lines_previous_stream": {
+    "en": "Waiting for the last stream to close",
+    "cs": "Čekám, až se ukončí minulý stream",
+    "de": "Warten, bis der letzte Stream beendet ist",
+    "es": "Esperando a que se cierre el último stream",
+    "fr": "En attente de la fermeture du dernier stream",
+    "ja": "前のストリームが終了するのを待っています",
+    "ko": "이전 스트림이 종료되기를 기다리는 중이에요",
+    "pt-BR": "Aguardando o último stream encerrar",
+    "uk": "Чекаємо, поки завершиться попередній стрім",
+    "zh-Hans": "正在等待上一个串流结束"
+  },
+  "stream_result_previous_stream": {
+    "en": "The last stream is still closing. Try again in a moment. If that does not help, close DELOS and open it again.",
+    "cs": "Minulý stream se ještě ukončuje. Zkus to za chvíli znovu. Když to nepomůže, zavři aplikaci DELOS a znovu ji otevři.",
+    "de": "Der letzte Stream wird noch beendet. Versuche es gleich noch einmal. Wenn das nicht hilft, schließe DELOS und öffne es erneut.",
+    "es": "El último stream aún se está cerrando. Vuelve a intentarlo en un momento. Si no funciona, cierra DELOS y ábrelo de nuevo.",
+    "fr": "Le dernier stream est encore en cours de fermeture. Réessaie dans un instant. Si cela ne suffit pas, ferme DELOS et rouvre l’app.",
+    "ja": "前のストリームがまだ終了処理中です。少し待ってから再試行してください。それでも変わらない場合は、DELOS を終了して開き直してください。",
+    "ko": "이전 스트림이 아직 종료되는 중이에요. 잠시 후 다시 시도해 주세요. 그래도 안 되면 DELOS 를 닫았다가 다시 열어 주세요.",
+    "pt-BR": "O último stream ainda está encerrando. Tente novamente em instantes. Se não adiantar, feche o app DELOS e abra-o de novo.",
+    "uk": "Попередній стрім ще завершується. Спробуй ще раз за мить. Якщо не допоможе, закрий DELOS і відкрий знову.",
+    "zh-Hans": "上一个串流仍在结束中。请稍后重试。如果仍然不行，请关闭 DELOS 再重新打开。"
   }
 }

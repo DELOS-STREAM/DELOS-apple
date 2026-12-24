@@ -183,12 +183,7 @@ final class LiveStream: StreamSteps {
             return false
         }
         DiagLog.i("Quit", "Quit from the stream menu")
-        do {
-            try await client.cancel(pin: pin)
-            return true
-        } catch {
-            return false
-        }
+        return await QuitRequest.send { try await client.cancel(pin: pin) }
     }
 
     /// Vibepollo's paired HTTPS command (`NvConnection.setRuntimeBitrate`, NvConnection.java:508-513) to the PC this

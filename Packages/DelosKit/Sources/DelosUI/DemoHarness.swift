@@ -24,6 +24,7 @@ import UniformTypeIdentifiers
 ///   -DelosDemoCommands "w1 menu w1 down accept"   commands routed like a controller's: up down left right accept back menu options toast prevtab nexttab, w<seconds>;
 ///                                       over a stream: streammenu (opens or closes the stream menu, as a controller's Home tap; then
 ///                                       the directions, accept and back drive the dock, its pages and Quit game);
+///                                       over the library: startstream (the stream of -DelosScreen stream again, after leaving it);
 ///                                       over streampreview: streammenu too, and streampage (opens or closes the Statistics page);
 ///                                       every command waits until something can take it (the library loaded, no PC being woken);
 ///                                       input kinds: touch (a finger begins a touch, through the window's probe), click (the pointer's), pad (a controller's button);
@@ -329,8 +330,8 @@ enum DemoHarness {
     }
 
     /// `streammenu` over a stream: the stream menu opens (or closes) through the stream's own input path, as the Siri
-    /// Remote's menu command does there, the same ``StreamController/openMenu()`` a controller's Home tap calls. True when
-    /// [name] was one.
+    /// Remote's menu command does there, the same ``StreamController/openMenu()`` a controller's Home tap calls.
+    /// `startstream` over the library: the demo stream again (a game started there asks the PC first). True when [name] was one.
     @MainActor static func streamMenu(_ name: String, navigator: Navigator, router: ShellRouter) -> Bool {
         if let preview = router.actions.interfaceTest.streamMenu, navigator.current == .streamMenuPreview {
             switch name {
@@ -338,6 +339,10 @@ enum DemoHarness {
             case "streampage": preview.setPage(!preview.controller.menu.isOpen)
             default: return false
             }
+            return true
+        }
+        if name == "startstream" {
+            if !navigator.current.isStream { navigator.openStream(hostID: hostID, appID: 4) }
             return true
         }
         guard name == "streammenu" else { return false }

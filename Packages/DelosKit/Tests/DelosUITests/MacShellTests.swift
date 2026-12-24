@@ -38,6 +38,32 @@ import Testing
         #expect(!left)
     }
 
+    /// The library is back while the stream still stops (``StreamController/leave(quit:scene:)``): quitting waits for it.
+    @Test func leavingWaitsForAStreamThatStillStopsBehindTheLibrary() async {
+        let stops = StreamStops()
+        let shutdown = StreamShutdown(stops: stops)
+        let running = stops.begin()
+        #expect(shutdown.hasStream)
+        var left = false
+        let leaving = Task {
+            await shutdown.leaveAll(timeout: .seconds(60))
+            left = true
+        }
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(!left, "quit while the stream still stops")
+        running.end()
+        await leaving.value
+        #expect(!shutdown.hasStream)
+    }
+
+    @Test func aStopThatHangsDoesNotKeepTheAppOpen() async {
+        let stops = StreamStops()
+        let running = stops.begin()
+        await StreamShutdown(stops: stops).leaveAll(timeout: .milliseconds(100))
+        #expect(stops.busy)
+        running.end()
+    }
+
     @Test func aStreamThatLeftEarlierIsNotLeftAgain() async {
         let shutdown = StreamShutdown()
         var left = 0
