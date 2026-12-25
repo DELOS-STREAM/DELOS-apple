@@ -90,10 +90,7 @@ struct GameSettingsScreen: View {
                                       rows: docked ? rows.map { Optional(info($0)) } + [nil] : [nil])
         ZStack(alignment: .topLeading) {
             GameBanner(hostID: hostID, app: app, blur: heroBlur)
-                .mask {
-                    // iPhone Duo: the strip ends softly at the side where the other half opens, the same closed and open; the left half lies under this area
-                    LinearGradient(stops: [.init(color: stage.duo == nil ? .black : .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .leading, endPoint: .trailing)
-                }
+                .modifier(DuoBannerEdge())
             // The eyebrow and the app's name (it keeps at least ``GameSettingsLayout/titleMin`` where the tabs need the room), the
             // tabs with their custom counts and Reset all as a circle, its accent badge the count of custom settings
             SettingsHeader(
@@ -857,5 +854,22 @@ private struct GameBanner: View {
             if let cover = await art.image(hostID: hostID, appID: app.id, kind: .cover) { return cover }
         }
         return await art.boxArt(hostID: hostID, appID: app.id, hosts: hosts)
+    }
+}
+
+/// iPhone Duo beside its rail: the banner ends softly at the side where the other half opens, the same closed and open; the left half lies under
+/// this area. Nothing, and no layer, on any other device.
+private struct DuoBannerEdge: ViewModifier {
+    @Environment(\.duo) private var duo
+
+    func body(content: Content) -> some View {
+        if let duo {
+            content.mask {
+                LinearGradient(stops: [.init(color: duo.rail == nil ? .black : .clear, location: 0), .init(color: .black, location: 0.3)],
+                               startPoint: .leading, endPoint: .trailing)
+            }
+        } else {
+            content
+        }
     }
 }

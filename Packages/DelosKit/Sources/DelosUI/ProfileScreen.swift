@@ -45,7 +45,8 @@ struct ProfileScreen: View {
     @ViewBuilder private func content(avatar side: Double, beside: Bool) -> some View {
         VStack(spacing: stage.px(CenterColumnLayout.gap(54, min: 0, stage))) {
             header(avatar: side, beside: beside)
-            circles
+            // The tent: a circle is narrower than its place, so the outer places reach into the margin
+            circles.padding(.horizontal, duo?.pose == .tent ? -stage.px(18) : 0)
         }
         // The tent: centred between the top bar's ends, not in the window, whose camera side takes room from both
         .padding(.leading, duo?.pose == .tent ? -stage.px(max(stage.safe.trailing - stage.safe.leading, 0)) : 0)
@@ -83,11 +84,11 @@ struct ProfileScreen: View {
     /// iPhone Duo's sizes of the five actions; in the tent they stand in one row.
     private var small: (side: Double, item: Double)? {
         guard let duo else { return nil }
-        return duo.pose == .tent ? (112, 168) : (CircleRowLayout.duoSmall, CircleRowLayout.duoSmallItem)
+        return duo.pose == .tent ? (112, 178) : (CircleRowLayout.duoSmall, CircleRowLayout.duoSmallItem)
     }
 
     private var circles: some View {
-            CircleRow(duoGap: duo?.pose == .tent ? 6 : CircleRowLayout.duoSmallGap) {
+            CircleRow(duoGap: duo?.pose == .tent ? 2 : CircleRowLayout.duoSmallGap) {
                 FocusItem(id: "change-avatar", model: focus, action: onChangeAvatar) { focused in
                     CircleItem(icon: Symbols.face, label: L("profile_change_avatar"), big: false, diameter: small?.side, width: small?.item, focused: focused)
                 }
