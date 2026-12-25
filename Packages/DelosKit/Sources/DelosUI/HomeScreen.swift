@@ -1216,7 +1216,7 @@ struct GameLibrary: View {
         // iPhone Duo's left half shows the game of the info block
         .onChange(of: duo == nil ? nil : HomeDuoLink.Game(hostID: hostID, app: shown, travel: follower.travel, passing: follower.passing), initial: true) { _, now in
             guard let now else { return }
-            HomeDuoLink.shared.game = now
+            HomeDuoLink.shared.show(now, from: follow)
         }
         .onChange(of: duo == nil ? nil : apps.first.map { AnyHashable(Self.id($0)) }, initial: true) { _, now in
             if let now { HomeDuoLink.shared.first = now }
@@ -1243,7 +1243,7 @@ struct GameLibrary: View {
             focus.carry = nil
             cancelWrap()
             infoRelease?.cancel()
-            if duo != nil, HomeDuoLink.shared.game?.hostID == hostID { HomeDuoLink.shared.game = nil }
+            HomeDuoLink.shared.leave(follow)
         }
         // The information of the game the focus rests on is looked up (the store decides from its cache whether it is due), not that of
         // the games a held direction passes (#102)
@@ -1393,6 +1393,7 @@ private struct LibraryCovers: View, Equatable {
     /// Where the row shows its content, per cover (``RowSpots``).
     let spots: RowSpots
     @Environment(HostStore.self) private var hosts
+    @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
 
     nonisolated static func == (a: LibraryCovers, b: LibraryCovers) -> Bool {
@@ -1414,11 +1415,13 @@ private struct LibraryCovers: View, Equatable {
 
     var body: some View {
         let keys = apps.map { AnyHashable(GameLibrary.id($0)) }
+        // iPhone Duo opened: the panel's pictures on the left half are nearer than the rail, whose lowest button Up leads to when closed
+        let up = duo?.side == nil ? nil : AnyHashable("nav-devices")
         HStack(spacing: stage.px(covers.gap)) {
             ForEach(Array(apps.enumerated()), id: \.element.id) { index, app in
                 let badge = coverBadge(app, index: index)
                 FocusItem(
-                    id: GameLibrary.id(app), model: focus, moves: LibraryWrap.moves(index: index, ids: keys),
+                    id: GameLibrary.id(app), model: focus, moves: LibraryWrap.moves(index: index, ids: keys, up: up),
                     menu: { actions.gameMenu(hostID: hostID, app: app) },
                     // The offer menu plays its own OPEN cue, not SELECT
                     clickCue: offersChoices(app) ? nil : .select,

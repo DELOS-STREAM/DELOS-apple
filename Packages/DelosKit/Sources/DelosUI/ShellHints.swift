@@ -78,7 +78,7 @@ enum ShellHints {
         var canGoBack = false
         /// The focused item has a context menu (the right menu button and X open it).
         var hasContextMenu = false
-        /// The focused item's id: on the start screen it says what A does (``StartFocus/southLabel(_:)``).
+        /// The focused item's id: on the start screen it says what A does (``StartFocus/southLabel(_:)``), on Home whether it is a picture.
         var focused: String?
         var screenHints = ScreenHints()
     }
@@ -186,7 +186,8 @@ enum ShellHints {
             let filter = c.screenHints.filterLabel.map { [Hint(button: .pad(.north), label: $0, tappable: true, icon: Symbols.filter)] } ?? []
             // B goes back to the start screen's PC and PlayStation tabs (Android Shell.kt hints, owner 2026-12-01: shown for
             // every controller)
-            return [hint(.south, L("shell_hint_start"))] + filter + [menu] + optionsHint + [back]
+            // A picture on iPhone Duo is opened, not started
+            return [HomeDuoPicture.holds(c.focused) ? select : hint(.south, L("shell_hint_start"))] + filter + [menu] + optionsHint + [back]
         case .settings:
             if c.screenHints.settingsSearch { return [select, back] }
             return adjustHint + tabs + [hint(.north, L("shell_hint_search")), hint(.south, L("shell_hint_change"))]

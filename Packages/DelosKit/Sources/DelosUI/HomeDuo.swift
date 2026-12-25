@@ -486,8 +486,21 @@ final class HomeDuoLink {
         var cover: AnyHashable { AnyHashable(GameLibrary.id(app)) }
     }
 
+    /// The library that wrote ``game``: one that leaves clears its own alone, not what another wrote meanwhile.
+    @ObservationIgnored private weak var owner: AnyObject?
+
+    func show(_ game: Game, from library: AnyObject) {
+        owner = library
+        self.game = game
+    }
+
+    func leave(_ library: AnyObject) {
+        guard owner === library else { return }
+        game = nil
+    }
+
     /// Nil: the library shows no games (it loads, is empty, the PC is offline or the filter lets none through).
-    var game: Game?
+    private(set) var game: Game?
     /// The row's first cover, from which Left leads to the panel.
     var first: AnyHashable?
     /// The open Game info, which has a panel of its own.
@@ -533,7 +546,20 @@ struct HomeDuoPicture: View {
     @Environment(\.reducedMotion) private var reduced
 
     static func id(_ index: Int) -> String { "duo-media-\(index)" }
-    static func holds(_ id: AnyHashable?) -> Bool { (id as? String)?.hasPrefix("duo-media-") ?? false }
+    nonisolated static func holds(_ id: String?) -> Bool { id?.hasPrefix("duo-media-") ?? false }
+
+    /// The pictures leave with the pose: one that has the focus gives it back to its game's cover, before the nearest cover takes it.
+    static func handBack(_ focus: FocusModel, to app: HostApp) {
+        if holds(focus.focused as? String) { focus.focus(GameLibrary.id(app)) }
+    }
+
+    /// The viewer's name of [item].
+    private func name(_ item: OverviewContent.Media) -> String {
+        switch item.kind {
+        case .video: item.name ?? L("overview_video")
+        case .screenshot: L("overview_screenshot", (media.filter { $0.kind == .screenshot }.firstIndex(of: item) ?? 0) + 1)
+        }
+    }
 
     static let look = FocusLook(scale: 1.03, outset: 4, band: 4)
 
@@ -546,7 +572,7 @@ struct HomeDuoPicture: View {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { HomeDuoLink.shared.place(item.id, $0) }
                 .focusLook(focused, scale: Self.look.scale, ring: Self.look.band, glowBlur: 60, glowY: 20, corner: 22, sweep: true, glowSpread: -14, gap: Self.look.outset)
         }
-        .accessibilityLabel(item.name ?? L(item.kind == .video ? "overview_video" : "overview_section_media"))
+        .accessibilityLabel(L("home_meta_join", name(item), L("shell_progress_count", index + 1, media.count)))
     }
 }
 
@@ -678,10 +704,12 @@ struct HomeDuoExtras: View {
 
     private static let gap = 24.0, pictureMost = 430.0, cards = 388.0
 
-    /// Its height for a game with [content], stage pixels; [undescribed]: nobody describes it, so its art stands beside the two cards.
+    /// Its height for a game with [content], stage pixels. [undescribed]: nobody describes it, so its art stands beside the two cards; a
+    /// described game without facts and pictures has the cards alone, its description and ratings need the room.
     static func height(_ content: OverviewContent?, undescribed: Bool, width: Double, stage: Stage) -> Double {
         if undescribed { return 2 * HomeDuoPanelLayout.cards + gap }
-        guard let content, !content.facts.isEmpty else { return HomeDuoLayout.extras }
+        guard let content else { return HomeDuoLayout.extras }
+        if content.facts.isEmpty { return content.media.isEmpty ? HomeDuoPanelLayout.cards : HomeDuoLayout.extras }
         return min(HomeDuoFacts.height(content.facts, rows: 2, width: facts(content, width, stage), stage: stage), HomeDuoLayout.extrasMost)
     }
 
@@ -693,7 +721,13 @@ struct HomeDuoExtras: View {
 
     var body: some View {
         let undescribed = content == nil && !HomeDuoParts.pending(app, metadata)
-        let height = Self.height(content, undescribed: undescribed, width: width, stage: stage), gap = Self.gap
+        let height = Self.height(content, undescribed: undescribed, width: width, stage: stage)
+        parts(content, undescribed: undescribed, height: height)
+            .onDisappear { HomeDuoPicture.handBack(focus, to: app) }
+    }
+
+    @ViewBuilder private func parts(_ content: OverviewContent?, undescribed: Bool, height: Double) -> some View {
+        let gap = Self.gap
         if let content, !content.facts.isEmpty {
             let facts = Self.facts(content, width, stage)
             HStack(alignment: .top, spacing: stage.px(gap)) {
@@ -704,12 +738,16 @@ struct HomeDuoExtras: View {
                     HomeDuoPicture(hostID: hostID, app: app, media: content.media, index: 0, size: CGSize(width: width - gap - facts, height: height), focus: focus)
                 }
             }
-        } else if let content, content.media.count > 1 {
+        } else if let content, !content.media.isEmpty {
+            // Two pictures, or one across the width
+            let count = min(content.media.count, 2), each = (width - gap * Double(count - 1)) / Double(count)
             HStack(spacing: stage.px(gap)) {
-                ForEach(0..<2, id: \.self) { index in
-                    HomeDuoPicture(hostID: hostID, app: app, media: content.media, index: index, size: CGSize(width: (width - gap) / 2, height: height), focus: focus)
+                ForEach(0..<count, id: \.self) { index in
+                    HomeDuoPicture(hostID: hostID, app: app, media: content.media, index: index, size: CGSize(width: each, height: height), focus: focus)
                 }
             }
+        } else if content != nil {
+            HomeDuoCards(hostID: hostID, app: app, playtime: playtime).frame(width: stage.px(width), height: stage.px(height))
         } else if undescribed {
             HStack(spacing: stage.px(gap)) {
                 HomeDuoArt(hostID: hostID, app: app)
@@ -755,7 +793,8 @@ struct HomeDuoPanelLayout: Equatable {
             return height - parts.reduce(0, +) - Double(parts.count - (storyLines > 0 ? 0 : 1)) * Self.gap
         }
         gallery = .of(count: pictures, width: width, room: left(1) + 1 - storyLeast)
-        let rest = left(gallery.height(width))
+        // Without pictures the game's art has their place, as high as a lone one is at least
+        let rest = left(gallery == .none ? HomeDuoGallery.strip.height(width) : gallery.height(width))
         // Whole lines only
         story = storyLines > 0 ? min(storyNeed, chrome + ((rest - chrome) / Self.storyLine).rounded(.down) * Self.storyLine) : 0
         taller = max(rest - story, 0)
@@ -794,7 +833,7 @@ struct HomeDuoSide: View {
         .onDisappear {
             if let first = link.first { focus.link(first, .left, to: nil) }
             // The device closes while a picture has the focus: the game's cover gets it back
-            if HomeDuoPicture.holds(focus.focused), let cover = link.game?.cover { focus.focus(cover) }
+            if let app = link.game?.app { HomeDuoPicture.handBack(focus, to: app) }
         }
     }
 
