@@ -89,7 +89,7 @@ struct HomeDuoLayout: Equatable {
         self.shape = shape
         let reach = { (h: Double) in HomeCompact.ringReach(h) }, area = stage.contentArea()
         // The bars' own side, which BarZoom zooms
-        side = shape == .tall ? Compact.side * BarZoom.factor : Duo.margin
+        side = shape == .tall ? stage.duoSide ?? Compact.side * BarZoom.factor : Duo.margin
         rowInset = shape == .tall ? 0 : stage.safe.trailing
         // Two upright covers are whole beside the rail. The ring of an upright cover, whose growth is at most 10 on a side
         let ring = HomeCompact.ring * HomeCompact.focusScale, grown = HomeCompact.focusScale - 1
