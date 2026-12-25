@@ -32,7 +32,7 @@ struct ProfileScreen: View {
             // the avatar beside the name; the column scrolls only when none of them fits
             // Each variant is measured with the content area's padding against the whole window; the scrolling column is the last
             ViewThatFits(in: .vertical) {
-                content(avatar: 240 * stage.compactScale, beside: false).compactVariant(stage)
+                content(avatar: duo?.pose == .tall ? 320 : 240 * stage.compactScale, beside: false).compactVariant(stage)
                 content(avatar: min(120, 240 * stage.compactScale), beside: false).compactVariant(stage)
                 content(avatar: 96, beside: true).compactVariant(stage)
                 CenterColumn(gap: 54) { content(avatar: 96, beside: true) }
@@ -43,7 +43,7 @@ struct ProfileScreen: View {
     }
 
     @ViewBuilder private func content(avatar side: Double, beside: Bool) -> some View {
-        VStack(spacing: stage.px(CenterColumnLayout.gap(54, min: 0, stage))) {
+        VStack(spacing: stage.px(CenterColumnLayout.gap(54, min: over, stage))) {
             header(avatar: side, beside: beside)
             // The tent: a circle is narrower than its place, so the outer places reach into the margin
             circles.padding(.horizontal, duo?.pose == .tent ? -stage.px(18) : 0)
@@ -81,39 +81,43 @@ struct ProfileScreen: View {
         }
     }
 
-    /// iPhone Duo's sizes of the five actions; in the tent they stand in one row.
-    private var small: (side: Double, item: Double)? {
-        guard let duo else { return nil }
-        if duo.pose == .tent { return (112, 178) }
-        // The unfolded column has room for a name the closed one cuts; the others keep their lines as the picture unfolds
-        let labels = ["profile_change_avatar", "profile_rename", "profile_switch", "profile_add", "profile_delete"].map { L($0) }
-        let wide = duo.unfolded && duo.rail != nil && CircleItemText.cuts(labels, width: CircleRowLayout.duoSmallItem, stage)
-        return (CircleRowLayout.duoSmall, wide ? CircleRowLayout.duoSmallWide : CircleRowLayout.duoSmallItem)
+    /// iPhone Duo's sizes of the five actions and the gap between them: three and two, in the tent and above the fold in one row. A long name may reach
+    /// into the gaps.
+    private var small: (side: Double, item: Double, gap: Double)? {
+        switch duo?.pose {
+        case nil: nil
+        case .tent?: (112, 178, 2)
+        case .tall?: (CircleRowLayout.duoTallSmall, CircleRowLayout.duoTallItem, CircleRowLayout.duoTallGap)
+        case .clamshell?: (CircleRowLayout.duoSmall, CircleRowLayout.duoSmallItem, CircleRowLayout.duoSmallLowGap)
+        default: (CircleRowLayout.duoSmall, CircleRowLayout.duoSmallItem, CircleRowLayout.duoSmallGap)
+        }
     }
 
+    private var over: Double { small.flatMap { duo?.overCircles($0.side) } ?? 0 }
+
     private var circles: some View {
-            CircleRow(duoGap: duo?.pose == .tent ? 2 : CircleRowLayout.duoSmallGap) {
+            CircleRow(duoGap: small?.gap ?? CircleRowLayout.duoGap, duoSide: small?.side) {
                 FocusItem(id: "change-avatar", model: focus, action: onChangeAvatar) { focused in
-                    CircleItem(icon: Symbols.face, label: L("profile_change_avatar"), big: false, diameter: small?.side, width: small?.item, focused: focused)
+                    CircleItem(icon: Symbols.face, label: L("profile_change_avatar"), big: false, diameter: small?.side, width: small?.item, spill: small == nil ? 0 : 40, focused: focused)
                 }
                 // The circles' places run left to right, as Android composes them (the name above is not part of the entrance)
                 .staggerEntrance(index: 0)
                 FocusItem(id: "rename", model: focus, action: actions.renameProfile) { focused in
-                    CircleItem(icon: Symbols.edit, label: L("profile_rename"), big: false, diameter: small?.side, width: small?.item, focused: focused)
+                    CircleItem(icon: Symbols.edit, label: L("profile_rename"), big: false, diameter: small?.side, width: small?.item, spill: small == nil ? 0 : 40, focused: focused)
                 }
                 .staggerEntrance(index: 1)
                 FocusItem(
                     id: "switch", model: focus, menu: { actions.profilesMenu() }, action: { actions.layers.openContextMenu(of: focus) }
                 ) { focused in
-                    CircleItem(icon: Symbols.switchAccount, label: L("profile_switch"), big: false, diameter: small?.side, width: small?.item, focused: focused)
+                    CircleItem(icon: Symbols.switchAccount, label: L("profile_switch"), big: false, diameter: small?.side, width: small?.item, spill: small == nil ? 0 : 40, focused: focused)
                 }
                 .staggerEntrance(index: 2)
                 FocusItem(id: "add", model: focus, action: onAdd) { focused in
-                    CircleItem(icon: Symbols.personAdd, label: L("profile_add"), big: false, diameter: small?.side, width: small?.item, focused: focused)
+                    CircleItem(icon: Symbols.personAdd, label: L("profile_add"), big: false, diameter: small?.side, width: small?.item, spill: small == nil ? 0 : 40, focused: focused)
                 }
                 .staggerEntrance(index: 3)
                 FocusItem(id: "delete", model: focus, action: actions.deleteProfile) { focused in
-                    CircleItem(icon: Symbols.delete, label: L("profile_delete"), big: false, diameter: small?.side, width: small?.item, focused: focused)
+                    CircleItem(icon: Symbols.delete, label: L("profile_delete"), big: false, diameter: small?.side, width: small?.item, spill: small == nil ? 0 : 40, focused: focused)
                 }
                 .staggerEntrance(index: 4)
             }

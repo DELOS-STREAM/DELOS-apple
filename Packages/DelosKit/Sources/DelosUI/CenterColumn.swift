@@ -10,7 +10,7 @@ enum CenterColumnLayout {
 
     /// Stage pixels kept clear at each side.
     static func side(_ stage: Stage) -> Double {
-        stage.compact ? Compact.margin + max(stage.safe.leading, stage.safe.trailing) : 0
+        stage.duoSide ?? (stage.compact ? Compact.margin + max(stage.safe.leading, stage.safe.trailing) : 0)
     }
 
     /// The room kept at the left and the right: ``side(_:)`` at both, on iPhone Duo its content's margins beside the rail.
@@ -34,6 +34,39 @@ extension View {
             .padding(.trailing, stage.px(CenterColumnLayout.sides(stage).right + (stage.duo == nil ? CenterColumnLayout.scrollPad : 0)))
             .padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
             .contentAreaPadding()
+    }
+}
+
+/// A ``CenterColumn`` of circles. On the unfolded iPhone Duo, where a long language needs more lines, the circles get smaller before the column scrolls
+/// (L12): [content] is given their factor.
+struct CircleColumn<Content: View>: View {
+    @ViewBuilder let content: (Double) -> Content
+    @Environment(\.duo) private var duo
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        if let duo, duo.unfolded {
+            ViewThatFits(in: .vertical) {
+                ForEach([1, 0.9, 0.8, 0.7], id: \.self) { factor in
+                    VStack(spacing: stage.px(CenterColumnLayout.gap(48, min: duo.overBig(factor), stage))) { content(factor) }
+                        .frame(maxWidth: .infinity)
+                        .entranceScope()
+                }
+                FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false) {
+                    VStack(spacing: stage.px(duo.overBig(0.7))) { content(0.7) }
+                        .frame(maxWidth: .infinity)
+                        .entranceScope()
+                        .padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
+                }
+                .leavesFocusToItems()
+            }
+            .padding(.leading, stage.px(CenterColumnLayout.sides(stage).left))
+            .padding(.trailing, stage.px(CenterColumnLayout.sides(stage).right))
+            .contentAreaPadding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            CenterColumn(gap: 48) { content(1) }
+        }
     }
 }
 

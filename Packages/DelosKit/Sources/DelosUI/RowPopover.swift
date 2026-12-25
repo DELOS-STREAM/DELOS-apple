@@ -130,6 +130,8 @@ struct RowPopover: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
+    /// iPhone Duo: the side of the control it was opened on.
+    @State private var hung: CaretSide?
     @State private var appeared = false
     /// The keyboard's top edge in screen points while it is up, and this layer's frame there: the card stays above it.
     @State private var keyboardTop: CGFloat?
@@ -172,6 +174,7 @@ struct RowPopover: View {
             }
             let upright = vertical == .top || vertical == .bottom
             ZStack(alignment: .topLeading) {
+                Color.clear.onAppear { hung = vertical }
                 Color.black.opacity(0.25)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onClose)
@@ -227,7 +230,7 @@ struct RowPopover: View {
     private func duo(row: CGRect, height: Double, size: CGSize, top: Double, bottom: Double) -> RowPopoverPlacement {
         let edges = SettingsHeaderLayout.edges(stage)
         return RowPopoverLayout.duo(row: row, height: height, left: edges.left - RowPopoverLayout.duoReach, right: stage.width - edges.right + RowPopoverLayout.duoReach,
-                                    top: top, bottom: size.height - bottom, reset: self.row.customLine != nil)
+                                    top: top, bottom: size.height - bottom, reset: self.row.customLine != nil, hung: hung)
     }
 
     @ViewBuilder private func content(listHeight: Double, width: Double, height: Double) -> some View {

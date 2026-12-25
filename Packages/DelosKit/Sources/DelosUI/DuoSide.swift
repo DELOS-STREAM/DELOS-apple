@@ -29,7 +29,8 @@ struct DuoSide: View {
         case .pair: PairDuoSide()
         case .pin(let hostID), .pairCode(let hostID, _): DevicesDuoSide(hostID: hostID, focus: entry.focus, actions: actions)
         case .createProfile: CreateProfileDuoSide(focus: entry.focus)
-        case .phoneKey: PhoneKeyDuoSide()
+        case .phoneKey: PhoneKeyDuoSide(key: true)
+        case .reportCode: PhoneKeyDuoSide(key: false)
         case .deviceDetails, .deviceBenchmark: DeviceDuoSide()
         case .tutorial: TutorialDuoSide()
         case .boot: Color.clear

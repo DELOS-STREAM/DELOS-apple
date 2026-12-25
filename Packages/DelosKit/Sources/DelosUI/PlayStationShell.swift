@@ -72,6 +72,7 @@ struct PlayStationStartContent: View {
     @Environment(HostStore.self) private var hosts
     @Environment(\.playStationLauncher) private var launcher
     @Environment(\.openPlayStationSettings) private var settings
+    @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
 
@@ -125,6 +126,8 @@ struct PlayStationStartContent: View {
                     PillButton(label: side.pill, icon: Symbols.settings, focused: focused)
                 }
             }
+        } card: { _ in
+            if duo?.pose == .tall { StartConsoleCard(focus: focus, consoles: consoles) }
         }
     }
 

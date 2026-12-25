@@ -377,18 +377,28 @@ private struct SelectionPillBody: View {
     @State private var top = 0.0
     @State private var height = 0.0
     @State private var visible = false
+    /// iPhone Duo's layout the pill came to rest in.
+    @State private var rested: Duo?
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
+
+    /// While iPhone Duo's picture unfolds or turns the pill lies on its tab and moves with it.
+    private var riding: CGRect? { duo == rested || !visible ? nil : target }
 
     var body: some View {
         Capsule()
             .fill(colors.accent.color)
-            .frame(width: max(right - left, 0), height: height)
-            .offset(x: left, y: top)
+            .frame(width: riding?.width ?? CGFloat(max(right - left, 0)), height: riding?.height ?? CGFloat(height))
+            .offset(x: riding?.minX ?? CGFloat(left), y: riding?.minY ?? CGFloat(top))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .opacity(visible ? 1 : 0)
             .allowsHitTesting(false)
             .onChange(of: target, initial: true) { _, new in move(to: new) }
+            .task(id: duo) {
+                if visible { try? await Task.sleep(for: .seconds(DuoMotion.longest)) }
+                if !Task.isCancelled { rested = duo }
+            }
     }
 
     private func move(to bounds: CGRect?) {
@@ -403,7 +413,7 @@ private struct SelectionPillBody: View {
             top = bounds.minY
             height = bounds.height
         }
-        guard visible, !reduced else {
+        guard visible, !reduced, riding == nil else {
             withTransaction(still) {
                 left = bounds.minX
                 right = bounds.maxX

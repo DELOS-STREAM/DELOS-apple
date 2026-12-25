@@ -286,14 +286,17 @@ enum RowPopoverLayout {
 
     /// iPhone Duo's popover: as wide as the content between [left] and [right] (the rail stays free), hanging on the control of the open row [row]
     /// (``DuoSettingRow``): under it, over it where that has the room, else over the row itself with all the height between [top] and [bottom].
-    /// [reset]: the row's reset button stands under its control.
-    static func duo(row: CGRect, height: Double, left: Double, right: Double, top: Double, bottom: Double, reset: Bool = false) -> RowPopoverPlacement {
+    /// [reset]: the row's reset button stands under its control. [hung]: the side it was opened on, which it keeps while its row moves.
+    static func duo(row: CGRect, height: Double, left: Double, right: Double, top: Double, bottom: Double, reset: Bool = false, hung: CaretSide? = nil) -> RowPopoverPlacement {
         let width = right - left
         let pillBottom = row.maxY - DuoSettings.rowBottom - (reset ? DuoSettings.partGap + 52 : 0), pillTop = pillBottom - RowValueFit.pillHeight
         let center = Swift.min(Swift.max(row.minX + (row.width + DuoSettings.textStart) / 2 - left, caretMinInset), width - caretMinInset)
         let under = pillBottom + caretHeight, over = pillTop - caretHeight - height
         let side: CaretSide, y: Double, h: Double
-        if under >= top, under + height <= bottom { (side, y, h) = (.top, under, height) }
+        let least = chrome + 2 * option
+        if hung == .top, bottom - under >= least { (side, y, h) = (.top, under, Swift.min(height, bottom - under)) }
+        else if hung == .bottom, pillTop - caretHeight - top >= least { h = Swift.min(height, pillTop - caretHeight - top); (side, y) = (.bottom, pillTop - caretHeight - h) }
+        else if under >= top, under + height <= bottom { (side, y, h) = (.top, under, height) }
         else if over >= top, pillTop - caretHeight <= bottom { (side, y, h) = (.bottom, over, height) }
         else {
             h = Swift.min(height, Swift.max(bottom - top, option))

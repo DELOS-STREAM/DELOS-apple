@@ -198,6 +198,8 @@ struct Eyebrow: View {
         Text(text)
             .font(DelosFonts.figtree(stage.tpx(14), .bold))
             .tracking(stage.tpx(14) * 0.16)
+            // In the side menu's card, whose texts may shrink, the line's fixed height made it smaller than the platform's smallest text
+            .minimumScaleFactor(1)
             .foregroundStyle(color.color)
             // The line keeps its height, the block's, also where the platform's smallest text raises the capitals: they fill it
             // and rise over it by what their lower half gains, so the air to the value stays the design's (`PlaytimeBlock.kt · Eyebrow`)

@@ -22,9 +22,11 @@ struct SideMenuStyle: Equatable, Sendable {
     /// The panel's width in stage pixels for a header that needs [need] (``SideMenuHeader/need(_:stage:)``): ``width``, or wider
     /// when the streaming time and the last stream need more at their full size, up to ``maxShare`` of the stage (owner,
     /// 2026-12-18: the menu makes room, the primary reading never shrinks; Android `Layers.kt · sideMenuWidth`).
-    static func width(need: Double, stageWidth: Double) -> Double {
-        min(max(need + 2 * padding, width), max(width, stageWidth * maxShare))
+    static func width(need: Double, stageWidth: Double, share: Double = maxShare) -> Double {
+        min(max(need + 2 * padding, width), max(width, stageWidth * share))
     }
+    /// ``maxShare`` on iPhone Duo's upright and bent inner display, which are narrow.
+    static let duoShare = 0.8
     /// The floating box's gap to the left, top and bottom edges beyond the deepest of their safe areas, and its corner radius,
     /// in stage pixels.
     static let inset = 48.0, radius = 40.0
@@ -59,10 +61,10 @@ struct SideMenuStyle: Equatable, Sendable {
     /// Beside iPhone Duo's rail the box keeps the content's margin all around and ends at the rail.
     func frame(_ stage: Stage, need: Double = 0) -> CGRect {
         if stage.duo != nil {
-            return CGRect(x: Duo.margin, y: Duo.margin, width: min(Self.width, stage.width - Duo.margin - max(stage.railWidth, Duo.margin)),
+            return CGRect(x: Duo.margin, y: Duo.margin, width: min(Self.width(need: need, stageWidth: stage.width), stage.width - Duo.margin - max(stage.railWidth, Duo.margin)),
                           height: stage.height - 2 * Duo.margin)
         }
-        let width = Self.width(need: need, stageWidth: stage.width)
+        let width = Self.width(need: need, stageWidth: stage.width, share: stage.duoSide == nil ? Self.maxShare : Self.duoShare)
         switch kind {
         case .edge:
             return CGRect(x: 0, y: 0, width: width + stage.safe.leading, height: stage.height)

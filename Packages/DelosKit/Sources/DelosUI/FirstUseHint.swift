@@ -449,6 +449,9 @@ struct FirstUseHintLayer: View {
     var inRoom = false
     let onClose: @MainActor () -> Void
     @State private var shown: (content: HintContent, place: HintPlace)?
+    /// iPhone Duo's picture unfolds or turns: the hint is gone until its element rests.
+    @State private var moving = false
+    @Environment(\.duo) private var duo
     @Environment(\.reducedMotion) private var reduced
 
     /// The lifted element of this hint and its alternate, while they are on screen.
@@ -470,10 +473,22 @@ struct FirstUseHintLayer: View {
         .onChange(of: content) { update() }
         .onChange(of: place) { update() }
         .onChange(of: lift != nil) { update() }
+        .onChange(of: duo) {
+            guard inRoom, duo != nil else { return }
+            moving = true
+            update()
+        }
+        .task(id: duo) {
+            guard moving else { return }
+            try? await Task.sleep(for: .seconds(DuoMotion.longest))
+            guard !Task.isCancelled else { return }
+            moving = false
+            update()
+        }
     }
 
     private func update() {
-        if let content, let place, !place.anchored || lift != nil {
+        if !moving, let content, let place, !place.anchored || lift != nil {
             if shown == nil { withAnimation(Motion.out(Motion.fade)) { shown = (content, place) } } else { shown = (content, place) }
         } else if shown != nil {
             withAnimation(.timingCurve(0.5, 0, 0.75, 0, duration: Motion.exit / 1000)) { shown = nil }
@@ -538,14 +553,17 @@ private struct HintPlacement: View {
         let room = duo.hintRoom(anchor: main.map { CGRect(x: $0.left * k, y: $0.top * k, width: $0.width * k, height: $0.height * k).offsetBy(dx: duo.main.minX, dy: duo.main.minY) })
         let x = (room.minX - duo.main.minX) / k, y = (room.minY - duo.main.minY) / k
         // The bars stand at the window's edges only
-        var arranged = arrange(main: main?.moved(-x, -y), alt: alt?.moved(-x, -y), in: duo.stage(in: room), header: room.minY > 0 ? .edge : header,
-                               footer: room.maxY < duo.main.maxY - 1 ? .edge : footer)
+        // under the fold the card may begin at the panel's own distance from it
+        let below = room.minY > 0
+        var arranged = arrange(main: main?.moved(-x, -y), alt: alt?.moved(-x, -y), in: duo.stage(in: room), header: below ? .edge : header,
+                               footer: room.maxY < duo.main.maxY - 1 ? .edge : footer, lift: below ? ScreenInsets.gapTop - DuoSettings.panelLowTop : 0)
         arranged.box = arranged.box?.moved(x, y)
         return arranged
     }
 
-    private func arrange(main: HintBox?, alt: HintBox?, in stage: Stage, header: ScreenHeader, footer: ScreenFooter) -> Arranged {
-        let area = stage.contentArea(header, footer)
+    private func arrange(main: HintBox?, alt: HintBox?, in stage: Stage, header: ScreenHeader, footer: ScreenFooter, lift: Double = 0) -> Arranged {
+        var area = stage.contentArea(header, footer)
+        area.top -= lift
         let duo = stage.duo != nil, side = duo ? Duo.margin : HintSize.side
         let areaBox = HintBox(left: side + stage.safe.leading, top: area.top, right: stage.width - side - stage.safe.trailing,
                               bottom: stage.height - area.bottom)

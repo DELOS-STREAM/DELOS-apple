@@ -84,7 +84,8 @@ struct GameSettingsScreen: View {
             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))
         let besideList = compact && SettingsFit.variant(stage, rowsTop: listTop + GameSettingsLayout.compactListInnerTop) == .beside
         let docked = compact && !besideList
-        let info = { (row: SettingRow) in (row, model.isCustom(row.id), model.profileLabel(row.id), GameSettingsModel.valueLabel(row)) }
+        let tall = duo?.pose == .tall
+        let info = { (row: SettingRow) in (tall ? DuoHelp.unnamed(row) : row, model.isCustom(row.id), model.profileLabel(row.id), GameSettingsModel.valueLabel(row)) }
         // The compact dock measures every row's help for its one height
         let panel = GameSettingsPanel(app: app.title, row: focusedRow.map(info), counts: counts, docked: docked,
                                       rows: docked ? rows.map { Optional(info($0)) } + [nil] : [nil])
@@ -107,8 +108,8 @@ struct GameSettingsScreen: View {
                     // iPhone Duo and its tent: the list alone, as in Settings; unfolded, its help and where a value comes from stand in the panel
                     list(rows, current: current)
                         .environment(\.rowCarriesHelp, true)
-                        .padding(.leading, stage.px(edges.left - DuoSettings.plateRoom))
-                        .padding(.trailing, stage.px(edges.right - DuoSettings.plateRoom))
+                        .padding(.leading, stage.px(edges.left - DuoSettings.listReach(stage)))
+                        .padding(.trailing, stage.px(edges.right - DuoSettings.listReach(stage)))
                         .padding(.bottom, stage.px(bottom))
                         .background { DuoHelpSource(help: duoHelp(focusedRow, tab: current, counts: counts), pick: { index in if let focusedRow { pick(focusedRow.id, index) } }) }
                 } else if besideList {
@@ -126,14 +127,15 @@ struct GameSettingsScreen: View {
                         .padding(.bottom, stage.px(bottom))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 } else if compact {
+                    let reach = tall ? DuoSettings.listReach(stage) : 18
                     list(rows, current: current)
-                        .frame(width: stage.px(stage.width - 2 * (margin - 18)))
-                        .padding(.leading, stage.px(margin - 18))
+                        .frame(width: stage.px(stage.width - 2 * (margin - reach)))
+                        .padding(.leading, stage.px(margin - reach))
                         .tvFocusSection(alignment: .leading)
                         // The dock has one height per list (its longest help): the list ends listGap over its top (GameSettingsScreen.kt `listBox`)
-                        .padding(.bottom, stage.px(bottom + HelpDockLayout.listGap) + (dockShown > 0 ? dockShown : stage.px(dockHeight)))
+                        .padding(.bottom, stage.px(bottom + (tall ? DuoSettings.dockGap : HelpDockLayout.listGap)) + (dockShown > 0 ? dockShown : stage.px(dockHeight)))
                     panel
-                        .frame(maxHeight: stage.px(dockHeight))
+                        .frame(maxHeight: stage.px(tall ? DuoSettings.tallDock : dockHeight))
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockShown = $0 }
                         .padding(.horizontal, stage.px(margin))
                         .padding(.bottom, stage.px(bottom))
@@ -226,7 +228,7 @@ struct GameSettingsScreen: View {
         help.foot = L("settings_game_saved_note")
         help.source = model.isCustom(row.id)
             ? .init(custom: true, title: L("settings_game_custom_title"), text: L("settings_game_profile_value_touch", model.profileLabel(row.id)))
-            : .init(custom: false, title: L("settings_game_from_profile"), text: L("settings_game_currently", GameSettingsModel.valueLabel(row)))
+            : .init(custom: false, title: L("settings_game_from_profile"), text: L("settings_game_only_this_game", app.title))
         return help
     }
 
@@ -505,6 +507,7 @@ private struct GameSettingsPanel: View {
     var rows: [RowInfo?] = [nil]
     @State private var tallest = 0.0
     private var count: Int { counts.reduce(0, +) }
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -614,7 +617,8 @@ private struct GameSettingsPanel: View {
                 L("settings_game_profile_value_button", source.profile, ControllerGlyphs.shared.mark(.west).text ?? "X")
                 #endif
             } else {
-                L("settings_game_currently", source.current)
+                // Upright on iPhone Duo the dock never repeats the row's value
+                duo?.pose == .tall ? L("settings_game_only_this_game", app) : L("settings_game_currently", source.current)
             }
         } ?? GameSettingsText.summary(counts)
         let shape = RoundedRectangle(cornerRadius: stage.px(20))

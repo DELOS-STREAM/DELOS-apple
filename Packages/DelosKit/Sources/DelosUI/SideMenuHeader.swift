@@ -46,6 +46,7 @@ struct SideMenuHeader: View {
     let profile: Profile?
     let pc: SidePC?
     let playtime: Playtime
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -63,26 +64,13 @@ struct SideMenuHeader: View {
                 }
             }
             .padding(.horizontal, stage.px(12))
-            HStack(spacing: stage.px(28)) {
-                VStack(alignment: .leading, spacing: stage.px(6)) {
-                    Eyebrow(text: texts.eyebrowTime, color: colors.accentText)
-                    HStack(alignment: .firstTextBaseline, spacing: stage.px(8)) {
-                        Text(texts.full.number)
-                            .font(DelosFonts.figtree(stage.tpx(31), .bold).monospacedDigit())
-                            .foregroundStyle(colors.text.color)
-                        Text(texts.full.unit)
-                            .font(DelosFonts.figtree(stage.tpx(21), .semibold))
-                            .foregroundStyle(colors.text2.color)
+            Group {
+                if duo == nil { besides(texts) } else {
+                    // The closed iPhone Duo has no room for both beside each other in every language
+                    ViewThatFits(in: .horizontal) {
+                        besides(texts)
+                        VStack(alignment: .leading, spacing: stage.px(20)) { time(texts); last(texts) }
                     }
-                    .frame(height: stage.tpx(StatLines.value))
-                }
-                StatDivider()
-                VStack(alignment: .leading, spacing: stage.px(6)) {
-                    Eyebrow(text: texts.eyebrowLast, color: colors.text3)
-                    Text(texts.last)
-                        .font(DelosFonts.figtree(stage.tpx(24), .semibold).monospacedDigit())
-                        .foregroundStyle(colors.text2.color)
-                        .frame(height: stage.tpx(StatLines.value))
                 }
             }
             .lineLimit(1)
@@ -102,6 +90,39 @@ struct SideMenuHeader: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, stage.px(14))
         .accessibilityElement(children: .combine)
+    }
+
+    private func besides(_ texts: PlaytimeTexts) -> some View {
+        HStack(spacing: stage.px(28)) {
+            time(texts)
+            StatDivider()
+            last(texts)
+        }
+    }
+
+    private func time(_ texts: PlaytimeTexts) -> some View {
+        VStack(alignment: .leading, spacing: stage.px(6)) {
+            Eyebrow(text: texts.eyebrowTime, color: colors.accentText)
+            HStack(alignment: .firstTextBaseline, spacing: stage.px(8)) {
+                Text(texts.full.number)
+                    .font(DelosFonts.figtree(stage.tpx(31), .bold).monospacedDigit())
+                    .foregroundStyle(colors.text.color)
+                Text(texts.full.unit)
+                    .font(DelosFonts.figtree(stage.tpx(21), .semibold))
+                    .foregroundStyle(colors.text2.color)
+            }
+            .frame(height: stage.tpx(StatLines.value))
+        }
+    }
+
+    private func last(_ texts: PlaytimeTexts) -> some View {
+        VStack(alignment: .leading, spacing: stage.px(6)) {
+            Eyebrow(text: texts.eyebrowLast, color: colors.text3)
+            Text(texts.last)
+                .font(DelosFonts.figtree(stage.tpx(24), .semibold).monospacedDigit())
+                .foregroundStyle(colors.text2.color)
+                .frame(height: stage.tpx(StatLines.value))
+        }
     }
 
     /// The width the stat card needs for its texts on one line at their full size, stage pixels from the card's outer edges

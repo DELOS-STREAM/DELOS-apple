@@ -136,10 +136,12 @@ extension Duo {
 
     /// The width of one of [count] big circles with its name, nil for its own, and the gap to the next one. The tent has the camera and the
     /// rounded corners at its sides: its circles stand closer; above the fold five stand in one row; the unfolded column has
-    /// three in a row where two would not leave them all in sight.
+    /// three in a row where two would not leave them all in sight. Upright they are larger, three in a row.
     func circles(_ count: Int) -> (item: Double?, gap: Double) {
         switch pose {
         case .tent: (CircleRowLayout.duoTentItem, CircleRowLayout.duoTentGap)
+        case .tall: (CircleRowLayout.duoTallItem, CircleRowLayout.duoTallGap)
+        case .clamshell where count == 4: (CircleRowLayout.duoLowFour, CircleRowLayout.duoGap)
         case .clamshell where count > 4: (CircleRowLayout.duoLowItem, CircleRowLayout.duoLowGap)
         case .open where unfolded && count > 4, .book where unfolded && count > 4: (nil, CircleRowLayout.duoOpenGap)
         default: (nil, CircleRowLayout.duoGap)
@@ -151,9 +153,16 @@ extension Duo {
         case .clamshell: CircleRowLayout.duoLow / CircleRowLayout.bigCircle
         case .tent: CircleRowLayout.duoTent / CircleRowLayout.bigCircle
         case .closed, .open, .book: CircleRowLayout.duoBig / CircleRowLayout.bigCircle
-        case .tall: nil
+        case .tall: CircleRowLayout.duoTall / CircleRowLayout.bigCircle
         }
     }
+
+    /// From what stands over a row of circles [side] across to them: the focused one's reach and the focus air. 0 while the device is closed, whose
+    /// closer rows are approved.
+    func overCircles(_ side: Double) -> Double { unfolded ? (CircleRowLayout.reach(side) + FocusSpacing.air).rounded(.up) : 0 }
+
+    /// ``overCircles(_:)`` of the big ones, [factor] of their size.
+    func overBig(_ factor: Double = 1) -> Double { overCircles((lowCircles ?? 1) * factor * CircleRowLayout.bigCircle) }
 }
 
 // MARK: Screens
@@ -168,9 +177,9 @@ enum CircleRowLayout {
 
     /// iPhone Duo (``CircleFlow``): the gap beside a big item, between two rows, and the sizes of the profile's five actions, which stand three and two
     /// beside the rail and in one row on the upright inner display. A clamshell's half is low: its big circles are ``duoLow``.
-    static let duoGap = 48.0, duoRowGap = 40.0, duoSmall = 152.0, duoSmallItem = 184.0, duoSmallWide = 220.0, duoSmallGap = 22.0, duoLow = 150.0, duoBig = 164.0, duoTent = 126.0, duoTentItem = 180.0, duoTentGap = 16.0, duoLowItem = 212.0, duoLowGap = 3.0, duoOpenGap = 30.0
-    /// Above the fold of the clamshell: from the heading to the circles, clear of the focused one's ring.
-    static let duoLowHead = 56.0
+    static let duoGap = 48.0, duoRowGap = 40.0, duoSmall = 152.0, duoSmallItem = 184.0, duoSmallGap = 22.0, duoSmallLowGap = 18.0, duoLow = 150.0, duoBig = 164.0, duoTent = 126.0, duoTentItem = 180.0, duoTentGap = 16.0, duoLowItem = 177.0, duoLowGap = 25.0, duoLowFour = 215.0, duoOpenGap = 30.0
+    /// On the upright inner display: a big circle, one of the profile's five actions, an item's width and the gap to the next one.
+    static let duoTall = 264.0, duoTallSmall = 200.0, duoTallItem = 290.0, duoTallGap = 40.0
 
     /// A circle and a big one (Devices, Pair a PC) at the prototype's size.
     static let circle = 176.0, bigCircle = 220.0
@@ -233,8 +242,9 @@ enum CircleRowLayout {
 /// stand beside their circles of [beside] px are centred on the row's middle line, in a ``LogoRow`` on every shape.
 struct CircleRow<Content: View>: View {
     var beside: Double? = nil
-    /// iPhone Duo's gap between two items side by side.
+    /// iPhone Duo's gap between two items side by side, and the circles' size, which decides the gap between two rows.
     var duoGap = CircleRowLayout.duoGap
+    var duoSide: Double?
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
     @Environment(\.duo) private var duo
@@ -252,7 +262,7 @@ struct CircleRow<Content: View>: View {
             .glideRingHost(focusScale: c.focusScale, ring: c.ring, gap: c.ringGap)
         } else if duo != nil {
             // iPhone Duo: every circle is in sight, in as many rows as they need
-            CircleFlow(gap: stage.px(duo?.pose == .tent ? min(duoGap, CircleRowLayout.duoTentGap) : duoGap), rowGap: stage.px(CircleRowLayout.duoRowGap)) { content() }
+            CircleFlow(gap: stage.px(duo?.pose == .tent ? min(duoGap, CircleRowLayout.duoTentGap) : duoGap), rowGap: stage.px(max(CircleRowLayout.duoRowGap, duoSide.map { duo?.overCircles($0) ?? 0 } ?? duo?.overBig() ?? 0))) { content() }
                 .glideRingHost(focusScale: CircleRowLayout.focusScale, ring: CircleRowLayout.ring, gap: CircleRowLayout.ringGap)
         } else {
             // The 40 px around the circles keep the ring and glow of the first and last from being cut where the row scrolls; they
@@ -354,7 +364,6 @@ struct PairPCScreen: View {
     @Environment(\.stage) private var stage
     @State private var searching = false
     @Environment(\.duo) private var duo
-    private var scale: Double? { duo?.lowCircles }
     private var circles: (item: Double?, gap: Double)? { duo?.circles(PairList.shown(hosts.hosts).count + 2) }
 
     /// The focus id of a PC's circle.
@@ -380,7 +389,8 @@ struct PairPCScreen: View {
     var body: some View {
         let shown = PairList.shown(hosts.hosts)
         // In the content area, scrolling on a short compact stage (Android PairScreens.kt `CenterColumn(gap = 48f)`; L2)
-        CenterColumn(gap: 48, minGap: duo?.pose == .clamshell ? CircleRowLayout.duoLowHead : 0) {
+        CircleColumn { factor in
+            let scale = duo?.lowCircles.map { $0 * factor }
             Heading(
                 title: L("pairing_pc_title"),
                 sub: searching ? L("pairing_pc_searching")
@@ -389,7 +399,7 @@ struct PairPCScreen: View {
             .duoLines()
             // The places run top-down and left to right, as Android composes them: the headline, the PCs found, then the two actions
             .staggerEntrance(index: 0)
-            CircleRow(duoGap: circles?.gap ?? CircleRowLayout.duoGap) {
+            CircleRow(duoGap: circles?.gap ?? CircleRowLayout.duoGap, duoSide: scale.map { $0 * CircleRowLayout.bigCircle }) {
                 ForEach(Array(shown.enumerated()), id: \.element.id) { index, host in
                     FocusItem(
                         id: Self.hostFocusID(host.id), model: focus, menu: { Self.menu(host, onPin: onHost, onCode: onCode) },
