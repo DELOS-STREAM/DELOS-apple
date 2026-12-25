@@ -14,6 +14,8 @@ struct OverviewViewer: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.duo) private var duo
+    @Environment(\.delosOverVideoColors) private var overVideo
     /// 0: on the thumbnail, 1: fitted.
     @State private var zoom = 0.0
     @State private var ready = false
@@ -88,7 +90,7 @@ struct OverviewViewer: View {
             if let flash = controls.flash, playable(item) {
                 SeekFlashView(flash: flash) { controls.endFlash($0) }
                     .id(flash.direction)
-                    .position(x: stage.px(flash.direction > 0 ? stage.width * 0.78 : stage.width * 0.22), y: stage.px(stage.height * 0.42))
+                    .position(x: target.width * (flash.direction > 0 ? 0.78 : 0.22), y: target.height * 0.42)
                     .transition(.opacity.animation(.easeOut(duration: 0.18)))
             }
             if ready, controls.visible, !closing {
@@ -139,7 +141,12 @@ struct OverviewViewer: View {
         .onChange(of: scenePhase) { _, now in video.setActive(now == .active) }
         .onChange(of: controls.visible, initial: true) { _, visible in onControlsVisibilityChanged(visible) }
         .onChange(of: reduced, initial: true) { _, now in video.reducedBrowse = now }
-        .onChange(of: stage.width, initial: true) { _, width in
+        .onChange(of: duo?.pose) { _, _ in
+            // Above the fold the picture has its half to itself: the controls below stay
+            controls.paused = holds(item)
+            controls.onInput()
+        }
+        .onChange(of: controlStage.width, initial: true) { _, width in
             controls.muteOnly = OverviewDockFit.muteOnly(width)
             controls.focus = controls.focus.surviving(playable: video.error == nil && media[index].kind == .video, muteOnly: controls.muteOnly)
         }
@@ -190,8 +197,20 @@ struct OverviewViewer: View {
         }
     }
 
+    /// Where the close button, the caption and the dock stand and their stage: the whole viewport; on iPhone Duo never in the active fold
+    /// (``OverviewViewerDuo``).
+    private var controlArea: CGRect? { duo.map(OverviewViewerDuo.controls) }
+    private var controlStage: Stage {
+        guard let duo, let area = controlArea else { return stage }
+        let stage = duo.stage(in: area)
+        // The lower half is theirs alone: larger, for a device that stands on a table
+        return duo.lower == nil ? stage : stage.zoomed(by: OverviewViewerDuo.lowerZoom)
+    }
+
     /// [item]'s place on the screen, points.
     private func target(_ item: OverviewContent.Media) -> CGRect {
+        // Half open with the fold across: the picture above it
+        if let duo, duo.pose == .clamshell { return duo.main }
         let fit = Self.frame(item, width: stage.width, height: stage.height)
         return CGRect(x: stage.px(fit.minX), y: stage.px(fit.minY), width: stage.px(fit.width), height: stage.px(fit.height))
     }
@@ -232,8 +251,8 @@ struct OverviewViewer: View {
 
     private func playable(_ item: OverviewContent.Media) -> Bool { item.kind == .video && video.error == nil }
 
-    /// A video that can play and is not playing: the overlay stays.
-    private func holds(_ item: OverviewContent.Media) -> Bool { playable(item) && !video.playing }
+    /// A video that can play and is not playing, or controls that cover no picture (iPhone Duo's clamshell): the overlay stays.
+    private func holds(_ item: OverviewContent.Media) -> Bool { playable(item) && !video.playing || duo?.pose == .clamshell }
 
     #if !os(tvOS)
     /// Over the picture, under the dock. Touch: a tap shows or hides the overlay, a double tap in the left or right third
@@ -269,7 +288,15 @@ struct OverviewViewer: View {
 
     /// The dock's layout on this stage (``OverviewDockFit``): the title's room from the count as drawn.
     private var fit: OverviewDockFit {
-        OverviewDockFit.fit(
+        let stage = controlStage
+        if let duo {
+            let hints = ControllerGlyphs.shared.kind != .touch
+            return OverviewDockFit.fit(
+                stageWidth: stage.width, bottom: OverviewViewerDuo.dockBottom(duo, stage: stage, hints: hints), closeTop: OverviewViewerDuo.closeTop(duo, stage: stage),
+                forwardToSound: OverviewDockFit.forwardToSound(stage.width),
+                nameRoom: OverviewDockFit.titleColumn(stage.width, items: media.count) - OverviewDockTitle.width(index: index, count: media.count, stage: stage) - 10)
+        }
+        return OverviewDockFit.fit(
             stageWidth: stage.width,
             bottom: OverviewDockFit.bottom(stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom),
             closeTop: OverviewDockFit.closeTop(stageHeight: stage.height, safeTop: stage.safe.top,
@@ -285,35 +312,40 @@ struct OverviewViewer: View {
         let drop: AnyTransition = reduced ? .opacity.animation(.easeOut(duration: 0.2)) : .asymmetric(
             insertion: .modifier(active: DockRise(y: -14, opacity: 0), identity: DockRise(y: 0, opacity: 1)).animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.42).delay(0.092)),
             removal: .opacity.animation(.timingCurve(0.4, 0, 1, 1, duration: 0.24)))
+        let stage = controlStage, area = controlArea, tight = OverviewViewerDuo.tight(stage.width), railed = duo?.rail != nil
         return ZStack(alignment: .topLeading) {
             // Soft shades under the close button and the dock; each panel fades by its own opacity (the blur stays whole)
             LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: stage.px(220))
                 .allowsHitTesting(false)
+                .opacity(duo?.pose == .clamshell ? 0 : 1)
                 .transition(.opacity.animation(.easeOut(duration: 0.24)))
             OverviewDock(session: session, media: media, index: index, playable: playable(item), title: name(item), go: go, ring: ring,
-                         caption: fit.layout == .caption, muteOnly: fit.muteOnly)
-                .padding(.horizontal, stage.px(64))
+                         caption: fit.layout == .caption, muteOnly: fit.muteOnly, tight: tight)
+                .padding(.horizontal, stage.px(tight ? Duo.margin : 64))
                 // The dock's bottom is the content area's above the hint bar, Play's ring counted (OverviewDock.kt `dockBottom`)
                 .frame(width: stage.px(stage.width), height: stage.px(stage.height - fit.bottom), alignment: .bottom)
                 .transition(rise)
             if fit.layout == .caption {
                 // The caption (variant B): the count and the name in a glass pill in Close's row, as wide as the row allows
-                let room = stage.width - 56 - 76 - 24 - 56
+                let start = railed ? Duo.margin : 56, room = stage.width - start - 76 - 24 - (railed ? (Duo.railWidth - 76) / 2 : 56)
                 let need = OverviewDockTitle.width(index: index, count: media.count, stage: stage) + 10
                     + Double(DelosFonts.width(name(item), DelosFonts.figtreeFont(stage.tpx(28), weight: 700))) / stage.scale + 2 * 30
                 OverviewDockTitle(index: index, count: media.count, title: name(item))
                     .padding(.horizontal, stage.px(30))
-                    .frame(width: stage.px(min(need, room)), height: stage.px(76), alignment: .leading)
+                    // On iPhone Duo as wide as it is drawn: measured, a name that fits came out a few points short and scrolled
+                    .frame(width: duo == nil ? stage.px(min(need, room)) : nil, height: stage.px(76), alignment: .leading)
                     .background { DockGlass(radius: stage.px(38)) }
-                    .padding(.leading, stage.px(56))
+                    .frame(maxWidth: duo == nil ? nil : stage.px(room), alignment: .leading)
+                    .padding(.leading, stage.px(start))
                     .padding(.top, stage.px(fit.closeTop))
                     .transition(drop)
             }
-            closeButton
+            closeButton(stage)
                 // At the content area's top (no status bar here: the rule's gap under the edge and the cutout, its focus growth and
                 // ring counted; OverviewDock.kt `dockCloseTop`)
-                .position(x: stage.px(stage.width - 56 - 38), y: stage.px(fit.closeTop + 38))
+                // Beside iPhone Duo's camera: in the rail's column, under it, where Back is on every screen
+                .position(x: stage.px(stage.width - (railed ? Duo.railWidth / 2 : 56 + 38)), y: stage.px(fit.closeTop + 38))
                 .transition(drop)
             // The focused timeline has none: its knob wears the ring (Android `ringRect`, 5454f876e)
             if OverviewDock.ringShown, video.controls.focus != .timeline {
@@ -329,12 +361,17 @@ struct OverviewViewer: View {
                         removal: .opacity.animation(.timingCurve(0.4, 0, 1, 1, duration: 0.24))))
             }
         }
+        .environment(\.stage, stage)
+        // On iPhone Duo the controls lie on black more than on the picture: always the dark colours, as over a stream
+        .overVideoColors(duo != nil)
+        .frame(width: area?.width, height: area?.height, alignment: .topLeading)
+        .offset(x: area?.minX ?? 0, y: area?.minY ?? 0)
     }
 
-    private var closeButton: some View {
+    private func closeButton(_ stage: Stage) -> some View {
         let focused = video.controls.focus == .close && OverviewDock.ringShown
         return Button { close() } label: {
-            InkSymbol(symbol: Symbols.close, size: DockButton.glyph(76), color: colors.text, filled: focused)
+            InkSymbol(symbol: Symbols.close, size: DockButton.glyph(76), color: (duo == nil ? colors : overVideo).text, filled: focused)
                 .frame(width: stage.px(76), height: stage.px(76))
                 .background {
                     DockGlass(radius: stage.px(38))
@@ -584,6 +621,41 @@ private struct ViewerTrack<Content: View>: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) { content(state.offset) }
+    }
+}
+
+/// The viewer on iPhone Duo (docs/ARCHITECTURE.md, "iPhone Duo"): the picture has the whole window, and the controls keep out of the active
+/// fold: right of it with the fold upright, in the lower half with the fold across, where they stay on.
+enum OverviewViewerDuo {
+    /// Where the controls stand, points of the window.
+    static func controls(_ duo: Duo) -> CGRect {
+        if let lower = duo.lower { return lower }
+        guard let fold = duo.fold, !(fold.width > fold.height) else { return duo.window }
+        return CGRect(x: fold.maxX, y: 0, width: duo.window.maxX - fold.maxX, height: duo.window.height)
+    }
+
+    /// The dock with its gaps closed up: the transport and Mute side by side in one display's width.
+    static func tight(_ width: Double) -> Bool { width < 1000 }
+
+    /// The dock's bottom from the area's (stage px): over the button hints while there are any ([hints]). In the clamshell it stands in the
+    /// middle of the room under the caption.
+    static func dockBottom(_ duo: Duo, stage: Stage, hints: Bool) -> Double {
+        if duo.lower != nil { return stage.safe.bottom + max((stage.height - stage.safe.bottom - closeTop(duo, stage: stage) - 76 - dock) / 2, 24) }
+        if duo.rail == nil {
+            return OverviewDockFit.bottom(stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom)
+        }
+        return stage.safe.bottom + OverviewDockFit.ringReach(124) + (hints ? Duo.contentBottom : 0)
+    }
+
+    static let dock = 248.0
+    /// How much larger the controls are in the clamshell's lower half.
+    static let lowerZoom = 1.25
+
+    /// Close's top and the caption's: beside the rail under the camera, where the rail begins.
+    static func closeTop(_ duo: Duo, stage: Stage) -> Double {
+        if duo.lower != nil { return 48 }
+        if duo.rail != nil { return Duo.railTop }
+        return OverviewDockFit.closeTop(stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom, closeSize: 76)
     }
 }
 

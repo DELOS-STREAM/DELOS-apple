@@ -134,6 +134,16 @@ final class ArtworkModel {
         return ArtworkScreen.noneID
     }
 
+    /// What the focus [focused] is on in the grid: its image, else the first choice.
+    func described(_ focused: AnyHashable?) -> ArtworkDescribed {
+        let tile = restingTile == nil || ArtworkScreen.isTile(focused) ? focused : restingTile
+        return images?.first { AnyHashable(ArtworkScreen.tileID($0.id)) == tile }.map { .image($0) } ?? .firstChoice
+    }
+
+    /// iPhone Duo: the tile that had the focus last. Its picture stays on the board while the focus is on the board itself
+    /// (``ArtworkRestingTile``); nil on every other device.
+    var restingTile: AnyHashable?
+
     /// Whether the first choice (the PC's artwork, the name) is the one in use.
     var noneInUse: Bool {
         if case .ready(_, let images, _) = choices {
@@ -212,6 +222,11 @@ struct ArtworkScreen: View {
     static let filterID = "art-filter"
     static let firstFocus = noneID
     static func tileID(_ image: Int) -> String { "art-\(image)" }
+    /// Whether [id] is a tile of the grid: an image's or the first choice's.
+    static func isTile(_ id: AnyHashable?) -> Bool {
+        guard let id = id as? String else { return false }
+        return id == noneID || id.hasPrefix("art-") && Int(id.dropFirst(4)) != nil
+    }
     static func tabID(_ tab: ArtworkTab) -> String { "art-tab-\(tab)" }
 
     /// The shell builds this again whenever its own body runs, and it runs on every move of the focus (the hint bar asks the
@@ -311,6 +326,7 @@ private struct ArtworkContent: View, Equatable {
     @State private var textWidths: [String: Double] = [:]
     /// The compact tabs' label widths (stage px), for their collapse rule (``SettingsHeaderLayout``).
     @State private var tabLabelWidths: [ArtworkTab: Double] = [:]
+    @Environment(\.duo) private var duo
 
     init(hostID: String, app: HostApp, focus: FocusModel, navigator: Navigator, actions: ShellActions) {
         self.hostID = hostID
@@ -327,7 +343,7 @@ private struct ArtworkContent: View, Equatable {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if stage.compact { compactParts } else { standardParts }
+            if stage.duo != nil { duoParts } else if stage.compact { compactParts } else { standardParts }
             ArtworkHintSync(model: model, focus: focus, navigator: navigator)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -419,6 +435,53 @@ private struct ArtworkContent: View, Equatable {
         }
         // The sheet lies over the toolbar's row: its own count and Done stand in for it (ArtworkScreen.kt:697-703)
         ArtworkSheetLayer(model: model, left: margin, right: margin, top: toolbarY, onReset: resetFilters, onClose: closeSheet)
+    }
+
+    /// The screen beside iPhone Duo's rail (``ArtworkDuoLayout``): the game, the tabs, what the filters left, the grid and the strip about
+    /// the focused image, one above the other; Search and Filter are in the rail. Opened, the left half shows how the game looks with that image
+    /// (``ArtworkDuoSide``).
+    @ViewBuilder private var duoParts: some View {
+        let layout = ArtworkDuoLayout(stage: stage)
+        let left = layout.left, right = stage.width - left - layout.width
+        let grid = ArtworkDuoLayout.grid(model.tab, width: layout.width)
+        if let duo, let side = duo.side {
+            ArtworkDuoSide(model: model, hostID: hostID, app: app, focus: focus, onSelect: { select($0, sound: .select) })
+                .environment(\.stage, duo.stage(in: side))
+                .frame(width: side.width, height: side.height)
+                .offset(x: side.minX - duo.main.minX, y: side.minY - duo.main.minY)
+        }
+        gameChip(compact: true)
+            .frame(width: stage.px(layout.width))
+            .offset(x: stage.px(left), y: stage.px(layout.chip))
+        let tabs = ArtworkTab.allCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) }
+        TabRow(tabs: tabs, selected: selected, focus: focus, focusID: ArtworkScreen.tabID,
+               collapse: layout.collapses(tabs, labelWidths: tabLabelWidths, stage: stage), left: left, right: left + layout.width, centred: false,
+               place: { ArtworkDuoLayout.placeTabs(rowWidth: $0, left: left, width: layout.width) }, anchored: true) { select($0, sound: .select) }
+            .frame(height: stage.px(ArtworkLayout.tabsHeight))
+            .background(alignment: .topLeading) { TabLabelWidths(tabs: tabs, widths: $tabLabelWidths) }
+            .offset(y: stage.px(layout.tabs))
+        if let images = model.images {
+            ArtworkFilterStrip(
+                tab: model.tab, filters: model.filters, images: images.count, total: model.total, refreshing: model.refreshing,
+                focus: focus, onClear: { chip in model.filtersByTab[model.tab] = ArtFilterRules.clear(model.filters, chip) },
+                onReset: resetFilters, scrolls: true)
+                // The line begins at the tiles' edge: its scroll view keeps 12 px for a focused chip
+                .frame(width: stage.px(layout.width + 24), height: stage.px(ArtworkDuoLayout.stripHeight), alignment: .leading)
+                .offset(x: stage.px(left - 12), y: stage.px(layout.strip))
+        }
+        ArtworkGridView(
+            model: model, hostID: hostID, app: app, focus: focus, actions: actions, left: left, right: right,
+            compact: ArtworkCompactGrid(grid: grid, viewport: layout.viewport), onReset: resetFilters, onChange: openSheet)
+            .frame(width: stage.px(stage.width), height: stage.px(layout.viewport - ArtworkLayout.gridInset))
+            .tabSwipe(turn: turn, selected: selected, place: Self.place, count: ArtworkTab.allCases.count,
+                      canStep: { _ in !model.sheetOpen }, onStep: swipeTab)
+            .offset(y: stage.px(layout.grid + ArtworkLayout.gridInset))
+        ArtworkInfoStrip(model: model, focus: focus)
+            .frame(width: stage.px(layout.width), height: stage.px(ArtworkLayout.infoHeight))
+            .offset(x: stage.px(left), y: stage.px(layout.info))
+        ArtworkSheetLayer(model: model, left: left, right: right, top: layout.chip, onReset: resetFilters, onClose: closeSheet)
+        ArtworkRailActions(model: model, enabled: actions.artwork.enabled, onSearch: search, onFilter: openSheet)
+        ArtworkRestingTile(model: model, focus: focus)
     }
 
     private func gameChip(compact: Bool) -> some View {
@@ -703,6 +766,7 @@ private struct ArtworkSheetLayer: View {
                 .frame(width: stage.px(stage.width), height: stage.px(stage.height))
                 .contentShape(Rectangle())
                 .onTapGesture { onClose() }
+                .duoBleed()
                 .transition(.opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.exit / 1000)))
             ArtworkFilterSheet(
                 state: ArtworkFilterSheetState(
@@ -720,7 +784,7 @@ private struct ArtworkSheetLayer: View {
     private var optionsMax: Double? {
         guard stage.compact else { return nil }
         return max(stage.height - top - SettingsLayout.bottom(stage) - ArtworkLayout.sheetHeader.rest - ArtworkLayout.sheetHeaderBreath
-                   - ArtworkLayout.sheetPadTop - 64 - 16 - 20, 120)
+                   - ArtworkLayout.sheetPadTop - 64 - 16 - 20 - (stage.duo == nil ? 0 : ArtworkFilterSheet.stackedLine + ArtworkFilterSheet.stackedGap), 120)
     }
 
     /// `popEnter` / `popExit` from the sheet's top right.
@@ -1281,18 +1345,10 @@ private struct ArtworkInfoStrip: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
-    /// What the strip describes: the focused tile, read here so the screen's body does not depend on the focus.
-    private var described: ArtworkDescribed {
-        if let images = model.images,
-           let image = images.first(where: { AnyHashable(ArtworkScreen.tileID($0.id)) == focus.focused }) {
-            return .image(image)
-        }
-        return .firstChoice
-    }
-
     var body: some View {
         let tab = model.tab
-        let described = described
+        // The focused tile, read here so the screen's body does not depend on the focus
+        let described = model.described(focus.focused)
         let inUse = described.isInUse(model.chosen)
         let shape = RoundedRectangle(cornerRadius: stage.px(26))
         let title: String

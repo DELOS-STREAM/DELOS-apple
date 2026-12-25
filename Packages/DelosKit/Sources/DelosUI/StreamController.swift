@@ -270,6 +270,15 @@ final class StreamController {
     let onScreen: OnScreenControls?
     /// DELOS Geranos, the touch controls (iPhone and iPad), which take the place of ``onScreen`` while they are on.
     let geranos: GeranosControls?
+    /// The touch controls have a part of the window of their own (iPhone Duo, ``StreamDuo/controls``): a finger on the picture never
+    /// reaches them, and theirs come through ``controlTouch(_:_:at:height:scale:time:)``.
+    @ObservationIgnored private var controlsApart = false
+    /// The picture reaches down to the window's edge, where the stream menu's swipe starts.
+    @ObservationIgnored private var pictureSwipes = true
+    /// The picture is shown whole whatever the player's scale mode (``StreamDuo/picture``).
+    @ObservationIgnored private var wholePicture = false
+    /// Gives the renderer the scale mode it draws with.
+    @ObservationIgnored var scaleModeApplied: (@MainActor (VideoScaleMode) -> Void)?
     /// Called with the opacity the More page's slider chose: the screen keeps it where its value comes from (MenuSaveRule).
     @ObservationIgnored var onScreenOpacityChosen: (@MainActor (Int) -> Void)?
     /// The upscaler of the stream's renderer (the Upscaler tile and page).
@@ -339,7 +348,7 @@ final class StreamController {
         greeting = L("stream_loader_greeting", steps.pcName)
         onScreen?.output.send = { [weak self] state in self?.onScreenSent(state) }
         geranos?.output.send = { [weak self] state in
-            guard let self, self.geranos?.enabled == true else { return }
+            guard let self, self.geranos?.active == true else { return }
             input?.setOnScreenControls(state)
         }
         geranos?.output.mouse = { [weak self] dx, dy in self?.input?.moveMouse(deltaX: dx, deltaY: dy) }
@@ -732,11 +741,8 @@ final class StreamController {
         menuOpenedAt = .now
         menuOpened?()
         input?.paused = true
-        onScreen?.releaseAll()
-        geranos?.release()
-        fullKeyboard.releaseInput()
         // What the fingers and the pencil hold comes up at the PC
-        touchScreen?.cancelAll(time: Self.milliseconds(ProcessInfo.processInfo.systemUptime))
+        releaseTouches()
     }
 
     func closeMenu() {
@@ -1463,7 +1469,7 @@ final class StreamController {
     /// Tells the input whether the on-screen controls are controller 0 now, and whether its rumble plays on the device.
     private func syncOnScreen() {
         guard let input else { return }
-        if let geranos, geranos.enabled {
+        if let geranos, geranos.active {
             input.onScreenRumble = geranos.values.bool(.vibrateOsc) && !geranos.values.bool(.onlyShowL3R3)
             input.setOnScreenControls(geranos.state)
         } else if let onScreen {
@@ -1633,8 +1639,38 @@ final class StreamController {
     func setVideoScaleMode(_ mode: VideoScaleMode) {
         guard videoScaleMode != mode else { return }
         videoScaleMode = mode
-        touchPicture?.fit = PictureFit(mode)
+        touchPicture?.fit = PictureFit(shownScaleMode)
         videoScaleModeChosen?(mode)
+    }
+
+    /// The scale mode the picture is drawn with: the player's, or whole.
+    var shownScaleMode: VideoScaleMode { wholePicture ? .fit : videoScaleMode }
+
+    /// iPhone Duo's window is divided anew ([duo]; nil: not divided). The PC is not asked for anything, the stream goes on.
+    func divide(_ duo: StreamDuo?) {
+        controlsApart = duo?.controls != nil
+        pictureSwipes = duo?.pictureSwipes ?? true
+        guard wholePicture != (duo?.picture != nil) else { return }
+        wholePicture.toggle()
+        scaleModeApplied?(shownScaleMode)
+        touchPicture?.fit = PictureFit(shownScaleMode)
+        if let touchArea { surfaceLaidOut(touchArea) }
+    }
+
+    /// The device folds or turns: what the fingers hold comes up at the PC, once, before the controls stand elsewhere.
+    func releaseTouches() {
+        onScreen?.releaseAll()
+        geranos?.release()
+        fullKeyboard.releaseInput()
+        touchScreen?.cancelAll(time: Self.milliseconds(ProcessInfo.processInfo.systemUptime))
+    }
+
+    /// DELOS Geranos stands in for the free layout ([on]: iPhone Duo's clamshell, with that layout up).
+    func geranosStandsIn(_ on: Bool) {
+        guard let geranos, geranos.standsIn != on else { return }
+        onScreen?.releaseAll()
+        geranos.standIn(on)
+        syncOnScreen()
     }
 
     /// Called only by a player's change of a menu row, never while the menu opens: written once it settles.
@@ -2233,7 +2269,7 @@ final class StreamController {
         var rest: [TouchSample] = []
         for sample in samples {
             let id = sample.id, point = CGPoint(x: sample.x, y: sample.y)
-            if let onScreen, area.width > 0, area.height > 0 {
+            if let onScreen, !controlsApart, area.width > 0, area.height > 0 {
                 let x = Float(point.x / area.width) * Float(onScreen.panel.width), y = Float(point.y / area.height) * Float(onScreen.panel.height)
                 let oscPhase: OnScreenControls.Phase = switch touchPhase {
                 case .began: .began
@@ -2246,13 +2282,13 @@ final class StreamController {
             }
             // StreamMenu.kt (#159): the touch reaches the game until it is recognized as the menu swipe
             let decision: MenuSwipe.Decision = switch touchPhase {
-            case .began: sample.tool == .finger && menuSwipe ? swipe.began(id, at: point, height: area.height) : .pass
+            case .began: sample.tool == .finger && menuSwipe && pictureSwipes ? swipe.began(id, at: point, height: area.height) : .pass
             case .moved: swipe.moved(id, to: point, height: area.height)
             case .ended, .cancelled: swipe.ended(id)
             }
             switch decision {
             case .pass:
-                if let geranos, sample.tool == .finger, area.width > 0, area.height > 0 {
+                if let geranos, !controlsApart, sample.tool == .finger, area.width > 0, area.height > 0 {
                     let at = CGPoint(x: point.x / area.width * geranos.size.width, y: point.y / area.height * geranos.size.height)
                     let phase: GeranosControls.Phase = switch touchPhase {
                     case .began: .began
@@ -2273,6 +2309,48 @@ final class StreamController {
         guard !rest.isEmpty else { return }
         // The swipe opened the menu: the other touches are over for the PC
         touchScreen?.touches(menuOpen ? .cancelled : screenPhase, rest, time: Self.milliseconds(time))
+    }
+
+    /// A finger on the touch controls' own part of the window (iPhone Duo), at [point] of it in points: the controls take it, or the
+    /// swipe up from the part's bottom edge, [height] points down, opens the menu. It never reaches the picture.
+    func controlTouch(_ id: Int, _ touchPhase: TouchPhase, at point: CGPoint, height: CGFloat, scale: CGFloat, time: TimeInterval) {
+        let milliseconds = time * 1000, over = touchPhase == .ended || touchPhase == .cancelled
+        guard phase == .streaming, !menuOpen, !loader.cancellable else {
+            if over {
+                _ = swipe.ended(id)
+                geranos?.touch(id, .cancelled, at: .zero, time: milliseconds)
+                onScreen?.touch(id, .cancelled, x: 0, y: 0, time: milliseconds)
+            }
+            return
+        }
+        if touchPhase == .began, menuClosing() { return }
+        if let onScreen, geranos?.visible != true {
+            let oscPhase: OnScreenControls.Phase = switch touchPhase {
+            case .began: .began
+            case .moved: .moved
+            case .ended: .ended
+            case .cancelled: .cancelled
+            }
+            if onScreen.touch(id, oscPhase, x: Float(point.x * scale), y: Float(point.y * scale), time: milliseconds) { return }
+            if touchPhase == .began, onScreen.mode == .move || onScreen.mode == .resize { return }
+        }
+        let decision: MenuSwipe.Decision = switch touchPhase {
+        case .began: menuSwipe ? swipe.began(id, at: point, height: height) : .pass
+        case .moved: swipe.moved(id, to: point, height: height)
+        case .ended, .cancelled: swipe.ended(id)
+        }
+        switch decision {
+        case .pass:
+            let phase: GeranosControls.Phase = switch touchPhase {
+            case .began: .began
+            case .moved: .moved
+            case .ended: .ended
+            case .cancelled: .cancelled
+            }
+            geranos?.touch(id, phase, at: point, time: milliseconds)
+        case .consume: break
+        case .capture: openMenu()
+        }
     }
 
     /// Whether a mouse is connected, whose pointer touches are already the PC's mouse.

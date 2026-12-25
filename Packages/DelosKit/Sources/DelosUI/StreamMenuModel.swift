@@ -527,9 +527,25 @@ enum DockLabels {
 
     /// Each of [labels] set under its tile, measured with the label's font (Figtree SemiBold at the label size).
     @MainActor static func fits(_ labels: [String], stage: Stage) -> [DockLabelFit] {
-        let font = DelosFonts.figtreeFont(stage.tpx(StreamDockLayout.labelSize), weight: 600)
-        let width = { (text: String) in Double(DelosFonts.width(text, font)) / stage.scale }
+        let width = measure(stage)
         return fit(oneLine: labels.map(width), twoLines: labels.map { twoLineWidth($0, width: width) })
+    }
+
+    @MainActor private static func measure(_ stage: Stage) -> (String) -> Double {
+        let font = DelosFonts.figtreeFont(stage.tpx(StreamDockLayout.labelSize), weight: 600)
+        return { Double(DelosFonts.width($0, font)) / stage.scale }
+    }
+
+    /// The labels of iPhone Duo's grid, whose tiles are [pitch] apart: each on its own, so the rows and the edges need no other rule.
+    @MainActor static func gridFits(_ labels: [String], stage: Stage, pitch: Double) -> [DockLabelFit] {
+        let width = measure(stage)
+        let room = pitch - clearance
+        return labels.map { label in
+            let one = width(label)
+            if one <= room { return DockLabelFit(width: one, lines: 1) }
+            if let two = twoLineWidth(label, width: width), two <= room { return DockLabelFit(width: two, lines: 2) }
+            return DockLabelFit(width: room, lines: 2, broken: true)
+        }
     }
 
     /// The lines the labels of a row of [items] take with either name of the DELOS Pearl tile (Upscaler or Supersampling).
