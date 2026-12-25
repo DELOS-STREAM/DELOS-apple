@@ -44,6 +44,8 @@ struct PopoverGlass<S: CaretCard>: View {
 struct RowCardShape: CaretCard {
     var caretY: CGFloat
     var flipped = false
+    /// iPhone Duo: the caret on the top or bottom edge (or none), centered at ``caretY`` from the card's left.
+    var vertical: CaretSide? = nil
     /// Points per stage pixel.
     let unit: CGFloat
 
@@ -54,6 +56,10 @@ struct RowCardShape: CaretCard {
 
     func path(in rect: CGRect) -> Path {
         let d = CardCaret.depth * unit
+        if let vertical {
+            let card = CGRect(x: 0, y: vertical == .top ? d : 0, width: rect.width, height: max(rect.height - (vertical == .none ? 0 : d), 0))
+            return CardCaret.outline(card: card, radius: StreamMenuLayout.popoverRadius * unit, side: vertical, center: caretY, unit: unit)
+        }
         let card = CGRect(x: flipped ? 0 : d, y: 0, width: max(rect.width - d, 0), height: rect.height)
         return CardCaret.outline(card: card, radius: StreamMenuLayout.popoverRadius * unit, side: flipped ? .right : .left, center: caretY, unit: unit)
     }
@@ -139,7 +145,7 @@ struct RowPopover: View {
             let size = CGSize(width: proxy.size.width / unit, height: usable / unit)
             let rowRect = CGRect(x: anchor.minX / unit, y: anchor.minY / unit, width: anchor.width / unit, height: anchor.height / unit)
             // In the content area: clear of the status bar and the hint bar by the rule's gap (RowPicker.kt · PickerSheet)
-            let area = ContextMenuLayout.area(stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom)
+            let area = ContextMenuLayout.area(stage)
             // With the keyboard up the usable height already ends at the keyboard: the card may use the room up to the safe area
             // (over the status bar) and down to the keyboard, each with the side margin, instead of also reserving the hint bar
             // it covers (inventory G-02: the card was cut to 158 px and its track hung outside it)
@@ -150,8 +156,21 @@ struct RowPopover: View {
             let layout = layout(row: rowRect, size: size, top: top, bottom: bottom, side: side)
             let place = layout.placement
             let caret = stage.px(RowPopoverLayout.caretHeight)
-            let shape = RowCardShape(caretY: stage.px(place.caretY), flipped: place.flipped, unit: stage.px(1))
-            let tip = UnitPoint(x: place.flipped ? 1 : 0, y: place.caretY / place.card.height)
+            let vertical = place.vertical
+            let shape = RowCardShape(caretY: stage.px(vertical == nil ? place.caretY : place.caretX), flipped: place.flipped, vertical: vertical, unit: stage.px(1))
+            let tip = switch vertical {
+            case .top: UnitPoint(x: place.caretX / place.card.width, y: 0)
+            case .bottom: UnitPoint(x: place.caretX / place.card.width, y: 1)
+            case nil: UnitPoint(x: place.flipped ? 1 : 0, y: place.caretY / place.card.height)
+            default: UnitPoint.center
+            }
+            let caretEdge: Edge.Set = switch vertical {
+            case .top: .top
+            case .bottom: .bottom
+            case nil: place.flipped ? .trailing : .leading
+            default: []
+            }
+            let upright = vertical == .top || vertical == .bottom
             ZStack(alignment: .topLeading) {
                 Color.black.opacity(0.25)
                     .contentShape(Rectangle())
@@ -159,16 +178,16 @@ struct RowPopover: View {
                 ZStack(alignment: .topLeading) {
                     PopoverGlass(shape: shape, blurred: true)
                     content(listHeight: layout.list, width: place.card.width, height: place.card.height)
-                        .padding(place.flipped ? .trailing : .leading, caret)
+                        .padding(caretEdge, caret)
                 }
-                .frame(width: stage.px(place.card.width) + caret, height: stage.px(place.card.height), alignment: .topLeading)
+                .frame(width: stage.px(place.card.width) + (vertical == nil ? caret : 0), height: stage.px(place.card.height) + (upright ? caret : 0), alignment: .topLeading)
                 .contentShape(shape)
                 // A tap on the card (between its parts) stays on it; a tap beside it reaches the scrim and closes it
                 .onTapGesture {}
                 .scaleEffect(appeared || reducedMotion ? 1 : 0.86, anchor: tip)
                 .opacity(appeared ? 1 : 0)
                 .animation(Motion.spring(Motion.popIn), value: appeared)
-                .offset(x: stage.px(place.card.minX) - (place.flipped ? 0 : caret), y: stage.px(place.card.minY))
+                .offset(x: stage.px(place.card.minX) - (place.flipped || vertical != nil ? 0 : caret), y: stage.px(place.card.minY) - (vertical == .top ? caret : 0))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .animation(.easeOut(duration: 0.25), value: keyboardTop)
@@ -193,10 +212,21 @@ struct RowPopover: View {
         case .options:
             let count: Int
             if case .choice(_, let options, _) = row.value { count = options.count + (onReset == nil ? 0 : 1) } else { count = 0 }
+            if stage.duo != nil {
+                let place = duo(row: rowRect, height: RowPopoverLayout.chrome + RowPopoverLayout.listHeight(count: count), size: size, top: top, bottom: bottom)
+                return (place, place.card.height - RowPopoverLayout.chrome)
+            }
             return RowPopoverLayout.options(row: rowRect, count: count, stage: size, top: top, bottom: bottom, side: side)
         case .slider:
+            if stage.duo != nil { return (duo(row: rowRect, height: RowPopoverLayout.sliderHeight, size: size, top: top, bottom: bottom), 0) }
             return (RowPopoverLayout.slider(row: rowRect, stage: size, top: top, bottom: bottom, side: side), 0)
         }
+    }
+
+    private func duo(row: CGRect, height: Double, size: CGSize, top: Double, bottom: Double) -> RowPopoverPlacement {
+        let edges = SettingsHeaderLayout.edges(stage)
+        return RowPopoverLayout.duo(row: row, height: height, left: edges.left - RowPopoverLayout.duoReach, right: stage.width - edges.right + RowPopoverLayout.duoReach,
+                                    top: top, bottom: size.height - bottom, reset: self.row.customLine != nil)
     }
 
     @ViewBuilder private func content(listHeight: Double, width: Double, height: Double) -> some View {

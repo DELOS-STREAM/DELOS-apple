@@ -35,6 +35,16 @@ enum ContextMenuLayout {
         ContentArea(stageHeight: stageHeight, safeTop: safeTop, safeBottom: safeBottom, header: .statusBar, footer: .hintBar)
     }
 
+    /// ``area(stageHeight:safeTop:safeBottom:)`` of [stage]; iPhone Duo's own beside its rail.
+    static func area(_ stage: Stage) -> ContentArea {
+        stage.duo == nil ? area(stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom) : stage.contentArea()
+    }
+
+    /// The widest card on [stage].
+    static func maxWidth(_ stage: Stage) -> Double { stage.duo == nil ? maxWidth : min(maxWidth, stage.width - stage.safe.trailing - 2 * duoMargin) }
+    /// iPhone Duo: from the display's edge and from the rail.
+    static let duoMargin = 24.0
+
     /// The tallest card: the stage's height between its top limit [marginY] and its bottom one [marginBottom].
     static func maxHeight(stageHeight: Double, marginY: Double, marginBottom: Double) -> Double {
         stageHeight - marginY - marginBottom

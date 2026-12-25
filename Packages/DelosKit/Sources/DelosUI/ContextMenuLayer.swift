@@ -35,8 +35,10 @@ struct ContextMenuLayer: View {
 
     // The card keeps clear of the safe area too (on Apple TV the overscan margins, 60 and 90 points); it stays in the content area,
     // clear of the status bar and the hint bar (it says what A and B do here); a menu taller than that scrolls inside the card
-    private var marginX: Double { (stage.compact ? L.compactMargin : L.marginX) + max(stage.safe.leading, stage.safe.trailing) }
-    private var area: ContentArea { L.area(stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom) }
+    private var marginX: Double { stage.duo != nil ? L.duoMargin : (stage.compact ? L.compactMargin : L.marginX) + max(stage.safe.leading, stage.safe.trailing) }
+    private var area: ContentArea { L.area(stage) }
+    /// The width a card may use: iPhone Duo's rail stays free.
+    private var room: Double { stage.duo == nil ? stage.width : stage.width - stage.safe.trailing }
     private var marginY: Double { area.top }
     private var marginBottom: Double { area.bottom }
 
@@ -51,7 +53,7 @@ struct ContextMenuLayer: View {
         let estimated = CGSize(width: L.minWidth, height: 110 + Double(menu.items.count) * (L.rowHeight + L.rowGap) + 2 * L.padding + 8)
         let card = size ?? estimated
         return placeContextMenu(
-            anchor: stageAnchor, w: card.width, h: card.height, below: menu.below, stageW: stage.width, stageH: stage.height,
+            anchor: stageAnchor, w: card.width, h: card.height, below: menu.below, stageW: room, stageH: stage.height,
             marginX: marginX, marginY: marginY, marginBottom: marginBottom, besideWhenCramped: stage.compact, underOnly: menu.underOnly)
     }
 
@@ -156,7 +158,7 @@ private struct MenuCard: View {
         let parent = MenuPath.parent(menu.items, path)
         let rowsHeight = Double(items.count) * (L.rowHeight + L.rowGap) - L.rowGap + 8
         // As wide as the longest row, between the card's least and greatest width
-        CardWidth(min: stage.px(L.minWidth - 2 * L.padding), max: stage.px(L.maxWidth - 2 * L.padding)) {
+        CardWidth(min: stage.px(L.minWidth - 2 * L.padding), max: stage.px(L.maxWidth(stage) - 2 * L.padding)) {
             VStack(alignment: .leading, spacing: 0) {
                 MenuCardHeader(menu: menu, parent: parent, submenu: !path.isEmpty) {
                     layers.back()

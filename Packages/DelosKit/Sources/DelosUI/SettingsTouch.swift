@@ -217,6 +217,10 @@ struct RowPopoverPlacement: Equatable {
     var tip: CGPoint
     /// The caret is on the card's right edge (the card lies left of the tip): only when the right side has no room.
     var flipped = false
+    /// iPhone Duo: the caret is on the card's top or bottom edge, ``caretX`` from its left (``RowPopoverLayout/duo(row:height:width:top:bottom:reset:)``);
+    /// `.none`: the card lies over its row, without a caret. Nil on every other device.
+    var vertical: CaretSide? = nil
+    var caretX = 0.0
 }
 
 /// The geometry of the popover of a settings row (the same as DELOS for Android's). The card is vertically centered on the row and
@@ -256,6 +260,8 @@ enum RowPopoverLayout {
     /// The gap the card keeps to the stage's sides; above and below it stays in the content area (``ContextMenuLayout/area(stageHeight:safeTop:safeBottom:)``,
     /// RowPickerLogic.kt · PickerLayout), so a long list scrolls inside it.
     static let sideMargin = 24.0
+    /// iPhone Duo's card reaches this far past the content at both sides, over the row's plate.
+    static let duoReach = 6.0
 
     /// What the options card has besides its list: padding, the title and its gap.
     static let chrome = 2 * pad + title + 2 * gap
@@ -276,6 +282,25 @@ enum RowPopoverLayout {
     static func slider(row: CGRect, stage: CGSize, top: Double? = nil, bottom: Double? = nil, side: Double = sideMargin) -> RowPopoverPlacement {
         let area = ContextMenuLayout.area(stageHeight: stage.height)
         return place(row: row, width: sliderWidth, height: sliderHeight, stage: stage, top: top ?? area.top, bottom: bottom ?? area.bottom, side: side)
+    }
+
+    /// iPhone Duo's popover: as wide as the content between [left] and [right] (the rail stays free), hanging on the control of the open row [row]
+    /// (``DuoSettingRow``): under it, over it where that has the room, else over the row itself with all the height between [top] and [bottom].
+    /// [reset]: the row's reset button stands under its control.
+    static func duo(row: CGRect, height: Double, left: Double, right: Double, top: Double, bottom: Double, reset: Bool = false) -> RowPopoverPlacement {
+        let width = right - left
+        let pillBottom = row.maxY - DuoSettings.rowBottom - (reset ? DuoSettings.partGap + 52 : 0), pillTop = pillBottom - RowValueFit.pillHeight
+        let center = Swift.min(Swift.max(row.minX + (row.width + DuoSettings.textStart) / 2 - left, caretMinInset), width - caretMinInset)
+        let under = pillBottom + caretHeight, over = pillTop - caretHeight - height
+        let side: CaretSide, y: Double, h: Double
+        if under >= top, under + height <= bottom { (side, y, h) = (.top, under, height) }
+        else if over >= top, pillTop - caretHeight <= bottom { (side, y, h) = (.bottom, over, height) }
+        else {
+            h = Swift.min(height, Swift.max(bottom - top, option))
+            (side, y) = (.none, Swift.min(Swift.max(row.midY - h / 2, top), bottom - h))
+        }
+        let tip = CGPoint(x: left + center, y: side == .top ? y - caretHeight : side == .bottom ? y + h + caretHeight : y + h / 2)
+        return RowPopoverPlacement(card: CGRect(x: left, y: y, width: width, height: h), caretY: 0, tip: tip, vertical: side, caretX: center)
     }
 
     /// A card of [width] × [height] centered on [row]'s middle, inside the margins; its caret at the row's middle, the tip in the
