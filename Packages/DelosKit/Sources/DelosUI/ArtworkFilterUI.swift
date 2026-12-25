@@ -348,6 +348,13 @@ struct ArtworkFilterStrip: View {
     static func chipID(_ chip: ActiveFilter) -> String { "art-chip-\(chip)" }
     static let resetID = "art-chip-reset"
 
+    /// The count's plate, the accent's wash over a surface of its own, and its text, which reads there in every theme: over the game's art
+    /// alone it did not in the light one.
+    static func count(_ colors: DelosColors, tint: RGBA) -> (plate: RGBA, text: RGBA) {
+        let plate = tint.opacity(0.14).over(colors.surface2.over(colors.bg))
+        return (plate, Legibility.lifted(colors.accent3Text, background: Legibility.luminance(plate), lighter: colors.dark))
+    }
+
     var body: some View {
         ChipGlideHost {
             if scrolls {
@@ -365,16 +372,16 @@ struct ArtworkFilterStrip: View {
     }
 
     private var line: some View {
-        let tint = filters.active ? colors.accent : colors.accent2
+        let tint = filters.active ? colors.accent : colors.accent2, count = Self.count(colors, tint: tint)
         return HStack(spacing: stage.px(12)) {
                 Text(tab.resultLine(shown: images, total: total, all: !filters.active))
                     .font(DelosFonts.figtree(stage.tpx(20), .semibold))
-                    .foregroundStyle(colors.accent3Text.color)
+                    .foregroundStyle(count.text.color)
                     .lineLimit(1)
                     .padding(.horizontal, stage.px(20))
                     .padding(.vertical, stage.px(7))
                     .background {
-                        GlassShape(Capsule(), tint: tint.opacity(0.14), share: 1)
+                        Capsule().fill(count.plate.color)
                             .overlay(Capsule().strokeBorder(tint.opacity(0.45).color, lineWidth: stage.px(1)))
                     }
                 if refreshing { RingSpinner(size: 26) }

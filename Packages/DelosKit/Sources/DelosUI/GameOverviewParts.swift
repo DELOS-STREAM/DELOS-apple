@@ -604,6 +604,8 @@ struct GameInfoHint: View {
     var appID: Int?
     @Environment(\.overviewLauncher) private var launcher
     @Environment(\.delosColors) private var colors
+    /// The pill is dark in every theme.
+    @Environment(\.delosOverVideoColors) private var overArt
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
@@ -664,10 +666,10 @@ struct GameInfoHint: View {
             HStack(spacing: stage.px(2)) {
                 SymbolView(symbol: Symbols.touchApp, size: 26, color: RGBA(red: 1, green: 1, blue: 1), filled: true)
                 VStack(spacing: -stage.px(15)) {
-                    SymbolView(symbol: Symbols.expandLess, size: 22, color: colors.accentText, filled: true)
+                    SymbolView(symbol: Symbols.expandLess, size: 22, color: overArt.accentText, filled: true)
                         .brightness(0.35 * upper)
                         .shadow(color: colors.accent.color.opacity(0.9 * upper), radius: stage.px(10 * upper))
-                    SymbolView(symbol: Symbols.expandLess, size: 22, color: colors.accentText, filled: true)
+                    SymbolView(symbol: Symbols.expandLess, size: 22, color: overArt.accentText, filled: true)
                         .opacity(0.6 + 0.4 * lower)
                         .brightness(0.35 * lower)
                         .shadow(color: colors.accent.color.opacity(0.9 * lower), radius: stage.px(10 * lower))
@@ -677,7 +679,7 @@ struct GameInfoHint: View {
                 .modifier(Bob(up: true, paused: bobPaused || ready > 0))
             }
         case .pointer:
-            bobbing(SymbolView(symbol: Symbols.expandMore, size: 26, color: colors.accentText, filled: true))
+            bobbing(SymbolView(symbol: Symbols.expandMore, size: 26, color: overArt.accentText, filled: true))
         }
     }
 

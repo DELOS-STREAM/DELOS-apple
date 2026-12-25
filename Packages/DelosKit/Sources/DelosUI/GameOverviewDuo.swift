@@ -12,7 +12,7 @@ extension GameOverview {
         typealias S = OverviewDuoSize
         let fit = layout, rail = fit.duo == .rail, data = metadata.data(for: session.app)
         let widths = rail ? OverviewDuoMeasure.buttons(width: pageWidth, stage: stage) : OverviewDuoMeasure.buttons(width: fit.column, stage: stage)
-        let title = OverviewDuoMeasure.title(session.app.title, width: fit.column, stage: stage)
+        let title = OverviewDuoMeasure.title(session.app.title, width: fit.column, shape: fit.duo, stage: stage)
         let texts = PlaytimeTexts(actions.playtime(hostID: session.hostID, appID: session.app.id))
         let completion = data?.completionSeconds.map(CompletionLength.init(seconds:))
         // HowLongToBeat stands in the stat row, or where the language's words leave no room there, among the tags
@@ -26,12 +26,13 @@ extension GameOverview {
                         Text(eyebrow.uppercased())
                             .font(DelosFonts.figtree(stage.tpx(17), .bold)).tracking(stage.tpx(17) * 0.08)
                             .foregroundStyle(headerColors.accentText.color)
-                            .lineLimit(2)
+                            .lineLimit(fit.duo == .clamshell ? 1 : 2)
                             .padding(.bottom, stage.px(12))
                             .modifier(Rise(index: 0, delay: OverviewMotion.headerDelay, shown: session.shown))
                     }
                     OverviewTitle(session: session, logo: art.cachedLogo(hostID: session.hostID, app: session.app),
                                   box: CGSize(width: fit.column, height: S.logo(fit.duo)), size: title, width: fit.column)
+                        .lineLimit(fit.duo == .clamshell ? 2 : nil)
                     Spacer(minLength: stage.px(16))
                     tags(data, popping: true, limit: tagLimit(data, title: title, completion: chip), completion: chip)
                         .modifier(Rise(index: 1, delay: OverviewMotion.headerDelay, shown: session.shown))
@@ -52,10 +53,10 @@ extension GameOverview {
             OverviewDuoStats(texts: texts, completion: stats == nil ? nil : completion, look: stats ?? .init(name: "", gap: 36))
                 .environment(\.delosColors, headerColors)
                 .modifier(Rise(index: 4, delay: OverviewMotion.headerDelay, shown: session.shown))
-                .padding(.top, stage.px(S.row))
+                .padding(.top, stage.px(S.statRow(fit.duo)))
             ratings(content)
                 .modifier(Rise(index: 2, delay: OverviewMotion.headerDelay, shown: session.shown))
-                .padding(.top, stage.px(S.row))
+                .padding(.top, stage.px(S.statRow(fit.duo)))
             if let content, content.details.summary != nil || content.details.storyline != nil {
                 sectionFrame(.about) { sectionView(.about, content: content) }
                     // Game info's first-use hint points at About's heading: there is no cue on this page
@@ -63,7 +64,8 @@ extension GameOverview {
                     .onDisappear { cueShown = false }
                     // It belongs to the first page, so it comes in with it, after the ratings
                     .modifier(Rise(index: 5, delay: OverviewMotion.headerDelay, shown: session.shown))
-                    .padding(.top, stage.px(S.row + 8))
+                    // Not a trace of it in the fade under the clamshell's first page
+                    .padding(.top, stage.px(fit.duo == .clamshell ? S.section : S.row + 8))
             }
             if let content, session.duoMemo.factsFirst, session.belowFold {
                 factsCard(content)
@@ -206,7 +208,8 @@ struct OverviewDuoRatings: View {
 
 /// Game info on the left half of the opened device: the facts, the pictures and videos and the similar games, which have left the page on
 /// the right for it. All of it fits the half; the last picture says how many more the viewer has. The focus crosses between the halves by
-/// Left and Right; Up and Down stay in the half they are in (``OverviewDuoOpening``).
+/// Left and Right; Up and Down stay in the half they are in (``OverviewDuoOpening``). A game nothing is known of keeps Home's picture and
+/// cards in their places (``HomeDuoSide``).
 struct OverviewDuoSide: View {
     let session: OverviewSession
     let content: OverviewContent?
@@ -219,8 +222,13 @@ struct OverviewDuoSide: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if let content, let plan { panel(content, plan) }
+            if let content, let plan, !plan.frames.isEmpty {
+                panel(content, plan).transition(.opacity)
+            } else {
+                unknown.transition(.opacity)
+            }
         }
+        .animation(Motion.fastOutSlowIn(Motion.fade), value: plan?.frames.isEmpty ?? true)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overviewRingHost(session.sideRing, hidden: session.viewer != nil || !session.shown)
         // The backdrop under it is blurred already (``GameOverview``)
@@ -230,6 +238,19 @@ struct OverviewDuoSide: View {
         .animation(.easeOut(duration: Motion.fade / 1000), value: session.viewer == nil)
         .allowsHitTesting(session.viewer == nil && session.phase != .closing)
         .accessibilityHidden(session.viewer != nil)
+    }
+
+    private var unknown: some View {
+        typealias P = HomeDuoPanelLayout
+        return VStack(spacing: stage.px(P.gap)) {
+            HomeDuoArt(hostID: session.hostID, app: session.app)
+            HomeDuoCards(hostID: session.hostID, app: session.app, playtime: actions.playtime(hostID: session.hostID, appID: session.app.id))
+                .frame(height: stage.px(P.cards))
+        }
+        .padding(.horizontal, stage.px(P.side))
+        .padding(.top, stage.px(P.top))
+        .padding(.bottom, stage.px(stage.safe.bottom))
+        .modifier(rise(0))
     }
 
     @ViewBuilder private func panel(_ content: OverviewContent, _ plan: OverviewDuoPlan) -> some View {

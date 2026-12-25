@@ -8,9 +8,11 @@ import Foundation
 enum OverviewDuoSize {
     /// The closed display's cover, and the ones of the upright inner display and of the clamshell, which have the full width and buttons
     /// beside the cover.
-    static let cover = 220.0, tallCover = 340.0, clamshellCover = 230.0
+    static let cover = 220.0, tallCover = 340.0, clamshellCover = 194.0
     /// Between the cover and the column beside it, and between the first page's rows.
     static let coverGap = 32.0, row = 36.0
+    /// The gaps over the streaming time and over the ratings: the clamshell's first page ends with the ratings, above the page's fade.
+    static func statRow(_ shape: OverviewDuoShape?) -> Double { shape == .clamshell ? 20 : row }
     /// Between two sections of the page (every overview's).
     static let section = 70.0
     /// The title's largest and smallest size and its logo's height.
@@ -18,9 +20,13 @@ enum OverviewDuoSize {
     static func logo(_ shape: OverviewDuoShape?) -> Double {
         switch shape {
         case .tall: 190
-        case .clamshell: 110
+        case .clamshell: 84
         case .rail, nil: 130
         }
+    }
+    /// The clamshell's title is about as high as its logo: two lines of a smaller size at most.
+    static func titleLimit(_ shape: OverviewDuoShape?) -> (lines: Double, height: Double) {
+        shape == .clamshell ? (2, 85) : (titleLines, .infinity)
     }
     /// About's text on the closed display.
     static let summary = 25.0, summaryLine = 1.45
@@ -290,15 +296,17 @@ enum OverviewDuoMeasure {
     }
 
     /// The title's size in a column [width] wide: its longest word whole, at most ``OverviewDuoSize/titleLines`` lines.
-    static func title(_ text: String, width: Double, stage: Stage) -> Double {
+    static func title(_ text: String, width: Double, shape: OverviewDuoShape?, stage: Stage) -> Double {
         typealias S = OverviewDuoSize
         let words = text.split(whereSeparator: { $0 == " " || $0 == "-" }).map(String.init)
+        let limit = S.titleLimit(shape)
         var size = S.title
         while size > S.titleMin {
             let font = DelosFonts.unboundedFont(stage.tpx(size), weight: 700)
             let widest = Double(words.map { DelosFonts.width($0, font) }.max() ?? 0)
             let line = DelosFonts.height("M", font, width: 1000)
-            if widest <= stage.px(width), DelosFonts.height(text, font, width: stage.px(width)) <= line * (S.titleLines + 0.5) { break }
+            if widest <= stage.px(width),
+               Double(DelosFonts.height(text, font, width: stage.px(width))) <= min(Double(line) * (limit.lines + 0.5), stage.px(limit.height)) { break }
             size -= 2
         }
         return size
