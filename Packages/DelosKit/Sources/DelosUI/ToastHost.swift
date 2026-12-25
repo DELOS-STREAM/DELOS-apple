@@ -273,7 +273,7 @@ private struct ToastCard: View {
                         .foregroundStyle(look.fill.color)
                         .rising(age: age, delay: ToastTiming.rowAt, reduced: reduced, unit: stage.px(1))
                     CappedWidth(max: stage.px(narrow ? toastTextDuoWidth(stageWidth: stage.width, rail: stage.railWidth) : toastTextMaxWidth(stageWidth: stage.width))) {
-                        Text(toast.text)
+                        Text(toast.text.keepingLines)
                             .font(DelosFonts.figtree(stage.tpx(25), .semibold))
                             .tracking(stage.tpx(25) * 0.005)
                             // Line height 1.28 em; Figtree's own is 1.2 em

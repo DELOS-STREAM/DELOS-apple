@@ -115,6 +115,26 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   pose into a layout. One stage scale in every pose; the interface scale does not count, its row is hidden.
 - **Motion.** What glides must know its size of the moment: a view that appears on the way (the row's edge mirror) would come in its final size
   (`CoverGlide`). Text gets its final width at once and cross-fades. `side` and the library's boxes fade in at the end (`DuoMotion.side`).
+- **From one layout to another.** `DuoChange.plan` alone decides what a report of the window does, and `DelosRoot` does it: `set` (the layout is there at
+  once: the first report, no layout, or an upright or a stream's layout in place of the held picture), `glide` (in by `DuoMotion.animation(from:to:reduced:)`,
+  which is none towards the outer display) or `hold` (the closed picture first, then the glide). With reduced motion the picture fades out, changes and
+  fades in.
+  - A size measured on the way is set through `DuoMotion.glide`; without it the element jumps to its new size in one frame.
+  - A settings list belongs to one arrangement (`duoSwap()`): in the other the leaving one is hidden at once, because its rows already have the new sizes,
+    and the new one fades in, on its focused row (`SettingsListScroll`). A page of circles keeps its views while `Duo.circleRows(_:)` stays the same, else it is drawn anew (`duoReflow`).
+  - A page that cannot glide is swapped (`OverviewDuoStill`): a scrolled Game info that unfolds, and the upright one that bends or straightens. The old page
+    stays as a picture of the window (`DuoPicture`) and fades out while the new one, laid out at once, fades in.
+  - A panel that comes in on the way is held at its place in the window (`duoPinned`), because it is otherwise placed in a parent that still moves.
+  - A list with an anchor brings its focused item to its line once the item is laid out and at rest (`FocusReveal.settle`), so every pose rests where a
+    fresh start does.
+- **The focus** stays on its item through every change of the pose. An item that is drawn anew leaves and registers again; `FocusModel.unregister` waits
+  for it while `DuoDevice.settling`. A variant of `ViewThatFits` keeps its state while another one is shown and comes back with the frame it had, which no
+  geometry change reports: `FocusItem` then registers that frame again as it appears.
+- **Context menus unfolded** (`DuoMenuPlacement`): beside, over or under the element, clear of its focus ring; where no side has the room, on the other
+  side of the fold (`Duo.menuRoom(anchor:rows:)`).
+- **The settings' focus plate** (`SettingsFocusPlate`) lives outside its row, so it cannot inherit the row's entrance. `EntrancePresentation.whenFinished`
+  tells it when to appear; observing `active` alone sometimes missed the end. On iPhone Duo the plate is a plain fill (`RowPlateFill`): Liquid Glass inside
+  a list with dissolving edges can show its raw colours.
 - **Bars.** Closed, open and in the book the navigation, the clock and the screen's own actions (`duoRailActions`) are in the vertical `DuoRail`
   at the trailing edge, under the camera; in the other poses the ordinary top bar is back. The background is one rectangle on the trailing
   top corner (`Duo.backdrop`), and scrims inside `main` use `duoBleed()`. The side menu stands at the leading edge, in the clamshell above the fold (`Duo.menu`).

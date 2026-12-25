@@ -99,3 +99,19 @@ struct SymbolView: View {
         .accessibilityHidden(true)
     }
 }
+
+extension String {
+    /// The text as it is drawn over several lines: no line begins with the arrow of a path ("Preferences → API") or ends with a one-letter word
+    /// (Czech "k", "v"), and the last line is never a single word.
+    var keepingLines: String {
+        let words = split(separator: " ", omittingEmptySubsequences: false)
+        return words.enumerated().reduce(into: "") { text, word in
+            let last = word.offset == words.count - 1
+            text += word.element
+            guard !last else { return }
+            let letters = word.element.drop { $0 == "(" }
+            let kept = letters.count == 1 && letters.first?.isLetter == true || words[word.offset + 1].hasPrefix("→") || word.offset == words.count - 2
+            text += kept ? "\u{A0}" : " "
+        }
+    }
+}

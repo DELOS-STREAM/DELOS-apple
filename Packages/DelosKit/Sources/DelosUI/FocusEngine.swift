@@ -1133,17 +1133,37 @@ private struct FocusFrameReport: ViewModifier {
     let row: RowAnchor?
     let place: CGRect?
     let report: (FocusItemGeometry) -> Void
+    @State private var last = Last()
+
+    /// What this drawing reported last. One that leaves and comes back with its state (a variant of `ViewThatFits`, turned away from and back)
+    /// has the frame it had, so its geometry never changes, and the item would stay on screen unregistered, out of the controller's reach.
+    private final class Last {
+        var geometry: FocusItemGeometry?
+        var left = false
+    }
+
+    private func reported(_ geometry: FocusItemGeometry) {
+        last.geometry = geometry
+        last.left = false
+        report(geometry)
+    }
+
+    func body(content: Content) -> some View {
+        reporting(content)
+            .onAppear { if last.left, let geometry = last.geometry { reported(geometry) } }
+            .onDisappear { last.left = true }
+    }
 
     @ViewBuilder
-    func body(content: Content) -> some View {
+    private func reporting(_ content: Content) -> some View {
         if row != nil, let place {
             content
-                .onAppear { report(FocusItemGeometry(frame: place, clip: nil)) }
-                .onChange(of: place) { _, now in report(FocusItemGeometry(frame: now, clip: nil)) }
+                .onAppear { reported(FocusItemGeometry(frame: place, clip: nil)) }
+                .onChange(of: place) { _, now in reported(FocusItemGeometry(frame: now, clip: nil)) }
         } else if let row {
-            content.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(row.space)) } action: { report(FocusItemGeometry(frame: $0, clip: nil)) }
+            content.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(row.space)) } action: { reported(FocusItemGeometry(frame: $0, clip: nil)) }
         } else {
-            content.onGeometryChange(for: FocusItemGeometry.self) { FocusItemGeometry($0) } action: { report($0) }
+            content.onGeometryChange(for: FocusItemGeometry.self) { FocusItemGeometry($0) } action: { reported($0) }
         }
     }
 }

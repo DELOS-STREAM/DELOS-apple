@@ -112,3 +112,81 @@ import Testing
         }
     }
 }
+
+@Suite struct KeepingLinesTests {
+    @Test func aLineNeverBreaksInTheWrongPlace() {
+        #expect("Pak Preferences → API. Nech prázdné".keepingLines == "Pak Preferences\u{A0}→ API. Nech\u{A0}prázdné")
+        #expect("Zvuk k filmu a v (o tom) dál".keepingLines == "Zvuk k\u{A0}filmu a\u{A0}v\u{A0}(o\u{A0}tom)\u{A0}dál")
+        #expect("Uloženo".keepingLines == "Uloženo" && "".keepingLines.isEmpty)
+    }
+}
+
+#if os(macOS)
+/// The room of ``ScreensDuoFocusTests``'s variants.
+@MainActor @Observable private final class Room { var high = true }
+
+/// The profile's variants: a pose turned to and back shows a drawing that was there before, with the frame it had.
+@MainActor @Suite struct ScreensDuoFocusTests {
+    private struct Variants: View {
+        let room: Room, focus: FocusModel
+
+        var body: some View {
+            ViewThatFits(in: .vertical) {
+                item.frame(height: 300)
+                item.frame(height: 100)
+            }
+            .frame(height: room.high ? 300 : 100)
+        }
+
+        private var item: some View {
+            FocusItem(id: "circle", model: focus, action: {}) { _ in Color.clear.frame(width: 50, height: 50) }
+        }
+    }
+
+    @Test func anItemKeepsTheFocusInEveryChangeOfPoseAndBack() async {
+        let room = Room(), focus = FocusModel(initial: AnyHashable("circle"))
+        focus.register("bar", frame: CGRect(x: 0, y: 0, width: 10, height: 10)) {}
+        let host = ScreenHost(size: CGSize(width: 400, height: 400)) { Variants(room: room, focus: focus) }
+        await host.until { focus.registeredFrames.count == 2 }
+        for high in [false, true, false] {
+            room.high = high
+            #expect(await host.settle(focus, atLeast: 2)[AnyHashable("circle")] != nil, "\(high)")
+            #expect(focus.focused == AnyHashable("circle"), "\(high)")
+        }
+    }
+
+    private struct Lists: View {
+        let room: Room, focus: FocusModel
+
+        var body: some View {
+            Group { if room.high { list } else { list.padding(.bottom, 20) } }
+                .environment(\.duo, Duo(DuoTests.all[room.high ? 4 : 3]))
+        }
+
+        private var list: some View {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(0..<10) { row in
+                        FocusItem(id: "row-\(row)", model: focus, action: {}) { _ in Color.clear.frame(height: 80) }.reportsRowFrame("row-\(row)")
+                    }
+                }
+                .coordinateSpace(.named(SettingsListScroll.contentSpace))
+            }
+            .settingsListScroll(focus: focus, contains: { _ in true }, resetKey: 0, fade: 40, compact: true)
+        }
+    }
+
+    /// A settings list is made anew for another pose: it opens on the row that has the focus, not at its top with that row cut.
+    @Test func aListOfAnotherPoseOpensOnItsFocusedRow() async throws {
+        let room = Room(), focus = FocusModel(initial: AnyHashable("row-6")), row = AnyHashable("row-6")
+        let host = ScreenHost(size: CGSize(width: 400, height: 300)) { Lists(room: room, focus: focus) }
+        for high in [true, false, true] {
+            room.high = high
+            await host.until { focus.registeredFrames[row].map { $0.minY >= 0 && $0.maxY <= 280 } == true }
+            _ = await host.settle(focus, atLeast: 10)
+            let frame = try #require(focus.registeredFrames[row])
+            #expect(frame.minY >= 0 && frame.maxY <= 300, "\(high) \(frame)")
+        }
+    }
+}
+#endif

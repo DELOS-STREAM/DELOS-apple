@@ -114,7 +114,7 @@ struct DialogLayer: View {
                 .foregroundStyle(colors.text.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .staggerEntrance(index: 0, base: Motion.menuDelay)
-            Text(spec.note)
+            Text(spec.note.keepingLines)
                 .font(DelosFonts.figtree(stage.tpx(26)))
                 // Line height 1.4 em; Figtree's own is 1.2 em
                 .lineSpacing(stage.tpx(26) * (1.4 - 1.2))

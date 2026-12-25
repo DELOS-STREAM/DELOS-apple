@@ -180,7 +180,12 @@ struct SettingsListScroll: ViewModifier {
             .environment(\.rowStack, rowStack)
             .onDisappear { focus.setUnreachable(nil) }
             // A list that opens on a row further down goes to it once the row stands open
-            .onAppear { if duo != nil { state.follows = true } }
+            .onAppear {
+                guard duo != nil else { return }
+                state.follows = true
+                // A list made whole at once (another pose's) was laid out before this: nothing more of it changes, so it goes there itself
+                Task { if state.follows, let id = focus.focused as? String, contains(id) { bringIntoView(id) } }
+            }
             .onFocusChange(focus) { now in
                 // The pointer's move leaves the list where it is (``FocusModel/pointerMoved``)
                 guard let id = now as? String, contains(id), !focus.pointerMoved else { return state.follows = false }
