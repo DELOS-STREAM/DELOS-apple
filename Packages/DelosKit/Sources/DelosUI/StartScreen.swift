@@ -1215,6 +1215,8 @@ public struct DelosRoot: View {
                                 hints: hints, note: libraryNote, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
                                 // The only tappable hint is the library's Filter: the screen's own Y
                                 onTap: { _ in _ = navigator.commandCapture?(.toastAction) })
+                                // The viewer's black ground on iPhone Duo is dark in the light theme too
+                                .overVideoColors(navigator.chrome.viewer && duo != nil)
                         }
                         // The overview's viewer is edge to edge: its hints hide with its overlay after ~3 s without input
                         .opacity(textEntry.session != nil || (navigator.chrome.viewer && !navigator.chrome.viewerControls) ? 0 : 1)

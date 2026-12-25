@@ -20,6 +20,8 @@ struct DuoSide: View {
         case .start: StartDuoSide(focus: entry.focus, actions: actions)
         case .home(let hostID): HomeDuoSide(hostID: hostID, focus: entry.focus, actions: actions)
         case .settings: SettingsDuoSide(focus: entry.focus, actions: actions)
+        // Its own content draws the board on the left half (ArtworkDuoSide)
+        case .artwork: Color.clear
         default: DuoSideRest()
         }
     }
