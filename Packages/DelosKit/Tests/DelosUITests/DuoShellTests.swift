@@ -1,0 +1,96 @@
+import CoreGraphics
+import DelosCore
+import DelosData
+import DelosInput
+import SwiftUI
+import Testing
+@testable import DelosUI
+
+/// The shell around the screens on iPhone Duo: the rail, the background, the hint row, the side menu, the hints and the start screen.
+@MainActor @Suite struct DuoShellTests {
+    private var poses: [Duo] { DuoTests.all.map { Duo($0) } }
+    /// Closed, open and partly open: the poses with the rail.
+    private var railed: [Duo] { poses.filter { $0.rail != nil } }
+
+    @Test func theBackgroundFillsTheWindowAndStaysWhenTheDeviceOpens() {
+        for duo in poses { #expect(duo.backdrop.contains(duo.window), "\(duo.pose)") }
+        // One rectangle hanging on the trailing top corner
+        #expect(Set(railed.map { "\($0.window.maxX - $0.backdrop.maxX) \($0.backdrop.minY) \($0.backdrop.size)" }).count == 1)
+        for duo in poses {
+            let reach = duo.reach(duo.window, from: duo.stage(in: duo.main))
+            #expect(duo.main.width + reach.leading + reach.trailing == duo.window.width && duo.main.height + reach.top + reach.bottom == duo.window.height)
+            // A stream has the whole window already; the bars' zoom changes nothing
+            #expect(duo.reach(duo.window, from: duo.stage(in: duo.window)) == EdgeInsets())
+            #expect(duo.reach(duo.window, from: duo.stage(in: duo.main).zoomed(by: 1.15)) == reach)
+        }
+    }
+
+    @Test func theRailsButtonsFitWithRoomForTheScreensOwn() {
+        let layout = DuoRailLayout.self, stage = railed[0].stage(in: railed[0].main)
+        #expect(layout.first == 302, "the prototype's Back")
+        #expect(layout.nav(3) == 244 && layout.navButton + 2 * StatusBarLayout.navPadding <= Duo.railWidth)
+        let nav = layout.first + layout.button + layout.gap + layout.nav(3)
+        // The side menu's button and three of the screen's
+        #expect(stage.height - layout.bottom - 4 * layout.button - 3 * layout.gap - nav >= layout.gap)
+        // The hint row on the last button's line stays under the content
+        for duo in railed { #expect(layout.footer <= duo.stage(in: duo.main).contentArea().bottom) }
+    }
+
+    @Test func leftFromTheRailGoesBackToTheContent() {
+        #expect(TopNav.railMoves(0, of: 3, entry: "cover") == [.left: "cover"])
+        #expect(TopNav.railMoves(2, of: 3, entry: "cover") == [.left: "cover", .down: "cover"])
+        #expect(TopNav.railMoves(2, of: 3, entry: nil).isEmpty)
+    }
+
+    @Test func aFingerHasNoHintsBesideTheRailAndThePointerNoSecondFilter() {
+        let hints = [Hint(button: .pad(.south), label: "Start"), Hint(button: .pad(.north), label: "Filter", tappable: true)]
+        #expect(ShellHintBar.beside(hints, kind: .touch).isEmpty)
+        #expect(ShellHintBar.beside(hints, kind: .pointer).map(\.label) == ["Start"])
+        #expect(ShellHintBar.beside(hints, kind: .controller).count == 2)
+    }
+
+    @Test func theSideMenuStandsWholeOnOneHalfBesideTheRail() {
+        for duo in railed {
+            for half in [duo.main, duo.side].compactMap({ $0 }) {
+                let stage = duo.stage(in: half), style = SideMenuStyle(device: .window, stage: stage), frame = style.frame(stage)
+                #expect(style.kind == .box)
+                #expect(frame.minX == Duo.margin && frame.minY == Duo.margin && frame.maxY == stage.height - Duo.margin)
+                #expect(frame.maxX <= stage.width - max(stage.railWidth, Duo.margin) && frame.width >= 600)
+            }
+        }
+    }
+
+    /// The first-use hint is as wide as the content, never half of it, and stays beside the rail.
+    @Test func theHintTakesTheContentsWidth() {
+        let stage = railed[0].stage(in: railed[0].main)
+        let width = HintLayout.width(.aboveEnd, stageWidth: stage.width, safeLeft: 0, safeRight: stage.railWidth, side: Duo.margin, duo: true)
+        #expect(abs(width - (stage.width - stage.railWidth - 2 * Duo.margin)) < 0.01 && width > HintSize.homeMinWidth)
+        let box = HintLayout.place(.bottom, stageWidth: stage.width, areaTop: 150, areaBottom: 1000, safeLeft: 0, safeRight: stage.railWidth,
+                                   hintWidth: width, hintHeight: 200, anchor: nil, side: Duo.margin)
+        #expect(abs(box.left - Duo.margin) < 0.01 && box.right <= stage.width - stage.railWidth)
+        #expect(toastTextDuoWidth(stageWidth: stage.width, rail: stage.railWidth) + 92 + 24 + 26 <= width + 0.01)
+    }
+
+    /// The start screen's column with short and long texts: inside the area, the gaps at their floor at least.
+    @Test func theStartColumnFitsBesideTheRail() {
+        for duo in railed {
+            let stage = duo.stage(in: duo.main)
+            for (heading, status, label, notice) in [(98.0, 0.0, 94.0, 56.0), (98, 28, 128, 84), (135, 56, 128, 112)] {
+                let fit = DuoStartFit(stage: stage, heading: heading, status: status, label: label, notice: notice)
+                #expect(fit.gap >= DuoStartFit.leastGap && fit.side >= DuoStartFit.leastSide)
+                #expect(fit.top >= DuoStartFit.start && fit.top + fit.height <= stage.height - stage.contentArea().bottom + 0.01, "\(fit)")
+            }
+        }
+    }
+
+    #if os(iOS)
+    /// DELOS Geranos without a mouse and without buttons that stay down, whatever the player set for the stream.
+    @Test func theControlsOfTheInterfaceHaveNoLatchAndNoMouse() {
+        var values = StreamSettings()
+        values.set(.geranos, .bool(false))
+        values.set(.geranosCamera, .text("mouse"))
+        let controls = DuoShellControls.controls(values, input: nil)
+        #expect(controls.visible && !controls.settings.toggles && controls.settings.camera == .stick)
+    }
+    #endif
+}

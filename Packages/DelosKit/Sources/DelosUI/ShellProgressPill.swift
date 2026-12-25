@@ -40,6 +40,8 @@ struct ShellProgressPill: View {
         // At the content area's bottom: the rule's gap above the hint bar, which ``BarZoom`` zooms and which stands on the
         // cutout (ArtworkProgressBar.kt)
         .contentAreaPadding()
+        // Beside iPhone Duo's rail
+        .padding(.trailing, stage.px(stage.railWidth))
         .allowsHitTesting(false)
     }
 
@@ -70,7 +72,7 @@ struct ShellProgressPill: View {
         }
         .padding(.horizontal, stage.px(26))
         .padding(.vertical, stage.px(18))
-        .frame(width: stage.px(620))
+        .frame(width: stage.px(stage.duo == nil ? 620 : min(620, stage.width - stage.railWidth - 2 * Duo.margin)))
         .background(GlassShape(shape, tint: colors.surface3, role: .panel))
         .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
     }

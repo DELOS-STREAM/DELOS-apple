@@ -192,27 +192,30 @@ struct HintCaret: Sendable, Hashable {
 /// Where a hint goes (stage px, pure; `FirstUseHint.kt · HintLayout`): in the content area between [areaTop] and [areaBottom] (stage
 /// [stageWidth] wide, [safeLeft] / [safeRight] of cutout), a hint [hintWidth] × [hintHeight] (its caret included).
 enum HintLayout {
-    static func width(_ place: HintPlace, stageWidth: Double, safeLeft: Double, safeRight: Double) -> Double {
-        let area = stageWidth - 2 * HintSize.side - safeLeft - safeRight
+    /// [duo]: beside iPhone Duo's rail, where half of the area is no width for a text, with the margin [side].
+    static func width(_ place: HintPlace, stageWidth: Double, safeLeft: Double, safeRight: Double, side: Double = HintSize.side, duo: Bool = false) -> Double {
+        let area = stageWidth - 2 * side - safeLeft - safeRight
         switch place {
-        case .aboveEnd: return min(HintSize.homeWidth, area / 2)
+        case .aboveEnd: return min(HintSize.homeWidth, duo ? area : area / 2)
         case .dockSide: return min(HintSize.cardMaxWidth, area * 0.62)
         default: return area
         }
     }
 
     /// Home's hint width over the covers right of the focused one ([anchor]), or nil where they leave less than ``HintSize/homeMinWidth``.
-    static func besideWidth(_ anchor: HintBox?, stageWidth: Double, safeRight: Double) -> Double? {
+    static func besideWidth(_ anchor: HintBox?, stageWidth: Double, safeRight: Double, side: Double = HintSize.side) -> Double? {
         guard let anchor else { return nil }
-        let w = min(HintSize.homeWidth, (stageWidth - HintSize.side - safeRight - anchor.right) / (1 - HintSize.ontoShare))
+        let w = min(HintSize.homeWidth, (stageWidth - side - safeRight - anchor.right) / (1 - HintSize.ontoShare))
         return w >= HintSize.homeMinWidth ? w : nil
     }
 
     static func place(_ place: HintPlace, stageWidth: Double, areaTop: Double, areaBottom: Double, safeLeft: Double, safeRight: Double,
-                      hintWidth: Double, hintHeight: Double, anchor: HintBox?) -> HintBox {
-        let left = HintSize.side + safeLeft
-        let right = stageWidth - HintSize.side - safeRight
+                      hintWidth: Double, hintHeight: Double, anchor: HintBox?, side: Double = HintSize.side) -> HintBox {
+        let left = side + safeLeft
+        let right = stageWidth - side - safeRight
         func clampX(_ x: Double) -> Double { min(max(x, left), max(left, right - hintWidth)) }
+        // On the stage's middle; beside iPhone Duo's rail on the content's
+        let centred = side == HintSize.side ? (stageWidth - hintWidth) / 2 : (left + right - hintWidth) / 2
         let x: Double, y: Double
         switch (place, anchor) {
         case (.above, let a?):
@@ -238,10 +241,10 @@ enum HintLayout {
             x = a.left + a.right >= stageWidth ? left : right - hintWidth
             y = max(min(areaBottom, a.top - HintSize.anchorGap) - hintHeight, areaTop)
         case (.bottom, _), (.above, nil), (.dockSide, nil):
-            x = (stageWidth - hintWidth) / 2
+            x = centred
             y = areaBottom - hintHeight
         case (.center(let below), _):
-            x = (stageWidth - hintWidth) / 2
+            x = centred
             y = min(max(areaTop + (areaBottom - below - areaTop - hintHeight) / 2, areaTop), max(areaTop, areaBottom - hintHeight))
         }
         return HintBox(left: x, top: y, right: x + hintWidth, bottom: y + hintHeight)

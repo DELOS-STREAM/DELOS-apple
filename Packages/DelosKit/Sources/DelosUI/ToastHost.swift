@@ -151,8 +151,8 @@ struct ToastHost: View {
             }
         }
         // Under the header: the zoomed status bar, below the cutout (ToastHost.kt `TOAST_TOP_GAP`)
-        .padding(.top, stagePx.px(ScreenInsets.header(.statusBar, safeTop: stagePx.safe.top) + Self.topGap))
-        .padding(.trailing, stagePx.px((stagePx.compact ? Compact.margin : 44) + stagePx.safe.trailing))
+        .padding(.top, stagePx.px((stagePx.duo == nil ? ScreenInsets.header(.statusBar, safeTop: stagePx.safe.top) : DuoRailLayout.headerEnd) + Self.topGap))
+        .padding(.trailing, stagePx.px((stagePx.duo != nil ? Duo.margin : stagePx.compact ? Compact.margin : 44) + stagePx.safe.trailing))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .onChange(of: toasts.current?.id, initial: true) { _, _ in
             if let toast = toasts.current { ToastAnnouncement(toast).post() }
@@ -253,6 +253,9 @@ private struct ToastCard: View {
     private func card(_ toast: Toast, look: (fill: RGBA, on: RGBA), age: Double, shape: RoundedRectangle, word: String) -> some View {
         let gold = colors.accent
         let pop = Motion.progress(age, delay: ToastTiming.iconDelay, duration: Motion.pillPop, Motion.easeSpring)
+        // Beside iPhone Duo's rail the card is as wide as the content: the action stands under the text, which gets more lines
+        let narrow = stage.duo != nil
+        let parts = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(14))) : AnyLayout(HStackLayout(spacing: stage.px(22)))
         return HStack(spacing: 0) {
             // The solid icon block
             SymbolView(symbol: toast.icon ?? toast.kind.defaultIcon, size: 44, color: look.on, filled: true)
@@ -262,21 +265,21 @@ private struct ToastCard: View {
                 .frame(width: stage.px(92))
                 .frame(maxHeight: .infinity)
                 .background(look.fill.color)
-            HStack(spacing: stage.px(22)) {
+            parts {
                 VStack(alignment: .leading, spacing: stage.px(3)) {
                     Text(word)
                         .font(DelosFonts.figtree(stage.tpx(16), .heavy))
                         .tracking(stage.tpx(16) * 0.18)
                         .foregroundStyle(look.fill.color)
                         .rising(age: age, delay: ToastTiming.rowAt, reduced: reduced, unit: stage.px(1))
-                    CappedWidth(max: stage.px(toastTextMaxWidth(stageWidth: stage.width))) {
+                    CappedWidth(max: stage.px(narrow ? toastTextDuoWidth(stageWidth: stage.width, rail: stage.railWidth) : toastTextMaxWidth(stageWidth: stage.width))) {
                         Text(toast.text)
                             .font(DelosFonts.figtree(stage.tpx(25), .semibold))
                             .tracking(stage.tpx(25) * 0.005)
                             // Line height 1.28 em; Figtree's own is 1.2 em
                             .lineSpacing(stage.tpx(25) * (1.28 - 1.2))
                             .foregroundStyle(cardText.color)
-                            .lineLimit(toast.maxLines)
+                            .lineLimit(narrow ? max(toast.maxLines, 4) : toast.maxLines)
                             .truncationMode(.tail)
                     }
                     .rising(age: age, delay: ToastTiming.rowAt + Motion.staggerRow, reduced: reduced, unit: stage.px(1))
