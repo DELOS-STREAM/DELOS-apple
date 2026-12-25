@@ -193,6 +193,9 @@ extension EnvironmentValues {
     /// The item dissolves through a static mirror of its own (``View/edgeDissolveMirrored(room:mirror:)``): the
     /// ``FocusItem`` around it leaves it alone.
     @Entry var dissolveMirrored = false
+    /// The items keep their layer while nothing of them dissolves. iPhone Duo's picture moves to the inner display as the device opens, and an
+    /// item whose effect was switched off was not drawn there until it moved (iOS 27.2).
+    @Entry var dissolveStays = false
 }
 
 /// The dissolve of an element's faded strips drawn on the element itself (``EdgeDissolve``): its content blurred by
@@ -228,6 +231,7 @@ private struct EdgeDissolveItem: ViewModifier {
     let whole: Bool
     @Environment(\.scrollDissolve) private var dissolve
     @Environment(\.dissolveMirrored) private var mirrored
+    @Environment(\.dissolveStays) private var stays
     @Environment(\.displayScale) private var displayScale
     @Environment(\.stage) private var stage
 
@@ -237,7 +241,7 @@ private struct EdgeDissolveItem: ViewModifier {
         // own, and Liquid Glass inside it sees no backdrop and draws a flat grey plate (every focusable glass card and chip,
         // owner 2026-12-15). Turning the setting on or off makes the items anew (their state goes), a rare change. An item that
         // dissolves through its own mirror is left alone.
-        if whole, !mirrored, let dissolve { content.dissolvedItem(dissolve, room: stage.px(room), displayScale: displayScale) } else { content }
+        if whole, !mirrored, let dissolve { content.dissolvedItem(dissolve, room: stage.px(room), displayScale: displayScale, stays: stays) } else { content }
     }
 }
 
@@ -369,7 +373,7 @@ private struct NestedDissolveItem: ViewModifier {
 private extension View {
     /// This item blurred where it lies in the faded strips of the nearest scroll view along [dissolve]'s axis, with [room] points
     /// of layer around it; the items inside it do not dissolve again.
-    func dissolvedItem(_ dissolve: FadeDissolve, room: Double, displayScale: Double) -> some View {
+    func dissolvedItem(_ dissolve: FadeDissolve, room: Double, displayScale: Double, stays: Bool = false) -> some View {
         environment(\.scrollDissolve, nil)
             .padding(room)
             .visualEffect { [dissolve, displayScale] effect, proxy in
@@ -377,24 +381,24 @@ private extension View {
                 let frame = proxy.frame(in: .scrollView(axis: axis))
                 let viewport = proxy.bounds(of: .scrollView(axis: axis))?.size ?? .zero
                 let from = Double(horizontal ? frame.minX : frame.minY), to = Double(horizontal ? frame.maxX : frame.maxY)
-                let passes = dissolve.passes(length: Double(horizontal ? viewport.width : viewport.height), origin: -from,
-                                             pixel: 1 / max(displayScale, 1)) { strip in
+                let length = Double(horizontal ? viewport.width : viewport.height)
+                let passes = dissolve.passes(length: length, origin: -from, pixel: 1 / max(displayScale, 1)) { strip in
                     to > strip.drawFrom && from < strip.drawTo
                 }
-                return effect.dissolved(passes)
+                return effect.dissolved(passes, stays: stays && to > 0 && from < length)
             }
             .padding(-room)
     }
 }
 
 private extension VisualEffect {
-    /// The two passes of the dissolve, or nothing ([passes] nil: no layer).
-    func dissolved(_ passes: (across: Shader, along: Shader, reach: Double)?) -> some VisualEffect {
+    /// The two passes of the dissolve, or nothing ([passes] nil: no layer; [stays]: one that draws the view as it is).
+    func dissolved(_ passes: (across: Shader, along: Shader, reach: Double)?, stays: Bool = false) -> some VisualEffect {
         let reach = passes?.reach ?? 0, offset = CGSize(width: reach, height: reach)
         let idle = EdgeDissolve.shader(dir: .zero, horizontal: true, origin: 0, start: DissolveStrip.none, end: DissolveStrip.none,
                                        startSigma: 0, endSigma: 0, pixel: 1)
-        return layerEffect(passes?.across ?? idle, maxSampleOffset: offset, isEnabled: passes != nil)
-            .layerEffect(passes?.along ?? idle, maxSampleOffset: offset, isEnabled: passes != nil)
+        return layerEffect(passes?.across ?? idle, maxSampleOffset: offset, isEnabled: passes != nil || stays)
+            .layerEffect(passes?.along ?? idle, maxSampleOffset: offset, isEnabled: passes != nil || stays)
     }
 }
 

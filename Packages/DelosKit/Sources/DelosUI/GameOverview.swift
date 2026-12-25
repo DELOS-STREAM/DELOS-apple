@@ -325,7 +325,7 @@ struct GameOverview: View {
     /// bar stood over the streaming card's text).
     private var fadeBottom: (solid: Double, clear: Double) {
         // Beside iPhone Duo's rail there is no hint bar with touch: the page runs on to the home indicator
-        if stage.duo != nil { return OverviewDuoSize.pageFade(hints: kind != .touch, safeBottom: stage.safe.bottom) }
+        if stage.duo != nil { return OverviewDuoSize.pageFade(stage, unfolded: duo?.unfolded == true, hints: kind != .touch) }
         return (stage.contentArea(.statusBar, .hintBar).bottom,
                 ScreenInsets.footerContent(stage.footerless ? .edge : .hintBar, safeBottom: stage.safe.bottom))
     }
@@ -339,7 +339,7 @@ struct GameOverview: View {
         // The header's layout (C / C2 on a compact stage: the ratings and stats open the page as the glance strip)
         let fit = OverviewHeaderMeasure.fit(stage: stage, app: session.app, content: content, data: metadata.data(for: session.app), memo: headerMemo,
                                             duo: OverviewDuoShape(duo))
-        let side = OverviewDuoMeasure.plan(content, duo: duo, hints: duo != nil && kind != .touch, memo: session.duoMemo)
+        let side = OverviewDuoMeasure.plan(content, duo: duo, memo: session.duoMemo)
         ZStack(alignment: .topLeading) {
             OverviewBackdrop(session: session).duoBackdrop()
             // The unfolded iPhone Duo's panel, beside or under the page. It keeps its place in the window while the page glides
@@ -362,6 +362,7 @@ struct GameOverview: View {
                            : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageSink / 1000)) {
                     $0.offset(y: session.shown || reduced || duo != nil ? 0 : stage.px(OverviewMotion.pageRise))
                 }
+                .modifier(OverviewDuoVeil(session: session))
                 .environment(\.stage, stage)
                 .frame(width: duo?.column.width, height: duo?.column.height)
         }
@@ -798,7 +799,9 @@ struct GameOverview: View {
     }
 
     @ViewBuilder func sectionView(_ section: OverviewContent.Section, content: OverviewContent) -> some View {
-        VStack(alignment: .leading, spacing: stage.px(28)) {
+        // Unfolded iPhone Duo's sections keep room for a focused one's ring (``OverviewDuoSize/indent``); the rows of pictures run to the edges
+        let indent = stage.px(layout.indent)
+        VStack(alignment: .leading, spacing: stage.px(layout.unfolded ? layout.indent + 24 : 28)) {
             // About's heading: Game info's hint's alternate anchor, lifted while the cue is below a tablet's screen; iPhone Duo's page has no
             // cue, the hint points at the heading
             HintLift(.gameInfo, alternate: layout.duo == nil, enabled: section == .about) {
@@ -811,13 +814,14 @@ struct GameOverview: View {
                 }
             }
             }
+            .padding(.leading, indent)
             switch section {
             case .glance: EmptyView()
-            case .about: about(content)
+            case .about: about(content).padding(.horizontal, indent)
             case .media: OverviewCarousel(session: session, media: content.media)
-            case .details: detailsCard(content)
-            case .streaming: streamingCard(content)
-            case .links: links(content)
+            case .details: detailsCard(content).padding(.horizontal, indent)
+            case .streaming: streamingCard(content).padding(.horizontal, indent)
+            case .links: links(content).padding(.horizontal, indent)
             case .similar: similar(content)
             }
         }
@@ -826,13 +830,16 @@ struct GameOverview: View {
     /// The page's content width (the stage less its sides: 150 px, 72 on a compact layout).
     var pageWidth: Double { stage.width - 2 * layout.side - stage.safe.leading - stage.safe.trailing }
 
+    /// The width of a section's content.
+    private var sectionWidth: Double { pageWidth - 2 * layout.indent }
+
     /// The header's layout (``OverviewHeaderFit``) as the body last measured it.
     var layout: OverviewHeaderFit { headerMemo.fit }
 
     private func about(_ content: OverviewContent) -> some View {
         // The facts card stacks under the summary where the summary would get less than 640 beside it (OverviewSize.aboutStacked);
         // in a tablet's band beside the gallery it always does (GameOverview.kt · AboutSection, inBand)
-        let stacked = layout.band != nil || layout.compact && OverviewSize.aboutStacked(pageWidth)
+        let stacked = layout.band != nil || layout.compact && OverviewSize.aboutStacked(sectionWidth)
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(OverviewSize.aboutGap)))
             : AnyLayout(HStackLayout(alignment: .top, spacing: stage.px(OverviewSize.aboutGap)))
         return layout {
@@ -841,10 +848,10 @@ struct GameOverview: View {
                 // the summary alone; GameOverview.kt AboutSection)
                 if content.details.summary != nil {
                     OverviewFocusable(id: OverviewNavigation.summary, focus: session.focus, corner: 18, pad: OverviewSpacing.summaryPad, scale: 1) {
-                        aboutText(content)
+                        reflowed(aboutText(content))
                     } action: {}
                 } else {
-                    aboutText(content)
+                    reflowed(aboutText(content))
                 }
                 if content.details.storyline != nil {
                     OverviewFocusable(id: OverviewNavigation.story, focus: session.focus, corner: 26, pad: 0, scale: OverviewSpacing.storyScale) {
@@ -874,6 +881,14 @@ struct GameOverview: View {
                 } action: {}
             }
         }
+    }
+
+    /// A text whose lines are others once iPhone Duo's picture has unfolded: the wider ones would run under the rail at first, so they come in clear
+    /// of it.
+    private func reflowed(_ text: some View) -> some View {
+        text
+            .id(layout.duo == .rail ? sectionWidth : 0)
+            .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.clear), removal: .opacity.animation(.easeOut(duration: 0.12))))
     }
 
     /// The summary and, opened, the storyline under it.
@@ -906,7 +921,7 @@ struct GameOverview: View {
         OverviewDetails(session: session, groups: layout.duo == nil ? content.groups : duoGroups(content),
                         // Upright the header has the first
                         ageRatings: layout.duo == .tall ? Array(content.ageRatings.dropFirst()) : content.ageRatings,
-                        columns: !layout.compact || OverviewSize.detailsColumns(pageWidth) == 2 ? 2 : 1)
+                        columns: !layout.compact || OverviewSize.detailsColumns(sectionWidth) == 2 ? 2 : 1)
     }
 
     private func streamingCard(_ content: OverviewContent) -> some View {
@@ -917,7 +932,7 @@ struct GameOverview: View {
         let share = OverviewContent.completionShare(streamedSeconds: playtime.totalSeconds, completionSeconds: completion)
         let on = session.streamingOn
         // The three parts stack where one would get less than 420 (OverviewSize.streamingStacked)
-        let layout = self.layout.compact && OverviewSize.streamingStacked(pageWidth) ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(OverviewSize.streamingGap)))
+        let layout = self.layout.compact && OverviewSize.streamingStacked(sectionWidth) ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(OverviewSize.streamingGap)))
             : AnyLayout(HStackLayout(alignment: .bottom, spacing: stage.px(OverviewSize.streamingGap)))
         return OverviewFocusable(id: OverviewNavigation.streaming, focus: session.focus, corner: 34, pad: 8, scale: 1) {
             layout {
@@ -1023,7 +1038,7 @@ struct GameOverview: View {
                     .id("ov-similar-\(index)")
                 }
             }
-            .padding(.horizontal, stage.px(side))
+            .padding(.horizontal, stage.px(side + layout.indent))
             .anchoredRowContent(similarRow)
         }
         .anchoredRow(similarRow, position: similarPosition)
@@ -1707,7 +1722,7 @@ private struct OverviewCarousel: View {
                     .id("ov-media-\(index)")
                 }
             }
-            .padding(.horizontal, stage.px(side))
+            .padding(.horizontal, stage.px(side + layout.indent))
             .anchoredRowContent(row)
         }
         .anchoredRow(row, position: position)
@@ -1816,9 +1831,9 @@ enum FactTile {
 struct FactsCard: View {
     let content: OverviewContent
     var rows: Int?
-    /// iPhone Duo's panel: how many tiles are in a row, and whether the rows share a height the card is given.
+    /// iPhone Duo's panel: how many tiles are in a row, and the room above and below their texts.
     var columns = 2
-    var fills = false
+    var pad = FactTile.padV
     @Environment(\.stage) private var stage
 
     var body: some View {
@@ -1826,9 +1841,9 @@ struct FactsCard: View {
         VStack(spacing: stage.px(FactTile.gap)) {
             ForEach(rows.prefix(self.rows ?? rows.count), id: \.first!.label) { pair in
                 HStack(spacing: stage.px(FactTile.gap)) {
-                    ForEach(pair, id: \.label) { FactTileView(fact: $0).frame(maxWidth: .infinity, maxHeight: .infinity) }
+                    ForEach(pair, id: \.label) { FactTileView(fact: $0, pad: pad).frame(maxWidth: .infinity, maxHeight: .infinity) }
                 }
-                .fixedSize(horizontal: false, vertical: !fills)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(stage.px(FactTile.cardPad))
@@ -1838,12 +1853,17 @@ struct FactsCard: View {
 /// One fact's tile (GameOverview.kt · FactTileView).
 struct FactTileView: View {
     let fact: OverviewContent.Fact
+    var pad = FactTile.padV
+    var side = FactTile.padH
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
+    @Environment(\.duo) private var duo
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(FactTile.radius), style: .continuous)
-        let value = fact.note.map { L("home_meta_join", fact.value, $0) } ?? fact.value
+        let unfolded = duo?.unfolded == true
+        // White on the light theme's white card would not show
+        let ink = unfolded && !colors.dark ? colors.text.color : .white
         HStack(spacing: stage.px(FactTile.iconGap)) {
             SymbolView(symbol: fact.icon, size: FactTile.icon, color: colors.accent2Text.opacity(0.85))
                 .frame(width: stage.px(FactTile.disc), height: stage.px(FactTile.disc))
@@ -1851,17 +1871,31 @@ struct FactTileView: View {
             VStack(alignment: .leading, spacing: stage.px(FactTile.valueTop)) {
                 Text(fact.label.uppercased()).font(DelosFonts.figtree(stage.tpx(FactTile.label), .bold)).tracking(stage.tpx(FactTile.label) * 0.16)
                     .foregroundStyle(colors.text3.color)
-                Text(value).font(DelosFonts.figtree(stage.tpx(FactTile.value), .medium))
-                    .foregroundStyle(colors.text.color)
+                Group {
+                    if unfolded, let note = fact.note {
+                        // The note under the value instead of a line that begins with the dot
+                        ViewThatFits(in: .horizontal) {
+                            Text(fact.text).lineLimit(1)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(fact.value)
+                                Text(note)
+                            }
+                        }
+                    } else {
+                        Text(fact.text)
+                    }
+                }
+                .font(DelosFonts.figtree(stage.tpx(FactTile.value), .medium))
+                .foregroundStyle(colors.text.color)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, stage.px(FactTile.padH))
-        .padding(.vertical, stage.px(FactTile.padV))
+        .padding(.horizontal, stage.px(side))
+        .padding(.vertical, stage.px(pad))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(shape.fill(Color.white.opacity(0.04)))
-        .overlay(shape.strokeBorder(Color.white.opacity(0.06), lineWidth: stage.px(1)))
+        .background(shape.fill(ink.opacity(0.04)))
+        .overlay(shape.strokeBorder(ink.opacity(0.06), lineWidth: stage.px(1)))
     }
 }
 
@@ -1904,6 +1938,8 @@ struct MediaThumb: View {
     let focused: Bool
     let reduced: Bool
     var size: CGSize? = nil
+    /// The picture alone: iPhone Duo's last tile says how many more there are.
+    var bare = false
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     /// The play mark's plate is dark in every theme.
@@ -1948,7 +1984,7 @@ struct MediaThumb: View {
             .frame(width: stage.px(width), height: stage.px(height))
             .clipped()
             .animation(.easeOut(duration: 0.3), value: still.map(ObjectIdentifier.init))
-            if item.kind == .video {
+            if item.kind == .video, !bare {
                 Group {
                     if making {
                         RingSpinner(size: 48)
@@ -1965,7 +2001,8 @@ struct MediaThumb: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if let name = item.name {
+                // A gallery's low tile has room for the play mark alone
+                if let name = item.name, size == nil || height >= 160 {
                     MarqueeLabel(text: name, active: focused, bounce: true)
                         .font(DelosFonts.figtree(stage.tpx(19), .bold)).foregroundStyle(.white)
                         .textShadow(color: .black.opacity(0.7), radius: stage.px(5)).padding(.horizontal, stage.px(16)).padding(.bottom, stage.px(14))

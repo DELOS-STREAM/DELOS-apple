@@ -12,8 +12,8 @@ extension GameOverview {
         typealias S = OverviewDuoSize
         let fit = layout, rail = fit.duo == .rail, tall = fit.duo == .tall, data = metadata.data(for: session.app)
         // Under the cover where they have no room beside it with both labels
-        let beside = rail ? nil : OverviewDuoMeasure.buttons(width: fit.column, stage: stage), under = rail || beside == nil
-        let widths = under ? OverviewDuoMeasure.buttons(width: pageWidth, stage: stage) : beside
+        let beside = rail ? nil : OverviewDuoMeasure.buttons(width: fit.column, rings: true, beside: true, stage: stage), under = rail || beside == nil
+        let widths = under ? OverviewDuoMeasure.buttons(width: pageWidth, rings: fit.unfolded, stage: stage) : beside
         let title = OverviewDuoMeasure.title(session.app.title, width: fit.column, shape: fit.duo, stage: stage)
         let texts = PlaytimeTexts(actions.playtime(hostID: session.hostID, appID: session.app.id))
         let completion = data?.completionSeconds.map(CompletionLength.init(seconds:))
@@ -25,14 +25,15 @@ extension GameOverview {
                 OverviewCover(session: session)
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        // Upright the facts, which say the same, are on this page
-                        if let eyebrow = content?.eyebrow, !(tall && content?.facts.isEmpty == false) {
+                        // Unfolded the facts, which say the same, are in sight
+                        if let eyebrow = content?.eyebrow, !fit.unfolded || content?.facts.isEmpty != false {
                             Text(eyebrow.uppercased())
                                 .font(DelosFonts.figtree(stage.tpx(17), .bold)).tracking(stage.tpx(17) * 0.08)
                                 .foregroundStyle(headerColors.accentText.color)
                                 .lineLimit(fit.duo == .clamshell ? 1 : 2)
                                 .padding(.bottom, stage.px(12))
                                 .modifier(Rise(index: 0, delay: OverviewMotion.headerDelay, shown: session.shown))
+                                .transition(.opacity.animation(.easeOut(duration: Motion.exit / 1000)))
                         }
                         OverviewTitle(session: session, logo: art.cachedLogo(hostID: session.hostID, app: session.app),
                                       box: CGSize(width: fit.column, height: S.logo(fit.duo)), size: title, width: .infinity)
@@ -48,7 +49,7 @@ extension GameOverview {
                         .id(fit.column)
                         .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .opacity.animation(.easeOut(duration: Motion.exit / 1000))))
                     if !under {
-                        buttons(round: false).padding(.top, stage.px(S.row - 8))
+                        buttons(round: false, widths: beside.map { ($0.play, $0.settings) }).padding(.top, stage.px(S.row(fit)))
                     }
                 }
                 .frame(width: stage.px(fit.column), alignment: .leading)
@@ -58,22 +59,25 @@ extension GameOverview {
             .fixedSize(horizontal: false, vertical: true)
             if under {
                 // The two share the row's width
-                buttons(round: widths == nil, widths: widths ?? (pageWidth - Breathing.rest(OverviewSpacing.buttonsGap) - OverviewSize.roundSettings, 0))
-                    .padding(.top, stage.px(S.row))
+                let reach = fit.unfolded ? OverviewSpacing.buttonLook.reach(pageWidth) : 0
+                buttons(round: widths == nil, widths: widths.map { ($0.play, $0.settings) }
+                    ?? (pageWidth - 2 * reach - Breathing.rest(OverviewSpacing.buttonsGap) - OverviewSize.roundSettings, 0))
+                    .padding(.leading, stage.px(widths?.start ?? reach))
+                    .padding(.top, stage.px(S.row(fit)))
             }
             VStack(alignment: .leading, spacing: stage.px(24)) {
-                OverviewDuoStats(texts: texts, completion: stats == nil ? nil : completion, look: stats ?? .init(name: "", gap: 36))
+                OverviewDuoStats(texts: texts, completion: stats == nil ? nil : completion, look: stats ?? .init(name: "", gap: 36), level: fit.unfolded)
                 // Upright it says all there is about the streaming, so the page has no section of it
                 if tall { duoStreamed(texts, seconds: data?.completionSeconds) }
             }
                 .environment(\.delosColors, headerColors)
                 .modifier(DuoFinalText(width: pageWidth))
                 .modifier(Rise(index: 4, delay: OverviewMotion.headerDelay, shown: session.shown))
-                .padding(.top, stage.px(S.statRow(fit.duo)))
+                .padding(.top, stage.px(S.statRow(fit)))
             ratings(content)
                 .modifier(DuoFinalText(width: pageWidth))
                 .modifier(Rise(index: 2, delay: OverviewMotion.headerDelay, shown: session.shown))
-                .padding(.top, stage.px(S.statRow(fit.duo)))
+                .padding(.top, stage.px(S.ratingRow(fit)))
             if let content, content.details.summary != nil || content.details.storyline != nil {
                 sectionFrame(.about) { sectionView(.about, content: content).modifier(DuoFinalText(width: pageWidth)) }
                     // Game info's first-use hint points at About's heading: there is no cue on this page
@@ -82,11 +86,11 @@ extension GameOverview {
                     // It belongs to the first page, so it comes in with it, after the ratings
                     .modifier(Rise(index: 5, delay: OverviewMotion.headerDelay, shown: session.shown))
                     // Not a trace of it in the fade under the clamshell's first page
-                    .padding(.top, stage.px(rail ? S.row + 8 : S.section(fit.duo)))
+                    .padding(.top, stage.px(rail ? 44 : S.section(fit.duo)))
             }
             if let content, session.duoMemo.factsFirst, session.belowFold {
                 factsCard(content)
-                    .padding(.top, stage.px(S.row))
+                    .padding(.top, stage.px(S.row(fit)))
                     .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
                     .modifier(PageLeave(shown: session.shown))
             }
@@ -99,11 +103,16 @@ extension GameOverview {
     /// The share of the game's length that is streamed, and the PC it runs on.
     @ViewBuilder private func duoStreamed(_ texts: PlaytimeTexts, seconds: Int64?) -> some View {
         let share = OverviewContent.completionShare(streamedSeconds: actions.playtime(hostID: session.hostID, appID: session.app.id).totalSeconds, completionSeconds: seconds)
-        let notes = [share.map { L("overview_hltb_share", "\(texts.full.number) \(texts.full.unit)", $0) }, runningOn.map { L("overview_running_on", $0) }].compactMap { $0 }
-        if !notes.isEmpty {
+        if share != nil || runningOn != nil {
             VStack(alignment: .leading, spacing: stage.px(14)) {
-                if let share { FillBar(value: share, active: session.ratingsOn) }
-                Text(notes.joined(separator: " · ")).font(DelosFonts.figtree(stage.tpx(21))).foregroundStyle(headerColors.text3.color)
+                // How long it was streamed stands right above
+                if let share {
+                    HStack(spacing: stage.px(20)) {
+                        FillBar(value: share, active: session.ratingsOn)
+                        Text(share.formatted(.percent)).font(DelosFonts.figtree(stage.tpx(21), .semibold)).monospacedDigit().foregroundStyle(headerColors.text2.color)
+                    }
+                }
+                if let runningOn { Text(L("overview_running_on", runningOn)).font(DelosFonts.figtree(stage.tpx(21))).foregroundStyle(headerColors.text3.color) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -142,7 +151,7 @@ extension GameOverview {
         let name = Double(DelosFonts.height(session.app.title, font, width: stage.px(layout.column))) / stage.scale
         // Under the eyebrow's one line and the title or the logo, over the buttons where they stand beside the cover
         let room = layout.coverHeight - 24 - 12 - max(name, OverviewDuoSize.logo(layout.duo)) - 16
-            - (layout.duo == .rail ? 0 : OverviewSpacing.buttonHeight + OverviewDuoSize.row - 8)
+            - (layout.duo == .rail ? 0 : OverviewSpacing.buttonHeight + OverviewDuoSize.row(layout))
         let rows = max(Int((room + OverviewSpacing.tagGap) / (40 + OverviewSpacing.tagGap)), 1)
         return OverviewDuoMeasure.tags(genres: genres, themes: themes, chips: (data?.hdrBadge == nil ? [] : [124])
             + (completion.map { [OverviewDuoMeasure.chip(L("home_chip_hltb", TagLook.completionText($0)), stage: stage)] } ?? []), column: layout.column, rows: rows, stage: stage)
@@ -152,6 +161,7 @@ extension GameOverview {
     @ViewBuilder func duoFacts(_ content: OverviewContent) -> some View {
         if !content.facts.isEmpty {
             factsCard(content)
+                .padding(.horizontal, stage.px(layout.indent))
                 .modifier(DuoFinalText(width: pageWidth))
                 // Upright they end About, as every other device's do
                 .padding(.top, stage.px(layout.duo == .tall ? OverviewSize.aboutGap : OverviewDuoSize.section(layout.duo)))
@@ -177,6 +187,8 @@ private struct OverviewDuoStats: View {
     let texts: PlaytimeTexts
     let completion: CompletionLength?
     let look: OverviewDuoMeasure.Stats
+    /// The values stand on one line.
+    let level: Bool
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
 
@@ -220,7 +232,12 @@ private struct OverviewDuoStats: View {
             Text(name).font(DelosFonts.figtree(stage.tpx(17), .bold)).tracking(stage.tpx(17) * 0.08)
                 .foregroundStyle((accent ? colors.accentText : colors.text3).color)
             // The large number and the plain values share a line's height, so the row has one baseline
-            value().frame(height: stage.px(38), alignment: .bottomLeading)
+            ZStack(alignment: .leadingFirstTextBaseline) {
+                // The large number's line under every value; closed, where a point between them is approved, nothing of it counts
+                Text(" ").font(DelosFonts.figtree(stage.tpx(level ? 31 : 1), .bold)).hidden().accessibilityHidden(true)
+                value()
+            }
+            .frame(height: stage.px(38), alignment: .bottomLeading)
         }
         .lineLimit(1)
         .fixedSize()
@@ -234,6 +251,7 @@ struct OverviewDuoRatings: View {
     let active: Bool
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
+    @Environment(\.duo) private var duo
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -260,7 +278,8 @@ struct OverviewDuoRatings: View {
             RatingRing(value: rating.value, size: 84, color: color, active: active, delay: delay)
             VStack(alignment: .leading, spacing: stage.px(3)) {
                 Text(label).font(DelosFonts.figtree(stage.tpx(23), .bold)).foregroundStyle(colors.text.color).lineLimit(1)
-                Text(sub).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(colors.text3.color).lineLimit(lines)
+                // Unfolded no line ends with the dot between its parts
+                Text(lines > 1 && duo?.unfolded == true ? sub.replacingOccurrences(of: " · ", with: "\n") : sub).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(colors.text3.color).lineLimit(lines)
             }
             .fixedSize(horizontal: lines == 1, vertical: true)
             .frame(width: lines == 1 ? nil : stage.px(note), alignment: .leading)
@@ -347,16 +366,16 @@ struct OverviewDuoSide: View {
             HomeDuoCards(hostID: session.hostID, app: session.app, playtime: actions.playtime(hostID: session.hostID, appID: session.app.id))
                 .frame(height: stage.px(P.cards))
         }
-        .padding(.horizontal, stage.px(stage.duo == nil ? OverviewSize.compactSide : P.side))
+        .padding(.horizontal, stage.px(OverviewDuoSize.side(stage)))
         .padding(.top, stage.px(stage.duo == nil ? OverviewDuoSize.lowerTop : P.top))
-        .padding(.bottom, stage.px(OverviewDuoSize.sideBottom(stage, hints: ControllerGlyphs.shared.kind != .touch)))
+        .padding(.bottom, stage.px(stage.contentArea().bottom))
         .modifier(rise(0))
     }
 
     @ViewBuilder private func panel(_ content: OverviewContent, _ plan: OverviewDuoPlan) -> some View {
         if let frame = plan.facts {
             OverviewFocusable(id: OverviewNavigation.facts, focus: session.focus, corner: 34, pad: 8, scale: 1) {
-                FactsCard(content: content, columns: plan.factColumns, fills: true).frame(height: stage.px(frame.height)).background(OverviewCard())
+                FactsCard(content: content, columns: plan.factColumns, pad: plan.factPad).frame(height: stage.px(frame.height)).background(OverviewCard())
             } action: {}
             .placed(frame, stage)
             .modifier(rise(0))
@@ -401,7 +420,7 @@ struct OverviewDuoSide: View {
     private func tile(_ media: [OverviewContent.Media], _ index: Int, _ frame: CGRect, more: Int) -> some View {
         let item = media[index], id = OverviewNavigation.media(index)
         return OverviewFocusable(id: id, focus: session.focus, corner: 22, pad: 0, scale: OverviewSpacing.mediaScale) {
-            MediaThumb(item: item, tall: frame.width > 400, focused: session.viewer == nil && session.focus.focused == AnyHashable(id), reduced: reduced, size: frame.size)
+            MediaThumb(item: item, tall: frame.width > 400, focused: session.viewer == nil && session.focus.focused == AnyHashable(id), reduced: reduced, size: frame.size, bare: more > 0)
                 .overlay {
                     if more > 0 {
                         ZStack {
@@ -452,6 +471,36 @@ private extension View {
         self.frame(width: stage.px(frame.width), height: stage.px(frame.height), alignment: .leading)
             .padding(.leading, stage.px(frame.minX))
             .padding(.top, stage.px(frame.minY))
+    }
+}
+
+extension DuoMotion {
+    /// What has a new width on the unfolded page comes back when the column has left the rail behind it.
+    static let clear = Animation.easeOut(duration: 0.3).delay(0.28)
+}
+
+/// A scrolled page is laid out anew as iPhone Duo's picture unfolds, and its width passes the rail on the way: it fades out while the open device
+/// still shows the closed picture (``DuoMotion/hold``) and comes back on the way, once it is clear of the rail.
+struct OverviewDuoVeil: ViewModifier {
+    let session: OverviewSession
+    @Environment(\.duo) private var duo
+    @Environment(\.reducedMotion) private var reduced
+    @State private var veiled = false
+
+    /// The device is open and its picture about to unfold.
+    private var holding: Bool { duo != nil && duo?.rail != nil && duo?.unfolded == false && DuoDevice.shared.window?.unfolded == true }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(veiled ? 0 : 1)
+            .onChange(of: holding) { _, now in
+                // With reduced motion the whole picture fades (``DuoMotion``)
+                if now, session.scroll > 1, !reduced { withAnimation(.easeOut(duration: 0.12).delay(0.14)) { veiled = true } }
+            }
+            .onChange(of: duo) { _, now in
+                guard veiled else { return }
+                withAnimation(now?.unfolded == true ? DuoMotion.clear : nil) { veiled = false }
+            }
     }
 }
 

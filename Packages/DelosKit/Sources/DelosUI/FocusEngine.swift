@@ -569,8 +569,11 @@ extension EnvironmentValues {
 /// frame in the global space when it has been laid out.
 @MainActor
 final class FocusReveal {
-    typealias Scroll = (_ id: AnyHashable, _ frame: CGRect?, _ animated: Bool) -> Void
+    /// [anchor]: ``anchor`` at that moment.
+    typealias Scroll = (_ id: AnyHashable, _ frame: CGRect?, _ anchor: Double?, _ animated: Bool) -> Void
     var scrollTo: Scroll?
+    /// ``FocusScroll/anchor`` as the layout has it now (it changes with iPhone Duo's pose).
+    var anchor: Double?
     private var pending: AnyHashable?
     /// The item last brought into view and where it is laid out now: when the viewport changes its length (the keyboard
     /// shortened a dialog's card), the item is brought into view again in the new room.
@@ -578,20 +581,20 @@ final class FocusReveal {
 
     func reveal(_ id: AnyHashable, frame: CGRect?, animated: Bool, current: @escaping @MainActor () -> CGRect?) {
         last = (id, current)
-        if let scrollTo { scrollTo(id, frame, animated) } else { pending = id }
+        if let scrollTo { scrollTo(id, frame, anchor, animated) } else { pending = id }
     }
 
     /// The viewport changed its length: the last revealed item is brought into view again, from where it is laid out now.
     func viewportResized() {
         guard let last, let scrollTo else { return }
-        scrollTo(last.id, last.frame(), true)
+        scrollTo(last.id, last.frame(), anchor, true)
     }
 
     func attach(_ scroll: @escaping Scroll) {
         scrollTo = scroll
         guard let id = pending else { return }
         pending = nil
-        scroll(id, nil, false)
+        scroll(id, nil, anchor, false)
     }
 }
 
@@ -652,9 +655,10 @@ struct FocusScroll<Content: View>: View {
                         reveal.viewportResized()
                     }
                 }
+                .onChange(of: anchor, initial: true) { _, now in reveal.anchor = now }
                 .onAppear {
-                    let glide = glide, horizontal = axis == .horizontal, unit = stage.scale, anchor = anchor
-                    reveal.attach { id, frame, animated in
+                    let glide = glide, horizontal = axis == .horizontal, unit = stage.scale
+                    reveal.attach { id, frame, anchor, animated in
                         guard animated, !reducedMotion, let frame else {
                             glide.stop()
                             if let anchor, let frame {
