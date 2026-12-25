@@ -59,6 +59,14 @@ extension Stage {
 extension DuoMotion {
     /// Until the longest of its animations has ended, seconds.
     static let longest = 1.1
+
+    /// The picture has just unfolded or turned: a layout built for the other pose is the same screen, which does not enter anew.
+    @MainActor static var rebuilds: Bool { current != nil && DuoDevice.shared.settling }
+
+    /// [change] of a measured place, which is the final one at once: while the picture unfolds or turns it glides there with it.
+    @MainActor static func glide(_ change: () -> Void) {
+        if DuoDevice.shared.settling, let current { withAnimation(current, change) } else { change() }
+    }
 }
 
 extension AnyTransition {

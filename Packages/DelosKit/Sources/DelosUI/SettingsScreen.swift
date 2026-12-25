@@ -352,6 +352,7 @@ struct SettingsScreen: View {
                         CompactHelpDock(tab: tab, row: tall ? row.map(DuoHelp.unnamed) : row, appearance: appearance, ambient: ambient,
                                         rows: shownRows.map { tall ? DuoHelp.unnamed($0) : $0 } + [nil],
                                         cap: tall ? DuoSettings.tallDock : nil)
+                            .transition(.opacity.animation(.easeOut(duration: 0.2)))
                     }
                     .frame(maxHeight: tall ? nil : stage.px(HelpDockLayout.height(
                         stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
@@ -414,7 +415,7 @@ struct SettingsScreen: View {
         rowActions.tap = tapped
         rowActions.slide = slide
         rowActions.step = steppedByTouch
-        rowActions.moved = { id, frame in if id == popup?.id { popupFrame = frame } }
+        rowActions.moved = { id, frame in if id == popup?.id { DuoMotion.glide { popupFrame = frame } } }
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap(stage))) {
                 ForEach(Array(rows.prefix(built).enumerated()), id: \.element.id) { index, row in
