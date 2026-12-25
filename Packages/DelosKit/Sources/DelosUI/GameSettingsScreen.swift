@@ -213,7 +213,7 @@ struct GameSettingsScreen: View {
         focus.focus(AnyHashable(target))
     }
 
-    /// What the left half of iPhone Duo says: the focused row's, or how many settings are the app's own.
+    /// What iPhone Duo's panel says: the focused row's, or how many settings are the app's own.
     private func duoHelp(_ row: SettingRow?, tab: SettingsTab, counts: [Int]) -> DuoHelp {
         guard let row else {
             var help = DuoHelp(id: "game", icon: Symbols.tune, place: app.title, title: L("settings_game_panel_title"), about: L("settings_game_only_this_game", app.title), foot: L("settings_game_saved_note"))

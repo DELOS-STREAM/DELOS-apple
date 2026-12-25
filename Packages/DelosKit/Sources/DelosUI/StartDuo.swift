@@ -26,7 +26,8 @@ struct DuoStartFit: Equatable {
     /// The closed display's, unfolded too, so no line wraps anew.
     static let width = Duo.mainSize.width * Duo.pixelsPerPoint - 2 * Duo.margin
     /// An item's width in a row of [count]: three stand side by side; of more the third one is cut, so the row shows that it goes on.
-    static func itemWidth(_ count: Int) -> Double { count <= 3 ? 204 : 236 }
+    /// [wide]: as wide as three can be in the unfolded column, for a long name.
+    static func itemWidth(_ count: Int, wide: Bool = false) -> Double { count <= 3 ? wide ? 215 : 204 : 236 }
     /// The first line under the switch, and the footer's.
     static var start: Double { Duo.contentTop + SettingsLayout.tabsHeight + 28 }
 
@@ -113,7 +114,7 @@ struct StartDuoSide: View {
 
     /// Under the last line: it stands on the centre line of the rail's last button, under the fold over the hint bar.
     private var bottom: Double {
-        low ? DuoSettings.panel(stage, low: true).bottom : DuoRailLayout.bottom + (DuoRailLayout.button - Self.factHeight) / 2
+        low || DuoSettings.hints ? DuoSettings.panel(stage, low: low, hints: true).bottom : DuoRailLayout.bottom + (DuoRailLayout.button - Self.factHeight) / 2
     }
 
     // MARK: PC

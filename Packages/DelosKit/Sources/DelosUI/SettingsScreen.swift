@@ -750,7 +750,7 @@ struct SettingsScreen: View {
         layers?.openButtonCapture { buttons in form.setMenuButtons(buttons) }
     }
 
-    /// "Reset" on iPhone Duo's left half: the row's value becomes [value], through the same changes as the player's own.
+    /// "Reset" in iPhone Duo's panel: the row's value becomes [value], through the same changes as the player's own.
     private func restore(_ row: SettingRow, to value: SettingValue) {
         switch value {
         case .choice(_, _, let selected): if let selected { pick(row.id, selected) }

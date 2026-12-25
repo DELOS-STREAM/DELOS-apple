@@ -84,7 +84,11 @@ struct ProfileScreen: View {
     /// iPhone Duo's sizes of the five actions; in the tent they stand in one row.
     private var small: (side: Double, item: Double)? {
         guard let duo else { return nil }
-        return duo.pose == .tent ? (112, 178) : (CircleRowLayout.duoSmall, CircleRowLayout.duoSmallItem)
+        if duo.pose == .tent { return (112, 178) }
+        // The unfolded column has room for a name the closed one cuts; the others keep their lines as the picture unfolds
+        let labels = ["profile_change_avatar", "profile_rename", "profile_switch", "profile_add", "profile_delete"].map { L($0) }
+        let wide = duo.unfolded && duo.rail != nil && CircleItemText.cuts(labels, width: CircleRowLayout.duoSmallItem, stage)
+        return (CircleRowLayout.duoSmall, wide ? CircleRowLayout.duoSmallWide : CircleRowLayout.duoSmallItem)
     }
 
     private var circles: some View {

@@ -266,6 +266,15 @@ struct CircleItemText: View {
     /// the line grows where the stage's smallest text is larger (Apple TV).
     static func dotTop(_ stage: Stage) -> Double { 6 + (stage.textStagePx(22) - 22) * 1.2 / 2 }
 
+    /// Whether one of [labels] does not fit its lines in [width].
+    static func cuts(_ labels: [String], width: Double, _ stage: Stage) -> Bool {
+        let size = stage.tpx(size)
+        return labels.contains { label in
+            LabelWrap.lines(label, width: stage.px(width), maxLines: CircleRowLayout.labelLines) { LabelWrap.figtreeWidth($0, size: size, weight: 600) }
+                .contains { $0.hasSuffix(LabelWrap.ellipsis) }
+        }
+    }
+
     /// The label, broken into its lines [wrapped] stage px wide (``LabelWrap``, one line per `\n`), or as it is (nil).
     private func labelText(wrapped: Double?) -> some View {
         let size = stage.tpx(size)

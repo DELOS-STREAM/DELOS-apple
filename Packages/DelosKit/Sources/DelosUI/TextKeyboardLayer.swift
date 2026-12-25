@@ -60,6 +60,7 @@ struct TextKeyboardLayer: View {
                     keyboard(metrics, bottom: hintHeight, split: place?.split, units: units)
                         .frame(width: area.width).offset(x: area.midX - proxy.size.width / 2, y: area.maxY - proxy.size.height)
                     ShellHintBar(hints: hints)
+                        .environment(\.stage, duo.map { $0.stage(in: over) } ?? stage)
                         .frame(width: over.width).offset(x: over.midX - proxy.size.width / 2, y: area.maxY - proxy.size.height)
                         .opacity(visible ? 1 : 0)
                         .animation(TextKeyboardMotion.ease(visible ? Motion.cardFadeIn : Motion.exit), value: visible)

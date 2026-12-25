@@ -1,4 +1,5 @@
 import DelosData
+import DelosInput
 import DelosMedia
 import SwiftUI
 
@@ -23,16 +24,18 @@ enum DuoSettings {
     static let tallDock = 430.0
     /// Free above a page without a rail: with the page's own gap its first line stands under the camera.
     static let cameraRoom = 86.0
-    /// The panel: from the top, from the fold and from the hint bar's glyphs of the clamshell, its padding and corners, and the gap between its
-    /// two columns there.
-    static let panelTop = 48.0, panelLowTop = 24.0, panelLowBottom = 24.0, panelPad = 40.0, panelCorner = 34.0, panelGap = 28.0
+    /// The panel: from the top, from the fold and from the hint bar's glyphs of the clamshell, and its padding and corners.
+    static let panelTop = 48.0, panelLowTop = 24.0, panelLowBottom = 24.0, panelPad = 40.0, panelCorner = 34.0
 
-    /// The panel's insets on [stage], beside the rail or, [low], under the fold.
-    static func panel(_ stage: Stage, low: Bool) -> EdgeInsets {
-        EdgeInsets(top: low ? panelLowTop : panelTop, leading: Duo.margin,
-                   bottom: low ? ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom) + panelLowBottom : stage.safe.bottom + Duo.margin,
-                   trailing: Duo.margin)
+    /// The panel's insets on [stage], beside the rail or, [low], under the fold. Beside the rail the row of hints is there with a controller, a
+    /// keyboard and a pointer ([hints]).
+    static func panel(_ stage: Stage, low: Bool, hints: Bool) -> EdgeInsets {
+        let bottom = low ? ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom) + panelLowBottom
+            : hints ? DuoRailLayout.footer + 4 : stage.safe.bottom + Duo.margin
+        return EdgeInsets(top: low ? panelLowTop : panelTop, leading: Duo.margin, bottom: bottom, trailing: Duo.margin)
     }
+
+    @MainActor static var hints: Bool { ControllerGlyphs.shared.kind != .touch }
 
     /// A tab's widths in a row [width] wide with [count] tabs: the selected one as wide as its label ([label]) needs, the others share the rest, at most
     /// ``tabMax`` and at least ``tabMin`` each; a label too long for that rest scrolls in its tab.
@@ -318,10 +321,10 @@ struct DuoSettingRow: View {
 
 /// A row's name and its value, the value at the trailing edge, or under the name where both have no room beside each other; [room]: at most so much
 /// counts as room.
-private struct DuoNameValue: Layout {
+struct DuoNameValue: Layout {
     let gap: CGFloat
     let lineGap: CGFloat
-    let room: CGFloat?
+    var room: CGFloat? = nil
 
     private func beside(_ width: CGFloat, _ subviews: Subviews) -> Bool {
         subviews[0].sizeThatFits(.unspecified).width + gap + subviews[1].sizeThatFits(.unspecified).width <= min(width, room ?? .infinity) + 0.5
@@ -599,7 +602,7 @@ private struct DuoHelpPanel: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let low = duo?.pose == .clamshell, insets = DuoSettings.panel(stage, low: low)
+        let low = duo?.pose == .clamshell, insets = DuoSettings.panel(stage, low: low, hints: DuoSettings.hints)
         ZStack(alignment: .topLeading) {
             if let help {
                 DuoHelpCard(help: help, custom: custom, low: low)

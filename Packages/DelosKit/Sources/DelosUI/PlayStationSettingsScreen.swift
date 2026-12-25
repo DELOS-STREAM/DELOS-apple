@@ -279,7 +279,7 @@ struct PlayStationSettingsScreen: View {
             }
         }
     }
-    /// What the left half of iPhone Duo says about the focused row, or about the shown tab.
+    /// What iPhone Duo's panel says about the focused row, or about the shown tab.
     private var duoHelp: DuoHelp {
         let row = helpRow, tab = tabs[min(turn.shown, tabs.count - 1)].label
         guard row.id != "ps-tab-help" else { return DuoHelp(id: "ps-\(turn.shown)", icon: row.icon, place: L("settings_screen_title"), title: tab, about: row.help, foot: L("settings_game_saved_note")) }

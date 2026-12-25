@@ -13,11 +13,10 @@ struct DuoCards<Content: View>: View {
     @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
 
-    static var gap: Double { 24 }
 
     var body: some View {
-        let low = duo?.pose == .clamshell, insets = DuoSettings.panel(stage, low: low)
-        let cards = DuoCardFlow(columns: low ? columns : 1, gap: stage.px(Self.gap)) { content() }
+        let low = duo?.pose == .clamshell, insets = DuoSettings.panel(stage, low: low, hints: DuoSettings.hints)
+        let cards = DuoCardFlow(columns: low ? columns : 1, gap: stage.px(low ? 16 : 24)) { content() }
         ViewThatFits(in: .vertical) {
             cards
             ScrollView(.vertical, showsIndicators: false) { cards }.scrollEdgeFade(.vertical, FadeEdges(DuoSettings.panelTop))
@@ -67,12 +66,14 @@ struct DuoCardFlow: Layout {
 struct DuoCard<Content: View>: View {
     var title: String?
     @ViewBuilder let content: () -> Content
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
+        let low = duo?.pose == .clamshell
         let shape = RoundedRectangle(cornerRadius: stage.px(DuoSettings.panelCorner))
-        VStack(alignment: .leading, spacing: stage.px(20)) {
+        VStack(alignment: .leading, spacing: stage.px(low ? 14 : 20)) {
             if let title {
                 Text(title.uppercased(with: .current))
                     .font(DelosFonts.figtree(stage.tpx(19.5), .semibold))
@@ -81,7 +82,8 @@ struct DuoCard<Content: View>: View {
             }
             content()
         }
-        .padding(stage.px(DuoSettings.panelPad - 6))
+        .padding(.horizontal, stage.px(DuoSettings.panelPad - 6))
+        .padding(.vertical, stage.px(low ? 26 : DuoSettings.panelPad - 6))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             GlassShape(shape, tint: colors.surface, role: .panel)
@@ -111,19 +113,26 @@ struct DuoLine: View {
     private var line: some View {
         HStack(spacing: stage.px(18)) {
             SymbolView(symbol: icon, size: 30, color: tint ?? colors.accent2Text).frame(width: stage.px(36))
-            Text(label)
-                .font(DelosFonts.figtree(stage.tpx(24), .semibold))
-                .foregroundStyle(colors.text.color)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if !value.isEmpty {
-                Text(value).font(DelosFonts.figtree(stage.tpx(23))).foregroundStyle(colors.text2.color).multilineTextAlignment(.trailing).layoutPriority(1)
+            if value.isEmpty {
+                name.frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                DuoNameValue(gap: stage.px(20), lineGap: stage.px(2)) {
+                    name
+                    Text(value).font(DelosFonts.figtree(stage.tpx(23))).foregroundStyle(colors.text2.color)
+                }
             }
             if action != nil { SymbolView(symbol: Symbols.chevronRight, size: 24, color: colors.text3) }
         }
         .lineLimit(2)
         .frame(minHeight: stage.px(action == nil ? 54 : 77))
         .contentShape(Rectangle())
+    }
+
+    private var name: some View {
+        Text(label)
+            .font(DelosFonts.figtree(stage.tpx(24), .semibold))
+            .foregroundStyle(colors.text.color)
+            .multilineTextAlignment(.leading)
     }
 }
 

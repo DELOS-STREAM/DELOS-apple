@@ -186,7 +186,7 @@ struct StartScreen: View {
                 }
             }
             .contentShape(Rectangle())
-            // On the open iPhone Duo a page leaves at the fold, not over the left half
+            // On the open iPhone Duo a page leaves at the fold, not over the panel
             .clipShape(Rectangle().inset(by: stage.duo == nil || position == nil ? -2 * width : 0))
             #if !os(tvOS)
             .simultaneousGesture(worldSwipe(width: width))
@@ -677,8 +677,10 @@ struct StartPlan: Equatable {
 
     /// The column beside iPhone Duo's rail.
     var duo = false
+    /// ``DuoStartFit/itemWidth(_:wide:)``.
+    var wide = false
     /// ``item`` in a row of [count].
-    func item(in count: Int) -> Double? { duo ? DuoStartFit.itemWidth(count) : item }
+    func item(in count: Int) -> Double? { duo ? DuoStartFit.itemWidth(count, wide: wide) : item }
 
     /// The circles' side when their labels stand beside them, else nil.
     var beside: Double? { fit.beside ? fit.side : nil }
@@ -746,13 +748,18 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
         return StartPlan(fit: fit, notice: parts.notice, noticeBeside: parts.noticeBeside, noticeWidth: noticeWidth)
     }
 
+    /// The unfolded column has room for a name the closed one cuts; the others keep their lines as the picture unfolds.
+    private var wideItems: Bool {
+        pose?.unfolded == true && CircleItemText.cuts(sides.flatMap(\.items).map(\.label), width: DuoStartFit.itemWidth(3), stage)
+    }
+
     /// Beside iPhone Duo's rail.
     private var duo: (fit: DuoStartFit, plan: StartPlan)? {
         guard let heading = measured[.heading], let status = measured[.status], let below = measured[.below], let notice = measured[.notice] else { return nil }
         let fit = DuoStartFit(stage: stage, heading: Double(heading.height), status: Double(status.height), label: Double(below.height), notice: Double(notice.height))
         let plan = StartFit.Fit(layout: .today, side: fit.side, gapTop: fit.gap, gapPill: fit.gap, statusRoom: fit.status, height: fit.height,
                                 noticeGap: fit.gap)
-        return (fit, StartPlan(fit: plan, notice: Double(notice.height), noticeBeside: 0, noticeWidth: width, duo: true))
+        return (fit, StartPlan(fit: plan, notice: Double(notice.height), noticeBeside: 0, noticeWidth: width, duo: true, wide: wideItems))
     }
 
     /// One column from the switch down to the footer: both sides measured together, so the heading, the circles and the pill stand level.
@@ -860,10 +867,10 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
                 ZStack(alignment: .top) {
                     ForEach(items.indices, id: \.self) { i in
                         CircleItemText(label: items[i].label, meta: items[i].meta, metaDot: items[i].metaDot, big: true,
-                                       width: stage.duo == nil ? CircleRowLayout.itemWidth : DuoStartFit.itemWidth(3))
+                                       width: stage.duo == nil ? CircleRowLayout.itemWidth : DuoStartFit.itemWidth(3, wide: wideItems))
                     }
                 }
-                .frame(width: stage.px(stage.duo == nil ? CircleRowLayout.itemWidth : DuoStartFit.itemWidth(3)))
+                .frame(width: stage.px(stage.duo == nil ? CircleRowLayout.itemWidth : DuoStartFit.itemWidth(3, wide: wideItems)))
             }
             measure(.beside) {
                 ZStack(alignment: .topLeading) {
@@ -1259,6 +1266,8 @@ public struct DelosRoot: View {
                 ZStack {
                     if let portal = actions.connection.portal {
                         PortalOverlay(portal: portal, burst: actions.connection.burst, focus: router.portalFocus, onCancel: { actions.connection.cancel() })
+                            // Whole on one side of an active fold, as over a stream
+                            .environment(\.streamDuo, duo.flatMap { $0.fold == nil ? nil : StreamDuo($0, aspect: 16.0 / 9, touch: false) })
                             .transition(.asymmetric(
                                 insertion: .opacity.animation(.easeOut(duration: portal.arriving ? PortalLook.fadeInArriving : PortalLook.fadeIn)),
                                 removal: .opacity.animation(.easeOut(duration: PortalLook.fadeOut))))

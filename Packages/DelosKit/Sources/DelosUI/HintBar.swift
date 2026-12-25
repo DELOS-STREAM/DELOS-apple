@@ -185,10 +185,20 @@ struct ShellHintBar: View {
     var onTap: ((Hint) -> Void)?
 
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
 
     var body: some View {
         if stage.duo != nil {
-            HintBar(hints: Self.beside(hints, kind: ControllerGlyphs.shared.kind), note: note, noteLabel: noteLabel, onTap: onTap)
+            let hints = Self.beside(hints, kind: ControllerGlyphs.shared.kind)
+            if duo?.fold == nil {
+                HintBar(hints: hints, note: note, noteLabel: noteLabel, onTap: onTap)
+            } else {
+                // Partly open the hints stand on the half beside the rail, none of them in the fold
+                ZStack {
+                    HintBar(hints: [], note: note, noteLabel: noteLabel)
+                    HintBar(hints: hints, onTap: onTap).duoLayer()
+                }
+            }
         } else {
             HintBar(hints: hints, note: note, noteLabel: noteLabel, onTap: onTap)
                 // BarZoom zooms the whole bar

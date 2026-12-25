@@ -25,11 +25,10 @@ import Testing
         }
     }
 
-    /// Opening the closed device moves no key.
+    /// Opening the closed device moves no key until the picture unfolds; then the keyboard has the whole display.
     @Test func theOpenKeyboardStandsWhereTheClosedOneDid() throws {
-        let closed = try #require(Self.poses.first { $0.pose == .closed }), open = try #require(Self.poses.first { $0.pose == .open })
-        #expect(DuoKeyboard(closed).area.size == DuoKeyboard(open).area.size)
-        #expect(closed.window.maxX - DuoKeyboard(closed).area.maxX == open.window.maxX - DuoKeyboard(open).area.maxX)
+        let closed = DuoKeyboard(Duo(DuoTests.closed)), window = DuoTests.all[1], held = DuoKeyboard(Duo(DuoTests.held(window))), open = DuoKeyboard(Duo(window))
+        #expect(closed.area.size == held.area.size && held.area.maxX == window.size.width && open.area == CGRect(origin: .zero, size: window.size))
     }
 
     @Test func noKeyOfTheBookReachesTheFold() throws {
