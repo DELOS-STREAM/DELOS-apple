@@ -9,7 +9,7 @@ import SwiftUI
 struct DuoStartFit: Equatable {
     /// Where the profile's chip may begin: after DELOS's name.
     static let chipLeading = 270.0
-    static let bigSide = 184.0, leastSide = 100.0, leastGap = 32.0, mostGap = 60.0
+    static let bigSide = 184.0, leastSide = 100.0, leastOpen = 76.0, leastGap = 32.0, mostGap = 60.0
 
     /// Above the fold of the clamshell: the most circles in one row over their names, and the pill's distance from the fold.
     static let lowItems = 4, lowBottom = 36.0
@@ -29,22 +29,36 @@ struct DuoStartFit: Equatable {
     /// [wide]: as wide as three can be in the unfolded column, for a long name.
     static func itemWidth(_ count: Int, wide: Bool = false) -> Double { count <= 3 ? wide ? 215 : 204 : 236 }
     /// The first line under the switch, and the footer's.
-    static var start: Double { Duo.contentTop + SettingsLayout.tabsHeight + 28 }
+    static func start(unfolded: Bool) -> Double { switchTop(unfolded: unfolded) + SettingsLayout.tabsHeight + 28 }
+    /// Where the switch begins: unfolded with the whole gap under the profile's chip.
+    static func switchTop(unfolded: Bool) -> Double { unfolded ? DuoRailLayout.headerTop + (DuoRailLayout.header + chip) / 2 + ScreenInsets.gapTop : Duo.contentTop }
+    /// The chip's height.
+    private static let chip = 68.0
+    /// The unfolded notice's lines.
+    static let noticeWidth = 620.0
 
-    init(stage: Stage, heading: Double, status: Double, label: Double, notice: Double) {
-        let area = stage.height - stage.contentArea().bottom - Self.start
+    /// The gap between two items of a row of [count], [item] wide around circles [side] across: unfolded the outer circles' rings keep to the column.
+    static func gap(_ count: Int, side: Double, item: Double, unfolded: Bool) -> Double {
+        guard unfolded, count == 3 else { return CircleRowLayout.duoGap }
+        return min(CircleRowLayout.duoGap, (toFold - 2 * Duo.margin - 2 * CircleRowLayout.reach(side) - 2 * item - side) / 2)
+    }
+    /// The unfolded column's width to the fold.
+    private static let toFold = 797.0
+
+    init(stage: Stage, heading: Double, status: Double, label: Double, notice: Double, unfolded: Bool = false) {
+        let area = stage.height - stage.contentArea().bottom - Self.start(unfolded: unfolded)
         self.status = max(status, StartFit.statusLine)
         headingHeight = heading + StartFit.statusGap + self.status
         let texts = headingHeight + label + FocusSpacing.pillHeight + notice
         func item(_ side: Double) -> Double { side + CircleRowLayout.labelGap(side) + label }
         func rest(_ side: Double) -> Double { area - (texts - label) - item(side) }
         var side = Self.bigSide
-        while side > Self.leastSide, rest(side) < 3 * Self.leastGap { side -= 2 }
+        while side > (unfolded ? Self.leastOpen : Self.leastSide), rest(side) < 3 * Self.leastGap { side -= 2 }
         self.side = side
         self.item = item(side)
         gap = min(max(rest(side) / 3, Self.leastGap), Self.mostGap)
         height = texts - label + self.item + 3 * gap
-        top = Self.start + max(area - height, 0) / 2
+        top = Self.start(unfolded: unfolded) + max(area - height, 0) / 2
     }
 }
 
@@ -77,7 +91,7 @@ struct StartDuoSide: View {
             Group {
                 if playStation {
                     if let shown = consoles.first(where: { $0.id == console }) { consolePanel(shown) } else {
-                        centred { ConsoleSteps() }
+                        centred(wide: low) { ConsoleSteps() }
                     }
                 } else if let shown = paired.first(where: { $0.id == pc }) {
                     pcPanel(shown)
@@ -203,10 +217,10 @@ struct StartDuoSide: View {
     }
 
     /// In the middle of the content area, as the column.
-    private func centred(@ViewBuilder _ content: () -> some View) -> some View {
+    private func centred(wide: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(spacing: 0, content: content)
             .multilineTextAlignment(.center)
-            .frame(maxWidth: stage.px(600))
+            .frame(maxWidth: wide ? nil : stage.px(600))
             .padding(.horizontal, stage.px(insets.leading))
             .padding(.top, stage.px(low ? ScreenInsets.gapBottom : stage.contentArea().top))
             .padding(.bottom, stage.px(insets.bottom))
@@ -310,6 +324,9 @@ private struct StartTitle: View {
     }
 }
 
+/// Over a section's title, its line, and from it to the content (the line's text ends 5 over its foot).
+private enum StartSectionLayout { static let top = 24.0, title = 26.0, gap = 19.0 }
+
 /// A part of the start screen's panel under its heading, with a [note] after it.
 private struct StartSection<Content: View>: View {
     let title: String
@@ -319,16 +336,16 @@ private struct StartSection<Content: View>: View {
     @Environment(\.delosColors) private var colors
 
     var body: some View {
-        VStack(alignment: .leading, spacing: stage.px(16)) {
+        VStack(alignment: .leading, spacing: stage.px(StartSectionLayout.gap)) {
             HStack(alignment: .firstTextBaseline, spacing: stage.px(20)) {
                 StartTitle(text: title)
                 if let note { Text(note).font(DelosFonts.figtree(stage.tpx(21))).foregroundStyle(colors.text3.color) }
             }
             .lineLimit(1)
-            .frame(height: stage.px(26))
+            .frame(height: stage.px(StartSectionLayout.title))
             content()
         }
-        .padding(.top, stage.px(30))
+        .padding(.top, stage.px(StartSectionLayout.top))
     }
 }
 
@@ -344,8 +361,10 @@ private struct StartCovers: View {
 
     private static let gap = 24.0
 
+    static func width(_ room: Double, columns: Int) -> Double { (room - Double(columns - 1) * gap) / Double(columns) }
+
     var body: some View {
-        let width = (stage.width - (margins ?? 2 * (stage.duoSide ?? Duo.margin)) - Double(columns - 1) * Self.gap) / Double(columns)
+        let width = Self.width(stage.width - (margins ?? 2 * (stage.duoSide ?? Duo.margin)), columns: columns)
         VStack(alignment: .leading, spacing: stage.px(Self.gap)) {
             ForEach(Array(stride(from: 0, to: apps.count, by: columns)), id: \.self) { row in
                 HStack(spacing: stage.px(Self.gap)) {
@@ -374,6 +393,10 @@ struct StartDuoShelf: View {
     @State private var key: String?
 
     static let columns = 4
+
+    static func height(_ stage: Stage) -> Double {
+        StartSectionLayout.top + StartSectionLayout.title + StartSectionLayout.gap + StartCovers.width(stage.width - 2 * (stage.duoSide ?? Compact.side), columns: columns) * 1.5
+    }
 
     var body: some View {
         let shown = StartScreen.cardKey(focus.focused) ?? key ?? hosts.startOrder.first?.id

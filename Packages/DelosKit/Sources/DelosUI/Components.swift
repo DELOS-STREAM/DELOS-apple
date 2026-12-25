@@ -278,9 +278,9 @@ struct CircleItemText: View {
         }
     }
 
-    /// Whether [meta] breaks at its dots (``DotLines``): on the unfolded iPhone Duo, where one line has no room for it.
+    /// Whether [meta] breaks at its dots (``DotLines``): on the unfolded iPhone Duo and in its closed one's narrow places, where one line has no room for it.
     private func breaks(_ meta: String) -> Bool {
-        guard duo?.unfolded == true, meta.contains(" · ") else { return false }
+        guard let duo, duo.unfolded || width < CircleRowLayout.itemWidth, meta.contains(" · ") else { return false }
         return LabelWrap.figtreeWidth(meta, size: stage.tpx(22), weight: 400) + (metaDot == nil ? 0 : stage.px(20)) > stage.px(width)
     }
 

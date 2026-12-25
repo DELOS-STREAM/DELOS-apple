@@ -525,6 +525,7 @@ extension DebugRow {
 /// A section's heading over its first row: its name in capitals (the settings' heading).
 private struct DebugSectionHeading: View {
     let label: String
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -534,8 +535,8 @@ private struct DebugSectionHeading: View {
             .tracking(stage.tpx(16) * 0.08)
             .foregroundStyle(colors.text3.color)
             .padding(.leading, stage.px(26))
-            .padding(.top, stage.px(10))
-            .padding(.bottom, stage.px(2))
+            .padding(.top, stage.px(10 + (duo?.unfolded == true ? 8 : 0)))
+            .padding(.bottom, stage.px(2 + (duo?.unfolded == true ? 8 : 0)))
     }
 }
 

@@ -82,6 +82,9 @@ struct StartScreen: View {
     }
 
     var body: some View {
+        // The side that is not shown may keep its items registered for a while (a page leaving, a drawing that never reports it): the controller
+        // never lands on them
+        let _ = focus.setUnreachable { [playStation] in StartFocus.hidden($0, playStation: playStation.showsPlayStation) }
         ZStack(alignment: .top) {
             if let pairing {
                 PlayStationPairingScreen(model: pairing, focus: focus, actions: actions) {
@@ -102,6 +105,7 @@ struct StartScreen: View {
                 }
                 // Leading: the full-width focus section must not pull the chip to the middle, under the notice (#179)
                 .tvFocusSection(alignment: .leading)
+                .modifier(DuoReturns(to: stage.duo == nil))
                 .modifier(ProfileChipPlace())
             }
         }
@@ -115,6 +119,7 @@ struct StartScreen: View {
             #endif
         }
         .onDisappear {
+            focus.setUnreachable(nil)
             actions.startFocusMemory.keep(focus.focused)
             hosts.stopDiscovery()
             actions.navigator.releaseInput(focus)
@@ -161,7 +166,7 @@ struct StartScreen: View {
     private var duoModeSwitch: some View {
         TabRow(tabs: Self.worlds, selected: playStation.showsPlayStation, focus: focus, focusID: { "world-\($0)" },
                left: Duo.margin, right: stage.width - stage.railWidth, between: true, onSelect: pickWorld)
-            .padding(.top, stage.px(Duo.contentTop))
+            .padding(.top, stage.px(DuoStartFit.switchTop(unfolded: duo?.unfolded == true)))
     }
 
     /// The two worlds side by side while a touch swipe moves them (``PlayStationWorld/swipe``: the PC page at 0, the
@@ -257,12 +262,12 @@ struct StartScreen: View {
         return StartColumn(title: Self.title(profile?.name), sides: [pcSide, PlayStationStartContent.side(playStation)]) { plan in
             StartHeading(title: Self.title(profile?.name), sub: pcSide.sub, statusRoom: plan.fit.statusRoom)
         } circles: { plan in
-            CircleRow(beside: plan.beside) {
+            CircleRow(beside: plan.beside, duoGap: plan.duoGap) {
                 ForEach(Array(paired.enumerated()), id: \.element.id) { index, host in
                     let item = pcSide.items[index]
                     // Keyed by the PC (the ForEach's id): when the order changes (a PC comes online), a circle's state and
                     // callbacks stay its PC's (DeviceScreens.kt · StartScreen)
-                    FocusItem(id: Self.pcID(host.id), model: focus, menu: { actions.startMenu(host.id) }, action: { onPC(host) }) { focused in
+                    FocusItem(id: Self.pcID(host.id), model: focus, moves: StartFocus.moves(duo, to: StartFocus.pcSettings), menu: { actions.startMenu(host.id) }, action: { onPC(host) }) { focused in
                         CircleItem(
                             icon: Symbols.desktopWindows, label: item.label, meta: item.meta, metaDot: item.metaDot,
                             selected: host.id == defaultPC, width: plan.item(in: pcSide.items.count), labelGap: CircleRowLayout.labelGap(plan.fit.side),
@@ -271,7 +276,7 @@ struct StartScreen: View {
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
-                FocusItem(id: "pair", model: focus, action: onPair) { focused in
+                FocusItem(id: "pair", model: focus, moves: StartFocus.moves(duo, to: StartFocus.pcSettings), action: onPair) { focused in
                     CircleItem(
                         icon: Symbols.addDevice, label: pcSide.items.last!.label, meta: pcSide.items.last!.meta, width: plan.item(in: pcSide.items.count),
                         labelGap: CircleRowLayout.labelGap(plan.fit.side), beside: plan.fit.beside, scale: plan.scale, focused: focused
@@ -438,6 +443,15 @@ final class StartFocus {
         }
     }
 
+    /// Down from a circle in iPhone Duo's clamshell goes to the settings [pill]: the profile's chip, on the same line there, is not what is under it.
+    nonisolated static func moves(_ duo: Duo?, to pill: String) -> [FocusDirection: AnyHashable] { duo?.pose == .clamshell ? [.down: AnyHashable(pill)] : [:] }
+
+    /// Whether [id] is an item of the start screen's side that is not shown.
+    nonisolated static func hidden(_ id: AnyHashable, playStation: Bool) -> Bool {
+        guard let id = id as? String else { return false }
+        return playStation ? id == "pair" || id == pcSettings || id.hasPrefix("pc-") : id.hasPrefix("ps-")
+    }
+
     func keep(_ focused: AnyHashable?) {
         guard let id = focused as? String else { return }
         if id == "pair" || id == Self.pcSettings || id.hasPrefix("pc-") { lastPC = id }
@@ -528,7 +542,9 @@ struct StartPill<Pill: View>: View {
                 pill().popEntrance(index: place)
                 ZStack(alignment: .top) {
                     if warning != nil { warningPill } else {
-                        StartNotice(text: notice).staggerEntrance(index: min(place + 1, Motion.staggerCap)).transition(.opacity)
+                        // Unfolded it stands in narrower lines, its last one not a lone word
+                        StartNotice(text: notice).frame(maxWidth: stage.px(plan.noticeWidth))
+                            .staggerEntrance(index: min(place + 1, Motion.staggerCap)).id(duo?.unfolded).transition(.duoReflow)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -623,7 +639,7 @@ private struct ProfileChipPlace: ViewModifier {
             .padding(.leading, stage.px(duo ? DuoStartFit.chipLeading : stage.duoSide ?? 72 + stage.safe.leading))
             .padding(.trailing, duo ? stage.px(stage.railWidth + Duo.margin) : 0)
             .padding(.top, duo ? stage.px(DuoRailLayout.headerTop) : 0)
-            .padding(.bottom, duo ? 0 : stage.px((pose?.pose == .clamshell ? DuoStartFit.lowBottom + (FocusSpacing.pillHeight - 68) / 2 : stage.compact ? 12 : 22) + stage.safe.bottom))
+            .padding(.bottom, duo ? 0 : stage.px((pose?.pose == .tall ? (Compact.hintBar * BarZoom.factor - 68) / 2 : pose?.pose == .clamshell ? DuoStartFit.lowBottom + (FocusSpacing.pillHeight - 68) / 2 : stage.compact ? 12 : 22) + stage.safe.bottom))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: duo ? .topTrailing : .bottomLeading)
     }
 }
@@ -697,6 +713,8 @@ struct StartPlan: Equatable {
 
     /// The column beside iPhone Duo's rail.
     var duo = false
+    /// iPhone Duo's gap between two items (``DuoStartFit/gap(_:side:item:unfolded:)``).
+    var duoGap = CircleRowLayout.duoGap
     /// ``DuoStartFit/itemWidth(_:wide:)``.
     var wide = false
     /// Without the rail: the width of an item on iPhone Duo (``Duo/circles(_:)``), and the pill's.
@@ -776,6 +794,12 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
             // Upright three circles are as large as on the other pages; of more four stand in a row over the shelf
             (fit.side, item) = most <= 3 ? (CircleRowLayout.duoTall, CircleRowLayout.duoTallItem) : (CircleRowLayout.bigCircle, CircleRowLayout.duoLowFour)
             fit.gapTop = max(fit.gapTop, pose.overCircles(fit.side))
+            // What the column, the notice and the shelf need more than there is, the circles give (L12)
+            let texts = parts.heading + StartFit.statusGap + max(parts.status, StartFit.statusLine) + parts.below + FocusSpacing.pillHeight + parts.notice
+            func over(_ side: Double) -> Double {
+                texts + side + CircleRowLayout.labelGap(side) + 2 * max(fit.gapPill, pose.overCircles(side)) + StartBlock.noticeGap + StartDuoShelf.height(stage) - stage.contentArea().height
+            }
+            while fit.side > CircleRowLayout.duoBig, over(fit.side) > 0 { fit.side -= 4 }
         }
         return StartPlan(fit: fit, notice: parts.notice, noticeBeside: parts.noticeBeside, noticeWidth: noticeWidth, duoItem: item)
     }
@@ -785,13 +809,19 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
         pose?.unfolded == true && CircleItemText.cuts(sides.flatMap(\.items).map(\.label), width: DuoStartFit.itemWidth(3), stage)
     }
 
+    /// The notice's lines beside iPhone Duo's rail.
+    private var duoNotice: Double { pose?.unfolded == true ? DuoStartFit.noticeWidth : width }
+
     /// Beside iPhone Duo's rail.
     private var duo: (fit: DuoStartFit, plan: StartPlan)? {
         guard let heading = measured[.heading], let status = measured[.status], let below = measured[.below], let notice = measured[.notice] else { return nil }
-        let fit = DuoStartFit(stage: stage, heading: Double(heading.height), status: Double(status.height), label: Double(below.height), notice: Double(notice.height))
+        let fit = DuoStartFit(stage: stage, heading: Double(heading.height), status: Double(status.height), label: Double(below.height), notice: Double(notice.height),
+                              unfolded: pose?.unfolded == true)
         let plan = StartFit.Fit(layout: .today, side: fit.side, gapTop: fit.gap, gapPill: fit.gap, statusRoom: fit.status, height: fit.height,
                                 noticeGap: fit.gap)
-        return (fit, StartPlan(fit: plan, notice: Double(notice.height), noticeBeside: 0, noticeWidth: width, duo: true, wide: wideItems))
+        return (fit, StartPlan(fit: plan, notice: Double(notice.height), noticeBeside: 0, noticeWidth: duoNotice, duo: true,
+                               duoGap: DuoStartFit.gap(most, side: fit.side, item: DuoStartFit.itemWidth(most, wide: wideItems), unfolded: pose?.unfolded == true),
+                               wide: wideItems))
     }
 
     /// One column from the switch down to the footer: both sides measured together, so the heading, the circles and the pill stand level.
@@ -921,7 +951,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
                         CappedWidth(max: stage.px(StartBlock.noticeWidth)) { StartNotice(text: sides[i].notice) }
                     }
                 }
-                .frame(width: stage.px(width))
+                .frame(width: stage.px(stage.duo == nil ? width : duoNotice))
             }
             measure(.noticeBeside) {
                 ZStack(alignment: .top) {
@@ -936,8 +966,8 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
         let k = stage.scale
         return content()
             .fixedSize(horizontal: wide, vertical: true)
-            .onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width / k, height: $0.size.height / k) } action: {
-                measured[part] = $0
+            .onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width / k, height: $0.size.height / k) } action: { size in
+                DuoMotion.glide { measured[part] = size }
             }
     }
 }

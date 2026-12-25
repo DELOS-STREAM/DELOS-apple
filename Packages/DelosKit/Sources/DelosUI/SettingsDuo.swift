@@ -20,8 +20,9 @@ enum DuoSettings {
     /// The search's title, on one line with the count of its results.
     static let searchTitle = 38.0
     static let helpSize = 23.0, valueSize = 25.0, nameSize = 27.0
-    /// The help dock under the list on the upright inner display, which has the room for a preview.
-    static let tallDock = 520.0, dockGap = 24.0
+    /// The help dock under the list on the upright inner display: what a list [list] high leaves of [area], within bounds; an app's.
+    static func tallDock(area: Double, list: Double) -> Double { min(max(area - dockGap - list, 300), 520) }
+    static let gameDock = 420.0, dockGap = 24.0
     /// Free above a page without a rail: with the page's own gap its first line stands under the camera.
     static let cameraRoom = 86.0
     /// The panel: from the top (the logo's line), from the clamshell's fold, and its padding and corners.
@@ -32,6 +33,9 @@ enum DuoSettings {
         let side = stage.duoSide ?? Duo.margin
         return EdgeInsets(top: low ? panelLowTop : panelTop, leading: side, bottom: stage.contentArea().bottom, trailing: side)
     }
+
+    /// What a section's label adds to the rows' gap over and under it for ``FocusSpacing/air`` to a focused row's ring.
+    static func labelAir(_ stage: Stage) -> Double { 20 - SettingsLayout.rowGap(stage) }
 
     /// How far a list whose rows keep ``plateRoom`` reaches past the content's sides. Unfolded the focused row's plate ends at them; closed it
     /// lies in the margins.
@@ -172,14 +176,15 @@ struct DuoSettingRow: View {
                     .frame(width: stage.px(DuoSettings.icon))
                 line
             }
-            .padding(.vertical, stage.px(DuoSettings.linePad))
+            // A badge under the name keeps the focus air from the ring unfolded
+            .padding(.vertical, stage.px(DuoSettings.linePad + (told && row.isBeta ? 6 : 0)))
             .frame(minHeight: stage.px(DuoSettings.row))
             .modifier(Greyed(on: !row.enabled))
             if opens {
                 opened
                     .padding(.leading, stage.px(DuoSettings.textStart))
                     .padding(.bottom, stage.px(DuoSettings.rowBottom))
-                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.24).delay(0.1)), removal: .opacity.animation(.easeOut(duration: 0.1))))
+                    .transition(.duoFade(in: .easeOut(duration: 0.24).delay(0.1), out: .easeOut(duration: 0.1)))
             }
         }
     }
@@ -295,7 +300,7 @@ struct DuoSettingRow: View {
                 if let impact = row.impact { ImpactChips(impact: impact, focused: true).modifier(Greyed(on: !row.enabled)) }
                 }
                 // Gone before the control under it moves up
-                .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.1))))
+                .transition(.duoFade(in: .easeOut(duration: 0.24).delay(0.1), out: .easeOut(duration: 0.1)))
             }
             // The value moves with its pill as the picture unfolds
             control.geometryGroup().modifier(Greyed(on: !row.enabled))
@@ -655,6 +660,8 @@ private struct DuoHelpCard: View {
         let shape = RoundedRectangle(cornerRadius: stage.px(DuoSettings.panelCorner))
         ViewThatFits(in: .vertical) {
             ForEach(drawings, id: \.self) { content(fills: true, drawing: $0) }
+            // The tab's own line is the first to go before the help scrolls
+            if help.foot != nil { content(fills: true, drawing: drawings.last ?? 0, footed: false) }
             AutoScrollingHelp(identity: help.id, edgeFade: 28, firstPause: SettingsReadingMotion.dockFirstPause) { content(fills: false, drawing: drawings.last ?? 0) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -675,7 +682,7 @@ private struct DuoHelpCard: View {
     private var shows: Bool { help.preview != nil || help.drawing != nil || !help.options.isEmpty || help.details != nil }
 
     /// [fills]: as high as the card, the last lines at its foot.
-    private func content(fills: Bool, drawing: Double) -> some View {
+    private func content(fills: Bool, drawing: Double, footed: Bool = true) -> some View {
         Group {
             if low, shows {
                 HStack(alignment: .top, spacing: stage.px(DuoSettings.panelPad)) {
@@ -683,8 +690,7 @@ private struct DuoHelpCard: View {
                         head
                         words
                         effect
-                        if fills { Spacer(minLength: 0) }
-                        last
+                        if footed { last.frame(maxHeight: fills ? .infinity : nil, alignment: .bottom) }
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     VStack(alignment: .leading, spacing: stage.px(28)) { shown(drawing) }.frame(maxWidth: .infinity, alignment: .topLeading)
@@ -695,8 +701,7 @@ private struct DuoHelpCard: View {
                     words
                     shown(drawing)
                     effect
-                    if fills { Spacer(minLength: 0) }
-                    last
+                    if footed { last.frame(maxHeight: fills ? .infinity : nil, alignment: .bottom) }
                 }
             }
         }
@@ -811,7 +816,7 @@ private struct DuoHelpCard: View {
     private var options: some View {
         let explained = help.options.contains { $0.help != nil }
         let columns = explained ? 1 : 2, all = Array(help.options.enumerated())
-        return Grid(horizontalSpacing: stage.px(12), verticalSpacing: stage.px(12)) {
+        return Grid(horizontalSpacing: stage.px(24), verticalSpacing: stage.px(24)) {
             ForEach(Array(stride(from: 0, to: all.count, by: columns)), id: \.self) { start in
                 GridRow {
                     ForEach(all[start..<min(start + columns, all.count)], id: \.offset) { index, option in
@@ -864,7 +869,7 @@ private struct DuoHelpCard: View {
 
     private func cost(_ impact: SettingImpact) -> some View {
         VStack(alignment: .leading, spacing: stage.px(14)) {
-            HStack(spacing: stage.px(12)) {
+            HStack(spacing: stage.px(24)) {
                 ForEach(Array(ImpactAxes.all.enumerated()), id: \.offset) { index, axis in
                     VStack(alignment: .leading, spacing: stage.px(8)) {
                         ImpactChip(glyph: axis.glyph, level: impact.levels[index], glyphColor: colors.text2)

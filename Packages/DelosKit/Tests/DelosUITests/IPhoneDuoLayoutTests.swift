@@ -146,6 +146,26 @@ import Testing
         }
     }
 
+    /// A context menu on the unfolded device is whole, on one side of an active fold and never over its element.
+    @Test func aMenuNeverCoversItsElement() throws {
+        for window in Self.all {
+            let duo = Duo(window), k = duo.unit
+            guard duo.unfolded else { continue }
+            // A cover of the library, a circle in the middle and one low at the side
+            for element in [CGRect(x: 22, y: duo.column.maxY * 0.55, width: 390, height: 190), CGRect(x: 180, y: 260, width: 110, height: 150),
+                            CGRect(x: 300, y: 420, width: 110, height: 110)] {
+                for rows in [2, 4, 6] {
+                    let room = duo.menuRoom(anchor: element, rows: rows), area = duo.menuArea(room), natural = DuoMenuPlacement.height(rows: rows)
+                    let anchor = CGRect(x: (element.minX - room.minX) / k, y: (element.minY - room.minY) / k, width: element.width / k, height: element.height / k)
+                    let (place, most) = try #require(DuoMenuPlacement.place(anchor, size: CGSize(width: 560, height: natural), natural: natural, area: area, below: false, underOnly: false))
+                    let card = CGRect(x: place.x, y: place.y, width: 560, height: min(natural, most))
+                    #expect(!card.intersects(anchor.insetBy(dx: -24, dy: -24)), "\(duo.pose) \(rows)")
+                    #expect(area.insetBy(dx: -0.01, dy: -0.01).contains(card), "\(duo.pose) \(rows)")
+                }
+            }
+        }
+    }
+
     /// The first-use hint has the column, and upright the half of its element, never both.
     @Test func theHintStandsOnOneSideOfTheFold() {
         for window in Self.all {

@@ -134,9 +134,10 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
         // Upright and bent iPhone Duo's focused button ends at the content's side with its ring
         let end = edges.right + (stage.duoSide == nil ? 0 : FocusSpacing.pillReach())
         let right = stage.width - end - size - SettingsLayout.searchGap
-        // iPhone Duo's tent: where a long title leaves the named tab no room it steps out, the bar over it names the place already
+        // iPhone Duo's tent: where a long title leaves the named tab no room it steps out, the bar over it names the place already. Unfolded it does so
+        // for the longest name: it does not come and go from tab to tab
         let untitled = duo != nil && titleKeeps == .infinity
-            && right - edges.left - titleWidth - SettingsHeaderLayout.titleGap < DuoSettings.tabsNeed(count: tabs.count, label: labelWidths[selected] ?? 0) - DuoSettings.tabSlack
+            && right - edges.left - titleWidth - SettingsHeaderLayout.titleGap < DuoSettings.tabsNeed(count: tabs.count, label: (duo?.unfolded == true ? labelWidths.values.max() : labelWidths[selected]) ?? 0) - DuoSettings.tabSlack
         let free = duo == nil ? 0 : right - edges.left - SettingsHeaderLayout.titleGap - DuoSettings.tabsWant(count: tabs.count, label: labelWidths[selected] ?? 0)
         let kept = untitled ? 0 : min(titleWidth, max(titleKeeps, free))
         let left = edges.left + (untitled ? 0 : kept + SettingsHeaderLayout.titleGap)

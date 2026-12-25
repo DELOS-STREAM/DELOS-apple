@@ -75,10 +75,30 @@ import Testing
         for duo in railed {
             let stage = duo.stage(in: duo.column)
             for (heading, status, label, notice) in [(98.0, 0.0, 94.0, 56.0), (98, 28, 128, 84), (135, 56, 128, 112)] {
-                let fit = DuoStartFit(stage: stage, heading: heading, status: status, label: label, notice: notice)
-                #expect(fit.gap >= DuoStartFit.leastGap && fit.side >= DuoStartFit.leastSide)
-                #expect(fit.top >= DuoStartFit.start && fit.top + fit.height <= stage.height - stage.contentArea().bottom + 0.01, "\(fit)")
+                let fit = DuoStartFit(stage: stage, heading: heading, status: status, label: label, notice: notice, unfolded: duo.unfolded)
+                #expect(fit.gap >= DuoStartFit.leastGap && fit.side >= DuoStartFit.leastOpen)
+                #expect(fit.top >= DuoStartFit.start(unfolded: duo.unfolded) && fit.top + fit.height <= stage.height - stage.contentArea().bottom + 0.01, "\(fit)")
             }
         }
+    }
+
+    /// Unfolded, the rings of the start screen's outer circles keep to the column and its circles keep the focus air.
+    @Test func theStartCirclesStayInTheColumn() {
+        for side in stride(from: DuoStartFit.leastOpen, through: DuoStartFit.bigSide, by: 14) {
+            for item in [204.0, 215] {
+                let gap = DuoStartFit.gap(3, side: side, item: item, unfolded: true), reach = CircleRowLayout.reach(side)
+                #expect(2 * item + 2 * gap + side + 2 * reach <= 725.01, "\(side)")
+                #expect(item + gap - side >= reach + FocusSpacing.air, "\(side)")
+            }
+        }
+    }
+
+    /// The controller never reaches the start screen's side that is not shown.
+    @Test func theHiddenSideOfTheStartScreenIsOutOfReach() {
+        for id in ["pair", StartFocus.pcSettings, StartScreen.pcID("a")] {
+            #expect(StartFocus.hidden(id, playStation: true) && !StartFocus.hidden(id, playStation: false))
+        }
+        for id in ["ps-pair", StartFocus.psSettings, "ps-a"] { #expect(StartFocus.hidden(id, playStation: false) && !StartFocus.hidden(id, playStation: true)) }
+        #expect(!StartFocus.hidden("profile", playStation: true) && !StartFocus.hidden("profile", playStation: false))
     }
 }

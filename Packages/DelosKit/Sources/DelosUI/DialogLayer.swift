@@ -70,7 +70,7 @@ struct DialogLayer: View {
             HStack(spacing: stage.px(DialogLayout.duoButtonGap)) {
                 PillButton(label: spec.confirm, icon: Symbols.check, primary: true, focused: false)
                 PillButton(label: L("common_cancel"), focused: false)
-                PillButton(label: alternative.label, icon: alternative.icon, focused: false, compact: true)
+                PillButton(label: alternative.label, icon: alternative.icon, focused: false)
             }
             .fixedSize()
             .onGeometryChange(for: Double.self) { $0.size.width } action: { rowWidth = $0 / stage.px(1) }
@@ -97,13 +97,13 @@ struct DialogLayer: View {
             if duo?.low == true, rowWidth > width - 2 * padding {
                 alternativeIcon(alternative, focused: focused)
             } else {
-                PillButton(label: alternative.label, icon: alternative.icon, focused: focused, compact: true)
+                PillButton(label: alternative.label, icon: alternative.icon, focused: focused, compact: duo?.low != true)
             }
         }
     }
 
     private var width: Double { duo?.low == true ? min(DialogLayout.duoLow, stage.width - stage.safe.leading - stage.safe.trailing - 2 * 48) : DialogLayout.cardWidth(stage) }
-    private var padding: Double { stage.compact ? 36 : 52 }
+    private var padding: Double { duo?.unfolded == true ? 40 : stage.compact ? 36 : 52 }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(40), style: .continuous)
@@ -159,7 +159,7 @@ struct DialogLayer: View {
             }
         }
         .background { rowProbe }
-        .padding(.top, stage.px(DialogLayout.footerTop(fields: fields)))
+        .padding(.top, stage.px(DialogLayout.footerTop(fields: fields) + (duo?.unfolded == true ? 4 : 0)))
         // The last field and the buttons breathe apart across the two parts: the footer moves down into the card's padding, the card
         // keeps its size (Android DialogLayer.kt, placement)
         .breathingOffset(DialogLayout.buttons, beforeLit: fields && layers.focus.focused == Self.fieldID(spec.fields.count - 1),

@@ -183,15 +183,16 @@ struct PlayStationSettingsScreen: View {
                     .tabSwipe(turn: turn, selected: tab, place: { $0 }, count: tabs.count) { select(tab + $0) }
                     .offset(x: stage.px(left), y: stage.px(top))
                     .background { DuoHelpSource(help: duoHelp, pick: { index in if let focused { pick(focused, index) } }) }
+                    .duoSwap()
             } else {
             VStack(spacing: stage.px(16)) {
                 HStack(alignment: .top, spacing: stage.px(beside ? SettingsFit.panelGap : 36)) {
-                    list.environment(\.rowValueUnder, beside)
+                    list.environment(\.rowValueUnder, beside).padding(.horizontal, duo?.pose == .tall ? -stage.px(DuoSettings.listReach(stage)) : 0)
                     if !stage.compact { help().frame(width: stage.px(SettingsFit.widePanel(stage))) }
                     if beside { help(beside: true).frame(width: stage.px(SettingsFit.panelWidth(stage))) }
                 }
                 if stage.compact && !beside {
-                    help().frame(maxHeight: stage.px(HelpDockLayout.height(stageHeight: stage.height,
+                    help().frame(maxHeight: tall ? nil : stage.px(HelpDockLayout.height(stageHeight: stage.height,
                         rowsTop: top, bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
                 }
             }
@@ -200,6 +201,7 @@ struct PlayStationSettingsScreen: View {
             // The content under the header turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
             .tabSwipe(turn: turn, selected: tab, place: { $0 }, count: tabs.count) { select(tab + $0) }
             .offset(x: stage.px(left), y: stage.px(top))
+            .duoSwap()
             }
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
@@ -219,7 +221,7 @@ struct PlayStationSettingsScreen: View {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap(stage))) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     if index == 0 || rows[index - 1].section != row.section {
-                        SectionHeading(label: row.section)
+                        SectionHeading(label: row.section, first: index == 0)
                     }
                     FocusItem(id: row.id, model: focus, moves: SettingsHeaderLayout.rowMoves(index: index, button: Self.searchID),
                               clickCue: row.value.pressCue, action: { activate(row) },
@@ -259,19 +261,26 @@ struct PlayStationSettingsScreen: View {
             compact: stage.compact)
         .frame(maxWidth: .infinity)
     }
+    /// iPhone Duo's upright inner display, whose dock holds the autosave note too.
+    private var tall: Bool { duo?.pose == .tall }
+    private func noted(_ row: SettingRow) -> SettingRow {
+        var row = DuoHelp.unnamed(row)
+        row.help += "\n\n" + L("settings_game_saved_note")
+        return row
+    }
     /// The help: the compact dock under the list, else the panel beside it (16:9, or a compact stage's beside column, [beside]).
     private func help(beside: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: stage.px(10)) {
             if stage.compact && !beside {
                 // One height for the list: the longest of its rows' help (Android `HelpDock`)
-                CompactHelpDock(tab: .stream, row: helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings,
-                                rows: rows(tab: turn.shown).map(Optional.some) + [tabHelpRow])
+                CompactHelpDock(tab: .stream, row: tall ? noted(helpRow) : helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings,
+                                rows: (rows(tab: turn.shown) + [tabHelpRow]).map { tall ? noted($0) : $0 }, cap: tall ? DuoSettings.gameDock : nil)
             } else {
                 // The autosave note at the panel's foot, in its scroll (Android PsSettingsScreen.kt `PsSettingsPanel`)
                 DescriptionPanel(tab: .stream, row: helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings,
                                  savedNote: true)
             }
-            if stage.compact && !beside {
+            if stage.compact && !beside && !tall {
                 HStack(spacing: stage.px(8)) {
                     SymbolView(symbol: Symbols.checkCircle, size: 18, color: colors.text3)
                     Text(L("settings_game_saved_note")).font(DelosFonts.figtree(stage.tpx(17)))

@@ -47,14 +47,18 @@ struct ProfileScreen: View {
     /// The avatar's side beside the rail; nil where not even the smallest has room over the name on the closed device.
     private var duoAvatar: Double? {
         let sides = duo?.unfolded == true ? [180, 160, 140, 120, 100, 88.0] : [220, 180, 140.0]
-        guard textsHeight > 0, circlesHeight > 0 else { return sides.last }
-        let rest = textsHeight + circlesHeight + 18 * stage.compactScale + CenterColumnLayout.gap(54, min: over, stage) + 2 * duoPad
+        guard textsHeight > 0, labelsHeight > 0 else { return sides.last }
+        let rest = textsHeight + labelsHeight + circlesAlone + 18 * stage.compactScale + CenterColumnLayout.gap(54, min: over, stage) + 2 * duoPad
         return sides.first { $0 + rest <= stage.contentArea().height } ?? (duo?.unfolded == true ? sides.last : nil)
     }
 
     /// Measured, stage pixels.
     @State private var textsHeight = 0.0
-    @State private var circlesHeight = 0.0
+    /// The two rows of circles and the gap between them; a circle's distance to its label grows with it.
+    private var circlesAlone: Double { (1 + CircleRowLayout.focusScale) * (small?.side ?? 0) + max(CircleRowLayout.duoRowGap, over) }
+    /// The two rows of circles without the circles and the gap between them: the same closed and unfolded, so the avatar's size is right in the
+    /// first frame of the glide.
+    @State private var labelsHeight = 0.0
 
     @ViewBuilder private func content(avatar side: Double, beside: Bool) -> some View {
         let k = stage.scale
@@ -62,7 +66,9 @@ struct ProfileScreen: View {
             header(avatar: side, beside: beside)
             // The tent: a circle is narrower than its place, so the outer places reach into the margin
             circles.padding(.horizontal, duo?.pose == .tent ? -stage.px(18) : 0)
-                .onGeometryChange(for: Double.self) { $0.size.height / k } action: { if duo != nil { circlesHeight = $0 } }
+                .onGeometryChange(for: Double.self) { $0.size.height / k } action: { height in
+                    if duo != nil { DuoMotion.glide { labelsHeight = height - circlesAlone } }
+                }
         }
         // The tent: centred between the top bar's ends, not in the window, whose camera side takes room from both
         .padding(.leading, duo?.pose == .tent ? -stage.px(max(stage.safe.trailing - stage.safe.leading, 0)) : 0)
@@ -96,7 +102,7 @@ struct ProfileScreen: View {
             let k = stage.scale
             VStack(spacing: stage.px(18 * stage.compactScale)) {
                 avatar
-                texts.onGeometryChange(for: Double.self) { $0.size.height / k } action: { if duo != nil { textsHeight = $0 } }
+                texts.onGeometryChange(for: Double.self) { $0.size.height / k } action: { height in if duo != nil { DuoMotion.glide { textsHeight = height } } }
             }
         }
     }

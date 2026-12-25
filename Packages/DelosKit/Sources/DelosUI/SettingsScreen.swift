@@ -37,6 +37,8 @@ struct SettingsScreen: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.duo) private var duo
+    /// The rows' height, stage pixels, for iPhone Duo's upright dock.
+    @State private var listHeight = 0.0
     @Environment(\.openURL) private var openURL
     @Environment(Layers.self) private var layers: Layers?
     @State private var form: StreamSettingsForm
@@ -327,6 +329,7 @@ struct SettingsScreen: View {
                                 reset: { if let row, let fresh = DuoHelp.standard(row, form: form, appearance: appearanceForm) { restore(row, to: fresh.value) } })
                         }
                     }
+                    .duoSwap()
             } else if compact {
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together;
                 // where the dock leaves fewer than three whole rows the help stands beside the list, the value rows stacked while any of
@@ -351,7 +354,7 @@ struct SettingsScreen: View {
                     FocusedRow(rows: helped, focus: focus) { [tab = turn.shown, appearance, ambient = form.settings.ambientSettings] row in
                         CompactHelpDock(tab: tab, row: tall ? row.map(DuoHelp.unnamed) : row, appearance: appearance, ambient: ambient,
                                         rows: shownRows.map { tall ? DuoHelp.unnamed($0) : $0 } + [nil],
-                                        cap: tall ? DuoSettings.tallDock : nil)
+                                        cap: tall ? DuoSettings.tallDock(area: stage.height - listTop - bottom, list: listHeight) : nil)
                             .transition(.opacity.animation(.easeOut(duration: 0.2)))
                     }
                     .frame(maxHeight: tall ? nil : stage.px(HelpDockLayout.height(
@@ -364,6 +367,7 @@ struct SettingsScreen: View {
                 .tabSwipe(turn: turn, selected: tab, place: Self.place, count: SettingsTab.availableCases.count, onStep: swipeTab)
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
+                .duoSwap()
                 }
             } else {
                 HStack(alignment: .top, spacing: stage.px(56)) {
@@ -420,7 +424,7 @@ struct SettingsScreen: View {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap(stage))) {
                 ForEach(Array(rows.prefix(built).enumerated()), id: \.element.id) { index, row in
                     if index == 0 || rows[index - 1].section != row.section {
-                        SectionHeading(label: row.section)
+                        SectionHeading(label: row.section, first: index == 0)
                     }
                     SettingsListRow(row: row, index: index, focus: focus, actions: rowActions)
                         .equatable()
@@ -437,6 +441,7 @@ struct SettingsScreen: View {
             // Room for the focused row's scale and glow, which the scroll view would cut
             .padding(.horizontal, stage.px(18))
             .padding(.top, stage.px(14))
+            .onGeometryChange(for: Double.self) { [k = stage.scale] in $0.size.height / k } action: { if duo?.pose == .tall { listHeight = $0 } }
             .padding(.bottom, stage.px(140))
             .focusDrivenScroll()
             .coordinateSpace(.named(SettingsListScroll.contentSpace))
@@ -905,6 +910,11 @@ struct SectionHeading: View {
     let label: String
     var topPadding = SettingsLayout.sectionTop
     var lineHeight: Double?
+    /// The list's first line.
+    var first = false
+    @Environment(\.duo) private var duo
+    /// Unfolded, iPhone Duo's label keeps the focus air from the rings of the rows over and under it.
+    private var air: Double { duo?.unfolded == true ? DuoSettings.labelAir(stage) : 0 }
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -915,8 +925,8 @@ struct SectionHeading: View {
             .foregroundStyle(colors.text3.color)
             .frame(height: lineHeight.map { stage.tpx($0) })
             .padding(.leading, stage.px(26))
-            .padding(.top, stage.px(topPadding))
-            .padding(.bottom, stage.px(2))
+            .padding(.top, stage.px(topPadding + (first ? 0 : air)))
+            .padding(.bottom, stage.px(2 + air))
             // A heading in a list's faded edge dissolves with the rows (``EdgeDissolve``)
             .edgeDissolveItem()
     }
@@ -1100,7 +1110,7 @@ struct SettingRowView: View {
         // The icon and the arrows change color as the plate glides (Motion.ROW_FOCUS, CSS ease)
         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (reduceMotion ? Motion.fade : Motion.rowFocus) / 1000), value: focused)
         .padding(.horizontal, stage.cpx(RowValueFit.padding))
-        .padding(.vertical, rowCarriesHelp ? 0 : stage.cpx(RowValueFit.verticalPadding))
+        .padding(.vertical, rowCarriesHelp ? 0 : stage.cpx(RowValueFit.verticalPadding) + stage.px(row.isBeta && stage.duoSide != nil ? 10 : 0))
         .frame(minHeight: rowCarriesHelp ? stage.px(DuoSettings.row) : rowMinHeight(compact: compact))
         // The impact chips come and go with another setting (PyroWave's chroma, Sharpen only's supersampling; M1, Rows.kt `chipsRoom`):
         // their line and the row's least height open and close on the geometry spring; reduced motion snaps them
@@ -1290,7 +1300,7 @@ struct SettingRowView: View {
     /// Rows.kt `nameLine`); the rest keep one line that scrolls while focused.
     private var nameLine: some View {
         Group {
-            if row.value.wrapsName {
+            if row.value.wrapsName || stage.duoSide != nil {
                 Text(row.label).lineLimit(RowValueFit.nameLines).truncationMode(.tail)
             } else {
                 MarqueeLabel(text: row.label, active: focused)
@@ -1716,7 +1726,7 @@ enum HelpDockLayout {
 
     /// The dock's one height for a list whose tallest help area is [tallest] points (``TallestHelp``): the header, the body gap and the
     /// padding added; nil until it is measured. Its caller's ``height(stageHeight:rowsTop:bottom:rowHeight:)`` caps it (Android `HelpDock`).
-    static func fitHeight(_ tallest: Double, stage: Stage) -> CGFloat? {
+    static func fitHeight(_ tallest: Double, stage: Stage, padY: Double = padY) -> CGFloat? {
         tallest > 0 ? stage.px(2 * padY + disc + bodyGap) + tallest : nil
     }
 
@@ -1759,6 +1769,9 @@ internal struct CompactHelpDock: View {
     @State private var legendWidth = 0.0
     @State private var innerWidth = 0.0
     @State private var tallest = 0.0
+
+    /// With a [cap] (iPhone Duo upright) the same room on all sides.
+    private var padY: Double { cap == nil ? HelpDockLayout.padY : HelpDockLayout.padX }
 
     /// Whether the legend sits at the right of the name (`legendInHeader`); otherwise it goes into the body.
     private var legendInHeader: Bool {
@@ -1805,10 +1818,10 @@ internal struct CompactHelpDock: View {
         }
         .onGeometryChange(for: Double.self) { $0.size.width } action: { innerWidth = $0 }
         .padding(.horizontal, stage.px(HelpDockLayout.padX))
-        .padding(.vertical, stage.px(HelpDockLayout.padY))
+        .padding(.vertical, stage.px(padY))
         // ONE height per list (Android `HelpDock`): the longest help of [rows], up to what its caller allows (HelpDockLayout.height as a
         // maximum); the top edge never moves while the focus walks the rows
-        .frame(maxHeight: cap.map { min(HelpDockLayout.fitHeight(tallest, stage: stage) ?? .infinity, stage.px($0)) } ?? HelpDockLayout.fitHeight(tallest, stage: stage))
+        .frame(maxHeight: cap.map { min(HelpDockLayout.fitHeight(tallest, stage: stage, padY: padY) ?? .infinity, stage.px($0)) } ?? HelpDockLayout.fitHeight(tallest, stage: stage))
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background {
             GlassShape(RoundedRectangle(cornerRadius: stage.px(28)), tint: colors.surface, role: .panel)

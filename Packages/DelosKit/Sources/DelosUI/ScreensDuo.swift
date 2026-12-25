@@ -67,6 +67,8 @@ struct DuoCardFlow: Layout {
 /// One glass card of the panel, [title] in capitals over its content.
 struct DuoCard<Content: View>: View {
     var title: String?
+    /// A list of plain ``DuoLine``s: the card's padding is measured to their texts, not to the lines' height.
+    var list = false
     @ViewBuilder let content: () -> Content
     @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
@@ -82,7 +84,7 @@ struct DuoCard<Content: View>: View {
                     .tracking(stage.tpx(19.5) * 0.08)
                     .foregroundStyle(colors.accentText.color)
             }
-            content()
+            content().padding(.vertical, list ? -stage.px(DuoLine.slack) : 0)
         }
         .padding(stage.px(DuoCards<EmptyView>.pad))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -105,6 +107,8 @@ struct DuoLine: View {
 
     /// 44 points for one that opens something.
     static let plain = 54.0, target = 77.0
+    /// Over and under a plain one's text.
+    static let slack = 10.0
     private var height: Double { action == nil ? Self.plain : Self.target }
 
     var body: some View {
@@ -280,7 +284,7 @@ struct DevicesDuoSide: View {
         let address = host.activeAddress ?? host.localAddress ?? host.manualAddress
         return DuoCards {
             if address != nil || host.customName != nil {
-                DuoCard(title: host.name) {
+                DuoCard(title: host.name, list: true) {
                     VStack(spacing: 0) {
                         // The addresses are what a player types elsewhere
                         if let address { DuoLine(icon: Symbols.networkCheck, label: address.description) }
@@ -289,7 +293,7 @@ struct DevicesDuoSide: View {
                 }
             }
             if !recent.isEmpty {
-                DuoCard(title: L("playtime_eyebrow_last")) {
+                DuoCard(title: L("playtime_eyebrow_last"), list: true) {
                     VStack(spacing: 0) {
                         ForEach(recent, id: \.id) { app in
                             DuoLine(icon: Symbols.sportsEsports, label: app.title, value: PlaytimeTexts(actions.playtime(hostID: host.id, appID: app.id)).last)
@@ -297,7 +301,7 @@ struct DevicesDuoSide: View {
                     }
                 }
             } else if !apps.isEmpty {
-                DuoCard(title: L("shell_hint_library_label")) {
+                DuoCard(title: L("shell_hint_library_label"), list: true) {
                     VStack(spacing: 0) { ForEach(apps.prefix(6), id: \.id) { app in DuoLine(icon: Symbols.sportsEsports, label: app.title) } }
                 }
             } else if hostID == nil {
@@ -350,14 +354,14 @@ private struct PairWays: View {
 struct CreateProfileDuoSide: View {
     let focus: FocusModel
     /// From the grid to the card's sides: a focused circle's reach and the focus air.
-    private static let pad = 20.0
+    private static let pad = 27.0
     @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
 
     var body: some View {
         let model = DuoProfileDraft.shared, low = duo?.pose == .clamshell, columns = low ? 8 : 4
         let insets = DuoSettings.panel(stage, low: low)
-        let cell = (stage.width - stage.safe.trailing - insets.leading - insets.trailing - 2 * Self.pad) / Double(columns), side = min(cell * 0.76, 108)
+        let cell = (stage.width - stage.safe.trailing - insets.leading - insets.trailing - 2 * Self.pad) / Double(columns), side = min((cell - CircleRowLayout.ring - FocusSpacing.air) / CircleRowLayout.focusScale, 108)
         DuoCards(columns: 1) {
             DuoCard {
                 VStack(spacing: stage.px(low ? 44 : 36)) {
@@ -446,7 +450,7 @@ struct DeviceDuoSide: View {
             (SettingKey.gamepadMotionFallback.rawValue, device.deviceMotion),
         ]
         DuoCards(bare: true, columns: 1) {
-            DuoCard(title: L("device_details_your_device")) {
+            DuoCard(title: L("device_details_your_device"), list: true) {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: stage.px(56)), count: duo?.pose == .clamshell ? 2 : 1), spacing: stage.px(18)) {
                     ForEach(abilities.compactMap { ability in SettingsCatalog.spec(ability.id).map { ($0, ability.on) } }, id: \.0.id) { spec, on in
                         HStack(spacing: stage.px(18)) {
