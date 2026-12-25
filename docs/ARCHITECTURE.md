@@ -102,24 +102,25 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
 
 - **What it is.** `DuoProbe` reports the window's size, safe area, fold and camera (`UIView.reservedRegions`, iOS 27.1) to `DuoDevice`. A phone's
   window whose shorter side is over `OrientationRule.largestPhoneSide` is iPhone Duo's, unless the system says the device has no hinge or the
-  window is on a monitor. The hinge's angle is not used: its interaction only says when to ask for the fold again.
+  window is on a monitor. The hinge's angle is not used: its interaction says when to ask for the fold again and when the device is fully open.
+- **Opening** (`DuoUnfold`, measured on iOS 27.2). The window becomes the inner display's while the hinge is still between 90 and 164 degrees, with a slow
+  hand for a second and back, and iOS blurs the moving half itself. So until the hinge is `fullyOpen` or the fold becomes active (it rests partly open)
+  the closed picture stands unchanged on the trailing half (`Duo.unfolded` false). `DelosRoot` then waits `DuoMotion.hold` (320 ms) and unfolds in one
+  animation (`DuoMotion.unfold`, 880 ms). Closing keeps the unfolded layout until the window is the outer display's, which is shown at once.
 - **Poses** (`DuoPose`): closed, tent (the outer display on its side: DELOS's ordinary landscape), open, book, clamshell and tall. Where and
-  what everything is comes from `Duo`: `main` is the picture of the closed display, 466 × 669 points at one stage scale in every pose, and stays
-  at the trailing edge when the device opens; `side` is the other half and shows more of the same screen; `lower` is the half below the fold
-  of the clamshell. `DelosRoot` puts the shell into `main` (`duoArea`) and is the only place that turns a pose into a layout. The interface
-  scale does not count, since another scale would move the picture as the device opens; its row is hidden.
-- **Motion.** iOS blurs the moving half itself. DELOS animates nothing between closed, open and book (`DuoMotion`), only the turns where parts move.
+  what everything is comes from `Duo`: `main` is the whole interface (held: the closed display's 466 × 669 points at the trailing edge; unfolded: the
+  window), `column` where a screen stands (unfolded the leading half, in the clamshell the half above the fold), `side` its panel (between the fold and
+  the rail, or below the fold). `DelosRoot` gives a screen its column (`duoColumn`), the library the whole of `main`, and is the only place that turns a
+  pose into a layout. One stage scale in every pose; the interface scale does not count, its row is hidden.
+- **Motion.** What glides must know its size of the moment: a view that appears on the way (the row's edge mirror) would come in its final size
+  (`CoverGlide`). Text gets its final width at once and cross-fades. `side` and the library's boxes fade in at the end (`DuoMotion.side`).
 - **Bars.** Closed, open and in the book the navigation, the clock and the screen's own actions (`duoRailActions`) are in the vertical `DuoRail`
   at the trailing edge, under the camera; in the other poses the ordinary top bar is back. The background is one rectangle on the trailing
   top corner (`Duo.backdrop`), and scrims inside `main` use `duoBleed()`. The side menu stands on the half it was opened on.
-- **The left half.** `DuoSide` picks the panel of the screen in front. Home takes its places from `HomeDuoLayout` (column, tall, clamshell); its
-  row is fixed per library, and `HomeDuoSide` follows Home through `HomeDuoLink`. Game info's first page is a full page high beside the rail
-  (`OverviewHeaderLayout.duo`); `OverviewDuoPlan` decides what moves to the left half, and what finds no room stays on the page.
-  `ArtworkDuoLayout` and `ArtworkDuoBoard` lay out the picker. Settings lists set `rowCarriesHelp`: the focused row holds its help and controls,
-  and `SettingsDuoSide` shows only what the row does not. The other screens are in `ScreensDuo.swift`, built from `DuoCards`, `DuoCard` and
-  `DuoLine`. A picture over the whole window stands in `DuoWholeWindow`.
-- **The clamshell.** Content is above the fold; below it DELOS Geranos drives DELOS as a virtual controller of `MenuInput`
-  (`ControllerGlyphs.virtualPad` for the hints). A real controller replaces it with the clock and the PC.
+- **The library** (`HomeDuoLayout`): closed a column; unfolded a dashboard, the words over the fold's leading side, `HomeDuoBoxes` (picture, how long, when it
+  came out) over the other, one row under both whose second cover starts at the boxes; upright and in the clamshell one layout, words above the fold and
+  covers below. Up from a cover leads to the picture, from there to the rail.
+- **The panels.** `DuoSide` picks the panel of the screen in front.
 - **The stream** has the whole window and divides it itself (`StreamDuo`): closed and tall, the whole picture with the controls below it; open, book
   and tent, the picture over the window; clamshell, the picture above and DELOS Geranos below, or with a controller readings and the menu's
   tiles. The controls' room has a touch view of its own, so its fingers never reach the picture. A fold releases held controls once.
