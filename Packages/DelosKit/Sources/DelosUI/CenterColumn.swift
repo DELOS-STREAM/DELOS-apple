@@ -40,6 +40,8 @@ extension View {
 /// A ``CenterColumn`` of circles. On the unfolded iPhone Duo, where a long language needs more lines, the circles get smaller before the column scrolls
 /// (L12): [content] is given their factor. One structure closed and unfolded, so what fits in both glides from one to the other.
 struct CircleColumn<Content: View>: View {
+    /// How many circles there are: with another number they start at their own size again.
+    let count: Int
     @ViewBuilder let content: (Double) -> Content
     /// The circles' size as a share of their own, worked out from the column's height as laid out.
     @State private var factor = 1.0
@@ -69,6 +71,7 @@ struct CircleColumn<Content: View>: View {
             .contentAreaPadding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: duo.pose) { self.factor = 1 }
+            .onChange(of: count) { self.factor = 1 }
         } else {
             CenterColumn(gap: 48) { content(1) }
         }

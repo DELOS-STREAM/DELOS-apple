@@ -126,9 +126,10 @@ struct SettingsFocusPlate: View {
                 GlidingGlass(shape: RoundedRectangle(cornerRadius: stage.px(24)), tint: colors.surface2)
                     .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
                     .background {
-                        RoundedRectangle(cornerRadius: stage.px(24)).fill(GlassDetail.plate(colors.surface2, role: .panel, scrim: nil).color)
-                            .opacity(backed ? 1 : 0)
-                            .animation(.easeOut(duration: 0.25), value: backed)
+                        if backed {
+                            RoundedRectangle(cornerRadius: stage.px(24)).fill(GlassDetail.plate(colors.surface2, role: .panel, scrim: nil).color)
+                                .transition(.opacity)
+                        }
                     }
                     .background { PlateGlow(size: frame.size, tint: tint) }
                     .frame(width: frame.width, height: frame.height)
@@ -153,7 +154,7 @@ struct SettingsFocusPlate: View {
         .task {
             guard backed else { return }
             try? await Task.sleep(for: .milliseconds(700))
-            backed = false
+            withAnimation(.easeOut(duration: 0.25)) { backed = false }
         }
         .task(id: duo) {
             guard follows else { return }
@@ -408,7 +409,7 @@ private struct SelectionPillBody: View {
             .allowsHitTesting(false)
             .onChange(of: target, initial: true) { _, new in move(to: new) }
             .task(id: duo) {
-                if visible { try? await Task.sleep(for: .seconds(DuoMotion.longest)) }
+                if visible, rested != nil { try? await Task.sleep(for: .seconds(DuoMotion.longest)) }
                 if !Task.isCancelled { rested = duo }
             }
     }

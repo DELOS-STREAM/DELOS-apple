@@ -552,9 +552,11 @@ struct StartPill<Pill: View>: View {
             // The pill and the notice's lines on one line, the pill on their middle
             HStack(alignment: .center, spacing: stage.px(StartFit.noticeBesideGap)) {
                 pill().popEntrance(index: place)
-                StartNotice(text: notice, leading: true)
-                    .frame(width: stage.px(plan.noticeWidth), alignment: .leading)
-                    .staggerEntrance(index: min(place + 1, Motion.staggerCap))
+                if duo?.unfolded == true, warning != nil { warningPill } else {
+                    StartNotice(text: notice, leading: true)
+                        .frame(width: stage.px(plan.noticeWidth), alignment: .leading)
+                        .staggerEntrance(index: min(place + 1, Motion.staggerCap))
+                }
             }
             .frame(minHeight: stage.px(max(FocusSpacing.pillHeight, plan.noticeBeside)))
         } else if fit == nil || (fit?.layout == .today && !stage.compact) {
@@ -572,8 +574,8 @@ struct StartPill<Pill: View>: View {
             VStack(spacing: stage.px(fit?.noticeGap ?? StartBlock.noticeGap)) {
                 pill().popEntrance(index: place)
                 ZStack(alignment: .top) {
-                    // Upright on iPhone Duo's inner display a warning about the network takes the notice's place
-                    if duo?.pose == .tall, warning != nil { warningPill } else {
+                    // On iPhone Duo's inner display a warning about the network takes the notice's place
+                    if duo?.unfolded == true, warning != nil { warningPill } else {
                         CappedWidth(max: stage.px(StartBlock.noticeWidth)) { StartNotice(text: notice) }
                             .staggerEntrance(index: min(place + 1, Motion.staggerCap))
                     }
@@ -1345,6 +1347,7 @@ public struct DelosRoot: View {
             }
             guard let shown = duo, let next, old != nil else {
                 endDuoHold()
+                endDuoFade()
                 return duo = next
             }
             // A stream has the whole window at once: its controls are laid out anew one time only
@@ -1355,6 +1358,7 @@ public struct DelosRoot: View {
             // The closed picture first stands on the open display: also when another window and the open hinge come together
             if shown.window != next.window, var held = now {
                 held.unfolded = false
+                endDuoFade()
                 duo = Duo(held)
             }
             // What is reported meanwhile does not start the time again
@@ -1577,19 +1581,20 @@ public struct DelosRoot: View {
         #endif
     }
 
-    /// The sounds, and the controllers' and keyboards' commands (on tvOS only the ones the system has no event for).
+    /// Brings the layout of [next] in, by the movement between the two.
     private func glide(to next: Duo, from shown: Duo) {
         let reduced = systemReduceMotion || appearance.reducedMotion
         var motion = DuoMotion.animation(from: shown, to: next, reduced: reduced)
         // The stream's picture fills the new display at once
         if !shellInFront, shown.window != next.window { motion = nil }
+        // A fade still on its way would bring its own layout after this one
+        endDuoFade()
         guard reduced, motion != nil else {
             DuoMotion.current = motion
             return withAnimation(motion) { duo = next }
         }
         // Reduced motion: nothing travels. The picture fades out, changes and fades in
         DuoMotion.current = nil
-        duoFade?.cancel()
         duoFade = Task {
             withAnimation(.easeOut(duration: Motion.exit / 2000)) { duoFaded = true }
             try? await Task.sleep(for: .milliseconds(Motion.exit / 2))
@@ -1604,6 +1609,12 @@ public struct DelosRoot: View {
         duoHold = nil
     }
 
+    private func endDuoFade() {
+        duoFade?.cancel()
+        duoFade = nil
+        duoFaded = false
+    }
+
     private var shellInFront: Bool {
         switch navigator.current {
         case .stream, .playStationStream: false
@@ -1611,6 +1622,7 @@ public struct DelosRoot: View {
         }
     }
 
+    /// The sounds, and the controllers' and keyboards' commands (on tvOS only the ones the system has no event for).
     private func startInput() {
         guard input == nil else { return }
         ControllerGlyphs.shared.start()

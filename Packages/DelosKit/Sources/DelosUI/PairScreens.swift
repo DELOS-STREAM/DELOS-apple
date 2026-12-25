@@ -389,7 +389,7 @@ struct PairPCScreen: View {
     var body: some View {
         let shown = PairList.shown(hosts.hosts)
         // In the content area, scrolling on a short compact stage (Android PairScreens.kt `CenterColumn(gap = 48f)`; L2)
-        CircleColumn { factor in
+        CircleColumn(count: shown.count) { factor in
             let scale = duo?.lowCircles.map { $0 * factor }
             Heading(
                 title: L("pairing_pc_title"),

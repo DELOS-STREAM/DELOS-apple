@@ -70,7 +70,7 @@ struct DevicesScreen: View {
     var body: some View {
         let paired = DevicesLogic.paired(hosts.hosts), circles = duo?.circles(paired.count + 1)
         // Android DeviceScreens.kt `CenterColumn(gap = 48f)` (L2)
-        CircleColumn { factor in
+        CircleColumn(count: paired.count) { factor in
             let scale = duo?.lowCircles.map { $0 * factor }
             Heading(title: L("devices_title"), sub: duo?.pose == .tent ? nil : L("devices_note"))
                 .duoLines()

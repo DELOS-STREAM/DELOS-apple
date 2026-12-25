@@ -1493,10 +1493,13 @@ private struct DuoRowShift: Equatable {
 private struct DuoRowGlide: ViewModifier {
     let shift: DuoRowShift
     let anchor: CGPoint
+    @Environment(\.duo) private var duo
 
-    func body(content: Content) -> some View {
-        content.visualEffect { [shift, anchor] view, proxy in
-            view.scaleEffect(shift.scale, anchor: UnitPoint(x: anchor.x / max(proxy.size.width, 1), y: anchor.y / max(proxy.size.height, 1))).offset(x: shift.x)
+    @ViewBuilder func body(content: Content) -> some View {
+        if duo == nil { content } else {
+            content.visualEffect { [shift, anchor] view, proxy in
+                view.scaleEffect(shift.scale, anchor: UnitPoint(x: anchor.x / max(proxy.size.width, 1), y: anchor.y / max(proxy.size.height, 1))).offset(x: shift.x)
+            }
         }
     }
 }

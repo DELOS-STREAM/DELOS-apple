@@ -315,7 +315,11 @@ private struct DuoColumn: ViewModifier {
     func body(content: Content) -> some View {
         let area = duo.map { whole ? $0.main : $0.column }
         content
-            .environment(\.stage, duo.flatMap { duo in area.map { duo.stage(in: $0) } } ?? stage)
+            .environment(\.stage, duo.flatMap { duo in area.map { area in
+                var own = duo.stage(in: area)
+                own.barReach = stage.barReach
+                return own
+            } } ?? stage)
             .frame(width: area?.width, height: area?.height)
             .padding(.trailing, duo.flatMap { duo in area.map { duo.main.maxX - $0.maxX } } ?? 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: area == nil ? .center : .topTrailing)
