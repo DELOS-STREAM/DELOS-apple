@@ -97,7 +97,7 @@ struct ToneDot: View {
         let pulses = tone == .busy && !reduceMotion
         StatusDot(on: true, color: tone.color)
             // The pulse alone repeats: a place changing while it runs would swing for ever with it
-            .animation(pulses ? .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.7).repeatForever(autoreverses: true) : nil) {
+            .animation(pulses ? .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.7).repeatForever(autoreverses: true).atEffectPace() : nil) {
                 $0.opacity(pulses && dim ? 0.3 : 1)
             }
             .onAppear { dim = true }

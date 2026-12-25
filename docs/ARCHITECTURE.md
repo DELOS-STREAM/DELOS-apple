@@ -2359,6 +2359,28 @@ over the whole backdrop, so it asks for `ShellBackdrop(inEffect: true)`, which d
 library at rest went from 0 % to 76 % idle on that Mac. Aurora followed after a tester's Apple TV 4K (2nd generation) was 77 % busy
 in the library at rest (DELOS-apple#93); in the Apple TV simulator that went from 11 % to 2 %.
 
+### The effects' frame rate
+
+Owner, 2026-12-25 (Android `ui/EffectPace.kt`): what the player moves (rows, focus, menus, screens, drags) and every transition that belongs
+to it runs at the display's own rate, 120 Hz on ProMotion. What loops for decoration draws at most about 60 times a second, always in whole
+steps of the display's frames (`AmbientSchedule.period`): 60 of 60, 120 and 240 Hz, 48 of 144. Android draws 72 of 144; the Mac keeps 48,
+because it missed frames at 144 Hz (DELOS-apple#102). A display of 60 Hz, Apple TV's too, draws as before. Each driver has its own limit:
+
+| Driver | Limit | Effects |
+|---|---|---|
+| Core Animation, in the render server | `preferredFrameRateRange = .effect()` on the animation and on its group | The game background's tilt (`HeroTiltLayer`), the online and focus pulse (`PulseOutline`), the Game info hint's bob (`LayerBob`) |
+| `CADisplayLink` | the same range on the link | Animated backgrounds (`AmbientMetal`, 30 under a game background), animated covers and game backgrounds, the welcome film |
+| `TimelineView` | `.ambient()` | The battery, spinners, the stream menu's breathing ring, badges that do not fit, the PlayStation background (30) |
+| `TimelineView` with a clock of its own | `.animation(minimumInterval: AmbientSchedule.interval)` | The tutorial's breathing card, glyph and ghost finger, the running device benchmark, the Ambient mode preview, the portal's rings and the launch tunnel; these two go to the display's rate for their burst and opening |
+| A SwiftUI animation that repeats for ever | `.atEffectPace()` | The highlight round Play, the held bars' breathing, the PC's dot in the side menu, the dot of a running check |
+
+- `atEffectPace()` asks the same animation only for the times of whole steps; between them SwiftUI gets an unchanged value.
+- A Core Animation rate is a wish: while something else moves at 120 Hz, the render server may draw the effect in those frames too.
+- Not limited: the light that crosses a focused cover, the change from one game background to the next, texts that scroll because they do not
+  fit, toasts, the screenshot's wave, the tutorial's sparks. They belong to a movement or run once. On Android, limiting the first two made
+  the library's steps worse.
+- Do not put more effects on common frames for the interface's sake: on Android that cost frames while the row moved.
+
 ### The still background
 
 In the light look a background is one picture (`AmbientMetalBackground.still`), at one place of its clock. Drawn anew for every game it

@@ -1340,7 +1340,7 @@ private struct PlayPerimeterSweep: View {
         .mask(Capsule().strokeBorder(lineWidth: stage.px(4)))
         .padding(-stage.px(OverviewSpacing.playReachOut))
         .allowsHitTesting(false)
-        .onAppear { withAnimation(.linear(duration: 5.8).repeatForever(autoreverses: false)) { turned = true } }
+        .onAppear { withAnimation(.linear(duration: 5.8).repeatForever(autoreverses: false).atEffectPace()) { turned = true } }
     }
 }
 

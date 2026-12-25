@@ -34,12 +34,14 @@ final class LayerBobDriver {
         for animation in [move, fade] {
             animation.keyTimes = times
             animation.calculationMode = .linear
+            animation.preferredFrameRateRange = .effect()
         }
         let group = CAAnimationGroup()
         group.animations = [move, fade]
         group.duration = period
         group.repeatCount = .infinity
         group.isRemovedOnCompletion = false
+        group.preferredFrameRateRange = .effect()
         let phase = Date.now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period)
         group.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - phase
         layer.removeAnimation(forKey: "bob")

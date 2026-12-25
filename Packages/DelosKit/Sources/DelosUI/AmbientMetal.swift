@@ -219,8 +219,7 @@ final class AmbientRenderer: NSObject {
     private var drawScale: Double { Double(layer.contentsScale) * resolution.scale / (inputs?.stillShare ?? 1) }
 
     private func applyRate() {
-        let rate = Float(1 / AmbientSchedule.period(fps: fps, refresh: AmbientSchedule.displayRefresh))
-        link?.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+        link?.preferredFrameRateRange = .effect(fps: fps)
     }
 
     @objc func tick(_ link: CADisplayLink) { draw() }

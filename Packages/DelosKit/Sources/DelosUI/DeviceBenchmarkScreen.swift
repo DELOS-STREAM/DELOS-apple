@@ -493,7 +493,7 @@ private struct DeviceBenchmarkRunning: View {
     var body: some View {
         // The page takes no GPU time from what it measures in the light look, as on a TV on Android (DeviceBenchmarkScreen.kt `still`)
         let still = !LightLook.loops(reduced: reducedMotion)
-        TimelineView(.animation(paused: still)) { timeline in
+        TimelineView(.animation(minimumInterval: AmbientSchedule.interval, paused: still)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let spin = still ? 0 : (t / DeviceBenchmarkLook.moteTurnSeconds).truncatingRemainder(dividingBy: 1) * 360
             let breathe = still ? 1 : 1 + 0.03 * (0.5 - 0.5 * cos(Double.pi * t / DeviceBenchmarkLook.breatheSeconds))

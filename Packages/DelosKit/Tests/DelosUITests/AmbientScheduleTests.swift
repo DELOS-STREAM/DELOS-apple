@@ -35,6 +35,21 @@ import Testing
         #expect(zip(t.dropFirst(), t).allSatisfy { $0 - $1 >= 1 / AmbientSchedule.rate - 1e-9 })
     }
 
+    /// A loop with a clock of its own: a new value every whole step of the display's frames, also when a frame comes a little early or late, and
+    /// nothing is held back on a display of 60 Hz.
+    @Test func aLoopedAnimationTakesEvenStepsOfTheDisplaysFrames() throws {
+        #expect(AmbientSchedule.interval(refresh: 60) == nil)
+        for (refresh, step) in [(120, 2), (144, 3), (240, 4)] {
+            let interval = try #require(AmbientSchedule.interval(refresh: refresh))
+            let paced = PacedAnimation(base: .linear(duration: 1), interval: interval, slack: 0.25 / Double(refresh))
+            for jitter in [-0.2, 0, 0.2] {
+                let times = (1..<120).map { paced.time((Double($0) + jitter) / Double(refresh)) }
+                let steps = times.map { Int(($0 / interval).rounded()) }
+                #expect(steps == (1..<120).map { $0 / step }, "\(refresh) Hz, \(jitter)")
+            }
+        }
+    }
+
     @Test func aPausedViewDrawsOnceAndAnInactiveWindowSlowsDown() {
         #expect(ticks(schedule(paused: true), from: Date(timeIntervalSinceReferenceDate: 7), count: 5) == [7])
         let slow = ticks(schedule(), from: Date(timeIntervalSinceReferenceDate: 7), count: 3, mode: .lowFrequency)
