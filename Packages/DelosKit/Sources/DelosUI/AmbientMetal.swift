@@ -42,8 +42,15 @@ struct AmbientMetalBackground {
 
     /// How many times smaller than the screen the still background's pattern is; nil: it has none (``AmbientPattern/share(_:dark:)``).
     var patternShare: Double? { still ? AmbientPattern.share(style, dark: colors.dark) : nil }
-    /// How many times smaller than the screen the background is drawn: a still one of soft gradients alone.
-    var stillShare: Double { still ? AmbientPattern.canvasShare(style) : 1 }
+    /// How many times smaller than the screen the background is drawn: a still one of soft gradients alone, a moving one whose shader costs
+    /// about three times the others' and looks the same at half the size (`Backdrop.kt:580 · SMALL_CANVAS`).
+    var canvasShare: Double {
+        if still { return AmbientPattern.canvasShare(style) }
+        return switch style {
+        case .shader("delosNebula"), .shader("delosBokeh"): 2
+        default: 1
+        }
+    }
 
     /// Whether this style is drawn here (the still one stays in SwiftUI).
     static func draws(_ style: BackgroundStyle) -> Bool { style != .still }
@@ -145,7 +152,7 @@ final class AmbientRenderer: NSObject {
             if fps != self.fps { self.fps = fps; applyRate() }
             let changed = oldValue.map { !inputs.looksLike($0) } ?? true
             if changed { stillDrawn = false }
-            if inputs.stillShare != oldValue?.stillShare { applyResolution() }
+            if inputs.canvasShare != oldValue?.canvasShare { applyResolution() }
             link?.isPaused = idle
             // A change (another game, the theme) shows at once, not at the next tick
             if inputs.colors != oldValue?.colors || inputs.style != oldValue?.style || (inputs.still && changed) { draw() }
@@ -215,8 +222,10 @@ final class AmbientRenderer: NSObject {
         layer.drawableSize = CGSize(width: max(1, (size.width * scale).rounded()), height: max(1, (size.height * scale).rounded()))
     }
 
-    /// Drawable pixels per point: the screen's, times the background's resolution.
-    private var drawScale: Double { Double(layer.contentsScale) * resolution.scale / (inputs?.stillShare ?? 1) }
+    /// The share of the screen's resolution the background is drawn at: its kind's, or a smaller one that keeps the frame rate.
+    private var drawShare: Double { min(resolution.scale, 1 / (inputs?.canvasShare ?? 1)) }
+    /// Drawable pixels per point: the screen's, times the background's share.
+    private var drawScale: Double { Double(layer.contentsScale) * drawShare }
 
     private func applyRate() {
         link?.preferredFrameRateRange = .effect(fps: fps)
@@ -254,9 +263,9 @@ final class AmbientRenderer: NSObject {
                 guard let self else { return }
                 self.queued.finished()
                 guard ms > 0 else { return }
-                InterfaceTestSignals.note(.background, value: ms, extra: self.resolution.scale)
-                // A picture drawn once has no frame rate to keep: always at the whole resolution
-                guard self.inputs?.still != true else { return }
+                InterfaceTestSignals.note(.background, value: ms, extra: self.drawShare)
+                // A picture drawn once has no frame rate to keep, and one drawn small already is no measure of the whole size
+                guard let inputs = self.inputs, !inputs.still, inputs.canvasShare == 1 else { return }
                 guard self.resolution.record(gpuMs: ms, budgetMs: budget) else { return }
                 self.applyResolution()
             }

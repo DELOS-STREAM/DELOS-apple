@@ -2348,6 +2348,11 @@ therefore runs outside SwiftUI, looking exactly as before:
 | The game background's tilt (still hero) | `HeroTiltLayer`: a layer with the render and a Core Animation keyframe animation of `HeroTiltEffect`'s matrix, 40 samples a second, in phase with the shared clock | Same matrix (`HeroTiltLayer.transform`); compared at the same phase: no visible difference |
 | The online pulse (start screen's PC, the focused cover) | `PulseOutline`: a shape layer with keyframes of the same SwiftUI shape at 160 phases per 2.4 s, in phase with the shared clock | Same shapes, easing and opacity |
 
+Every background is drawn at the screen's full pixel size, less only where its GPU time passes a quarter of a frame (`AmbientResolution`,
+down to half). Nebula and Bokeh are always drawn at half the width and height and scaled up linearly (`AmbientMetalBackground.canvasShare`,
+Android `SMALL_CANVAS`): their shaders cost about three times the others', and at half the size nobody can tell them apart
+(`CanvasBackgroundMetalTests.halfTheSizeLooksTheSame`).
+
 The background never waits for the GPU: `CAMetalLayer.nextDrawable()` holds the main thread while all three drawables are on their
 way, so a tick with two drawings under way is left out (`AmbientQueue`).
 
