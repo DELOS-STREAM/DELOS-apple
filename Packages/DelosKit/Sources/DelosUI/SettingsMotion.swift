@@ -103,6 +103,9 @@ struct SettingsFocusPlate: View {
     /// On its way to another row, and what ends it (``GlidingGlass``).
     @State private var gliding = false
     @State private var arrival: Task<Void, Never>?
+    /// iPhone Duo's picture unfolds or turns: the row changes at every frame, and a glide begun anew at each of them would never move.
+    @State private var follows = false
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
@@ -127,7 +130,7 @@ struct SettingsFocusPlate: View {
                     .animation(.focusScale(pressed: pressed, reduced: reduced), value: pressed)
                     .position(x: frame.midX, y: frame.midY)
                     // RowGlide.kt and Motion.kt: ROW_FOCUS / Glide, not the per-item focus spring.
-                    .animation(reduced ? nil : .timingCurve(0.3, 1.22, 0.42, 1, duration: SettingsPlateGeometry.duration), value: target)
+                    .animation(reduced || follows ? nil : .timingCurve(0.3, 1.22, 0.42, 1, duration: SettingsPlateGeometry.duration), value: target)
                     .opacity(target == nil ? 0 : 1)
                     // RowGlide.focus: the ring fades in over 120 ms; blur waits 70 ms for the next row, then fades over Motion.FADE (CSS ease)
                     .animation(
@@ -139,6 +142,12 @@ struct SettingsFocusPlate: View {
         }
         .opacity(entrance?.active == true ? 0 : 1)
         .transformEnvironment(\.gliding) { [gliding] in $0 = $0 || gliding }
+        .onChange(of: duo) { follows = true }
+        .task(id: duo) {
+            guard follows else { return }
+            try? await Task.sleep(for: .seconds(DuoMotion.longest))
+            if !Task.isCancelled { follows = false }
+        }
         .onChange(of: target, initial: true) { _, frame in
             guard let frame else { return }
             if previous != nil { glides() }

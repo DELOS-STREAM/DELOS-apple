@@ -445,6 +445,8 @@ struct FirstUseHintLayer: View {
     /// Where the card stands (stage px) once placed, for a host that lays another hint beside it (`FirstUseHint.kt · onPlaced`).
     var onPlaced: ((HintBox) -> Void)?
     var onChip: @MainActor (String) -> Void = { _ in }
+    /// Over the shell's screens: on iPhone Duo the card has one part of the window (``Duo/hintRoom(anchor:)``).
+    var inRoom = false
     let onClose: @MainActor () -> Void
     @State private var shown: (content: HintContent, place: HintPlace)?
     @Environment(\.reducedMotion) private var reduced
@@ -458,7 +460,7 @@ struct FirstUseHintLayer: View {
             if let shown {
                 let anchored = shown.place.anchored
                 HintPlacement(content: shown.content, place: shown.place, lift: anchored ? lift : nil, alternate: anchored ? alternate : nil,
-                              header: header, footer: footer, dim: dim, onGlass: onGlass, onPlaced: onPlaced, onChip: onChip, onClose: onClose)
+                              header: header, footer: footer, dim: dim, onGlass: onGlass, onPlaced: onPlaced, onChip: onChip, inRoom: inRoom, onClose: onClose)
                     // The dim and the copy fade; the card deflates into its pointer as the layer leaves (HintLeaving)
                     .transition(.opacity.animation(reduced ? .easeOut(duration: Motion.fade / 1000) : Motion.out(Motion.fade))
                         .combined(with: .modifier(active: HintLeaving(leaving: true), identity: HintLeaving(leaving: false))))
@@ -503,6 +505,7 @@ private struct HintPlacement: View {
     let onGlass: ((Path?) -> Void)?
     let onPlaced: ((HintBox) -> Void)?
     let onChip: @MainActor (String) -> Void
+    let inRoom: Bool
     let onClose: @MainActor () -> Void
     /// The hint without a caret at each width it may try (``HintSize/fitWidths``; index 0: its own), in points.
     @State private var sizes: [Int: CGSize] = [:]
@@ -510,6 +513,7 @@ private struct HintPlacement: View {
     /// When the card last landed (its ripple and shimmer); nil with reduced motion.
     @State private var landedAt: Date?
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
     @Environment(\.hintLeaving) private var leaving
     @Environment(\.reducedMotion) private var reduced
 
@@ -528,6 +532,19 @@ private struct HintPlacement: View {
 
     /// [main] and [alt]: the lifts' bounds in this layer (stage px), the card's aim applied.
     private func arrange(main: HintBox?, alt: HintBox?) -> Arranged {
+        guard inRoom, let duo else { return arrange(main: main, alt: alt, in: stage, header: header, footer: footer) }
+        let k = stage.scale
+        // The part of the window the card has, and where it begins in this layer
+        let room = duo.hintRoom(anchor: main.map { CGRect(x: $0.left * k, y: $0.top * k, width: $0.width * k, height: $0.height * k).offsetBy(dx: duo.main.minX, dy: duo.main.minY) })
+        let x = (room.minX - duo.main.minX) / k, y = (room.minY - duo.main.minY) / k
+        // The bars stand at the window's edges only
+        var arranged = arrange(main: main?.moved(-x, -y), alt: alt?.moved(-x, -y), in: duo.stage(in: room), header: room.minY > 0 ? .edge : header,
+                               footer: room.maxY < duo.main.maxY - 1 ? .edge : footer)
+        arranged.box = arranged.box?.moved(x, y)
+        return arranged
+    }
+
+    private func arrange(main: HintBox?, alt: HintBox?, in stage: Stage, header: ScreenHeader, footer: ScreenFooter) -> Arranged {
         let area = stage.contentArea(header, footer)
         let duo = stage.duo != nil, side = duo ? Duo.margin : HintSize.side
         let areaBox = HintBox(left: side + stage.safe.leading, top: area.top, right: stage.width - side - stage.safe.trailing,

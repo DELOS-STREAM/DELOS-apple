@@ -37,7 +37,7 @@ enum ContextMenuLayout {
 
     /// ``area(stageHeight:safeTop:safeBottom:)`` of [stage]; iPhone Duo's own beside its rail.
     static func area(_ stage: Stage) -> ContentArea {
-        stage.duo == nil ? area(stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom) : stage.contentArea()
+        stage.duo == nil && !stage.footerless ? area(stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom) : stage.contentArea()
     }
 
     /// The widest card on [stage].

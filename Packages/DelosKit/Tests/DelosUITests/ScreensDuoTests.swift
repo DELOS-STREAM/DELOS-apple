@@ -21,15 +21,14 @@ import Testing
             #expect((place.split != nil) == (duo.pose == .book))
             // As drawn, with the keyboard's margin at both sides
             if let fold = duo.fold { #expect(!place.field.insetBy(dx: KeyboardMetrics.side * duo.unit, dy: 0).intersects(fold), "\(duo.pose)") }
-            if duo.pose == .clamshell { #expect(place.area.minY >= duo.main.maxY) }
+            if duo.pose == .clamshell { #expect(place.area.minY >= duo.column.maxY) }
         }
     }
 
-    /// Opening the closed device moves no key.
+    /// Opening the closed device moves no key until the picture unfolds; then the keyboard has the whole display.
     @Test func theOpenKeyboardStandsWhereTheClosedOneDid() throws {
-        let closed = try #require(Self.poses.first { $0.pose == .closed }), open = try #require(Self.poses.first { $0.pose == .open })
-        #expect(DuoKeyboard(closed).area.size == DuoKeyboard(open).area.size)
-        #expect(closed.window.maxX - DuoKeyboard(closed).area.maxX == open.window.maxX - DuoKeyboard(open).area.maxX)
+        let closed = DuoKeyboard(Duo(DuoTests.closed)), window = DuoTests.all[1], held = DuoKeyboard(Duo(DuoTests.held(window))), open = DuoKeyboard(Duo(window))
+        #expect(closed.area.size == held.area.size && held.area.maxX == window.size.width && open.area == CGRect(origin: .zero, size: window.size))
     }
 
     @Test func noKeyOfTheBookReachesTheFold() throws {
@@ -51,7 +50,7 @@ import Testing
 
     @Test func thePINPadStaysWholeInTheBook() throws {
         let duo = try #require(Self.poses.first { $0.pose == .book }), pad = DuoKeyboard(duo, digits: true)
-        #expect(pad.split == nil && pad.area == duo.main)
+        #expect(pad.split == nil && pad.area == duo.layer)
     }
 
     @Test func withoutASplitEveryKeyStaysAtItsSpan() {
@@ -61,7 +60,7 @@ import Testing
 
     @Test func theDeviceTableStandsBesideTheRail() {
         for duo in Self.poses {
-            let stage = duo.stage(in: duo.main), card = DeviceDetailsTable.Columns(stage, duo).card
+            let stage = duo.stage(in: duo.column), card = DeviceDetailsTable.Columns(stage, duo).card
             #expect(card <= stage.width - stage.safe.leading - stage.safe.trailing - 2 * Duo.margin + 0.01, "\(duo.pose)")
         }
     }
@@ -75,7 +74,7 @@ import Testing
     /// A page without the shell's bars has the rail's room, in the poses with a rail only.
     @Test func aPageWithoutBarsHasTheWholeWidth() {
         for duo in Self.poses {
-            let stage = duo.stage(in: duo.main), whole = stage.withoutRail
+            let stage = duo.stage(in: duo.column), whole = stage.withoutRail
             #expect(abs(whole.width - stage.width) < 0.01 && whole.scale == stage.scale)
             if duo.rail == nil { #expect(whole == stage) } else { #expect(whole.duo == nil && whole.safe.trailing == 0 && whole.safe.top == DuoSettings.cameraRoom) }
         }

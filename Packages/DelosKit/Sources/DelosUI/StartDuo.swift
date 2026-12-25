@@ -11,6 +11,9 @@ struct DuoStartFit: Equatable {
     static let chipLeading = 270.0
     static let bigSide = 184.0, leastSide = 128.0, leastGap = 32.0, mostGap = 60.0
 
+    /// Above the fold of the clamshell: the most circles in one row over their names, and the pill's distance from the fold.
+    static let lowItems = 4, lowBottom = 28.0
+
     /// The circles' diameter, the gap between two blocks, and the internet play line's room.
     let side: Double, gap: Double, status: Double
     /// Where the heading begins and how high it is with its status line.
@@ -20,9 +23,11 @@ struct DuoStartFit: Equatable {
     let height: Double
 
     /// The content's width.
-    static func width(_ stage: Stage) -> Double { stage.width - 2 * Duo.margin }
+    /// The closed display's, unfolded too, so no line wraps anew.
+    static let width = Duo.mainSize.width * Duo.pixelsPerPoint - 2 * Duo.margin
     /// An item's width in a row of [count]: three stand side by side; of more the third one is cut, so the row shows that it goes on.
-    static func itemWidth(_ count: Int) -> Double { count <= 3 ? 204 : 236 }
+    /// [wide]: as wide as three can be in the unfolded column, for a long name.
+    static func itemWidth(_ count: Int, wide: Bool = false) -> Double { count <= 3 ? wide ? 215 : 204 : 236 }
     /// The first line under the switch, and the footer's.
     static var start: Double { Duo.contentTop + SettingsLayout.tabsHeight + 28 }
 
@@ -43,16 +48,19 @@ struct DuoStartFit: Equatable {
     }
 }
 
-/// The start screen on the left half of the opened iPhone Duo: the PC or console the focus is on. A PC with its state, the games last played on
+/// The start screen in the panel of the unfolded iPhone Duo: the PC or console the focus is on. A PC with its state, the games last played on
 /// it, more of its library and the video the profile streams at.
 struct StartDuoSide: View {
     let focus: FocusModel
     let actions: ShellActions
     @Environment(HostStore.self) private var hosts
     @Environment(PlayStationWorld.self) private var world
+    @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
+    /// Under the fold of the clamshell: low and wide.
+    private var low: Bool { duo?.pose == .clamshell }
     /// The circle the focus was on last: the settings pill and the profile keep it.
     @State private var pcKey: String?
     @State private var consoleKey: String?
@@ -104,6 +112,11 @@ struct StartDuoSide: View {
         return String(id.dropFirst(3))
     }
 
+    /// Under the last line: it stands on the centre line of the rail's last button, under the fold over the hint bar.
+    private var bottom: Double {
+        low || DuoSettings.hints ? DuoSettings.panel(stage, low: low, hints: true).bottom : DuoRailLayout.bottom + (DuoRailLayout.button - Self.factHeight) / 2
+    }
+
     // MARK: PC
 
     private func pcPanel(_ pc: HostRecord) -> some View {
@@ -125,17 +138,27 @@ struct StartDuoSide: View {
                         stateLine(state).fixedSize()
                     }
                     .frame(height: stage.px(DuoRailLayout.header))
-                    if !recent.isEmpty { StartSection(title: L("home_badge_last_played")) { StartCovers(pc: pc, apps: recent) } }
-                    Spacer(minLength: 0)
-                    StartSection(title: L("shell_hint_library_label"), note: ShellHints.libraryNote(apps: library.count, pc: pc.name)) { StartCovers(pc: pc, apps: Array(rest)) }
-                    Spacer(minLength: 0)
-                    StartSection(title: L("settings_section_video")) {
-                        HStack(spacing: stage.px(14)) { ForEach(actions.videoLines(), id: \.self) { fact($0) } }
+                    if low {
+                        // One row: the last played ones come first in the library's order
+                        StartSection(title: L("shell_hint_library_label"), note: ShellHints.libraryNote(apps: library.count, pc: pc.name)) {
+                            StartCovers(pc: pc, apps: Array(library.prefix(StartDuoShelf.columns)), columns: StartDuoShelf.columns)
+                        }
+                        Spacer(minLength: 0)
+                        HStack(spacing: stage.px(24)) {
+                            StartTitle(text: L("settings_section_video"))
+                            HStack(spacing: stage.px(14)) { ForEach(actions.videoLines(), id: \.self) { fact($0) } }
+                        }
+                    } else {
+                        if !recent.isEmpty { StartSection(title: L("home_badge_last_played")) { StartCovers(pc: pc, apps: recent) } }
+                        Spacer(minLength: 0)
+                        StartSection(title: L("shell_hint_library_label"), note: ShellHints.libraryNote(apps: library.count, pc: pc.name)) { StartCovers(pc: pc, apps: Array(rest)) }
+                        Spacer(minLength: 0)
+                        StartSection(title: L("settings_section_video")) { facts(actions.videoLines()) }
                     }
                 }
                 .padding(.horizontal, stage.px(Duo.margin))
-                .padding(.top, stage.px(DuoRailLayout.headerTop))
-                .padding(.bottom, stage.px(DuoRailLayout.bottom + (DuoRailLayout.button - Self.factHeight) / 2))
+                .padding(.top, stage.px(low ? DuoSettings.panelLowTop : DuoRailLayout.headerTop))
+                .padding(.bottom, stage.px(bottom))
             }
         }
     }
@@ -147,6 +170,17 @@ struct StartDuoSide: View {
                 .font(DelosFonts.figtree(stage.tpx(24), .semibold))
                 .foregroundStyle(colors.text2.color)
                 .lineLimit(1)
+        }
+    }
+
+    /// The facts in one line, in two where their texts are longer.
+    private func facts(_ texts: [String]) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: stage.px(14)) { ForEach(texts, id: \.self) { fact($0).fixedSize() } }
+            VStack(alignment: .leading, spacing: stage.px(14)) {
+                HStack(spacing: stage.px(14)) { ForEach(texts.prefix(1), id: \.self) { fact($0) } }
+                HStack(spacing: stage.px(14)) { ForEach(texts.dropFirst(), id: \.self) { fact($0) } }
+            }
         }
     }
 
@@ -165,7 +199,7 @@ struct StartDuoSide: View {
     private func consolePanel(_ console: PSConsoleRecord) -> some View {
         let ps5 = PlayStationConsoleIcon.isPS5(console), video = PlayStationSettings(ps5: ps5)
         return VStack(spacing: 0) {
-            note(PlayStationConsoleIcon.glyph(console), console.name, ps5 ? "PlayStation 5" : "PlayStation 4")
+            note(PlayStationConsoleIcon.glyph(console), console.name, ps5 ? "PlayStation 5" : "PlayStation 4", over: true)
             VStack(alignment: .leading, spacing: 0) {
                 StartSection(title: L("settings_section_video")) {
                     HStack(spacing: stage.px(14)) {
@@ -177,20 +211,20 @@ struct StartDuoSide: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, stage.px(Duo.margin))
-            .padding(.bottom, stage.px(DuoRailLayout.bottom + (DuoRailLayout.button - Self.factHeight) / 2))
+            .padding(.bottom, stage.px(bottom))
         }
     }
 
-    /// A symbol, a name and a line in the middle of the half.
-    private func note(_ icon: String, _ title: String, _ line: String, dot: SidePCState? = nil) -> some View {
+    /// A symbol, a name and a line in the middle of the panel; [over]: of what the lines under it leave.
+    private func note(_ icon: String, _ title: String, _ line: String, dot: SidePCState? = nil, over: Bool = false) -> some View {
         VStack(spacing: 0) {
-            SymbolView(symbol: icon, size: 132, color: colors.text)
-                .frame(width: stage.px(280), height: stage.px(280))
+            SymbolView(symbol: icon, size: low ? 96 : 132, color: colors.text)
+                .frame(width: stage.px(low ? 200 : 280), height: stage.px(low ? 200 : 280))
                 .background { ChromeGlass(Circle()) }
             Text(title)
                 .font(DelosFonts.unbounded(stage.tpx(40), .semibold))
                 .foregroundStyle(colors.text.color)
-                .padding(.top, stage.px(52))
+                .padding(.top, stage.px(low ? 32 : 52))
             HStack(spacing: stage.px(12)) {
                 if let dot { SidePCDot(state: dot) }
                 Text(line)
@@ -203,7 +237,22 @@ struct StartDuoSide: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: stage.px(600))
         .padding(.horizontal, stage.px(Duo.margin))
+        // In the middle of what the hint bar leaves
+        .padding(.bottom, low && !over ? stage.px(ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom)) : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct StartTitle: View {
+    let text: String
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(DelosFonts.figtree(stage.tpx(20), .bold))
+            .tracking(stage.tpx(20) * 0.12)
+            .foregroundStyle(colors.accentText.color)
     }
 }
 
@@ -218,10 +267,7 @@ private struct StartSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: stage.px(16)) {
             HStack(alignment: .firstTextBaseline, spacing: stage.px(20)) {
-                Text(title.uppercased())
-                    .font(DelosFonts.figtree(stage.tpx(20), .bold))
-                    .tracking(stage.tpx(20) * 0.12)
-                    .foregroundStyle(colors.accentText.color)
+                StartTitle(text: title)
                 if let note { Text(note).font(DelosFonts.figtree(stage.tpx(21))).foregroundStyle(colors.text3.color) }
             }
             .lineLimit(1)

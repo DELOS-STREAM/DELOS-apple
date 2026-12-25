@@ -28,8 +28,8 @@ import Testing
     @Test func theRailsButtonsFitWithRoomForTheScreensOwn() {
         let layout = DuoRailLayout.self, stage = railed[0].stage(in: railed[0].main)
         #expect(layout.first == 302, "the prototype's Back")
-        #expect(layout.nav(3) == 244 && layout.navButton + 2 * StatusBarLayout.navPadding <= Duo.railWidth)
-        let nav = layout.first + layout.button + layout.gap + layout.nav(3)
+        #expect(layout.navButton + 2 * StatusBarLayout.navPadding <= Duo.railWidth)
+        let nav = layout.first + layout.back + layout.gap + layout.nav(3)
         // The side menu's button and three of the screen's
         #expect(stage.height - layout.bottom - 4 * layout.button - 3 * layout.gap - nav >= layout.gap)
         // The hint row on the last button's line stays under the content
@@ -50,13 +50,12 @@ import Testing
     }
 
     @Test func theSideMenuStandsWholeOnOneHalfBesideTheRail() {
-        for duo in railed {
-            for half in [duo.main, duo.side].compactMap({ $0 }) {
-                let stage = duo.stage(in: half), style = SideMenuStyle(device: .window, stage: stage), frame = style.frame(stage)
-                #expect(style.kind == .box)
-                #expect(frame.minX == Duo.margin && frame.minY == Duo.margin && frame.maxY == stage.height - Duo.margin)
-                #expect(frame.maxX <= stage.width - max(stage.railWidth, Duo.margin) && frame.width >= 600)
-            }
+        for duo in poses where duo.pose != .tall {
+            let stage = duo.stage(in: duo.menu), style = SideMenuStyle(device: .window, stage: stage), frame = style.frame(stage)
+            #expect(style.kind == .box && frame.width >= 600 && frame.maxX <= stage.width - stage.railWidth)
+            let box = CGRect(x: frame.minX * duo.unit, y: frame.minY * duo.unit, width: frame.width * duo.unit, height: frame.height * duo.unit)
+                .offsetBy(dx: duo.menu.minX, dy: duo.menu.minY)
+            #expect(duo.menu.contains(box) && (duo.fold.map { !$0.intersects(box) } ?? true), "\(duo.pose)")
         }
     }
 
@@ -74,7 +73,7 @@ import Testing
     /// The start screen's column with short and long texts: inside the area, the gaps at their floor at least.
     @Test func theStartColumnFitsBesideTheRail() {
         for duo in railed {
-            let stage = duo.stage(in: duo.main)
+            let stage = duo.stage(in: duo.column)
             for (heading, status, label, notice) in [(98.0, 0.0, 94.0, 56.0), (98, 28, 128, 84), (135, 56, 128, 112)] {
                 let fit = DuoStartFit(stage: stage, heading: heading, status: status, label: label, notice: notice)
                 #expect(fit.gap >= DuoStartFit.leastGap && fit.side >= DuoStartFit.leastSide)

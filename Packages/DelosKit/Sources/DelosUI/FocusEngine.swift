@@ -386,6 +386,8 @@ public final class FocusModel {
         // A screen that leaves unregisters all its items one after the other: its focus must stay on the item it had, for
         // the way back. So the focus moves on only if other items are still there once the layout has settled.
         Task { [weak self] in
+            // iPhone Duo bends or closes: the same item comes back in the other layout a few frames later
+            if DuoDevice.shared.window != nil { try? await Task.sleep(for: .milliseconds(80)) }
             guard let self, !parked, focused == id, placed[id] == nil, let next = fallback(near: last) else { return }
             move(to: next)
         }

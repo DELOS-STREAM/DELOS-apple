@@ -3,14 +3,14 @@ import SwiftUI
 import Testing
 @testable import DelosUI
 
-/// Settings on iPhone Duo: the closed display's area, the tabs, and the left half that never repeats the row.
+/// Settings on iPhone Duo: the column, the tabs, and the panel that has the whole help and says nothing twice.
 @MainActor @Suite struct SettingsDuoTests {
-    private static let main = DuoTests.all.prefix(3).map { Duo($0) }.map { $0.stage(in: $0.main) }
+    private static let main = DuoTests.all.prefix(3).map { Duo($0) }.map { $0.stage(in: $0.column) }
 
     @Test func theContentStaysBesideTheRailWithEqualMargins() {
         for stage in Self.main {
             let edges = SettingsHeaderLayout.edges(stage)
-            #expect(edges.left == Duo.margin && edges.right == Duo.margin + Duo.railWidth)
+            #expect(edges.left == Duo.margin && edges.right == Duo.margin + stage.railWidth)
             #expect(SettingsLayout.listTop(stage) + DuoSettings.row < stage.height - SettingsLayout.bottom(stage))
         }
     }
@@ -31,14 +31,15 @@ import Testing
         }
     }
 
-    @Test func thePanelNeverRepeatsTheRowsHelp() {
+    @Test func thePanelSaysTheRowsWholeHelpOnce() {
         let form = StreamSettingsForm(settings: StreamSettings(), device: StreamDevice(
             pixelWidth: 2034, pixelHeight: 1398, maxFramesPerSecond: 120, decodable: [], hdrDisplay: true))
         for tab in SettingsTab.availableCases {
             for row in form.catalogRows(tab) {
                 let help = DuoHelp.settings(row, tab: tab, form: form, appearance: nil)
-                if let about = help.about { #expect(!row.help.contains(about), "\(row.id)") }
-                for option in help.options { if let text = option.help { #expect(!row.help.contains(text), "\(row.id): \(option.label)") } }
+                let texts = [help.about].compactMap { $0 } + help.options.compactMap(\.help), said = texts.joined(separator: "\n")
+                #expect(DuoHelp.text(of: row).isEmpty || said.contains(DuoHelp.text(of: row)) || texts.contains { DuoHelp.text(of: row).contains($0) }, "\(row.id)")
+                for (index, text) in texts.enumerated() { #expect(!texts[..<index].contains { $0.contains(text) }, "\(row.id): \(text)") }
                 if case .choice(_, let options, let selected) = row.value, options.count > 1 {
                     #expect(help.options.map(\.label) == options && help.options.firstIndex { $0.current } == selected)
                 }

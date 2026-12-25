@@ -103,15 +103,14 @@ struct GameSettingsScreen: View {
                 .offset(y: stage.px(headTop))
             // The content under the header row turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
             ZStack(alignment: .topLeading) {
-                if stage.duo != nil || duo?.pose == .tent {
-                    // iPhone Duo and its tent: the list alone, as in Settings; where a value comes from and what more there is to say stand on the left half
+                if duo?.listAlone == true {
+                    // iPhone Duo and its tent: the list alone, as in Settings; unfolded, its help and where a value comes from stand in the panel
                     list(rows, current: current)
                         .environment(\.rowCarriesHelp, true)
                         .padding(.leading, stage.px(edges.left - DuoSettings.plateRoom))
                         .padding(.trailing, stage.px(edges.right - DuoSettings.plateRoom))
                         .padding(.bottom, stage.px(bottom))
-                        .background { DuoHelpSource(help: duoHelp(focusedRow, tab: current, counts: counts, rows: rows), pick: { index in if let focusedRow { pick(focusedRow.id, index) } },
-                                                    open: { focus.focus(AnyHashable($0)) }) }
+                        .background { DuoHelpSource(help: duoHelp(focusedRow, tab: current, counts: counts), pick: { index in if let focusedRow { pick(focusedRow.id, index) } }) }
                 } else if besideList {
                     // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
                     let panelWidth = SettingsFit.panelWidth(stage)
@@ -181,6 +180,7 @@ struct GameSettingsScreen: View {
         }
         // iPhone Duo folded or unfolded: Automatic resolution and Device native describe the display the app is on now
         .onChange(of: WindowPixels.of(CGSize(width: stage.width, height: stage.height), scale: stage.scale)) { model.device = .current }
+        .onChange(of: duo?.rail == nil) { if popup != nil { closePopup() } }
         .onDisappear { navigator.releaseInput(focus) }
         // iPhone Duo: Reset all is a button of the rail while anything is the app's own
         .duoRailActions(model.overrides.isEmpty ? [] : [DuoRailAction(id: Self.resetAllID, icon: Symbols.reset, label: L("settings_game_reset_all"), run: resetAll)])
@@ -213,14 +213,14 @@ struct GameSettingsScreen: View {
         focus.focus(AnyHashable(target))
     }
 
-    /// What the left half of iPhone Duo says: the focused row's, or how many settings are the app's own.
-    private func duoHelp(_ row: SettingRow?, tab: SettingsTab, counts: [Int], rows: [SettingRow]) -> DuoHelp {
+    /// What iPhone Duo's panel says: the focused row's, or how many settings are the app's own.
+    private func duoHelp(_ row: SettingRow?, tab: SettingsTab, counts: [Int]) -> DuoHelp {
         guard let row else {
             var help = DuoHelp(id: "game", icon: Symbols.tune, place: app.title, title: L("settings_game_panel_title"), about: L("settings_game_only_this_game", app.title), foot: L("settings_game_saved_note"))
             help.source = .init(custom: !model.overrides.isEmpty, title: GameSettingsText.customLabel(model.overrides.count), text: GameSettingsText.summary(counts))
             return help
         }
-        var help = DuoHelp.settings(row, tab: tab, form: model.form, appearance: nil, rows: rows)
+        var help = DuoHelp.settings(row, tab: tab, form: model.form, appearance: nil)
         // The app's value goes back to the profile's, with the row's own Reset
         help.standard = nil
         help.foot = L("settings_game_saved_note")
@@ -857,15 +857,17 @@ private struct GameBanner: View {
     }
 }
 
-/// iPhone Duo beside its rail: the banner ends softly at the side where the other half opens, the same closed and open; the left half lies under
-/// this area. Nothing, and no layer, on any other device.
+/// iPhone Duo beside its rail: the banner ends softly at the side of the other half, closed and while it opens the leading one, unfolded the
+/// panel's. Nothing, and no layer, on any other device.
 private struct DuoBannerEdge: ViewModifier {
     @Environment(\.duo) private var duo
 
     func body(content: Content) -> some View {
         if let duo {
             content.mask {
-                LinearGradient(stops: [.init(color: duo.rail == nil ? .black : .clear, location: 0), .init(color: .black, location: 0.3)],
+                let clear = duo.rail == nil ? Color.black : .clear, unfolded = duo.unfolded
+                LinearGradient(stops: [.init(color: unfolded ? .black : clear, location: 0), .init(color: .black, location: 0.3),
+                                       .init(color: .black, location: 0.7), .init(color: unfolded ? clear : .black, location: 1)],
                                startPoint: .leading, endPoint: .trailing)
             }
         } else {

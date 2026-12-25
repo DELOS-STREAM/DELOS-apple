@@ -118,6 +118,8 @@ public struct Stage: Equatable, Sendable {
     public internal(set) var barReach: BarReach = .pills
     /// iPhone Duo's room above and below the content (``Duo/stage(in:rail:)``); nil on every other device.
     public private(set) var duo: DuoInsets?
+    /// No hint bar stands on this stage: the half above the fold of iPhone Duo's clamshell, whose hint bar is below it.
+    public internal(set) var footerless = false
 
     /// The smallest text size on this platform where it is one size on every stage: ``tvMinimumText`` on tvOS; elsewhere nil, the
     /// stage's own (``smallestText(scale:)``).
@@ -279,6 +281,7 @@ public struct Stage: Equatable, Sendable {
             minimumText: minimumText)
         zoomed.barReach = barReach
         zoomed.duo = duo
+        zoomed.footerless = footerless
         return zoomed
     }
 }

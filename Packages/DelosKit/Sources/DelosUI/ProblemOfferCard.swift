@@ -17,6 +17,7 @@ struct ProblemOfferCard: View {
     let onDismiss: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
     @Environment(\.reducedMotion) private var reducedMotion
 
     /// The card's width in stage pixels; on a compact stage it keeps 48 px from both edges.
@@ -39,13 +40,14 @@ struct ProblemOfferCard: View {
             ZStack {
                 if shown, let problem = offers.problem {
                     card(problem)
-                        .frame(width: stage.px(compact ? min(Self.width, stage.width - 2 * (stage.duo == nil ? Compact.margin : Duo.margin)) : Self.width))
+                        .frame(width: stage.px(compact ? min(Self.width, (duo.map { $0.stage(in: $0.layer) } ?? stage).width - 2 * (stage.duo == nil ? Compact.margin : Duo.margin)) : Self.width))
                         .transition(reducedMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // Centred in the content area, clear of the status bar and the hint bar (ProblemOfferCard.kt)
             .contentAreaPadding()
+            .duoLayer()
         }
         .animation(.easeOut(duration: 0.3), value: visible)
     }

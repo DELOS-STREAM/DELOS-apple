@@ -1,0 +1,119 @@
+import SwiftUI
+
+extension Duo {
+    /// Where what lies over the interface stands (a dialog, a toast, the problem card, a progress pill): beside the rail the closed display's
+    /// area, so an open one stays where it is while the picture unfolds under it, and nothing of it is in the fold; in the clamshell the half
+    /// above the fold.
+    var layer: CGRect {
+        guard rail != nil else { return column }
+        let width = min(Self.mainSize.width, window.width)
+        return CGRect(x: window.maxX - width, y: 0, width: width, height: main.height)
+    }
+
+    /// A settings list stands alone, its focused row with its controls (``DuoSettingRow``): its help is in that row while the device is closed, unfolded
+    /// in the panel. Upright the list has its dock.
+    var listAlone: Bool { pose != .tall }
+
+    /// How much the fold takes of the upright inner display, points; while it is flat only what may choose its place keeps off it.
+    static let foldRoom = 40.0
+
+    /// Where the side menu stands: at the leading edge of ``main``, in the clamshell above the fold.
+    var menu: CGRect { pose == .clamshell ? column : main }
+
+    /// Where a context menu opens: over the whole of ``main``, with an active fold on the half its element ([anchor], points of the window) is on.
+    func menuRoom(anchor: CGRect?) -> CGRect {
+        guard let fold else { return main }
+        guard let anchor else { return layer }
+        if let lower { return anchor.midY < fold.midY ? column : lower }
+        return anchor.midX < fold.midX ? column : layer
+    }
+
+    /// The part of the welcome film's words: the middle of the whole picture, with an active fold the middle of one half.
+    var filmRoom: CGRect {
+        guard let fold else { return main }
+        return lower == nil ? CGRect(x: fold.maxX, y: 0, width: window.maxX - fold.maxX, height: main.height) : column
+    }
+
+    /// Where the first-use hint stands: the screen's column; on the upright inner display the half of the element it points at ([anchor], points of
+    /// the window), without one the upper one.
+    func hintRoom(anchor: CGRect?) -> CGRect {
+        guard rail == nil else { return column }
+        switch pose {
+        case .clamshell:
+            if let lower, let anchor, anchor.midY > lower.minY { return lower }
+            return column
+        case .tall:
+            let half = CGSize(width: window.width, height: window.midY - Self.foldRoom / 2)
+            return CGRect(origin: CGPoint(x: 0, y: (anchor?.midY ?? 0) > window.midY ? window.maxY - half.height : 0), size: half)
+        default:
+            return column
+        }
+    }
+}
+
+extension DuoMotion {
+    /// Until the longest of its animations has ended, seconds.
+    static let longest = 1.1
+}
+
+extension AnyTransition {
+    /// What stands in other places once iPhone Duo's picture has unfolded: it leaves as the glide begins and comes back near its end, so nothing
+    /// crosses anything else on the way.
+    static var duoReflow: AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.3).delay(DuoMotion.unfoldDelay + 0.45)),
+                    removal: .opacity.animation(.easeOut(duration: 0.12)))
+    }
+}
+
+extension Duo {
+    /// The content's width beside the rail of the closed device, stage pixels. A text of the unfolded column keeps it, so it does not wrap anew as
+    /// the picture unfolds.
+    static let closedWidth = mainSize.width * pixelsPerPoint - railWidth - 2 * margin
+}
+
+extension View {
+    /// A text over iPhone Duo's column keeps its lines when the device opens (``Duo/closedWidth``). No change without the rail.
+    func duoLines() -> some View { modifier(DuoLines()) }
+}
+
+private struct DuoLines: ViewModifier {
+    @Environment(\.stage) private var stage
+    func body(content: Content) -> some View { content.frame(maxWidth: stage.duo == nil ? nil : stage.px(Duo.closedWidth)) }
+}
+
+extension View {
+    /// What lies over iPhone Duo's interface stands whole in [area] of the window, ``Duo/layer`` by default, with its stage. No change on any other
+    /// device.
+    func duoLayer(_ area: @escaping (Duo) -> CGRect = \.layer) -> some View { modifier(DuoLayer(area: area)) }
+}
+
+extension View {
+    /// Inside ``duoFilm()``: this part stands in ``Duo/filmRoom``.
+    func duoFilmRoom() -> some View { modifier(DuoFilmRoom()) }
+}
+
+private struct DuoFilmRoom: ViewModifier {
+    @Environment(\.duo) private var duo
+
+    func body(content: Content) -> some View {
+        let room = duo?.filmRoom ?? .zero, window = duo?.window ?? .zero
+        content.padding(EdgeInsets(top: room.minY, leading: room.minX, bottom: window.maxY - room.maxY, trailing: window.maxX - room.maxX))
+    }
+}
+
+/// The same views on every device and in every pose, so a dialog keeps its fields when the device opens.
+private struct DuoLayer: ViewModifier {
+    let area: (Duo) -> CGRect
+    @Environment(\.duo) private var duo
+    @Environment(\.stage) private var stage
+
+    func body(content: Content) -> some View {
+        let rect = duo.map(area)
+        content
+            .environment(\.stage, duo.flatMap { duo in rect.map { duo.stage(in: $0) } } ?? stage)
+            .frame(width: rect?.width, height: rect?.height)
+            .padding(.trailing, duo.flatMap { duo in rect.map { duo.main.maxX - $0.maxX } } ?? 0)
+            .padding(.top, rect?.minY ?? 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: rect == nil ? .center : .topTrailing)
+    }
+}

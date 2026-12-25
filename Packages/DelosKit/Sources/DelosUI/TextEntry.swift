@@ -29,9 +29,9 @@ struct TextKeyboardMetrics {
     }
 }
 
-/// Where the text keyboard stands on iPhone Duo, in points of the window: closed and open over the whole width of the closed display's area (so opening
-/// the device moves no key), in the clamshell on the half below the fold, in the book in two halves clear of the fold. A pad of [digits] is small enough for
-/// one thumb: it stays whole in the book.
+/// Where the text keyboard stands on iPhone Duo, in points of the window: closed over the whole width of the display, where it stays until the device
+/// is open; open over the whole inner display, in the clamshell on the half below the fold, in the book in two halves clear of the fold. A pad of
+/// [digits] is small enough for one thumb: it stays whole in the book.
 struct DuoKeyboard: Equatable {
     /// The highest key: a finger's, as on iOS's own keyboard.
     static let maxKey = 80.0
@@ -49,14 +49,14 @@ struct DuoKeyboard: Equatable {
 
     init(_ duo: Duo, digits: Bool = false) {
         switch duo.pose {
-        case .book where digits: (area, field) = (duo.main, duo.main)
+        case .book where digits: (area, field) = (duo.layer, duo.layer)
         case .closed, .open: (area, field) = (duo.main, duo.main)
         case .clamshell: (area, field) = (duo.lower ?? duo.main, duo.lower ?? duo.main)
         case .tall, .tent: (area, field) = (duo.window, duo.window)
         case .book:
             area = CGRect(x: 0, y: 0, width: duo.window.width, height: duo.main.height)
-            field = duo.main
-            let fold = duo.fold ?? CGRect(x: duo.main.minX, y: 0, width: 0, height: 0), side = KeyboardMetrics.side
+            field = duo.layer
+            let fold = duo.fold ?? CGRect(x: duo.layer.minX, y: 0, width: 0, height: 0), side = KeyboardMetrics.side
             split = Split(left: fold.minX / duo.unit - 2 * side, right: fold.maxX / duo.unit, total: duo.window.width / duo.unit - 2 * side)
         }
     }

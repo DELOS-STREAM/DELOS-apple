@@ -333,6 +333,7 @@ struct LayerHost: View {
                 case let .context(menu, anchor):
                     let tip = UnitPoint(x: layers.menuTip.x, y: layers.menuTip.y)
                     ContextMenuLayer(layers: layers, menu: menu, anchor: anchor)
+                        .duoLayer { $0.menuRoom(anchor: anchor) }
                         .id(layers.generation)
                         .transition(.asymmetric(
                             insertion: .identity,
@@ -340,10 +341,12 @@ struct LayerHost: View {
                                 : Self.fade(Motion.exit).combined(with: .scale(scale: Motion.popFromScale, anchor: tip).animation(Self.easeIn(Motion.exit)))))
                 case let .psModel(onPick):
                     PsModelLayer(layers: layers, onPick: onPick)
+                        .duoLayer()
                         .id(layers.generation)
                         .transition(Self.dialogTransition(reducedMotion))
                 case let .dialog(spec):
                     DialogLayer(layers: layers, spec: spec, navigator: navigator)
+                        .duoLayer()
                         .id(layers.generation)
                         .transition(.asymmetric(
                             insertion: reducedMotion ? Self.fade(Motion.fade)

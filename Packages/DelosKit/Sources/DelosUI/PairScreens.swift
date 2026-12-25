@@ -134,8 +134,17 @@ extension Duo {
     /// A low, wide area: the clamshell's upper half and the tent. A page stands side by side there instead of one part under the other.
     var low: Bool { pose == .clamshell || pose == .tent }
 
-    /// The tent has the camera and the rounded corners at its sides: its circles stand closer.
-    var tentItem: Double? { pose == .tent ? CircleRowLayout.duoTentItem : nil }
+    /// The width of one of [count] big circles with its name, nil for its own, and the gap to the next one. The tent has the camera and the
+    /// rounded corners at its sides: its circles stand closer; above the fold five stand in one row; the unfolded column has
+    /// three in a row where two would not leave them all in sight.
+    func circles(_ count: Int) -> (item: Double?, gap: Double) {
+        switch pose {
+        case .tent: (CircleRowLayout.duoTentItem, CircleRowLayout.duoTentGap)
+        case .clamshell where count > 4: (CircleRowLayout.duoLowItem, CircleRowLayout.duoLowGap)
+        case .open where unfolded && count > 4, .book where unfolded && count > 4: (nil, CircleRowLayout.duoOpenGap)
+        default: (nil, CircleRowLayout.duoGap)
+        }
+    }
 
     var lowCircles: Double? {
         switch pose {
@@ -159,7 +168,9 @@ enum CircleRowLayout {
 
     /// iPhone Duo (``CircleFlow``): the gap beside a big item, between two rows, and the sizes of the profile's five actions, which stand three and two
     /// beside the rail and in one row on the upright inner display. A clamshell's half is low: its big circles are ``duoLow``.
-    static let duoGap = 48.0, duoRowGap = 40.0, duoSmall = 152.0, duoSmallItem = 184.0, duoSmallGap = 22.0, duoLow = 150.0, duoBig = 164.0, duoTent = 126.0, duoTentItem = 180.0, duoTentGap = 16.0
+    static let duoGap = 48.0, duoRowGap = 40.0, duoSmall = 152.0, duoSmallItem = 184.0, duoSmallWide = 220.0, duoSmallGap = 22.0, duoLow = 150.0, duoBig = 164.0, duoTent = 126.0, duoTentItem = 180.0, duoTentGap = 16.0, duoLowItem = 212.0, duoLowGap = 3.0, duoOpenGap = 30.0
+    /// Above the fold of the clamshell: from the heading to the circles, clear of the focused one's ring.
+    static let duoLowHead = 56.0
 
     /// A circle and a big one (Devices, Pair a PC) at the prototype's size.
     static let circle = 176.0, bigCircle = 220.0
@@ -344,6 +355,7 @@ struct PairPCScreen: View {
     @State private var searching = false
     @Environment(\.duo) private var duo
     private var scale: Double? { duo?.lowCircles }
+    private var circles: (item: Double?, gap: Double)? { duo?.circles(PairList.shown(hosts.hosts).count + 2) }
 
     /// The focus id of a PC's circle.
     static func hostFocusID(_ hostID: String) -> String { "host-\(hostID)" }
@@ -368,15 +380,16 @@ struct PairPCScreen: View {
     var body: some View {
         let shown = PairList.shown(hosts.hosts)
         // In the content area, scrolling on a short compact stage (Android PairScreens.kt `CenterColumn(gap = 48f)`; L2)
-        CenterColumn(gap: 48) {
+        CenterColumn(gap: 48, minGap: duo?.pose == .clamshell ? CircleRowLayout.duoLowHead : 0) {
             Heading(
                 title: L("pairing_pc_title"),
                 sub: searching ? L("pairing_pc_searching")
                     : shown.isEmpty ? L("pairing_pc_none") : L("pairing_pc_found", shown.count)
             )
+            .duoLines()
             // The places run top-down and left to right, as Android composes them: the headline, the PCs found, then the two actions
             .staggerEntrance(index: 0)
-            CircleRow {
+            CircleRow(duoGap: circles?.gap ?? CircleRowLayout.duoGap) {
                 ForEach(Array(shown.enumerated()), id: \.element.id) { index, host in
                     FocusItem(
                         id: Self.hostFocusID(host.id), model: focus, menu: { Self.menu(host, onPin: onHost, onCode: onCode) },
@@ -385,20 +398,22 @@ struct PairPCScreen: View {
                         CircleItem(
                             icon: Symbols.desktopWindows, label: host.name, meta: L(PairList.status(host)),
                             metaDot: host.reachability == .online ? .onlineGreen : nil, selected: host.pin != nil,
-                            pulse: host.reachability == .online && host.pin == nil, width: duo?.tentItem, scale: scale, focused: focused
+                            pulse: host.reachability == .online && host.pin == nil, width: circles?.item, scale: scale, focused: focused
                         )
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
                 FocusItem(id: "address", model: focus, action: onAddress) { focused in
-                    CircleItem(icon: Symbols.addAddress, label: L("pairing_pc_address"), meta: L("pairing_pc_address_hint"), width: duo?.tentItem, scale: scale, focused: focused)
+                    CircleItem(icon: Symbols.addAddress, label: L("pairing_pc_address"), meta: L("pairing_pc_address_hint"), width: circles?.item, scale: scale, focused: focused)
                 }
                 .staggerEntrance(index: min(shown.count + 1, Motion.staggerCap))
                 FocusItem(id: "search", model: focus, action: searchAgain) { focused in
-                    CircleItem(icon: Symbols.refresh, label: L("pairing_pc_search_again"), meta: L("pairing_pc_network"), width: duo?.tentItem, scale: scale, focused: focused)
+                    CircleItem(icon: Symbols.refresh, label: L("pairing_pc_search_again"), meta: L("pairing_pc_network"), width: circles?.item, scale: scale, focused: focused)
                 }
                 .staggerEntrance(index: min(shown.count + 2, Motion.staggerCap))
             }
+            .id(circles?.gap)
+            .transition(.duoReflow)
         }
         .onAppear { hosts.startDiscovery() }
         .onDisappear { hosts.stopDiscovery() }

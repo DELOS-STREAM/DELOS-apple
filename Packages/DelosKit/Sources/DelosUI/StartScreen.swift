@@ -186,7 +186,7 @@ struct StartScreen: View {
                 }
             }
             .contentShape(Rectangle())
-            // On the open iPhone Duo a page leaves at the fold, not over the left half
+            // On the open iPhone Duo a page leaves at the fold, not over the panel
             .clipShape(Rectangle().inset(by: stage.duo == nil || position == nil ? -2 * width : 0))
             #if !os(tvOS)
             .simultaneousGesture(worldSwipe(width: width))
@@ -513,6 +513,7 @@ struct StartPill<Pill: View>: View {
     var plan: StartPlan?
     @ViewBuilder let pill: () -> Pill
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
     @Environment(\.networkWarning) private var warning
 
     var body: some View {
@@ -532,6 +533,8 @@ struct StartPill<Pill: View>: View {
                 .allowsHitTesting(false)
                 .animation(.easeOut(duration: Motion.fade / 1000), value: warning != nil)
             }
+        } else if duo?.pose == .clamshell, fit?.layout == .today {
+            pill().popEntrance(index: place)
         } else if let plan, fit?.noticeBeside == true {
             // The pill and the notice's lines on one line, the pill on their middle
             HStack(alignment: .center, spacing: stage.px(StartFit.noticeBesideGap)) {
@@ -591,6 +594,7 @@ private struct StartLift: ViewModifier {
 /// The profile's chip: at the bottom start; beside iPhone Duo's rail on DELOS's own line, at the content's end.
 private struct ProfileChipPlace: ViewModifier {
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var pose
 
     func body(content: Content) -> some View {
         let duo = stage.duo != nil
@@ -599,7 +603,7 @@ private struct ProfileChipPlace: ViewModifier {
             .padding(.leading, stage.px(duo ? DuoStartFit.chipLeading : 72 + stage.safe.leading))
             .padding(.trailing, duo ? stage.px(stage.railWidth + Duo.margin) : 0)
             .padding(.top, duo ? stage.px(DuoRailLayout.headerTop) : 0)
-            .padding(.bottom, duo ? 0 : stage.px((stage.compact ? 12 : 22) + stage.safe.bottom))
+            .padding(.bottom, duo ? 0 : stage.px((pose?.pose == .clamshell ? DuoStartFit.lowBottom + (FocusSpacing.pillHeight - 68) / 2 : stage.compact ? 12 : 22) + stage.safe.bottom))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: duo ? .topTrailing : .bottomLeading)
     }
 }
@@ -673,8 +677,10 @@ struct StartPlan: Equatable {
 
     /// The column beside iPhone Duo's rail.
     var duo = false
+    /// ``DuoStartFit/itemWidth(_:wide:)``.
+    var wide = false
     /// ``item`` in a row of [count].
-    func item(in count: Int) -> Double? { duo ? DuoStartFit.itemWidth(count) : item }
+    func item(in count: Int) -> Double? { duo ? DuoStartFit.itemWidth(count, wide: wide) : item }
 
     /// The circles' side when their labels stand beside them, else nil.
     var beside: Double? { fit.beside ? fit.side : nil }
@@ -716,11 +722,14 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
 
     /// The content's width: the stage less its 72 px sides (a compact stage's column keeps 48 px more inside them).
     private var width: Double {
-        if stage.duo != nil { return DuoStartFit.width(stage) }
+        if stage.duo != nil { return DuoStartFit.width }
         return stage.width - 2 * Compact.side - stage.safe.leading - stage.safe.trailing - (stage.compact ? 2 * Compact.margin : 0)
     }
 
     private var noticeWidth: Double { StartFit.noticeWidth(width, pill: Double(measured[.pill]?.width ?? 0)) }
+
+    /// iPhone Duo's clamshell, with as many circles as stand in one row over their names.
+    private var seated: Bool { pose?.pose == .clamshell && sides.allSatisfy { $0.items.count <= DuoStartFit.lowItems } }
 
     /// The layout once the parts are measured.
     private var plan: StartPlan? {
@@ -729,9 +738,19 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
               measured[.pill] != nil else { return nil }
         let parts = StartFit.Parts(heading: Double(heading.height), status: Double(status.height), below: Double(below.height), beside: Double(beside.height),
                                    notice: Double(notice.height), noticeBeside: Double(noticeBeside.height))
+        if seated {
+            // iPhone Duo above the fold: the circles over their names, the pill on the profile chip's line; the notice has no room
+            let fit = StartFit.Fit(layout: .today, side: CircleRowLayout.duoLow, gapTop: 0, gapPill: 0, statusRoom: parts.status, height: 0)
+            return StartPlan(fit: fit, notice: 0, noticeBeside: 0, noticeWidth: noticeWidth)
+        }
         let fit = StartFit.choose(parts, StartFit.Stage(compact: stage.compact, compactScale: stage.compactScale,
                                                         area: SettingsLayout.area(stage).height, width: stage.width))
         return StartPlan(fit: fit, notice: parts.notice, noticeBeside: parts.noticeBeside, noticeWidth: noticeWidth)
+    }
+
+    /// The unfolded column has room for a name the closed one cuts; the others keep their lines as the picture unfolds.
+    private var wideItems: Bool {
+        pose?.unfolded == true && CircleItemText.cuts(sides.flatMap(\.items).map(\.label), width: DuoStartFit.itemWidth(3), stage)
     }
 
     /// Beside iPhone Duo's rail.
@@ -740,7 +759,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
         let fit = DuoStartFit(stage: stage, heading: Double(heading.height), status: Double(status.height), label: Double(below.height), notice: Double(notice.height))
         let plan = StartFit.Fit(layout: .today, side: fit.side, gapTop: fit.gap, gapPill: fit.gap, statusRoom: fit.status, height: fit.height,
                                 noticeGap: fit.gap)
-        return (fit, StartPlan(fit: plan, notice: Double(notice.height), noticeBeside: 0, noticeWidth: width, duo: true))
+        return (fit, StartPlan(fit: plan, notice: Double(notice.height), noticeBeside: 0, noticeWidth: width, duo: true, wide: wideItems))
     }
 
     /// One column from the switch down to the footer: both sides measured together, so the heading, the circles and the pill stand level.
@@ -751,7 +770,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
             pill(plan)
         }
         .frame(width: stage.px(width))
-        .padding(.leading, stage.px(Duo.margin))
+        .padding(.leading, stage.px((stage.width - width) / 2))
         .padding(.top, stage.px(fit.top))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .entranceScope()
@@ -771,7 +790,19 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
                 circles(plan)
                 pill(plan)
             }
-            if pose?.pose == .tall {
+            if seated {
+                VStack(spacing: 0) {
+                    heading(plan)
+                    Spacer(minLength: 0)
+                    circles(plan)
+                    Spacer(minLength: 0)
+                    pill(plan)
+                }
+                .padding(.horizontal, stage.px(Compact.margin))
+                .padding(.top, stage.px(stage.contentArea().top))
+                .padding(.bottom, stage.px(DuoStartFit.lowBottom))
+                .entranceScope()
+            } else if pose?.pose == .tall {
                 // Upright, iPhone Duo's inner display has room for the focused PC's games under the column
                 VStack(spacing: 0) {
                     column.fixedSize(horizontal: false, vertical: true)
@@ -836,10 +867,10 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
                 ZStack(alignment: .top) {
                     ForEach(items.indices, id: \.self) { i in
                         CircleItemText(label: items[i].label, meta: items[i].meta, metaDot: items[i].metaDot, big: true,
-                                       width: stage.duo == nil ? CircleRowLayout.itemWidth : DuoStartFit.itemWidth(3))
+                                       width: stage.duo == nil ? CircleRowLayout.itemWidth : DuoStartFit.itemWidth(3, wide: wideItems))
                     }
                 }
-                .frame(width: stage.px(stage.duo == nil ? CircleRowLayout.itemWidth : DuoStartFit.itemWidth(3)))
+                .frame(width: stage.px(stage.duo == nil ? CircleRowLayout.itemWidth : DuoStartFit.itemWidth(3, wide: wideItems)))
             }
             measure(.beside) {
                 ZStack(alignment: .topLeading) {
@@ -1177,6 +1208,7 @@ public struct DelosRoot: View {
                             SideMenu(
                                 profile: profiles.current, pc: sidePC, playtime: router.sidePlaytime, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
                                 hidden: actions.hiddenRow(pcName: connectedPC?.name), progress: sideProgress)
+                                .duoLayer(\.menu)
                         }
                         #if os(iOS)
                         // Touch: a drag to the left on the open menu closes it, the panel following the finger
@@ -1209,6 +1241,7 @@ public struct DelosRoot: View {
                     // Downloading artwork or looking up metadata: above the button hints on every screen (`ArtworkProgressBar`)
                     ShellProgressPill(shown: ShellProgress.shown(
                         artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress))
+                        .duoLayer()
                     // The hint bar is above the scrim and the layers, crisp (Android's `HintBar` follows `Scrim` in `Shell`)
                     // Over a stream only the result of a failed one has hints (`hints` while `shell.result` is up); the controls' preview has none
                     if navigator.current == .boot || navigator.current.isTutorial {} else if case .stream = navigator.current, !navigator.chrome.streamResult {} else if navigator.current == .oscPreview || navigator.current == .streamMenuPreview {} else {
@@ -1230,17 +1263,19 @@ public struct DelosRoot: View {
                 // (the screens' HintLift); B closes it first (ShellRouter)
                 .overlayPreferenceValue(HintLiftKey.self) { lifts in
                     FirstUseHintLayer(kind: actions.hints.hint?.kind, content: actions.hints.hint?.content, place: actions.hints.hint?.place,
-                                      lifts: lifts) { actions.hints.hint?.close() }
+                                      lifts: lifts, inRoom: true) { actions.hints.hint?.close() }
                 }
                 ZStack {
                     if let portal = actions.connection.portal {
                         PortalOverlay(portal: portal, burst: actions.connection.burst, focus: router.portalFocus, onCancel: { actions.connection.cancel() })
+                            // Whole on one side of an active fold, as over a stream
+                            .environment(\.streamDuo, duo.flatMap { $0.fold == nil ? nil : StreamDuo($0, aspect: 16.0 / 9, touch: false) })
                             .transition(.asymmetric(
                                 insertion: .opacity.animation(.easeOut(duration: portal.arriving ? PortalLook.fadeInArriving : PortalLook.fadeIn)),
                                 removal: .opacity.animation(.easeOut(duration: PortalLook.fadeOut))))
                     }
                 }
-                ToastHost(toasts: toasts).overVideoColors(streamOnScreen)
+                ToastHost(toasts: toasts).duoLayer().overVideoColors(streamOnScreen)
                 #if os(tvOS)
                 ArrowPresses().frame(width: 0, height: 0)
                 if actions.interfaceTest.running { InterfaceTestPresses(layers: layers).frame(width: 0, height: 0) }

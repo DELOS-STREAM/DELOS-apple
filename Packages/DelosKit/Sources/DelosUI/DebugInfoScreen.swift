@@ -26,6 +26,7 @@ struct DebugInfoScreen: View {
     let actions: ShellActions
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
     @Environment(\.scenePhase) private var scenePhase
     @State private var lab: DebugRumbleLab?
     /// The diagnostic report exactly as it would be shared now; nil while it is being built.
@@ -418,16 +419,17 @@ struct DebugInfoScreen: View {
                     list
                         .environment(\.rowValueUnder, stage.duo != nil)
                         .padding(.horizontal, stage.duo == nil ? 0 : -stage.px(DuoSettings.plateRoom))
-                    DebugDetails(row: focusedRow, compact: true, dpad: detailsScroll, rows: rows.map(Optional.some) + [nil])
+                    // Unfolded, iPhone Duo's panel has the details
+                    if duo?.side == nil { DebugDetails(row: focusedRow, compact: true, dpad: detailsScroll, rows: rows.map(Optional.some) + [nil])
                         .frame(maxHeight: stage.px(HelpDockLayout.height(
                             stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
-                            bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
+                            bottom: bottom, rowHeight: SettingsLayout.tallRow(stage)))) }
                 }
                 .padding(.leading, stage.px(SettingsHeaderLayout.edges(stage).left))
                 .padding(.trailing, stage.px(SettingsHeaderLayout.edges(stage).right))
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
-                .background { DuoHelpSource(help: duoHelp, pick: { _ in }, open: { focus.focus(AnyHashable($0)) }) }
+                .background { DuoHelpSource(help: duoHelp, pick: { _ in }) }
             } else {
                 HStack(alignment: .top, spacing: stage.px(56)) {
                     list
@@ -441,18 +443,17 @@ struct DebugInfoScreen: View {
         }
     }
 
-    /// The left half of iPhone Duo: which part of the report the focused row belongs to; its details are in the dock.
+    /// What iPhone Duo's panel says: the focused row's whole value, its description and its details, in the place of the dock.
     private var duoHelp: DuoHelp {
-        guard let row = focusedRow else { return DuoHelp(id: "debug", icon: Symbols.info, place: L("settings_tab_about"), title: L("debug_title")) }
+        guard let row = focusedRow else { return DuoHelp(id: "debug", icon: Symbols.info, place: L("settings_tab_about"), title: L("debug_title"), about: L("debug_panel_default")) }
         var help = DuoHelp.row(row.settingRow(note: false), tab: L("debug_title"), foot: L("debug_panel_default"))
-        help.about = nil
-        help.relate(row.settingRow(note: false), in: rows.map { $0.settingRow(note: false) })
+        help.details = row.details
         return help
     }
 
     /// The details stand beside a compact list where the dock leaves fewer than three whole rows (``SettingsFit``).
     private var beside: Bool {
-        stage.compact && stage.duo == nil && SettingsFit.variant(stage, rowsTop: DebugLayout.compactListTop(stage) + 14 + SettingsLayout.sectionHeading) == .beside
+        stage.compact && stage.duo == nil && duo?.side == nil && SettingsFit.variant(stage, rowsTop: DebugLayout.compactListTop(stage) + 14 + SettingsLayout.sectionHeading) == .beside
     }
 
     private var list: some View {
@@ -465,7 +466,7 @@ struct DebugInfoScreen: View {
                     }
                     FocusItem(id: row.id, model: focus, action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }) { focused in
                         SettingRowView(
-                            row: row.settingRow(note: !beside), focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
+                            row: row.settingRow(note: !beside && duo?.side == nil), focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
                             onSlide: { value in
                                 focus.focus(AnyHashable(row.id))
                                 lab?.slide(row.id, to: value)
