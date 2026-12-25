@@ -111,10 +111,9 @@ struct HomeDuoLayout: Equatable {
             boxes = (fold.upperBound, end - fold.upperBound)
             width = fold.lowerBound - 2 * side
             coverHeight = rich ? 326 : 420
-            // The second cover starts under the boxes, so the first one and the room beside it are what lies at the fold
-            // Its focus grows to the left: the ring ends at the content's side, never nearer to the display's edge
-            wide = ((fold.upperBound - HomeCompact.coverGap(coverHeight / CoverGeometry.prototypeHeight) - side - ring) / (1 + grown)).rounded(.down)
-            rowStart = fold.upperBound - HomeCompact.coverGap(coverHeight / CoverGeometry.prototypeHeight) - wide
+            // The first cover with its ring is as wide as the words, its focus growing to the left; the second one starts under the boxes
+            wide = ((width - 2 * ring) / (1 + grown)).rounded(.down)
+            rowStart = side + ring + wide * grown
         case .tall:
             boxes = nil
             width = end - side
@@ -152,8 +151,10 @@ struct HomeDuoLayout: Equatable {
     var covers: CoverGeometry {
         // Every focused cover's ring ends at the content's side
         let rest = side + HomeCompact.ring * HomeCompact.focusScale + coverHeight * 2 / 3 * (HomeCompact.focusScale - 1) / 2
-        return CoverGeometry(scale: coverHeight / CoverGeometry.prototypeHeight, start: rowStart, wideWidth: wide, roomy: true,
-                             restShift: shape == .column ? 0 : max(rowStart - rest, 0))
+        var covers = CoverGeometry(scale: coverHeight / CoverGeometry.prototypeHeight, start: rowStart, wideWidth: wide, roomy: true,
+                                   restShift: shape == .column ? 0 : max(rowStart - rest, 0))
+        if let boxes { covers.firstExtra = max(boxes.x - rowStart - wide - covers.gap, 0) }
+        return covers
     }
 
     /// The parts of one game in the band, from the stage's top; nil: the game has none.
@@ -339,14 +340,6 @@ struct HomeDuoInfo: View {
             .staggerEntrance(index: 0)
         }
         .frame(width: stage.px(layout.width), height: stage.px(layout.bottom - layout.top), alignment: .topLeading)
-        .overlay(alignment: .topLeading) {
-            if let boxes = layout.boxes {
-                HomeDuoBoxes(hostID: hostID, app: app, playtime: playtime, content: content, width: boxes.width, height: layout.bottom - layout.top,
-                             travel: travel, passing: passing, focus: focus)
-                    .offset(x: stage.px(boxes.x - layout.side))
-                    .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .opacity.animation(.easeOut(duration: Motion.exit / 1000))))
-            }
-        }
     }
 
     private struct Revision: Hashable {
@@ -360,14 +353,17 @@ struct HomeDuoInfo: View {
             switch layout.shape {
             case .column, .open:
                 InfoRow(playtime: playtime, height: StatLines.row, hasFacts: false, hasTags: false, above: true) { EmptyView() } tags: { EmptyView() }
+                    .modifier(DuoReflow(shape: layout.shape))
                     .modifier(Place(y: block.stats - layout.top))
                 if badges.hasFacts || badges.hasTags {
                     BadgeStrip(hasFacts: badges.hasFacts, hasTags: badges.hasTags, facts: { badges.facts }, tags: { badges.tags })
                         .frame(height: stage.px(HomeDuoLayout.pills))
+                        .modifier(DuoReflow(shape: layout.shape))
                         .modifier(Place(y: block.pills - layout.top))
                 }
             case .tall:
                 InfoRow(playtime: playtime, height: StatLines.row, hasFacts: badges.hasFacts, hasTags: badges.hasTags, above: false) { badges.facts } tags: { badges.tags }
+                    .modifier(DuoReflow(shape: layout.shape))
                     .modifier(Place(y: block.stats - layout.top))
             }
             if let y = block.about, let text {
@@ -380,8 +376,7 @@ struct HomeDuoInfo: View {
                     // Its lines break anew in another pose: the old and the new ones cross-fade on the way, no word travels
                     .frame(width: stage.px(layout.width), alignment: .leading)
                     .fixedSize()
-                    .id(layout.shape)
-                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.3).delay(0.22)), removal: .opacity.animation(.easeOut(duration: 0.18))))
+                    .modifier(DuoReflow(shape: layout.shape))
                     .modifier(Place(y: y - layout.top))
             }
             if let y = block.ratings, let content {
@@ -398,6 +393,16 @@ struct HomeDuoInfo: View {
         @Environment(\.stage) private var stage
 
         func body(content: Content) -> some View { content.padding(.top, stage.px(y)) }
+    }
+}
+
+/// What stands in other lines or with other parts in another pose: the old one fades out as the glide begins, the new one in on the way.
+private struct DuoReflow: ViewModifier {
+    let shape: HomeDuoLayout.Shape
+
+    func body(content: Content) -> some View {
+        content.id(shape)
+            .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.3).delay(0.22)), removal: .opacity.animation(.easeOut(duration: 0.18))))
     }
 }
 
@@ -576,7 +581,6 @@ struct HomeDuoBoxes: View {
     let hostID: String
     let app: HostApp
     let playtime: Playtime
-    let content: OverviewContent?
     /// Stage pixels.
     let width: Double
     let height: Double
@@ -588,6 +592,7 @@ struct HomeDuoBoxes: View {
     @Environment(\.delosColors) private var colors
 
     var body: some View {
+        let content = metadata.details(for: app).map { OverviewContent(details: $0, library: [], region: Locale.current.region?.identifier) }
         let pending = content == nil && HomeDuoParts.pending(app, metadata)
         FadeThrough(identity: GameArt.key(hostID, app.id), revision: [content != nil, pending], travel: travel, away: passing) {
             Group {
@@ -636,12 +641,13 @@ struct HomeDuoBoxes: View {
     }
 
     private func length(_ seconds: Int64) -> some View {
-        let texts = PlaytimeTexts(playtime), share = OverviewContent.completionShare(streamedSeconds: playtime.totalSeconds, completionSeconds: seconds)
+        let share = OverviewContent.completionShare(streamedSeconds: playtime.totalSeconds, completionSeconds: seconds)
         return HomeDuoCard(eyebrow: "HowLongToBeat") {
             value(TagLook.completionText(CompletionLength(seconds: seconds)))
             if let share {
                 FillBar(value: share, active: true).padding(.top, stage.px(14))
-                note(L("home_meta_join", "\(texts.full.number) \(texts.full.unit)", (Double(share) / 100).formatted(.percent.precision(.fractionLength(0)))))
+                // The time itself stands beside, over the words
+                note((Double(share) / 100).formatted(.percent.precision(.fractionLength(0))))
             }
         }
     }
@@ -678,7 +684,7 @@ struct HomeDuoCard<Content: View>: View {
             HStack(spacing: stage.px(10)) {
                 if let dot { StatusDot(on: dot) }
                 Text(eyebrow.uppercased()).font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.tpx(15) * 0.1)
-                    .foregroundStyle(colors.text3.color).lineLimit(1)
+                    .foregroundStyle(colors.text2.color).lineLimit(1)
             }
             .padding(.bottom, stage.px(10))
             content()

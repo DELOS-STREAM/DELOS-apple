@@ -337,11 +337,13 @@ struct HomeScreen: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Without a library the message stands on one half of a bent iPhone Duo
+            .duoColumn(duo?.fold != nil && visible.isEmpty ? duo : nil, whole: false)
             // The screen under the sheet blurs like under every layer
             .modifier(LayerBackdropBlur(active: sheetOpen))
             sheet(listed: listed)
-                // Partly open it stands whole on one half of iPhone Duo
-                .duoColumn(duo?.pose == .book ? duo : nil, whole: false)
+                // On iPhone Duo like every dialog: it stays where the closed device has it, never in the fold
+                .duoLayer()
             // Where the overview stands is what the covers' frames are measured against. It takes the screen's size whatever it holds: a
             // wider child made the whole screen wider and moved the flight beside its card (iPhone Duo)
             ZStack(alignment: .topLeading) {
@@ -1049,6 +1051,8 @@ struct GameLibrary: View {
     @State private var rowAlpha = 1.0
     /// The overshoot at the end of a wrap, stage pixels.
     @State private var rowBounce = 0.0
+    /// How far the row still is from its size and place in iPhone Duo's new pose.
+    @State private var rowGlide = DuoRowShift.rest
     @State private var wrap: Task<Void, Never>?
     /// The cover the row goes round to; the focus follows once the row is there.
     @State private var wrapTarget: Int?
@@ -1103,12 +1107,27 @@ struct GameLibrary: View {
                 .opacity(descent.active ? 0 : 1)
                 .animation(reduceMotion ? OverviewMotion.reducedFade : descent.active ? OverviewMotion.settle : OverviewMotion.flightCloseSpring,
                            value: descent.active)
+            if let boxes = metrics.duo?.boxes, let duo = metrics.duo {
+                // From the trailing edge, which stays: the boxes do not ride in with the words
+                HomeDuoBoxes(hostID: hostID, app: shown, playtime: actions.playtime(hostID: hostID, appID: shown.id), width: boxes.width,
+                             height: duo.bottom - duo.top, travel: follower.travel, passing: follower.passing, focus: focus)
+                    .padding(.top, stage.px(duo.top))
+                    .padding(.trailing, stage.px(stage.width - boxes.x - boxes.width))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .opacity(descent.active ? 0 : CoverTone.info(menuOpen: menuOpen))
+                    .animation(reduceMotion ? OverviewMotion.reducedFade : descent.active ? OverviewMotion.settle : OverviewMotion.flightCloseSpring, value: descent.active)
+                    .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: menuOpen)
+                    .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .opacity.animation(.easeOut(duration: Motion.exit / 1000))))
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 LibraryCovers(
                     hostID: hostID, apps: apps, focus: focus, actions: actions, running: running, last: last, menuOpen: menuOpen,
                     covers: covers, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad), descent: descent,
                     focusedIndex: current, spots: spots, picture: metrics.duo?.boxes != nil && metadata.details(for: shown).map { !OverviewContent.media($0).isEmpty } ?? false)
                     .equatable()
+                    // Another pose of iPhone Duo: the covers have their new places at once, and the row as a whole glides there from its old size
+                    .transaction(value: covers) { if duo != nil { $0.animation = nil } }
+                    .modifier(DuoRowGlide(shift: rowGlide, anchor: CGPoint(x: place(current) + stage.px(start + (current == 0 ? 0 : -covers.restShift)), y: stage.px(metrics.rowPad))))
                     .anchoredRowContent(follow)
                     .focusDrivenScroll()
             }
@@ -1144,8 +1163,11 @@ struct GameLibrary: View {
             // iPhone Duo turned or half folded has covers of another size: the focused one stays at the row's start
             .onChange(of: DuoCovers(covers: covers, duo: duo)) { old, now in
                 guard duo != nil, old.covers != now.covers else { return }
-                follow.glide.stop()
-                withAnimation(now.motion(from: old)) { position.scrollTo(x: place(current)) }
+                scroll(to: current)
+                guard let motion = now.motion(from: old) else { return rowGlide = .rest }
+                let rest = { (covers: CoverGeometry) in covers.start - (current == 0 ? 0 : covers.restShift) }
+                rowGlide = DuoRowShift(scale: old.covers.height / now.covers.height, x: stage.px(rest(old.covers) - rest(now.covers)))
+                withAnimation(motion) { rowGlide = .rest }
             }
             .onScrollGeometryChange(for: RowSpots.Geometry.self) { geometry in
                 RowSpots.Geometry(offset: geometry.contentOffset.x, viewport: geometry.containerSize.width)
@@ -1419,6 +1441,7 @@ private struct LibraryCovers: View, Equatable {
                 .focusingOnFirstTap()
                 // Its place in the row's content, from the row's own layout: no geometry reader per cover (``focusPlace``), and
                 // where the row shows it (``ScrollSpot``), from which it dissolves at the edges and knows whether it is in view
+                .padding(.trailing, index == 0 ? stage.px(covers.firstExtra) : 0)
                 .environment(\.focusPlace, place(index))
                 .environment(\.scrollSpot, spots.spot(index))
                 // The cover dissolves in the row's faded edges through a mirror of its own (``Cover``), so its focus look never
@@ -1456,6 +1479,25 @@ private struct LibraryCovers: View, Equatable {
     /// Cover [index]'s frame in the row's content (points) (``CoverPlaces``).
     private func place(_ index: Int) -> CGRect {
         CoverPlaces(start: start, pad: pad, covers: covers, scale: stage.scale).place(index)
+    }
+}
+
+/// A row of covers on its way to another pose of iPhone Duo: its size against the new one, and how far its start is from the new one (points).
+private struct DuoRowShift: Equatable {
+    var scale: Double
+    var x: Double
+    static let rest = DuoRowShift(scale: 1, x: 0)
+}
+
+/// Draws the row's content by [shift] about [anchor], the focused cover's top leading corner in it.
+private struct DuoRowGlide: ViewModifier {
+    let shift: DuoRowShift
+    let anchor: CGPoint
+
+    func body(content: Content) -> some View {
+        content.visualEffect { [shift, anchor] view, proxy in
+            view.scaleEffect(shift.scale, anchor: UnitPoint(x: anchor.x / max(proxy.size.width, 1), y: anchor.y / max(proxy.size.height, 1))).offset(x: shift.x)
+        }
     }
 }
 
@@ -1621,10 +1663,17 @@ private struct GameInfo: View {
         if let duo = metrics.duo {
             HomeDuoInfo(hostID: hostID, app: app, playtime: playtime, badges: badges, metrics: metrics, layout: duo, focus: focus,
                         titleAway: titleAway, travel: travel, passing: passing)
-                .environment(\.delosColors, Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.hero.flatMap { art.heroLumas[$0.id] }))
+                .environment(\.delosColors, duoColors)
         } else {
             standard(badges, known: data != nil)
         }
+    }
+
+    /// iPhone Duo's words stand on the bare game background, so their small labels are as strong as the notes.
+    private var duoColors: DelosColors {
+        var colors = Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.hero.flatMap { art.heroLumas[$0.id] })
+        colors.text3 = colors.text2
+        return colors
     }
 
     @ViewBuilder private func standard(_ badges: GameBadges, known: Bool) -> some View {
@@ -2130,7 +2179,11 @@ private struct Cover: View, Equatable {
                 // The first cover alone changes its shape with iPhone Duo's pose: it grows from the size it has
                 CoverGlide(width: (glided ?? target).width, height: (glided ?? target).height) { drawn($0) }
                     .onChange(of: DuoCovers(covers: geometry, duo: duo), initial: true) { old, now in
-                        withAnimation(now.motion(from: old)) { glided = target }
+                        // Out of sight it has its new shape at once, or the covers after it would not stand where the row rests
+                        let motion = visible ? now.motion(from: old) : nil
+                        // The row is scaled as a whole (``DuoRowGlide``): only the shape changes here
+                        if motion != nil { glided = CGSize(width: stage.px(old.covers.wide * now.covers.height / old.covers.height), height: target.height) }
+                        withAnimation(motion) { glided = target }
                     }
             } else {
                 drawn(target)

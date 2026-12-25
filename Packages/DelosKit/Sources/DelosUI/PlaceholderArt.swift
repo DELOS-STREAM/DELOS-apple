@@ -47,9 +47,11 @@ struct PlaceholderArt: View {
                     let fitted = titleFit
                         ? CoverTitle.fitSize(full, room: size.width - 2 * stage.px(titleInset), widest: PlaceholderTitle.widestWord(title, size: full))
                         : full
+                    // Before it is laid out (a copy of the cover appears) as wide as its text
+                    let laid = laidTitle?.width ?? min(DelosFonts.width(title, DelosFonts.unboundedFont(fitted, weight: 700)), size.width - 2 * stage.px(titleInset))
                     let lift = chip.flatMap { chip -> Double? in
-                        guard chip.shown, chip.size.width > 0, let laidTitle else { return nil }
-                        return CoverChipClear.lift(lines: [(stage.px(titleInset) + laidTitle.width, stage.px(titleBottom))], chipLeft: (size.width - chip.size.width) / 2,
+                        guard chip.shown, chip.size.width > 0 else { return nil }
+                        return CoverChipClear.lift(lines: [(stage.px(titleInset) + laid, stage.px(titleBottom))], chipLeft: (size.width - chip.size.width) / 2,
                                                    chipTop: stage.px(chip.bottom) + chip.size.height, gap: stage.px(CoverChipClear.gap))
                     } ?? 0
                     Text(title)

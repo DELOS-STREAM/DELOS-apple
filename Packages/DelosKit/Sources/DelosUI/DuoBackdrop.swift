@@ -17,7 +17,7 @@ extension Duo {
         func fills(_ area: CGRect) -> Bool {
             abs(stage.width * stage.scale - area.width) < 0.5 && abs(stage.height * stage.scale - area.height) < 0.5
         }
-        let area = [main, column, side].compactMap { $0 }.first(where: fills) ?? window
+        let area = [main, column, side, layer].compactMap { $0 }.first(where: fills) ?? window
         return EdgeInsets(top: area.minY - rect.minY, leading: area.minX - rect.minX, bottom: rect.maxY - area.maxY, trailing: rect.maxX - area.maxX)
     }
 }

@@ -251,7 +251,7 @@ public enum DuoMotion {
     /// The change of the pose that runs now or ran last, for what glides by a state of its own (the library's first cover and its row).
     @MainActor static var current: Animation?
     /// ``Duo/side`` fades in while the column nears its place.
-    static let side = Animation.easeOut(duration: 0.42).delay(0.43)
+    @MainActor static var side: Animation { current == nil ? .easeOut(duration: 0.2) : .easeOut(duration: 0.42).delay(0.5) }
 
     /// Nil where nothing may glide: between the two displays.
     public static func animation(from old: Duo, to now: Duo, reduced: Bool) -> Animation? {

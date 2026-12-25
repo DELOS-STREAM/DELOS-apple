@@ -13,6 +13,8 @@ struct CoverGeometry: Equatable {
     var roomy = false
     /// The other covers rest this much nearer to the edge than the first one, whose focus grows to the left alone (iPhone Duo).
     var restShift = 0.0
+    /// More room after the first cover than between the others: iPhone Duo's fold lies there.
+    var firstExtra = 0.0
 
     static let prototypeTile = 300.0, prototypeHeight = 450.0, prototypeGap = 44.0, prototypeCorner = 26.0
     static let focusScale = 1.055
@@ -38,7 +40,7 @@ struct CoverGeometry: Equatable {
 
     /// Where cover [index] starts in the row, stage pixels from the first one.
     func itemStart(_ index: Int) -> Double {
-        index == 0 ? 0 : wide + gap + Double(index - 1) * (tile + gap)
+        index == 0 ? 0 : wide + firstExtra + gap + Double(index - 1) * (tile + gap)
     }
 
     /// How far the row is scrolled when cover [index] rests at its start, stage pixels.

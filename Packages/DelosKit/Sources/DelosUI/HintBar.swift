@@ -190,14 +190,11 @@ struct ShellHintBar: View {
     var body: some View {
         if stage.duo != nil {
             let hints = Self.beside(hints, kind: ControllerGlyphs.shared.kind)
-            if duo?.fold == nil {
-                HintBar(hints: hints, note: note, noteLabel: noteLabel, onTap: onTap)
-            } else {
-                // Partly open the hints stand on the half beside the rail, none of them in the fold
-                ZStack {
-                    HintBar(hints: [], note: note, noteLabel: noteLabel)
-                    HintBar(hints: hints, onTap: onTap).duoLayer()
-                }
+            // Unfolded the hints stand on the half beside the rail, none of them in the fold; the note is the same view in every pose
+            ZStack {
+                let apart = duo?.unfolded == true
+                HintBar(hints: apart ? [] : hints, note: note, noteLabel: noteLabel, onTap: onTap)
+                HintBar(hints: apart ? hints : [], onTap: onTap).duoLayer()
             }
         } else {
             HintBar(hints: hints, note: note, noteLabel: noteLabel, onTap: onTap)

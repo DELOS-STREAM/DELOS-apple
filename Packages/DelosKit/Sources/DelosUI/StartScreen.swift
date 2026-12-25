@@ -937,6 +937,9 @@ public struct DelosRoot: View {
     @State private var duo: Duo?
     /// The closed picture stands on the open display until it unfolds.
     @State private var duoHold: Task<Void, Never>?
+    /// The change of the pose with reduced motion.
+    @State private var duoFade: Task<Void, Never>?
+    @State private var duoFaded = false
     /// The shown screen's buttons in iPhone Duo's rail.
     @State private var railActions: [DuoRailAction] = []
     @State private var input: MenuInput?
@@ -1146,10 +1149,11 @@ public struct DelosRoot: View {
                         let entry = navigator.stack[navigator.stack.count - 1]
                         #if os(iOS)
                         // The unfolded device's other half: under the scrims of the screen it belongs to, and blurred with it
-                        if duo?.side != nil, shellInFront { DuoSide(entry: entry, actions: actions).duoBleed() }
+                        if duo?.side != nil, shellInFront { DuoSide(entry: entry, actions: actions).duoBleed().opacity(duoFaded ? 0 : 1) }
                         #endif
                         screen(entry)
                             .duoColumn(shellInFront ? duo : nil, whole: showsLibrary)
+                            .opacity(duoFaded ? 0 : 1)
                             // Its content area follows what its own bar can show (L1), the same for as long as it is open
                             .modifier(ScreenBarReach(reach: entry.screen.barReach(canGoBack: navigator.canGoBack)))
                             .id(ObjectIdentifier(entry.focus))
@@ -1241,7 +1245,10 @@ public struct DelosRoot: View {
                     // Downloading artwork or looking up metadata: above the button hints on every screen (`ArtworkProgressBar`)
                     ShellProgressPill(shown: ShellProgress.shown(
                         artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress))
-                        .duoLayer()
+                        // iPhone Duo: over the hints, in the clamshell too; what is open there has its place
+                        .duoLayer { $0.lower ?? $0.layer }
+                        .opacity(duo != nil && (librarySheetOpen || sideMenu != nil || layers.isOpen) ? 0 : 1)
+                        .animation(.easeOut(duration: Motion.fade / 1000), value: librarySheetOpen || sideMenu != nil || layers.isOpen)
                     // The hint bar is above the scrim and the layers, crisp (Android's `HintBar` follows `Scrim` in `Shell`)
                     // Over a stream only the result of a failed one has hints (`hints` while `shell.result` is up); the controls' preview has none
                     if navigator.current == .boot || navigator.current.isTutorial {} else if case .stream = navigator.current, !navigator.chrome.streamResult {} else if navigator.current == .oscPreview || navigator.current == .streamMenuPreview {} else {
@@ -1541,9 +1548,24 @@ public struct DelosRoot: View {
 
     /// The sounds, and the controllers' and keyboards' commands (on tvOS only the ones the system has no event for).
     private func glide(to next: Duo, from shown: Duo) {
-        let motion = DuoMotion.animation(from: shown, to: next, reduced: systemReduceMotion || appearance.reducedMotion)
-        DuoMotion.current = motion
-        withAnimation(motion) { duo = next }
+        let reduced = systemReduceMotion || appearance.reducedMotion
+        var motion = DuoMotion.animation(from: shown, to: next, reduced: reduced)
+        // The stream's picture fills the new display at once
+        if !shellInFront, shown.window != next.window { motion = nil }
+        guard reduced, motion != nil else {
+            DuoMotion.current = motion
+            return withAnimation(motion) { duo = next }
+        }
+        // Reduced motion: nothing travels. The picture fades out, changes and fades in
+        DuoMotion.current = nil
+        duoFade?.cancel()
+        duoFade = Task {
+            withAnimation(.easeOut(duration: Motion.exit / 2000)) { duoFaded = true }
+            try? await Task.sleep(for: .milliseconds(Motion.exit / 2))
+            guard !Task.isCancelled else { return }
+            duo = next
+            withAnimation(.easeOut(duration: Motion.fade / 1000)) { duoFaded = false }
+        }
     }
 
     private func endDuoHold() {
@@ -1846,7 +1868,7 @@ public struct DelosRoot: View {
     /// The library's note on the hint bar: how many apps the PC has, of how many while a filter is on (the home screen with
     /// nothing open; not under the game overview).
     private var libraryNote: String? {
-        guard case .home(let hostID) = navigator.current, !layers.isOpen, sideMenu == nil, !navigator.screenHints.overview,
+        guard case .home(let hostID) = navigator.current, !layers.isOpen, sideMenu == nil, !navigator.screenHints.overview, !navigator.chrome.viewer,
               let apps = hosts.apps[hostID], let host = hosts.hosts.first(where: { $0.id == hostID }) else { return nil }
         let filters = metadata.enabled ? actions.libraryFilters.filters(hostID: hostID) : MetadataFilters()
         guard filters.active else { return ShellHints.libraryNote(apps: apps.count, pc: host.name) }
