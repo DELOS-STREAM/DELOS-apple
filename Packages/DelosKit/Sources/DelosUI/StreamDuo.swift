@@ -126,19 +126,6 @@ struct StreamDuo: Equatable {
     }
 }
 
-extension StreamDevice {
-    /// The display as a stream asks for it: always in landscape. iPhone Duo is also held upright, but a PC's picture never is.
-    @MainActor static var stream: StreamDevice {
-        var device = current
-        if DuoDevice.shared.window != nil, device.pixelWidth < device.pixelHeight {
-            (device.pixelWidth, device.pixelHeight) = (device.pixelHeight, device.pixelWidth)
-            // The picture stands under the camera, not beside it
-            device.cutoutFree = nil
-        }
-        return device
-    }
-}
-
 extension EnvironmentValues {
     /// How the stream around this view divides iPhone Duo's window; nil in the shell and on every other device.
     @Entry var streamDuo: StreamDuo?

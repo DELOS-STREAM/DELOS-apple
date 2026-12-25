@@ -879,6 +879,11 @@ extension StreamDevice {
             pixelWidth: Int(size.width), pixelHeight: Int(size.height), maxFramesPerSecond: fps, decodable: DecoderSupport.device,
             hdrDisplay: HDRDisplay.isSupported)
         device.cutoutFree = cutout
+        // iPhone Duo is also held upright, but a PC's picture never is: the stream is asked for in landscape, under the camera, not beside it
+        if DuoDevice.shared.window != nil, device.pixelWidth < device.pixelHeight {
+            (device.pixelWidth, device.pixelHeight) = (device.pixelHeight, device.pixelWidth)
+            device.cutoutFree = nil
+        }
         device.touchscreen = DeviceHardware.touchscreen
         device.trackpad = DeviceHardware.trackpad
         device.deviceMotion = DeviceHardware.motion

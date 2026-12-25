@@ -938,8 +938,6 @@ private struct HomeDuoGamePanel: View {
                 .font(DelosFonts.unbounded(stage.tpx(36), .bold)).foregroundStyle(colors.text.color).lineLimit(1)
             if let share {
                 FillBar(value: share, active: active)
-                    // Its track is white, which the light theme's card is too
-                    .background(Capsule().fill(colors.text.opacity(colors.dark ? 0 : 0.1).color))
                     .padding(.top, stage.px(14))
                 Text(L("home_meta_join", "\(texts.full.number) \(texts.full.unit)", (Double(share) / 100).formatted(.percent.precision(.fractionLength(0)))))
                     .font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(colors.text2.color).lineLimit(1)

@@ -151,7 +151,7 @@ struct StreamScreen: View {
         if playStation != nil { settings.framePacing = PlayStationSettings.framePacing(settings.framePacing) }
         // The Metal renderer unless Debug info's override asks for the display layer (RendererChoice); the Display settings
         // (scale mode, upscaler, refresh rate) go with it
-        let device = StreamDevice.stream
+        let device = StreamDevice.current
         // The screen's own size: beside a camera cutout, the panel without its band (Camera cutout, #166)
         let screen = device.screen(settings)
         var options = settings.videoRenderOptions(
@@ -288,7 +288,7 @@ struct StreamScreen: View {
         controller.warningsDisabled = settings.bool(.disableWarnings)
         // The Bitrate page's recommendation: the last link test of this PC on this kind of network (StreamMenu.kt:420-436)
         controller.bitrateRecommendation = { [hostID, settings] in
-            let device = StreamDevice.stream
+            let device = StreamDevice.current
             guard let guidance = LinkGuidance.forStream(
                 hostID: hostID, settings: settings, resolution: settings.resolution(displayWidth: device.screen(settings).width, displayHeight: device.screen(settings).height, large: device.largeScreen))
             else { return nil }

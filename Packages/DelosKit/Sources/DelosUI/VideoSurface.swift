@@ -372,7 +372,7 @@ final class VideoHostView: UIView {
         // The window in pixels: on iPhone Duo the display the app is on when the stream starts. A fold or unfold later
         // keeps the stream's resolution; the picture is fitted into the new size (``layoutSubviews()``)
         var size = WindowPixels.of(window?.bounds.size ?? screen.bounds.size, scale: screen.nativeScale)
-        // Held upright it streams the same landscape picture (``StreamDevice/stream``)
+        // Held upright it streams the same landscape picture (``StreamDevice/current``)
         if DuoDevice.shared.window != nil, size.width < size.height { size = CGSize(width: size.height, height: size.width) }
         // The stream is told the refresh rate the display is expected to run (Cap FPS and the host use it)
         let info = DisplayInfo(pixelWidth: Int(size.width), pixelHeight: Int(size.height), maxFramesPerSecond: Int(plan.displayRefreshRate.rounded()), largeScreen: DeviceHardware.largeScreen)

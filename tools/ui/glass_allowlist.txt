@@ -7,6 +7,8 @@ ArtworkScreen.swift | .background(Color(.sRGB, red: 5 / 255, green: 10 / 255, bl
 ButtonCaptureLayer.swift | colors.scrim.color.ignoresSafeArea() | scrim behind the card
 GameOverviewViewer.swift | .background(Color.black.opacity(from == nil ? 1 : z)) | the viewer's letterbox, fading with its flight to the tile
 Layers.swift | colors.scrim.color) | the layers' scrim
+GameOverviewDuo.swift | Color.black.opacity(0.5) | veil over the last picture under how many more there are
+ArtworkDuo.swift | shape.fill(colors.surface2.opacity(tab == .logo ? 0.45 : 1).color) | the board under a picture while it loads or is transparent
 OverviewVideo.swift | Color.black.opacity(0.6) | veil over the thumbnail of a video that cannot play
 RowPopover.swift | Color.black.opacity(0.25) | scrim behind the popover
 RowPopover.swift | shape.fill(colors.bg2.opacity(0.35).color) | tint over the blurred rows behind the popover
@@ -26,7 +28,7 @@ StreamPopover.swift | Circle().fill(colors.accent3.opacity(0.40).color) | the fo
 
 # Tracks of switches, sliders and progress bars, and knob shadows
 ArtworkScreen.swift | opacity: 0x99 / 255 | a tile's download bar track
-GameOverviewParts.swift | Capsule().fill(Color.white.opacity(0.1)) | fill bar track
+GameOverviewParts.swift | Capsule().fill((colors.dark ? Color.white : colors.text.color).opacity(0.1)) | fill bar track
 LaunchScene.swift | Capsule().fill(colors.text.opacity(0.16).color) | progress track
 GameOverviewDock.swift | Capsule().fill(Color.white.opacity(0.18)) | the dock timeline's track
 GameOverviewDock.swift | Capsule().fill(colors.text.color).frame(width: stage.px((Self.width - 36) * level), height: stage.px(8)).opacity(level > 0 ? 1 : 0) | the dock volume bar's level, fading out at zero

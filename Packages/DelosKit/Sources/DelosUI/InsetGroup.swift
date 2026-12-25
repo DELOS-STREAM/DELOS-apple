@@ -94,7 +94,8 @@ private struct InsetBox: ViewModifier, Animatable {
     func body(content: Content) -> some View {
         let open = max(progress, 0)
         let alpha = min(max(open / InsetGroupLayout.fillFrom, 0), 1)
-        GeometryReader { proxy in
+        // Behind the rows, so the group is as high as they are: a GeometryReader of its own took what the list had left and squeezed them
+        content.background { GeometryReader { proxy in
             let top = gap * open
             let height = max(proxy.size.height - top, 0)
             let radius = min(InsetGroupLayout.radius * unit, height / 2)
@@ -107,8 +108,7 @@ private struct InsetBox: ViewModifier, Animatable {
             .frame(width: proxy.size.width, height: height)
             .opacity(height > 0 ? alpha : 0)
             .offset(y: top)
-        }
-        .overlay { content }
+        } }
         .clipShape(InsetClip(top: gap * open, clips: open < 1))
     }
 }
