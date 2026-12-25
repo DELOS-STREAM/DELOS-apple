@@ -47,6 +47,21 @@ transports/providers, never the configured endpoint or the owner's paired PC.
 | `python3 tools/l10n/import_android.py ../Delos` | Regenerates the String Catalog from a DELOS for Android checkout (after editing `tools/l10n/keys.txt`) |
 | `python3 tools/icon/generate_app_icon.py` | Redraws the app icon catalog (`App/Shared/Assets.xcassets`): iOS, iPadOS and macOS icons from the numbers of the Android icon's vector, the tvOS layered icons and top shelf from the approved artwork in `tools/icon/tvos/` (needs Pillow) |
 
+## The C core in debug builds
+
+Debug builds are the ones played on devices, so the streaming core and libopus are compiled for speed (`-O2`) and without the
+core's own checks in every configuration (`Package.swift`). The checks (`LC_DEBUG`: assertions, and a test of the error correction
+for which every frame waits for a parity packet and rebuilds a dropped one, which costs latency) are an explicit choice:
+
+```sh
+cd Packages/DelosKit && DELOS_CORE_CHECKS=1 swift test
+```
+
+The same variable works for `xcodebuild`; Xcode itself must be started from a shell that has it (`DELOS_CORE_CHECKS=1 xed .`).
+SwiftPM reads it when it loads the package, so resolve the packages again after changing it. Never measure latency with it.
+
+## Launch arguments of debug builds
+
 Debug builds read launch arguments for screenshots of each background, theme and palette: `-DelosBackground <kind>`
 (`aurora`, `tide`, `silk`, `contour`, `nebula`, `plasma`, `lava`, `caustics`, `bokeh`, `orbit` or `still`),
 `-DelosTheme light`, `-DelosPalette <name>` (`delos`, `ember`, `rose`, `orchid`, `dusk`, `iris`, `graphite` or `mint`),
