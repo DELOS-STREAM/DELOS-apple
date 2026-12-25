@@ -107,7 +107,7 @@ struct HintLiftLayer: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .topLeading) {
-                Color.black.opacity(dim)
+                Color.black.opacity(dim).duoBleed()
                 if let lift {
                     let r = proxy[lift.bounds]
                     lift.copy

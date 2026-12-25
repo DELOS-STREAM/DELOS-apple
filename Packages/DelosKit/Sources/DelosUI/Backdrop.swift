@@ -18,6 +18,7 @@ struct ShellBackdrop: View {
     var body: some View {
         Backdrop(appearance: appearance, hero: showsLibrary ? art.hero : nil, animate: animate && off != .artwork,
                  stillHero: off == .artwork || LightLook.on, stillAmbient: off == .ambient, still: LightLook.on, inEffect: inEffect)
+            .duoBackdrop()
     }
 }
 
@@ -339,12 +340,17 @@ private struct Vignette: View {
 /// the width), at 90 %, behind the texts.
 private struct HeroFade: View {
     let bg: RGBA
+    @Environment(\.stage) private var stage
+
+    private static let leading = [(at: 0.0, share: 1.0), (at: 0.38, share: 0.0)]
+    /// iPhone Duo's canvas (``Duo/backdrop``) has texts at the leading edge of both halves, the second one's past the middle.
+    private static let duoLeading = [(at: 0.0, share: 0.9), (at: 0.3, share: 0.6), (at: 0.51, share: 0.42), (at: 0.85, share: 0.0)]
 
     var body: some View {
         ZStack {
             LinearGradient(stops: [.init(color: bg.opacity(0).color, location: 0.42), .init(color: bg.color, location: 1)],
                            startPoint: .top, endPoint: .bottom)
-            LinearGradient(stops: [.init(color: bg.color, location: 0), .init(color: bg.opacity(0).color, location: 0.38)],
+            LinearGradient(stops: (stage.duo == nil ? Self.leading : Self.duoLeading).map { .init(color: bg.opacity($0.share).color, location: $0.at) },
                            startPoint: .leading, endPoint: .trailing)
         }
         .compositingGroup()

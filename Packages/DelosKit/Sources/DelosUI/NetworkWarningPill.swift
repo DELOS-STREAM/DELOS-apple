@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// A problem of the network, for a screen that shows its warning itself (the start screen beside iPhone Duo's rail).
+struct NetworkWarning: Equatable, Sendable {
+    let problem: NetworkRouteWarning.Problem
+    let cellularName: String?
+}
+
+extension EnvironmentValues {
+    @Entry var networkWarning: NetworkWarning?
+}
+
 struct NetworkWarningPill: View {
     let problem: NetworkRouteWarning.Problem
     let cellularName: String?
@@ -17,17 +27,23 @@ struct NetworkWarningPill: View {
         }
     }
 
-    var body: some View {
-        HStack(spacing: 0) {
-            Text(verbatim: name).fontWeight(.semibold)
-                .foregroundStyle(problem == .noRoute ? Self.bad : Self.warning)
-            Text(verbatim: " · " + message).foregroundStyle(colors.text2.color)
+    @ViewBuilder private var text: some View {
+        let name = Text(verbatim: name).fontWeight(.semibold).foregroundStyle(problem == .noRoute ? Self.bad : Self.warning)
+        let message = Text(verbatim: " · " + message).foregroundStyle(colors.text2.color)
+        if stage.duo != nil {
+            // The narrow column shows all of it on two lines
+            Text("\(name)\(message)").multilineTextAlignment(.center).padding(.vertical, stage.px(12))
+        } else {
+            HStack(spacing: 0) { name; message }.lineLimit(1)
         }
+    }
+
+    var body: some View {
+        text
         .font(DelosFonts.figtree(stage.tpx(22), .medium))
-        .lineLimit(1)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, stage.px(24))
-        .frame(height: stage.px(56))
+        .frame(minHeight: stage.px(56), maxHeight: stage.duo == nil ? stage.px(56) : nil)
         .background { GlassShape(Capsule(), tint: colors.surface, role: .badge) }
         .overlay {
             Capsule().stroke(

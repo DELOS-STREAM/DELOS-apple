@@ -1,3 +1,4 @@
+import DelosCore
 import Foundation
 import GameController
 #if os(macOS)
@@ -77,6 +78,8 @@ public final class MenuInput {
     /// ahead of them.
     private var down: Set<AnyHashable> = []
     private var sourceDevices: [AnyHashable: ObjectIdentifier] = [:]
+    /// What each virtual controller holds (``virtualController(_:id:)``).
+    private var virtual: [ObjectIdentifier: ControllerState] = [:]
     private let repeatAfter: Duration
     private let repeatEvery: Duration
     /// A text field is typed in (the root keeps it): the keys that are letters, Tab or brackets there are the field's, so
@@ -296,6 +299,7 @@ public final class MenuInput {
         release(nil)
         if !emits(.up) { HoldWatch.shared.forget() }
         down.removeAll()
+        virtual.removeAll()
         padOptionsDown.removeAll()
         sourceDevices.removeAll()
         stickDirection.removeAll()
@@ -407,14 +411,43 @@ public final class MenuInput {
     }
 
     private func button(_ command: MenuCommand, _ controller: ObjectIdentifier) -> GCControllerButtonValueChangedHandler {
+        { [weak self] _, _, pressed in MainActor.assumeIsolated { self?.padButton(command, pressed, controller) } }
+    }
+
+    private func padButton(_ command: MenuCommand, _ pressed: Bool, _ controller: ObjectIdentifier) {
         let source = AnyHashable([AnyHashable(controller), AnyHashable("\(command)")])
-        return { [weak self] _, _, pressed in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                if command == .options { return self.padOptions(pressed, from: source, device: controller) }
-                if pressed { self.press(command, from: source, device: controller) } else { self.lift(source) }
-            }
+        if command == .options { return padOptions(pressed, from: source, device: controller) }
+        if pressed { press(command, from: source, device: controller) } else { lift(source) }
+    }
+
+    /// The buttons of a virtual controller, as ``attach(_:)`` binds a real one's.
+    private nonisolated static let virtualButtons: [(command: MenuCommand, key: PadKey?, down: @Sendable (ControllerState) -> Bool)] = [
+        (.up, .up, { $0.buttons.contains(.up) }), (.down, .down, { $0.buttons.contains(.down) }),
+        (.left, .left, { $0.buttons.contains(.left) }), (.right, .right, { $0.buttons.contains(.right) }),
+        (.accept, .accept, { $0.buttons.contains(.a) }), (.back, .back, { $0.buttons.contains(.b) }),
+        (.options, .space, { $0.buttons.contains(.x) }), (.toastAction, .shift, { $0.buttons.contains(.y) }),
+        (.previousTab, .previous, { $0.buttons.contains(.leftShoulder) }), (.nextTab, .next, { $0.buttons.contains(.rightShoulder) }),
+        (.previousSubTab, .accent, { $0.leftTrigger > 0x7F }), (.nextSubTab, nil, { $0.rightTrigger > 0x7F }),
+        (.menu, nil, { $0.buttons.contains(.back) }), (.options, .done, { $0.buttons.contains(.play) }),
+    ]
+
+    /// The state of a controller that is no device of the system's (DELOS Geranos on the lower half of a seated iPhone Duo): what changed
+    /// since its last state is pressed and lifted as on a real one, a held direction repeats, and the text keyboard gets its keys first.
+    /// The same state again changes nothing. Its last state must be an empty one, so nothing stays held.
+    public func virtualController(_ state: ControllerState, id: ObjectIdentifier) {
+        let before = virtual[id] ?? ControllerState()
+        guard state != before else { return }
+        virtual[id] = state == ControllerState() ? nil : state
+        for button in Self.virtualButtons {
+            let pressed = button.down(state)
+            guard pressed != button.down(before) else { continue }
+            let captured = button.key.map { capturePadKey?($0, pressed) == true } ?? false
+            // A key the text keyboard opened with is lifted while it is up
+            if (!captured || !pressed), emits(button.command) { padButton(button.command, pressed, id) }
         }
+        let stick = (x: Float(state.leftStickX) / Float(Int16.max), y: Float(state.leftStickY) / Float(Int16.max))
+        guard (state.leftStickX, state.leftStickY) != (before.leftStickX, before.leftStickY) else { return }
+        if capturePadStick?(Double(stick.x), -Double(stick.y)) != true { stickMoved(x: stick.x, y: stick.y, from: id) }
     }
 
     private static func stickSource(_ controller: ObjectIdentifier, _ direction: MenuCommand) -> AnyHashable {

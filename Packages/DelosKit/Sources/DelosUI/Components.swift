@@ -213,6 +213,7 @@ struct CircleItemText: View {
     var beside = false
     var lit = false
     var width: Double = CircleRowLayout.itemWidth
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
@@ -239,8 +240,8 @@ struct CircleItemText: View {
             VStack(spacing: stage.px(8)) {
                 // Full size: two lines of the item's width broken at spaces and hyphens only, an ellipsis where even they are too
                 // short (Android CircleItemText)
-                labelText(wrapped: stage.compact ? nil : width).multilineTextAlignment(.center)
-                    .lineLimit(stage.compact ? 1 : CircleRowLayout.labelLines).truncationMode(.tail)
+                labelText(wrapped: stage.compact && duo == nil ? nil : width).multilineTextAlignment(.center)
+                    .lineLimit(stage.compact && duo == nil ? 1 : CircleRowLayout.labelLines).truncationMode(.tail)
                 if let meta {
                     HStack(alignment: .top, spacing: stage.px(8)) {
                         // On the first line's middle, also when two lines are reserved

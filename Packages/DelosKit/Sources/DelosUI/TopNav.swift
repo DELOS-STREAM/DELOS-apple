@@ -1,4 +1,5 @@
 import DelosData
+import DelosInput
 import SwiftUI
 
 /// A button of the top navigation.
@@ -15,10 +16,15 @@ struct NavButton: Identifiable {
 /// (64 px; 56 on a compact stage) and ``StatusBarLayout/navGap`` apart, in a glass capsule. The focused button lies on
 /// the main color, grows by 12 % and shows its name under it; the current screen's button has its icon in the main color
 /// and a small dot. The buttons are Settings, Profile and Devices, in Android's order.
+///
+/// [rail]: iPhone Duo's (``DuoRail``), one above the other. The name stands beside the focused button, and left goes back
+/// to the content where the focus came from. A finger sees the current screen on the main color, as the selected item of
+/// Apple's vertical bars; it needs no focus.
 struct TopNav: View {
     let buttons: [NavButton]
     let focus: FocusModel
     var buttonSize = 64.0
+    var rail = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
@@ -42,6 +48,13 @@ struct TopNav: View {
         return [:]
     }
 
+    /// The rail's: left, and down from the last button, lead back to [entry], the item the focus came from. No cycle: it would take the
+    /// way back from a focus that went up one step too far.
+    nonisolated static func railMoves(_ index: Int, of count: Int, entry: AnyHashable?) -> [FocusDirection: AnyHashable] {
+        guard let entry else { return [:] }
+        return index == count - 1 ? [.left: entry, .down: entry] : [.left: entry]
+    }
+
     /// The pill that glides behind the buttons while the focus moves between two of them (`TransientPill`): both edges are
     /// springs, the one in the direction of travel the stiffer, and the focused button's own fill fades in over it at the
     /// end. Never drawn at rest.
@@ -51,13 +64,23 @@ struct TopNav: View {
 
     /// The button that has the focus, nil while the focus is elsewhere (``onFocusChange(_:perform:)``: a step elsewhere draws no button).
     @State private var focusedID: String?
+    /// The rail: the item the focus came from, and the button a finger is held on (``RailName``).
+    @State private var entry: AnyHashable?
+    @State private var named: String?
 
     var body: some View {
-        HStack(spacing: stage.px(StatusBarLayout.navGap)) {
+        let layout = rail ? AnyLayout(VStackLayout(spacing: stage.px(DuoRailLayout.navGap))) : AnyLayout(HStackLayout(spacing: stage.px(StatusBarLayout.navGap)))
+        // A finger's tap leaves the focus on the button; in the rail that is no focus to show
+        let touch = rail && ControllerGlyphs.shared.kind == .touch
+        layout {
             ForEach(Array(buttons.enumerated()), id: \.element.id) { index, button in
-                FocusItem(id: button.id, model: focus, moves: Self.wrap(index, of: buttons.map(\.id)), action: button.action) { focused in
-                    buttonView(button, focused: focused)
+                let ids = buttons.map(\.id)
+                FocusItem(id: button.id, model: focus, moves: rail ? Self.railMoves(index, of: ids.count, entry: entry) : Self.wrap(index, of: ids),
+                          action: { if named != button.id { button.action() } }) { focused in
+                    buttonView(button, focused: focused && !touch, selected: touch && button.current)
                 }
+                .modifier(RailName(label: button.label, on: touch, named: Binding(get: { named == button.id }, set: { named = $0 ? button.id : nil })))
+                .zIndex(named == button.id ? 1 : 0)
                 // The layout bounds the pill glides between, before the focus scale
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frames[button.id] = $0 }
             }
@@ -65,9 +88,10 @@ struct TopNav: View {
         .coordinateSpace(name: Self.space)
         .background(alignment: .topLeading) {
             if pill.visible {
+                let length = max(pill.end - pill.start, 0)
                 Capsule().fill(colors.accent.color)
-                    .frame(width: max(pill.right - pill.left, 0), height: pill.height)
-                    .offset(x: pill.left, y: pill.top)
+                    .frame(width: rail ? pill.thickness : length, height: rail ? length : pill.thickness)
+                    .offset(x: rail ? pill.cross : pill.start, y: rail ? pill.start : pill.cross)
                     .allowsHitTesting(false)
             }
         }
@@ -75,6 +99,7 @@ struct TopNav: View {
         .background { ChromeGlass(Capsule()) }
         .onFocusChange(focus) { now in
             let new = (now as? String).flatMap { id in buttons.contains { $0.id == id } ? id : nil }, old = focusedID
+            if rail, new == nil, entry != now { entry = now }
             guard new != old else { return }
             focusedID = new
             move(from: old, to: new)
@@ -98,18 +123,16 @@ struct TopNav: View {
             pill.visible = false
             return
         }
+        // Along the bar and across it
+        let (start, end) = rail ? (to.minY, to.maxY) : (to.minX, to.maxX)
         // A pill still on its way carries on from where it is
-        if !pill.visible {
-            pill.left = from.minX
-            pill.right = from.maxX
-        }
-        pill.top = to.minY
-        pill.height = to.height
+        if !pill.visible { (pill.start, pill.end) = rail ? (from.minY, from.maxY) : (from.minX, from.maxX) }
+        (pill.cross, pill.thickness) = rail ? (to.minX, to.width) : (to.minY, to.height)
         pill.handover = 0
         pill.visible = true
-        let rightwards = to.minX + to.maxX >= pill.left + pill.right
-        withAnimation(NavPill.edge(leading: !rightwards)) { pill.left = to.minX }
-        withAnimation(NavPill.edge(leading: rightwards)) { pill.right = to.maxX }
+        let onwards = start + end >= pill.start + pill.end
+        withAnimation(NavPill.edge(leading: !onwards)) { pill.start = start }
+        withAnimation(NavPill.edge(leading: onwards)) { pill.end = end }
         // The button's own focus scale comes to rest after `Motion.focus`: pill and button then have the same bounds
         handover = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(Motion.focus))
@@ -121,11 +144,12 @@ struct TopNav: View {
         }
     }
 
-    private func buttonView(_ button: NavButton, focused: Bool) -> some View {
-        let size = buttonSize
+    /// [selected]: the current screen's button on the main color without the focus (the rail).
+    private func buttonView(_ button: NavButton, focused: Bool, selected: Bool) -> some View {
+        let size = buttonSize, filled = focused || selected
         // The icon's color follows the pill under it (dark while the accent pill is there); at rest the primary text color, full
         // white on the dark palettes (owner, 2026-12-19: the muted text2 read greyish on the bar's glass)
-        let iconColor = focused ? colors.onAccent : button.current ? colors.accentText : colors.text
+        let iconColor = filled ? colors.onAccent : button.current ? colors.accentText : colors.text
         return ZStack {
             // The glow of a round element (`focusEffects`' circle branch: full up to the circle with the spread, then fading), 10 / 30 / -8
             GlowDisc(radius: stage.px(size / 2), spread: stage.px(-8), blur: stage.px(30), color: colors.glow)
@@ -133,11 +157,11 @@ struct TopNav: View {
                 .animation(.focusRing(focused: focused), value: focused)
             // The accent fill is the focus itself; while the pill is on its way it shows instead, and this fades in over it
             Circle().fill(colors.accent.color)
-                .opacity(focused ? (pill.visible ? pill.handover : 1) : 0)
-                .animation(nil, value: focused)
-            SymbolView(symbol: button.icon, size: 34, color: iconColor, filled: focused)
-                .animation(reduceMotion ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: focused)
-            if button.current && !focused {
+                .opacity(filled ? (pill.visible && !selected ? pill.handover : 1) : 0)
+                .animation(nil, value: filled)
+            SymbolView(symbol: button.icon, size: rail ? DuoRailLayout.icon : 34, color: iconColor, filled: filled)
+                .animation(reduceMotion ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: filled)
+            if button.current && !filled {
                 Circle().fill(colors.accent3.color)
                     .frame(width: stage.px(6), height: stage.px(6))
                     .frame(maxHeight: .infinity, alignment: .bottom)
@@ -149,22 +173,11 @@ struct TopNav: View {
         .animation(.focusScale(pressed: false, reduced: reduceMotion), value: focused)
         // The name under the focused button (`.nav-btn .tip`), without widening the bar: it fades in over 280 ms and slides
         // down from a quarter of its height above its place over 560 ms, and leaves in 240 ms
-        .overlay(alignment: .top) {
+        .overlay(alignment: rail ? .trailing : .top) {
             if focused {
-                Text(button.label)
-                    .font(DelosFonts.figtree(stage.tpx(18), .semibold))
-                    .foregroundStyle(colors.text.color)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, stage.px(14))
-                    .padding(.vertical, stage.px(6))
-                    .background(GlassShape(Capsule(), tint: colors.surface3, role: .badge))
-                    .offset(y: stage.px(size + 20))
-                    .transition(.asymmetric(
-                        insertion: reduceMotion ? Self.tipFade(Motion.fade)
-                            : Self.tipFade(Motion.fade).combined(with: SlideByHeight(fraction: -0.25).animation(Motion.out(Motion.popIn))),
-                        removal: reduceMotion ? Self.tipFade(Motion.exit)
-                            : Self.tipFade(Motion.exit).combined(with: SlideByHeight(fraction: -0.25).animation(LayerHost.easeIn(Motion.exit)))))
+                NavTip(label: button.label)
+                    .offset(x: rail ? -stage.px(DuoRailLayout.tipX) : 0, y: rail ? 0 : stage.px(size + 20))
+                    .transition(NavTip.transition(reduced: reduceMotion, slide: rail ? .offset(x: stage.px(Motion.rise)) : AnyTransition(SlideByHeight(fraction: -0.25))))
             }
         }
         .zIndex(focused ? 1 : 0)
@@ -173,17 +186,40 @@ struct TopNav: View {
         .accessibilityAddTraits(button.current ? .isSelected : [])
     }
 
-    private static func tipFade(_ ms: Double) -> AnyTransition {
-        .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: ms / 1000))
+}
+
+/// The name of a navigation button (`.nav-btn .tip`).
+struct NavTip: View {
+    let label: String
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    /// It fades in with a [slide] from the button and leaves the same way.
+    static func transition(reduced: Bool, slide: AnyTransition) -> AnyTransition {
+        func fade(_ ms: Double) -> AnyTransition { .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: ms / 1000)) }
+        if reduced { return .asymmetric(insertion: fade(Motion.fade), removal: fade(Motion.exit)) }
+        return .asymmetric(insertion: fade(Motion.fade).combined(with: slide.animation(Motion.out(Motion.popIn))),
+                           removal: fade(Motion.exit).combined(with: slide.animation(LayerHost.easeIn(Motion.exit))))
+    }
+
+    var body: some View {
+        Text(label)
+            .font(DelosFonts.figtree(stage.tpx(18), .semibold))
+            .foregroundStyle(colors.text.color)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, stage.px(14))
+            .padding(.vertical, stage.px(6))
+            .background(GlassShape(Capsule(), tint: colors.surface3, role: .badge))
     }
 }
 
-/// The pill's edges and visibility (`PillGeometry`).
+/// The pill's edges along the bar, its place and thickness across it, and its visibility (`PillGeometry`).
 struct NavPill {
-    var left = 0.0
-    var right = 0.0
-    var top = 0.0
-    var height = 0.0
+    var start = 0.0
+    var end = 0.0
+    var cross = 0.0
+    var thickness = 0.0
     var visible = false
     /// How much of the focused button's own fill shows over the pill.
     var handover = 0.0
@@ -270,8 +306,16 @@ struct SideMenu: View {
     /// transitions.
     var progress: Double? = nil
     @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
+    @Environment(\.stage) private var area
+    @Environment(\.duo) private var duo
     @Environment(\.reducedMotion) private var reduceMotion
+    /// iPhone Duo was open when the menu opened: it stands on the left half, at the window's edge as everywhere. One that opened on the
+    /// closed device stays where it is when the device opens.
+    @State private var beside: Bool?
+
+    /// The open iPhone Duo's left half while the menu stands there.
+    private var half: CGRect? { beside ?? true ? duo?.side : nil }
+    private var stage: Stage { half.flatMap { half in duo?.stage(in: half) } ?? area }
 
     /// The panel's width in stage pixels (the safe area on its left comes on top of the edge panel's).
     static let width = SideMenuStyle.width
@@ -358,6 +402,9 @@ struct SideMenu: View {
             .offset(x: Self.dragOffset(progress, frame: frame, stage: stage))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .environment(\.stage, stage)
+        .modifier(SideMenuHalf(rect: half))
+        .onAppear { if beside == nil { beside = duo?.side != nil } }
         // `sideEnter` / `sideExit` (``transition(kind:reducedMotion:stage:)``) on the whole layer, which is what the root
         // inserts; none while a drag moves the panel
         .transition(progress != nil ? .identity : Self.transition(kind: style.kind, reducedMotion: reduceMotion, stage: stage))
@@ -413,6 +460,16 @@ struct SideMenu: View {
 
     private static func fade(_ ms: Double) -> AnyTransition {
         .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: ms / 1000))
+    }
+}
+
+/// The side menu's layer in [rect] of iPhone Duo's window; nil: where it is.
+private struct SideMenuHalf: ViewModifier {
+    let rect: CGRect?
+    @Environment(\.duo) private var duo
+
+    func body(content: Content) -> some View {
+        if let rect, let duo { content.duoPlaced(rect, in: duo).duoBleed() } else { content }
     }
 }
 
