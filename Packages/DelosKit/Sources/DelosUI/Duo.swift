@@ -199,10 +199,12 @@ public struct Duo: Equatable, Sendable {
     /// is an ordinary compact stage with DELOS's bars.
     public func stage(in rect: CGRect) -> Stage {
         let bottom = rect.maxY > window.maxY - 20 ? safe.bottom / unit : 0
-        return Stage(
+        var stage = Stage(
             duo: rail == nil ? nil : DuoInsets(top: Self.contentTop, bottom: Self.contentBottom), size: rect.size, unit: unit,
             safe: EdgeInsets(top: 0, leading: pose == .tent ? safe.leading / unit : 0, bottom: bottom,
                              trailing: rail.map { rect.intersects($0) ? $0.width / unit : 0 } ?? (pose == .tent ? safe.trailing / unit : 0)))
+        stage.footerless = pose == .clamshell && lower.map { rect.maxY <= $0.minY } == true
+        return stage
     }
 }
 

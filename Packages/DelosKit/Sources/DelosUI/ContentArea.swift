@@ -132,7 +132,7 @@ extension Stage {
             return ContentArea(top: (header == .edge ? ScreenInsets.gapTop : duo.top) + reach, bottom: safe.bottom + duo.bottom + reach, stageHeight: height)
         }
         return ContentArea(stageHeight: height, safeTop: safe.top, safeBottom: safe.bottom,
-                    header: header, footer: footer, reach: reach, bar: barReach)
+                    header: header, footer: footerless && footer == .hintBar ? .edge : footer, reach: reach, bar: barReach)
     }
 }
 
