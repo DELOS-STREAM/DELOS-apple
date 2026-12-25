@@ -177,7 +177,7 @@ enum CircleRowLayout {
 
     /// iPhone Duo (``CircleFlow``): the gap beside a big item, between two rows, and the sizes of the profile's five actions, which stand three and two
     /// beside the rail and in one row on the upright inner display. A clamshell's half is low: its big circles are ``duoLow``.
-    static let duoGap = 48.0, duoRowGap = 40.0, duoSmall = 152.0, duoSmallItem = 184.0, duoSmallGap = 22.0, duoSmallLowGap = 18.0, duoLow = 150.0, duoBig = 164.0, duoTent = 126.0, duoTentItem = 180.0, duoTentGap = 16.0, duoLowItem = 177.0, duoLowGap = 25.0, duoLowFour = 215.0, duoOpenGap = 30.0
+    static let duoGap = 48.0, duoRowGap = 40.0, duoSmall = 152.0, duoOpenSmall = 140.0, duoSmallItem = 184.0, duoSmallGap = 22.0, duoSmallLowGap = 18.0, duoLow = 150.0, duoBig = 164.0, duoTent = 126.0, duoTentItem = 180.0, duoTentGap = 16.0, duoLowItem = 177.0, duoLowGap = 25.0, duoLowFour = 215.0, duoOpenGap = 30.0
     /// On the upright inner display: a big circle, one of the profile's five actions, an item's width and the gap to the next one.
     static let duoTall = 264.0, duoTallSmall = 200.0, duoTallItem = 290.0, duoTallGap = 40.0
 

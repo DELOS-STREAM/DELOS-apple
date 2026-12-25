@@ -20,11 +20,10 @@ struct ProfileScreen: View {
 
     var body: some View {
         if stage.duo != nil {
-            // iPhone Duo's upright area: the avatar as large as the two rows of actions leave it
-            ViewThatFits(in: .vertical) {
-                content(avatar: 220, beside: false).compactVariant(stage)
-                content(avatar: 180, beside: false).compactVariant(stage)
-                content(avatar: 140, beside: false).compactVariant(stage)
+            // iPhone Duo beside its rail: the avatar as large as the two rows of actions leave it, one structure closed and unfolded, so it glides
+            if let side = duoAvatar {
+                content(avatar: side, beside: false).compactVariant(stage, pad: duoPad)
+            } else {
                 CenterColumn(gap: 54) { content(avatar: 96, beside: true) }
             }
         } else if stage.compact {
@@ -42,11 +41,28 @@ struct ProfileScreen: View {
         }
     }
 
+    /// Unfolded the content area has the full gaps already.
+    private var duoPad: Double { duo?.unfolded == true ? 0 : CenterColumnLayout.scrollPad }
+
+    /// The avatar's side beside the rail; nil where not even the smallest has room over the name on the closed device.
+    private var duoAvatar: Double? {
+        let sides = duo?.unfolded == true ? [180, 160, 140, 120, 100, 88.0] : [220, 180, 140.0]
+        guard textsHeight > 0, circlesHeight > 0 else { return sides.last }
+        let rest = textsHeight + circlesHeight + 18 * stage.compactScale + CenterColumnLayout.gap(54, min: over, stage) + 2 * duoPad
+        return sides.first { $0 + rest <= stage.contentArea().height } ?? (duo?.unfolded == true ? sides.last : nil)
+    }
+
+    /// Measured, stage pixels.
+    @State private var textsHeight = 0.0
+    @State private var circlesHeight = 0.0
+
     @ViewBuilder private func content(avatar side: Double, beside: Bool) -> some View {
+        let k = stage.scale
         VStack(spacing: stage.px(CenterColumnLayout.gap(54, min: over, stage))) {
             header(avatar: side, beside: beside)
             // The tent: a circle is narrower than its place, so the outer places reach into the margin
             circles.padding(.horizontal, duo?.pose == .tent ? -stage.px(18) : 0)
+                .onGeometryChange(for: Double.self) { $0.size.height / k } action: { if duo != nil { circlesHeight = $0 } }
         }
         // The tent: centred between the top bar's ends, not in the window, whose camera side takes room from both
         .padding(.leading, duo?.pose == .tent ? -stage.px(max(stage.safe.trailing - stage.safe.leading, 0)) : 0)
@@ -77,7 +93,11 @@ struct ProfileScreen: View {
         if beside {
             HStack(spacing: stage.px(28)) { avatar; texts }
         } else {
-            VStack(spacing: stage.px(18 * stage.compactScale)) { avatar; texts }
+            let k = stage.scale
+            VStack(spacing: stage.px(18 * stage.compactScale)) {
+                avatar
+                texts.onGeometryChange(for: Double.self) { $0.size.height / k } action: { if duo != nil { textsHeight = $0 } }
+            }
         }
     }
 
@@ -89,6 +109,7 @@ struct ProfileScreen: View {
         case .tent?: (112, 178, 2)
         case .tall?: (CircleRowLayout.duoTallSmall, CircleRowLayout.duoTallItem, CircleRowLayout.duoTallGap)
         case .clamshell?: (CircleRowLayout.duoSmall, CircleRowLayout.duoSmallItem, CircleRowLayout.duoSmallLowGap)
+        case .open? where duo?.unfolded == true, .book? where duo?.unfolded == true: (CircleRowLayout.duoOpenSmall, CircleRowLayout.duoSmallItem, CircleRowLayout.duoSmallGap)
         default: (CircleRowLayout.duoSmall, CircleRowLayout.duoSmallItem, CircleRowLayout.duoSmallGap)
         }
     }
