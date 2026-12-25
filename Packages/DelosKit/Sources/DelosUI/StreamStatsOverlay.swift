@@ -63,6 +63,9 @@ struct StreamStatsOverlay: View {
 
     // MARK: Shared
 
+    /// A text size. The overlay keeps its own sizes, but on iPhone Duo no text has less than 11 points.
+    private func text(_ size: Double) -> CGFloat { duo == nil ? stage.px(size) : stage.tpx(size) }
+
     private var locale: Locale { Locale(identifier: Bundle.module.preferredLocalizations.first ?? "en") }
 
     /// The readings in ``StatsMetric`` order.
@@ -164,8 +167,7 @@ struct StreamStatsOverlay: View {
         let shape = RoundedRectangle(cornerRadius: stage.px(18), style: .continuous)
         let bounce = stage.px(Motion.rollBounce)
         let box = motion.box.value(at: now)
-        // The picture of iPhone Duo held upright is hardly higher than the panel
-        let edge = duo?.picture == nil ? M.statsEdgeInset : 26
+        let edge = duo?.statisticsEdge ?? M.statsEdgeInset
         // Past either end the box goes rollBounce at the spring's peak, whatever its height
         func past(_ over: Double) -> CGFloat { CGFloat(min(max(over / Motion.springPeak, 0), 1)) * bounce }
         return StatsShrinkLayout(shrink: past(-box)) {
@@ -192,8 +194,8 @@ struct StreamStatsOverlay: View {
         .clipShape(shape)
         .overlay { shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)) }
         .opacity(min(max(motion.pill.value(at: now), 0), 1))
-        .padding(.leading, stage.px(M.statsEdgeInset + stage.safe.leading))
-        .padding(.trailing, stage.px(M.statsEdgeInset + stage.safe.trailing))
+        .padding(.leading, stage.px(edge + stage.safe.leading))
+        .padding(.trailing, stage.px(edge + stage.safe.trailing))
         .padding(.top, position.top ? stage.px(edge + stage.safe.top) : 0)
         .padding(.bottom, position.top ? 0 : stage.px(edge + stage.safe.bottom))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Self.alignment(position))
@@ -212,8 +214,8 @@ struct StreamStatsOverlay: View {
 
     private func kicker(_ text: String, size: Double, tracking: Double, color: RGBA) -> some View {
         Text(verbatim: text.uppercased(with: locale))
-            .font(DelosFonts.mono(stage.px(size), weight: 650))
-            .tracking(stage.px(size) * tracking)
+            .font(DelosFonts.mono(self.text(size), weight: 650))
+            .tracking(self.text(size) * tracking)
             .foregroundStyle(color.color)
             .lineLimit(1)
     }
@@ -227,8 +229,19 @@ struct StreamStatsOverlay: View {
         return HStack(spacing: 0) {
             SymbolView(symbol: Symbols.overlay, size: 20, color: colors.accentText)
             Spacer().frame(width: stage.px(10))
-            kicker(L("stats_overlay_title"), size: 12, tracking: 0.075, color: colors.accentText)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                let title = kicker(L("stats_overlay_title"), size: 12, tracking: 0.075, color: colors.accentText)
+                if duo == nil {
+                    title
+                } else {
+                    // Whole or not at all: the two readings need the header's width
+                    ViewThatFits(in: .horizontal) {
+                        title.fixedSize()
+                        Color.clear.frame(width: 0, height: 0)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
                 Text(verbatim: total)
                     .font(DelosFonts.mono(lead, weight: 650))
@@ -236,10 +249,11 @@ struct StreamStatsOverlay: View {
                     .lineLimit(1)
                     .frame(width: DelosFonts.width("000", DelosFonts.monoFont(lead, weight: 650)), alignment: .trailing)
                 Text(L("stats_overlay_ms_latency"))
-                    .font(DelosFonts.mono(stage.px(13), weight: 450))
+                    .font(DelosFonts.mono(text(13), weight: 450))
                     .foregroundStyle(colors.text2.color)
                     .lineLimit(1)
             }
+            .layoutPriority(duo == nil ? 0 : 1)
             Spacer().frame(width: stage.px(18))
             HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
                 Text(verbatim: drawn)
@@ -248,22 +262,19 @@ struct StreamStatsOverlay: View {
                     .lineLimit(1)
                     .frame(width: DelosFonts.width("000", DelosFonts.monoFont(lead, weight: 650)), alignment: .trailing)
                 Text(L("stats_overlay_fps_drawn"))
-                    .font(DelosFonts.mono(stage.px(13), weight: 450))
+                    .font(DelosFonts.mono(text(13), weight: 450))
                     .foregroundStyle(colors.text2.color)
                     .lineLimit(1)
             }
+            .layoutPriority(duo == nil ? 0 : 1)
         }
     }
 
-    /// Full with everything is this high with its margins, and without the trace, stage pixels.
-    private static let traceRoom = 590.0, formatRoom = 524.0
-
-    /// Over the picture of iPhone Duo held upright, which is lower than any other stage, the trace leaves first, then the format; the
-    /// panel never reaches the touch controls under the picture.
-    private func fullFits(_ height: Double) -> Bool { duo?.picture == nil || stage.height >= height }
+    /// The readings that leave the upright picture of iPhone Duo last of all, where it has no room for every one.
+    private static let leastOfUse: Set<StatsMetric> = [.jitter, .judder, .variation, .target]
 
     private func fullBody(now: Double, readings: [String], labels: [String], shown: Set<StatsMetric>) -> some View {
-        let base = stage.px(16)
+        let base = text(16)
         let zero = DelosFonts.width("0", DelosFonts.monoFont(base))
         let rise = stage.px(Motion.rise)
         func band(_ i: Int) -> (opacity: Double, offset: CGFloat) {
@@ -300,14 +311,22 @@ struct StreamStatsOverlay: View {
         // With DELOS Tide the measured presents are the game's pictures: their target is the game's own interval
         let cadence = (statistics.gameFPS ?? 0) > 0 ? statistics.gameFPS! : sentFPS
         let target = cadence > 0 ? 1000 / cadence : 0
-        let small = DelosFonts.mono(stage.px(12))
+        let small = DelosFonts.mono(text(12))
         let format = (StatsMetric.pages[6] + StatsMetric.pages[7]).filter { shown.contains($0) }
+        let cadenceRows = StatsMetric.range(.received, through: .judder), linkRows = StatsMetric.range(.rtt, through: .keyframeWaits)
+        let timingRows = StatsMetric.range(.host, through: .sharpen)
+        func count(_ metrics: [StatsMetric]) -> Int { metrics.count { shown.contains($0) } }
+        // A line of JetBrains Mono is 1.32 of its size, with 1 over and under it
+        let parts = duo?.picture == nil ? StreamDuo.FullParts() : duo?.fullParts(
+            height: stage.height, line: stage.textStagePx(16) * 1.32 + 2, cadence: count(cadenceRows), link: count(linkRows),
+            timing: count(timingRows), format: format.count) ?? StreamDuo.FullParts()
+        func rows(_ metrics: [StatsMetric]) -> [StatsMetric] { parts.all ? metrics : metrics.filter { !Self.leastOfUse.contains($0) } }
         return VStack(alignment: .leading, spacing: 0) {
             // The rule under the header
             Rectangle().fill(colors.line.color).frame(height: stage.px(1)).padding(.top, stage.px(8) - stage.px(1))
             Spacer().frame(height: stage.px(6))
             // Frame time trace: the last 42 real presentation intervals around the target line; nothing drawn without them
-            if fullFits(Self.traceRoom) {
+            if parts.trace {
                 VStack(spacing: stage.px(2)) {
                     HStack {
                         Text(L("stats_overlay_trace")).lineLimit(1)
@@ -328,17 +347,17 @@ struct StreamStatsOverlay: View {
             }
             HStack(alignment: .top, spacing: stage.px(12)) {
                 VStack(spacing: stage.px(6)) {
-                    group(L("stats_overlay_cadence"), StatsMetric.range(.received, through: .judder))
+                    group(L("stats_overlay_cadence"), rows(cadenceRows))
                         .opacity(band(1).opacity).offset(y: band(1).offset)
-                    group(L("stats_overlay_link"), StatsMetric.range(.rtt, through: .keyframeWaits))
+                    group(L("stats_overlay_link"), rows(linkRows))
                         .opacity(band(2).opacity).offset(y: band(2).offset)
                 }
                 .frame(maxWidth: .infinity)
                 // The total latency leads the header, not this list
-                group(L("stats_overlay_timing"), StatsMetric.range(.host, through: .sharpen), rules: true)
+                group(L("stats_overlay_timing"), timingRows, rules: true)
                     .opacity(band(1).opacity).offset(y: band(1).offset)
             }
-            if fullFits(Self.formatRoom) {
+            if parts.format {
                 Spacer().frame(height: stage.px(6))
                 VStack(alignment: .leading, spacing: 0) {
                     kicker(L("stats_overlay_format"), size: 12, tracking: 0.08, color: colors.accent2Text).padding(.bottom, stage.px(2))
@@ -392,7 +411,7 @@ struct StreamStatsOverlay: View {
             let unavailable = text == "—"
             return HStack(spacing: px(8)) {
                 Text(verbatim: tide ? "FPS" : shortLabel ?? labels[metric.rawValue])
-                    .font(DelosFonts.mono(px(16)))
+                    .font(DelosFonts.mono(self.text(16)))
                     .foregroundStyle((pin ? colors.accentText : colors.text2).color)
                     .lineLimit(1)
                     .fixedSize()
@@ -421,8 +440,8 @@ struct StreamStatsOverlay: View {
                         .font(DelosFonts.symbol(px(24), filled: false))
                         .foregroundStyle(colors.accentText.color)
                     Text(verbatim: sign)
-                        .font(DelosFonts.mono(px(15), weight: 650))
-                        .tracking(px(15) * 0.07)
+                        .font(DelosFonts.mono(self.text(15), weight: 650))
+                        .tracking(self.text(15) * 0.07)
                         .foregroundStyle(colors.accentText.color)
                         .lineLimit(1)
                         .fixedSize()
@@ -441,8 +460,8 @@ struct StreamStatsOverlay: View {
                 HStack(spacing: px(32)) {
                     ForEach(groups, id: \.section) { group in
                         Text(verbatim: pageTag(group.section).uppercased(with: locale))
-                            .font(DelosFonts.mono(px(13), weight: 650))
-                            .tracking(px(13) * 0.045)
+                            .font(DelosFonts.mono(self.text(13), weight: 650))
+                            .tracking(self.text(13) * 0.045)
                             .foregroundStyle(colors.accent2Text.color)
                             .lineLimit(1)
                             .fixedSize()

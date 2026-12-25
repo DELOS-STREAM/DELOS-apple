@@ -10,11 +10,11 @@ import Testing
 
 /// A stream in iPhone Duo's poses: where the picture, the controls, the menu and the keyboard stand, and whose finger is whose.
 @MainActor @Suite struct StreamDuoTests {
-    private static let duos = DuoTests.all.map { Duo($0) }
+    private static let duos = (DuoTests.all + [DuoWindow(size: CGSize(width: 678, height: 466), safe: EdgeInsets(top: 0, leading: 0, bottom: 20, trailing: 84))]).map { Duo($0) }
     private static let aspects = [16.0 / 9, 951.0 / 669, 4.0 / 3, 21.0 / 9, 9.0 / 16]
 
-    private static func duo(_ pose: DuoPose, aspect: Double = 16.0 / 9, touch: Bool = true, topAligned: Bool = false) -> StreamDuo {
-        StreamDuo(duos.first { $0.pose == pose }!, aspect: aspect, touch: touch, topAligned: topAligned, camera: pose == .closed ? 82 : 0)
+    private static func duo(_ pose: DuoPose, aspect: Double = 16.0 / 9, touch: Bool = true, topAligned: Bool = false, beside: Bool = false) -> StreamDuo {
+        StreamDuo(duos.first { $0.pose == pose }!, aspect: aspect, touch: touch, topAligned: topAligned, beside: beside, camera: pose == .closed ? 82 : 0)
     }
 
     // MARK: The window
@@ -55,6 +55,9 @@ import Testing
 
     /// The player's own "picture at the top" keeps the picture where it is; without it the bars around it are filled.
     @Test func thePictureAtTheTopOfItsView() throws {
+        // Without touch controls too, where it would stand in the middle
+        #expect(Self.duo(.closed, touch: false, topAligned: true).picture == Self.duo(.closed).picture)
+        #expect(Self.duo(.tall, touch: false, topAligned: true).picture?.minY == Self.duo(.tall).picture?.minY)
         let duo = Self.duo(.closed, topAligned: true)
         #expect(duo.surface.minY == duo.picture?.minY && duo.surface.maxY == duo.duo.window.maxY)
         let filled = Self.duo(.closed)
@@ -117,6 +120,96 @@ import Testing
                 #expect(grid.head.maxY < grid.tiles[0].y && grid.head.minY > 0 && grid.head.height >= StreamMenuGrid.titleHeight - 0.01, "\(pose) \(lines) \(grid.head)")
                 if let fold = duo.foldX { #expect(grid.head.maxX < fold.lowerBound / stage.scale) }
             }
+        }
+    }
+
+    /// The tour's hint has room for its card, on one side of its tile's row, which stays in view.
+    @Test func theToursHintIsClearOfItsTile() throws {
+        for pose in [DuoPose.closed, .open, .book, .tall] {
+            for lines in [1.0, 2] {
+                let grid = Self.grid(pose, count: 11, lines: lines).0
+                for i in grid.tiles.indices {
+                    guard let room = grid.hintRoom(for: i) else {
+                        #expect(i < grid.columns && grid.tiles[0].y >= StreamMenuGrid.hintHeight, "\(pose) \(i)")
+                        continue
+                    }
+                    #expect(room.height >= 420 && room.minY >= 0 && room.maxY <= grid.pages[0].maxY + 0.01, "\(pose) \(lines) \(i) \(room)")
+                    #expect(!grid.covered(i, under: room), "\(pose) \(i)")
+                    if grid.tiles[0].y >= StreamMenuGrid.hintHeight + HintSize.anchorGap { #expect(!grid.tiles.indices.contains { grid.covered($0, under: room) }) }
+                }
+            }
+        }
+    }
+
+    /// The tip of how the menu opens is away while the menu's tiles stay, and comes back unread with the next pose.
+    @Test func theSwipeTipWaitsWhileTheMenuStays() {
+        guard !FirstUseHintStore.done(.stream) else { return }
+        let count = UserDefaults.standard.integer(forKey: "hint_shown_" + HintKind.stream.key)
+        defer { UserDefaults.standard.set(count, forKey: "hint_shown_" + HintKind.stream.key) }
+        UserDefaults.standard.set(0, forKey: "hint_shown_" + HintKind.stream.key)
+        let hints = StreamFirstUseHints()
+        hints.streamStarted(input: .touch, device: TutorialDevice(), playStation: false)
+        #expect(hints.shown.map(\.kind) == [.stream])
+        hints.menuStands(true)
+        // A tile that is tapped there opens the menu: that is not the lesson
+        hints.menuOpened()
+        #expect(hints.shown.isEmpty && !FirstUseHintStore.done(.stream))
+        hints.menuStands(false)
+        #expect(hints.shown.map(\.kind) == [.stream] && FirstUseHintStore.shows(.stream))
+        hints.menuStands(false)
+        #expect(hints.shown.count == 1)
+    }
+
+    /// Full never reaches past the picture; what it can spare leaves in its order.
+    @Test func fullStatisticsFitThePicture() throws {
+        for pose in [DuoPose.closed, .tall, .clamshell] {
+            for aspect in [16.0 / 9, 4.0 / 3] {
+                let duo = Self.duo(pose, aspect: aspect), room = duo.statistics(compact: false, position: .topLeft), stage = duo.stage(in: room)
+                let zoomed = stage.zoomed(by: duo.statisticsScale(1, compact: false, width: stage.width)), line = zoomed.textStagePx(16) * 1.32 + 2
+                func height(_ rows: Int) -> Double { 80 + 2 * duo.statisticsEdge + Double(rows) * line }
+                let parts = duo.fullParts(height: zoomed.height, line: line, cadence: 6, link: 5, timing: 6, format: 6)
+                #expect(zoomed.height >= height(parts.all ? 13 : 9), "\(pose) \(aspect)")
+                #expect((!parts.trace || parts.format) && (!parts.format || parts.all))
+                // The panel has the width of its part, and its readings 11 points
+                #expect((StreamMenuLayout.statsFullWidth + 2 * duo.statisticsEdge) * zoomed.scale <= room.width + 0.01 && zoomed.tpx(12) >= 11)
+            }
+        }
+        #expect(Self.duo(.closed).statisticsScale(0.8, compact: true, width: 2000) == StreamDuo.statisticsZoom)
+    }
+
+    /// Beside the camera the tent's picture and the controls over it keep out of the band; elsewhere nothing changes.
+    @Test func theTentsPictureBesideTheCamera() {
+        let duo = Self.duo(.tent, beside: true), safe = duo.duo.safe
+        #expect(safe.leading + safe.trailing > 0)
+        #expect(duo.surface.minX == safe.leading && duo.surface.maxX == duo.duo.window.width - safe.trailing && duo.canvas == duo.surface)
+        #expect(Self.duo(.tent).canvas == nil && Self.duo(.tent).surface == duo.duo.window && Self.duo(.open, beside: true).surface == Self.duo(.open).surface)
+    }
+
+    /// No touch control stands in the fold or on another, for every kind and size.
+    @Test func noControlStandsInTheFold() throws {
+        let duo = Self.duo(.open), window = duo.duo.window.size, fold = try #require(duo.foldX), mm = 25.4 * 3 / 460
+        let across = Float(fold.lowerBound * mm)...Float(fold.upperBound * mm)
+        for kind in GeranosKind.allCases {
+            for size in [Float(0.8), 1, 1.2, 1.3] {
+                for touchpad in [false, true] {
+                    var settings = GeranosSettings()
+                    settings.kind = kind
+                    settings.size = size
+                    settings.touchpad = touchpad
+                    let layout = GeranosLayout(width: Float(window.width * mm), height: Float(window.height * mm), settings: settings, fold: across)
+                    for (i, a) in layout.controls.enumerated() {
+                        #expect(a.x + a.radius < across.lowerBound || a.x - a.radius > across.upperBound, "\(kind) \(size) \(a.button)")
+                        #expect(a.x - a.radius > 0 && a.x + a.radius < layout.width)
+                        for b in layout.controls[(i + 1)...] { #expect(hypot(a.x - b.x, a.y - b.y) > a.radius + b.radius, "\(kind) \(size) \(a.button) \(b.button)") }
+                    }
+                }
+            }
+        }
+        let bar = Int(fold.lowerBound * 3)...Int((fold.upperBound * 3).rounded(.up))
+        let panel = OscPanel(width: Int(window.width * 3), height: Int(window.height * 3), fold: bar)
+        for (id, slot) in OscDefaultLayout.compute(panel, onlyL3R3: false, showGuide: true) {
+            #expect(slot.right <= bar.lowerBound || slot.left >= bar.upperBound, "\(id)")
+            #expect(OscDefaultLayout.isDefault(id, slot, on: panel))
         }
     }
 

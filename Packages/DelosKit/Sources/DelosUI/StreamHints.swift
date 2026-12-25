@@ -29,6 +29,21 @@ final class StreamFirstUseHints {
         shown.append(contentsOf: due)
     }
 
+    /// The hint of how the menu opens, kept while the menu stands there anyway.
+    @ObservationIgnored private var withheld: (kind: HintKind, content: HintContent)?
+
+    /// The menu's tiles stay on iPhone Duo's clamshell ([stays]) or do not any more: the hint of how the menu opens waits for a pose where
+    /// it does open, without counting as read.
+    func menuStands(_ stays: Bool) {
+        if stays {
+            withheld = shown.first { $0.kind == .stream } ?? withheld
+            shown.removeAll { $0.kind == .stream }
+        } else if let hint = withheld {
+            withheld = nil
+            shown.append(hint)
+        }
+    }
+
     private func shows(_ kind: HintKind) -> Bool { FirstUseHintHost.preview == kind || FirstUseHintStore.shows(kind) }
 
     /// [kind] ended: its feature was used, or it was closed.
@@ -119,6 +134,8 @@ struct StreamHintLayers: View {
     let menuOpen: Bool
     /// iPhone Duo's window: the hints stand on one side of the fold, by the edge they speak of.
     var duo: StreamDuo?
+    /// The menu's tiles stay on the clamshell's lower half: the hints stand on the picture's.
+    var stays = false
     @Environment(\.reducedMotion) private var reduced
     /// The bottom hint's height (stage px) once placed, and the room a centred hint leaves under it, taken once as both appear so it
     /// never jumps when the other goes (`StreamHints.android.kt · StreamHintLayer`).
@@ -138,7 +155,7 @@ struct StreamHintLayers: View {
     }
 
     var body: some View {
-        let part = duo.map { $0.clamshell ? $0.bottom : $0.single }
+        let part = duo.map { $0.clamshell && !stays ? $0.bottom : $0.single }
         ZStack {
             if !menuOpen {
                 ZStack {

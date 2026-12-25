@@ -226,6 +226,8 @@ struct OscStyle {
 struct OnScreenControlsCanvas: View {
     let controls: OnScreenControls
     let palette: Palette
+    /// An upright fold of iPhone Duo's window across the view, points.
+    var fold: ClosedRange<CGFloat>?
     @Environment(\.displayScale) private var scale
 
     var body: some View {
@@ -236,13 +238,15 @@ struct OnScreenControlsCanvas: View {
             }
             .onAppear { layOut(geometry.size) }
             .onChange(of: geometry.size) { _, size in layOut(size) }
+            .onChange(of: fold) { _, _ in layOut(geometry.size) }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
     private func layOut(_ size: CGSize) {
-        controls.layOut(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()))
+        controls.layOut(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()),
+                        fold: fold.map { Int(($0.lowerBound * scale).rounded(.down))...Int(($0.upperBound * scale).rounded(.up)) })
     }
 
     private func draw(_ g: inout GraphicsContext) {
