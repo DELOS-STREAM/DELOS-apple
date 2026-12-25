@@ -29,6 +29,8 @@ public final class AudioRing: @unchecked Sendable {
     private let underruns = Atomic<Int>(0)
     private let staleFrames = Atomic<Int>(0)
     private let overflowFrames = Atomic<Int>(0)
+    /// The least frames a read left waiting since ``takeLowestFrames()``; `Int.max` when nothing was read.
+    private let lowest = Atomic<Int>(.max)
 
     func receiveUnit() { units.wrappingAdd(1, ordering: .relaxed) }
     func renderCallback(frames: Int = 0) {
@@ -72,6 +74,13 @@ public final class AudioRing: @unchecked Sendable {
         return min(written - read, maxFrames * channels) / channels
     }
 
+    /// The least sound that waited behind the output since the last call, in frames (0: it ran dry); nil when nothing was read.
+    /// Called by the writer.
+    func takeLowestFrames() -> Int? {
+        let frames = lowest.exchange(.max, ordering: .relaxed)
+        return frames == .max ? nil : frames
+    }
+
     /// Appends interleaved samples (a multiple of `channels` values). Only one thread writes.
     public func write(_ samples: UnsafeBufferPointer<Float>) {
         submitted.wrappingAdd(samples.count, ordering: .relaxed)
@@ -110,6 +119,7 @@ public final class AudioRing: @unchecked Sendable {
         (destination + first).update(from: storage.baseAddress!, count: count - first)
         (destination + count).update(repeating: 0, count: output.count - count)
         self.read.store(read + count, ordering: .releasing)
+        if written > 0 { lowest.min((written - read - count) / channels, ordering: .relaxed) }
         return count
     }
 }

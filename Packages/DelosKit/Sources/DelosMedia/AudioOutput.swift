@@ -32,6 +32,9 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
 
     private var ring: AudioRing?
     private var decoding: Decoding?
+    /// Takes the backlog a network stall leaves in the ring out of the sound again; belongs to the decoder thread.
+    private var catchUp: AudioCatchUp?
+    private var keptSoundMs = 0
     private var engine: AVAudioEngine?
     /// The system renderer of a surround stream (``AudioRendererPath/system``); it stays allocated after a fallback to the
     /// engine, which ``usesSystem`` marks for the decoder thread.
@@ -79,6 +82,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         let channels = opus.channelCount
         let ring = AudioRing(channels: channels, capacityFrames: opus.sampleRate / 4, maxFrames: ioBuffer.load(ordering: .relaxed).ringFrames(sampleRate: opus.sampleRate))
         self.ring = ring
+        catchUp = AudioCatchUp(keepMs: 0, rate: opus.sampleRate, channels: channels)
         decoding = Decoding(decoder: decoder, pcm: [Float](repeating: 0, count: opus.samplesPerFrame * channels * 2))
 
         #if !os(macOS)
@@ -569,6 +573,9 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         decodeAndPlay(packet, countUnit: true)
     }
 
+    /// The backlog a source wants to keep in the ring (the chosen buffer of a console stream); called on the thread that decodes.
+    public func keepSound(ms: Int) { keptSoundMs = ms }
+
     public func decodeAndPlay(_ packet: UnsafeRawBufferPointer?, countUnit: Bool) {
         guard let ring, let decoding else { return }
         if countUnit { ring.receiveUnit() }
@@ -582,7 +589,18 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             decoding.pcm.withUnsafeMutableBufferPointer { system.enqueue(UnsafeMutableBufferPointer(rebasing: $0.prefix(frames * ring.channels)), muted: muted) }
             return
         }
-        decoding.pcm.withUnsafeBufferPointer { ring.write(UnsafeBufferPointer(rebasing: $0.prefix(frames * ring.channels))) }
+        let lowest = ring.takeLowestFrames()
+        // One block of the output and 5 ms of the network's jitter stay, or what the source asked for
+        catchUp?.keepMs = Float(max(5 + ioBuffer.load(ordering: .relaxed).rawValue, keptSoundMs))
+        decoding.pcm.withUnsafeMutableBufferPointer {
+            let samples = UnsafeMutableBufferPointer(rebasing: $0.prefix(frames * ring.channels))
+            let played = catchUp?.play(samples, backlogMs: lowest.map { Float($0) * 1000 / Float(sampleRate) }, ranDry: lowest == 0,
+                                       nowMs: Int(DispatchTime.now().uptimeNanoseconds / 1_000_000)) ?? frames
+            ring.write(UnsafeBufferPointer(rebasing: samples.prefix(played * ring.channels)))
+        }
+        if let caughtUp = catchUp?.takeFinishedMs(), caughtUp > 0 {
+            DiagLog.i("Audio", "Caught up \(caughtUp) ms that a stall had left waiting")
+        }
     }
 }
 

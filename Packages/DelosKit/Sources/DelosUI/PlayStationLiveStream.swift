@@ -427,6 +427,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     private var playbackBefore = (underruns: 0, staleFrames: 0, overflowFrames: 0)
     /// Set with the audio output, before the first unit.
     private var audioSampleRate = 48_000
+    private var audioUnitMs = 10
     private var audioReady = false
     private var videoReady = false
     /// The console's frames on an even clock (it sends no capture time), for phase lock and Tide's pacer.
@@ -547,6 +548,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
                                                      samplesPerFrame: frame > 0 ? frame : 480, mapping: channels > 1 ? (swapChannels ? [1, 0] : [0, 1]) : [0])
             audioReady = audio.setup(configuration: .stereo, opus: opus)
             audioSampleRate = max(1, rate)
+            audioUnitMs = max(1, opus.samplesPerFrame * 1000 / audioSampleRate)
             if audioReady { audio.start() }
         }
     }
@@ -579,14 +581,25 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
         audioQueue.async { [self] in play(opus, frameIndex: frameIndex) }
     }
 
+    func psStreamAudioRepeat(opus: [UInt8], frameIndex: Int) {
+        guard audioReady, !audioParked else { return }
+        audioQueue.async { [self] in play(jitter.offerRepeat(opus, index: frameIndex)) }
+    }
+
     /// On the audio queue: one unit through the jitter buffer into the output.
     private func play(_ opus: [UInt8], frameIndex: Int) {
         audio.receiveAudioUnit()
-        for packet in jitter.offer(opus, index: frameIndex) {
+        play(jitter.offer(opus, index: frameIndex))
+        logAudio()
+    }
+
+    private func play(_ units: [[UInt8]?]) {
+        // The chosen start depth stays in the output's ring, which this buffer fills at once
+        audio.keepSound(ms: jitter.startFrames * audioUnitMs)
+        for packet in units {
             if let packet { packet.withUnsafeBytes { audio.decodeAndPlay($0, countUnit: false) } }
             else { audio.decodeAndPlay(nil, countUnit: false) }
         }
-        logAudio()
     }
 
     /// Every 5 s while sound comes: the units received, those that came too late to play, concealed or jumped over, the
@@ -599,7 +612,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
         let units = jitter.takeCounters()
         let health = audio.playbackHealth ?? playbackBefore
         let ms = { (frames: Int) in frames * 1000 / self.audioSampleRate }
-        DiagLog.i("Audio", "PS audio 5 s: packets=\(units.received) late=\(units.late) concealed=\(units.concealed) skipped=\(units.skipped) resets=\(units.resets) underruns=\(health.underruns - playbackBefore.underruns) dropped-stale-ms=\(ms(health.staleFrames - playbackBefore.staleFrames)) dropped-full-ms=\(ms(health.overflowFrames - playbackBefore.overflowFrames))")
+        DiagLog.i("Audio", "PS audio 5 s: packets=\(units.received) late=\(units.late) repaired=\(units.repaired) concealed=\(units.concealed) skipped=\(units.skipped) resets=\(units.resets) underruns=\(health.underruns - playbackBefore.underruns) dropped-stale-ms=\(ms(health.staleFrames - playbackBefore.staleFrames)) dropped-full-ms=\(ms(health.overflowFrames - playbackBefore.overflowFrames))")
         playbackBefore = health
     }
 
@@ -689,6 +702,8 @@ struct PSAudioJitter: Sendable {
         var skipped = 0
         /// Starts from scratch after a gap of more than 200 ms.
         var resets = 0
+        /// Lost units that a later packet's copy replaced in time.
+        var repaired = 0
     }
 
     mutating func takeCounters() -> Counters {
@@ -702,6 +717,19 @@ struct PSAudioJitter: Sendable {
     }
 
     private func distance(_ index: Int) -> Int { (index - next) & 0xFFFF }
+
+    /// A copy of an earlier unit: taken only for a unit that is missing and still to be played. Before playback starts a copy
+    /// would fill the start depth with older sound and keep the stream late.
+    mutating func offerRepeat(_ packet: [UInt8], index raw: Int, now: ContinuousClock.Instant = .now) -> [[UInt8]?] {
+        guard next >= 0, distance(raw & 0xFFFF) < 0x8000, queue[raw & 0xFFFF] == nil,
+              let lastAcceptedAt, lastAcceptedAt.duration(to: now) <= .milliseconds(200) else { return [] }
+        let received = counters.received
+        defer {
+            counters.received = received
+            counters.repaired += 1
+        }
+        return offer(packet, index: raw, now: now)
+    }
 
     /// Takes one unit and returns what can play now, in order (nil: conceal one lost unit).
     mutating func offer(_ packet: [UInt8], index raw: Int, now: ContinuousClock.Instant = .now) -> [[UInt8]?] {

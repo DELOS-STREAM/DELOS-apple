@@ -66,6 +66,27 @@ struct PlayStationJitterTests {
         #expect(j.offer([4], index: 4, now: start.advanced(by: .milliseconds(100))) == [nil, [4]])
     }
 
+    /// A packet carries copies of earlier units before its own: a lost one is played from its copy instead of concealed.
+    @Test func aRepeatedUnitFillsOnlyAHole() {
+        var j = PSAudioJitter(startFrames: 2, maxFrames: 8)
+        let start = ContinuousClock.now
+        // Before playback a copy would fill the start depth with older sound
+        #expect(j.offerRepeat([1], index: 9, now: start).isEmpty)
+        #expect(j.offer([2], index: 10, now: start).isEmpty)
+        #expect(j.offerRepeat([2], index: 10, now: start).isEmpty)
+        #expect(j.offer([3], index: 11, now: start) == [[2], [3]])
+        #expect(j.offerRepeat([3], index: 11, now: start).isEmpty)
+        // 12 was lost; the packet of 13 brings it along
+        #expect(j.offerRepeat([4], index: 12, now: start) == [[4]])
+        #expect(j.offer([5], index: 13, now: start) == [[5]])
+        // The late original is not played again
+        #expect(j.offer([4], index: 12, now: start).isEmpty)
+        #expect(j.takeCounters() == PSAudioJitter.Counters(received: 4, late: 1, repaired: 1))
+        // After a gap the buffer starts over, from new units only
+        #expect(j.offerRepeat([9], index: 14, now: start.advanced(by: .milliseconds(300))).isEmpty)
+        #expect(j.takeCounters() == PSAudioJitter.Counters())
+    }
+
     /// The audio diagnostic's counts: what came too late, what was concealed or jumped over and the restarts after a gap.
     @Test func countsWhatHappenedToTheUnits() {
         var j = PSAudioJitter(startFrames: 1, maxFrames: 8)
