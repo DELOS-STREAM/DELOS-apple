@@ -342,6 +342,8 @@ struct ArtworkFilterStrip: View {
     /// The compact toolbar, where the strip has what the pills leave (Android ArtworkScreen.kt:883 `scrolls`): one row that
     /// scrolls with faded ends when the chips need more.
     var scrolls = false
+    /// The order's name beside the count; without it where it would be cut.
+    var showsSort = true
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -386,10 +388,12 @@ struct ArtworkFilterStrip: View {
                     }
                 if refreshing { RingSpinner(size: 26) }
                 if !filters.active {
-                    Text(filters.sort.first)
-                        .font(DelosFonts.figtree(stage.tpx(21)))
-                        .foregroundStyle(colors.text3.color)
-                        .lineLimit(1)
+                    if showsSort {
+                        Text(filters.sort.first)
+                            .font(DelosFonts.figtree(stage.tpx(21)))
+                            .foregroundStyle(colors.text3.color)
+                            .lineLimit(1)
+                    }
                 } else {
                     // The chips keep the focus spacing between them; the result line keeps its 12
                     HStack(spacing: stage.px(GlideLook.chipGap)) {

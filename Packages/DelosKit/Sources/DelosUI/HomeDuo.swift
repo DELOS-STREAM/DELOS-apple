@@ -398,16 +398,6 @@ private struct DuoReflow: ViewModifier {
     }
 }
 
-/// The room the content came in with: what fades out is still told the new layout's, and would break its lines anew while it goes.
-private struct KeepsWidth: ViewModifier {
-    let width: CGFloat
-    @State private var own: CGFloat?
-    func body(content: Content) -> some View {
-        content.frame(width: own ?? width, alignment: .leading)
-            .onAppear { own = width }
-    }
-}
-
 /// The ratings in one line on iPhone Duo: the critics' and the players' rings with their names and how many rated, and the age rating's badge. A
 /// ring nobody rated yet is left out. Where the counts' words do not fit the numbers stand alone.
 struct HomeDuoRatings: View {

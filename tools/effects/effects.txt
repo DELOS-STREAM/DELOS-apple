@@ -52,7 +52,7 @@ StreamPopover.swift | shadow | 1 | bounded: the slider's knob, 6 px round one sm
 GameOverviewDock.swift | shadow | 2 | bounded: the knobs of the trailer's bar and volume, 2 px round a 24 px circle
 GameOverviewParts.swift | shadow | 2 | absent: the touch hint's chevrons
 GameOverviewParts.swift | clock | 2 | off: Bob by LightLook.loops; the focus ring's runs only while it glides
-ArtworkScreen.swift | visual effect | 1 | absent: an offset of iPhone Duo's panel while its picture unfolds
+DuoLayer.swift | visual effect | 1 | absent: an offset of iPhone Duo's panels while its picture unfolds
 ArtworkFilterUI.swift | clock | 1 | bounded: runs only while the focus ring glides
 ContextMenuLayer.swift | mask | 1 | bounded: the lit top edge of one card, still once the menu is open
 ContextMenuLayer.swift | offscreen layer | 1 | bounded: the same edge

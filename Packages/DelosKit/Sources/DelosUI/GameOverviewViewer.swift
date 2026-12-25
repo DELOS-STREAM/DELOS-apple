@@ -341,7 +341,8 @@ struct OverviewViewer: View {
                     .frame(maxWidth: duo == nil ? nil : stage.px(room), alignment: .leading)
                     .padding(.leading, stage.px(start))
                     .padding(.top, stage.px(fit.closeTop))
-                    .transition(drop)
+                    // The open device's dock says it itself: with the new display it is gone at once
+                    .transition(duo == nil || reduced ? drop : AnyTransition(ViewerCaptionDrop()))
             }
             closeButton(stage)
                 // At the content area's top (no status bar here: the rule's gap under the edge and the cutout, its focus growth and
@@ -889,6 +890,15 @@ private struct ViewerImage: View {
         guard !Task.isCancelled else { return nil }
         if let decoded { OverviewImageMemory.store(decoded, key) }
         return decoded
+    }
+}
+
+/// The caption's way in and out (``DockRise``), at once where iPhone Duo's pose is (``DuoMotion/still``).
+private struct ViewerCaptionDrop: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content.modifier(DockRise(y: phase == .willAppear ? -14 : 0, opacity: phase.isIdentity ? 1 : 0))
+            .animation(DuoMotion.still ? nil : phase == .didDisappear ? .timingCurve(0.4, 0, 1, 1, duration: 0.24)
+                : .timingCurve(0.16, 1, 0.3, 1, duration: 0.42).delay(0.092), value: phase.isIdentity)
     }
 }
 

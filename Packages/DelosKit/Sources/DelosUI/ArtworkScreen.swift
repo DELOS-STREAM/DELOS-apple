@@ -356,12 +356,11 @@ private struct ArtworkContent: View, Equatable {
                     .environment(\.stage, duo.stage(in: side))
                     .frame(width: side.width, height: side.height)
                     // It stands in the window while the column it is laid out in glides to its half
-                    .visualEffect { effect, proxy in
-                        let now = proxy.frame(in: .global)
-                        return effect.offset(x: side.minX - now.minX, y: side.minY - now.minY)
-                    }
+                    .duoPinned(side)
+                    // Fading out it keeps its own pose's layout
+                    .environment(\.duo, duo)
                     .offset(x: side.minX - duo.column.minX, y: side.minY - duo.column.minY)
-                    .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .opacity.animation(.easeOut(duration: Motion.exit / 1000))))
+                    .transition(.duoFade(in: DuoMotion.side, out: DuoMotion.sideOut))
             }
             if duo != nil { ArtworkRestingTile(model: model, focus: focus) }
             if stage.duo != nil { duoParts } else if stage.compact { compactParts } else { standardParts }
@@ -413,7 +412,7 @@ private struct ArtworkContent: View, Equatable {
         // The panel under iPhone Duo's fold says it
         let info = duo?.side == nil && ArtworkLayout.hasInfo(width: contentWidth, stage)
         let viewport = ArtworkLayout.viewport(stage, info: info)
-        let infoY = stage.height - SettingsLayout.bottom(stage) - ArtworkLayout.infoHeight
+        let infoHeight = ArtworkLayout.infoHeight(stage), infoY = stage.height - SettingsLayout.bottom(stage) - infoHeight
         let tab = model.tab
         let sized = { ArtworkGrid.compact(width: $0, viewport: viewport, ratio: tab.ratio, minTile: tab.compactMin, maxTile: tab.compactMax) }
         // On iPhone Duo a focused tile's and pill's ring ends at the content's side
@@ -454,9 +453,11 @@ private struct ArtworkContent: View, Equatable {
                       canStep: { _ in !model.sheetOpen }, onStep: swipeTab)
             .offset(y: stage.px(gridY + ArtworkLayout.gridInset))
         if info {
-            ArtworkInfoStrip(model: model, focus: focus)
-                .frame(width: stage.px(contentWidth), height: stage.px(ArtworkLayout.infoHeight))
+            ArtworkInfoStrip(model: model, focus: focus, height: infoHeight)
+                .frame(width: stage.px(contentWidth), height: stage.px(infoHeight))
                 .offset(x: stage.px(margin), y: stage.px(infoY))
+                // The clamshell's panel leaves its place first
+                .transition(duo == nil ? .opacity : .duoFade(in: .easeOut(duration: 0.25).delay(0.16), out: .easeOut(duration: 0.12)))
         }
         // The sheet lies over the toolbar's row: its own count and Done stand in for it (ArtworkScreen.kt:697-703)
         ArtworkSheetLayer(model: model, left: margin, right: margin, top: toolbarY, onReset: resetFilters, onClose: closeSheet)
@@ -501,7 +502,7 @@ private struct ArtworkContent: View, Equatable {
             ArtworkInfoStrip(model: model, focus: focus)
                 .frame(width: stage.px(layout.width), height: stage.px(ArtworkLayout.infoHeight))
                 .offset(x: stage.px(left), y: stage.px(layout.info))
-                .transition(.opacity.animation(.easeOut(duration: Motion.exit / 1000)))
+                .transition(.duoFade(in: .easeOut(duration: Motion.exit / 1000), out: .easeOut(duration: Motion.exit / 1000)))
         }
         ArtworkSheetLayer(model: model, left: left, right: right, top: layout.chip, onReset: resetFilters, onClose: closeSheet)
         ArtworkRailActions(model: model, enabled: actions.artwork.enabled, onSearch: search, onFilter: openSheet)
@@ -529,6 +530,9 @@ private struct ArtworkContent: View, Equatable {
         let choice = ArtToolbarLayout.label(
             available: contentWidth, fixed: stripWidth + filterWidth,
             labels: labels.indices.map { pillChrome + width("search\($0)") + 2 * ArtworkLayout.toolbarGap })
+        // iPhone Duo leaves the order's name out instead of cutting it: the focus air to Search counts
+        let room = contentWidth - filterWidth - pillChrome - width("search\(choice)") - 2 * ArtworkLayout.toolbarGap
+        let showsSort = stage.duoSide == nil || stripWidth + 2 * 12 <= room
         let pill = DelosFonts.figtree(stage.tpx(24), .semibold)
         var measured: [(String, String, Font)] = labels.enumerated().map { ("search\($0.offset)", $0.element, pill) }
         measured.append(("filter", L("artwork_filter"), pill))
@@ -540,9 +544,11 @@ private struct ArtworkContent: View, Equatable {
                     ArtworkFilterStrip(
                         tab: model.tab, filters: filters, images: images.count, total: model.total, refreshing: model.refreshing,
                         focus: focus, onClear: { chip in model.filtersByTab[model.tab] = ArtFilterRules.clear(filters, chip) },
-                        onReset: resetFilters, scrolls: true)
+                        onReset: resetFilters, scrolls: true, showsSort: showsSort)
                 }
             }
+            // On iPhone Duo the line begins at the content's side: its scroll view keeps 12 px for a focused chip
+            .padding(.leading, stage.duoSide == nil ? 0 : -stage.px(12))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .breathingSpace(BreathingPair(before: nil, beforeSize: 0, after: FocusSpacing.pill, afterSize: searchWidth, gap: ArtworkLayout.toolbarGap),
                             beforeLit: false, afterLit: focus.focused == AnyHashable(ArtworkScreen.searchID), edge: .trailing)
@@ -883,7 +889,6 @@ private struct ArtworkGridView: View {
                         .padding(.trailing, stage.px(right - layout.overhang))
                         .padding(.top, stage.px(edges?.padTop ?? 46))
                         .padding(.bottom, stage.px(compact?.grid.padBottom ?? 96))
-                        .background(ArtworkGridRest(focus: focus))
                         // A 2-D grid: Up and Down keep the column
                         .onChange(of: all, initial: true) { _, now in
                             focus.keepColumn(in: "artwork-grid", items: now.map { AnyHashable($0.image.map { ArtworkScreen.tileID($0.id) } ?? ArtworkScreen.noneID) })
@@ -918,24 +923,6 @@ private struct ArtworkGridView: View {
                 .equatable()
         }
         .staggerEntrance(index: place < Motion.staggerCap ? place : nil)
-    }
-}
-
-/// The focused tile of a grid that appears on iPhone Duo's inner display (the device turned or bent) rests at its line as after a move of the
-/// focus: the first reveal, before the tiles are laid out, only centres it, which cut the first row's ring off.
-private struct ArtworkGridRest: View {
-    let focus: FocusModel
-    @Environment(\.focusReveal) private var reveal
-    @Environment(\.duo) private var duo
-
-    var body: some View {
-        // Once a tile has the focus: the choices may still load as the grid appears
-        let onTile = ArtworkScreen.isTile(focus.focused)
-        Color.clear.task(id: onTile) {
-            guard onTile, duo?.unfolded == true else { return }
-            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
-            reveal?.viewportResized()
-        }
     }
 }
 
@@ -1422,6 +1409,7 @@ private struct TileDownloadBar: View {
 private struct ArtworkInfoStrip: View {
     let model: ArtworkModel
     let focus: FocusModel
+    var height = ArtworkInfoLayout.minHeight
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -1474,7 +1462,7 @@ private struct ArtworkInfoStrip: View {
         // As high as the content needs plus air, never under the design's 84 px; the plate is the whole frame, not the content
         .padding(.horizontal, stage.px(30))
         .padding(.vertical, stage.px(ArtworkInfoLayout.padding))
-        .frame(maxWidth: .infinity, minHeight: stage.px(ArtworkInfoLayout.minHeight), alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: stage.px(height), alignment: .leading)
         .background {
             GlassShape(shape, tint: colors.surface, role: .panel).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }

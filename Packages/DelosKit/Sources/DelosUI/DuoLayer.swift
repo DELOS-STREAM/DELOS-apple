@@ -78,14 +78,41 @@ extension AnyTransition {
     static func duoFade(in arriving: Animation, out leaving: Animation) -> AnyTransition { AnyTransition(DuoFade(arriving: arriving, leaving: leaving)) }
 }
 
+/// The room the content came in with: what fades out is still told the new layout's, and would break its lines anew while it goes. Nil: no change.
+struct KeepsWidth: ViewModifier {
+    let width: CGFloat?
+    @State private var own: CGFloat?
+    func body(content: Content) -> some View {
+        content.frame(width: own ?? width, alignment: .leading)
+            .onAppear { own = width }
+    }
+}
+
+extension DuoMotion {
+    /// A panel leaves before what takes its place comes.
+    static let sideOut = Animation.easeOut(duration: 0.14)
+    /// The pose has changed at once: nothing that comes or goes with it may take its time.
+    @MainActor static var still: Bool { DuoDevice.shared.settling && current == nil }
+}
+
+extension View {
+    /// Stands at [rect] of the window (points) while what it is laid out in glides: a view that comes in on the way is placed in the final layout,
+    /// whose own place is still moving.
+    func duoPinned(_ rect: CGRect) -> some View {
+        self.visualEffect { effect, proxy in
+            let now = proxy.frame(in: .global)
+            return effect.offset(x: rect.minX - now.minX, y: rect.minY - now.minY)
+        }
+    }
+}
+
 private struct DuoFade: Transition {
     let arriving: Animation
     let leaving: Animation
 
     func body(content: Content, phase: TransitionPhase) -> some View {
-        let still = DuoDevice.shared.settling && DuoMotion.current == nil
         content.opacity(phase.isIdentity ? 1 : 0)
-            .animation(still ? nil : phase == .didDisappear ? leaving : arriving, value: phase.isIdentity)
+            .animation(DuoMotion.still ? nil : phase == .didDisappear ? leaving : arriving, value: phase.isIdentity)
     }
 }
 

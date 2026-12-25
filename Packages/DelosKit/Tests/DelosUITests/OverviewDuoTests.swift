@@ -130,6 +130,40 @@ import Testing
         #expect(held.side == nil)
     }
 
+    /// Only a page nothing of which can glide leaves as a picture: a scrolled one that unfolds, and the upright one that bends. Never where the pose
+    /// comes at once.
+    @Test func aPageThatCannotGlideIsSwapped() {
+        let motion = DuoMotion.current
+        defer { DuoMotion.current = motion }
+        var window = DuoTests.all[1]
+        window.unfolded = false
+        let held = Duo(window), open = Self.duos[1], clamshell = Self.duos[3], tall = Self.duos[4], veil = OverviewDuoVeilState()
+        func swaps(_ old: Duo, _ now: Duo, scroll: Double = 0) -> Bool {
+            veil.shown = old
+            return veil.swaps(to: now, scroll: scroll)
+        }
+        DuoMotion.current = DuoMotion.unfold
+        #expect(swaps(held, open, scroll: 300) && !swaps(held, open) && !swaps(open, held, scroll: 300))
+        #expect(!swaps(Self.duos[0], open, scroll: 300), "another display: the system's own picture")
+        #expect(swaps(tall, clamshell) == (tall.window == clamshell.window))
+        DuoMotion.current = nil
+        #expect(!swaps(held, open, scroll: 300))
+    }
+
+    /// The long notes of a game with few ratings stand in another row once the page is wide; the short ones stay and glide.
+    @Test func theRatingsRowIsTheSameInBothPosesWhereItFits() {
+        let closed = Self.duos[0].stage(in: Self.duos[0].column), open = Self.open.stage(in: Self.open.column)
+        func rows(_ details: GameDetails) -> [Int] {
+            let content = OverviewContent(details: details, library: [], region: nil)
+            return [(closed, closed.width - closed.safe.trailing), (open, open.width)].map {
+                OverviewDuoMeasure.ratingRow(content, width: $0.1 - 2 * Duo.margin, stage: $0.0)
+            }
+        }
+        let sparse = rows(DemoOverview.sparse(3))
+        #expect(sparse[0] != sparse[1])
+        for row in rows(DemoOverview.complete(1)) + sparse { #expect((0...3).contains(row)) }
+    }
+
     @Test func anItemThePanelHasNoRoomForGivesTheFocusToTheLastOne() {
         let ids = ["ov-facts", "ov-media-0", "ov-media-1", "ov-similar-0"]
         #expect(OverviewDuoOpening.heir(of: "ov-media-7", on: ids) == "ov-media-1" && OverviewDuoOpening.heir(of: "ov-similar-3", on: ids) == "ov-similar-0")
