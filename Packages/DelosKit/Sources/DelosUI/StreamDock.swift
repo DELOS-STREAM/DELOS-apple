@@ -639,8 +639,10 @@ struct StreamMenu: View {
         // The menu that stays: a tile a finger touches takes the input for what it does
         if stays, !controller.menuOpen {
             guard item != .resume else { return }
-            openedByTile = true
-            if item != .keyboard { controller.openMenu() }
+            if item != .keyboard {
+                openedByTile = true
+                controller.openMenu()
+            }
         }
         switch item {
         case .resume: controller.closeMenu()
