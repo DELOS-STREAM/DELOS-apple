@@ -120,6 +120,9 @@ public struct Stage: Equatable, Sendable {
     public private(set) var duo: DuoInsets?
     /// No hint bar stands on this stage: the half above the fold of iPhone Duo's clamshell, whose hint bar is below it.
     public internal(set) var footerless = false
+    /// The content's side on iPhone Duo's upright and bent inner display, the header's own; nil elsewhere. Where a focused element ends, its ring
+    /// included.
+    public internal(set) var duoSide: Double?
 
     /// The smallest text size on this platform where it is one size on every stage: ``tvMinimumText`` on tvOS; elsewhere nil, the
     /// stage's own (``smallestText(scale:)``).
