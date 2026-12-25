@@ -353,17 +353,17 @@ struct HomeDuoInfo: View {
             switch layout.shape {
             case .column, .open:
                 InfoRow(playtime: playtime, height: StatLines.row, hasFacts: false, hasTags: false, above: true) { EmptyView() } tags: { EmptyView() }
-                    .modifier(DuoReflow(shape: layout.shape))
+                    .modifier(DuoReflow(shape: layout.shape, width: stage.px(layout.width)))
                     .modifier(Place(y: block.stats - layout.top))
                 if badges.hasFacts || badges.hasTags {
                     BadgeStrip(hasFacts: badges.hasFacts, hasTags: badges.hasTags, facts: { badges.facts }, tags: { badges.tags })
                         .frame(height: stage.px(HomeDuoLayout.pills))
-                        .modifier(DuoReflow(shape: layout.shape))
+                        .modifier(DuoReflow(shape: layout.shape, width: stage.px(layout.width)))
                         .modifier(Place(y: block.pills - layout.top))
                 }
             case .tall:
                 InfoRow(playtime: playtime, height: StatLines.row, hasFacts: badges.hasFacts, hasTags: badges.hasTags, above: false) { badges.facts } tags: { badges.tags }
-                    .modifier(DuoReflow(shape: layout.shape))
+                    .modifier(DuoReflow(shape: layout.shape, width: stage.px(layout.width)))
                     .modifier(Place(y: block.stats - layout.top))
             }
             if let y = block.about, let text {
@@ -374,9 +374,8 @@ struct HomeDuoInfo: View {
                     .foregroundStyle(colors.text.color)
                     .textShadow(color: .black.opacity(0.55), radius: stage.px(4), y: stage.px(2), themed: true)
                     // Its lines break anew in another pose: the old and the new ones cross-fade on the way, no word travels
-                    .frame(width: stage.px(layout.width), alignment: .leading)
-                    .fixedSize()
-                    .modifier(DuoReflow(shape: layout.shape))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .modifier(DuoReflow(shape: layout.shape, width: stage.px(layout.width)))
                     .modifier(Place(y: y - layout.top))
             }
             if let y = block.ratings, let content {
@@ -399,10 +398,21 @@ struct HomeDuoInfo: View {
 /// What stands in other lines or with other parts in another pose: the old one fades out as the glide begins, the new one in on the way.
 private struct DuoReflow: ViewModifier {
     let shape: HomeDuoLayout.Shape
+    let width: CGFloat
 
     func body(content: Content) -> some View {
-        content.id(shape)
-            .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.3).delay(0.22)), removal: .opacity.animation(.easeOut(duration: 0.18))))
+        content.modifier(KeepsWidth(width: width)).id(shape)
+            .transition(.duoFade(in: .easeOut(duration: 0.3).delay(0.22), out: .easeOut(duration: 0.18)))
+    }
+}
+
+/// The room the content came in with: what fades out is still told the new layout's, and would break its lines anew while it goes.
+private struct KeepsWidth: ViewModifier {
+    let width: CGFloat
+    @State private var own: CGFloat?
+    func body(content: Content) -> some View {
+        content.frame(width: own ?? width, alignment: .leading)
+            .onAppear { own = width }
     }
 }
 

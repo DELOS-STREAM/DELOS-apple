@@ -198,7 +198,11 @@ public final class MetalRenderer: VideoRenderer {
         layer.frame = bounds
         layer.contentsScale = scale
         let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
-        if size.width > 0, size.height > 0 { layer.drawableSize = size }
+        if size.width > 0, size.height > 0 {
+            // Until the next picture comes, the last one keeps its shape on a surface that changed (iPhone Duo's poses): never stretched
+            if layer.drawableSize.width > 0, layer.drawableSize != size { layer.contentsGravity = .resizeAspect }
+            layer.drawableSize = size
+        }
         CATransaction.commit()
     }
 

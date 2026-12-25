@@ -65,7 +65,6 @@ VolumeDial.swift | clock | 1 | absent: VolumeDialModel.isSupported is iPhone and
 HeldBlocks.swift | endless animation | 1 | off: LightLook.loops, the bars stand still; in the full look only while a direction is held
 PulseOutline.swift | endless animation | 1 | off: its callers, the start screen's PulseRing and the cover's FocusPulse, ask LightLook.on
 HomeScreen.swift | clock | 1 | off: FocusPulse, the same gate
-HomeScreen.swift | visual effect | 1 | absent: iPhone Duo alone, the row's glide between two poses
 LayerBob.swift | endless animation | 1 | off: GameInfoHint.bobPaused (LightLook.loops)
 SideMenuHeader.swift | endless animation | 1 | off: SidePCDot by LightLook.loops; the colour tells the state
 StatusDot.swift | endless animation | 1 | bounded: a 14 px dot that pulses only while something is being checked

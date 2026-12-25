@@ -12,7 +12,7 @@ struct DuoSide: View {
             panel
                 .environment(\.stage, duo.stage(in: side))
                 .duoPlaced(side, in: duo)
-                .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .opacity.animation(.easeOut(duration: Motion.exit / 1000))))
+                .transition(.duoFade(in: DuoMotion.side, out: .easeOut(duration: Motion.exit / 1000)))
         }
     }
 

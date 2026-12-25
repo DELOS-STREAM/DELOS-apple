@@ -72,9 +72,20 @@ extension DuoMotion {
 extension AnyTransition {
     /// What stands in other places once iPhone Duo's picture has unfolded: it leaves as the glide begins and comes back near its end, so nothing
     /// crosses anything else on the way.
-    static var duoReflow: AnyTransition {
-        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.3).delay(0.45)),
-                    removal: .opacity.animation(.easeOut(duration: 0.12)))
+    static var duoReflow: AnyTransition { .duoFade(in: .easeOut(duration: 0.3).delay(0.45), out: .easeOut(duration: 0.12)) }
+
+    /// A fade by its own times. Where a pose comes at once (closing, reduced motion's change in the dark) it is there and gone at once too.
+    static func duoFade(in arriving: Animation, out leaving: Animation) -> AnyTransition { AnyTransition(DuoFade(arriving: arriving, leaving: leaving)) }
+}
+
+private struct DuoFade: Transition {
+    let arriving: Animation
+    let leaving: Animation
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        let still = DuoDevice.shared.settling && DuoMotion.current == nil
+        content.opacity(phase.isIdentity ? 1 : 0)
+            .animation(still ? nil : phase == .didDisappear ? leaving : arriving, value: phase.isIdentity)
     }
 }
 
