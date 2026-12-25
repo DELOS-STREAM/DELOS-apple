@@ -60,7 +60,7 @@ extension AnyTransition {
     /// What stands in other places once iPhone Duo's picture has unfolded: it leaves as the glide begins and comes back near its end, so nothing
     /// crosses anything else on the way.
     static var duoReflow: AnyTransition {
-        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.3).delay(DuoMotion.unfoldDelay + 0.45)),
+        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.3).delay(0.45)),
                     removal: .opacity.animation(.easeOut(duration: 0.12)))
     }
 }
