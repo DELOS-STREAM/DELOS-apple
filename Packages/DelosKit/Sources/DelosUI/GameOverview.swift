@@ -104,6 +104,9 @@ final class OverviewSession {
     var details: GameDetails?
     let focus = FocusModel(initial: OverviewNavigation.initialFocus)
     let ring = OverviewRing()
+    /// The ring of iPhone Duo's left half (``OverviewDuoSide``) and what stands there.
+    let sideRing = OverviewRing()
+    @ObservationIgnored let duoMemo = OverviewDuoMemo()
     /// The viewer's item, nil when it is closed: an index into [viewerMedia].
     var viewer: Int?
     var viewerControlsVisible = true
@@ -284,20 +287,21 @@ struct GameOverview: View {
     let onJump: (HostApp) -> Void
     /// The library's focus model (Play offers the running game's menu through it, on the cover that keeps the focus).
     let libraryFocus: FocusModel
-    @Environment(GameMetadataModel.self) private var metadata
-    @Environment(HomeArt.self) private var art
+    @Environment(GameMetadataModel.self) var metadata
+    @Environment(HomeArt.self) var art
     @Environment(\.heroLook) private var heroLook
     @Environment(HostStore.self) private var hosts
-    @Environment(\.stage) private var stage
-    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) var stage
+    @Environment(\.delosColors) var colors
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.openURL) private var openURL
-    @Namespace private var buttonRing
+    @Environment(\.duo) var duo
+    @Namespace var buttonRing
     @State private var headerMemo = OverviewHeaderMemo()
     /// Game info's first-use hint (owner, 2026-12-16; GameOverview.kt:500): over the cue once the page has opened, the cue lifted above
     /// its scrim (``HintLift``); scrolling down is what it teaches. Whether the cue is on the page.
     @State private var firstUse = FirstUseHintState(.gameInfo)
-    @State private var cueShown = false
+    @State var cueShown = false
 
     /// The cue still shows: the page is scrolled less than 160 px (GameOverview.kt `cueVisible`).
     private var cueVisible: Bool { session.scroll < stage.px(160) }
@@ -306,7 +310,9 @@ struct GameOverview: View {
     /// hint glyphs' top, so nothing runs behind the hint labels on any layout (L1; GameOverview.kt `pageFade`; the Steam Deck's hint
     /// bar stood over the streaming card's text).
     private var fadeBottom: (solid: Double, clear: Double) {
-        (stage.contentArea(.statusBar, .hintBar).bottom,
+        // Beside iPhone Duo's rail there is no hint bar with touch: the page runs on to the home indicator
+        if stage.duo != nil { return OverviewDuoSize.pageFade(hints: kind != .touch, safeBottom: stage.safe.bottom) }
+        return (stage.contentArea(.statusBar, .hintBar).bottom,
                 ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom))
     }
 
@@ -317,15 +323,24 @@ struct GameOverview: View {
             OverviewContent(details: $0, library: library, region: Locale.current.region?.identifier)
         }
         // The header's layout (C / C2 on a compact stage: the ratings and stats open the page as the glance strip)
-        let fit = OverviewHeaderMeasure.fit(stage: stage, app: session.app, content: content, data: metadata.data(for: session.app), memo: headerMemo)
+        let fit = OverviewHeaderMeasure.fit(stage: stage, app: session.app, content: content, data: metadata.data(for: session.app), memo: headerMemo,
+                                            duo: OverviewDuoShape(duo))
+        let side = OverviewDuoMeasure.plan(content, duo: duo, memo: session.duoMemo)
         ZStack(alignment: .topLeading) {
-            OverviewBackdrop(session: session)
+            OverviewBackdrop(session: session).duoBackdrop()
+            // The opened iPhone Duo's left half, beside this screen's own part of the window
+            if let duo, let rect = duo.side {
+                OverviewDuoSide(session: session, content: content, plan: side, actions: actions, onJump: onJump)
+                    .environment(\.stage, duo.stage(in: rect))
+                    .frame(width: rect.width, height: rect.height)
+                    .offset(x: rect.minX - duo.main.minX, y: rect.minY - duo.main.minY)
+            }
             // Its own view: the flight's start and the swap of covers do not evaluate the page again
             OverviewFlightLayer(session: session)
             // The page rises with the flight (the settle spring) and sinks back as it closes (`page.animate`), transforms
             // only; its parts fade in and out on their own (``Rise``), the title flies and the cover lands
             // Its surfaces are tinted, not glass: the backdrop under them is blurred already (``glassFlat``)
-            page(content)
+            page(content, side: side)
                 .environment(\.glassFlat, true)
                 .animation(session.shown ? OverviewMotion.settle
                            : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageSink / 1000)) {
@@ -341,6 +356,7 @@ struct GameOverview: View {
         .onChange(of: cueVisible) { _, visible in if !visible { firstUse.finish() } }
         // The header cover's slot as laid out now: the flight lands there, also when the details changed the layout meanwhile
         .onChange(of: OverviewMotion.headerSlot(stage, fit), initial: true) { _, slot in session.headerSlot = slot }
+        .modifier(OverviewDuoOpening(session: session, side: side))
         .task(id: session.shown) {
             session.buttonsVisible = false
             guard session.shown else { return }
@@ -361,13 +377,14 @@ struct GameOverview: View {
 
     // MARK: Page
 
-    private func page(_ content: OverviewContent?) -> some View {
-        let side = layout.side + stage.safe.leading
+    /// [side]: what stands on the opened iPhone Duo's left half instead of here.
+    private func page(_ content: OverviewContent?, side: OverviewDuoPlan?) -> some View {
+        let start = layout.side + stage.safe.leading, duo = layout.duo != nil
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                header(content)
+                if duo { duoFirstPage(content) } else { header(content) }
                 // A compact header's ratings and stats open the page (the glance strip)
-                if layout.compact, session.belowFold {
+                if layout.compact, !duo, session.belowFold {
                     glance(content)
                         .padding(.top, stage.px(70))
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
@@ -377,9 +394,11 @@ struct GameOverview: View {
                         .modifier(PageLeave(shown: session.shown))
                 }
                 if let content, session.belowFold {
+                    if duo, side?.facts == nil, !session.duoMemo.factsFirst { duoFacts(content) }
                     // A tablet shows About and the launch trailer in its band under the header (OverviewBand): the page lists every
                     // other section, Screenshots and videos included (owner, 2026-12-19)
-                    ForEach(OverviewContent.pageSections(content.sections, banded: layout.band != nil), id: \.self) { section in
+                    ForEach(OverviewContent.pageSections(content.sections, banded: layout.band != nil || duo).filter { side?.sections.contains($0) != true },
+                            id: \.self) { section in
                         sectionView(section, content: content)
                             .padding(.top, stage.px(70))
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
@@ -394,7 +413,7 @@ struct GameOverview: View {
                         .modifier(PageLeave(shown: session.shown))
                 }
             }
-            .padding(.leading, stage.px(side))
+            .padding(.leading, stage.px(start))
             .padding(.trailing, stage.px(layout.side + stage.safe.trailing))
             // The last line scrolls up into the content area, clear of the hint bar (80 px more than the area's
             // bottom; GameOverview.kt `END_ROOM`)
@@ -443,7 +462,8 @@ struct GameOverview: View {
 
     /// The focus moved: scroll the focused section to its line and count the streaming numbers when their section appears.
     private func focused(_ id: AnyHashable?, content: OverviewContent?) {
-        guard let id = id as? String, content != nil else { return }
+        // An item of iPhone Duo's left half: the page stays where it is
+        guard let id = id as? String, content != nil, session.duoMemo.plan?.holds(id) != true else { return }
         let section = sectionOf(id)
         if section == .streaming, !session.streamingOn {
             Task { @MainActor in
@@ -479,7 +499,7 @@ struct GameOverview: View {
     @State private var globalTop = 0.0
 
     /// [section] stands in a tablet's band under the header (``OverviewBand``: About, with the launch trailer as one of its parts).
-    private func inBand(_ section: OverviewContent.Section) -> Bool { layout.band != nil && section == .about }
+    private func inBand(_ section: OverviewContent.Section) -> Bool { (layout.band != nil || layout.duo != nil) && section == .about }
 
     private func sectionOf(_ id: String) -> OverviewContent.Section? {
         switch id {
@@ -496,7 +516,7 @@ struct GameOverview: View {
     // MARK: Header
 
     /// The theme's colors, in the light theme legible over the game background under the header (``Legibility/header(_:stage:opacity:hero:luma:)``).
-    private var headerColors: DelosColors {
+    var headerColors: DelosColors {
         Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.hero.flatMap { art.heroLumas[$0.id] })
     }
 
@@ -528,19 +548,7 @@ struct GameOverview: View {
                     if !fit.compact {
                         ratings(content).modifier(Rise(index: 2, delay: OverviewMotion.headerDelay, shown: session.shown))
                     }
-                    // Play and App settings breathe apart around the focused one (OverviewGaps.BUTTONS, resting at the focus air)
-                    FocusRow(OverviewSpacing.buttonLook, gap: OverviewSpacing.buttonsGap, anchor: .start) {
-                        OverviewButton(id: OverviewNavigation.play, focus: session.focus, icon: Symbols.playArrow, label: L("overview_play"), primary: true,
-                                       active: session.buttonsVisible && session.shown && session.viewer == nil, ringNamespace: buttonRing) {
-                            actions.activate(hostID: session.hostID, app: session.app, focus: libraryFocus)
-                        }
-                        OverviewButton(id: OverviewNavigation.settings, focus: session.focus, icon: Symbols.settings, label: L("home_menu_settings"), primary: false,
-                                       active: session.buttonsVisible && session.shown && session.viewer == nil, ringNamespace: buttonRing,
-                                       round: fit.roundSettings) {
-                            go { actions.navigator.push(.appSettings(hostID: session.hostID, appID: session.app.id), focus: GameSettingsScreen.firstFocus()) }
-                        }
-                    }
-                    .modifier(Rise(index: 3, delay: OverviewMotion.headerDelay, shown: session.shown))
+                    buttons(round: fit.roundSettings)
                     if !fit.compact {
                         stats(data)
                             .modifier(Rise(index: 4, delay: OverviewMotion.headerDelay, shown: session.shown))
@@ -605,8 +613,25 @@ struct GameOverview: View {
         .frame(minHeight: firstPage, maxHeight: fit.band != nil ? nil : firstPage)
     }
 
+    /// Play and App settings: they breathe apart around the focused one (OverviewGaps.BUTTONS, resting at the focus air). [widths]: how wide
+    /// each is, nil: as its label needs.
+    func buttons(round: Bool, anchor: BreathAnchor = .start, widths: (play: Double, settings: Double)? = nil) -> some View {
+        FocusRow(OverviewSpacing.buttonLook, gap: OverviewSpacing.buttonsGap, anchor: anchor) {
+            OverviewButton(id: OverviewNavigation.play, focus: session.focus, icon: Symbols.playArrow, label: L("overview_play"), primary: true,
+                           active: session.buttonsVisible && session.shown && session.viewer == nil, ringNamespace: buttonRing, width: widths?.play) {
+                actions.activate(hostID: session.hostID, app: session.app, focus: libraryFocus)
+            }
+            OverviewButton(id: OverviewNavigation.settings, focus: session.focus, icon: Symbols.settings, label: L("home_menu_settings"), primary: false,
+                           active: session.buttonsVisible && session.shown && session.viewer == nil, ringNamespace: buttonRing,
+                           round: round, width: widths?.settings) {
+                go { actions.navigator.push(.appSettings(hostID: session.hostID, appID: session.app.id), focus: GameSettingsScreen.firstFocus()) }
+            }
+        }
+        .modifier(Rise(index: 3, delay: OverviewMotion.headerDelay, shown: session.shown))
+    }
+
     /// [content] registered as [section]'s frame on the page (the focus scrolls to it).
-    private func sectionFrame(_ section: OverviewContent.Section, @ViewBuilder _ content: () -> some View) -> some View {
+    func sectionFrame(_ section: OverviewContent.Section, @ViewBuilder _ content: () -> some View) -> some View {
         content().onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
             session.sectionFrames[section.rawValue] = $0
         }
@@ -614,10 +639,12 @@ struct GameOverview: View {
 
     /// The header's tags: up to two genres and two themes (as on the dashboard), then HDR; [popping]: each chip pops in after the
     /// one before as its row rises (GameOverview.kt `HeaderTags`).
-    private func tags(_ data: GameMetadata?, popping: Bool) -> some View {
+    /// [limit]: how many genres and themes there is room for.
+    /// [completion]: HowLongToBeat's chip, where the stat row has no room for it.
+    func tags(_ data: GameMetadata?, popping: Bool, limit: (genres: Int, themes: Int) = (2, 2), completion: CompletionLength? = nil) -> some View {
         let genres = GameTags.topGenres(data?.candidate?.genres.filter { !$0.name.isEmpty } ?? [], steamTags: data?.steamTags ?? [])
         let themes = GameTags.topThemes(data?.candidate?.themes.filter { !$0.name.isEmpty } ?? [], steamTags: data?.steamTags ?? [])
-        let genreTags = Array(genres.prefix(2)), themeTags = Array(themes.prefix(2))
+        let genreTags = Array(genres.prefix(limit.genres)), themeTags = Array(themes.prefix(limit.themes))
         let tagStart = OverviewMotion.headerDelay + OverviewMotion.headerStagger
         let active = popping ? session.shown : true
         return WrapLayout(spacing: stage.px(OverviewSpacing.tagGap)) {
@@ -628,6 +655,10 @@ struct GameOverview: View {
             ForEach(Array(themeTags.enumerated()), id: \.element.id) { index, theme in
                 OverviewTag(icon: TagLook.themeIcon(theme.id), label: TagLook.themeName(theme))
                     .modifier(ChipPop(active: active, delay: tagStart + Double(genreTags.count + index) * OverviewMotion.headerStagger))
+            }
+            if let completion {
+                InfoChip(icon: Symbols.completionTime, label: L("home_chip_hltb", TagLook.completionText(completion)))
+                    .modifier(ChipPop(active: active, delay: tagStart + Double(genreTags.count + themeTags.count) * OverviewMotion.headerStagger))
             }
             Group {
                 switch data?.hdrBadge {
@@ -643,9 +674,12 @@ struct GameOverview: View {
 
     /// The critics' and players' rings and the age rating, each at its own width: what does not fit beside the others goes on the
     /// next line (Android GameOverview.kt `HeaderRatings`, `RatingsFlow`); "loading" or "not available" until the details are there.
-    @ViewBuilder private func ratings(_ content: OverviewContent?) -> some View {
+    @ViewBuilder func ratings(_ content: OverviewContent?) -> some View {
         if let content {
-            HeaderRatings(content: content, active: session.ratingsOn).environment(\.delosColors, headerColors)
+            Group {
+                if layout.duo == .rail { OverviewDuoRatings(content: content, active: session.ratingsOn) } else { HeaderRatings(content: content, active: session.ratingsOn) }
+            }
+            .environment(\.delosColors, headerColors)
         } else {
             Text(session.detailsSettled ? L("overview_unavailable") : L("overview_loading"))
                 .font(DelosFonts.figtree(stage.tpx(23))).foregroundStyle(headerColors.text3.color)
@@ -729,7 +763,7 @@ struct GameOverview: View {
         }
     }
 
-    @ViewBuilder private func sectionView(_ section: OverviewContent.Section, content: OverviewContent) -> some View {
+    @ViewBuilder func sectionView(_ section: OverviewContent.Section, content: OverviewContent) -> some View {
         VStack(alignment: .leading, spacing: stage.px(28)) {
             // About's heading: Game info's hint's alternate anchor, lifted while the cue is below a tablet's screen
             HintLift(.gameInfo, alternate: true, enabled: section == .about) {
@@ -755,10 +789,10 @@ struct GameOverview: View {
     }
 
     /// The page's content width (the stage less its sides: 150 px, 72 on a compact layout).
-    private var pageWidth: Double { stage.width - 2 * layout.side - stage.safe.leading - stage.safe.trailing }
+    var pageWidth: Double { stage.width - 2 * layout.side - stage.safe.leading - stage.safe.trailing }
 
     /// The header's layout (``OverviewHeaderFit``) as the body last measured it.
-    private var layout: OverviewHeaderFit { headerMemo.fit }
+    var layout: OverviewHeaderFit { headerMemo.fit }
 
     private func about(_ content: OverviewContent) -> some View {
         // The facts card stacks under the summary where the summary would get less than 640 beside it (OverviewSize.aboutStacked);
@@ -795,7 +829,8 @@ struct GameOverview: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !content.facts.isEmpty {
+            // iPhone Duo's facts have a place of their own (GameOverviewDuo.swift)
+            if !content.facts.isEmpty, self.layout.duo == nil {
                 OverviewFocusable(id: OverviewNavigation.facts, focus: session.focus, corner: 34, pad: 8, scale: 1) {
                     FactsCard(content: content)
                         .frame(width: stacked ? nil : stage.px(OverviewSize.factsW), alignment: .leading)
@@ -810,12 +845,14 @@ struct GameOverview: View {
     private func aboutText(_ content: OverviewContent) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let summary = content.details.summary {
-                Text(summary).font(DelosFonts.figtree(stage.tpx(28))).lineSpacing(stage.px(28 * 0.5) - stage.px(6))
+                let size = layout.duo == .rail ? OverviewDuoSize.summary : 28
+                Text(summary).font(DelosFonts.figtree(stage.tpx(size))).lineSpacing(stage.px(size * 0.5) - stage.px(6))
                     .foregroundStyle(colors.text.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let story = content.details.storyline {
-                Text(story).font(DelosFonts.figtree(stage.tpx(27))).lineSpacing(stage.px(27 * 0.5) - stage.px(6))
+                let size = layout.duo == .rail ? OverviewDuoSize.summary : 27
+                Text(story).font(DelosFonts.figtree(stage.tpx(size))).lineSpacing(stage.px(size * 0.5) - stage.px(6))
                     .foregroundStyle(colors.text2.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, stage.px(22))
@@ -830,62 +867,9 @@ struct GameOverview: View {
     }
 
     private func detailsCard(_ content: OverviewContent) -> some View {
-        let candidate = metadata.data(for: session.app)?.candidate
-        return OverviewFocusable(id: OverviewNavigation.details, focus: session.focus, corner: 34, pad: 8, scale: 1) {
-            // Two columns while each keeps 380 inside the card (OverviewSize.detailsColumns)
-            LazyVGrid(columns: !layout.compact || OverviewSize.detailsColumns(pageWidth) == 2
-                        ? [GridItem(.flexible(), spacing: stage.px(OverviewSize.detailsGap), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)]
-                        : [GridItem(.flexible(), alignment: .topLeading)],
-                      alignment: .leading, spacing: stage.px(30)) {
-                ForEach(content.groups, id: \.kind) { group in
-                    VStack(alignment: .leading, spacing: stage.px(12)) {
-                        Text(groupTitle(group.kind).uppercased()).font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.tpx(15) * 0.16)
-                            .foregroundStyle(colors.text3.color)
-                        if group.kind == .ageRatings {
-                            WrapLayout(spacing: stage.px(OverviewSpacing.badgeGap)) {
-                                ForEach(content.ageRatings, id: \.organization) { AgeBadge(rating: $0) }
-                            }
-                        } else {
-                            WrapLayout(spacing: stage.px(OverviewSpacing.tagGap)) {
-                                ForEach(group.values, id: \.self) { value in
-                                    OverviewTag(icon: groupIcon(group.kind, value, candidate: candidate), label: value, genre: group.kind == .genres, onCard: true)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, stage.px(40))
-            .padding(.vertical, stage.px(36))
-            .background(OverviewCard())
-        } action: {}
-    }
-
-    private func groupTitle(_ kind: OverviewContent.DetailGroup.Kind) -> String {
-        switch kind {
-        case .genres: L("overview_detail_genres")
-        case .themes: L("overview_detail_themes")
-        case .modes: L("overview_detail_modes")
-        case .perspectives: L("overview_detail_perspective")
-        case .platforms: L("overview_detail_platforms")
-        case .ageRatings: L("overview_detail_age")
-        case .multiplayer: L("overview_detail_multiplayer")
-        case .languages: L("overview_detail_languages")
-        case .keywords: L("overview_detail_keywords")
-        }
-    }
-
-    private func groupIcon(_ kind: OverviewContent.DetailGroup.Kind, _ value: String, candidate: MetadataCandidate?) -> String? {
-        switch kind {
-        case .genres: candidate?.genres.first { OverviewContent.genreName($0.name) == value }.map { TagLook.genreIcon($0.id) } ?? Symbols.genreUnknown
-        case .themes: candidate?.themes.first { $0.name == value }.map { TagLook.themeIcon($0.id) } ?? Symbols.genreUnknown
-        case .modes: value.lowercased().hasPrefix("single") ? Symbols.modeSingle : Symbols.modeMulti
-        case .perspectives: Symbols.perspective
-        case .platforms: value == "PC" || value == "Linux" ? Symbols.desktopWindows : value == "Mac" ? Symbols.platformMac : Symbols.platformConsole
-        case .multiplayer: Symbols.group
-        case .languages: Symbols.language
-        case .keywords, .ageRatings: nil
-        }
+        // Two columns while each keeps 380 inside the card (OverviewSize.detailsColumns)
+        OverviewDetails(session: session, groups: layout.duo == nil ? content.groups : content.duoGroups, ageRatings: content.ageRatings,
+                        columns: !layout.compact || OverviewSize.detailsColumns(pageWidth) == 2 ? 2 : 1)
     }
 
     private func streamingCard(_ content: OverviewContent) -> some View {
@@ -1033,15 +1017,72 @@ struct GameOverview: View {
 
 }
 
+/// The details' card: the groups of tags in [columns] columns [gap] apart (stage px), one stop of the focus.
+struct OverviewDetails: View {
+    let session: OverviewSession
+    let groups: [OverviewContent.DetailGroup]
+    let ageRatings: [GameDetails.AgeRating]
+    let columns: Int
+    var gap = OverviewSize.detailsGap
+    @Environment(GameMetadataModel.self) private var metadata
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+
+    var body: some View {
+        let candidate = metadata.data(for: session.app)?.candidate
+        OverviewFocusable(id: OverviewNavigation.details, focus: session.focus, corner: 34, pad: 8, scale: 1) {
+            LazyVGrid(columns: columns == 2
+                        ? [GridItem(.flexible(), spacing: stage.px(gap), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)]
+                        : [GridItem(.flexible(), alignment: .topLeading)],
+                      alignment: .leading, spacing: stage.px(30)) {
+                ForEach(groups, id: \.kind) { group in
+                    VStack(alignment: .leading, spacing: stage.px(12)) {
+                        Text(OverviewContent.title(group.kind).uppercased()).font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.tpx(15) * 0.16)
+                            .foregroundStyle(colors.text3.color)
+                        if group.kind == .ageRatings {
+                            WrapLayout(spacing: stage.px(OverviewSpacing.badgeGap)) {
+                                ForEach(ageRatings, id: \.organization) { AgeBadge(rating: $0) }
+                            }
+                        } else {
+                            WrapLayout(spacing: stage.px(OverviewSpacing.tagGap)) {
+                                ForEach(group.values, id: \.self) { value in
+                                    OverviewTag(icon: icon(group.kind, value, candidate: candidate), label: value, genre: group.kind == .genres, onCard: true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, stage.px(OverviewSize.cardPad))
+            .padding(.vertical, stage.px(36))
+            .background(OverviewCard())
+        } action: {}
+    }
+
+    private func icon(_ kind: OverviewContent.DetailGroup.Kind, _ value: String, candidate: MetadataCandidate?) -> String? {
+        switch kind {
+        case .genres: candidate?.genres.first { OverviewContent.genreName($0.name) == value }.map { TagLook.genreIcon($0.id) } ?? Symbols.genreUnknown
+        case .themes: candidate?.themes.first { $0.name == value }.map { TagLook.themeIcon($0.id) } ?? Symbols.genreUnknown
+        case .modes: value.lowercased().hasPrefix("single") ? Symbols.modeSingle : Symbols.modeMulti
+        case .perspectives: Symbols.perspective
+        case .platforms: value == "PC" || value == "Linux" ? Symbols.desktopWindows : value == "Mac" ? Symbols.platformMac : Symbols.platformConsole
+        case .multiplayer: Symbols.group
+        case .languages: Symbols.language
+        case .keywords, .ageRatings: nil
+        }
+    }
+}
+
 /// A card of the overview (`.a-card.glass`): on the page ([glassFlat]) its tint alone, the backdrop being blurred already;
 /// elsewhere Liquid Glass (or a material before it).
 struct OverviewCard: View {
+    var corner = 34.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.glassFlat) private var flat
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: stage.px(corner), style: .continuous)
         let tint = Self.tint(colors)
         ZStack {
             if flat {
@@ -1108,7 +1149,7 @@ private struct OverviewFocusLook<Content: View>: View {
 }
 
 /// Play and App settings (`.btn`): 76 px pills, Play solid in the main color, App settings glass.
-private struct OverviewButton: View {
+struct OverviewButton: View {
     let id: String
     let focus: FocusModel
     let icon: String
@@ -1118,6 +1159,8 @@ private struct OverviewButton: View {
     let ringNamespace: Namespace.ID
     /// The icon alone in an 86 px circle, its label read out (C2 where Play and App settings do not fit side by side).
     var round = false
+    /// Its width, stage px; nil: its label's.
+    var width: Double?
     let action: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -1130,11 +1173,11 @@ private struct OverviewButton: View {
             HStack(spacing: stage.px(14)) {
                 SymbolView(symbol: icon, size: 32, color: primary ? colors.onAccent : colors.text, filled: primary)
                 if !round {
-                    Text(label).font(DelosFonts.figtree(stage.tpx(26), .bold)).foregroundStyle((primary ? colors.onAccent : colors.text).color)
+                    Text(label).font(DelosFonts.figtree(stage.tpx(26), .bold)).foregroundStyle((primary ? colors.onAccent : colors.text).color).lineLimit(1)
                 }
             }
-            .padding(.horizontal, round ? 0 : stage.px(54))
-            .frame(width: round ? stage.px(OverviewSize.roundSettings) : nil, height: stage.px(OverviewSpacing.buttonHeight))
+            .padding(.horizontal, round || width != nil ? 0 : stage.px(54))
+            .frame(width: round ? stage.px(OverviewSize.roundSettings) : width.map { stage.px($0) }, height: stage.px(OverviewSpacing.buttonHeight))
             .modifier(RoundButtonLabel(round: round, label: label))
             .background {
                 if primary { Capsule().fill(colors.accent.color) }
@@ -1159,8 +1202,8 @@ private struct OverviewButton: View {
     }
 }
 
-/// A round button's label, read out though it is not shown.
-private struct RoundButtonLabel: ViewModifier {
+/// A round button's label (a bare badge's), read out though it is not shown.
+struct RoundButtonLabel: ViewModifier {
     let round: Bool
     let label: String
 
@@ -1381,9 +1424,14 @@ struct CardArt: View {
 
 /// A similar game's cover (`.mini-cover`): the library's card art for a game the player owns, with "In library"; IGDB's
 /// cover for one outside the library (the lead's decision), else its name on the placeholder art.
-private struct SimilarCover: View {
+struct SimilarCover: View {
     let hostID: String
     let game: OverviewContent.Similar
+    /// Its size, stage px; nil: the carousel's.
+    var size: CGSize?
+    var corner = SimilarCover.corner
+    /// "In library" on the cover of a game the player owns.
+    var label = true
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.displayScale) private var displayScale
@@ -1403,26 +1451,40 @@ private struct SimilarCover: View {
                 PlaceholderArt(hue: art.hue, hue2: art.hue2, icon: art.icon, glyphSize: 273, glyphRight: -31, glyphTop: 0.24,
                                title: game.name, titleSize: 29, titleInset: 21, titleBottom: 21, titleFit: true)
             }
-            if game.app != nil {
-                Text(L("overview_in_library"))
-                    .font(DelosFonts.figtree(stage.tpx(17), .bold)).foregroundStyle(colors.accentText.color)
-                    .padding(.horizontal, stage.px(12)).padding(.vertical, stage.px(5))
-                    .background(GlassShape(Capsule(), tint: .overArt(0.6), role: .badge, share: 1))
-                    .padding(stage.px(15))
+            if game.app != nil, label {
+                let text = L("overview_in_library")
+                Group {
+                    // A small cover has no room for the words: a tick says it (VoiceOver reads the cover's own label)
+                    if let size, size.width < 54 + Double(DelosFonts.width(text, DelosFonts.figtreeFont(stage.tpx(17), weight: 700))) / stage.scale + 4 {
+                        SymbolView(symbol: Symbols.check, size: 22, color: colors.accentText)
+                            .frame(width: stage.px(38), height: stage.px(38))
+                    } else {
+                        Text(text)
+                            .font(DelosFonts.figtree(stage.tpx(17), .bold)).foregroundStyle(colors.accentText.color)
+                            .padding(.horizontal, stage.px(12)).padding(.vertical, stage.px(5))
+                    }
+                }
+                .background(GlassShape(Capsule(), tint: .overArt(0.6), role: .badge, share: 1))
+                .padding(stage.px(15))
             }
         }
-        .frame(width: stage.px(Self.width * layout.pictureScale(stage)), height: stage.px(Self.height * layout.pictureScale(stage)))
-        .clipShape(RoundedRectangle(cornerRadius: stage.px(Self.corner), style: .continuous))
+        .frame(width: stage.px(size.map { Double($0.width) } ?? Self.width * layout.pictureScale(stage)),
+               height: stage.px(size.map { Double($0.height) } ?? Self.height * layout.pictureScale(stage)))
+        .clipShape(RoundedRectangle(cornerRadius: stage.px(corner), style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(game.name)
+        .accessibilityLabel(size != nil && game.app != nil ? "\(game.name), \(L("overview_in_library"))" : game.name)
     }
 }
 
 /// The title beside the cover (`.a-title`): the game's logo as the dashboard's title box shows it (``HomeArt/logo(hostID:app:)``),
 /// else its name in Unbounded 68 px in the gradient of the dashboard's title. It does not fly (owner's decision): the
 /// dashboard's fades out where it is and this one fades in here, with the flight (``TitleCrossfade``).
-private struct OverviewTitle: View {
+struct OverviewTitle: View {
     let session: OverviewSession
+    /// The logo's box and the name's size and width, stage px.
+    let box: CGSize
+    let size: Double
+    let width: Double
     @Environment(HomeArt.self) private var art
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
@@ -1430,15 +1492,19 @@ private struct OverviewTitle: View {
     @State private var logo: CGImage?
     @State private var animation: AnimatedSource?
 
-    init(session: OverviewSession, logo: CGImage?) {
+    init(session: OverviewSession, logo: CGImage?, box: CGSize = CGSize(width: OverviewMotion.logoWidth, height: OverviewMotion.logoHeight),
+         size: Double = 68, width: Double = 1150) {
         self.session = session
+        self.box = box
+        self.size = size
+        self.width = width
         _logo = State(initialValue: logo)
     }
 
     var body: some View {
         Group {
             if let logo {
-                let box = CGSize(width: stage.px(OverviewMotion.logoWidth), height: stage.px(OverviewMotion.logoHeight))
+                let box = CGSize(width: stage.px(box.width), height: stage.px(box.height))
                 // The animated logo plays once the flight has landed
                 LogoArt(logo: logo, animation: animation, box: box, playing: artMotion && session.landed)
                     .frame(width: box.width, height: box.height, alignment: .leading)
@@ -1446,11 +1512,11 @@ private struct OverviewTitle: View {
                     .accessibilityLabel(session.app.title)
             } else {
                 Text(session.app.title)
-                    .font(DelosFonts.unbounded(stage.tpx(68), .bold))
+                    .font(DelosFonts.unbounded(stage.tpx(size), .bold))
                     .lineSpacing(0)
                     .foregroundStyle(LinearGradient(colors: [colors.text.color, colors.accent2.color], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: .bottom))
                     .textShadow(color: .black.opacity(0.4), radius: stage.px(14), y: stage.px(6), themed: true)
-                    .frame(maxWidth: stage.px(1150), alignment: .leading)
+                    .frame(maxWidth: stage.px(width), alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1493,6 +1559,7 @@ private struct OverviewBackdrop: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.heroLook) private var look
+    @Environment(\.duo) private var duo
     @State private var deepImage: CGImage?
 
     private struct DeepKey: Equatable {
@@ -1522,16 +1589,19 @@ private struct OverviewBackdrop: View {
                 LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: 0.42), .init(color: colors.bg.color, location: 1)],
                                startPoint: .top, endPoint: .bottom)
                     .opacity(shade)
-                // The left shade begins under the top bar: clear down to 140 px, whole from 260 px
-                LinearGradient(stops: [.init(color: colors.bg.color, location: 0), .init(color: .clear, location: 0.38)],
+                // The left shade begins under the top bar: clear down to 140 px, whole from 260 px. iPhone Duo's texts reach across the display,
+                // on the left half from its top (``OverviewDuoSize/shade(_:)``)
+                LinearGradient(stops: duo.map { OverviewDuoSize.shade($0).map { .init(color: colors.bg.opacity($0.share).color, location: $0.at) } }
+                                ?? [.init(color: colors.bg.color, location: 0), .init(color: .clear, location: 0.38)],
                                startPoint: .leading, endPoint: .trailing)
                     .mask {
-                        LinearGradient(stops: [.init(color: .clear, location: OverviewMotion.shadeTop / stage.height),
+                        LinearGradient(stops: [.init(color: duo?.side == nil ? .clear : .black, location: OverviewMotion.shadeTop / stage.height),
                                                .init(color: .black, location: OverviewMotion.shadeSolid / stage.height)],
                                        startPoint: .top, endPoint: .bottom)
                     }
                     .bakedInLightLook()
-                    .opacity(shade)
+                    // The light theme's dark texts need more of it over a dark game background
+                    .opacity(duo != nil && !colors.dark ? max(shade, OverviewDuoSize.lightShade) : shade)
             }
         }
         .opacity(session.shown ? 1 : 0)
@@ -1703,7 +1773,7 @@ struct FactsCard: View {
 }
 
 /// One fact's tile (GameOverview.kt · FactTileView).
-private struct FactTileView: View {
+struct FactTileView: View {
     let fact: OverviewContent.Fact
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
@@ -1765,7 +1835,7 @@ private struct BandTrailer: View {
 /// it. A Steam trailer shows its own still (a frame a sixth of the way in, ``HLSStill``); while that is made the tile shows
 /// a spinner and no picture, and only a still that cannot be made falls back to the shared poster. [size]: a tablet gallery's
 /// tile (stage px), without the carousel's rim.
-private struct MediaThumb: View {
+struct MediaThumb: View {
     let item: OverviewContent.Media
     let tall: Bool
     let focused: Bool
@@ -2238,7 +2308,15 @@ enum OverviewHeaderMeasure {
     }
 
     /// [memo]: the last fit and what it was measured for; measured again only when that changed.
-    static func fit(stage: Stage, app: HostApp, content: OverviewContent?, data: GameMetadata?, memo: OverviewHeaderMemo? = nil) -> OverviewHeaderFit {
+    static func fit(stage: Stage, app: HostApp, content: OverviewContent?, data: GameMetadata?, memo: OverviewHeaderMemo? = nil,
+                    duo: OverviewDuoShape? = nil) -> OverviewHeaderFit {
+        // Beside iPhone Duo's rail the stage alone says it (the library asks before the page is there)
+        if let shape = duo ?? (stage.duo == nil ? nil : .rail) {
+            let fit = OverviewHeaderFit.duo(shape, stage: stage)
+            memo?.key = []
+            memo?.fit = fit
+            return fit
+        }
         let play = L("overview_play"), settings = L("home_menu_settings")
         let rings = content.map { [(L("overview_critics"), criticsSub($0)), (L("overview_players"), playersSub($0))] }
             ?? [(L("overview_critics"), L("overview_no_critics")), (L("overview_players"), L("overview_not_rated_yet"))]
