@@ -33,12 +33,13 @@ struct ProblemOfferCard: View {
             // reaches it (Android `OfferScrim`, a plain background)
             Color.black.opacity(visible ? Self.scrim : 0)
                 .ignoresSafeArea()
+                .duoBleed()
                 .allowsHitTesting(false)
                 .animation(.linear(duration: 0.22), value: visible)
             ZStack {
                 if shown, let problem = offers.problem {
                     card(problem)
-                        .frame(width: stage.px(compact ? min(Self.width, stage.width - 2 * Compact.margin) : Self.width))
+                        .frame(width: stage.px(compact ? min(Self.width, stage.width - 2 * (stage.duo == nil ? Compact.margin : Duo.margin)) : Self.width))
                         .transition(reducedMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
                 }
             }
@@ -113,7 +114,7 @@ struct ProblemOfferCard: View {
             .padding(.top, stage.px(ProblemOfferLayout.gap + 6))
         }
         // 48 also on a compact stage (Android `OFFER_PADDING`): a focused pill's edge keeps FocusSpacing.air from the card's edge
-        .padding(stage.px(stage.compact ? ProblemOfferLayout.padding : 52))
+        .padding(stage.px(stage.duo != nil ? 38 : stage.compact ? ProblemOfferLayout.padding : 52))
         .background {
             GlassShape(RoundedRectangle(cornerRadius: stage.px(34)), tint: colors.surface, role: .panel)
                 .overlay(RoundedRectangle(cornerRadius: stage.px(34)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))

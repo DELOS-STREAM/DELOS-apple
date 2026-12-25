@@ -106,14 +106,14 @@ struct PlayStationStartContent: View {
                     }) { focused in
                         // The model comes from the console's target, never a fixed one (#180)
                         CircleItem(icon: PlayStationConsoleIcon.glyph(console), label: side.items[index].label, meta: side.items[index].meta,
-                                   selected: false, width: plan.item, labelGap: CircleRowLayout.labelGap(plan.fit.side),
+                                   selected: false, width: plan.item(in: side.items.count), labelGap: CircleRowLayout.labelGap(plan.fit.side),
                                    beside: plan.fit.beside, scale: plan.scale, focused: focused)
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
                 FocusItem(id: "ps-pair", model: focus, action: onPair) { focused in
                     CircleItem(icon: Symbols.addDevice, label: side.items.last!.label, meta: side.items.last!.meta,
-                               width: plan.item, labelGap: CircleRowLayout.labelGap(plan.fit.side), beside: plan.fit.beside, scale: plan.scale,
+                               width: plan.item(in: side.items.count), labelGap: CircleRowLayout.labelGap(plan.fit.side), beside: plan.fit.beside, scale: plan.scale,
                                focused: focused)
                 }
                 .staggerEntrance(index: min(consoles.count + 1, Motion.staggerCap))

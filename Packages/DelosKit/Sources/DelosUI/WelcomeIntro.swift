@@ -74,6 +74,7 @@ struct WelcomeIntro: View {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.bottom, stage.px(30))
+                    .duoFilmMain()
                 // The version, in the info pill of Home's chips, in the bottom right corner 48 px inside the safe area; it rises in with
                 // the prompt (owner, 2026-12-15; WelcomeIntro.kt:177)
                 InfoChip(icon: Symbols.version, label: AboutSetting.version)
@@ -81,6 +82,7 @@ struct WelcomeIntro: View {
                     .padding(.trailing, stage.px(48 + stage.safe.trailing))
                     .padding(.bottom, stage.px(48 + stage.safe.bottom))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .duoFilmMain()
                     .allowsHitTesting(false)
             }
             .coordinateSpace(name: "welcome-film")
@@ -100,6 +102,7 @@ struct WelcomeIntro: View {
             }
         }
         .onDisappear { navigator.releaseInput(focus) }
+        .duoFilm()
     }
 
     private var content: some View {

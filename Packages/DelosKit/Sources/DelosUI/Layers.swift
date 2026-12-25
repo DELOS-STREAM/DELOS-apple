@@ -276,6 +276,7 @@ struct LayerScrim: View {
             .ignoresSafeArea()
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
+            .duoBleed()
             .transition(progress != nil ? .identity : .asymmetric(
                 insertion: .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.scrim / 1000)),
                 removal: .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.exit / 1000))))

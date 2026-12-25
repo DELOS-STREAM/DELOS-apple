@@ -240,12 +240,18 @@ public final class ControllerGlyphs {
     public private(set) var controllers = 0
     /// A gamepad is connected now (the demo's pretended one too): the tutorial's Controller card says "Connected" while it is.
     public private(set) var hasGamepad = false
+    /// DELOS Geranos drives the interface (``MenuInput/virtualController(_:id:)``): for the hints a gamepad is there. ``hasGamepad`` is a
+    /// real one's.
+    @ObservationIgnored public var virtualPad = false {
+        didSet { if virtualPad != oldValue { refresh() } }
+    }
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var state = InputKindState()
     @ObservationIgnored private var tvChoice = TvGlyphChoice()
     #if DEBUG
     /// The demo harness pretends a gamepad is connected (`-DelosDemoInput controller`).
     @ObservationIgnored private var debugPad = false
+    @ObservationIgnored private var debugNoPad = false
     /// The demo harness shows the Siri Remote's keys (`-DelosDemoInput remote`): the simulator reports its remote as a gamepad.
     @ObservationIgnored private var debugRemote = false
     #endif
@@ -284,6 +290,9 @@ public final class ControllerGlyphs {
     /// connected (the simulator has none), so a later touch or key still switches away from it.
     public func debugForce(_ kind: InputKind) {
         debugPad = kind == .controller
+        // The simulator passes the Mac's controllers on
+        debugNoPad = !debugPad
+        refresh()
         state.controllersChanged(hasGamepad: debugPad || state.hasController)
         if hasGamepad != state.hasController { hasGamepad = state.hasController }
         state.used(kind)
@@ -351,11 +360,11 @@ public final class ControllerGlyphs {
         let connected = GCController.controllers().filter { $0.extendedGamepad != nil }.map(PadDescriptor.init)
         let pad = Self.choosePad(current: GCController.current.map(PadDescriptor.init), connected: connected)
         #if DEBUG
-        let hasGamepad = pad != nil || debugPad
+        let hasGamepad = pad != nil && !debugNoPad || debugPad
         #else
         let hasGamepad = pad != nil
         #endif
-        state.controllersChanged(hasGamepad: hasGamepad)
+        state.controllersChanged(hasGamepad: hasGamepad || virtualPad)
         if hasGamepad != self.hasGamepad { self.hasGamepad = hasGamepad }
         let next = pad?.family ?? .generic
         if next != family { family = next }
