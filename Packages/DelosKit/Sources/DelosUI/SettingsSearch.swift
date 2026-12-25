@@ -410,8 +410,8 @@ struct SettingsSearchView: View {
     static func sizes(_ stage: Stage) -> SettingsSearchIndex.Sizes? {
         stage.compact ? nil : SettingsSearchIndex.Sizes(name: stage.tpx(28), place: stage.tpx(21))
     }
-    private var sideLeft: Double { SettingsLayout.margin(stage) + (stage.compact ? 0 : stage.safe.leading) }
-    private var sideRight: Double { SettingsLayout.margin(stage) + (stage.compact ? 0 : stage.safe.trailing) }
+    private var sideLeft: Double { SettingsHeaderLayout.edges(stage).left }
+    private var sideRight: Double { SettingsHeaderLayout.edges(stage).right }
 
     var body: some View {
         let _ = BodyCount.note("search", of: focus)
@@ -430,6 +430,7 @@ struct SettingsSearchView: View {
         .padding(.bottom, stage.px(SettingsLayout.bottom(stage)))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: typing) { _, now in navigator.textEditing(now) }
+        .background { DuoSearchHelp(model: model, focus: focus) }
         // The letters are a 2-D grid (with the compact layout's Space key in it): Up and Down keep the column
         .onChange(of: [letters.count, stacked == true || pickerFit.mode == .beside ? 1 : 0], initial: true) { _, now in
             let keys = (0..<now[0]).map { AnyHashable(Self.letterID($0)) }
@@ -576,9 +577,24 @@ struct SettingsSearchView: View {
         let rowsOfKeys = stride(from: 0, to: keys.count, by: perRow).map { Array($0..<min($0 + perRow, keys.count)) }
         let key = LetterPicker.compactKey
         return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                field(width: stage.width - sideLeft - sideRight - SettingsLayout.searchCountRoom)
-                SettingsSearchCount(model: model).frame(maxWidth: .infinity, alignment: .trailing)
+            if stage.duo != nil {
+                // iPhone Duo: the title on its line with the count at its end, the field across the width
+                HStack(alignment: .firstTextBaseline, spacing: stage.px(16)) {
+                    Text(L("settings_screen_search_title"))
+                        .font(DelosFonts.unbounded(stage.tpx(DuoSettings.searchTitle)))
+                        .foregroundStyle(colors.text.color)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    SettingsSearchCount(model: model).fixedSize()
+                }
+                .frame(height: stage.px(DuoSettings.titleLine))
+                .padding(.bottom, stage.px(DuoSettings.tabsGap))
+                field(width: stage.width - sideLeft - sideRight)
+            } else {
+                HStack {
+                    field(width: stage.width - sideLeft - sideRight - SettingsLayout.searchCountRoom)
+                    SettingsSearchCount(model: model).frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
             HStack(spacing: stage.px(gap)) {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -604,6 +620,8 @@ struct SettingsSearchView: View {
                 .scrollClipDisabled()
                 // Both ends of the scrolling layer always fade, as Android's `fadeMask` does
                 .scrollEdgeFade(.horizontal, FadeEdges(LetterPicker.compactEdge), growth: .always)
+                // iPhone Duo: the first key stands on the content's edge, its fade in the margin
+                .padding(.leading, stage.duo == nil ? 0 : -stage.px(LetterPicker.compactEdge))
                 FocusColumn(gap: LetterPicker.compactCircles.gap) {
                     FocusItem(id: Self.deleteID, model: focus, action: model.delete) { focused in
                         circle(Symbols.backspace, focused: focused, size: key)
@@ -619,8 +637,9 @@ struct SettingsSearchView: View {
             Spacer().frame(height: stage.px(10))
             // Under the field and the two rows of keys
             results(stacked: true, room: stage.height - SettingsLayout.top(stage) - SettingsLayout.bottom(stage) - LetterPicker.fieldHeight
-                - LetterPicker.compactFieldToKeys.rest - Double(LetterPicker.compactRows) * key - gap - 2 * LetterPicker.compactRingRoom - 10)
+                - (stage.duo == nil ? 0 : DuoSettings.titleLine + DuoSettings.tabsGap) - LetterPicker.compactFieldToKeys.rest - Double(LetterPicker.compactRows) * key - gap - 2 * LetterPicker.compactRingRoom - 10)
                 .frame(maxHeight: .infinity)
+                .padding(.horizontal, stage.duo == nil ? 0 : -stage.px(DuoSettings.plateRoom))
         }
     }
 

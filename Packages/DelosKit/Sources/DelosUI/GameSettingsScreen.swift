@@ -63,6 +63,7 @@ struct GameSettingsScreen: View {
         let compact = stage.compact
         let right = 150 + stage.safe.trailing
         let margin = SettingsLayout.margin(stage)
+        let edges = SettingsHeaderLayout.edges(stage)
         let bottom = SettingsLayout.bottom(stage)
         let headTop = GameSettingsLayout.headTop(stage)
         // GameSettingsScreen.kt:118-139: the shown tab's rows once, and every tab's custom count for its badge.
@@ -100,7 +101,16 @@ struct GameSettingsScreen: View {
                 .offset(y: stage.px(headTop))
             // The content under the header row turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
             ZStack(alignment: .topLeading) {
-                if besideList {
+                if stage.duo != nil {
+                    // iPhone Duo: the list alone, as in Settings; where a value comes from and what more there is to say stand on the left half
+                    list(rows, current: current)
+                        .environment(\.rowCarriesHelp, true)
+                        .padding(.leading, stage.px(edges.left - DuoSettings.plateRoom))
+                        .padding(.trailing, stage.px(edges.right - DuoSettings.plateRoom))
+                        .padding(.bottom, stage.px(bottom))
+                        .background { DuoHelpSource(help: duoHelp(focusedRow, tab: current, counts: counts, rows: rows), pick: { index in if let focusedRow { pick(focusedRow.id, index) } },
+                                                    open: { focus.focus(AnyHashable($0)) }) }
+                } else if besideList {
                     // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
                     let panelWidth = SettingsFit.panelWidth(stage)
                     list(rows, current: current)
@@ -170,6 +180,8 @@ struct GameSettingsScreen: View {
         // iPhone Duo folded or unfolded: Automatic resolution and Device native describe the display the app is on now
         .onChange(of: WindowPixels.of(CGSize(width: stage.width, height: stage.height), scale: stage.scale)) { model.device = .current }
         .onDisappear { navigator.releaseInput(focus) }
+        // iPhone Duo: Reset all is a button of the rail while anything is the app's own
+        .duoRailActions(model.overrides.isEmpty ? [] : [DuoRailAction(id: Self.resetAllID, icon: Symbols.reset, label: L("settings_game_reset_all"), run: resetAll)])
         .onChange(of: HintKey(focus: focus.focused, custom: model.overrides.count, popup: popup?.kind), initial: true) {
             navigator.setHints(ScreenHints(
                 adjustable: ShellHints.adjustable(focusedRow),
@@ -197,6 +209,23 @@ struct GameSettingsScreen: View {
         guard let target else { return }
         if intoRows { actions.feedback?.silenceNextFocus() }
         focus.focus(AnyHashable(target))
+    }
+
+    /// What the left half of iPhone Duo says: the focused row's, or how many settings are the app's own.
+    private func duoHelp(_ row: SettingRow?, tab: SettingsTab, counts: [Int], rows: [SettingRow]) -> DuoHelp {
+        guard let row else {
+            var help = DuoHelp(id: "game", icon: Symbols.tune, place: app.title, title: L("settings_game_panel_title"), about: L("settings_game_only_this_game", app.title), foot: L("settings_game_saved_note"))
+            help.source = .init(custom: !model.overrides.isEmpty, title: GameSettingsText.customLabel(model.overrides.count), text: GameSettingsText.summary(counts))
+            return help
+        }
+        var help = DuoHelp.settings(row, tab: tab, form: model.form, appearance: nil, rows: rows)
+        // The app's value goes back to the profile's, with the row's own Reset
+        help.standard = nil
+        help.foot = L("settings_game_saved_note")
+        help.source = model.isCustom(row.id)
+            ? .init(custom: true, title: L("settings_game_custom_title"), text: L("settings_game_profile_value_touch", model.profileLabel(row.id)))
+            : .init(custom: false, title: L("settings_game_from_profile"), text: L("settings_game_currently", GameSettingsModel.valueLabel(row)))
+        return help
     }
 
     // MARK: Header
@@ -236,7 +265,7 @@ struct GameSettingsScreen: View {
                 .lineLimit(1)
                 .textShadow(color: shadow, radius: stage.px(12), y: stage.px(3))
             MarqueeLabel(text: app.title, active: true)
-                .font(DelosFonts.unbounded(stage.tpx(GameSettingsLayout.nameSize)))
+                .font(DelosFonts.unbounded(stage.tpx(SettingsHeaderLayout.titleSize(stage))))
                 .foregroundStyle(colors.text.color)
                 .textShadow(color: shadow, radius: stage.px(12), y: stage.px(3))
         }
@@ -248,7 +277,7 @@ struct GameSettingsScreen: View {
         // Reached by the controller: the selected tab's rows only; the leaving tab's are drawn, never reached (``TabTurn``)
         let reachable = current == tab ? rows : model.rows(tab, compact: stage.compact)
         return ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
+            VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap(stage))) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     // Settings' section headings, over the first row of each section (GameSettingsScreen.kt:300-306)
                     if index == 0 || rows[index - 1].section != row.section {
@@ -277,8 +306,9 @@ struct GameSettingsScreen: View {
                         .id(current)
                 }
             }
+            .modifier(DuoRowsGrow(focus: focus))
             .padding(.horizontal, stage.px(18))
-            .padding(.top, stage.px(GameSettingsLayout.innerTop(stage.compact)))
+            .padding(.top, stage.px(stage.duo == nil ? GameSettingsLayout.innerTop(stage.compact) : 14))
             .padding(.bottom, stage.px(140))
             .focusDrivenScroll()
             .coordinateSpace(.named(SettingsListScroll.contentSpace))
@@ -709,14 +739,17 @@ enum GameSettingsLayout {
     /// The title block's height: the eyebrow's line, the gap and the name's line, both lines zoomed with the interface size
     /// (Android `GameSettingsLayout.TITLE_HEIGHT`; here at the sizes ``Stage/tpx(_:)`` really draws, Apple TV's smallest text included).
     static func titleHeight(_ stage: Stage) -> Double {
-        stage.textStagePx(eyebrowSize) * eyebrowLine + stage.textStagePx(nameSize) * nameLine + titleGap
+        stage.textStagePx(eyebrowSize) * eyebrowLine + stage.textStagePx(SettingsHeaderLayout.titleSize(stage)) * nameLine + titleGap
     }
 
     /// The header row's height: the tab row's, or the title block's where that is taller.
-    static func headHeight(_ stage: Stage) -> Double { max(SettingsLayout.tabsHeight, titleHeight(stage)) }
+    static func headHeight(_ stage: Stage) -> Double {
+        if stage.duo != nil { return titleHeight(stage) + DuoSettings.tabsGap + DuoSettings.tabsHeight }
+        return max(SettingsLayout.tabsHeight, titleHeight(stage))
+    }
 
     /// The list's top edge, under the header row.
-    static func listTop(_ stage: Stage) -> Double { headTop(stage) + headHeight(stage) + (stage.compact ? 0 : headToList) }
+    static func listTop(_ stage: Stage) -> Double { headTop(stage) + headHeight(stage) + (stage.duo != nil ? DuoSettings.listGap : stage.compact ? 0 : headToList) }
 
     /// The 520 px panel's top on the taller shapes.
     static func panelTop(_ stage: Stage) -> Double { listTop(stage) + panelBelowList }
@@ -782,6 +815,10 @@ private struct GameBanner: View {
             LinearGradient(stops: [
                 .init(color: .black, location: 0), .init(color: .black, location: 0.35), .init(color: .clear, location: 1),
             ], startPoint: .top, endPoint: .bottom)
+            .mask {
+                // iPhone Duo: the strip ends softly at the side where the other half opens, the same closed and open
+                LinearGradient(stops: [.init(color: stage.duo == nil ? .black : .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .leading, endPoint: .trailing)
+            }
         }
         .allowsHitTesting(false)
         .task(id: "\(GameArt.key(hostID, app.id))#\(art.artwork.revision(hostID: hostID, appID: app.id))/\(blur)/\(area.width)x\(area.height)") {

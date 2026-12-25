@@ -36,6 +36,7 @@ struct SettingsScreen: View {
     @Binding var appearance: Appearance
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
     @Environment(\.openURL) private var openURL
     @Environment(Layers.self) private var layers: Layers?
     @State private var form: StreamSettingsForm
@@ -243,6 +244,8 @@ struct SettingsScreen: View {
             #endif
         }
         .onDisappear { navigator.releaseInput(focus) }
+        // iPhone Duo: the search is a button of the rail, and Back in the rail closes it
+        .duoRailActions(searchFocus == nil ? [DuoRailAction(id: Self.searchID, icon: Symbols.search, label: L("settings_screen_search"), run: openSearch)] : [])
         #if !os(tvOS)
         .fileImporter(isPresented: $importingSpecialKeys, allowedContentTypes: [.json, .plainText]) { result in
             importSpecialKeys(result)
@@ -281,8 +284,7 @@ struct SettingsScreen: View {
         let helped = turn.shown == tab ? rows : []
         // Down from the header's circle, kept with the rows (``focusMoved()`` with the focus)
         let _ = focus.link(Self.searchID, .down, to: downFromHeader(rows))
-        let left = compact ? SettingsLayout.margin(stage) : SettingsLayout.margin(stage) + stage.safe.leading
-        let right = compact ? SettingsLayout.margin(stage) : SettingsLayout.margin(stage) + stage.safe.trailing
+        let (left, right) = SettingsHeaderLayout.edges(stage)
         let bottom = SettingsLayout.bottom(stage)
         let listTop = SettingsLayout.listTop(stage)
         // On its own: the list grows by a row in each frame after it appears (``PacedRows``), the header and the help do not follow
@@ -304,7 +306,26 @@ struct SettingsScreen: View {
                 title: { HeaderTitle(text: L("settings_screen_title")) },
                 button: { SearchCircle(focus: focus, id: Self.searchID, action: openSearch) })
                 .offset(y: stage.px(SettingsLayout.top(stage)))
-            if compact {
+            if stage.duo != nil {
+                // iPhone Duo: the list alone, its focused row carries its own help and controls (``SettingRowView``); the row's room for its
+                // plate lies in the margins. What more there is to say stands on the left half when open (``SettingsDuoSide``)
+                list
+                    .environment(\.rowCarriesHelp, true)
+                    .padding(.leading, stage.px(left - DuoSettings.plateRoom))
+                    .padding(.trailing, stage.px(right - DuoSettings.plateRoom))
+                    .tabSwipe(turn: turn, selected: tab, place: Self.place, count: SettingsTab.availableCases.count, onStep: swipeTab)
+                    .padding(.top, stage.px(listTop))
+                    .padding(.bottom, stage.px(bottom))
+                    .background {
+                        FocusedRow(rows: helped, focus: focus) { [tab = turn.shown, form, appearanceForm, link = linkGuidance] row in
+                            DuoHelpSource(
+                                help: .settings(row, tab: tab, form: form, appearance: appearanceForm, link: link, rows: helped),
+                                pick: { index in if let row { pick(row.id, index) } },
+                                reset: { if let row, let fresh = DuoHelp.standard(row, form: form, appearance: appearanceForm) { restore(row, to: fresh.value) } },
+                                open: { focus.focus(AnyHashable($0)) })
+                        }
+                    }
+            } else if compact {
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together;
                 // where the dock leaves fewer than three whole rows the help stands beside the list, the value rows stacked while any of
                 // them does not fit its name and its value on one line (SettingsFit, RowValueFit, RowStack)
@@ -326,9 +347,10 @@ struct SettingsScreen: View {
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
                     FocusedRow(rows: helped, focus: focus) { [tab = turn.shown, appearance, ambient = form.settings.ambientSettings] row in
-                        CompactHelpDock(tab: tab, row: row, appearance: appearance, ambient: ambient, rows: shownRows.map(Optional.some) + [nil])
+                        CompactHelpDock(tab: tab, row: row, appearance: appearance, ambient: ambient, rows: shownRows.map(Optional.some) + [nil],
+                                        cap: duo?.pose == .tall ? DuoSettings.tallDock : nil)
                     }
-                    .frame(maxHeight: stage.px(HelpDockLayout.height(
+                    .frame(maxHeight: duo?.pose == .tall ? nil : stage.px(HelpDockLayout.height(
                         stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
                         bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
                 }
@@ -391,7 +413,7 @@ struct SettingsScreen: View {
         rowActions.step = steppedByTouch
         rowActions.moved = { id, frame in if id == popup?.id { popupFrame = frame } }
         return ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
+            VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap(stage))) {
                 ForEach(Array(rows.prefix(built).enumerated()), id: \.element.id) { index, row in
                     if index == 0 || rows[index - 1].section != row.section {
                         SectionHeading(label: row.section)
@@ -407,6 +429,7 @@ struct SettingsScreen: View {
                         .id(tab)
                 }
             }
+            .modifier(DuoRowsGrow(focus: focus))
             // Room for the focused row's scale and glow, which the scroll view would cut
             .padding(.horizontal, stage.px(18))
             .padding(.top, stage.px(14))
@@ -426,6 +449,7 @@ struct SettingsScreen: View {
             InterfaceTestSignals.note(.list, value: Double(rows.count), extra: Double(Self.place(turn.shown)))
             await paced.grow(AnyHashable(turn.shown), total: rows.count)
         }
+        .onAppear { paced.enter() }
         .onDisappear { paced.leave() }
         .frame(maxWidth: .infinity)
     }
@@ -722,6 +746,18 @@ struct SettingsScreen: View {
     /// "Record buttons": the recording layer takes every controller button until the buttons held together are let go.
     private func recordMenuButtons() {
         layers?.openButtonCapture { buttons in form.setMenuButtons(buttons) }
+    }
+
+    /// "Reset" on iPhone Duo's left half: the row's value becomes [value], through the same changes as the player's own.
+    private func restore(_ row: SettingRow, to value: SettingValue) {
+        switch value {
+        case .choice(_, _, let selected): if let selected { pick(row.id, selected) }
+        case .slider(let number, _, _, _, _):
+            slide(row.id, to: number)
+            feedback?.play(.select)
+        case .toggle: if row.value != value, step(row.id, by: 1) { feedback?.play(.toggle) }
+        default: break
+        }
     }
 
     private func openPopup(_ row: SettingRow) {
@@ -1021,6 +1057,7 @@ struct SettingRowView: View {
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.rowValueUnder) private var rowValueUnder
     @Environment(\.rowStack) private var rowStack
+    @Environment(\.rowCarriesHelp) private var rowCarriesHelp
     /// A narrow row's width and its name's and value's natural widths, for ``RowValueFit/under(room:name:value:gap:)``.
     @State private var rowWidth: CGFloat = 0
     @State private var nameWidth: CGFloat = 0
@@ -1039,7 +1076,7 @@ struct SettingRowView: View {
         if row.attached {
             // AttachedRow (SettingsScreen.kt:399-422): indented past the parent's icon, joined to it by a thin rounded connector
             HStack(spacing: 0) {
-                AttachedConnector(rowGap: SettingsLayout.rowGap)
+                AttachedConnector(rowGap: SettingsLayout.rowGap(stage), line: rowCarriesHelp ? DuoSettings.row / 2 : nil)
                     .stroke(colors.text3.opacity(0.55).color, style: StrokeStyle(lineWidth: stage.px(2.5), lineCap: .round))
                     .frame(width: stage.px(AttachedConnector.indent))
                 plate(compact: true)
@@ -1050,6 +1087,47 @@ struct SettingRowView: View {
     }
 
     private func plate(compact: Bool) -> some View {
+        rowContent(compact: compact)
+        // The icon and the arrows change color as the plate glides (Motion.ROW_FOCUS, CSS ease)
+        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (reduceMotion ? Motion.fade : Motion.rowFocus) / 1000), value: focused)
+        .padding(.horizontal, stage.cpx(RowValueFit.padding))
+        .padding(.vertical, rowCarriesHelp ? 0 : stage.cpx(RowValueFit.verticalPadding))
+        .frame(minHeight: rowCarriesHelp ? stage.px(DuoSettings.row) : rowMinHeight(compact: compact))
+        // The impact chips come and go with another setting (PyroWave's chroma, Sharpen only's supersampling; M1, Rows.kt `chipsRoom`):
+        // their line and the row's least height open and close on the geometry spring; reduced motion snaps them
+        .animation(reduceMotion ? nil : geometrySpring, value: row.impact != nil)
+        .background {
+            SettingsRowPlate(focused: focused, hosted: hostedPlate, tint: danger ? StatusColors.danger : nil)
+            // A risky setting: the custom row's tint and ring in red-orange, stronger (Rows.kt:308-325 `danger`), under the content and
+            // over the glide plate
+            if danger { DangerRowTint() }
+        }
+        .focusLift(focused, scale: SettingsPlateGeometry.focusScale)
+        .zIndex(focused ? 1 : 0)
+        // The scale of a focused row: the prototype's spring over Motion.ROW_FOCUS
+        .animation(reduceMotion ? nil : Motion.spring(Motion.rowFocus), value: focused)
+        .modifier(SettingsRowTarget(id: row.id, tint: danger ? StatusColors.danger : nil))
+        .staggerEntrance(index: entrance)
+        // VoiceOver reads the row as its name and its value, a switch as a switch; the reset button is an action
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.accessibilityLabel)
+        .accessibilityValue(row.accessibilityValue)
+        .accessibilityHint(row.enabled ? row.impact.map(ImpactAxes.description) ?? "" : L("settings_screen_unavailable"))
+        .accessibilityAddTraits(row.value.isToggle ? .isToggle : [])
+        .modifier(RowResetAction(onReset: row.customLine == nil ? nil : onReset))
+        .sliderHold(focused && row.enabled && row.value.isSlider)
+    }
+
+    /// The row's icon, name and value; on iPhone Duo the focused row's help and controls too (``DuoSettingRow``).
+    @ViewBuilder private func rowContent(compact: Bool) -> some View {
+        if rowCarriesHelp {
+            DuoSettingRow(row: row, focused: focused, danger: danger, onSlide: onSlide, onStep: onStep, onReset: onReset)
+        } else {
+            lineContent(compact: compact)
+        }
+    }
+
+    private func lineContent(compact: Bool) -> some View {
         HStack(spacing: stage.cpx(RowValueFit.gap)) {
             SymbolView(symbol: row.icon, size: 34, color: focused ? colors.accent2Text : colors.accent2Text.opacity(0.62), filled: focused)
                 .frame(width: stage.cpx(compact ? RowValueFit.iconCompact : RowValueFit.icon), alignment: .leading)
@@ -1076,34 +1154,6 @@ struct SettingRowView: View {
                 beside
             }
         }
-        // The icon and the arrows change color as the plate glides (Motion.ROW_FOCUS, CSS ease)
-        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (reduceMotion ? Motion.fade : Motion.rowFocus) / 1000), value: focused)
-        .padding(.horizontal, stage.cpx(RowValueFit.padding))
-        .padding(.vertical, stage.cpx(RowValueFit.verticalPadding))
-        .frame(minHeight: rowMinHeight(compact: compact))
-        // The impact chips come and go with another setting (PyroWave's chroma, Sharpen only's supersampling; M1, Rows.kt `chipsRoom`):
-        // their line and the row's least height open and close on the geometry spring; reduced motion snaps them
-        .animation(reduceMotion ? nil : geometrySpring, value: row.impact != nil)
-        .background {
-            SettingsRowPlate(focused: focused, hosted: hostedPlate, tint: danger ? StatusColors.danger : nil)
-            // A risky setting: the custom row's tint and ring in red-orange, stronger (Rows.kt:308-325 `danger`), under the content and
-            // over the glide plate
-            if danger { DangerRowTint() }
-        }
-        .focusLift(focused, scale: SettingsPlateGeometry.focusScale)
-        .zIndex(focused ? 1 : 0)
-        // The scale of a focused row: the prototype's spring over Motion.ROW_FOCUS
-        .animation(reduceMotion ? nil : Motion.spring(Motion.rowFocus), value: focused)
-        .modifier(SettingsRowTarget(id: row.id, tint: danger ? StatusColors.danger : nil))
-        .staggerEntrance(index: entrance)
-        // VoiceOver reads the row as its name and its value, a switch as a switch; the reset button is an action
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(row.accessibilityLabel)
-        .accessibilityValue(row.accessibilityValue)
-        .accessibilityHint(row.enabled ? row.impact.map(ImpactAxes.description) ?? "" : L("settings_screen_unavailable"))
-        .accessibilityAddTraits(row.value.isToggle ? .isToggle : [])
-        .modifier(RowResetAction(onReset: row.customLine == nil ? nil : onReset))
-        .sliderHold(focused && row.enabled && row.value.isSlider)
     }
 
     /// Whether this row has to stack at its width (``RowValueFit/under(room:name:value:gap:)``); before it is measured, no.
@@ -1423,7 +1473,7 @@ extension View {
 
 /// The on/off switch (`MotionSwitch` of the settings): 74 × 42, a veil when off, the main color into the secondary when
 /// on, the knob springing across (420 ms, the prototype's spring) while the track and the knob's color fade (280 ms).
-private struct SettingSwitch: View {
+struct SettingSwitch: View {
     let on: Bool
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -1453,7 +1503,7 @@ private struct SettingSwitch: View {
 /// the main into the secondary color over 160 ms, the knob that grows by 18 % on the focused row inside a soft halo, the number
 /// with its unit. Touch: a tap or a drag on the track sets the value, which is kept when the finger lifts. [fill]: in a stacked row's
 /// ``SelectorPill`` the track takes the pill's width, inset ``RowValueFit/pillTrackInset`` (Android Rows.kt `RowValueView`, `pill`).
-private struct SettingSlider: View {
+struct SettingSlider: View {
     let value: Int
     let range: ClosedRange<Int>
     let step: Int
@@ -1605,15 +1655,18 @@ enum SettingsLayout {
 
     /// The top of the header row (``SettingsHeader``). The row holds focusable circles (Search, Reset all, the tabs on a TV), so
     /// their focus reach is counted too (L3).
-    static func top(_ stage: Stage) -> Double { area(stage).top + FocusSpacing.pillReach() }
+    static func top(_ stage: Stage) -> Double { area(stage).top + (stage.duo == nil ? FocusSpacing.pillReach() : 0) }
 
     /// The list's top edge, under the header row.
-    static func listTop(_ stage: Stage) -> Double { top(stage) + (stage.compact ? compactTabsToList : tabsToList) }
+    static func listTop(_ stage: Stage) -> Double {
+        top(stage) + (stage.duo != nil ? DuoSettings.headerHeight + DuoSettings.listGap : stage.compact ? compactTabsToList : tabsToList)
+    }
     /// The gap between two rows of a settings list (Settings, the per-app settings, the debug info, the search's results, the
     /// side menu), ``FocusSpacing``: the focused row's plate is the row grown by 1 % on every side
     /// (``SettingsPlateGeometry``) and its content lifts by 2 %, for rows up to ``rowMaxHeight`` (impact chips, or a note on
     /// two lines, at the 120 % interface scale).
     static let rowMaxHeight = 190.0, rowGap = 12.0
+    static func rowGap(_ stage: Stage) -> Double { stage.duo == nil ? rowGap : DuoSettings.rowGap }
 
     /// The header's search circle (and per game Reset all): the tab row's height, scaled on a compact stage, a 64 px target at least.
     static func searchSize(_ stage: Stage) -> Double { max(tabsHeight * stage.compactScale, 64) }
@@ -1688,6 +1741,8 @@ internal struct CompactHelpDock: View {
     @Environment(\.stage) private var stage
     /// Every row whose help the dock may show (nil: the tab's own help): the dock takes the height of the longest.
     var rows: [SettingRow?] = [nil]
+    /// The most the dock may take where its caller does not say so (stage px).
+    var cap: Double? = nil
     @State private var titleWidth = 0.0
     @State private var legendWidth = 0.0
     @State private var innerWidth = 0.0
@@ -1741,7 +1796,7 @@ internal struct CompactHelpDock: View {
         .padding(.vertical, stage.px(HelpDockLayout.padY))
         // ONE height per list (Android `HelpDock`): the longest help of [rows], up to what its caller allows (HelpDockLayout.height as a
         // maximum); the top edge never moves while the focus walks the rows
-        .frame(maxHeight: HelpDockLayout.fitHeight(tallest, stage: stage))
+        .frame(maxHeight: cap.map { min(HelpDockLayout.fitHeight(tallest, stage: stage) ?? .infinity, stage.px($0)) } ?? HelpDockLayout.fitHeight(tallest, stage: stage))
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background {
             GlassShape(RoundedRectangle(cornerRadius: stage.px(28)), tint: colors.surface, role: .panel)
@@ -2017,7 +2072,7 @@ struct SettingsSavedNote: View {
 /// What the help of a few rows shows besides its text: the palette's three colors (main, secondary, accent), and for the rows
 /// that change the app background a preview of it, as it looks with the current blur and opacity (`GAME_BACKGROUND_ROWS`), and
 /// for the Ambient mode rows the game on this screen's shape with the ambient look (``AmbientPreview``).
-private struct HelpExtras: View {
+struct HelpExtras: View {
     let row: SettingRow?
     let appearance: Appearance
     let ambient: AmbientSettings
@@ -2027,7 +2082,7 @@ private struct HelpExtras: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        if row?.id == AppearanceForm.palette { swatches }
+        if row?.id == AppearanceForm.palette { Self.swatches(colors: colors, stage: stage) }
         if let id = row?.id, [AppearanceForm.heroBackground, AppearanceForm.heroBlur, AppearanceForm.heroOpacity].contains(id) {
             // A tablet's panel (SettingsFit.tablet) shows it large, 16:9 at the panel's width (SettingsScreen.kt · DescriptionPanel)
             BackgroundPreview(appearance: appearance, large: !dock && SettingsFit.tablet(stage))
@@ -2037,7 +2092,7 @@ private struct HelpExtras: View {
         }
     }
 
-    private var swatches: some View {
+    static func swatches(colors: DelosColors, stage: Stage) -> some View {
         HStack(spacing: stage.px(16)) {
             ForEach([(colors.accent, L("settings_screen_palette_main")), (colors.accent2, L("settings_screen_palette_secondary")),
                      (colors.accent3, L("settings_screen_palette_accent"))], id: \.1) { color, name in
@@ -2057,7 +2112,7 @@ private struct HelpExtras: View {
 /// The app background as the rows that change it show it (the lens of the hero, rendered off the main thread): 150 px high (16:9
 /// at the panel's width where [large]: a tablet's panel), the game background at its opacity over the panel color, with the row's
 /// title across it.
-private struct BackgroundPreview: View {
+struct BackgroundPreview: View {
     let appearance: Appearance
     var large = false
     @Environment(HomeArt.self) private var homeArt
@@ -2147,10 +2202,12 @@ struct AttachedConnector: Shape {
     static let indent = 76.0
     static let stemX = 44.0
     let rowGap: Double
+    /// How far down the row's first line stands (stage px), where the row grows under it (iPhone Duo's focused row); nil: its middle.
+    var line: Double? = nil
 
     func path(in rect: CGRect) -> Path {
         let u = rect.width / Self.indent
-        let x = Self.stemX * u, mid = rect.height / 2, r = 18 * u
+        let x = Self.stemX * u, mid = line.map { $0 * u } ?? rect.height / 2, r = 18 * u
         var path = Path()
         path.move(to: CGPoint(x: x, y: -rowGap * u))
         path.addLine(to: CGPoint(x: x, y: mid - r))

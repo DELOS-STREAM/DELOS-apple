@@ -8,6 +8,8 @@ import SwiftUI
 enum SettingsHeaderLayout {
     /// The title on the row (Unbounded SemiBold): smaller than the old 46 px title over the tabs.
     static let titleSize = 34.0
+    /// The title on [stage]: iPhone Duo's stands on a line of its own over the tabs (``DuoSettings/titleSize``).
+    static func titleSize(_ stage: Stage) -> Double { stage.duo == nil ? titleSize : DuoSettings.titleSize }
     /// Between the title's end and the L1 badge's visible edge.
     static let titleGap = 32.0
     /// A scrolling row shows at least this many whole labelled tabs; a narrower room collapses the unselected tabs to their icons.
@@ -40,7 +42,9 @@ enum SettingsHeaderLayout {
 
     /// The content's left and right edges' distances from the stage's sides: the margin, and on a stage that is not compact the
     /// safe area too.
+    /// iPhone Duo's main area: ``Duo/margin`` at both sides, the rail on top at the trailing one.
     static func edges(_ stage: Stage) -> (left: Double, right: Double) {
+        if stage.duo != nil { return (Duo.margin + stage.safe.leading, Duo.margin + stage.safe.trailing) }
         let margin = SettingsLayout.margin(stage)
         return stage.compact ? (margin, margin) : (margin + stage.safe.leading, margin + stage.safe.trailing)
     }
@@ -75,7 +79,7 @@ struct HeaderTitle: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        Text(text).font(DelosFonts.unbounded(stage.tpx(SettingsHeaderLayout.titleSize))).foregroundStyle(colors.text.color).lineLimit(1)
+        Text(text).font(DelosFonts.unbounded(stage.tpx(SettingsHeaderLayout.titleSize(stage)))).foregroundStyle(colors.text.color).lineLimit(1)
     }
 }
 
@@ -97,6 +101,7 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
     @ViewBuilder let title: () -> Title
     @ViewBuilder let button: () -> Button
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
     /// The title's and the labels' own widths (stage px), measured: the room and the collapse rule are worked out from them.
     @State private var titleWidth = 0.0
     @State private var labelWidths: [ID: Double] = [:]
@@ -104,6 +109,25 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
     @State private var tabsX = 0.0
 
     var body: some View {
+        if stage.duo != nil { duoHeader } else { row }
+    }
+
+    /// iPhone Duo: the title on its own line, the tabs under it as icons with the selected one named (``DuoTabs``). The button is in the rail
+    /// (``View/duoRailActions(_:)``).
+    private var duoHeader: some View {
+        let _ = BodyCount.note("header", of: focus)
+        let edges = SettingsHeaderLayout.edges(stage)
+        let titleHeight = max(height - DuoSettings.tabsGap - DuoSettings.tabsHeight, DuoSettings.titleLine)
+        return VStack(alignment: .leading, spacing: stage.px(DuoSettings.tabsGap)) {
+            title().frame(maxWidth: .infinity, minHeight: stage.px(titleHeight), maxHeight: stage.px(titleHeight), alignment: .leading)
+            DuoTabs(tabs: tabs, selected: selected, width: stage.width - edges.left - edges.right, onSelect: onSelect)
+        }
+        .padding(.leading, stage.px(edges.left))
+        .padding(.trailing, stage.px(edges.right))
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var row: some View {
         let _ = BodyCount.note("header", of: focus)
         let edges = SettingsHeaderLayout.edges(stage)
         let size = SettingsLayout.searchSize(stage)
@@ -112,8 +136,13 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
         let right = stage.width - edges.right - size - SettingsLayout.searchGap
         let collapse = SettingsHeaderLayout.collapses(stage, room: right - left, tabs: tabs, labelWidths: labelWidths)
         // The title has what the placed row leaves it, never less than it keeps (a row may overhang its room by TabRowLayout.overhang)
-        let titleRoom = max(kept, tabsX + ShoulderLabel.outset - SettingsHeaderLayout.titleGap - edges.left)
-        ZStack(alignment: .leading) {
+        let titleRoom = duo != nil ? kept : max(kept, tabsX + ShoulderLabel.outset - SettingsHeaderLayout.titleGap - edges.left)
+        return ZStack(alignment: .leading) {
+            if duo != nil {
+                // iPhone Duo upright, half folded or as a tent: one line as on a phone, all tabs in sight
+                DuoTabs(tabs: tabs, selected: selected, width: right - left, onSelect: onSelect)
+                    .offset(x: stage.px(left))
+            } else {
             TabRow(tabs: tabs, selected: selected, focus: focus, focusID: focusID, collapse: collapse, left: left, right: right,
                    onPlace: { tabsX = $0.x }, place: { SettingsHeaderLayout.place(stage, rowWidth: $0, left: left, right: right) },
                    anchored: true, onSelect: onSelect)
@@ -121,6 +150,7 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
                 .tvFocusSection()
                 .breathingOffset(SettingsLayout.circleGive(size, gap: SettingsLayout.searchGap), beforeLit: false,
                                  afterLit: focus.isFocused(AnyHashable(buttonID)), axis: .horizontal, sign: -1)
+            }
             title()
                 .frame(width: stage.px(titleRoom), alignment: .leading)
                 .offset(x: stage.px(edges.left))

@@ -548,7 +548,7 @@ struct StreamSettingsForm: Equatable {
     }
 
     /// What the chosen codec means (`help_video_format_<value>`).
-    private static func codecHelp(_ codec: VideoCodec) -> String {
+    static func codecHelp(_ codec: VideoCodec) -> String {
         switch codec {
         case .automatic: L("help_video_format_auto")
         case .av1: L("help_video_format_forceav1")
@@ -607,7 +607,7 @@ struct StreamSettingsForm: Equatable {
         }
     }
 
-    private static func pacingHelp(_ mode: FramePacing) -> String {
+    static func pacingHelp(_ mode: FramePacing) -> String {
         switch mode {
         case .phaseLock: L("help_frame_pacing_phase_lock")
         case .fastVSync: L("help_frame_pacing_fast_vsync")
@@ -725,7 +725,7 @@ struct StreamSettingsForm: Equatable {
             help: details(spec, value: label, explanation: explanation, unavailable: selected == nil))
     }
 
-    private static func aspectRatioHelp(_ value: String) -> String {
+    static func aspectRatioHelp(_ value: String) -> String {
         switch value {
         case "16:9": L("help_list_aspect_ratio_16_9")
         case "16:10": L("help_list_aspect_ratio_16_10")

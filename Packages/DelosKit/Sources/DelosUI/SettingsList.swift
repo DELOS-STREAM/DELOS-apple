@@ -4,7 +4,14 @@ import SwiftUI
 /// with every scrolled frame).
 @MainActor
 final class SettingsRowFrames {
-    var frames: [String: CGRect] = [:]
+    private(set) var frames: [String: CGRect] = [:]
+    /// A row got another frame (iPhone Duo: the focused row opens a moment after it has the focus).
+    var moved: ((String) -> Void)?
+
+    func place(_ id: String, _ frame: CGRect) {
+        frames[id] = frame
+        moved?(id)
+    }
 }
 
 /// A settings list built over a few frames, first rows first (iPhone, iPad, Apple TV): the frame a tab's list appeared in made and
@@ -25,6 +32,8 @@ final class PacedRows {
     private var key: AnyHashable?
     private var count = 0
     @ObservationIgnored private let display = DisplayFrames()
+    /// Which ``grow(_:total:)`` is the last one: a cancelled one ends after the next has begun.
+    @ObservationIgnored private var turn = 0
 
     /// How many of the [total] rows of the list [key] are built now: at least the first ``first`` and the rows through the
     /// focused one at [through], asked for only while rows are missing: the finished list does not follow the focus.
@@ -42,25 +51,35 @@ final class PacedRows {
         #if !os(macOS)
         self.key = key
         count = Self.first
+        turn += 1
+        let mine = turn
         guard total > Self.first, let frames = display.frames() else {
             count = .max
             return
         }
         for await _ in frames {
-            guard !Task.isCancelled else { break }
+            guard !Task.isCancelled, mine == turn else { break }
             if count + Self.perFrame >= total {
                 count = .max
                 break
             }
             count += Self.perFrame
         }
-        display.stop()
+        // Another list builds on this clock already (iPhone Duo in another pose): its frames go on
+        if mine == turn { display.stop() }
         #endif
     }
 
-    /// The list left the screen (the search opened over it): drawn again, it is built anew, over a few frames.
+    /// The lists on screen: iPhone Duo turned or half folded shows another list for a moment beside the one that leaves.
+    @ObservationIgnored private var lists = 0
+
+    func enter() { lists += 1 }
+
+    /// The list left the screen (the search opened over it): drawn again, it is built anew, over a few frames. Not while another list took its
+    /// place: that one is being built already.
     func leave() {
-        key = nil
+        lists = max(lists - 1, 0)
+        if lists == 0 { key = nil }
     }
 }
 
@@ -93,7 +112,7 @@ private struct ReportsRowFrame: ViewModifier {
     @Environment(\.settingsRowFrames) private var sink
 
     func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SettingsListScroll.contentSpace)) } action: { sink?.frames[id] = $0 }
+        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SettingsListScroll.contentSpace)) } action: { sink?.place(id, $0) }
     }
 }
 
@@ -113,6 +132,8 @@ struct SettingsListScroll: ViewModifier {
     @State private var rowStack = RowStack()
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.rowCarriesHelp) private var rowCarriesHelp
+    @Environment(\.duo) private var duo
 
     /// Not observed: it changes at every frame of a scroll and only the next move of the focus reads it. As the view's state it had the
     /// interface updated a second time in each of those frames.
@@ -120,6 +141,10 @@ struct SettingsListScroll: ViewModifier {
         var metrics = SettingsScrollMetrics()
         /// Where the list is scrolling to (nil: at rest): a new focus is judged against it, not against where the spring is now.
         var goal: Double?
+        /// The list follows the focused row while it opens; the player's own scroll ends it.
+        var follows = false
+        /// The focus has moved since the list appeared: until then it goes to its row at once, not on a glide.
+        var moved = false
     }
 
     func body(content: Content) -> some View {
@@ -129,13 +154,21 @@ struct SettingsListScroll: ViewModifier {
             guard let row = id as? String else { return false }
             return frames.frames[row] != nil && !contains(row)
         }
+        let _ = frames.moved = duo == nil ? nil : { [state, focus] id in
+            if state.follows, focus.focused == AnyHashable(id) { bringIntoView(id) }
+        }
         content
             .scrollGlide(glide, axis: .vertical, position: $position)
             .onScrollGeometryChange(for: SettingsScrollMetrics.self) { geometry in
                 SettingsScrollMetrics(offset: geometry.contentOffset.y + geometry.contentInsets.top, viewport: geometry.containerSize.height, content: geometry.contentSize.height)
-            } action: { [state] _, now in
+            } action: { [state] old, now in
                 state.metrics = now
                 if let goal = state.goal, abs(goal - now.offset) < 1 { state.goal = nil }
+                // iPhone Duo: the list has got its height, or its rows
+                if duo != nil, state.follows, old.viewport != now.viewport || old.content != now.content, let id = focus.focused as? String, contains(id) {
+                    if !state.moved { state.goal = nil }
+                    bringIntoView(id)
+                }
             }
             .leavesFocusToItems()
             .scrollClipDisabled()
@@ -146,13 +179,17 @@ struct SettingsListScroll: ViewModifier {
             // The list stacks as a whole (``RowStack``; Android `SettingRowList`)
             .environment(\.rowStack, rowStack)
             .onDisappear { focus.setUnreachable(nil) }
+            // A list that opens on a row further down goes to it once the row stands open
+            .onAppear { if duo != nil { state.follows = true } }
             .onFocusChange(focus) { now in
                 // The pointer's move leaves the list where it is (``FocusModel/pointerMoved``)
-                guard let id = now as? String, contains(id), !focus.pointerMoved else { return }
+                guard let id = now as? String, contains(id), !focus.pointerMoved else { return state.follows = false }
+                state.follows = true
+                state.moved = true
                 bringIntoView(id)
             }
             // The player scrolls (a finger, the trackpad, a wheel): a later focus is judged from where the list is then
-            .onScrollPhaseChange { [state] _, phase in if ScrollGlide.isPlayers(phase) { state.goal = nil } }
+            .onScrollPhaseChange { [state] _, phase in if ScrollGlide.isPlayers(phase) { state.goal = nil; state.follows = false } }
             .onChange(of: resetKey) { _, _ in
                 state.goal = nil
                 glide.jump(to: 0)
@@ -172,12 +209,14 @@ struct SettingsListScroll: ViewModifier {
         guard let frame = frames.frames[id], metrics.viewport > 0 else { return }
         let scale = stage.scale
         let current = state.goal ?? metrics.offset
+        // An opened row taller than the room between the margins keeps its top
+        let room = SettingsLayout.listRoom(compact) * scale
         guard let next = SettingsScrollMotion.target(
             rowTop: frame.minY, rowBottom: frame.maxY, current: current, viewport: metrics.viewport, maxOffset: metrics.maxOffset,
-            before: SettingsLayout.listRoom(compact) * scale, after: SettingsLayout.listRoom(compact) * scale)
+            before: room, after: rowCarriesHelp ? min(room, max(metrics.viewport - frame.height - room, 0)) : room)
         else { return }
         state.goal = next
-        if reduced {
+        if reduced || (duo != nil && !state.moved) {
             glide.jump(to: next)
         } else {
             // One glide: a new focus while it runs retargets it and keeps its speed

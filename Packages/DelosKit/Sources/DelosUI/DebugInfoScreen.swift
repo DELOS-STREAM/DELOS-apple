@@ -401,7 +401,7 @@ struct DebugInfoScreen: View {
             Text(L("debug_title"))
                 .font(DelosFonts.unbounded(stage.tpx(46)))
                 .foregroundStyle(colors.text.color)
-                .offset(x: stage.px(margin + (compact ? 0 : stage.safe.leading)), y: stage.px(top))
+                .offset(x: stage.px(SettingsHeaderLayout.edges(stage).left), y: stage.px(top))
             if beside {
                 // The details beside the list where the dock leaves fewer than three whole rows; the rows on two lines, without
                 // their inline description (SettingsFit, DebugInfoScreen.kt)
@@ -416,15 +416,18 @@ struct DebugInfoScreen: View {
             } else if compact {
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
+                        .environment(\.rowValueUnder, stage.duo != nil)
+                        .padding(.horizontal, stage.duo == nil ? 0 : -stage.px(DuoSettings.plateRoom))
                     DebugDetails(row: focusedRow, compact: true, dpad: detailsScroll, rows: rows.map(Optional.some) + [nil])
                         .frame(maxHeight: stage.px(HelpDockLayout.height(
                             stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
                             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
                 }
-                .padding(.leading, stage.px(margin))
-                .padding(.trailing, stage.px(margin))
+                .padding(.leading, stage.px(SettingsHeaderLayout.edges(stage).left))
+                .padding(.trailing, stage.px(SettingsHeaderLayout.edges(stage).right))
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
+                .background { DuoHelpSource(help: duoHelp, pick: { _ in }, open: { focus.focus(AnyHashable($0)) }) }
             } else {
                 HStack(alignment: .top, spacing: stage.px(56)) {
                     list
@@ -438,9 +441,18 @@ struct DebugInfoScreen: View {
         }
     }
 
+    /// The left half of iPhone Duo: which part of the report the focused row belongs to; its details are in the dock.
+    private var duoHelp: DuoHelp {
+        guard let row = focusedRow else { return DuoHelp(id: "debug", icon: Symbols.info, place: L("settings_tab_about"), title: L("debug_title")) }
+        var help = DuoHelp.row(row.settingRow(note: false), tab: L("debug_title"), foot: L("debug_panel_default"))
+        help.about = nil
+        help.relate(row.settingRow(note: false), in: rows.map { $0.settingRow(note: false) })
+        return help
+    }
+
     /// The details stand beside a compact list where the dock leaves fewer than three whole rows (``SettingsFit``).
     private var beside: Bool {
-        stage.compact && SettingsFit.variant(stage, rowsTop: DebugLayout.compactListTop(stage) + 14 + SettingsLayout.sectionHeading) == .beside
+        stage.compact && stage.duo == nil && SettingsFit.variant(stage, rowsTop: DebugLayout.compactListTop(stage) + 14 + SettingsLayout.sectionHeading) == .beside
     }
 
     private var list: some View {

@@ -144,6 +144,7 @@ struct PlayStationSettingsScreen: View {
             settings.set(SettingKey.frameGeneration.rawValue, form.settings.text(.frameGeneration))
         }
         .onDisappear { navigator.releaseInput(focus) }
+        .duoRailActions(searchFocus == nil ? [DuoRailAction(id: Self.searchID, icon: Symbols.search, label: L("settings_screen_search"), run: openSearch)] : [])
     }
 
     /// Where Down from the header's circle goes: the row focused last on this tab, else its first row.
@@ -158,9 +159,7 @@ struct PlayStationSettingsScreen: View {
     }
 
     private var content: some View {
-        let margin = SettingsLayout.margin(stage)
-        let left = stage.compact ? margin : margin + stage.safe.leading
-        let right = stage.compact ? margin : margin + stage.safe.trailing
+        let (left, right) = SettingsHeaderLayout.edges(stage)
         let bottom = SettingsLayout.bottom(stage)
         let top = SettingsLayout.listTop(stage)
         return ZStack(alignment: .topLeading) {
@@ -173,6 +172,16 @@ struct PlayStationSettingsScreen: View {
                 .offset(y: stage.px(SettingsLayout.top(stage)))
             // The help beside a compact list where its dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
             let beside = SettingsFit.variant(stage, rowsTop: top + 14) == .beside
+            if stage.duo != nil {
+                // iPhone Duo: the list alone, as in Settings, its help on the left half
+                list
+                    .environment(\.rowCarriesHelp, true)
+                    .padding(.horizontal, -stage.px(DuoSettings.plateRoom))
+                    .frame(width: stage.px(stage.width - left - right), height: stage.px(stage.height - top - bottom))
+                    .tabSwipe(turn: turn, selected: tab, place: { $0 }, count: tabs.count) { select(tab + $0) }
+                    .offset(x: stage.px(left), y: stage.px(top))
+                    .background { DuoHelpSource(help: duoHelp, pick: { index in if let focused { pick(focused, index) } }, open: { focus.focus(AnyHashable($0)) }) }
+            } else {
             VStack(spacing: stage.px(16)) {
                 HStack(alignment: .top, spacing: stage.px(beside ? SettingsFit.panelGap : 36)) {
                     list.environment(\.rowValueUnder, beside)
@@ -189,6 +198,7 @@ struct PlayStationSettingsScreen: View {
             // The content under the header turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
             .tabSwipe(turn: turn, selected: tab, place: { $0 }, count: tabs.count) { select(tab + $0) }
             .offset(x: stage.px(left), y: stage.px(top))
+            }
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
                     row: row, kind: popup.kind, focus: popup.focus, anchor: rowFrames[row.id] ?? .zero, slider: popup.slider,
@@ -204,7 +214,7 @@ struct PlayStationSettingsScreen: View {
         // Reached by the controller: the selected tab's rows only; the leaving tab's are drawn, never reached (``TabTurn``)
         let reachable = turn.shown == tab ? rows : self.rows
         return ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
+            VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap(stage))) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     if index == 0 || rows[index - 1].section != row.section {
                         SectionHeading(label: row.section)
@@ -230,6 +240,7 @@ struct PlayStationSettingsScreen: View {
                         .id(turn.shown)
                 }
             }
+            .modifier(DuoRowsGrow(focus: focus))
             // Room for the focused row's scale and glow, which the scroll view would cut
             .padding(.horizontal, stage.px(18))
             .padding(.top, stage.px(14))
@@ -265,6 +276,16 @@ struct PlayStationSettingsScreen: View {
                 }.foregroundStyle(colors.text3.color).padding(.horizontal, stage.px(24))
             }
         }
+    }
+    /// What the left half of iPhone Duo says about the focused row, or about the shown tab.
+    private var duoHelp: DuoHelp {
+        let row = helpRow, tab = tabs[min(turn.shown, tabs.count - 1)].label
+        guard row.id != "ps-tab-help" else { return DuoHelp(id: "ps-\(turn.shown)", icon: row.icon, place: L("settings_screen_title"), title: tab, about: row.help, foot: L("settings_game_saved_note")) }
+        // Not the catalog's texts: they speak of a PC
+        var help = DuoHelp.row(row, tab: tab, foot: L("settings_game_saved_note"))
+        if AmbientPreview.rows.contains(row.id) { help.preview = .ambient(settings.streamSettings.ambientSettings, reduced: false) }
+        help.relate(row, in: rows)
+        return help
     }
     private var helpRow: SettingRow {
         // The content that is drawn (``TabTurn/shown``): the help leaves with the old tab's content
