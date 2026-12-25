@@ -31,6 +31,8 @@ final class GeranosControls {
     /// They hide while a controller is connected, until the stream menu's switch brings them up.
     private(set) var followsGamepad = true
     private(set) var gamepadInUse = false
+    /// They stand in for the free layout while that is up (iPhone Duo's clamshell).
+    private(set) var standsIn = false
     /// Counts what changed the picture: the canvas draws again.
     private(set) var frame = 0
     @ObservationIgnored var output: GeranosOutput
@@ -80,7 +82,13 @@ final class GeranosControls {
         return settings
     }
 
-    var visible: Bool { enabled && !(followsGamepad && gamepadInUse) }
+    var visible: Bool { visible(standingIn: standsIn) }
+
+    /// Whether they show, or would while they stand in for the free layout.
+    func visible(standingIn: Bool) -> Bool { (enabled || standingIn) && !(followsGamepad && gamepadInUse) }
+
+    /// They are the PC's controller 0.
+    var active: Bool { enabled || standsIn }
 
     var opacity: Double { Double(min(max(values.int(.geranosOpacity), 0), 100)) / 100 }
 
@@ -91,6 +99,12 @@ final class GeranosControls {
         let was = visible
         gamepadInUse = inUse
         if was, !visible { release() }
+    }
+
+    /// Stand in for the free layout, or make way for it again; what the fingers hold comes up first.
+    func standIn(_ on: Bool) {
+        if standsIn { release() }
+        standsIn = on
     }
 
     /// The stream menu's page: a row's new [value], at once. Its switch puts the controls over the stream, also with a gamepad
@@ -303,6 +317,8 @@ struct GeranosCanvas: View {
     let palette: Palette
     /// The picture (and so its touches) keeps beside the camera cutout: the controls lie on the picture alone.
     var besideCutout = false
+    /// The view is a part of the window that has no cutout (iPhone Duo's room for the controls).
+    var apart = false
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
@@ -320,7 +336,7 @@ struct GeranosCanvas: View {
             }
             #endif
         }
-        .ignoresSafeArea(edges: besideCutout ? .vertical : .all)
+        .ignoresSafeArea(edges: apart ? [] : besideCutout ? .vertical : .all)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -330,7 +346,7 @@ struct GeranosCanvas: View {
         #if os(iOS)
         // The window's own safe area: a container of this view may have ignored it already
         let scene = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first
-        if let scene, let window = scene.keyWindow ?? scene.windows.first {
+        if !apart, let scene, let window = scene.keyWindow ?? scene.windows.first {
             let safe = window.safeAreaInsets
             insets = Self.cutout(
                 EdgeInsets(top: safe.top, leading: safe.left, bottom: safe.bottom, trailing: safe.right),

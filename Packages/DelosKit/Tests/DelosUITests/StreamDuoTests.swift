@@ -1,0 +1,354 @@
+import CoreGraphics
+import DelosCore
+import DelosData
+import DelosInput
+import DelosMedia
+import Foundation
+import SwiftUI
+import Testing
+@testable import DelosUI
+
+/// A stream in iPhone Duo's poses: where the picture, the controls, the menu and the keyboard stand, and whose finger is whose.
+@MainActor @Suite struct StreamDuoTests {
+    private static let duos = DuoTests.all.map { Duo($0) }
+    private static let aspects = [16.0 / 9, 951.0 / 669, 4.0 / 3, 21.0 / 9, 9.0 / 16]
+
+    private static func duo(_ pose: DuoPose, aspect: Double = 16.0 / 9, touch: Bool = true, topAligned: Bool = false) -> StreamDuo {
+        StreamDuo(duos.first { $0.pose == pose }!, aspect: aspect, touch: touch, topAligned: topAligned, camera: pose == .closed ? 82 : 0)
+    }
+
+    // MARK: The window
+
+    /// The renderer fits the picture into the middle of the video view: that is where the layout says it is.
+    @Test func theRendererPutsThePictureWhereTheLayoutSays() throws {
+        for pose in [DuoPose.closed, .tall, .clamshell] {
+            for aspect in Self.aspects {
+                for touch in [true, false] {
+                    let duo = Self.duo(pose, aspect: aspect, touch: touch), picture = try #require(duo.picture), view = duo.surface
+                    let width = min(view.width, view.height * aspect), height = width / aspect
+                    let drawn = CGRect(x: view.midX - width / 2, y: view.midY - height / 2, width: width, height: height)
+                    #expect(abs(drawn.minX - picture.minX) < 0.01 && abs(drawn.minY - picture.minY) < 0.01 && abs(drawn.height - picture.height) < 0.01,
+                            "\(pose) \(aspect) \(touch)")
+                    #expect(duo.duo.window.insetBy(dx: -0.01, dy: -0.01).contains(picture))
+                }
+            }
+        }
+    }
+
+    @Test func theControlsAreNeverOverThePictureNorInTheFold() throws {
+        for pose in [DuoPose.closed, .tall, .clamshell] {
+            for aspect in Self.aspects {
+                let duo = Self.duo(pose, aspect: aspect), controls = try #require(duo.controls), touches = try #require(duo.touches)
+                let picture = try #require(duo.picture)
+                #expect(!controls.intersects(picture) && !touches.intersects(picture))
+                #expect(controls.height >= StreamDuo.leastControls - 0.01 && controls.maxY == duo.duo.window.maxY - 34 && touches.maxY == duo.duo.window.maxY)
+                if let fold = duo.duo.fold { #expect(!touches.intersects(fold)) }
+            }
+        }
+        // Closed the picture has the whole width, under the camera
+        let closed = Self.duo(.closed)
+        #expect(closed.picture?.width == 466 && closed.picture!.minY >= 82 && closed.picture!.minY < 90)
+        // Over the picture where every device has them
+        #expect(Self.duo(.open).controls == nil && Self.duo(.open).surface == Self.duo(.open).duo.window && Self.duo(.book).picture == nil)
+        #expect(Self.duo(.closed, touch: false).controls == nil)
+    }
+
+    /// The player's own "picture at the top" keeps the picture where it is; without it the bars around it are filled.
+    @Test func thePictureAtTheTopOfItsView() throws {
+        let duo = Self.duo(.closed, topAligned: true)
+        #expect(duo.surface.minY == duo.picture?.minY && duo.surface.maxY == duo.duo.window.maxY)
+        let filled = Self.duo(.closed)
+        #expect(filled.surface.minY <= 0 && filled.surface.maxY >= filled.duo.window.maxY - 0.01)
+    }
+
+    /// DELOS Geranos has its full physical size on the clamshell's lower half.
+    @Test func geranosIsLifeSizeInTheClamshell() throws {
+        let controls = try #require(Self.duo(.clamshell).controls), mm = 25.4 * 3 / 460
+        for kind in [GeranosKind.clean, .action] {
+            let layout = GeranosLayout(width: Float(controls.width * mm), height: Float(controls.height * mm), settings: GeranosSettings(kind: kind))
+            #expect(layout.scale == 1)
+        }
+    }
+
+    /// The menu's button touches no control of any layout.
+    @Test func theMenusButtonIsClearOfGeranos() throws {
+        let duo = Self.duo(.clamshell), controls = try #require(duo.controls), mm = 25.4 * 3 / 460, unit = mm * duo.duo.unit
+        for kind in GeranosKind.allCases {
+            for touchpad in [false, true] {
+                let layout = GeranosLayout(width: Float(controls.width * mm), height: Float(controls.height * mm),
+                                           settings: GeranosSettings(kind: kind, touchpad: touchpad))
+                let left = StreamMenuButton.left(beside: layout, mm: unit)
+                let middle = CGPoint(x: (left + StreamMenuButton.size / 2) * unit, y: (StreamMenuButton.top + StreamMenuButton.size / 2) * unit)
+                #expect(left >= Duo.margin && left + StreamMenuButton.size < controls.width / duo.duo.unit)
+                for control in layout.controls {
+                    let distance = hypot(Double(control.x) - middle.x, Double(control.y) - middle.y)
+                    #expect(distance > Double(control.radius) + StreamMenuButton.size / 2 * unit, "\(kind) \(control.button)")
+                }
+            }
+        }
+    }
+
+    // MARK: The menu
+
+    private static func grid(_ pose: DuoPose, count: Int = 12, lines: Double = 2) -> (StreamMenuGrid, StreamDuo, Stage) {
+        let duo = duo(pose), stage = duo.stage(in: duo.bottom)
+        return (StreamMenuGrid(duo, stage: stage, count: count, labelHeight: 24 * 1.2 * lines), duo, stage)
+    }
+
+    @Test func theMenusColumnsPerPose() {
+        #expect([DuoPose.closed, .open, .book, .clamshell, .tall].map { Self.grid($0).0.columns } == [3, 6, 6, 6, 4])
+        // A short menu is one row, still with an even number of columns, so the fold lies between two of them
+        #expect(StreamMenuGrid.columns(.book, count: 5) == 6 && StreamMenuGrid.columns(.open, count: 4) == 4)
+    }
+
+    @Test func everyTileIsWholeInItsAreaClearOfTheFoldWithEqualGaps() {
+        for pose in [DuoPose.closed, .open, .book, .clamshell, .tall] {
+            for (count, lines) in [(12, 1.0), (12, 2), (10, 2)] {
+                let (grid, duo, stage) = Self.grid(pose, count: count, lines: lines)
+                let ring = (StreamDockLayout.ring - StreamDockLayout.tile) / 2
+                for (i, tile) in grid.tiles.enumerated() {
+                    let box = CGRect(x: tile.x, y: tile.y, width: StreamDockLayout.tile, height: StreamDockLayout.tile).insetBy(dx: -ring, dy: -ring)
+                    #expect(box.minX > 0 && box.minY > 0 && box.maxX < stage.width && box.maxY < stage.height - stage.safe.bottom, "\(pose) \(i)")
+                    if let fold = duo.foldX { #expect(box.maxX < fold.lowerBound / stage.scale || box.minX > fold.upperBound / stage.scale) }
+                    if i % grid.columns > 0 { #expect(abs(tile.x - grid.tiles[i - 1].x - StreamDockLayout.tile - grid.gap) < 0.01) }
+                    for other in grid.tiles[(i + 1)...] where other.y == tile.y { #expect(other.x - tile.x >= StreamDockLayout.tile + ring * 2) }
+                }
+                // The head is over the tiles, on one side of the fold
+                #expect(grid.head.maxY < grid.tiles[0].y && grid.head.minY > 0 && grid.head.height >= StreamMenuGrid.titleHeight - 0.01, "\(pose) \(lines) \(grid.head)")
+                if let fold = duo.foldX { #expect(grid.head.maxX < fold.lowerBound / stage.scale) }
+            }
+        }
+    }
+
+    /// Bending the open device moves no tile.
+    @Test func theFoldMovesNoTile() { #expect(Self.grid(.open).0 == Self.grid(.book).0) }
+
+    /// A page is whole on the side of the fold its tile is not on, and where it lies over tiles they make way.
+    @Test func aPageStandsOnOneSideOfTheFold() {
+        for pose in [DuoPose.closed, .open, .book, .clamshell, .tall] {
+            let (grid, duo, stage) = Self.grid(pose)
+            for opener in grid.tiles.indices {
+                let card = grid.card(for: opener, width: 980, height: 2000)
+                #expect(card.minX >= 0 && card.maxX <= stage.width && card.minY >= 0 && card.maxY < stage.height - stage.safe.bottom)
+                #expect(card.width >= 700, "\(pose)")
+                if let fold = duo.foldX {
+                    #expect(card.maxX < fold.lowerBound / stage.scale || card.minX > fold.upperBound / stage.scale)
+                    #expect(!grid.covered(opener, by: opener))
+                }
+                for (i, tile) in grid.tiles.enumerated() where card.intersects(CGRect(origin: tile, size: CGSize(width: 150, height: 150))) {
+                    #expect(grid.covered(i, by: opener))
+                }
+            }
+        }
+    }
+
+    @Test func theFocusWalksThroughTheRows() {
+        let grid = Self.grid(.closed, count: 11).0
+        #expect(grid.moves(from: 0) == [.left: 10, .right: 1, .up: 0, .down: 3])
+        #expect(grid.moves(from: 2)[.right] == 3 && grid.moves(from: 3)[.left] == 2 && grid.moves(from: 10)[.right] == 0)
+        // Under the last full column nothing is left: down goes to the last tile
+        #expect(grid.moves(from: 8)[.down] == 10 && grid.moves(from: 10)[.down] == 10 && grid.moves(from: 10)[.up] == 7)
+    }
+
+    // MARK: The keyboard
+
+    @Test func theKeyboardPartsAtTheFold() throws {
+        let duo = Self.duo(.book), stage = duo.stage(in: duo.duo.window), fold = try #require(duo.duo.fold)
+        let metrics = KeyboardFit.metrics(stage: stage, screenWidth: stage.width, prefs: KeyboardPrefs(StreamSettings()), measure: { text, size, _ in Double(text.count) * size * 0.6 })
+        let across = (fold.minX / stage.scale)...(fold.maxX / stage.scale)
+        let layout = KeyLayout(metrics: metrics, split: KeyLayout.split(fold: across, metrics: metrics, room: stage.width, leading: 0, align: .center))
+        let body = (stage.width - metrics.bodyWidth) / 2
+        for row in layout.spans {
+            #expect(row.first?.start == 0 && abs(row.last!.end - metrics.bodyWidth) < 0.01)
+            for (i, key) in row.enumerated() {
+                #expect(body + key.end < across.lowerBound || body + key.start > across.upperBound)
+                #expect(key.end - key.start >= Compact.minTarget * 0.9)
+                if i > 0 { #expect(key.start - row[i - 1].end >= KeyboardMetrics.gap - 0.01) }
+            }
+        }
+    }
+
+    // MARK: Fingers
+
+    private struct Playing {
+        let controller: StreamController
+        let geranos: GeranosControls
+        let sink: DuoSink
+        let states: States
+    }
+
+    private final class States { var sent: [ControllerState] = [] }
+
+    /// A running stream with DELOS Geranos ([on]) or the free layout, divided as in [pose].
+    private static func playing(_ pose: DuoPose, geranos on: Bool = true) async -> Playing {
+        var values = StreamSettings()
+        values.set(.geranos, .bool(on))
+        let geranos = GeranosControls(values: values), states = States(), steps = DuoSteps()
+        let free = OnScreenControls(options: OscOptions(), enabled: !on, followsGamepad: true)
+        let controller = StreamController(onScreenControls: free, geranos: geranos) { steps }
+        let send = geranos.output.send
+        geranos.output.send = { states.sent.append($0); send($0) }
+        controller.touchPicture = TouchPicture(width: 1920, height: 1080, fit: .fill)
+        controller.start(display: DisplayInfo(pixelWidth: 2034, pixelHeight: 1398, maxFramesPerSecond: 60))
+        for _ in 0..<500 where controller.phase != .streaming { try? await Task.sleep(for: .milliseconds(2)) }
+        controller.loaderEnded()
+        divide(controller, geranos, free, pose)
+        return Playing(controller: controller, geranos: geranos, sink: steps.sink, states: states)
+    }
+
+    private static func divide(_ controller: StreamController, _ geranos: GeranosControls, _ free: OnScreenControls?, _ pose: DuoPose) {
+        let duo = duo(pose)
+        controller.geranosStandsIn(pose == .clamshell && free?.visible == true)
+        controller.divide(duo)
+        geranos.layOut(size: (duo.controls ?? duo.duo.window).size, insets: EdgeInsets(), mmPerPoint: 25.4 * 3 / 460)
+        controller.surfaceLaidOut(area(duo))
+    }
+
+    private static func area(_ duo: StreamDuo) -> StreamController.TouchArea {
+        StreamController.TouchArea(width: duo.surface.width * 3, height: duo.surface.height * 3, scale: 3)
+    }
+
+    /// The middle of [button] in the controls' own points.
+    private static func place(_ button: GeranosButton, _ geranos: GeranosControls) throws -> CGPoint {
+        let control = try #require(geranos.touch?.layout.controls.first { $0.button == button })
+        return CGPoint(x: CGFloat(control.x) * geranos.pointsPerMm, y: CGFloat(control.y) * geranos.pointsPerMm)
+    }
+
+    @Test func aFingerOnThePictureIsTheGamesAndOneBelowIsNever() async throws {
+        for pose in [DuoPose.closed, .tall, .clamshell] {
+            let play = await Self.playing(pose), duo = Self.duo(pose), area = Self.area(duo)
+            let picture = try #require(duo.picture)
+            // Everywhere on the picture, also where a control stands on the other part
+            for (i, x) in [0.1, 0.5, 0.95].enumerated() {
+                let at = CGPoint(x: (picture.minX - duo.surface.minX + picture.width * x) * 3, y: (picture.midY - duo.surface.minY) * 3)
+                play.controller.touch(i, .began, at: at, area: area, time: Double(i))
+                play.controller.touch(i, .ended, at: at, area: area, time: Double(i) + 0.05)
+            }
+            #expect(play.sink.touches == 6 && play.states.sent.isEmpty, "\(pose)")
+            // Below: the control under the finger, and free space
+            let button = try Self.place(.x, play.geranos), height = try #require(duo.touches).height
+            play.controller.controlTouch(9, .began, at: button, height: height, scale: 3, time: 10)
+            _ = play.geranos.step(at: 10.2)
+            #expect(play.geranos.state.buttons == .x, "\(pose)")
+            play.controller.controlTouch(9, .ended, at: button, height: height, scale: 3, time: 10.3)
+            play.controller.controlTouch(10, .began, at: CGPoint(x: 200, y: 60), height: height, scale: 3, time: 11)
+            play.controller.controlTouch(10, .ended, at: CGPoint(x: 200, y: 60), height: height, scale: 3, time: 11.1)
+            #expect(play.sink.touches == 6, "\(pose)")
+        }
+    }
+
+    /// Over the picture (open) nothing changed: the controls have every finger.
+    @Test func openTheControlsAreOverThePicture() async throws {
+        let play = await Self.playing(.open), button = try Self.place(.x, play.geranos)
+        play.controller.touch(1, .began, at: CGPoint(x: button.x * 3, y: button.y * 3), area: Self.area(Self.duo(.open)), time: 1)
+        _ = play.geranos.step(at: 1.2)
+        #expect(play.geranos.state.buttons == .x && play.sink.touches == 0)
+    }
+
+    /// The swipe starts at the window's bottom edge: in the clamshell that is the controls' half, never the picture's edge at the fold.
+    @Test func theMenusSwipeStartsAtTheWindowsEdge() async throws {
+        let play = await Self.playing(.clamshell), duo = Self.duo(.clamshell), area = Self.area(duo), height = try #require(duo.touches).height
+        play.controller.touch(1, .began, at: CGPoint(x: 900, y: area.height - 4), area: area, time: 1)
+        play.controller.touch(1, .moved, at: CGPoint(x: 900, y: area.height * 0.4), area: area, time: 1.1)
+        play.controller.touch(1, .ended, at: CGPoint(x: 900, y: area.height * 0.4), area: area, time: 1.2)
+        #expect(!play.controller.menuOpen)
+        play.controller.controlTouch(2, .began, at: CGPoint(x: 320, y: height - 2), height: height, scale: 3, time: 2)
+        play.controller.controlTouch(2, .moved, at: CGPoint(x: 320, y: height * 0.7), height: height, scale: 3, time: 2.1)
+        #expect(play.controller.menuOpen && play.geranos.state == ControllerState())
+    }
+
+    /// The free layout gives its place to DELOS Geranos in the clamshell, and has it back after.
+    @Test func geranosStandsInForTheFreeLayout() async throws {
+        let play = await Self.playing(.closed, geranos: false)
+        #expect(!play.geranos.visible)
+        Self.divide(play.controller, play.geranos, play.controller.onScreen, .clamshell)
+        #expect(play.geranos.visible && play.geranos.active && play.controller.touchControlsOn)
+        let button = try Self.place(.a, play.geranos)
+        play.controller.controlTouch(1, .began, at: button, height: 455, scale: 3, time: 1)
+        _ = play.geranos.step(at: 1.2)
+        #expect(play.geranos.state.buttons == .a)
+        // A controller takes its place too
+        play.geranos.setGamepadInUse(true)
+        #expect(!play.geranos.visible && play.geranos.state == ControllerState())
+        play.geranos.setGamepadInUse(false)
+        Self.divide(play.controller, play.geranos, play.controller.onScreen, .tall)
+        #expect(!play.geranos.visible && !play.geranos.active && play.controller.onScreen?.visible == true)
+    }
+
+    /// A fold lets every held control go once; the finger that is still down does nothing after it, and the stream goes on.
+    @Test func aFoldReleasesWhatIsHeldOnce() async throws {
+        let play = await Self.playing(.closed), duo = Self.duo(.closed), button = try Self.place(.x, play.geranos)
+        let picture = try #require(duo.picture), at = CGPoint(x: 600, y: (picture.midY - duo.surface.minY) * 3)
+        play.controller.touch(1, .began, at: at, area: Self.area(duo), time: 1)
+        play.controller.controlTouch(2, .began, at: button, height: 400, scale: 3, time: 1)
+        _ = play.geranos.step(at: 1.2)
+        #expect(play.geranos.state.buttons == .x && play.sink.touches == 1)
+        // The packets of the press are sent again three times
+        try await Task.sleep(for: .milliseconds(150))
+        play.states.sent.removeAll()
+        play.controller.releaseTouches()
+        Self.divide(play.controller, play.geranos, nil, .open)
+        #expect(play.states.sent == [ControllerState()] && play.sink.touches == 2)
+        play.controller.controlTouch(2, .moved, at: button, height: 400, scale: 3, time: 1.4)
+        play.controller.touch(1, .moved, at: at, area: Self.area(Self.duo(.open)), time: 1.4)
+        play.controller.touch(1, .ended, at: at, area: Self.area(Self.duo(.open)), time: 1.5)
+        #expect(play.geranos.state == ControllerState() && play.sink.touches == 2 && play.controller.phase == .streaming)
+    }
+
+    /// The scale mode of the player is for a picture over the whole window; elsewhere it is whole, and comes back with it.
+    @Test func thePictureIsWholeWhereItHasAPart() async {
+        let play = await Self.playing(.closed)
+        var modes: [VideoScaleMode] = []
+        play.controller.scaleModeApplied = { modes.append($0) }
+        play.controller.videoScaleMode = .fill
+        play.controller.divide(Self.duo(.open))
+        play.controller.divide(Self.duo(.clamshell))
+        play.controller.divide(Self.duo(.tall))
+        #expect(modes == [.fill, .fit])
+        #expect(play.controller.touchPicture?.fit == .fit)
+    }
+}
+
+/// Counts the touches the PC gets.
+private final class DuoSink: StreamInputSink, @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var touches: Int { lock.withLock { count } }
+
+    func sendControllerArrival(number: UInt8, activeGamepadMask: UInt16, type: ControllerType, supportedButtons: ControllerButtons,
+                               capabilities: ControllerCapabilities) throws(InputError) {}
+    func sendController(number: UInt8, activeGamepadMask: UInt16, state: ControllerState) throws(InputError) {}
+    func sendControllerMotion(number: UInt8, sensor: MotionSensor, x: Float, y: Float, z: Float) throws(InputError) {}
+    func sendControllerBattery(number: UInt8, state: BatteryState, percentage: UInt8) throws(InputError) {}
+    func sendControllerTouch(number: UInt8, _ type: TouchEventType, pointerID: UInt32, x: Float, y: Float, pressure: Float) throws(InputError) {}
+    func sendMouseMove(deltaX: Int16, deltaY: Int16) throws(InputError) {}
+    func sendMouseButton(_ button: MouseButton, pressed: Bool) throws(InputError) {}
+    func sendKey(code: Int16, pressed: Bool, modifiers: KeyModifiers, nonNormalized: Bool) throws(InputError) {}
+    func sendText(_ text: String) throws(InputError) {}
+    func sendServerCommand(_ id: UInt8) throws(InputError) {}
+    func sendScroll(clicks: Int8) throws(InputError) {}
+    func sendHorizontalScroll(clicks: Int8) throws(InputError) {}
+    func sendHighResolutionScroll(amount: Int16) throws(InputError) {}
+    func sendHighResolutionHorizontalScroll(amount: Int16) throws(InputError) {}
+    func sendMousePosition(x: Int16, y: Int16, referenceWidth: Int16, referenceHeight: Int16) throws(InputError) {}
+    func sendMouseMoveAsMousePosition(deltaX: Int16, deltaY: Int16, referenceWidth: Int16, referenceHeight: Int16) throws(InputError) {}
+    func sendTouch(_ type: TouchEventType, pointerID: UInt32, x: Float, y: Float, pressureOrDistance: Float, contactAreaMajor: Float,
+                   contactAreaMinor: Float, rotation: UInt16?) throws(InputError) { lock.withLock { count += 1 } }
+    func sendPen(_ type: TouchEventType, tool: PenTool, buttons: PenButtons, x: Float, y: Float, pressureOrDistance: Float, contactAreaMajor: Float,
+                 contactAreaMinor: Float, rotation: UInt16?, tilt: UInt8?) throws(InputError) {}
+}
+
+@MainActor private final class DuoSteps: StreamSteps {
+    let pcName = "Gaming-PC", appName = "Desktop"
+    let events: AsyncStream<StreamEvent>
+    private let continuation: AsyncStream<StreamEvent>.Continuation
+    let sink = DuoSink()
+    var input: (any StreamInputSink)? { sink }
+
+    init() { (events, continuation) = AsyncStream.makeStream(of: StreamEvent.self) }
+
+    func launch(display: DisplayInfo) async throws(LaunchFailure) {}
+    func connect() async throws(StreamError) { continuation.yield(.connectionStarted) }
+    func stop() async { continuation.finish() }
+    func quitApp() async -> Bool { true }
+}

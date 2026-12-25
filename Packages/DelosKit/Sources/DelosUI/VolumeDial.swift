@@ -265,6 +265,7 @@ struct VolumeDialHost: View {
     /// The chosen palette's colours over the video (Android `VolumeDial`'s `palette`).
     let palette: DelosColors
     @State private var model = VolumeDialModel()
+    @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
 
@@ -273,7 +274,9 @@ struct VolumeDialHost: View {
             if let motion = model.motion {
                 GeometryReader { geometry in
                     let side = stage.px(248)
-                    let centreY = min(geometry.size.height * 0.8, geometry.size.height - stage.px(124 + 92))
+                    // Over a stream on iPhone Duo in the half that keeps it whole; the shell stands in one half anyway
+                    let room = duo.flatMap { $0.window.size == geometry.size ? StreamDuo.single($0) : nil } ?? CGRect(origin: .zero, size: geometry.size)
+                    let centreY = room.minY + min(room.height * 0.8, room.height - stage.px(124 + 92))
                     // The frames of ``VolumeDialMotion`` drawn as they are, not a transition: the dial's offset transition was
                     // not animated, so the exit dropped it 16 px in one frame and only then faded it out
                     TimelineView(.animation(paused: !model.moving)) { context in
@@ -282,7 +285,7 @@ struct VolumeDialHost: View {
                             .frame(width: side, height: side)
                             .opacity(frame.opacity)
                             .offset(y: stage.px(frame.drop))
-                            .position(x: geometry.size.width / 2, y: centreY)
+                            .position(x: room.midX, y: centreY)
                     }
                 }
             }

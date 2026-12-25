@@ -38,6 +38,9 @@ struct StreamPopoverHost: View {
     let bottom: Double
     /// The tallest the card may be.
     let maxHeight: Double
+    /// iPhone Duo's grid, which has a place for the card, and its tile that opened the page.
+    var grid: StreamMenuGrid?
+    var opener = 0
     @Environment(\.reducedMotion) private var reducedMotion
     /// The popover is mounted from its opening until it has animated out.
     @State private var present = false
@@ -46,7 +49,7 @@ struct StreamPopoverHost: View {
         let menu = controller.menu
         ZStack(alignment: .topLeading) {
             if present {
-                StreamPopover(controller: controller, anchorX: anchorX, bottom: bottom, maxHeight: maxHeight, leaving: !menu.isOpen)
+                StreamPopover(controller: controller, anchorX: anchorX, bottom: bottom, maxHeight: maxHeight, grid: grid, opener: opener, leaving: !menu.isOpen)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -69,6 +72,8 @@ private struct StreamPopover: View {
     let anchorX: Double
     let bottom: Double
     let maxHeight: Double
+    let grid: StreamMenuGrid?
+    let opener: Int
     let leaving: Bool
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -88,9 +93,18 @@ private struct StreamPopover: View {
         let content = controller.menuContent(page)
         // DELOS Pearl's rows that animate out stay drawn, outside the focus's reach (``StreamMenuContent/leftBehind``)
         let _ = menu.focus.setUnreachable(content.leftBehind)
-        let place = PopoverPlacement.of(page: page, content: content, anchorX: anchorX, stage: stage, maxHeight: maxHeight)
-        let shape = StreamCardShape(caretX: stage.px(place.caretX), unit: stage.px(1))
-        let tip = UnitPoint(x: place.caretX / place.width, y: (place.height + M.caretHeight / 2) / (place.height + M.caretHeight))
+        let card = grid.map { grid in
+            grid.card(for: opener, width: M.popoverWidth(page, stageWidth: stage.width, margin: 0),
+                      height: PopoverPlacement.of(page: page, content: content, anchorX: anchorX, stage: stage, maxHeight: .infinity).height)
+        }
+        let place = card.map { PopoverPlacement(left: $0.minX, width: $0.width, caretX: $0.width / 2, height: $0.height) }
+            ?? PopoverPlacement.of(page: page, content: content, anchorX: anchorX, stage: stage, maxHeight: maxHeight)
+        let bottom = card.map { $0.maxY } ?? bottom
+        // The grid's card has no caret: it grows out of its tile, which it covers or stands beside
+        let shape = StreamCardShape(caretX: stage.px(place.caretX), unit: stage.px(1), caret: card == nil)
+        let tile = grid.map { CGPoint(x: $0.tiles[opener].x + StreamDockLayout.tile / 2, y: $0.tiles[opener].y + StreamDockLayout.tile / 2) }
+        let tip = tile.map { UnitPoint(x: ($0.x - place.left) / place.width, y: ($0.y - bottom + place.height) / (place.height + M.caretHeight)) }
+            ?? UnitPoint(x: place.caretX / place.width, y: (place.height + M.caretHeight / 2) / (place.height + M.caretHeight))
         let visible = appeared && !leaving
         // While the inset group opens or closes (DELOS Pearl's rows with Mode) the card's height follows it on the geometry spring,
         // closing as late as the group, so its top edge carries the header and the rows above as one block and the help stays put
@@ -108,6 +122,7 @@ private struct StreamPopover: View {
                     removal: .opacity.combined(with: .offset(y: reducedMotion ? 0 : -stage.px(10))).animation(.easeIn(duration: 0.14))))
         }
         .frame(width: stage.px(place.width), height: stage.px(place.height + M.caretHeight), alignment: .topLeading)
+        .environment(\.narrowPopover, card != nil && place.width < 800)
         .contentShape(shape)
         // A tap on the card (between the rows) stays on it; a tap beside it reaches the backdrop and closes the popover
         .onTapGesture {}
@@ -132,6 +147,11 @@ private struct StreamPopover: View {
     }
 }
 
+private extension EnvironmentValues {
+    /// The card stands on one half of iPhone Duo's window: its sliders are shorter, so the labels keep their room.
+    @Entry var narrowPopover = false
+}
+
 /// The card and its caret as ONE outline (the prototype's `cardPath`, `caretCardPath` of DELOS for Android): a rounded
 /// rectangle with the shared ``CardCaret`` on its bottom edge, centered at [caretX] (``CaretCardGlass`` cuts its glass to it). The
 /// rect holds the caret in its last ``CardCaret/depth`` stage pixels.
@@ -139,6 +159,8 @@ struct StreamCardShape: CaretCard {
     var caretX: CGFloat
     /// Points per stage pixel.
     let unit: CGFloat
+    /// Without it the card is a plain rounded rectangle.
+    var caret = true
 
     var animatableData: CGFloat {
         get { caretX }
@@ -147,7 +169,7 @@ struct StreamCardShape: CaretCard {
 
     func path(in rect: CGRect) -> Path {
         let card = CGRect(x: 0, y: 0, width: rect.width, height: max(rect.height - CardCaret.depth * unit, 0))
-        return CardCaret.outline(card: card, radius: StreamMenuLayout.popoverRadius * unit, side: .bottom, center: caretX, unit: unit)
+        return CardCaret.outline(card: card, radius: StreamMenuLayout.popoverRadius * unit, side: caret ? .bottom : .none, center: caretX, unit: unit)
     }
 }
 
@@ -573,6 +595,7 @@ private struct PopoverSlider: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
+    @Environment(\.narrowPopover) private var narrow
     @State private var dragging: Int?
 
     private typealias M = StreamMenuLayout
@@ -580,7 +603,7 @@ private struct PopoverSlider: View {
     var body: some View {
         let shown = dragging ?? value
         let fraction = spec.fraction(shown)
-        let width = stage.px(M.sliderWidth)
+        let width = stage.px(narrow ? 170 : M.sliderWidth)
         let knob = stage.px(M.knob) * (focused ? 1.18 : 1)
         ZStack(alignment: .leading) {
             Capsule().fill(.white.opacity(0.18)).frame(height: stage.px(M.sliderHeight))
