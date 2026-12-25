@@ -97,25 +97,38 @@ zoomed bars.
 
 ### iPhone Duo
 
-iPhone Duo resizes the app's window when it folds or unfolds: the outer display (678 × 466 points in landscape, 2034 ×
-1398 pixels) and the inner display (951 × 669 points, 2853 × 2007 pixels). DELOS stays landscape on the outer display, as
-DELOS for Android stays `sensorLandscape` on foldables. Held upright, the inner display showed the landscape-only app as
-a band across its middle (iOS does not turn it there), against Apple's rule that a game fills the display in every
-pose: the Info.plist lists portrait for iPhone too, and `OrientationRule` (a phone display whose shorter side has at
-least 600 points: the inner display only) decides in `OrientationLock` and `OrientationLockedContainer`, which ask again
-after every fold, so every other iPhone, iPad and Apple TV stays landscape. In the simulator the inner display is then
-filled in every pose. Every size comes from the window, never from the device:
+iPhone Duo has a layout of its own, built from the window it reports; every other device has none (`Environment(\.duo)` is nil) and is
+laid out as before. The rules of its look are in DELOS for Android's `docs/DESIGN_SYSTEM.md`, "iPhone Duo".
 
-- **Layout.** `Stage` follows the window through `StageReader`, so a fold lays every screen out again. The outer display
-  keeps 84 points clear beside its camera on one side only; `Stage.classify` subtracts the side insets before the
-  compact test (DELOS for Android counts the whole stage), so the outer display is a compact stage with the phone's
-  narrow layouts and the inner display a tall one like an iPad. The iPad's layouts are chosen by `Stage.largeWindow`
-  (the shorter side at least 600 points), not by the device idiom: the side menu is the floating box on the inner
-  display and the edge panel on the outer one (`SideMenuStyle`), and it changes with the fold.
-  Game info's ratings row wraps (`WrapLayout`, each row centred) where one row is wider than the window.
+- **What it is.** `DuoProbe` reports the window's size, safe area, fold and camera (`UIView.reservedRegions`, iOS 27.1) to `DuoDevice`. A phone's
+  window whose shorter side is over `OrientationRule.largestPhoneSide` is iPhone Duo's, unless the system says the device has no hinge or the
+  window is on a monitor. The hinge's angle is not used: its interaction only says when to ask for the fold again.
+- **Poses** (`DuoPose`): closed, tent (the outer display on its side: DELOS's ordinary landscape), open, book, clamshell and tall. Where and
+  what everything is comes from `Duo`: `main` is the picture of the closed display, 466 × 669 points at one stage scale in every pose, and stays
+  at the trailing edge when the device opens; `side` is the other half and shows more of the same screen; `lower` is the half below the fold
+  of the clamshell. `DelosRoot` puts the shell into `main` (`duoArea`) and is the only place that turns a pose into a layout. The interface
+  scale does not count, since another scale would move the picture as the device opens; its row is hidden.
+- **Motion.** iOS blurs the moving half itself. DELOS animates nothing between closed, open and book (`DuoMotion`), only the turns where parts move.
+- **Bars.** Closed, open and in the book the navigation, the clock and the screen's own actions (`duoRailActions`) are in the vertical `DuoRail`
+  at the trailing edge, under the camera; in the other poses the ordinary top bar is back. The background is one rectangle on the trailing
+  top corner (`Duo.backdrop`), and scrims inside `main` use `duoBleed()`. The side menu stands on the half it was opened on.
+- **The left half.** `DuoSide` picks the panel of the screen in front. Home takes its places from `HomeDuoLayout` (column, tall, clamshell); its
+  row is fixed per library, and `HomeDuoSide` follows Home through `HomeDuoLink`. Game info's first page is a full page high beside the rail
+  (`OverviewHeaderLayout.duo`); `OverviewDuoPlan` decides what moves to the left half, and what finds no room stays on the page.
+  `ArtworkDuoLayout` and `ArtworkDuoBoard` lay out the picker. Settings lists set `rowCarriesHelp`: the focused row holds its help and controls,
+  and `SettingsDuoSide` shows only what the row does not. The other screens are in `ScreensDuo.swift`, built from `DuoCards`, `DuoCard` and
+  `DuoLine`. A picture over the whole window stands in `DuoWholeWindow`.
+- **The clamshell.** Content is above the fold; below it DELOS Geranos drives DELOS as a virtual controller of `MenuInput`
+  (`ControllerGlyphs.virtualPad` for the hints). A real controller replaces it with the clock and the PC.
+- **The stream** has the whole window and divides it itself (`StreamDuo`): closed and tall, the whole picture with the controls below it; open, book
+  and tent, the picture over the window; clamshell, the picture above and DELOS Geranos below, or with a controller readings and the menu's
+  tiles. The controls' room has a touch view of its own, so its fingers never reach the picture. A fold releases held controls once.
+- **Text keyboard** (`DuoKeyboard`): in `main` closed and open, two halves clear of the fold in the book, the lower half in the clamshell.
+- **Orientation.** Portrait is allowed on iPhone Duo's displays only (`OrientationRule`, asked again after every fold). `UIRequiresFullScreen` is set for
+  iPad alone: on iPhone it left the app in a narrow band of the opened device.
 - **The display.** `UIScreen.main` kept the outer display's size while the app was on the inner one (iOS 27.2
   simulator). `AppScene` (DelosMedia) is the app's own foreground window scene; the stream's display size
-  (`StreamDevice.current`, the stream view's `DisplayInfo`) is the window in pixels (`WindowPixels`), and the refresh
+  (`StreamDevice.current`, the stream view's `DisplayInfo`) is the window in pixels (`WindowPixels`), in landscape also while it is upright, and the refresh
   rate, HDR headroom, brightness, diagnostics and keyboard frames come from the screen the window is on.
 - **Automatic resolution** is the HD class in the window's shape at the stream's start: 1280 × 880 folded, 1280 × 900
   unfolded. Settings and an app's settings show the value for the display the app is on now and follow a fold.
@@ -134,12 +147,8 @@ filled in every pose. Every size comes from the window, never from the device:
 - **System bars.** DELOS draws its own bars; the one system navigation bar (PSN sign-in) has an icon on its Cancel
   button, which iPhone Duo needs to show an item in a vertical bar.
 
-Checked in the iPhone Duo simulator (iOS 27.2) folded, unfolded and partially folded, also folding and unfolding with a
-screen open. A real stream was not run in the simulator (no PC); the fold during a stream is covered by the code path
-above and `IPhoneDuoPictureTests`. Not handled yet (#82, prototype first): DELOS's own bars on the trailing edge,
-content kept out of the fold when partially folded, art in letterbox bands, the clamshell layout with the touch
-controls on the lower half. Motion controls read the interface orientation, which a fold does not change; whether the
-sensors' axes differ between the two halves was not testable in the simulator.
+Checked in the iPhone Duo simulator (iOS 27.2) in every pose, light and dark. Not checked: the device itself, a real stream on it, and whether the
+motion sensors' axes differ between the two halves.
 
 ## The status bar
 
