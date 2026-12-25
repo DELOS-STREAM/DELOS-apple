@@ -352,11 +352,8 @@ struct HomeScreen: View {
             ? [DuoRailAction(id: "filter", icon: Symbols.filter, label: LibraryFilter.hintLabel(filters)) { openSheet() }] : [])
         .onChange(of: DuoShown(overview: duo == nil ? nil : overview.map(ObjectIdentifier.init), sheet: duo != nil && sheetOpen), initial: true) { _, now in
             guard duo != nil || duoLink.overview != nil || duoLink.sheetOpen else { return }
-            duoLink.library = listed
-            duoLink.jump = { jump($0) }
             duoLink.overview = now.overview == nil ? nil : overview
             duoLink.sheetOpen = now.sheet
-            duoLink.closeSheet = { closeSheet() }
         }
         .onChange(of: duoLink.pictures?.viewer) { old, now in
             guard old != nil, now == nil, let session = duoLink.pictures else { return }
@@ -1898,7 +1895,7 @@ struct GameTitle: View {
                 let size = fit?.size ?? HomeLayout.titleSize(app.title, compact: metrics.compact)
                 let placeholder = GameArt(hostID: hostID, app: app)
                 VStack(alignment: .leading, spacing: stage.tpx(size) * (HomeDuoTitle.line - 1.24)) {
-                    ForEach(fit?.lines ?? [app.title], id: \.self) { line in
+                    ForEach(Array((fit?.lines ?? [app.title]).enumerated()), id: \.offset) { _, line in
                         Text(line)
                             .font(DelosFonts.unbounded(stage.tpx(size), .bold))
                             .tracking(-0.01 * stage.tpx(size))

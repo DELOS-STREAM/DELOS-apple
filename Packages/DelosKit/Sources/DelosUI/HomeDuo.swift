@@ -486,15 +486,12 @@ final class HomeDuoLink {
     var game: Game?
     /// The row's first cover, from which Left leads to the panel.
     var first: AnyHashable?
-    /// The open Game info, whose own panel lies over this one, with the PC's apps and what opens another one's page.
+    /// The open Game info, which has a panel of its own.
     var overview: OverviewSession?
-    @ObservationIgnored var library: [HostApp] = []
-    @ObservationIgnored var jump: @MainActor (HostApp) -> Void = { _ in }
     /// The viewer of a picture opened here: a session without a page.
     private(set) var pictures: OverviewSession?
-    /// The library's filter is open: its scrim covers the panel too.
+    /// The library's filter is open: the panel blurs with the library.
     var sheetOpen = false
-    @ObservationIgnored var closeSheet: @MainActor () -> Void = {}
     /// Where each picture shows, global points: the viewer's picture flies from there and back.
     @ObservationIgnored private var frames: [String: CGRect] = [:]
 
@@ -513,9 +510,6 @@ final class HomeDuoLink {
     }
 
     func closed() { pictures = nil }
-
-    /// A picture is open over the whole window.
-    var viewing: Bool { pictures?.viewer != nil || overview?.viewer != nil }
 }
 
 // MARK: Pictures
@@ -776,26 +770,19 @@ struct HomeDuoSide: View {
     private let link = HomeDuoLink.shared
 
     var body: some View {
-        ZStack {
-            Group {
-                if let game = link.game, game.hostID == hostID {
-                    panel(game).transition(.opacity)
-                } else {
-                    DuoSideRest().transition(.opacity)
-                }
+        Group {
+            if let game = link.game, game.hostID == hostID {
+                panel(game).transition(.opacity)
+            } else {
+                DuoSideRest().transition(.opacity)
             }
-            .animation(InfoFade.animation, value: link.game == nil)
-            // Game info has a panel of its own (OverviewDuoSide), over this one
-            .opacity(link.overview?.shown == true ? 0 : 1)
-            .allowsHitTesting(link.overview == nil)
-            .animation(InfoFade.animation, value: link.overview?.shown)
-            .modifier(LayerBackdropBlur(active: link.sheetOpen))
-            if link.sheetOpen { LayerScrim(onTap: { link.closeSheet() }) }
         }
-        // The viewer has the whole window
-        .opacity(link.viewing ? 0 : 1)
-        .allowsHitTesting(!link.viewing)
-        .animation(InfoFade.animation, value: link.viewing)
+        .animation(InfoFade.animation, value: link.game == nil)
+        // Game info has a panel of its own (OverviewDuoSide) while it is open
+        .opacity(link.overview?.shown == true ? 0 : 1)
+        .allowsHitTesting(link.overview == nil)
+        .animation(InfoFade.animation, value: link.overview?.shown)
+        .modifier(LayerBackdropBlur(active: link.sheetOpen))
         .onChange(of: Exit(first: link.first, open: hasPictures), initial: true) { old, now in
             if let first = old.first { focus.link(first, .left, to: nil) }
             if let first = now.first, now.open { focus.link(first, .left, to: HomeDuoPicture.id(0)) }
