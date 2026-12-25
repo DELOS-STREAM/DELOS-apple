@@ -422,6 +422,8 @@ struct GameOverview: View {
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
                                 session.sectionFrames[section.rawValue] = $0
                             }
+                            // On iPhone Duo's panel it is no part of the page: back from there it is where the page lays it out then
+                            .onDisappear { if duo { session.sectionFrames[section.rawValue] = nil } }
                             // GameOverview.kt:326–333: sections fade only after the flight lands.
                             // On iPhone Duo one that goes to the panel gives its place to the next at once
                             .transition(.asymmetric(insertion: .opacity.animation(Motion.fastOutSlowIn(Motion.fade)),

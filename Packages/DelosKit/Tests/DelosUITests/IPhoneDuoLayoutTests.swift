@@ -179,7 +179,10 @@ import Testing
     /// Whether the picture is unfolded after each report of the window with the hinge's status.
     private func unfolded(_ steps: [(DuoWindow, Bool?)]) -> [Bool] {
         var unfold = DuoUnfold()
-        return steps.map { unfold.step($0.0, fullyOpen: $0.1) }
+        return steps.map { window, status in
+            unfold.hinge(fullyOpen: status)
+            return unfold.step(window)
+        }
     }
 
     @Test func theLargerWindowAloneHoldsThePicture() {
@@ -203,5 +206,30 @@ import Testing
     /// Launched on the open device, before the hinge has said anything.
     @Test func withoutAHingeStatusTheInnerDisplayIsUnfolded() {
         #expect(unfolded([(open, nil)]) == [true] && unfolded([(closed, nil)]) == [false])
+    }
+
+    /// Between two windows an update has no hinge: that is no open device.
+    @Test func anUpdateWithoutAHingeKeepsTheLastStatus() {
+        #expect(unfolded([(closed, false), (open, nil), (open, true)]) == [false, false, true])
+    }
+
+    /// A hinge at rest that iOS calls neither open nor bent does not hold the picture for ever.
+    @Test func aRestingHingeUnfoldsIt() {
+        var unfold = DuoUnfold()
+        unfold.hinge(fullyOpen: false)
+        let before = unfold.step(open)
+        unfold.rested()
+        let after = unfold.step(open)
+        #expect(!before && after)
+    }
+
+    /// From the tent straight into the seated pose: the upright layout stands still until the hinge rests, then it turns.
+    @Test func openingUprightMovesNothing() {
+        var held = DuoTests.all[4]
+        held.unfolded = false
+        let tent = Duo(DuoWindow(size: CGSize(width: 678, height: 466))), upright = Duo(held)
+        #expect(!upright.unfolded && upright.main == upright.window)
+        #expect(DuoMotion.animation(from: tent, to: upright, reduced: false) == nil)
+        #expect(DuoMotion.animation(from: upright, to: Duo(seated), reduced: false) == DuoMotion.turn)
     }
 }

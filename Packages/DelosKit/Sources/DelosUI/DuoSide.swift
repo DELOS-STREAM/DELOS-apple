@@ -22,7 +22,7 @@ struct DuoSide: View {
         // The library has the whole display and places its boxes itself
         case .home: Color.clear
         case .settings, .appSettings, .playStationSettings, .debugInfo: SettingsDuoSide(focus: entry.focus, actions: actions)
-        // Its own content draws the board on the left half (ArtworkDuoSide)
+        // Its own content draws the board on this half (ArtworkDuoSide)
         case .artwork: Color.clear
         case .profile: ProfileDuoSide(actions: actions)
         case .devices: DevicesDuoSide(focus: entry.focus, actions: actions)

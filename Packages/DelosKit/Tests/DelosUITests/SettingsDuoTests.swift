@@ -38,7 +38,7 @@ import Testing
             for row in form.catalogRows(tab) {
                 let help = DuoHelp.settings(row, tab: tab, form: form, appearance: nil)
                 let texts = [help.about].compactMap { $0 } + help.options.compactMap(\.help), said = texts.joined(separator: "\n")
-                #expect(DuoHelp.text(of: row).isEmpty || said.contains(DuoHelp.text(of: row)) || texts.contains { DuoHelp.text(of: row).contains($0) }, "\(row.id)")
+                #expect(DuoHelp.text(of: row).isEmpty || said.contains(DuoHelp.text(of: row)), "\(row.id)")
                 for (index, text) in texts.enumerated() { #expect(!texts[..<index].contains { $0.contains(text) }, "\(row.id): \(text)") }
                 if case .choice(_, let options, let selected) = row.value, options.count > 1 {
                     #expect(help.options.map(\.label) == options && help.options.firstIndex { $0.current } == selected)

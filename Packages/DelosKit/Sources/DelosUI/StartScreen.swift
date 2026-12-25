@@ -1300,20 +1300,33 @@ public struct DelosRoot: View {
         .background { DuoProbe().ignoresSafeArea() }
         // The one place where a pose becomes a layout: what stays does not move, the rest follows in this animation
         .onChange(of: DuoDevice.shared.window, initial: true) { old, now in
-            let next = now.map { Duo($0) }
-            duoHold?.cancel()
-            guard let shown = duo, let next, old != nil else { return duo = next }
-            let reduced = systemReduceMotion || appearance.reducedMotion, motion = DuoMotion.animation(from: shown, to: next, reduced: reduced)
-            guard !shown.unfolded, next.unfolded, next.rail != nil else { return withAnimation(motion) { duo = next } }
-            // The closed picture first stands on the open display: also when the window and the open hinge come together
-            if shown.pose == .closed, var held = now {
+            let next = now.map { window in
+                var window = window
+                if !shellInFront { window.unfolded = true }
+                return Duo(window)
+            }
+            guard let shown = duo, let next, old != nil else {
+                endDuoHold()
+                return duo = next
+            }
+            // A stream has the whole window at once: its controls are laid out anew one time only
+            guard !shown.unfolded, next.unfolded, next.rail != nil, shellInFront else {
+                endDuoHold()
+                return glide(to: next, from: shown)
+            }
+            // The closed picture first stands on the open display: also when another window and the open hinge come together
+            if shown.window != next.window, var held = now {
                 held.unfolded = false
                 duo = Duo(held)
             }
+            // What is reported meanwhile does not start the time again
+            guard duoHold == nil else { return }
             duoHold = Task {
                 try? await Task.sleep(for: DuoMotion.hold)
                 guard !Task.isCancelled else { return }
-                withAnimation(motion) { duo = next }
+                duoHold = nil
+                guard let shown = duo, let last = DuoDevice.shared.window.map({ Duo($0) }) else { return }
+                glide(to: last, from: shown)
             }
         }
         #endif
@@ -1527,6 +1540,17 @@ public struct DelosRoot: View {
     }
 
     /// The sounds, and the controllers' and keyboards' commands (on tvOS only the ones the system has no event for).
+    private func glide(to next: Duo, from shown: Duo) {
+        let motion = DuoMotion.animation(from: shown, to: next, reduced: systemReduceMotion || appearance.reducedMotion)
+        DuoMotion.current = motion
+        withAnimation(motion) { duo = next }
+    }
+
+    private func endDuoHold() {
+        duoHold?.cancel()
+        duoHold = nil
+    }
+
     private var shellInFront: Bool {
         switch navigator.current {
         case .stream, .playStationStream: false
@@ -1863,11 +1887,6 @@ public struct DelosRoot: View {
     /// The side menu header's PC: its name and live state.
     private var sidePC: SidePC? {
         connectedHost.map { SidePC(name: $0.name, state: .of($0, connecting: actions.connection.isActive)) }
-    }
-
-    /// The PC the start screen offers first, for the seated iPhone Duo's clock.
-    private var startPC: SidePC? {
-        hosts.startOrder.first.map { SidePC(name: $0.name, state: .of($0, connecting: actions.connection.isActive)) }
     }
 
     /// A quick setting of the side menu stepped (the side menu's rows): applied at once and kept with the current

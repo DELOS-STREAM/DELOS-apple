@@ -37,14 +37,23 @@ import Testing
                         #expect(frames.allSatisfy { room.contains($0) }, "\(what)")
                         #expect(plan.media.count <= media && plan.similar.count <= similar, "\(what)")
                         if wide, media > 0 { #expect(!plan.media.isEmpty, "\(what)") }
-                        let boxes = frames + [plan.media, plan.similar].compactMap { OverviewDuoPlan.heading(over: $0) }
-                        for (i, a) in boxes.enumerated() {
-                            #expect(boxes[(i + 1)...].allSatisfy { !$0.insetBy(dx: -9.9, dy: -9.9).intersects(a.insetBy(dx: -9.9, dy: -9.9)) }, "\(what)")
+                        // The facts, the details, and the pictures and the games each with their heading: a block's gap between any two
+                        let blocks = [plan.facts, plan.details].compactMap { $0 } + [plan.media, plan.similar].compactMap { tiles in
+                            OverviewDuoPlan.heading(over: tiles).map { tiles.reduce($0) { $0.union($1) } }
                         }
+                        #expect(Self.apart(blocks, by: OverviewDuoSize.blockGap), "\(what)")
+                        #expect(Self.apart(frames, by: OverviewDuoSize.tileGap), "\(what)")
+                        #expect(blocks.allSatisfy { room.contains($0) }, "\(what)")
                     }
                 }
             }
         }
+    }
+
+    /// Between any two of [boxes] there are at least [gap] stage pixels across or down.
+    private static func apart(_ boxes: [CGRect], by gap: Double) -> Bool {
+        let grown = boxes.map { $0.insetBy(dx: 0.01 - gap / 2, dy: 0.01 - gap / 2) }
+        return grown.indices.allSatisfy { i in grown[(i + 1)...].allSatisfy { !$0.intersects(grown[i]) } }
     }
 
     @Test func anOrdinaryGameFillsThePanelWithFactsPicturesAndGames() {
@@ -83,6 +92,10 @@ import Testing
         #expect(place(1110, unfolded, closed) == 1620)
         #expect(place(2300, closed, ["about": unfolded["about"]!]) == 1110, "all under it left")
         #expect(place(1050, closed, [:]) == nil, "not laid out yet")
+        // The pictures' frame of the closed page is still known while they are on the panel: unfolded it lies over the details
+        let stale = unfolded.merging(["media": closed["media"]!]) { now, _ in now }, away: Set = ["media"]
+        #expect(OverviewDuoPlan.scroll(1185, line: 150, old: stale, new: closed, away: (away, [])) == 1710, "closing: the details, not the pictures")
+        #expect(OverviewDuoPlan.scroll(1400, line: 150, old: closed, new: stale, away: ([], away)) == 1110, "unfolding: they are not there")
     }
 
     @Test func thePageStandsInItsColumnClearOfTheRailAndTheFold() {

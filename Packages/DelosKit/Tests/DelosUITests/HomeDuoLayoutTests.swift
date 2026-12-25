@@ -50,7 +50,7 @@ import Testing
                 let reach = HomeCompact.ringReach(l.coverHeight)
                 #expect(l.coverTop - reach - l.bottom >= HomeDuoLayout.ringGap - 0.01)
                 #expect(l.coverTop + l.coverHeight + reach <= stage.height - stage.safe.bottom - 48 + 0.01)
-                #expect(l.coverHeight >= 380)
+                #expect(l.coverHeight >= (l.shape == .column ? 400 : 380))
                 #expect(l.rowStart + l.wide + l.covers.gap + 30 < stage.width - l.rowInset - l.fadeEnd, "the next cover shows before the fade")
                 #expect(l.rowStart - l.covers.tile * (CoverGeometry.focusScale - 1) / 2 - HomeCompact.ring * CoverGeometry.focusScale >= l.fadeStart)
                 #expect((l.boxes.map { $0.x + $0.width } ?? l.side + l.width) <= stage.width - stage.safe.trailing - 0.01)

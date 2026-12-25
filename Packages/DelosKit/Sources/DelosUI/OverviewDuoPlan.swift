@@ -137,9 +137,12 @@ struct OverviewDuoPlan: Equatable, Sendable {
 
     /// Where a page scrolled to [scroll] goes when its sections are laid out anew, so that what is read stays at [line] under the page's top:
     /// [old] and [new] are the frames of the sections before and after by their keys. A section that has left the page (it is on the panel
-    /// now) gives way to the next one that stayed. Nil: nothing of the page is known yet.
-    static func scroll(_ scroll: Double, line: Double, old: [String: CGRect], new: [String: CGRect]) -> Double? {
-        let point = scroll + line, sections = old.sorted { $0.value.minY < $1.value.minY }
+    /// now) gives way to the next one that stayed. [away]: the sections that were and are not on the page, whose frames may still be there from
+    /// an earlier layout and say nothing. Nil: nothing of the page is known yet.
+    static func scroll(_ scroll: Double, line: Double, old: [String: CGRect], new: [String: CGRect],
+                       away: (old: Set<String>, new: Set<String>) = ([], [])) -> Double? {
+        let new = new.filter { !away.new.contains($0.key) }
+        let point = scroll + line, sections = old.filter { !away.old.contains($0.key) }.sorted { $0.value.minY < $1.value.minY }
         // Above the first section stands the header, which stays where it is
         guard let first = sections.first, point >= first.value.minY else { return scroll }
         guard let at = sections.lastIndex(where: { $0.value.minY <= point }) else { return scroll }

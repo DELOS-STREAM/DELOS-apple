@@ -66,6 +66,19 @@ import Testing
         #expect(model.registeredFrames[AnyHashable("row")] == nil)
     }
 
+    /// Two drawings of one item, one in a scrolling row and one on a panel that fades out: once it is gone the row's place counts again.
+    @Test func aDrawingInARowCountsAgainWhenTheOtherOneLeaves() {
+        let model = FocusModel(initial: AnyHashable("top")), row = RowAnchor(), inRow = FocusOwner(), onPanel = FocusOwner()
+        row.measured = CGPoint(x: 100, y: 0)
+        model.register("top", frame: CGRect(x: 0, y: 0, width: 10, height: 10)) {}
+        model.register("tile", frame: CGRect(x: 5, y: 40, width: 10, height: 10), moves: [.left: "top"], owner: ObjectIdentifier(inRow), row: row) {}
+        model.register("tile", frame: CGRect(x: 700, y: 9, width: 10, height: 10), owner: ObjectIdentifier(onPanel)) {}
+        model.unregister("tile", owner: ObjectIdentifier(onPanel))
+        #expect(model.frameNow("tile") == CGRect(x: 105, y: 40, width: 10, height: 10))
+        model.focus("tile")
+        #expect(model.handle(.left) && model.focused == AnyHashable("top"))
+    }
+
     @Test func aScreenThatLeavesKeepsItsFocusForTheWayBack() async {
         let model = FocusModel(initial: AnyHashable("b"))
         model.register("a", frame: CGRect(x: 0, y: 0, width: 10, height: 10)) {}

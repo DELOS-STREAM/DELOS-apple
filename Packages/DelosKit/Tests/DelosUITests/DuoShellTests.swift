@@ -81,15 +81,4 @@ import Testing
             }
         }
     }
-
-    #if os(iOS)
-    /// DELOS Geranos without a mouse and without buttons that stay down, whatever the player set for the stream.
-    @Test func theControlsOfTheInterfaceHaveNoLatchAndNoMouse() {
-        var values = StreamSettings()
-        values.set(.geranos, .bool(false))
-        values.set(.geranosCamera, .text("mouse"))
-        let controls = DuoShellControls.controls(values, input: nil)
-        #expect(controls.visible && !controls.settings.toggles && controls.settings.camera == .stick)
-    }
-    #endif
 }

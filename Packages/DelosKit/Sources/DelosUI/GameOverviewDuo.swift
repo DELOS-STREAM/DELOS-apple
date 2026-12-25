@@ -159,6 +159,7 @@ extension GameOverview {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
                     session.sectionFrames[OverviewNavigation.facts] = $0
                 }
+                .onDisappear { session.sectionFrames[OverviewNavigation.facts] = nil }
                 .transition(.asymmetric(insertion: .opacity.animation(Motion.fastOutSlowIn(Motion.fade)), removal: .identity))
                 .modifier(PageLeave(shown: session.shown))
         }
@@ -274,25 +275,29 @@ struct DuoFinalText: ViewModifier {
     @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
 
+    /// The same views on every device, so the first report of a window builds nothing anew.
     func body(content: Content) -> some View {
-        if duo == nil {
-            content
-        } else {
+        FinalWidth(width: duo == nil ? nil : stage.px(width)) { content }
             // The words of the new lines are there at once too, instead of flying to them one by one
-            FinalWidth(width: stage.px(width)) { content }.contentTransition(.identity)
-        }
+            .transformEnvironment(\.contentTransition) { if duo != nil { $0 = .identity } }
     }
 
-    /// A frame whose width SwiftUI does not animate: a layout without animatable data has the new one from the first frame on.
+    /// A frame whose width SwiftUI does not animate: a layout without animatable data has the new one from the first frame on. Nil: the
+    /// content is laid out as without it.
     private struct FinalWidth: Layout {
-        let width: CGFloat
+        let width: CGFloat?
+
+        private func offered(_ proposal: ProposedViewSize) -> ProposedViewSize {
+            ProposedViewSize(width: width ?? proposal.width, height: proposal.height)
+        }
 
         func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-            CGSize(width: width, height: subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)).height ?? 0)
+            let size = subviews.first?.sizeThatFits(offered(proposal)) ?? .zero
+            return CGSize(width: width ?? size.width, height: size.height)
         }
 
         func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-            subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: width, height: proposal.height))
+            subviews.first?.place(at: bounds.origin, proposal: offered(proposal))
         }
     }
 }
@@ -301,8 +306,8 @@ struct DuoFinalText: ViewModifier {
 
 /// Game info's panel on the unfolded device, beside the page or under the clamshell's fold: the facts, the pictures and videos and the similar
 /// games, which have left the page for it. All of it fits; the last picture says how many more the viewer has. The focus crosses between the
-/// two by Left and Right, across the clamshell's fold by Up and Down (``OverviewDuoOpening``). A game nothing is known of keeps Home's picture
-/// and cards in their places (``HomeDuoSide``).
+/// two by Left and Right, across the clamshell's fold by Up and Down (``OverviewDuoOpening``). A game nothing is known of shows its art and
+/// the cards about it (``HomeDuoArt``, ``HomeDuoCards``).
 struct OverviewDuoSide: View {
     let session: OverviewSession
     let content: OverviewContent?
@@ -465,35 +470,46 @@ struct OverviewDuoOpening: ViewModifier {
     /// and holds until the parts have come to rest.
     @MainActor private final class Place {
         var duo: Duo?
-        /// The scroll, where the content began and the sections' frames before the page was laid out anew.
-        var before: (scroll: Double, line: Double, frames: [String: CGRect])?
+        /// The scroll, where the content began, the sections' frames and those that were not on the page before it was laid out anew.
+        var before: (scroll: Double, line: Double, frames: [String: CGRect], away: Set<String>)?
         var steps = 0
         /// The section the focus came back to the page with, which shows it.
         var reveal: String?
+        /// The panel's items and the blocks that are not on the page, as last drawn.
+        var ids: Set<String> = []
+        var away: Set<String> = []
+        /// ``OverviewDuoOpening/settle`` of the last drawing: a pose may change again before the parts have come to rest.
+        var settle: (AnyHashable?) -> Void = { _ in }
 
         /// Asked while the page is drawn: once it is laid out the frames are the new ones.
-        func note(_ now: Duo?, _ session: OverviewSession) {
-            guard now != duo else { return }
-            if let duo, before == nil { before = (session.scroll, OverviewDuoOpening.line(duo), session.sectionFrames) }
-            duo = now
+        func note(_ now: Duo?, _ opening: OverviewDuoOpening) {
+            let session = opening.session, ids = Set(opening.side?.ids ?? []), away = opening.away
+            defer { (self.duo, self.ids, self.away, self.settle) = (now, ids, away, opening.settle) }
+            guard let duo, let now, now != duo else { return }
+            if before == nil { before = (session.scroll, OverviewDuoOpening.line(duo), session.sectionFrames, self.away) }
+            guard let focused = session.focus.focused as? String, ControllerGlyphs.shared.kind != .touch else { return }
+            if ids.contains(focused) { reveal = nil } else if self.ids.contains(focused) { reveal = OverviewDuoOpening.section(of: focused) }
         }
     }
 
     func body(content: Content) -> some View {
-        place.note(duo, session)
+        place.note(duo, self)
         return content
             .onChange(of: Rule(ids: side?.ids, below: duo?.lower != nil), initial: true) { old, now in
                 let focus = session.focus
                 // The focused item moves between the page and the panel: its old place gives up the ring at once
                 if let focused = focus.focused as? String, case let was = old.ids?.contains(focused) == true, was != (now.ids?.contains(focused) == true) {
                     (was ? session.sideRing : session.ring).hide(animated: false)
-                    if was, ControllerGlyphs.shared.kind != .touch { place.reveal = Self.section(of: focused) }
                 }
-                guard let ids = now.ids else { return focus.nextRow = nil }
+                guard let ids = now.ids else {
+                    focus.nextRow = nil
+                    // The page alone has no fold to cross: the group would send the focus from a former item of the panel to Play
+                    return focus.restoreFocus(in: Self.group, items: [])
+                }
                 let panel = Set(ids.map { AnyHashable($0) }), below = now.below
                 focus.nextRow = { [weak focus] id, direction in focus.flatMap { Self.next(id, direction, focus: $0, panel: panel, below: below) } }
                 // Crossing the fold back to the page, the item the focus left from has it again
-                focus.restoreFocus(in: "overview-page", items: Self.page.map { AnyHashable($0) }.filter { !panel.contains($0) })
+                focus.restoreFocus(in: Self.group, items: Self.page.map { AnyHashable($0) }.filter { !panel.contains($0) })
                 guard let focused = focus.focused as? String, let heir = Self.heir(of: focused, on: ids) else { return }
                 focus.focus(heir)
             }
@@ -504,6 +520,9 @@ struct OverviewDuoOpening: ViewModifier {
                 keep()
             }
     }
+
+    /// The restoring focus group of the page's items beside the panel.
+    private static let group = "overview-page"
 
     /// Longer than the longest motion of a pose, in frames.
     private static let steps = 75
@@ -522,16 +541,15 @@ struct OverviewDuoOpening: ViewModifier {
                 adjust()
             }
             (place.steps, place.before, place.reveal) = (0, nil, nil)
-            if session.phase == .open, session.viewer == nil { settle(session.focus.focused) }
+            if session.phase == .open, session.viewer == nil { place.settle(session.focus.focused) }
         }
     }
 
     private func adjust() {
         guard let before = place.before, let duo = place.duo, before.scroll > 1 || place.reveal != nil else { return }
-        let gone = duo.pose == .tall ? [OverviewContent.Section.streaming.rawValue] : []
-        let frames = session.sectionFrames.filter { !moved.contains($0.key) && !gone.contains($0.key) }
-        guard let point = OverviewDuoPlan.scroll(before.scroll, line: before.line, old: before.frames, new: frames) else { return }
-        let target = max(place.reveal.flatMap { frames[$0]?.minY } ?? point + before.line, Self.line(duo)) - Self.line(duo)
+        guard let point = OverviewDuoPlan.scroll(before.scroll, line: before.line, old: before.frames, new: session.sectionFrames,
+                                                 away: (before.away, place.away)) else { return }
+        let target = max(place.reveal.flatMap { session.sectionFrames[$0]?.minY } ?? point + before.line, Self.line(duo)) - Self.line(duo)
         if abs(target - session.scroll) > 0.5 { session.position.scrollTo(y: target) }
     }
 
@@ -541,10 +559,13 @@ struct OverviewDuoOpening: ViewModifier {
         return (id.hasPrefix("ov-media-") ? OverviewContent.Section.media : id.hasPrefix("ov-similar-") ? .similar : .details).rawValue
     }
 
-    /// The keys of the page's blocks that stand on the panel (``OverviewSession/sectionFrames``).
-    private var moved: Set<String> {
-        guard let plan = session.duoMemo.plan else { return [] }
-        return Set(plan.sections.map(\.rawValue)).union(plan.facts == nil ? [] : [OverviewNavigation.facts])
+    /// The keys of the blocks that are not on the page (``OverviewSession/sectionFrames``): those on the panel, and upright the streaming, which
+    /// is a part of the header there.
+    private var away: Set<String> {
+        var keys = Set((side?.sections ?? []).map(\.rawValue))
+        if side?.facts != nil { keys.insert(OverviewNavigation.facts) }
+        if duo?.pose == .tall { keys.insert(OverviewContent.Section.streaming.rawValue) }
+        return keys
     }
 
     private struct Rule: Equatable {

@@ -70,12 +70,21 @@ public struct DuoWindow: Equatable, Sendable {
 /// When the closed display's picture may unfold over the inner display. The window changes while the device still opens (measured, iOS 27.2:
 /// between 90 and 164 degrees, and with a slow hand there and back), and until it is flat iOS blurs the moving half itself. So the picture stays on
 /// the trailing half until the hinge is fully open or rests partly open, which the active fold says. From then on it stays unfolded, also while
-/// the device closes, until the app is on the outer display again. No timer and no angle of DELOS's own.
+/// the device closes, until the app is on the outer display again. No angle of DELOS's own, and one timer only as a safety: a hinge that rests
+/// for ``patience`` without iOS calling it open or bent (a real one a degree short, or a status missed in the background) counts as open.
 struct DuoUnfold {
+    static let patience = Duration.milliseconds(1500)
     private(set) var unfolded = false
+    /// The hinge's own status; nil before it said anything, at the launch on the open device.
+    private var fullyOpen: Bool?
 
-    /// [fullyOpen]: the hinge's own status; nil before it said anything, at the launch on the open device.
-    mutating func step(_ window: DuoWindow, fullyOpen: Bool?) -> Bool {
+    /// An update of the hinge; one without a hinge (nil: the view is between two windows) says nothing and keeps the last status.
+    mutating func hinge(fullyOpen now: Bool?) { if let now { fullyOpen = now } }
+
+    /// The hinge has rested for ``patience``.
+    mutating func rested() { fullyOpen = true }
+
+    mutating func step(_ window: DuoWindow) -> Bool {
         if window.pose == .closed || window.pose == .tent { unfolded = false }
         else if fullyOpen ?? true || window.fold?.active == true { unfolded = true }
         return unfolded
@@ -89,6 +98,11 @@ struct DuoUnfold {
     @ObservationIgnored private var reported: DuoWindow?
     @ObservationIgnored private var pending: DuoWindow?
     @ObservationIgnored private var flush: Task<Void, Never>?
+    /// When the pose changed last.
+    @ObservationIgnored private(set) var changed: ContinuousClock.Instant?
+
+    /// The pose has just changed (the hold and the glide included): an item that is gone may come back in the other layout.
+    var settling: Bool { changed.map { .now - $0 < .milliseconds(1500) } ?? false }
 
     func clear() {
         pending = nil
@@ -102,14 +116,21 @@ struct DuoUnfold {
         guard now != reported else { return }
         reported = now
         DiagLog.i("Duo", "\(now.pose) \(Int(now.size.width)) x \(Int(now.size.height)), fold \(now.fold.map { "at \(Int($0.rect.midX)), \(Int($0.rect.midY)) \($0.active ? "active" : "flat")" } ?? "none"), camera \(Int(now.cameraBottom)), \(now.unfolded ? "unfolded" : "held")")
-        guard window != nil else { return window = now }
+        // Another display's layout counts at once: the old one would stand in the new window for a frame
+        let small = { (pose: DuoPose) in pose == .closed || pose == .tent }
+        guard let window, small(window.pose) == small(now.pose) else {
+            pending = nil
+            changed = .now
+            return self.window = now
+        }
+        if window.pose != now.pose || window.unfolded != now.unfolded { changed = .now }
         pending = now
         guard flush == nil else { return }
         flush = Task { [weak self] in
             await Task.yield()
             guard let self else { return }
             flush = nil
-            if let pending, pending != window { window = pending }
+            if let pending, pending != self.window { self.window = pending }
             pending = nil
         }
     }
@@ -129,6 +150,9 @@ public struct Duo: Equatable, Sendable {
     /// Where a screen's content starts from the top, and what it leaves free at the bottom above the safe area (the library's count or the
     /// button hints), stage pixels.
     public static let contentTop = 150.0, contentBottom = 68.0
+    /// The same unfolded, by DELOS's own rule for every screen (docs/DESIGN_SYSTEM.md of DELOS for Android, L1): 64 under the header's visible
+    /// end (104) and 56 over the hints' glyphs, which reach 100 up from the display's bottom. The closed display's closer ones are approved.
+    static let openTop = 104.0 + 64, openBottom = 100.0 + 56
     /// Where the rail's first item stands, stage pixels: under the outer display's camera (82 points), and there when open too.
     public static let railTop = 152.0
     /// The closed display's area, points; ``main``. The inner display is 9 points lower than the outer one, so the lower height counts.
@@ -184,7 +208,7 @@ public struct Duo: Equatable, Sendable {
             }
             lower = nil
         case .tall, .tent:
-            unfolded = pose == .tall
+            unfolded = pose == .tall && now.unfolded
             (main, column, rail, side, lower) = (window, window, nil, nil, nil)
         case .clamshell:
             unfolded = true
@@ -200,7 +224,8 @@ public struct Duo: Equatable, Sendable {
     public func stage(in rect: CGRect) -> Stage {
         let bottom = rect.maxY > window.maxY - 20 ? safe.bottom / unit : 0
         var stage = Stage(
-            duo: rail == nil ? nil : DuoInsets(top: Self.contentTop, bottom: Self.contentBottom), size: rect.size, unit: unit,
+            duo: rail == nil ? nil : unfolded ? DuoInsets(top: Self.openTop, bottom: Self.openBottom - bottom)
+                : DuoInsets(top: Self.contentTop, bottom: Self.contentBottom), size: rect.size, unit: unit,
             safe: EdgeInsets(top: 0, leading: pose == .tent ? safe.leading / unit : 0, bottom: bottom,
                              trailing: rail.map { rect.intersects($0) ? $0.width / unit : 0 } ?? (pose == .tent ? safe.trailing / unit : 0)))
         stage.footerless = pose == .clamshell && lower.map { rect.maxY <= $0.minY } == true
@@ -223,13 +248,16 @@ public enum DuoMotion {
     public static let unfold = Animation.timingCurve(0.42, 0.02, 0.16, 1, duration: 0.88)
     /// It stands this long on the open display first, while iOS's own blur clears.
     static let hold = Duration.milliseconds(320)
+    /// The change of the pose that runs now or ran last, for what glides by a state of its own (the library's first cover and its row).
+    @MainActor static var current: Animation?
     /// ``Duo/side`` fades in while the column nears its place.
     static let side = Animation.easeOut(duration: 0.42).delay(0.43)
 
     /// Nil where nothing may glide: between the two displays.
     public static func animation(from old: Duo, to now: Duo, reduced: Bool) -> Animation? {
         if now.pose == .closed || now.pose == .tent || !now.unfolded { return nil }
-        if !old.unfolded { return reduced ? animation(reduced: true) : unfold }
+        // Upright the layout is there from the start, so bending it is a turn
+        if !old.unfolded, now.rail != nil { return reduced ? animation(reduced: true) : unfold }
         return animation(reduced: reduced)
     }
 
@@ -315,9 +343,11 @@ struct DuoProbe: UIViewRepresentable {
 
     final class ProbeView: UIView {
         /// The system says this device has no hinge: a large window (iPhone Mirroring, a monitor) does not make it iPhone Duo.
-        private var hingeless = false
-        private var fullyOpen: Bool?
+        private var hingeless: Bool { !hinged && silent }
+        /// An update had a hinge; one in a window had none.
+        private var hinged = false, silent = false
         private var unfold = DuoUnfold()
+        private var rest: Task<Void, Never>?
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -327,8 +357,10 @@ struct DuoProbe: UIViewRepresentable {
                 addInteraction(UIHingeInteraction { [weak self] _, update in
                     guard let self else { return }
                     // Out of a window there is no hinge either, which says nothing about the device
-                    hingeless = update.hinge == nil && window != nil
-                    fullyOpen = update.hinge.map { $0.status == .fullyOpen }
+                    if update.hinge != nil { hinged = true } else if window != nil { silent = true }
+                    unfold.hinge(fullyOpen: update.hinge.map { $0.status == .fullyOpen })
+                    rest?.cancel()
+                    rest = nil
                     // Through the layout pass: the system lays a view out again only for the regions it read there
                     setNeedsLayout()
                 })
@@ -362,8 +394,25 @@ struct DuoProbe: UIViewRepresentable {
             now.fold = reservedRegions(kind: .division, options: .includeInactive).first.map { DuoFold(rect: $0.frame, active: $0.isActive) }
             now.cameraBottom = reservedRegions(kind: .occlusion, options: .includeInactive)
                 .filter { $0.frame.maxX > bounds.midX }.map { Double($0.frame.maxY) }.max() ?? 0
-            now.unfolded = unfold.step(now, fullyOpen: fullyOpen)
+            now.unfolded = unfold.step(now)
             DuoDevice.shared.report(now)
+            waitForRest(held: !now.unfolded && now.pose != .closed && now.pose != .tent)
+        }
+
+        /// The picture never stays held for ever (``DuoUnfold/patience``); every update of the hinge starts the time again.
+        private func waitForRest(held: Bool) {
+            guard held else {
+                rest?.cancel()
+                return rest = nil
+            }
+            guard rest == nil else { return }
+            rest = Task { [weak self] in
+                try? await Task.sleep(for: DuoUnfold.patience)
+                guard !Task.isCancelled, let self else { return }
+                rest = nil
+                unfold.rested()
+                setNeedsLayout()
+            }
         }
     }
 }

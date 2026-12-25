@@ -11,6 +11,8 @@ struct CoverGeometry: Equatable {
     var wideWidth: Double?
     /// The covers have room for the Game info hint also on a compact stage.
     var roomy = false
+    /// The other covers rest this much nearer to the edge than the first one, whose focus grows to the left alone (iPhone Duo).
+    var restShift = 0.0
 
     static let prototypeTile = 300.0, prototypeHeight = 450.0, prototypeGap = 44.0, prototypeCorner = 26.0
     static let focusScale = 1.055
@@ -38,6 +40,9 @@ struct CoverGeometry: Equatable {
     func itemStart(_ index: Int) -> Double {
         index == 0 ? 0 : wide + gap + Double(index - 1) * (tile + gap)
     }
+
+    /// How far the row is scrolled when cover [index] rests at its start, stage pixels.
+    func restPlace(_ index: Int) -> Double { itemStart(index) + (index == 0 ? 0 : restShift) }
 
     static let standard = CoverGeometry(scale: 1, start: 150)
 }

@@ -126,7 +126,7 @@ DeviceBenchmarkResult.swift | RoundedRectangle(cornerRadius: stage.px(3)).fill(c
 DeviceBenchmarkResult.swift | RoundedRectangle(cornerRadius: stage.px(3)).fill(colors.accent.color).opacity(on ? 1 : 0) | the shown page's bar, fading in whole
 TutorialScene.swift | .background(Capsule().fill(colors.surface3.color)) | tag inside the tutorial info card's glass (no glass in glass)
 
-# iPhone Duo's left half (docs/ARCHITECTURE.md, "iPhone Duo"): tints and marks inside a glass panel, where a second blur is not wanted
+# iPhone Duo's panels (docs/ARCHITECTURE.md, "iPhone Duo"): tints and marks inside a glass panel, where a second blur is not wanted
 ScreensDuo.swift | Circle().fill((now ? colors.accent : colors.text.opacity( | a lesson's number inside the glass card
 SettingsDuo.swift | .background(Capsule().fill(colors.text.opacity(0.07).color)) | a pill inside the glass panel
 SettingsDuo.swift | .background(RoundedRectangle(cornerRadius: stage.px(24)).fill(colors.text.opacity( | a group inside the glass panel

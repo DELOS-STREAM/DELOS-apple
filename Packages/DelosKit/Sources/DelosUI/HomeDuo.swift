@@ -67,7 +67,7 @@ struct HomeDuoLayout: Equatable {
     static let aboutSize = 25.0, aboutLine = 35.5, aboutLines = 3
     static var about: Double { aboutLine * Double(aboutLines) }
     /// The least and the most room between two parts, and between the last one and the focused cover's ring.
-    static let gap = 18.0, gapMost = 40.0, gapMostTall = 48.0, ringGap = 22.0
+    static let gap = 18.0, gapOpen = 24.0, gapMost = 40.0, gapMostTall = 48.0, ringGap = 24.0
     /// The focused first cover's ring ends here from the content's side; the text begins between it and the other covers' rings.
     static let rowIndent = 22.0
     static let rise = 6.0
@@ -90,15 +90,15 @@ struct HomeDuoLayout: Equatable {
         let reach = { (h: Double) in HomeCompact.ringReach(h) }, area = stage.contentArea()
         // The bars' own side, which BarZoom zooms
         side = shape == .tall ? Compact.side * BarZoom.factor : Duo.margin
-        rowStart = side + Self.rowIndent
         rowInset = shape == .tall ? 0 : stage.safe.trailing
         // Two upright covers are whole beside the rail. The ring of an upright cover, whose growth is at most 10 on a side
-        fadeStart = side + Self.rowIndent - 10 - HomeCompact.ring * HomeCompact.focusScale - 4
-        fadeStartClear = shape == .column ? 20 : 0
+        let ring = HomeCompact.ring * HomeCompact.focusScale, grown = HomeCompact.focusScale - 1
+        fadeStart = shape == .column ? side + Self.rowIndent - 10 - ring - 4 : side - 4
+        fadeStartClear = shape == .tall ? 0 : 20
         fadeEnd = shape == .tall ? HomeCompact.fadeSolid : 34
         top = area.top
-        // The ring may end where the row of hints begins: its text is lower
-        let ringBottom = stage.height - area.bottom + (shape == .tall ? 0 : 8), end = stage.width - rowInset - side
+        // Closed the ring may end where the row of hints begins: its text is lower
+        let ringBottom = stage.height - area.bottom + (shape == .column ? 8 : 0), end = stage.width - rowInset - side
         switch shape {
         case .column:
             boxes = nil
@@ -106,12 +106,15 @@ struct HomeDuoLayout: Equatable {
             coverHeight = rich ? 400 : 480
             // Beside it the next cover shows at the rail
             wide = Self.columnWide
+            rowStart = side + Self.rowIndent
         case .open:
             boxes = (fold.upperBound, end - fold.upperBound)
             width = fold.lowerBound - 2 * side
-            coverHeight = rich ? 380 : 460
+            coverHeight = rich ? 326 : 420
             // The second cover starts under the boxes, so the first one and the room beside it are what lies at the fold
-            wide = fold.upperBound - rowStart - HomeCompact.coverGap(coverHeight / CoverGeometry.prototypeHeight)
+            // Its focus grows to the left: the ring ends at the content's side, never nearer to the display's edge
+            wide = ((fold.upperBound - HomeCompact.coverGap(coverHeight / CoverGeometry.prototypeHeight) - side - ring) / (1 + grown)).rounded(.down)
+            rowStart = fold.upperBound - HomeCompact.coverGap(coverHeight / CoverGeometry.prototypeHeight) - wide
         case .tall:
             boxes = nil
             width = end - side
@@ -119,7 +122,8 @@ struct HomeDuoLayout: Equatable {
             coverHeight = min((ringBottom - from - 2 * HomeCompact.ring * HomeCompact.focusScale) / HomeCompact.focusScale, 580).rounded(.down)
             // The next cover beside it is whole, before the row's fade
             let gap = HomeCompact.coverGap(coverHeight / CoverGeometry.prototypeHeight)
-            wide = min(stage.width - rowStart - gap - coverHeight * 2 / 3 - fadeEnd, coverHeight * 1.3)
+            wide = min((stage.width - side - ring - gap - coverHeight * 2 / 3 - fadeEnd) / (1 + grown), coverHeight * 1.3).rounded(.down)
+            rowStart = side + ring + wide * grown
         }
         coverTop = ringBottom - reach(coverHeight) - coverHeight
         bottom = shape == .tall ? fold.lowerBound - Self.foldAir : coverTop - reach(coverHeight) - Self.ringGap
@@ -128,7 +132,7 @@ struct HomeDuoLayout: Equatable {
     /// Nil where Home has another device's layout: no iPhone Duo, or its outer display on its side. [stage]: ``Duo/main``'s.
     init?(stage: Stage, duo: Duo?, rich: Bool) {
         guard let duo, duo.pose != .tent else { return nil }
-        guard duo.unfolded else {
+        guard duo.rail == nil || duo.unfolded else {
             self.init(stage: stage, shape: .column, rich: rich)
             return
         }
@@ -146,7 +150,10 @@ struct HomeDuoLayout: Equatable {
     static let foldHeight = 40 * Duo.pixelsPerPoint
 
     var covers: CoverGeometry {
-        CoverGeometry(scale: coverHeight / CoverGeometry.prototypeHeight, start: rowStart, wideWidth: wide, roomy: true)
+        // Every focused cover's ring ends at the content's side
+        let rest = side + HomeCompact.ring * HomeCompact.focusScale + coverHeight * 2 / 3 * (HomeCompact.focusScale - 1) / 2
+        return CoverGeometry(scale: coverHeight / CoverGeometry.prototypeHeight, start: rowStart, wideWidth: wide, roomy: true,
+                             restShift: shape == .column ? 0 : max(rowStart - rest, 0))
     }
 
     /// The parts of one game in the band, from the stage's top; nil: the game has none.
@@ -170,7 +177,7 @@ struct HomeDuoLayout: Equatable {
             - Self.rise
         let gaps = Double(heights.count)
         // The title takes what the others leave, then the gaps do; what is left even then stands above and below the block
-        block.titleBox = shape == .tall ? min(max(room - gaps * Self.gapMostTall, 200), Self.titleMostTall) : min(room - gaps * Self.gap, Self.titleMost)
+        block.titleBox = shape == .tall ? min(max(room - gaps * Self.gapMostTall, 200), Self.titleMostTall) : min(room - gaps * (shape == .open ? Self.gapOpen : Self.gap), Self.titleMost)
         let gap = min((room - block.titleBox) / gaps, shape == .tall ? Self.gapMostTall : Self.gapMost)
         var y = top + (room - block.titleBox - gaps * gap) / 2
         block.title = y
@@ -487,7 +494,8 @@ final class HomeDuoLink {
     /// Where each picture shows, global points: the viewer's picture flies from there and back.
     @ObservationIgnored private var frames: [String: CGRect] = [:]
 
-    func place(_ id: String, _ frame: CGRect) {
+    /// Nil: it is gone, so the viewer does not fly back to it.
+    func place(_ id: String, _ frame: CGRect?) {
         frames[id] = frame
         pictures?.thumbFrames[id] = frame
     }
@@ -545,6 +553,7 @@ struct HomeDuoPicture: View {
         } content: { focused in
             MediaThumb(item: item, tall: true, focused: focused, reduced: reduced, size: size)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { HomeDuoLink.shared.place(item.id, $0) }
+                .onDisappear { HomeDuoLink.shared.place(item.id, nil) }
                 .focusLook(focused, scale: Self.look.scale, ring: Self.look.band, glowBlur: 60, glowY: 20, corner: 22, sweep: true, glowSpread: -14, gap: Self.look.outset)
         }
         .accessibilityLabel(L("home_meta_join", name(item), L("shell_progress_count", index + 1, media.count)))
@@ -681,17 +690,6 @@ struct HomeDuoCard<Content: View>: View {
         .background(OverviewCard())
         .accessibilityElement(children: .combine)
     }
-
-    /// How many items of [widths] fill at most [rows] rows of a ``WrapLayout`` [width] wide.
-    static func fit(_ widths: [Double], width: Double, rows: Int, gap: Double) -> Int {
-        var row = 1, x = 0.0
-        for (index, item) in widths.enumerated() {
-            if x > 0, x + item > width { row += 1; x = 0 }
-            if row > rows { return index }
-            x += item + gap
-        }
-        return widths.count
-    }
 }
 
 /// What DELOS knows of an app nobody describes: how long it was streamed, and the PC it is on.
@@ -699,17 +697,13 @@ struct HomeDuoCards: View {
     let hostID: String
     let app: HostApp
     let playtime: Playtime
-    /// One above the other, else side by side.
-    var stacked = false
     @Environment(HostStore.self) private var hosts
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
 
     var body: some View {
         let texts = PlaytimeTexts(playtime), host = hosts.host(hostID)
-        let gap = stage.px(HomeDuoPanelLayout.gap)
-        let row = stacked ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
-        row {
+        HStack(spacing: stage.px(HomeDuoPanelLayout.gap)) {
             HomeDuoCard(eyebrow: L("playtime_eyebrow_time")) {
                 HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
                     Text(texts.full.number).font(DelosFonts.unbounded(stage.tpx(50), .bold)).foregroundStyle(colors.text.color)

@@ -157,6 +157,7 @@ private struct DuoText: View {
 /// Beside the profile: how long it has streamed, everyone's profile to switch to, and how it streams.
 struct ProfileDuoSide: View {
     let actions: ShellActions
+    @State private var device = StreamDevice.last
     @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -203,7 +204,7 @@ struct ProfileDuoSide: View {
                 }
             }
             if let current {
-                let form = StreamSettingsForm(settings: actions.streams.load(profile: current.id), device: StreamDevice.last ?? .current)
+                let form = StreamSettingsForm(settings: actions.streams.load(profile: current.id), device: device ?? .current)
                 let shown = Self.settings.compactMap(form.catalogRow).prefix(low ? 6 - min(others, 1) : max(Self.settings.count - others, 4))
                 DuoCard(title: L("settings_screen_title")) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: stage.px(56)), count: low && others == 0 ? 2 : 1), spacing: 0) {
@@ -216,6 +217,8 @@ struct ProfileDuoSide: View {
                 }
             }
         }
+        // The values are the ones of the display the app is on
+        .task(id: duo?.window.size) { device = .current }
     }
 
     private func number(_ eyebrow: String, _ big: String, _ unit: String) -> some View {
@@ -414,12 +417,13 @@ struct PhoneKeyDuoSide: View {
 
 /// Beside the device's details and its benchmark: what it can do in a stream.
 struct DeviceDuoSide: View {
+    @State private var device = StreamDevice.last
     @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let device = StreamDevice.last ?? .current
+        let device = device ?? .current
         let abilities: [(id: String, on: Bool)] = [
             (StreamSettingsForm.hdr, device.hdrDisplay), (SettingKey.upscaler.rawValue, device.upscaler), (SettingKey.frameGeneration.rawValue, device.upscaler),
             (SettingKey.pyroWaveChroma.rawValue, device.pyroWave), ("checkbox_enable_pip", device.pictureInPicture),
@@ -441,6 +445,7 @@ struct DeviceDuoSide: View {
                 }
             }
         }
+        .task(id: duo?.window.size) { self.device = .current }
     }
 }
 

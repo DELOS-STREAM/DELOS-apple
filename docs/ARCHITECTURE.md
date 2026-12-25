@@ -106,7 +106,8 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
 - **Opening** (`DuoUnfold`, measured on iOS 27.2). The window becomes the inner display's while the hinge is still between 90 and 164 degrees, with a slow
   hand for a second and back, and iOS blurs the moving half itself. So until the hinge is `fullyOpen` or the fold becomes active (it rests partly open)
   the closed picture stands unchanged on the trailing half (`Duo.unfolded` false). `DelosRoot` then waits `DuoMotion.hold` (320 ms) and unfolds in one
-  animation (`DuoMotion.unfold`, 880 ms). Closing keeps the unfolded layout until the window is the outer display's, which is shown at once.
+  animation (`DuoMotion.unfold`, 880 ms). A hinge that rests for 1.5 s while iOS calls it neither open nor bent counts as open, so the picture never
+  stays held for ever. A stream is laid out for the whole window at once, without the hold. Closing keeps the unfolded layout until the window is the outer display's, which is shown at once.
 - **Poses** (`DuoPose`): closed, tent (the outer display on its side: DELOS's ordinary landscape), open, book, clamshell and tall. Where and
   what everything is comes from `Duo`: `main` is the whole interface (held: the closed display's 466 × 669 points at the trailing edge; unfolded: the
   window), `column` where a screen stands (unfolded the leading half, in the clamshell the half above the fold), `side` its panel (between the fold and
@@ -116,7 +117,7 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   (`CoverGlide`). Text gets its final width at once and cross-fades. `side` and the library's boxes fade in at the end (`DuoMotion.side`).
 - **Bars.** Closed, open and in the book the navigation, the clock and the screen's own actions (`duoRailActions`) are in the vertical `DuoRail`
   at the trailing edge, under the camera; in the other poses the ordinary top bar is back. The background is one rectangle on the trailing
-  top corner (`Duo.backdrop`), and scrims inside `main` use `duoBleed()`. The side menu stands on the half it was opened on.
+  top corner (`Duo.backdrop`), and scrims inside `main` use `duoBleed()`. The side menu stands at the leading edge, in the clamshell above the fold (`Duo.menu`).
 - **The library** (`HomeDuoLayout`): closed a column; unfolded a dashboard, the words over the fold's leading side, `HomeDuoBoxes` (picture, how long, when it
   came out) over the other, one row under both whose second cover starts at the boxes; upright and in the clamshell one layout, words above the fold and
   covers below. Up from a cover leads to the picture, from there to the rail.

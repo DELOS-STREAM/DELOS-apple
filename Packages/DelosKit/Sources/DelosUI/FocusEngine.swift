@@ -166,7 +166,14 @@ public final class FocusModel {
     /// The drawings of each item that are on screen, with the frame each reported (``FocusItem``'s ``FocusOwner``). Two can
     /// be there at once under one id: a rebuilt list's new row appears before the old one goes, and a column that may scroll
     /// (``CenterColumn``) lays its content out twice. The item stays registered until its last drawing goes.
-    @ObservationIgnored private var owners: [AnyHashable: [ObjectIdentifier: CGRect]] = [:]
+    @ObservationIgnored private var owners: [AnyHashable: [ObjectIdentifier: Drawing]] = [:]
+
+    /// All that one drawing of an item registered: when another drawing of it leaves, this one counts whole, not its frame alone.
+    private struct Drawing {
+        var frame: CGRect, clip: CGRect?, row: RowAnchor?
+        var moves: [FocusDirection: AnyHashable], menu: (@MainActor () -> ContextMenu?)?, cue: Cue?
+        var action: @MainActor () -> Void
+    }
     /// Whether the pointer made the last move of the focus (``point(to:)``). The item is under the pointer, where it is: no
     /// scroll view follows that move (docs/ARCHITECTURE.md, "Pointer"), so the trackpad's or the wheel's own scroll is the
     /// only one and a hover never runs a row away under the pointer. Every scroll that follows the focus asks it first.
@@ -331,7 +338,7 @@ public final class FocusModel {
         cue: Cue? = .select, clip: CGRect? = nil, owner: ObjectIdentifier? = nil, row: RowAnchor? = nil,
         action: @escaping @MainActor () -> Void
     ) {
-        if let owner { owners[id, default: [:]][owner] = frame }
+        if let owner { owners[id, default: [:]][owner] = Drawing(frame: frame, clip: clip, row: row, moves: moves, menu: menu, cue: cue, action: action) }
         placed[id] = frame
         spaces[id] = row
         actions[id] = action
@@ -351,9 +358,13 @@ public final class FocusModel {
     /// frame is reported apart (``register(_:frame:moves:menu:cue:clip:action:)``), only when it changes.
     func refresh(
         _ id: AnyHashable, moves: [FocusDirection: AnyHashable], menu: (@MainActor () -> ContextMenu?)?, cue: Cue?,
-        action: @escaping @MainActor () -> Void
+        owner: ObjectIdentifier? = nil, action: @escaping @MainActor () -> Void
     ) {
         guard placed[id] != nil else { return }
+        if let owner, var drawing = owners[id]?[owner] {
+            (drawing.moves, drawing.menu, drawing.cue, drawing.action) = (moves, menu, cue, action)
+            owners[id]?[owner] = drawing
+        }
         actions[id] = action
         cues[id] = cue
         self.moves[id] = moves
@@ -361,13 +372,19 @@ public final class FocusModel {
     }
 
     /// The drawing [owner] of [id] went away (nil: the item itself). Another drawing of it still on screen keeps it registered
-    /// at that drawing's frame: an old row leaving after its rebuilt one had come must not take the new one out of reach.
+    /// as that drawing has it: an old row leaving after its rebuilt one had come must not take the new one out of reach.
     func unregister(_ id: AnyHashable, owner: ObjectIdentifier? = nil) {
         if let owner, var drawings = owners[id] {
             drawings[owner] = nil
             if let other = drawings.first?.value {
                 owners[id] = drawings
-                placed[id] = other
+                placed[id] = other.frame
+                spaces[id] = other.row
+                placedClips[id] = other.clip
+                moves[id] = other.moves
+                menus[id] = other.menu
+                cues[id] = other.cue
+                actions[id] = other.action
                 return
             }
         }
@@ -387,7 +404,11 @@ public final class FocusModel {
         // the way back. So the focus moves on only if other items are still there once the layout has settled.
         Task { [weak self] in
             // iPhone Duo bends or closes: the same item comes back in the other layout a few frames later
-            if DuoDevice.shared.window != nil { try? await Task.sleep(for: .milliseconds(80)) }
+            var tries = 0
+            while DuoDevice.shared.settling, tries < 10, self?.placed[id] == nil {
+                tries += 1
+                try? await Task.sleep(for: .milliseconds(50))
+            }
             guard let self, !parked, focused == id, placed[id] == nil, let next = fallback(near: last) else { return }
             move(to: next)
         }
@@ -882,7 +903,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     public var body: some View {
         let _ = BodyCount.note("item", of: model)
         // A and the menu are this drawing's: the frame is registered only when it moves (``FocusModel/refresh``)
-        let _ = model.refresh(AnyHashable(id), moves: moves, menu: menu, cue: clickCue, action: pressAction)
+        let _ = model.refresh(AnyHashable(id), moves: moves, menu: menu, cue: clickCue, owner: ObjectIdentifier(owner), action: pressAction)
         // Only this item's own focus: a move redraws the item that loses the focus and the one that gains it. Reading the model's
         // focused item had every item of the screen drawn again at every move (DELOS-apple#93)
         let focused = model.isFocused(AnyHashable(id))
@@ -950,7 +971,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     public var body: some View {
         let _ = BodyCount.note("item", of: model)
         // A and the menu are this drawing's: the frame is registered only when it moves (``FocusModel/refresh``)
-        let _ = model.refresh(AnyHashable(id), moves: moves, menu: menu, cue: clickCue, action: pressAction)
+        let _ = model.refresh(AnyHashable(id), moves: moves, menu: menu, cue: clickCue, owner: ObjectIdentifier(owner), action: pressAction)
         // Only this item's own focus: a move redraws the item that loses the focus and the one that gains it
         let focused = model.isFocused(AnyHashable(id))
         let item = content(focused)

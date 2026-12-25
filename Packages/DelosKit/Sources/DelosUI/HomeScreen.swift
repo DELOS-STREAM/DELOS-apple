@@ -861,7 +861,7 @@ struct HomeScreen: View {
 /// Dock changes invalidate only the hint publisher, not the library's artwork and cover row.
 private struct HomeHintObserver: View {
     let overview: OverviewSession?
-    /// The session whose viewer may be open: the overview's, or a picture's of iPhone Duo's left half.
+    /// The session whose viewer may be open: the overview's, or a picture's of iPhone Duo's boxes.
     let viewer: OverviewSession?
     let label: String?
     let sheetOpen: Bool
@@ -1142,11 +1142,10 @@ struct GameLibrary: View {
                 spots.configure(now)
             }
             // iPhone Duo turned or half folded has covers of another size: the focused one stays at the row's start
-            .onChange(of: covers) { old, _ in
-                guard duo != nil else { return }
-                let motion = old.wideWidth == HomeDuoLayout.columnWide && !reduceMotion ? DuoMotion.unfold : DuoMotion.animation(reduced: reduceMotion)
+            .onChange(of: DuoCovers(covers: covers, duo: duo)) { old, now in
+                guard duo != nil, old.covers != now.covers else { return }
                 follow.glide.stop()
-                withAnimation(duo?.unfolded == true ? motion : nil) { position.scrollTo(x: place(current)) }
+                withAnimation(now.motion(from: old)) { position.scrollTo(x: place(current)) }
             }
             .onScrollGeometryChange(for: RowSpots.Geometry.self) { geometry in
                 RowSpots.Geometry(offset: geometry.contentOffset.x, viewport: geometry.containerSize.width)
@@ -1268,7 +1267,7 @@ struct GameLibrary: View {
         }
     }
 
-    private func place(_ index: Int) -> Double { stage.px(metrics.covers.itemStart(index)) }
+    private func place(_ index: Int) -> Double { stage.px(metrics.covers.restPlace(index)) }
 
     /// Puts cover [index] at the row's start at once; a glide stops.
     private func scroll(to index: Int) {
@@ -1458,6 +1457,22 @@ private struct LibraryCovers: View, Equatable {
     private func place(_ index: Int) -> CGRect {
         CoverPlaces(start: start, pad: pad, covers: covers, scale: stage.scale).place(index)
     }
+}
+
+/// The covers' geometry with iPhone Duo's pose: it glides with a change of the pose, by the same animation as everything else, and changes at once when
+/// the library changed (its games, a filter).
+private struct DuoCovers: Equatable {
+    let covers: CoverGeometry
+    let pose: DuoPose?
+    let unfolded: Bool
+
+    init(covers: CoverGeometry, duo: Duo?) {
+        self.covers = covers
+        pose = duo?.pose
+        unfolded = duo?.unfolded ?? false
+    }
+
+    @MainActor func motion(from old: DuoCovers) -> Animation? { pose == old.pose && unfolded == old.unfolded ? nil : DuoMotion.current }
 }
 
 /// The size a cover has in this frame while iPhone Duo unfolds: the cover and its mirror in the row's edge are both drawn from it, so one that
@@ -2109,23 +2124,17 @@ private struct Cover: View, Equatable {
     private var hint: Bool { focused && !focusRun && (!stage.compact || geometry.roomy || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app) }
 
     var body: some View {
-        // Home's first-use hint lifts the focused cover above its scrim (HomeScreen.kt `hintLift`): the copy is made from this cover's
-        // own values (its decoded art, its animation's state), so it shows the same picture in its first frame
-        let target = CGSize(width: stage.px(wide ? geometry.wide : geometry.tile), height: stage.px(geometry.height)), size = glided ?? target
-        CoverGlide(width: size.width, height: size.height) { size in
-            HintLift(.home, enabled: focused, id: app.id, aim: { HomeHintAim.aim($0, wide: wide) }) {
-                face(focused: focused, copy: false, size: size)
-            } copy: {
-                HintLiftFocus { face(focused: $0, copy: true, size: size) }
+        let target = CGSize(width: stage.px(wide ? geometry.wide : geometry.tile), height: stage.px(geometry.height))
+        Group {
+            if wide, geometry.roomy {
+                // The first cover alone changes its shape with iPhone Duo's pose: it grows from the size it has
+                CoverGlide(width: (glided ?? target).width, height: (glided ?? target).height) { drawn($0) }
+                    .onChange(of: DuoCovers(covers: geometry, duo: duo), initial: true) { old, now in
+                        withAnimation(now.motion(from: old)) { glided = target }
+                    }
+            } else {
+                drawn(target)
             }
-            // In the row's faded edges a mirror made from this cover's own values dissolves in its place (``View/edgeDissolveMirrored(room:mirror:)``):
-            // the live cover, whose focus look animates, is never drawn inside the dissolve's effect layer
-            .edgeDissolveMirrored(room: EdgeDissolve.focusRoom) { face(focused: focused, copy: true, size: size) }
-        }
-        // The first cover alone changes its shape with iPhone Duo's pose: it grows from the size it has
-        .onChange(of: target, initial: true) { old, now in
-            guard wide, geometry.roomy else { return }
-            withAnimation(duo?.unfolded != true || old == now ? nil : reduced ? DuoMotion.animation(reduced: true) : DuoMotion.unfold) { glided = now }
         }
         .modifier(SpotVisibility(visible: $visible))
         .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
@@ -2146,6 +2155,20 @@ private struct Cover: View, Equatable {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(([app.title, badge?.label].compactMap { $0 } + marks.map(\.label)).joined(separator: ", "))
         .accessibilityActions { if hint { Button(L("overview_game_info"), action: openInfo) } }
+    }
+
+    /// The cover [size] large (points) with what is made from its own values.
+    private func drawn(_ size: CGSize) -> some View {
+        // Home's first-use hint lifts the focused cover above its scrim (HomeScreen.kt `hintLift`): the copy is made from this cover's
+        // own values (its decoded art, its animation's state), so it shows the same picture in its first frame
+        HintLift(.home, enabled: focused, id: app.id, aim: { HomeHintAim.aim($0, wide: wide) }) {
+            face(focused: focused, copy: false, size: size)
+        } copy: {
+            HintLiftFocus { face(focused: $0, copy: true, size: size) }
+        }
+        // In the row's faded edges a mirror made from this cover's own values dissolves in its place (``View/edgeDissolveMirrored(room:mirror:)``):
+        // the live cover, whose focus look animates, is never drawn inside the dissolve's effect layer
+        .edgeDissolveMirrored(room: EdgeDissolve.focusRoom) { face(focused: focused, copy: true, size: size) }
     }
 
     /// The cover as drawn, its focus look included; [copy]: the lifted copy over the hint's scrim, which shows the still under its own
