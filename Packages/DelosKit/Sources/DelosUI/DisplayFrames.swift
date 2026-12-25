@@ -21,6 +21,8 @@ extension CAFrameRateRange {
 final class DisplayFrames: NSObject {
     private var link: CADisplayLink?
     private var continuation: AsyncStream<Void>.Continuation?
+    /// Which sequence is the last one.
+    private var turn = 0
 
     /// A new sequence of frames; it ends, and the link stops, when the task iterating it is cancelled.
     func frames() -> AsyncStream<Void>? {
@@ -32,7 +34,9 @@ final class DisplayFrames: NSObject {
         #endif
         link.preferredFrameRateRange = .gui
         let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
-        continuation.onTermination = { [weak self] _ in Task { @MainActor in self?.stop() } }
+        // It comes a moment later: by then the next sequence may have begun, whose link is not this one's to stop
+        turn += 1
+        continuation.onTermination = { [weak self, turn] _ in Task { @MainActor in if self?.turn == turn { self?.stop() } } }
         self.continuation = continuation
         link.add(to: .main, forMode: .common)
         self.link = link

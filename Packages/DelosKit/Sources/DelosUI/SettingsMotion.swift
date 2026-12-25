@@ -85,11 +85,24 @@ struct SettingsRowPlate: View {
         // A hosted row draws its plate only while it enters with the focus: every row of a list making a hidden glass plate and glow
         // made a tab's list slow to appear (``PacedRows``); the focus moving during the entrance fades it in and out all the same
         if hosted ? entrance?.active == true && focused : true {
-            GlassShape(RoundedRectangle(cornerRadius: stage.px(24)), tint: colors.surface2, role: .panel)
+            RowPlateFill()
                 .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
                 .background { GeometryReader { PlateGlow(size: $0.size, tint: tint) } }
                 .opacity(focused ? 1 : 0)
         }
+    }
+}
+
+/// The face of a settings row's plate: glass, on iPhone Duo a plain one. Inside the list, whose edges dissolve and whose tabs turn, Liquid Glass
+/// now and then showed its raw picture there (red, green or yellow) or nothing.
+private struct RowPlateFill: View {
+    @Environment(\.duo) private var duo
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: stage.px(24))
+        if duo == nil { GlidingGlass(shape: shape, tint: colors.surface2) } else { shape.fill(GlassDetail.plate(colors.surface2, role: .panel, scrim: nil).color) }
     }
 }
 
@@ -100,13 +113,13 @@ struct SettingsFocusPlate: View {
     let pressed: Bool
     let tint: RGBA?
     @State private var previous: CGRect?
+    /// The entrances of its rows that have ended (``EntrancePresentation/whenFinished(_:)``).
+    @State private var ended = 0
     /// On its way to another row, and what ends it (``GlidingGlass``).
     @State private var gliding = false
     @State private var arrival: Task<Void, Never>?
-    /// iPhone Duo's picture unfolds or turns: the row changes at every frame, and a glide begun anew at each of them would never move.
-    @State private var follows = false
-    /// Built anew for iPhone Duo's other pose: its glass takes a moment to come, and until then the glow would show through.
-    @State private var backed = DuoMotion.rebuilds
+    /// iPhone Duo's layout the plate came to rest in. In another one its row changes with the picture, and a glide of the plate's own would lag.
+    @State private var rested: Duo?
     @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -121,16 +134,11 @@ struct SettingsFocusPlate: View {
     }
 
     var body: some View {
+        let follows = duo != rested, _ = ended
         Group {
             if let frame = target ?? previous {
-                GlidingGlass(shape: RoundedRectangle(cornerRadius: stage.px(24)), tint: colors.surface2)
+                RowPlateFill()
                     .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
-                    .background {
-                        if backed {
-                            RoundedRectangle(cornerRadius: stage.px(24)).fill(GlassDetail.plate(colors.surface2, role: .panel, scrim: nil).color)
-                                .transition(.opacity)
-                        }
-                    }
                     .background { PlateGlow(size: frame.size, tint: tint) }
                     .frame(width: frame.width, height: frame.height)
                     // The row's press, on the row's own spring (``View/pressLook(_:)``): plate, ring and row squeeze as one
@@ -150,17 +158,11 @@ struct SettingsFocusPlate: View {
         }
         .opacity(entrance?.active == true ? 0 : 1)
         .transformEnvironment(\.gliding) { [gliding] in $0 = $0 || gliding }
-        .onChange(of: duo) { follows = true }
-        .task {
-            guard backed else { return }
-            try? await Task.sleep(for: .milliseconds(700))
-            withAnimation(.easeOut(duration: 0.25)) { backed = false }
-        }
         .task(id: duo) {
-            guard follows else { return }
-            try? await Task.sleep(for: .seconds(DuoMotion.longest))
-            if !Task.isCancelled { follows = false }
+            if rested != nil { try? await Task.sleep(for: .seconds(DuoMotion.longest)) }
+            if !Task.isCancelled { rested = duo }
         }
+        .onChange(of: entrance.map(ObjectIdentifier.init), initial: true) { entrance?.whenFinished { ended += 1 } }
         .onChange(of: target, initial: true) { _, frame in
             guard let frame else { return }
             if previous != nil { glides() }
