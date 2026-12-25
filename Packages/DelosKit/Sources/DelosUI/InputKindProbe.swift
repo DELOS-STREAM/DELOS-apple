@@ -104,7 +104,11 @@ final class TouchKindRecognizer: UIGestureRecognizer, UIGestureRecognizerDelegat
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        MainActor.assumeIsolated { began(indirect: touches.contains { $0.type == .indirectPointer }) }
+        MainActor.assumeIsolated {
+            // A finger on the DELOS Geranos that drives the interface is a controller's
+            if ControllerGlyphs.shared.virtualPad, touches.allSatisfy({ $0.view is GeranosTouchSurface.GeranosTouchView }) { return }
+            began(indirect: touches.contains { $0.type == .indirectPointer })
+        }
         state = .failed
     }
 

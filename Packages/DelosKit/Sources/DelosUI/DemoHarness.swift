@@ -150,8 +150,11 @@ enum DemoHarness {
     /// Opens the screen named by -DelosFakeScreen.
     @MainActor static func navigate(_ navigator: Navigator, actions: ShellActions) {
         if UserDefaults.standard.bool(forKey: "DelosDemoProblem") {
-            ProblemOffers.shared.showDemo(Problem(id: "demo-crash", kind: .crash, atMs: Int64(Date().timeIntervalSince1970 * 1000),
-                                                  subject: "Fatal error: Index out of range", detail: ""))
+            // Not in the root's init: it would observe what it changes here and be made again for ever (a white window)
+            Task {
+                ProblemOffers.shared.showDemo(Problem(id: "demo-crash", kind: .crash, atMs: Int64(Date().timeIntervalSince1970 * 1000),
+                                                      subject: "Fatal error: Index out of range", detail: ""))
+            }
         }
         let screen = UserDefaults.standard.string(forKey: "DelosScreen") ?? "start"
         switch screen {

@@ -1,0 +1,294 @@
+import DelosData
+import DelosHost
+import DelosPlayStation
+import SwiftUI
+
+/// The start screen's column in iPhone Duo's main area, stage pixels: the PC | PlayStation switch, the heading, the circles, the settings pill
+/// and the notice share the area down to the footer, in the middle of the display (the rail has only the status and the side menu's button
+/// here). The circles take what the texts leave, then the gaps; no text gets smaller.
+struct DuoStartFit: Equatable {
+    /// Where the profile's chip may begin: after DELOS's name.
+    static let chipLeading = 270.0
+    static let bigSide = 184.0, leastSide = 128.0, leastGap = 32.0, mostGap = 60.0
+
+    /// The circles' diameter, the gap between two blocks, and the internet play line's room.
+    let side: Double, gap: Double, status: Double
+    /// Where the heading begins and how high it is with its status line.
+    let top: Double, headingHeight: Double
+    /// A circle with its label.
+    let item: Double
+    let height: Double
+
+    /// The content's width.
+    static func width(_ stage: Stage) -> Double { stage.width - 2 * Duo.margin }
+    /// An item's width in a row of [count]: three stand side by side; of more the third one is cut, so the row shows that it goes on.
+    static func itemWidth(_ count: Int) -> Double { count <= 3 ? 204 : 236 }
+    /// The first line under the switch, and the footer's.
+    static var start: Double { Duo.contentTop + SettingsLayout.tabsHeight + 28 }
+
+    init(stage: Stage, heading: Double, status: Double, label: Double, notice: Double) {
+        let area = stage.height - stage.contentArea().bottom - Self.start
+        self.status = max(status, StartFit.statusLine)
+        headingHeight = heading + StartFit.statusGap + self.status
+        let texts = headingHeight + label + FocusSpacing.pillHeight + notice
+        func item(_ side: Double) -> Double { side + CircleRowLayout.labelGap(side) + label }
+        func rest(_ side: Double) -> Double { area - (texts - label) - item(side) }
+        var side = Self.bigSide
+        while side > Self.leastSide, rest(side) < 3 * Self.leastGap { side -= 2 }
+        self.side = side
+        self.item = item(side)
+        gap = min(max(rest(side) / 3, Self.leastGap), Self.mostGap)
+        height = texts - label + self.item + 3 * gap
+        top = Self.start + max(area - height, 0) / 2
+    }
+}
+
+/// The start screen on the left half of the opened iPhone Duo: the PC or console the focus is on. A PC with its state, the games last played on
+/// it, more of its library and the video the profile streams at.
+struct StartDuoSide: View {
+    let focus: FocusModel
+    let actions: ShellActions
+    @Environment(HostStore.self) private var hosts
+    @Environment(PlayStationWorld.self) private var world
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+    @Environment(\.reducedMotion) private var reduced
+    /// The circle the focus was on last: the settings pill and the profile keep it.
+    @State private var pcKey: String?
+    @State private var consoleKey: String?
+
+    /// Covers in a row.
+    static let columns = 3
+    static let factHeight = 56.0
+
+    var body: some View {
+        let playStation = world.showsPlayStation
+        let paired = hosts.startOrder, consoles = world.store.consoles
+        let pc = StartScreen.cardKey(focus.focused) ?? pcKey ?? paired.first?.id ?? "pair"
+        let console = Self.consoleKey(focus.focused) ?? consoleKey ?? consoles.first?.id ?? "pair"
+        ZStack(alignment: .topLeading) {
+            Group {
+                if playStation {
+                    if let shown = consoles.first(where: { $0.id == console }) { consolePanel(shown) } else {
+                        note(Symbols.addDevice, L("ps_pair_new"), L("ps_start_pair_note"))
+                    }
+                } else if let shown = paired.first(where: { $0.id == pc }) {
+                    pcPanel(shown)
+                } else {
+                    note(Symbols.addDevice, L("pairing_pc_with_pin"), L("pairing_pin_note"))
+                }
+            }
+            .id(playStation ? "ps-\(console)" : pc)
+            .transition(.opacity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .animation(.easeInOut(duration: reduced ? Motion.fade / 1000 : 0.28), value: playStation ? "ps-\(console)" : pc)
+        .onChange(of: focus.focused) { _, now in
+            if let key = StartScreen.cardKey(now) { pcKey = key }
+            if let key = Self.consoleKey(now) { consoleKey = key }
+        }
+        .task(id: LoadKey(id: pc, online: paired.first { $0.id == pc }?.reachability == .online)) {
+            guard let shown = paired.first(where: { $0.id == pc }), shown.reachability == .online, hosts.apps[shown.id] == nil else { return }
+            _ = try? await hosts.loadApps(shown.id)
+        }
+    }
+
+    private struct LoadKey: Equatable {
+        let id: String
+        let online: Bool
+    }
+
+    /// The console a focus id of the PlayStation side names, "pair" on "Add console", nil elsewhere.
+    nonisolated static func consoleKey(_ focused: AnyHashable?) -> String? {
+        guard let id = focused as? String, id.hasPrefix("ps-"), id != StartFocus.psSettings else { return nil }
+        return String(id.dropFirst(3))
+    }
+
+    // MARK: PC
+
+    private func pcPanel(_ pc: HostRecord) -> some View {
+        let library = actions.libraryOrder(hostID: pc.id, apps: hosts.apps[pc.id] ?? [])
+        let recent = actions.recentApps(hostID: pc.id, count: Self.columns), shown = Set(recent.map(\.id))
+        let rest = library.filter { !shown.contains($0.id) }.prefix((recent.isEmpty ? 2 : 1) * Self.columns)
+        let state = SidePCState.of(pc, connecting: false)
+        return Group {
+            if library.isEmpty {
+                note(Symbols.desktopWindows, pc.name, StartScreen.status(pc, isDefault: false), dot: state)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: stage.px(24)) {
+                        Text(pc.name)
+                            .font(DelosFonts.unbounded(stage.tpx(40), .semibold))
+                            .foregroundStyle(colors.text.color)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        stateLine(state).fixedSize()
+                    }
+                    .frame(height: stage.px(DuoRailLayout.header))
+                    if !recent.isEmpty { StartSection(title: L("home_badge_last_played")) { StartCovers(pc: pc, apps: recent) } }
+                    Spacer(minLength: 0)
+                    StartSection(title: L("shell_hint_library_label"), note: ShellHints.libraryNote(apps: library.count, pc: pc.name)) { StartCovers(pc: pc, apps: Array(rest)) }
+                    Spacer(minLength: 0)
+                    StartSection(title: L("settings_section_video")) {
+                        HStack(spacing: stage.px(14)) { ForEach(actions.videoLines(), id: \.self) { fact($0) } }
+                    }
+                }
+                .padding(.horizontal, stage.px(Duo.margin))
+                .padding(.top, stage.px(DuoRailLayout.headerTop))
+                .padding(.bottom, stage.px(DuoRailLayout.bottom + (DuoRailLayout.button - Self.factHeight) / 2))
+            }
+        }
+    }
+
+    private func stateLine(_ state: SidePCState) -> some View {
+        HStack(spacing: stage.px(12)) {
+            SidePCDot(state: state)
+            Text(state.label)
+                .font(DelosFonts.figtree(stage.tpx(24), .semibold))
+                .foregroundStyle(colors.text2.color)
+                .lineLimit(1)
+        }
+    }
+
+    private func fact(_ text: String) -> some View {
+        Text(text)
+            .font(DelosFonts.figtree(stage.tpx(24), .semibold))
+            .foregroundStyle(colors.text.color)
+            .lineLimit(1)
+            .padding(.horizontal, stage.px(24))
+            .frame(height: stage.px(Self.factHeight))
+            .background { ChromeGlass(Capsule()) }
+    }
+
+    // MARK: Consoles and pairing
+
+    private func consolePanel(_ console: PSConsoleRecord) -> some View {
+        let ps5 = PlayStationConsoleIcon.isPS5(console), video = PlayStationSettings(ps5: ps5)
+        return VStack(spacing: 0) {
+            note(PlayStationConsoleIcon.glyph(console), console.name, ps5 ? "PlayStation 5" : "PlayStation 4")
+            VStack(alignment: .leading, spacing: 0) {
+                StartSection(title: L("settings_section_video")) {
+                    HStack(spacing: stage.px(14)) {
+                        fact("\(video.height)p")
+                        fact("\(video.framesPerSecond) FPS")
+                        if video.hdr { fact("HDR") }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, stage.px(Duo.margin))
+            .padding(.bottom, stage.px(DuoRailLayout.bottom + (DuoRailLayout.button - Self.factHeight) / 2))
+        }
+    }
+
+    /// A symbol, a name and a line in the middle of the half.
+    private func note(_ icon: String, _ title: String, _ line: String, dot: SidePCState? = nil) -> some View {
+        VStack(spacing: 0) {
+            SymbolView(symbol: icon, size: 132, color: colors.text)
+                .frame(width: stage.px(280), height: stage.px(280))
+                .background { ChromeGlass(Circle()) }
+            Text(title)
+                .font(DelosFonts.unbounded(stage.tpx(40), .semibold))
+                .foregroundStyle(colors.text.color)
+                .padding(.top, stage.px(52))
+            HStack(spacing: stage.px(12)) {
+                if let dot { SidePCDot(state: dot) }
+                Text(line)
+                    .font(DelosFonts.figtree(stage.tpx(26)))
+                    .lineSpacing(stage.tpx(26) * 0.25)
+                    .foregroundStyle(colors.text2.color)
+            }
+            .padding(.top, stage.px(20))
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: stage.px(600))
+        .padding(.horizontal, stage.px(Duo.margin))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// A part of the start screen's panel under its heading, with a [note] after it.
+private struct StartSection<Content: View>: View {
+    let title: String
+    var note: String?
+    @ViewBuilder let content: () -> Content
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: stage.px(16)) {
+            HStack(alignment: .firstTextBaseline, spacing: stage.px(20)) {
+                Text(title.uppercased())
+                    .font(DelosFonts.figtree(stage.tpx(20), .bold))
+                    .tracking(stage.tpx(20) * 0.12)
+                    .foregroundStyle(colors.accentText.color)
+                if let note { Text(note).font(DelosFonts.figtree(stage.tpx(21))).foregroundStyle(colors.text3.color) }
+            }
+            .lineLimit(1)
+            .frame(height: stage.px(26))
+            content()
+        }
+        .padding(.top, stage.px(30))
+    }
+}
+
+/// Rows of [columns] covers over the whole width of a part of iPhone Duo.
+private struct StartCovers: View {
+    let pc: HostRecord
+    let apps: [HostApp]
+    var columns = StartDuoSide.columns
+    /// The room left and right of them, stage pixels.
+    var margins = 2 * Duo.margin
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+
+    private static let gap = 24.0
+
+    var body: some View {
+        let width = (stage.width - margins - Double(columns - 1) * Self.gap) / Double(columns)
+        VStack(alignment: .leading, spacing: stage.px(Self.gap)) {
+            ForEach(Array(stride(from: 0, to: apps.count, by: columns)), id: \.self) { row in
+                HStack(spacing: stage.px(Self.gap)) {
+                    ForEach(apps[row..<min(row + columns, apps.count)], id: \.id) { app in
+                        let shape = RoundedRectangle(cornerRadius: stage.px(24), style: .continuous)
+                        CardArt(hostID: pc.id, app: app, onScreen: true)
+                            .frame(width: stage.px(width), height: stage.px(width * 1.5))
+                            .clipShape(shape)
+                            .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                            .accessibilityElement()
+                            .accessibilityLabel(app.title)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Upright on the inner display the start screen shows one row of the focused PC's games under its column: the last played ones, then the library's.
+struct StartDuoShelf: View {
+    let focus: FocusModel
+    let actions: ShellActions
+    @Environment(HostStore.self) private var hosts
+    @Environment(\.reducedMotion) private var reduced
+    @State private var key: String?
+
+    static let columns = 4
+
+    var body: some View {
+        let shown = StartScreen.cardKey(focus.focused) ?? key ?? hosts.startOrder.first?.id
+        ZStack {
+            if let pc = hosts.startOrder.first(where: { $0.id == shown }) {
+                let library = actions.libraryOrder(hostID: pc.id, apps: hosts.apps[pc.id] ?? [])
+                if !library.isEmpty {
+                    StartSection(title: L("shell_hint_library_label"), note: ShellHints.libraryNote(apps: library.count, pc: pc.name)) {
+                        StartCovers(pc: pc, apps: Array(library.prefix(Self.columns)), columns: Self.columns, margins: 2 * Compact.side)
+                    }
+                    .id(pc.id)
+                    .transition(.opacity)
+                }
+            }
+        }
+        .animation(.easeInOut(duration: reduced ? Motion.fade / 1000 : 0.28), value: shown)
+        .onChange(of: focus.focused) { _, now in if let next = StartScreen.cardKey(now) { key = next } }
+    }
+}

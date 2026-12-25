@@ -19,16 +19,20 @@ struct HintBar: View {
     private static let height = 92.0, inset = 72.0, gap = 34.0, compactGap = 28.0, noteGap = 34.0
 
     var body: some View {
-        let side = Self.inset + stage.safe.leading, sideEnd = Self.inset + stage.safe.trailing
+        // Beside iPhone Duo's rail the row has the content's margin and the centre line of the rail's last button
+        let duo = stage.duo != nil, inset = duo ? Duo.margin : Self.inset
+        // With a controller the rail has no button there
+        let side = inset + stage.safe.leading
+        let sideEnd = inset + (duo && ControllerGlyphs.shared.kind == .controller ? 0 : stage.safe.trailing)
         Group {
             fittedBody(side: side, sideEnd: sideEnd)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: stage.px(Self.height))
-        .padding(.leading, stage.px(Self.inset + stage.safe.leading))
-        .padding(.trailing, stage.px(Self.inset + stage.safe.trailing))
+        .frame(height: stage.px(duo ? DuoRailLayout.button : Self.height))
+        .padding(.leading, stage.px(side))
+        .padding(.trailing, stage.px(sideEnd))
         // On the bottom safe edge: the footer of the content area (ContentArea.swift, `ScreenInsets.footer`)
-        .padding(.bottom, stage.px(stage.safe.bottom))
+        .padding(.bottom, stage.px(duo ? DuoRailLayout.bottom : stage.safe.bottom))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
 
@@ -180,10 +184,26 @@ struct ShellHintBar: View {
     var noteLabel: String?
     var onTap: ((Hint) -> Void)?
 
+    @Environment(\.stage) private var stage
+
     var body: some View {
-        HintBar(hints: hints, note: note, noteLabel: noteLabel, onTap: onTap)
-            // BarZoom zooms the whole bar
-            .modifier(ZoomedBar())
+        if stage.duo != nil {
+            HintBar(hints: Self.beside(hints, kind: ControllerGlyphs.shared.kind), note: note, noteLabel: noteLabel, onTap: onTap)
+        } else {
+            HintBar(hints: hints, note: note, noteLabel: noteLabel, onTap: onTap)
+                // BarZoom zooms the whole bar
+                .modifier(ZoomedBar())
+        }
+    }
+
+    /// What stays of [hints] beside iPhone Duo's rail: nothing for a finger (the rail has every button), for the pointer and the keyboard
+    /// all but the buttons the rail has.
+    nonisolated static func beside(_ hints: [Hint], kind: InputKind) -> [Hint] {
+        switch kind {
+        case .touch: []
+        case .pointer: hints.filter { !$0.tappable }
+        case .controller, .keyboard: hints
+        }
     }
 }
 

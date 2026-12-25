@@ -130,8 +130,9 @@ struct SideMenuSwipeGesture: ViewModifier {
                     if claimed == nil {
                         claimed = SideMenuSwipe.claims(opening: opening, dx: dx, dy: dy)
                         if claimed == true {
-                            router.sideWidth = stage.px(SideMenuStyle.width(
-                                need: SideMenuHeader.need(router.sidePlaytime, stage: stage), stageWidth: stage.width))
+                            let need = SideMenuHeader.need(router.sidePlaytime, stage: stage)
+                            router.sideWidth = stage.px(stage.duo == nil ? SideMenuStyle.width(need: need, stageWidth: stage.width)
+                                : SideMenuStyle(stage: stage).frame(stage, need: need).maxX)
                             router.beginSideDrag(opening: opening)
                         }
                     }
@@ -159,6 +160,8 @@ struct SideMenuEdgeStrip: View {
             .modifier(SideMenuSwipeGesture(opening: true, router: router))
             .frame(maxWidth: .infinity, alignment: .leading)
             .ignoresSafeArea()
+            // The edge of the open iPhone Duo, not of its main area
+            .duoBleed()
             .accessibilityHidden(true)
     }
 }

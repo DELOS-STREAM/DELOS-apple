@@ -79,7 +79,7 @@ struct PortalOverlay: View {
 
     var body: some View {
         ZStack {
-            scrim
+            scrim.duoBleed()
             if LightLook.loops(reduced: reduced) {
                 TimelineView(.animation) { timeline in
                     ripples(at: timeline.date)
