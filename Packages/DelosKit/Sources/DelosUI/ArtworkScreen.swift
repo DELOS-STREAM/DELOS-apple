@@ -350,6 +350,15 @@ private struct ArtworkContent: View, Equatable {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
+            // The unfolded iPhone Duo's panel, beside the screen or under the fold: how the game looks with the focused image
+            if let duo, let side = duo.side {
+                ArtworkDuoSide(model: model, hostID: hostID, app: app, focus: focus, onSelect: { select($0, sound: .select) })
+                    .environment(\.stage, duo.stage(in: side))
+                    .frame(width: side.width, height: side.height)
+                    .offset(x: side.minX - duo.column.minX, y: side.minY - duo.column.minY)
+                    .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .opacity.animation(.easeOut(duration: Motion.exit / 1000))))
+            }
+            if duo != nil { ArtworkRestingTile(model: model, focus: focus) }
             if stage.duo != nil { duoParts } else if stage.compact { compactParts } else { standardParts }
             ArtworkHintSync(model: model, focus: focus, navigator: navigator)
         }
@@ -396,7 +405,8 @@ private struct ArtworkContent: View, Equatable {
         let top = ArtworkLayout.top(stage)
         let toolbarY = ArtworkLayout.toolbarY(stage)
         let gridY = ArtworkLayout.gridY(stage)
-        let info = ArtworkLayout.hasInfo(width: contentWidth, stage)
+        // The panel under iPhone Duo's fold says it
+        let info = duo?.side == nil && ArtworkLayout.hasInfo(width: contentWidth, stage)
         let viewport = ArtworkLayout.viewport(stage, info: info)
         let infoY = stage.height - SettingsLayout.bottom(stage) - ArtworkLayout.infoHeight
         let grid = ArtworkGrid.compact(width: contentWidth, viewport: viewport, ratio: model.tab.ratio,
@@ -445,18 +455,13 @@ private struct ArtworkContent: View, Equatable {
     }
 
     /// The screen beside iPhone Duo's rail (``ArtworkDuoLayout``): the game, the tabs, what the filters left, the grid and the strip about
-    /// the focused image, one above the other; Search and Filter are in the rail. Opened, the left half shows how the game looks with that image
-    /// (``ArtworkDuoSide``).
+    /// the focused image, one above the other; Search and Filter are in the rail. Unfolded, the panel beside it (``ArtworkDuoSide``) says what
+    /// the strip does.
     @ViewBuilder private var duoParts: some View {
-        let layout = ArtworkDuoLayout(stage: stage)
+        let strip = duo?.side == nil
+        let layout = ArtworkDuoLayout(stage: stage, info: strip)
         let left = layout.left, right = stage.width - left - layout.width
         let grid = ArtworkDuoLayout.grid(model.tab, width: layout.width)
-        if let duo, let side = duo.side {
-            ArtworkDuoSide(model: model, hostID: hostID, app: app, focus: focus, onSelect: { select($0, sound: .select) })
-                .environment(\.stage, duo.stage(in: side))
-                .frame(width: side.width, height: side.height)
-                .offset(x: side.minX - duo.main.minX, y: side.minY - duo.main.minY)
-        }
         gameChip(compact: true)
             .frame(width: stage.px(layout.width))
             .offset(x: stage.px(left), y: stage.px(layout.chip))
@@ -483,12 +488,14 @@ private struct ArtworkContent: View, Equatable {
             .tabSwipe(turn: turn, selected: selected, place: Self.place, count: ArtworkTab.allCases.count,
                       canStep: { _ in !model.sheetOpen }, onStep: swipeTab)
             .offset(y: stage.px(layout.grid + ArtworkLayout.gridInset))
-        ArtworkInfoStrip(model: model, focus: focus)
-            .frame(width: stage.px(layout.width), height: stage.px(ArtworkLayout.infoHeight))
-            .offset(x: stage.px(left), y: stage.px(layout.info))
+        if strip {
+            ArtworkInfoStrip(model: model, focus: focus)
+                .frame(width: stage.px(layout.width), height: stage.px(ArtworkLayout.infoHeight))
+                .offset(x: stage.px(left), y: stage.px(layout.info))
+                .transition(.opacity.animation(.easeOut(duration: Motion.exit / 1000)))
+        }
         ArtworkSheetLayer(model: model, left: left, right: right, top: layout.chip, onReset: resetFilters, onClose: closeSheet)
         ArtworkRailActions(model: model, enabled: actions.artwork.enabled, onSearch: search, onFilter: openSheet)
-        ArtworkRestingTile(model: model, focus: focus)
     }
 
     private func gameChip(compact: Bool) -> some View {
