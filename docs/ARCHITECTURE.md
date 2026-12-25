@@ -1466,7 +1466,8 @@ too: its decoder fits in a frame. On a device the receive thread also takes ever
 about 30 of them), so whether the old 1.5 to 7 ms a frame capped the iPad is for its log to tell. The core's own work
 per packet (`RtpvAddPacket` through the depacketizer, a C harness with a synthetic Sunshine stream and its parity) was
 0.8 µs at -O0 with `LC_DEBUG` (the FEC check of debug builds included) and 0.1 µs at -O2: under 2 % of the receive
-thread at 200 KB frames, so the debug build's core is not a cap and keeps Android's flags.
+thread at 200 KB frames, so the debug build's core was never a cap. The FEC check still made every frame wait for a parity
+packet, so debug builds leave it out and compile the core at -O2 ([BUILDING.md](BUILDING.md#the-c-core-in-debug-builds)).
 
 Debug builds log the path once a second under the os_log category `StreamPerf` (subsystem `io.github.meitoncz.delos`)
 and in the diagnostic log (`StreamPerf`, DelosMedia), plus a `StreamPerf launch` line (the launch's mode, the configured
@@ -1509,6 +1510,13 @@ cycles: an Apple TV 4K (2nd generation) with 5.1 over HDMI rendered only about 7
 ring threw the rest away, 2.5 s in every 11 s, heard as crackling (DELOS-apple#104). So an Apple TV asks for 10 ms (`AudioIOBuffer`;
 HDMI adds about 80 ms by itself), every device goes on to 10 and 20 ms while less than 95 % of the sound is asked for two seconds in
 a row (`AudioIOWatch`, `The output misses cycles`), and the ring keeps as much more as the block is longer.
+
+Below those 60 ms a stall would still leave the sound late, because playback and network run at the same speed. `AudioCatchUp`
+(DELOS for Android's rules and numbers) sits in front of the ring: when even the lowest backlog of 2 s is 10 ms or more above what
+the stream keeps (the output's block and 5 ms; a console stream its chosen start depth), it shortens packets by 2 to 5 ms with a
+crossfade between similar places, at most every 80 ms, until the backlog is back (80 ms in about 5 s; `Caught up … ms` in the
+`Audio` log). A stream without a backlog is never touched. If the sound then runs dry, the next wait is 8 times as long, and
+after the third time the stream keeps its backlog. The system renderer (surround) has its own clock and does not use it.
 
 Surround (Settings → Audio, `list_audio_config`: stereo, 5.1, 7.1 and Auto, as `PreferenceConfiguration` of DELOS for
 Android reads it, anything unknown is stereo) is asked of the host by `StreamPlan` in both the launch request
@@ -3370,7 +3378,7 @@ files inside the package directory, so each C target directory holds a relative 
 
 | Target | Symlink | Built files | Settings |
 |---|---|---|---|
-| `CDelosCommon` | `Sources/CDelosCommon/core` → `ThirdParty/delos-common-c` | `src/*.c`, the Unix files of `enet`, `nanors/rs.c` and `oblas_*`, as in the core's `CMakeLists.txt`; plus `DelosLog.c` | `HAS_SOCKLEN_T`, `__APPLE_USE_RFC_3542`; `LC_DEBUG` in debug, `NDEBUG` in release, as in Moonlight's `moonlight-common.xcodeproj`; OpenSSL from `OpenSSL-Package` |
+| `CDelosCommon` | `Sources/CDelosCommon/core` → `ThirdParty/delos-common-c` | `src/*.c`, the Unix files of `enet`, `nanors/rs.c` and `oblas_*`, as in the core's `CMakeLists.txt`; plus `DelosLog.c` | `HAS_SOCKLEN_T`, `__APPLE_USE_RFC_3542`; `NDEBUG`, or `LC_DEBUG` when `DELOS_CORE_CHECKS=1` is in the environment; `LC_INPUT_DIAGNOSTICS` in debug; `-O2`; OpenSSL from `OpenSSL-Package` |
 | `COpus` | `Sources/COpus/opus` → `ThirdParty/opus` | the lists of `opus_sources.mk`, `celt_sources.mk` and `silk_sources.mk` for a floating-point build | `config/config.h` replaces the generated configuration; NEON intrinsics are presumed on arm64 (`neon/` compiles the NEON files on arm64 only, because SwiftPM cannot select files by architecture) |
 
 `include/` of each target has the umbrella header of its Clang module. The only C written for DELOS is `DelosLog.c`:
