@@ -225,6 +225,16 @@ struct PageHintBar: View {
     var body: some View {
         Lifted(hints: hints, note: note, onTap: onTap)
             .modifier(ZoomedBar())
+            .offset(y: drop)
+    }
+
+    @Environment(\.duo) private var duo
+    @Environment(\.stage) private var stage
+
+    /// Above iPhone Duo's fold it stands where the shell's hint bar does, at the bottom of the half below it.
+    private var drop: CGFloat {
+        guard let duo, let lower = duo.lower else { return 0 }
+        return lower.maxY - duo.column.maxY - duo.safe.bottom + stage.px(ScreenInsets.pageHintLift * BarZoom.factor)
     }
 
     /// Inside the zoomed bar, so the lift is zoomed too.

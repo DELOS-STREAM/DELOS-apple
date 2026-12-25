@@ -418,7 +418,7 @@ struct DebugInfoScreen: View {
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
                         .environment(\.rowValueUnder, stage.duo != nil)
-                        .padding(.horizontal, stage.duo == nil ? 0 : -stage.px(DuoSettings.plateRoom))
+                        .padding(.horizontal, duo == nil ? 0 : -stage.px(DuoSettings.listReach(stage)))
                     // Unfolded, iPhone Duo's panel has the details
                     if duo?.side == nil { DebugDetails(row: focusedRow, compact: true, dpad: detailsScroll, rows: rows.map(Optional.some) + [nil])
                         .frame(maxHeight: stage.px(HelpDockLayout.height(
@@ -466,7 +466,7 @@ struct DebugInfoScreen: View {
                     }
                     FocusItem(id: row.id, model: focus, action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }) { focused in
                         SettingRowView(
-                            row: row.settingRow(note: !beside && duo?.side == nil), focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
+                            row: row.settingRow(note: !beside && duo?.side == nil && duo?.pose != .tall), focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
                             onSlide: { value in
                                 focus.focus(AnyHashable(row.id))
                                 lab?.slide(row.id, to: value)

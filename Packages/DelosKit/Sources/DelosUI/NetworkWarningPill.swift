@@ -18,6 +18,9 @@ struct NetworkWarningPill: View {
     private static let warning = RGBA(red: 1, green: 0xD0 / 255, blue: 0x8A / 255).color
     private static let bad = RGBA(red: 1, green: 0xCD / 255, blue: 0xD4 / 255).color
 
+    /// iPhone Duo's column and the end of a line over its fold.
+    private var wraps: Bool { stage.duo != nil || stage.duoSide != nil }
+
     private var name: String { problem == .unstableWifi ? "Wi-Fi" : cellularName ?? L("signal_mobile") }
     private var message: String {
         switch problem {
@@ -30,7 +33,7 @@ struct NetworkWarningPill: View {
     @ViewBuilder private var text: some View {
         let name = Text(verbatim: name).fontWeight(.semibold).foregroundStyle(problem == .noRoute ? Self.bad : Self.warning)
         let message = Text(verbatim: " · " + message).foregroundStyle(colors.text2.color)
-        if stage.duo != nil {
+        if wraps {
             // The narrow column shows all of it on two lines
             Text("\(name)\(message)").multilineTextAlignment(.center).padding(.vertical, stage.px(12))
         } else {
@@ -43,7 +46,7 @@ struct NetworkWarningPill: View {
         .font(DelosFonts.figtree(stage.tpx(22), .medium))
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, stage.px(24))
-        .frame(minHeight: stage.px(56), maxHeight: stage.duo == nil ? stage.px(56) : nil)
+        .frame(minHeight: stage.px(56), maxHeight: wraps ? nil : stage.px(56))
         .background { GlassShape(Capsule(), tint: colors.surface, role: .badge) }
         .overlay {
             Capsule().stroke(

@@ -53,6 +53,7 @@ struct CreateProfileScreen: View {
         let fit = parts.map { CreateProfileFit.choose($0, fitStage) }
         ZStack {
             switch fit?.layout {
+            case .some where duo?.pose == .tall: upright(fit!)
             case .today where !unfolded: today(fit!)
             case .today, .row, .rowLine: oneRow(fit!)
             case nil: EmptyView()
@@ -126,7 +127,7 @@ struct CreateProfileScreen: View {
     private var avatarSide: Double { duo?.pose == .tent ? 104 : 144 }
     private var avatarCell: Double { duo?.pose == .tent ? 150 : AvatarGridLayout.cell }
 
-    private var nameIsButton: Bool { stage.duo != nil || duo?.low == true }
+    private var nameIsButton: Bool { stage.duo != nil || duo?.low == true || duo?.pose == .tall }
 
     private func nameButton(_ width: Double, moves: [FocusDirection: AnyHashable]) -> some View {
         let wide = stage.duo == nil ? width : stage.width - stage.safe.trailing - 2 * Duo.margin
@@ -212,6 +213,41 @@ struct CreateProfileScreen: View {
             FocusItem(id: "create", model: focus, action: submit) { createButton(focused: $0) }
                 .tvFocusSection()
         }
+    }
+
+    /// iPhone Duo's upright inner display: all sixteen avatars in four rows of four, as large as the heading and the line with the name and Create leave
+    /// them.
+    private func upright(_ fit: CreateProfileFit.Fit) -> some View {
+        let area = stage.contentArea(reach: FocusSpacing.pillReach()), columns = 4, rows = Avatar.all.count / columns
+        let width = stage.width - 2 * CenterColumnLayout.side(stage), under = 44.0
+        let rest = area.height - (parts?.heading ?? 0) - (parts?.actions ?? 0) - under
+        // A circle [side] across with its label (its line 34 high), its reach and the focus air over it, for every row
+        var side = 190.0
+        while side > 120, Double(rows) * (side + CircleRowLayout.labelGap(side) + 36 + CreateProfileFit.rowGap(side)) > rest { side -= 2 }
+        let over = stage.px(CreateProfileFit.rowGap(side))
+        return VStack(spacing: over) {
+            Heading(title: title, sub: note).staggerEntrance(index: 0)
+            ForEach(0..<rows, id: \.self) { row in
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Avatar.all[(row * columns)..<((row + 1) * columns)]) { a in
+                        FocusItem(id: Self.avatarID(a.index), model: focus, action: { pick(a.index) }) { focused in
+                            CircleItem(icon: a.icon, label: a.label, big: false, avatar: a, selected: a.index == avatar, diameter: side, width: width / Double(columns),
+                                       focused: focused)
+                        }
+                        .staggerEntrance(index: min(a.index + 1, Motion.staggerCap))
+                    }
+                }
+            }
+            actionRow(pill: max(CreateProfileFit.namePill - max((parts?.actionsWidth ?? 0) - (width - 2 * FocusSpacing.pillReach()), 0), CreateProfileFit.namePillMin),
+                      up: Self.avatarID(lastAvatar))
+                .padding(.top, stage.px(under) - over)
+        }
+        .glideRingHost(focusScale: 1.16)
+        .entranceScope()
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentAreaPadding(reach: FocusSpacing.pillReach())
+        .onAppear { focus.keepColumn(in: "avatar-grid", items: Avatar.all.map { Self.avatarID($0.index) }) }
     }
 
     /// The one-row layouts (``CreateProfileFit/Layout/row``, ``CreateProfileFit/Layout/rowLine``; owner, 2026-12-15; `OneRow`): the

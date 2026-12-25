@@ -81,6 +81,7 @@ struct TutorialScreen: View {
     @State private var buttons: TutorialButtons
     @State private var introFocus = FocusModel(initial: "begin")
     @State private var owner = InputOwner()
+    @Environment(\.duo) private var duo
     @Environment(Navigator.self) private var navigator
     @Environment(\.delosColors) private var colors
     /// The stage's width when the lesson's menu opened.
@@ -548,7 +549,8 @@ struct TutorialScreen: View {
                 ? [Hint(button: .pad(.north), label: L("tutorial_skip_hold_compact"), shortLabel: L("tutorial_skip_all_short"), keep: .essential,
                         hold: flow.skipHold)]
                 : (learn ? [Hint(button: .pad(.north), label: skip, keep: .essential)] : [])
-                    + [Hint(button: .pad(.north), label: L("tutorial_hold_skip_all"), keep: .essential, hold: flow.skipHold)]
+                    + [Hint(button: .pad(.north), label: L("tutorial_hold_skip_all"), shortLabel: duo == nil ? nil : L("tutorial_skip_all_short"), keep: .essential,
+                            hold: flow.skipHold)]
         }
         let list: [Hint]? = switch flow.page {
         case .intro, .end: nil
@@ -596,6 +598,7 @@ private struct TutorialInputPage: View {
     let focus: FocusModel
     let onPick: @MainActor (TutorialInput) -> Void
     @State private var entrance = 0.0
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -702,7 +705,7 @@ private struct TutorialInputPage: View {
     /// The kicker, heading and note together, without their gaps.
     private var textHeight: Double {
         let open = Double(Int32.max)
-        let noteWidth = stage.compact ? stage.width - 2 * Compact.margin - stage.safe.leading - stage.safe.trailing : min(1100, stage.width - 96)
+        let noteWidth = stage.compact ? stage.width - 2 * stage.compactMargin - stage.safe.leading - stage.safe.trailing : min(1100, stage.width - 96)
         return height(L("tutorial_input_kicker").uppercased(), DelosFonts.figtreeFont(stage.tpx(22), weight: 600), width: open)
             + height(L("tutorial_input"), DelosFonts.unboundedFont(stage.tpx(headingSize), weight: 700), width: open)
             + height(L("tutorial_input_note"), DelosFonts.figtreeFont(stage.tpx(30)), width: noteWidth)
@@ -711,10 +714,11 @@ private struct TutorialInputPage: View {
     private func layout(_ choices: [Card]) -> Layout {
         let area = stage.contentArea(.edge, .pageHintBar)
         let areaHeight = stage.height - area.top - area.bottom
-        let areaWidth = stage.width - 2 * Compact.margin - stage.safe.leading - stage.safe.trailing
+        let areaWidth = stage.width - 2 * stage.compactMargin - stage.safe.leading - stage.safe.trailing
         let titleFont = TutorialChoiceCard.titleFont(stage), noteFont = TutorialChoiceCard.noteFont(stage)
         let text = textHeight
-        let preferStack = stage.compact && TutorialInputFit.preferStack(width: stage.width, height: stage.height)
+        // Beside iPhone Duo's panel two cards side by side are too narrow for their texts, and there is the height
+        let preferStack = stage.compact && (duo?.unfolded == true && duo?.rail != nil || TutorialInputFit.preferStack(width: stage.width, height: stage.height))
         if !stage.compact && !preferStack {
             let row = TutorialInputFit.fit(areaTop: area.top, areaHeight: areaHeight, text: text, icon: TutorialInputFit.cardIcon) { w in
                 choices.map { height($0.title, titleFont, width: w) + TutorialInputFit.textGap + height($0.note, noteFont, width: w) }.max() ?? 0
@@ -754,7 +758,7 @@ private struct TutorialInputPage: View {
                 }
             }
         }
-        let stackWidth = TutorialInputFit.stackWidth(stageWidth: stage.width, sides: stage.safe.leading + stage.safe.trailing)
+        let stackWidth = TutorialInputFit.stackWidth(stageWidth: stage.width, sides: stage.safe.leading + stage.safe.trailing + 2 * (stage.compactMargin - Compact.margin))
         func stack(brief: Bool) -> TutorialInputFit.Stack {
             TutorialInputFit.stackFit(areaTop: area.top, areaHeight: areaHeight, text: text, width: stackWidth, icon: icon) { w in
                 choices.enumerated().map { i, card in
@@ -779,8 +783,8 @@ private struct InputPagePlacement: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scaleEffect(fit.block, anchor: .top)
-            .padding(.leading, stage.px((stage.compact ? Compact.margin : 48) + stage.safe.leading))
-            .padding(.trailing, stage.px((stage.compact ? Compact.margin : 48) + stage.safe.trailing))
+            .padding(.leading, stage.px((stage.compact ? stage.compactMargin : 48) + stage.safe.leading))
+            .padding(.trailing, stage.px((stage.compact ? stage.compactMargin : 48) + stage.safe.trailing))
             .frame(maxWidth: .infinity)
             .padding(.top, stage.px(fit.top))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

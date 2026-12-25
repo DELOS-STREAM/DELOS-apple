@@ -21350,61 +21350,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Operační systém tohoto počítače a jeho verze."
+            "value": "Operační systém a jeho verze."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Betriebssystem dieses Computers und seine Version."
+            "value": "Das Betriebssystem und seine Version."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The operating system of this computer and its version."
+            "value": "The operating system and its version."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El sistema operativo de este equipo y su versión."
+            "value": "El sistema operativo y su versión."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le système d’exploitation de cet ordinateur et sa version."
+            "value": "Le système d’exploitation et sa version."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このコンピューターのオペレーティングシステムとそのバージョンです。"
+            "value": "オペレーティングシステムとそのバージョンです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 컴퓨터의 운영 체제와 버전이에요."
+            "value": "운영 체제와 그 버전이에요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O sistema operacional deste computador e a versão dele."
+            "value": "O sistema operacional e a versão dele."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Операційна система цього комп’ютера та її версія."
+            "value": "Операційна система та її версія."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此电脑的操作系统及其版本。"
+            "value": "操作系统及其版本。"
           }
         }
       }

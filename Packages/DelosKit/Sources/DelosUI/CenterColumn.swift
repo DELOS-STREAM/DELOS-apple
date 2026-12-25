@@ -10,7 +10,7 @@ enum CenterColumnLayout {
 
     /// Stage pixels kept clear at each side.
     static func side(_ stage: Stage) -> Double {
-        stage.compact ? Compact.margin + max(stage.safe.leading, stage.safe.trailing) : 0
+        stage.duoSide ?? (stage.compact ? Compact.margin + max(stage.safe.leading, stage.safe.trailing) : 0)
     }
 
     /// The room kept at the left and the right: ``side(_:)`` at both, on iPhone Duo its content's margins beside the rail.
@@ -26,14 +26,58 @@ extension View {
     /// A compact screen's layout variant that stands whole in the content area: CenterColumn's compact column without its scroll
     /// (L12, smaller before scrolling). Put the variants in a `ViewThatFits(in: .vertical)` from the largest down and end it with
     /// the scrolling ``CenterColumn``, used only when no variant fits.
-    func compactVariant(_ stage: Stage) -> some View {
+    func compactVariant(_ stage: Stage, pad: Double = CenterColumnLayout.scrollPad) -> some View {
         fixedSize(horizontal: false, vertical: true)
             .entranceScope()
             .frame(maxWidth: .infinity)
             .padding(.leading, stage.px(CenterColumnLayout.sides(stage).left + (stage.duo == nil ? CenterColumnLayout.scrollPad : 0)))
             .padding(.trailing, stage.px(CenterColumnLayout.sides(stage).right + (stage.duo == nil ? CenterColumnLayout.scrollPad : 0)))
-            .padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
+            .padding(.vertical, stage.px(pad))
             .contentAreaPadding()
+    }
+}
+
+/// A ``CenterColumn`` of circles. On the unfolded iPhone Duo, where a long language needs more lines, the circles get smaller before the column scrolls
+/// (L12): [content] is given their factor. One structure closed and unfolded, so what fits in both glides from one to the other.
+struct CircleColumn<Content: View>: View {
+    @ViewBuilder let content: (Double) -> Content
+    /// The circles' size as a share of their own, worked out from the column's height as laid out.
+    @State private var factor = 1.0
+    @Environment(\.duo) private var duo
+    @Environment(\.stage) private var stage
+    private static var least: Double { 0.7 }
+
+    var body: some View {
+        if let duo {
+            let room = stage.contentArea().height, k = stage.scale, factor = duo.unfolded ? factor : 1
+            ViewThatFits(in: .vertical) {
+                // Until the smallest circles are reached the column stands whole, so it is the same one all along the unfolding
+                column(factor, duo)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: Double.self) { $0.size.height / k } action: { height in
+                        guard duo.unfolded, height > room + 0.5, self.factor > Self.least else { return }
+                        withAnimation(DuoMotion.current) { self.factor = max(self.factor - 0.1, Self.least) }
+                    }
+                    .frame(maxHeight: duo.unfolded && factor > Self.least ? stage.px(room) : nil)
+                FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false) {
+                    column(factor, duo).padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
+                }
+                .leavesFocusToItems()
+            }
+            .padding(.leading, stage.px(CenterColumnLayout.sides(stage).left))
+            .padding(.trailing, stage.px(CenterColumnLayout.sides(stage).right))
+            .contentAreaPadding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: duo.pose) { self.factor = 1 }
+        } else {
+            CenterColumn(gap: 48) { content(1) }
+        }
+    }
+
+    private func column(_ factor: Double, _ duo: Duo) -> some View {
+        VStack(spacing: stage.px(CenterColumnLayout.gap(48, min: duo.overBig(factor), stage))) { content(factor) }
+            .frame(maxWidth: .infinity)
+            .entranceScope()
     }
 }
 

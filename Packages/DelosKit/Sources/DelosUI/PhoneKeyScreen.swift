@@ -173,10 +173,6 @@ struct PhoneKeyView: View {
             session.open()
             focus.focus(Self.actionID)
         }
-        .onChange(of: session.liveCode ? session.receiver?.url : nil, initial: true) { _, url in DuoPhoneKeyCode.shared.url = url }
-        .onDisappear {
-            DuoPhoneKeyCode.shared.url = nil
-        }
         .onDisappear { session.close() }
         .task(id: session.round) { await session.countDown() }
     }
@@ -209,7 +205,7 @@ struct PhoneKeyView: View {
 
     private var waiting: some View {
         let url = session.receiver?.url
-        return QrPage(title: L("phone_key_title"), note: L("phone_key_note"), url: url, active: session.liveCode, codeBeside: duo?.side != nil) {
+        return QrPage(title: L("phone_key_title"), note: L("phone_key_note"), url: url, active: session.liveCode) {
             PhoneKeyStep(number: 1, text: L("phone_key_step_open"), url: url)
             PhoneKeyStep(number: 2, text: L("phone_key_step_paste"))
             // Closed, iPhone Duo keeps the code large: the status under it says what the last step says; unfolded the panel says it
@@ -284,8 +280,6 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
     let note: String
     let url: String?
     let active: Bool
-    /// iPhone Duo's panel shows the code.
-    var codeBeside = false
     @ViewBuilder let steps: Steps
     @ViewBuilder let status: Status
     @ViewBuilder let button: Button
@@ -296,6 +290,8 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.duo) private var duo
+    /// iPhone Duo's panel shows the code (``PhoneKeyDuoSide``): the page is one column of texts and its button.
+    private var codeBeside: Bool { duo?.side != nil }
 
     var body: some View {
         // iPhone Duo's clamshell and tent are low: the code stands beside the steps, the title alone above them
@@ -307,11 +303,11 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
         // QR code gets smaller, down to ``PhoneKeyLayout/minQR`` (the steps' text keeps its size, L5). Before both, Android's fit: the
         // gaps around the cards tighten to their floor, then the QR card gets smaller down to ``PhoneKeyLayout/qrMin``
         let tent = duo?.pose == .tent
-        let plan = low ? (inline: true, qr: tent ? PhoneKeyLayout.duoTentQR : PhoneKeyLayout.duoLowQR, gap: tent ? PhoneKeyLayout.duoTentGap : PhoneKeyLayout.duoGap)
+        let plan = codeBeside ? (inline: false, qr: 0, gap: PhoneKeyLayout.gap) : low ? (inline: true, qr: tent ? PhoneKeyLayout.duoTentQR : PhoneKeyLayout.duoLowQR, gap: tent ? PhoneKeyLayout.duoTentGap : PhoneKeyLayout.duoGap)
             : upright ? PhoneKeyLayout.duoPlan(area: stage.contentArea().height, head: headHeight, steps: stepsHeight, status: statusHeight)
             : PhoneKeyLayout.plan(area: stage.contentArea().height, head: headHeight, steps: stepsHeight, status: statusHeight,
                                        stacked: stacked)
-        CenterColumn(gap: plan.gap) {
+        CenterColumn(gap: plan.gap, minGap: codeBeside ? plan.gap : 0) {
             // A smaller title than the shared Heading: the QR code and the steps are the point of this page. The content area keeps
             // it clear of the status bar (docs/DESIGN_SYSTEM.md L2 of DELOS for Android: no inset of its own)
             VStack(spacing: stage.px(PhoneKeyLayout.headGap)) {
@@ -320,7 +316,8 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
                     .foregroundStyle(colors.text.color)
                     // Its lines are measured whole; the code gives way (iPhone Duo)
                     .fixedSize(horizontal: false, vertical: duo != nil)
-                if !low {
+                // Over the fold it has room where no status stands under the steps
+                if !low || codeBeside && Status.self == EmptyView.self {
                     Text(note)
                         .font(DelosFonts.figtree(stage.tpx(24)))
                         .foregroundStyle(colors.text2.color)
@@ -342,13 +339,19 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
                     statusLines
                     button
                 }
+                .transition(last)
             } else {
-                statusLines
+                statusLines.transition(last)
                 // The pill keeps its focus gap (``PhoneKeyLayout/gap``) where the gaps above it tighten
-                button.padding(.top, stage.px(PhoneKeyLayout.gap - plan.gap))
+                button.padding(.top, stage.px(PhoneKeyLayout.gap - plan.gap)).transition(last)
             }
         }
+        .onChange(of: active ? url : nil, initial: true) { _, now in DuoPhoneKeyCode.shared.url = now }
+        .onDisappear { DuoPhoneKeyCode.shared.url = nil }
     }
+
+    /// The status and the button stand beside each other or one under the other: unfolding iPhone Duo they never cross.
+    private var last: AnyTransition { duo == nil ? .opacity : .duoReflow }
 
     /// The [status], nothing at all for a page without one: a measured empty view still takes a place, and a gap, in the column.
     @ViewBuilder private var statusLines: some View {
@@ -366,7 +369,7 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
     /// The steps card: [width] and its padding.
     private func stepsCard(qr: Double) -> (width: Double, padH: Double, padV: Double) {
         if stage.duo != nil { return (Duo.closedWidth, PhoneKeyLayout.duoPad, PhoneKeyLayout.duoPad) }
-        if duo?.low == true { return (stage.width - stage.safe.leading - stage.safe.trailing - 2 * Compact.margin - qr - PhoneKeyLayout.duoGap, PhoneKeyLayout.duoPad, PhoneKeyLayout.duoPad) }
+        if duo?.low == true { return (stage.width - stage.safe.leading - stage.safe.trailing - 2 * (stage.duoSide ?? Compact.margin) - qr - PhoneKeyLayout.duoGap, PhoneKeyLayout.duoPad, PhoneKeyLayout.duoPad) }
         return (PhoneKeyLayout.stepsWidth, PhoneKeyLayout.stepsPadH, PhoneKeyLayout.stepsPadV)
     }
 

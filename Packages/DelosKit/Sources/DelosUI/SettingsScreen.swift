@@ -289,7 +289,7 @@ struct SettingsScreen: View {
         let _ = focus.link(Self.searchID, .down, to: downFromHeader(rows))
         let (left, right) = SettingsHeaderLayout.edges(stage)
         let bottom = SettingsLayout.bottom(stage)
-        let listTop = SettingsLayout.listTop(stage)
+        let listTop = SettingsLayout.listTop(stage), tall = duo?.pose == .tall
         // On its own: the list grows by a row in each frame after it appears (``PacedRows``), the header and the help do not follow
         let list = OwnReads { if listed { list(shownRows, reachable: rows) } else { Color.clear } }
         return ZStack(alignment: .topLeading) {
@@ -314,8 +314,8 @@ struct SettingsScreen: View {
                 // (``SettingRowView``); the row's room for its plate lies in the margins. Unfolded, the help stands in the panel (``SettingsDuoSide``)
                 list
                     .environment(\.rowCarriesHelp, true)
-                    .padding(.leading, stage.px(left - DuoSettings.plateRoom))
-                    .padding(.trailing, stage.px(right - DuoSettings.plateRoom))
+                    .padding(.leading, stage.px(left - DuoSettings.listReach(stage)))
+                    .padding(.trailing, stage.px(right - DuoSettings.listReach(stage)))
                     .tabSwipe(turn: turn, selected: tab, place: Self.place, count: SettingsTab.availableCases.count, onStep: swipeTab)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
@@ -346,13 +346,15 @@ struct SettingsScreen: View {
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
                 } else {
-                VStack(spacing: stage.px(HelpDockLayout.listGap)) {
-                    list
+                VStack(spacing: stage.px(tall ? DuoSettings.dockGap : HelpDockLayout.listGap)) {
+                    list.padding(.horizontal, tall ? -stage.px(DuoSettings.listReach(stage)) : 0)
                     FocusedRow(rows: helped, focus: focus) { [tab = turn.shown, appearance, ambient = form.settings.ambientSettings] row in
-                        CompactHelpDock(tab: tab, row: row, appearance: appearance, ambient: ambient, rows: shownRows.map(Optional.some) + [nil],
-                                        cap: duo?.pose == .tall ? DuoSettings.tallDock : nil)
+                        CompactHelpDock(tab: tab, row: tall ? row.map(DuoHelp.unnamed) : row, appearance: appearance, ambient: ambient,
+                                        rows: shownRows.map { tall ? DuoHelp.unnamed($0) : $0 } + [nil],
+                                        cap: tall ? DuoSettings.tallDock : nil)
+                            .transition(.opacity.animation(.easeOut(duration: 0.2)))
                     }
-                    .frame(maxHeight: duo?.pose == .tall ? nil : stage.px(HelpDockLayout.height(
+                    .frame(maxHeight: tall ? nil : stage.px(HelpDockLayout.height(
                         stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
                         bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
                 }
@@ -413,7 +415,7 @@ struct SettingsScreen: View {
         rowActions.tap = tapped
         rowActions.slide = slide
         rowActions.step = steppedByTouch
-        rowActions.moved = { id, frame in if id == popup?.id { popupFrame = frame } }
+        rowActions.moved = { id, frame in if id == popup?.id { DuoMotion.glide { popupFrame = frame } } }
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap(stage))) {
                 ForEach(Array(rows.prefix(built).enumerated()), id: \.element.id) { index, row in
@@ -1347,7 +1349,7 @@ struct SettingRowView: View {
                 }
                 // In a wide list the label is at most 260 / 360 px; in a narrow one it keeps its natural width, which the row gives it
                 // beside the name or, failing that, under it (RowValueFit), so it is never cut where the row has the room
-                .frame(maxWidth: narrow ? nil : stage.px((stage.compact ? RowValueFit.choiceLabelTight : RowValueFit.choiceLabel) + (row.swatch == nil ? 0 : 38)),
+                .frame(maxWidth: narrow || stage.duoSide != nil ? nil : stage.px((stage.compact ? RowValueFit.choiceLabelTight : RowValueFit.choiceLabel) + (row.swatch == nil ? 0 : 38)),
                        alignment: .trailing)
             }
         case let .slider(value, range, step, divisor, unit):
@@ -1691,7 +1693,9 @@ enum SettingsLayout {
 
     /// The side margin of the screen: ``titleX`` on every shape but the compact one, where it is the 48 px floor plus the display
     /// cutout, the same at both sides (`SettingsLayout.margin`).
-    static func margin(_ stage: Stage) -> Double { stage.compact ? compactMargin + max(stage.safe.leading, stage.safe.trailing) : titleX }
+    static func margin(_ stage: Stage) -> Double {
+        stage.duoSide ?? (stage.compact ? compactMargin + max(stage.safe.leading, stage.safe.trailing) : titleX)
+    }
 
     /// The height of a list's tallest row on this stage: its least height (120 for a row with impact chips), or its two lines plus
     /// its scaled padding when that is more. The dock under the list leaves room for three of them (`SettingsLayout.tallRow`).

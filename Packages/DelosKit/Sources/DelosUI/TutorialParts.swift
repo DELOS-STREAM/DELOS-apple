@@ -4,6 +4,8 @@ import SwiftUI
 
 /// The success green of the tutorial ("Nice!"), the stream menu's good values (`TutorialGreen`, `TutorialParts.kt:85`).
 let tutorialGreen = RGBA(red: 0x6E / 255, green: 0xE7 / 255, blue: 0xA0 / 255)
+/// The same for a text in the light theme.
+let tutorialDeepGreen = RGBA(red: 0x14 / 255, green: 0x66 / 255, blue: 0x36 / 255)
 
 /// A page's entrance, 0 to 1 over its first 1.1 s (`rememberEntrance`): each part reads it with its own delay
 /// (``TutorialStagger``), so the kicker, the title, the text, the try pill and the stage arrive one after another.
@@ -95,11 +97,11 @@ struct TutorialLessonPage<Content: View>: View {
     var body: some View {
         // The content area (L1–L2): no status bar above, the page's own hint bar below
         let area = stage.contentArea(.edge, .pageHintBar)
-        let margin = stage.compact ? Compact.margin : 0
+        let margin = stage.compact ? stage.compactMargin : 0
         let width = stage.width - 2 * margin - stage.safe.leading - stage.safe.trailing
         let fit = fit(width: width, height: area.height)
         // The compact chain in a column [stacked] wide (a standard stage's fallback keeps Compact.margin at its sides)
-        let stacked = stage.compact ? width : width - 2 * Compact.margin
+        let stacked = stage.compact ? width : width - 2 * stage.compactMargin
         let inset = stage.compact || fit.layout == .side ? 0 : Compact.margin
         Group {
             switch fit.layout {
@@ -177,7 +179,7 @@ struct TutorialLessonPage<Content: View>: View {
 
     /// The page's layout (TutorialParts.kt · TutorialLessonPage's SubcomposeLayout): the standard chain, else the compact chain.
     private func fit(width: Double, height: Double) -> LessonFit {
-        let stacked = stage.compact ? width : width - 2 * Compact.margin
+        let stacked = stage.compact ? width : width - 2 * stage.compactMargin
         let kickerWidth = Double(DelosFonts.width(kicker.uppercased(), DelosFonts.figtreeFont(stage.tpx(22), weight: 600))) / stage.scale * 1.24
         let titleFont = DelosFonts.unboundedFont(stage.tpx(stage.compact ? 50 : 68), weight: 700)
         let longest = title.components(separatedBy: " ").max { $0.count < $1.count } ?? ""
@@ -552,7 +554,7 @@ struct TutorialChoiceCard: View {
             if let badge {
                 let chip = HStack(spacing: stage.px(8)) {
                     Circle().fill(tutorialGreen.color).frame(width: stage.px(10), height: stage.px(10))
-                    Text(badge).font(DelosFonts.figtree(stage.tpx(20), .semibold)).foregroundStyle(tutorialGreen.color)
+                    Text(badge).font(DelosFonts.figtree(stage.tpx(20), .semibold)).foregroundStyle((colors.dark ? tutorialGreen : tutorialDeepGreen).color)
                 }
                 .padding(.horizontal, stage.px(16))
                 .padding(.vertical, stage.px(8))
@@ -925,7 +927,7 @@ struct TutorialEndPage: View {
         // counted in place of its 44 px room; the note no wider than the area
         let room = stage.compact ? 0 : EndSize.buttonRoom
         let area = stage.contentArea(.edge, .pageHintBar, reach: stage.compact ? EndSize.buttonReach : 0)
-        let side = stage.compact ? Compact.margin : 0
+        let side = stage.compact ? stage.compactMargin : 0
         let width = stage.width - 2 * side - stage.safe.leading - stage.safe.trailing
         let noteWidth = min(EndSize.noteMax, width)
         func height(_ text: String, _ font: CTFont, _ w: Double) -> Double {

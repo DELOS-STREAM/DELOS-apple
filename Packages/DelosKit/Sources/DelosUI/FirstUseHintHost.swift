@@ -94,9 +94,25 @@ extension View {
     /// ending it; `rememberFirstUseHint`). It goes with the screen.
     func firstUseHint(_ state: FirstUseHintState, host: FirstUseHintHost, ready: Bool, content: @autoclosure () -> HintContent?,
                       place: HintPlace?) -> some View {
-        let shown = state.shown ? content() : nil
-        return onChange(of: ready, initial: true) { _, now in if now, !host.held { state.ready() } else { state.unready() } }
-            .onChange(of: FirstUseHintSync(content: shown, place: place), initial: true) { _, sync in
+        modifier(FirstUseHintShown(state: state, host: host, ready: ready, hint: state.shown ? content() : nil, place: place))
+    }
+}
+
+private struct FirstUseHintShown: ViewModifier {
+    let state: FirstUseHintState
+    let host: FirstUseHintHost
+    let ready: Bool
+    let hint: HintContent?
+    let place: HintPlace?
+    @Environment(\.duo) private var duo
+
+    /// iPhone Duo's panel beside Game info shows already what its hint teaches.
+    private var needless: Bool { state.kind == .gameInfo && duo?.side != nil }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: ready && !needless, initial: true) { _, now in if now, !host.held { state.ready() } else { state.unready() } }
+            .onChange(of: FirstUseHintSync(content: needless ? nil : hint, place: place), initial: true) { _, sync in
                 if let content = sync.content, let place = sync.place {
                     host.show(ShellHint(kind: state.kind, content: content, place: place) { state.finish() })
                 } else {

@@ -86,4 +86,29 @@ import Testing
         #expect(!DialogLayout.paired(low: false, fields: 2, held: nil))
         #expect(!DialogLayout.paired(low: true, fields: 2, held: false) && DialogLayout.paired(low: false, fields: 2, held: true))
     }
+
+    /// A row popover keeps the side it was opened on while its row moves with the unfolding picture.
+    @Test func aRowPopoverKeepsItsSide() {
+        let place = { (y: Double, hung: CaretSide?) in
+            RowPopoverLayout.duo(row: CGRect(x: 36, y: y, width: 600, height: 200), height: 400, left: 30, right: 640, top: 160, bottom: 1010, hung: hung) }
+        let under = place(200, nil), over = place(780, nil)
+        #expect(under.vertical == .top && over.vertical == .bottom)
+        #expect(place(420, .top).vertical == .top && place(420, .bottom).vertical == .bottom)
+        // Without room there it looks for another
+        #expect(place(780, .top).vertical == .bottom)
+    }
+
+    /// Unfolded, five circles stand in a row over the fold with the focus air between a focused one's ring and the next.
+    @Test func theCirclesKeepTheirAir() {
+        for window in DuoTests.all {
+            let duo = Duo(window), stage = duo.stage(in: duo.column), sides = CenterColumnLayout.sides(stage)
+            guard duo.unfolded else { continue }
+            for count in 2...5 {
+                let (item, gap) = duo.circles(count), side = (duo.lowCircles ?? 1) * CircleRowLayout.bigCircle, width = max(item ?? CircleRowLayout.itemWidth, side)
+                #expect(width + gap - side >= CircleRowLayout.reach(side) + FocusSpacing.air, "\(duo.pose) \(count)")
+                let fit = Int((stage.width - sides.left - sides.right + gap) / (width + gap))
+                #expect(duo.pose != .clamshell || fit >= count, "\(duo.pose) \(count)")
+            }
+        }
+    }
 }

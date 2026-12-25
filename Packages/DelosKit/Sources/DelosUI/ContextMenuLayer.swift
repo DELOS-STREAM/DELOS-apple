@@ -40,7 +40,11 @@ struct ContextMenuLayer: View {
     // The card keeps clear of the safe area too (on Apple TV the overscan margins, 60 and 90 points); it stays in the content area,
     // clear of the status bar and the hint bar (it says what A and B do here); a menu taller than that scrolls inside the card
     private var marginX: Double { stage.duo != nil ? L.duoMargin : (stage.compact ? L.compactMargin : L.marginX) + max(stage.safe.leading, stage.safe.trailing) }
-    private var area: ContentArea { L.area(stage) }
+    private var area: ContentArea {
+        // Under iPhone Duo's fold there is no status bar
+        if let duo, let lower = duo.lower, duo.menuRoom(anchor: anchor) == lower { return stage.contentArea(.edge, .hintBar) }
+        return L.area(stage)
+    }
     /// The width a card may use: iPhone Duo's rail stays free.
     private var room: Double { stage.duo == nil ? stage.width : stage.width - stage.safe.trailing }
     private var marginY: Double { area.top }
@@ -164,6 +168,7 @@ private struct MenuCard: View {
     /// The tallest the card may be (stage pixels); a longer list scrolls.
     let maxHeight: Double
     @Environment(\.delosColors) private var colors
+    @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
 
@@ -174,7 +179,7 @@ private struct MenuCard: View {
         let parent = MenuPath.parent(menu.items, path)
         let rowsHeight = Double(items.count) * (L.rowHeight + L.rowGap) - L.rowGap + 8
         // As wide as the longest row, between the card's least and greatest width
-        CardWidth(min: stage.px(L.minWidth - 2 * L.padding), max: stage.px(L.maxWidth(stage) - 2 * L.padding)) {
+        CardWidth(min: stage.px(L.minWidth - 2 * L.padding), max: stage.px(L.maxWidth(stage) - 2 * L.padding), spare: duo == nil ? 0 : 1) {
             VStack(alignment: .leading, spacing: 0) {
                 MenuCardHeader(menu: menu, parent: parent, submenu: !path.isEmpty) {
                     layers.back()
@@ -408,10 +413,12 @@ private struct MenuCardHeader: View {
 private struct CardWidth: Layout {
     let min: CGFloat
     let max: CGFloat
+    /// Over the rows' own width: a rounded place must not cut the longest label.
+    let spare: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let content = subviews.first else { return .zero }
-        let width = Swift.min(Swift.max(content.sizeThatFits(.unspecified).width, min), max)
+        let width = Swift.min(Swift.max(content.sizeThatFits(.unspecified).width + spare, min), max)
         return CGSize(width: width, height: content.sizeThatFits(ProposedViewSize(width: width, height: nil)).height)
     }
 

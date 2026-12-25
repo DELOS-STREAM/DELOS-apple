@@ -76,7 +76,8 @@ private struct EntranceScope: ViewModifier {
     @State private var window: EntranceWindow
 
     init(lateAfterMs: Double, anchored: Bool) {
-        _window = State(initialValue: EntranceWindow(lateAfterMs: lateAfterMs, anchored: anchored))
+        // Built anew for iPhone Duo's other pose it is the same screen: closed from the start
+        _window = State(initialValue: EntranceWindow(lateAfterMs: DuoMotion.rebuilds ? -1 : lateAfterMs, anchored: anchored))
     }
 
     func body(content: Content) -> some View {

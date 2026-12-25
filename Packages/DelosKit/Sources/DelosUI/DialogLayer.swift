@@ -122,6 +122,7 @@ struct DialogLayer: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .staggerEntrance(index: 1, base: Motion.menuDelay)
             if fields {
+                Group {
                 // The fields breathe apart around the focused one (Android DialogLayer.kt, docs/DESIGN_SYSTEM.md "Breathing row")
                 if pairedFields {
                     // iPhone Duo's clamshell and tent: two fields stand side by side
@@ -129,6 +130,9 @@ struct DialogLayer: View {
                 } else {
                     FocusColumn(gap: DialogLayout.fields.gap) { dialogFields }
                 }
+                }
+                // Unfolded, iPhone Duo's dialog keeps the focus air between the note and the first field's ring
+                .padding(.top, stage.px(duo?.unfolded == true ? FocusSpacing.pillReach() + FocusSpacing.air - DialogLayout.stackGap : 0))
             }
         }
         // The last field's focus ring inside the scroll, which cuts there

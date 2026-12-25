@@ -110,6 +110,8 @@ struct CircleItem: View {
     var scale: Double?
     /// The label's size, for a grid whose places are narrower than an item's own width (the avatars in iPhone Duo's panel).
     var labelSize = CircleItemText.size
+    /// How far a label no word of which fits [width] may reach past it in all (a long word in a row of narrow items).
+    var spill = 0.0
     let focused: Bool
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -136,13 +138,14 @@ struct CircleItem: View {
         } else {
             // The focused circle's ring stays off its own label: the label rests its reach and 16 px under the circle and the focused
             // one slides down by ``CircleRowLayout/labelSlide`` to the focus air (Android Controls.kt `CircleItem`, L11)
+            let item = max(width ?? CircleRowLayout.itemWidth, side)
+            let label = CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit,
+                                       width: spill > 0 && CircleItemText.cuts([label], width: item, stage, size: labelSize) ? item + spill : item, size: labelSize)
             VStack(spacing: stage.px(labelGap ?? CircleRowLayout.labelGap(side))) {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
-                CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit,
-                               width: max(width ?? CircleRowLayout.itemWidth, side), size: labelSize)
-                    .labelSlide(focused, distance: CircleRowLayout.labelSlide)
+                label.labelSlide(focused, distance: CircleRowLayout.labelSlide)
             }
-            .frame(width: stage.px(max(width ?? CircleRowLayout.itemWidth, side)))
+            .frame(width: stage.px(item))
             .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: CirclePress(focused: focused, pressed: pressed))
             .animation(reduceMotion ? .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000) : Motion.spring(Motion.pillPop), value: selected)
             // The check badge: the default PC, the chosen avatar
@@ -246,7 +249,20 @@ struct CircleItemText: View {
                 // short (Android CircleItemText)
                 labelText(wrapped: stage.compact && duo == nil ? nil : width).multilineTextAlignment(.center)
                     .lineLimit(stage.compact && duo == nil ? 1 : CircleRowLayout.labelLines).truncationMode(.tail)
-                if let meta {
+                if let meta, breaks(meta) {
+                    // Its dot stays with the first part, however wide the others are
+                    let parts = meta.components(separatedBy: " · ")
+                    VStack(spacing: 0) {
+                        HStack(spacing: stage.px(8)) {
+                            if let metaDot { Circle().fill(metaDot.color).frame(width: stage.px(12), height: stage.px(12)) }
+                            Text(parts[0])
+                        }
+                        Text(parts.dropFirst().joined(separator: "\n")).lineLimit(2)
+                    }
+                    .font(DelosFonts.figtree(stage.tpx(22)))
+                    .foregroundStyle(colors.text3.color)
+                    .multilineTextAlignment(.center)
+                } else if let meta {
                     HStack(alignment: .top, spacing: stage.px(8)) {
                         // On the first line's middle, also when two lines are reserved
                         if let metaDot { Circle().fill(metaDot.color).frame(width: stage.px(12), height: stage.px(12)).padding(.top, stage.px(Self.dotTop(stage))) }
@@ -262,12 +278,18 @@ struct CircleItemText: View {
         }
     }
 
+    /// Whether [meta] breaks at its dots (``DotLines``): on the unfolded iPhone Duo, where one line has no room for it.
+    private func breaks(_ meta: String) -> Bool {
+        guard duo?.unfolded == true, meta.contains(" · ") else { return false }
+        return LabelWrap.figtreeWidth(meta, size: stage.tpx(22), weight: 400) + (metaDot == nil ? 0 : stage.px(20)) > stage.px(width)
+    }
+
     /// From the status line's top to its dot (stage px), on the first line's middle: 6 with the text at its own size, lower by half of what
     /// the line grows where the stage's smallest text is larger (Apple TV).
     static func dotTop(_ stage: Stage) -> Double { 6 + (stage.textStagePx(22) - 22) * 1.2 / 2 }
 
     /// Whether one of [labels] does not fit its lines in [width].
-    static func cuts(_ labels: [String], width: Double, _ stage: Stage) -> Bool {
+    static func cuts(_ labels: [String], width: Double, _ stage: Stage, size: Double = size) -> Bool {
         let size = stage.tpx(size)
         return labels.contains { label in
             LabelWrap.lines(label, width: stage.px(width), maxLines: CircleRowLayout.labelLines) { LabelWrap.figtreeWidth($0, size: size, weight: 600) }

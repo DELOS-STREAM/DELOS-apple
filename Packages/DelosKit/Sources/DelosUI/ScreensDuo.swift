@@ -3,7 +3,7 @@ import DelosHost
 import SwiftUI
 
 /// The panel of the unfolded iPhone Duo beside the screens that are no settings list (docs/ARCHITECTURE.md, "iPhone Duo"): what belongs to the shown
-/// thing and is not in the column, in glass cards in the middle of the panel; under the fold of the clamshell in two columns that end level.
+/// thing and is not in the column, in glass cards on the column's middle line; under the fold of the clamshell in rows of two.
 /// [bare]: the screen has no rail (the tutorial, the benchmark), so the panel has its room too.
 struct DuoCards<Content: View>: View {
     var bare = false
@@ -15,48 +15,50 @@ struct DuoCards<Content: View>: View {
 
 
     var body: some View {
-        let low = duo?.pose == .clamshell, insets = DuoSettings.panel(stage, low: low, hints: DuoSettings.hints)
-        let cards = DuoCardFlow(columns: low ? columns : 1, gap: stage.px(low ? 16 : 24)) { content() }
+        let low = duo?.pose == .clamshell, insets = DuoSettings.panel(stage, low: low)
+        let bottom = insets.bottom
+        let cards = DuoCardFlow(columns: low ? columns : 1, gap: stage.px(Self.gap)) { content() }
         ViewThatFits(in: .vertical) {
-            cards
+            // In the middle of the content area, as the column; taller ones have the whole panel
+            cards.padding(.top, stage.px(low ? ScreenInsets.gapBottom : stage.contentArea().top)).padding(.bottom, stage.px(bottom))
+            cards.padding(.top, stage.px(insets.top)).padding(.bottom, stage.px(bottom))
             ScrollView(.vertical, showsIndicators: false) { cards }.scrollEdgeFade(.vertical, FadeEdges(DuoSettings.panelTop))
+                .padding(.top, stage.px(insets.top)).padding(.bottom, stage.px(bottom))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.leading, stage.px(insets.leading))
         .padding(.trailing, stage.px(insets.trailing - (bare && !low ? Duo.railWidth : 0)))
-        .padding(.top, stage.px(insets.top))
-        .padding(.bottom, stage.px(insets.bottom))
     }
+
+    /// Between two cards, and from a card's edge to what is in it.
+    static var gap: Double { FocusSpacing.air }
+    static var pad: Double { 32 }
 }
 
-/// Cards one under the other in [columns], each where the shorter column ends; the last card of a column reaches down to the longest one's end.
+/// Cards in rows of [columns] in their own order, each row as high as its highest card; one left over has the whole row.
 struct DuoCardFlow: Layout {
     let columns: Int
     let gap: CGFloat
 
-    private func places(_ width: CGFloat, _ subviews: Subviews) -> (frames: [CGRect], height: CGFloat) {
-        let columns = min(columns, max(subviews.count, 1)), side = (width - gap * CGFloat(columns - 1)) / CGFloat(columns)
-        var ends = Array(repeating: CGFloat(0), count: columns), frames: [CGRect] = [], last = Array(repeating: 0, count: columns)
-        for (index, view) in subviews.enumerated() {
-            let column = ends.indices.min { ends[$0] < ends[$1] } ?? 0
-            let height = view.sizeThatFits(ProposedViewSize(width: side, height: nil)).height
-            let y = ends[column] == 0 ? 0 : ends[column] + gap
-            frames.append(CGRect(x: CGFloat(column) * (side + gap), y: y, width: side, height: height))
-            ends[column] = y + height
-            last[column] = index
+    private func frames(_ width: CGFloat, _ subviews: Subviews) -> [CGRect] {
+        var frames: [CGRect] = [], y = CGFloat(0)
+        for start in stride(from: 0, to: subviews.count, by: columns) {
+            let row = subviews[start..<min(start + columns, subviews.count)], count = CGFloat(row.count)
+            let side = (width - gap * (count - 1)) / count
+            let height = row.map { $0.sizeThatFits(ProposedViewSize(width: side, height: nil)).height }.max() ?? 0
+            for column in 0..<row.count { frames.append(CGRect(x: CGFloat(column) * (side + gap), y: y, width: side, height: height)) }
+            y += height + gap
         }
-        let height = ends.max() ?? 0
-        if !frames.isEmpty { for index in last { frames[index].size.height = height - frames[index].minY } }
-        return (frames, height)
+        return frames
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 0
-        return CGSize(width: width, height: places(width, subviews).height)
+        return CGSize(width: width, height: frames(width, subviews).last?.maxY ?? 0)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (view, frame) in zip(subviews, places(bounds.width, subviews).frames) {
+        for (view, frame) in zip(subviews, frames(bounds.width, subviews)) {
             view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
         }
     }
@@ -82,8 +84,7 @@ struct DuoCard<Content: View>: View {
             }
             content()
         }
-        .padding(.horizontal, stage.px(DuoSettings.panelPad - 6))
-        .padding(.vertical, stage.px(low ? 26 : DuoSettings.panelPad - 6))
+        .padding(stage.px(DuoCards<EmptyView>.pad))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             GlassShape(shape, tint: colors.surface, role: .panel)
@@ -102,6 +103,10 @@ struct DuoLine: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
+    /// 44 points for one that opens something.
+    static let plain = 54.0, target = 77.0
+    private var height: Double { action == nil ? Self.plain : Self.target }
+
     var body: some View {
         if let action {
             Button(action: action) { line }.pressButton().focusable(false)
@@ -118,13 +123,13 @@ struct DuoLine: View {
             } else {
                 DuoNameValue(gap: stage.px(20), lineGap: stage.px(2)) {
                     name
-                    Text(value).font(DelosFonts.figtree(stage.tpx(23))).foregroundStyle(colors.text2.color)
+                    DotLines(value).font(DelosFonts.figtree(stage.tpx(23))).foregroundStyle(colors.text2.color)
                 }
             }
             if action != nil { SymbolView(symbol: Symbols.chevronRight, size: 24, color: colors.text3) }
         }
         .lineLimit(2)
-        .frame(minHeight: stage.px(action == nil ? 54 : 77))
+        .frame(minHeight: stage.px(height))
         .contentShape(Rectangle())
     }
 
@@ -172,10 +177,12 @@ struct ProfileDuoSide: View {
         // Under the fold the profiles to switch to stand beside the settings; without one the settings have the whole width
         DuoCards(columns: others > 0 ? 2 : 1) {
             DuoCard {
-                HStack(alignment: .top, spacing: stage.px(24)) {
-                    number(played.eyebrowTime, played.full.number, played.full.unit)
-                    number(played.eyebrowLast, played.last, "")
+                // Both values on one line, whatever their eyebrows take
+                Grid(alignment: .topLeading, horizontalSpacing: stage.px(columnGap), verticalSpacing: stage.px(8)) {
+                    GridRow { eyebrow(played.eyebrowTime); eyebrow(played.eyebrowLast) }
+                    GridRow(alignment: .firstTextBaseline) { value(played.full.number, played.full.unit); value(played.last, "") }
                 }
+                .accessibilityElement(children: .combine)
             }
             // The column shows the current profile; the others are there to switch to
             if others > 0 {
@@ -207,7 +214,7 @@ struct ProfileDuoSide: View {
                 let form = StreamSettingsForm(settings: actions.streams.load(profile: current.id), device: device ?? .current)
                 let shown = Self.settings.compactMap(form.catalogRow).prefix(low ? 6 - min(others, 1) : max(Self.settings.count - others, 4))
                 DuoCard(title: L("settings_screen_title")) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: stage.px(56)), count: low && others == 0 ? 2 : 1), spacing: 0) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: stage.px(columnGap)), count: low && others == 0 ? 2 : 1), spacing: 0) {
                         ForEach(shown) { row in
                             DuoLine(icon: row.icon, label: row.label, value: row.accessibilityValue) {
                                 go { actions.navigator.openFromNavigation(.settings, focus: AnyHashable(row.id)) }
@@ -221,16 +228,20 @@ struct ProfileDuoSide: View {
         .task(id: duo?.window.size) { device = .current }
     }
 
-    private func number(_ eyebrow: String, _ big: String, _ unit: String) -> some View {
-        VStack(alignment: .leading, spacing: stage.px(8)) {
-            Text(eyebrow).font(DelosFonts.figtree(stage.tpx(19.5), .semibold)).tracking(stage.tpx(19.5) * 0.08).foregroundStyle(colors.text3.color)
-            HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
-                Text(big).font(DelosFonts.unbounded(stage.tpx(unit.isEmpty ? 28 : 44))).foregroundStyle(colors.text.color)
-                if !unit.isEmpty { Text(unit).font(DelosFonts.figtree(stage.tpx(24))).foregroundStyle(colors.text2.color) }
-            }
+    /// Between two columns of a card, the same in both cards.
+    private let columnGap = 56.0
+
+    private func eyebrow(_ text: String) -> some View {
+        Text(text).font(DelosFonts.figtree(stage.tpx(19.5), .semibold)).tracking(stage.tpx(19.5) * 0.08).foregroundStyle(colors.text3.color)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func value(_ big: String, _ unit: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
+            Text(big).font(DelosFonts.unbounded(stage.tpx(unit.isEmpty ? 28 : 44))).foregroundStyle(colors.text.color)
+            if !unit.isEmpty { Text(unit).font(DelosFonts.figtree(stage.tpx(24))).foregroundStyle(colors.text2.color) }
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -244,58 +255,54 @@ struct DevicesDuoSide: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
+    /// The circle the focus was on last: the rail keeps it.
+    @State private var shown: AnyHashable?
+
     private var host: HostRecord? {
         if let hostID { return actions.hosts.host(hostID) }
-        let paired = DevicesLogic.paired(actions.hosts.hosts)
-        return paired.first { focus.focused == AnyHashable(StartScreen.pcID($0.id)) } ?? paired.first
+        let paired = DevicesLogic.paired(actions.hosts.hosts), at = Self.circle(focus.focused) ?? shown
+        return at == AnyHashable("pair") ? nil : paired.first { at == AnyHashable(StartScreen.pcID($0.id)) } ?? paired.first
     }
 
+    /// [focused] while it is one of the screen's circles.
+    private static func circle(_ focused: AnyHashable?) -> AnyHashable? { StartScreen.cardKey(focused) == nil ? nil : focused }
+
     var body: some View {
-        if let host, hostID != nil || focus.focused != AnyHashable("pair") {
-            let active = host.id == actions.libraryHostID, online = host.reachability == .online
-            let apps = actions.hosts.apps[host.id] ?? []
-            DuoCards {
-                DuoCard {
-                    HStack(spacing: stage.px(24)) {
-                        ZStack {
-                            Circle().fill(colors.accent.color)
-                            SymbolView(symbol: Symbols.desktopWindows, size: 50, color: colors.onAccent, filled: true)
-                        }
-                        .frame(width: stage.px(92), height: stage.px(92))
-                        VStack(alignment: .leading, spacing: stage.px(6)) {
-                            Text(host.name).font(DelosFonts.unbounded(stage.tpx(32))).foregroundStyle(colors.text.color).lineLimit(2)
-                            HStack(spacing: stage.px(10)) {
-                                if online { Circle().fill(RGBA.onlineGreen.color).frame(width: stage.px(14), height: stage.px(14)) }
-                                Text(DevicesLogic.status(host, active: active)).font(DelosFonts.figtree(stage.tpx(24))).foregroundStyle(colors.text2.color)
-                            }
-                        }
-                    }
+        Group {
+            if let host { details(host) } else { PairDuoSide() }
+        }
+        .onChange(of: focus.focused, initial: true) { _, now in if let now = Self.circle(now) { shown = now } }
+    }
+
+    /// What its circle does not say: where it is on the network and its apps.
+    private func details(_ host: HostRecord) -> some View {
+        let apps = actions.hosts.apps[host.id] ?? [], recent = recentApps(host, apps)
+        let address = host.activeAddress ?? host.localAddress ?? host.manualAddress
+        return DuoCards {
+            if address != nil || host.customName != nil {
+                DuoCard(title: host.name) {
                     VStack(spacing: 0) {
-                        // The addresses are what a player types elsewhere; nothing that is not known takes a line
-                        if let address = host.activeAddress ?? host.localAddress ?? host.manualAddress { DuoLine(icon: Symbols.networkCheck, label: address.description) }
+                        // The addresses are what a player types elsewhere
+                        if let address { DuoLine(icon: Symbols.networkCheck, label: address.description) }
                         if host.customName != nil { DuoLine(icon: Symbols.badge, label: host.serverName) }
-                        if let version = host.appVersion { DuoLine(icon: Symbols.version, label: version) }
-                    }
-                }
-                let recent = recentApps(host, apps)
-                if recent.isEmpty {
-                    if apps.isEmpty { if hostID == nil { PairWays() } } else {
-                        DuoCard {
-                            VStack(spacing: 0) { ForEach(apps.prefix(8), id: \.id) { app in DuoLine(icon: Symbols.sportsEsports, label: app.title) } }
-                        }
-                    }
-                } else {
-                    DuoCard(title: L("playtime_eyebrow_last")) {
-                        VStack(spacing: 0) {
-                            ForEach(recent, id: \.id) { app in
-                                DuoLine(icon: Symbols.sportsEsports, label: app.title, value: PlaytimeTexts(actions.playtime(hostID: host.id, appID: app.id)).last)
-                            }
-                        }
                     }
                 }
             }
-        } else {
-            PairDuoSide()
+            if !recent.isEmpty {
+                DuoCard(title: L("playtime_eyebrow_last")) {
+                    VStack(spacing: 0) {
+                        ForEach(recent, id: \.id) { app in
+                            DuoLine(icon: Symbols.sportsEsports, label: app.title, value: PlaytimeTexts(actions.playtime(hostID: host.id, appID: app.id)).last)
+                        }
+                    }
+                }
+            } else if !apps.isEmpty {
+                DuoCard(title: L("shell_hint_library_label")) {
+                    VStack(spacing: 0) { ForEach(apps.prefix(6), id: \.id) { app in DuoLine(icon: Symbols.sportsEsports, label: app.title) } }
+                }
+            } else if hostID == nil {
+                PairWays()
+            }
         }
     }
 
@@ -306,7 +313,7 @@ struct DevicesDuoSide: View {
 
 /// Beside pairing: the three ways to add a PC.
 struct PairDuoSide: View {
-    var body: some View { DuoCards(columns: 1) { PairWays() } }
+    var body: some View { DuoCards { PairWays() } }
 }
 
 private struct PairWays: View {
@@ -349,7 +356,8 @@ struct CreateProfileDuoSide: View {
 
     var body: some View {
         let model = DuoProfileDraft.shared, low = duo?.pose == .clamshell, columns = low ? 8 : 4
-        let cell = (stage.width - stage.safe.trailing - 2 * Duo.margin - 2 * Self.pad) / Double(columns), side = min(cell * 0.76, 108)
+        let insets = DuoSettings.panel(stage, low: low)
+        let cell = (stage.width - stage.safe.trailing - insets.leading - insets.trailing - 2 * Self.pad) / Double(columns), side = min(cell * 0.76, 108)
         DuoCards(columns: 1) {
             DuoCard {
                 VStack(spacing: stage.px(low ? 44 : 36)) {
@@ -358,14 +366,14 @@ struct CreateProfileDuoSide: View {
                             ForEach(Avatar.all[row..<min(row + columns, Avatar.all.count)]) { avatar in
                                 FocusItem(id: CreateProfileScreen.avatarID(avatar.index), model: focus, action: { model.pick(avatar.index) }) { focused in
                                     CircleItem(icon: avatar.icon, label: avatar.label, big: false, avatar: avatar, selected: avatar.index == model.avatar,
-                                               diameter: side, width: cell, labelSize: 22, focused: focused)
+                                               diameter: side, width: cell, labelSize: 22, spill: 32, focused: focused)
                                 }
                             }
                         }
                     }
                 }
                 .padding(.vertical, stage.px(14))
-                .padding(.horizontal, -stage.px(DuoSettings.panelPad - 6 - Self.pad))
+                .padding(.horizontal, -stage.px(DuoCards<EmptyView>.pad - Self.pad))
                 .glideRingHost(focusScale: CircleRowLayout.focusScale)
             }
         }
@@ -374,38 +382,46 @@ struct CreateProfileDuoSide: View {
 
 // MARK: The key from a phone
 
-/// The address of the open key page, for the panel; nil while there is none to scan.
+/// The address of the open page around a code (``QrPage``), for the panel; nil while there is none to scan.
 @MainActor @Observable final class DuoPhoneKeyCode {
     static let shared = DuoPhoneKeyCode()
     var url: String?
 }
 
-/// Beside the key page, which has its steps: its code as large as the panel, to be scanned from farther away, and what happens with the key.
+/// Beside a page around a code, which has its steps: the code as large as the panel, to be scanned from farther away; for the key ([key]) with what
+/// happens with it.
 struct PhoneKeyDuoSide: View {
+    let key: Bool
     @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
 
     var body: some View {
         let url = DuoPhoneKeyCode.shared.url
         if duo?.pose == .clamshell {
-            DuoCards(columns: 1) {
-                DuoCard {
-                    HStack(spacing: stage.px(48)) {
-                        PhoneKeyQRCard(url: url, active: url != nil, size: Self.low)
-                        VStack(spacing: stage.px(20)) { what }
+            // As high as the panel lets it be with its card's padding
+            let insets = DuoSettings.panel(stage, low: true), side = stage.height - insets.top - insets.bottom
+            if key {
+                DuoCards(columns: 1) {
+                    DuoCard {
+                        HStack(spacing: stage.px(48)) {
+                            PhoneKeyQRCard(url: url, active: url != nil, size: side - 2 * DuoCards<EmptyView>.pad)
+                            VStack(spacing: stage.px(20)) { what }
+                        }
                     }
                 }
+            } else {
+                PhoneKeyQRCard(url: url, active: url != nil, size: side)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, stage.px(insets.top))
+                    .padding(.bottom, stage.px(insets.bottom))
             }
         } else {
             DuoCards {
                 PhoneKeyQRCard(url: url, active: url != nil, size: stage.width - stage.safe.trailing - 2 * Duo.margin)
-                DuoCard { what }
+                if key { DuoCard { what } }
             }
         }
     }
-
-    /// The code's side under the fold.
-    private static let low = 480.0
 
     @ViewBuilder private var what: some View {
         DuoLine(icon: Symbols.key, label: L("phone_key_step_save"))
@@ -430,7 +446,7 @@ struct DeviceDuoSide: View {
             (SettingKey.gamepadMotionFallback.rawValue, device.deviceMotion),
         ]
         DuoCards(bare: true, columns: 1) {
-            DuoCard {
+            DuoCard(title: L("device_details_your_device")) {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: stage.px(56)), count: duo?.pose == .clamshell ? 2 : 1), spacing: stage.px(18)) {
                     ForEach(abilities.compactMap { ability in SettingsCatalog.spec(ability.id).map { ($0, ability.on) } }, id: \.0.id) { spec, on in
                         HStack(spacing: stage.px(18)) {

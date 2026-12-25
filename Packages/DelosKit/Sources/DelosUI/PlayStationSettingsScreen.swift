@@ -178,7 +178,7 @@ struct PlayStationSettingsScreen: View {
                 // iPhone Duo and its tent: the list alone, as in Settings
                 list
                     .environment(\.rowCarriesHelp, true)
-                    .padding(.horizontal, -stage.px(DuoSettings.plateRoom))
+                    .padding(.horizontal, -stage.px(DuoSettings.listReach(stage)))
                     .frame(width: stage.px(stage.width - left - right), height: stage.px(stage.height - top - bottom))
                     .tabSwipe(turn: turn, selected: tab, place: { $0 }, count: tabs.count) { select(tab + $0) }
                     .offset(x: stage.px(left), y: stage.px(top))
@@ -231,7 +231,7 @@ struct PlayStationSettingsScreen: View {
                     }
                     .accessibilityStepper(row.adjustable) { direction in steppedByTouch(row, direction) }
                     .id(row.id)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { rowFrames[row.id] = $0 }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frame in DuoMotion.glide { rowFrames[row.id] = frame } }
                     .reportsRowFrame(row.id)
                 }
             }

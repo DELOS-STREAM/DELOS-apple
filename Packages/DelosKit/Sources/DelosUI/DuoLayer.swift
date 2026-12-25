@@ -51,9 +51,22 @@ extension Duo {
     }
 }
 
+extension Stage {
+    /// The margin of a compact stage's centred page: iPhone Duo's own upright and in the clamshell.
+    var compactMargin: Double { duoSide ?? Compact.margin }
+}
+
 extension DuoMotion {
     /// Until the longest of its animations has ended, seconds.
     static let longest = 1.1
+
+    /// The picture has just unfolded or turned: a layout built for the other pose is the same screen, which does not enter anew.
+    @MainActor static var rebuilds: Bool { current != nil && DuoDevice.shared.settling }
+
+    /// [change] of a measured place, which is the final one at once: while the picture unfolds or turns it glides there with it.
+    @MainActor static func glide(_ change: () -> Void) {
+        if DuoDevice.shared.settling, let current { withAnimation(current, change) } else { change() }
+    }
 }
 
 extension AnyTransition {
@@ -115,5 +128,24 @@ private struct DuoLayer: ViewModifier {
             .padding(.trailing, duo.flatMap { duo in rect.map { duo.main.maxX - $0.maxX } } ?? 0)
             .padding(.top, rect?.minY ?? 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: rect == nil ? .center : .topTrailing)
+    }
+}
+
+/// A line of parts joined by dots ("Automatic · 1280 × 900"). Where it has no room it breaks at them, and no line begins or ends with a dot.
+struct DotLines: View {
+    private let text: String
+    init(_ text: String) { self.text = text }
+
+    static func broken(_ text: String) -> String { text.replacingOccurrences(of: " · ", with: "\n") }
+
+    var body: some View {
+        if text.contains(" · ") {
+            ViewThatFits(in: .horizontal) {
+                Text(text).lineLimit(1)
+                Text(Self.broken(text))
+            }
+        } else {
+            Text(text)
+        }
     }
 }

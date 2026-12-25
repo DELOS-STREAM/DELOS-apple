@@ -131,11 +131,14 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
         let _ = BodyCount.note("header", of: focus)
         let edges = SettingsHeaderLayout.edges(stage)
         let size = SettingsLayout.searchSize(stage)
-        let right = stage.width - edges.right - size - SettingsLayout.searchGap
+        // Upright and bent iPhone Duo's focused button ends at the content's side with its ring
+        let end = edges.right + (stage.duoSide == nil ? 0 : FocusSpacing.pillReach())
+        let right = stage.width - end - size - SettingsLayout.searchGap
         // iPhone Duo's tent: where a long title leaves the named tab no room it steps out, the bar over it names the place already
         let untitled = duo != nil && titleKeeps == .infinity
-            && right - edges.left - titleWidth - SettingsHeaderLayout.titleGap < DuoSettings.tabsNeed(count: tabs.count, label: labelWidths[selected] ?? 0)
-        let kept = untitled ? 0 : min(titleWidth, titleKeeps)
+            && right - edges.left - titleWidth - SettingsHeaderLayout.titleGap < DuoSettings.tabsNeed(count: tabs.count, label: labelWidths[selected] ?? 0) - DuoSettings.tabSlack
+        let free = duo == nil ? 0 : right - edges.left - SettingsHeaderLayout.titleGap - DuoSettings.tabsWant(count: tabs.count, label: labelWidths[selected] ?? 0)
+        let kept = untitled ? 0 : min(titleWidth, max(titleKeeps, free))
         let left = edges.left + (untitled ? 0 : kept + SettingsHeaderLayout.titleGap)
         let collapse = SettingsHeaderLayout.collapses(stage, room: right - left, tabs: tabs, labelWidths: labelWidths)
         // The title has what the placed row leaves it, never less than it keeps (a row may overhang its room by TabRowLayout.overhang)
@@ -159,7 +162,7 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
                 .opacity(untitled ? 0 : 1)
                 .offset(x: stage.px(edges.left))
             button()
-                .offset(x: stage.px(stage.width - edges.right - size))
+                .offset(x: stage.px(stage.width - end - size))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: stage.px(height))

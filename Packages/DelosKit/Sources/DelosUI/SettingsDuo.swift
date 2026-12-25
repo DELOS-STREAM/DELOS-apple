@@ -21,27 +21,36 @@ enum DuoSettings {
     static let searchTitle = 38.0
     static let helpSize = 23.0, valueSize = 25.0, nameSize = 27.0
     /// The help dock under the list on the upright inner display, which has the room for a preview.
-    static let tallDock = 430.0
+    static let tallDock = 520.0, dockGap = 24.0
     /// Free above a page without a rail: with the page's own gap its first line stands under the camera.
     static let cameraRoom = 86.0
-    /// The panel: from the top, from the fold and from the hint bar's glyphs of the clamshell, and its padding and corners.
-    static let panelTop = 48.0, panelLowTop = 24.0, panelLowBottom = 24.0, panelPad = 40.0, panelCorner = 34.0
+    /// The panel: from the top (the logo's line), from the clamshell's fold, and its padding and corners.
+    static let panelTop = 48.0, panelLowTop = 24.0, panelPad = 40.0, panelCorner = 34.0
 
-    /// The panel's insets on [stage], beside the rail or, [low], under the fold. Beside the rail the row of hints is there with a controller, a
-    /// keyboard and a pointer ([hints]).
-    static func panel(_ stage: Stage, low: Bool, hints: Bool) -> EdgeInsets {
-        let bottom = low ? ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom) + panelLowBottom
-            : hints ? DuoRailLayout.footer + 4 : stage.safe.bottom + Duo.margin
-        return EdgeInsets(top: low ? panelLowTop : panelTop, leading: Duo.margin, bottom: bottom, trailing: Duo.margin)
+    /// The panel's insets on [stage], beside the rail or, [low], under the fold: down to the content area's bottom, where the column ends too.
+    static func panel(_ stage: Stage, low: Bool) -> EdgeInsets {
+        let side = stage.duoSide ?? Duo.margin
+        return EdgeInsets(top: low ? panelLowTop : panelTop, leading: side, bottom: stage.contentArea().bottom, trailing: side)
     }
 
-    @MainActor static var hints: Bool { ControllerGlyphs.shared.kind != .touch }
+    /// How far a list whose rows keep ``plateRoom`` reaches past the content's sides. Unfolded the focused row's plate ends at them; closed it
+    /// lies in the margins.
+    static func listReach(_ stage: Stage) -> Double {
+        guard stage.duoSide != nil || stage.duo?.top == Duo.openTop else { return plateRoom }
+        let edges = SettingsHeaderLayout.edges(stage)
+        // ``SettingsPlateGeometry/target(_:)``: 1 % of the row at each side
+        return plateRoom - (stage.width - edges.left - edges.right) * 0.01 / 1.02
+    }
 
     /// A tab's widths in a row [width] wide with [count] tabs: the selected one as wide as its label ([label]) needs, the others share the rest, at most
     /// ``tabMax`` and at least ``tabMin`` each; a label too long for that rest scrolls in its tab.
-    static let tabGap = 4.0, tabMin = 48.0, tabMax = 66.0, tabIcon = 33.0, tabPad = 22.0, tabIconGap = 12.0
+    /// ``tabSlack``: so much less room still leaves a title its place, the named tab's padding gives way.
+    static let tabSlack = 20.0, tabGap = 4.0, tabMin = 48.0, tabMax = 66.0, tabIcon = 33.0, tabPad = 22.0, tabIconGap = 12.0
     /// The least width of a row whose selected tab shows its whole [label].
     static func tabsNeed(count: Int, label: Double) -> Double { tabIcon + tabIconGap + label + 2 * tabPad + Double(count - 1) * (tabMin + tabGap) }
+
+    /// The width at which every tab has its full one (``tabMax``).
+    static func tabsWant(count: Int, label: Double) -> Double { tabsNeed(count: count, label: label) + Double(count - 1) * (tabMax - tabMin) }
 
     static func tabs(width: Double, count: Int, label: Double) -> (selected: Double, other: Double) {
         guard count > 1 else { return (width, 0) }
@@ -288,7 +297,8 @@ struct DuoSettingRow: View {
                 // Gone before the control under it moves up
                 .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.1))))
             }
-            control.modifier(Greyed(on: !row.enabled))
+            // The value moves with its pill as the picture unfolds
+            control.geometryGroup().modifier(Greyed(on: !row.enabled))
             if row.customLine != nil, let onReset { RowResetButton(focused: row.enabled, onReset: onReset) }
         }
     }
@@ -393,8 +403,6 @@ struct DuoHelp: Equatable {
     /// The tab, and the row's section in it.
     var place: String
     var title: String
-    /// The value, large, where the list may have no room for the whole of it (Debug info).
-    var value: String?
     /// What the setting is for.
     var about: String?
     var options: [Option] = []
@@ -416,8 +424,7 @@ struct DuoHelp: Equatable {
 extension DuoHelp {
     /// The help of [row] of any settings list: [tab] and its [foot]; [explanations] are the choices' own texts, in their order, [about] the setting's.
     static func row(_ row: SettingRow, tab: String, foot: String?, about: String? = nil, explanations: [String?] = []) -> DuoHelp {
-        var help = DuoHelp(id: row.id, icon: row.icon, place: [tab, row.section].filter { !$0.isEmpty }.joined(separator: " · "), title: row.label, foot: foot)
-        if case .info = row.value { help.value = row.accessibilityValue }
+        var help = DuoHelp(id: row.id, icon: row.icon, place: (row.section.isEmpty || row.section == tab ? [tab] : [tab, row.section]).joined(separator: " · "), title: row.label, foot: foot)
         var explained = ""
         if case let .choice(_, options, selected) = row.value, options.count > 1 {
             let texts = explanations.count == options.count ? explanations : Array(repeating: nil, count: options.count)
@@ -436,6 +443,13 @@ extension DuoHelp {
     static func text(of row: SettingRow) -> String {
         guard case .choice(let label, _, _) = row.value, row.help.hasPrefix(label + "\n") else { return row.help }
         return row.help.dropFirst(label.count).trimmingCharacters(in: .newlines)
+    }
+
+    /// [row] for the dock of the upright inner display, whose help does not name the value the row shows.
+    static func unnamed(_ row: SettingRow) -> SettingRow {
+        var row = row
+        row.help = text(of: row)
+        return row
     }
 
     /// What the setting is for ([about]) and what its row says now ([row]), each once and without what the chosen value's card says ([explained]).
@@ -602,7 +616,7 @@ private struct DuoHelpPanel: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let low = duo?.pose == .clamshell, insets = DuoSettings.panel(stage, low: low, hints: DuoSettings.hints)
+        let low = duo?.pose == .clamshell, insets = DuoSettings.panel(stage, low: low)
         ZStack(alignment: .topLeading) {
             if let help {
                 DuoHelpCard(help: help, custom: custom, low: low)
@@ -640,8 +654,8 @@ private struct DuoHelpCard: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(DuoSettings.panelCorner))
         ViewThatFits(in: .vertical) {
-            content(fills: true)
-            AutoScrollingHelp(identity: help.id, edgeFade: 28, firstPause: SettingsReadingMotion.dockFirstPause) { content(fills: false) }
+            ForEach(drawings, id: \.self) { content(fills: true, drawing: $0) }
+            AutoScrollingHelp(identity: help.id, edgeFade: 28, firstPause: SettingsReadingMotion.dockFirstPause) { content(fills: false, drawing: drawings.last ?? 0) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .clipShape(shape)
@@ -651,11 +665,17 @@ private struct DuoHelpCard: View {
         }
     }
 
+    /// The heights the sizes' drawing may have, stage pixels: it gets smaller before the panel scrolls (L12).
+    private var drawings: [Double] {
+        guard case .sizes = help.drawing else { return [0] }
+        return low ? [260, 200, 150] : [380, 300, 220]
+    }
+
     /// The help has something to show beside its texts.
     private var shows: Bool { help.preview != nil || help.drawing != nil || !help.options.isEmpty || help.details != nil }
 
     /// [fills]: as high as the card, the last lines at its foot.
-    private func content(fills: Bool) -> some View {
+    private func content(fills: Bool, drawing: Double) -> some View {
         Group {
             if low, shows {
                 HStack(alignment: .top, spacing: stage.px(DuoSettings.panelPad)) {
@@ -667,13 +687,13 @@ private struct DuoHelpCard: View {
                         last
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
-                    VStack(alignment: .leading, spacing: stage.px(28)) { shown }.frame(maxWidth: .infinity, alignment: .topLeading)
+                    VStack(alignment: .leading, spacing: stage.px(28)) { shown(drawing) }.frame(maxWidth: .infinity, alignment: .topLeading)
                 }
             } else {
                 VStack(alignment: .leading, spacing: stage.px(28)) {
                     head
                     words
-                    shown
+                    shown(drawing)
                     effect
                     if fills { Spacer(minLength: 0) }
                     last
@@ -691,11 +711,11 @@ private struct DuoHelpCard: View {
         if let note = help.gpuFit { GpuFitHelp(note: note) }
     }
 
-    @ViewBuilder private var shown: some View {
+    @ViewBuilder private func shown(_ height: Double) -> some View {
         preview
         switch help.drawing {
         case let .dial(spec, minText, marks): DuoDial(spec: spec, minText: minText, marks: marks).modifier(Greyed(on: !help.enabled))
-        case let .sizes(sizes, current): DuoSizes(sizes: sizes, current: current)
+        case let .sizes(sizes, current): DuoSizes(sizes: sizes, current: current, height: height)
         case nil: EmptyView()
         }
         if !help.options.isEmpty { options }
@@ -752,22 +772,12 @@ private struct DuoHelpCard: View {
                     SymbolView(symbol: help.icon, size: 50, color: colors.onAccent, filled: true)
                 }
                 .frame(width: stage.px(92), height: stage.px(92))
-                VStack(alignment: .leading, spacing: stage.px(6)) {
-                    Text(help.place.uppercased(with: .current))
-                        .font(DelosFonts.figtree(stage.tpx(19.5), .semibold))
-                        .tracking(stage.tpx(19.5) * 0.08)
-                        .foregroundStyle(colors.accentText.color)
-                        .lineLimit(2)
-                    if let value = help.value {
-                        Text(value)
-                            .font(DelosFonts.figtree(stage.tpx(29), .semibold))
-                            .foregroundStyle(colors.text.color)
-                            .lineLimit(2)
-                            .contentTransition(.opacity)
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                DotLines(help.place.uppercased(with: .current))
+                    .font(DelosFonts.figtree(stage.tpx(19.5), .semibold))
+                    .tracking(stage.tpx(19.5) * 0.08)
+                    .foregroundStyle(colors.accentText.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Text(help.title)
                 .font(DelosFonts.unbounded(stage.tpx(36)))
@@ -805,7 +815,7 @@ private struct DuoHelpCard: View {
             ForEach(Array(stride(from: 0, to: all.count, by: columns)), id: \.self) { start in
                 GridRow {
                     ForEach(all[start..<min(start + columns, all.count)], id: \.offset) { index, option in
-                        Button { DuoHelpModel.shared.pick(index) } label: { card(option) }
+                        Button { DuoHelpModel.shared.pick(index) } label: { card(option, wide: explained) }
                             .pressButton()
                             .focusable(false)
                             .disabled(!help.enabled || option.current)
@@ -819,17 +829,18 @@ private struct DuoHelpCard: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func card(_ option: DuoHelp.Option) -> some View {
+    private func card(_ option: DuoHelp.Option, wide: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(24))
         return VStack(alignment: .leading, spacing: stage.px(6)) {
             HStack(spacing: stage.px(12)) {
                 if let swatch = option.swatch { Circle().fill(swatch.color).frame(width: stage.px(24), height: stage.px(24)) }
-                Text(option.label)
+                DotLines(option.label)
                     .font(DelosFonts.figtree(stage.tpx(25), .semibold))
                     .foregroundStyle(colors.text.color)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if option.current { SymbolView(symbol: Symbols.check, size: 28, color: colors.accentText) }
+                // A cell of two columns has no room for it: its frame marks the chosen value
+                if option.current, wide { SymbolView(symbol: Symbols.check, size: 28, color: colors.accentText) }
             }
             if let frames = option.frames { DuoFrames(fps: frames, on: option.current) }
             if let text = option.help {
@@ -970,6 +981,7 @@ private struct DuoDial: View {
 private struct DuoSizes: View {
     let sizes: [CGSize]
     let current: CGSize
+    let height: Double
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -982,17 +994,13 @@ private struct DuoSizes: View {
                     let on = size == Key(current), shape = RoundedRectangle(cornerRadius: stage.px(14))
                     shape.fill((on ? colors.accent.opacity(0.2) : colors.text.opacity(0.03)).color)
                         .overlay(shape.strokeBorder((on ? colors.accent : colors.line).color, lineWidth: stage.px(on ? 3 : 1.5)))
-                        .overlay(alignment: .topTrailing) {
-                            // The smallest sizes have no room for their name beside the next one
-                            if on { Text(verbatim: "\(Int(size.width)) × \(Int(size.height))").font(DelosFonts.figtree(stage.tpx(22), .semibold)).foregroundStyle(colors.accentText.color).padding(stage.px(12)) }
-                        }
                         .frame(width: size.width * k, height: size.height * k)
                         .zIndex(on ? 1 : 0)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
-        .frame(height: stage.px(380))
+        .frame(height: stage.px(height))
         .accessibilityHidden(true)
     }
 

@@ -105,6 +105,8 @@ struct SettingsFocusPlate: View {
     @State private var arrival: Task<Void, Never>?
     /// iPhone Duo's picture unfolds or turns: the row changes at every frame, and a glide begun anew at each of them would never move.
     @State private var follows = false
+    /// Built anew for iPhone Duo's other pose: its glass takes a moment to come, and until then the glow would show through.
+    @State private var backed = DuoMotion.rebuilds
     @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -123,6 +125,11 @@ struct SettingsFocusPlate: View {
             if let frame = target ?? previous {
                 GlidingGlass(shape: RoundedRectangle(cornerRadius: stage.px(24)), tint: colors.surface2)
                     .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
+                    .background {
+                        RoundedRectangle(cornerRadius: stage.px(24)).fill(GlassDetail.plate(colors.surface2, role: .panel, scrim: nil).color)
+                            .opacity(backed ? 1 : 0)
+                            .animation(.easeOut(duration: 0.25), value: backed)
+                    }
                     .background { PlateGlow(size: frame.size, tint: tint) }
                     .frame(width: frame.width, height: frame.height)
                     // The row's press, on the row's own spring (``View/pressLook(_:)``): plate, ring and row squeeze as one
@@ -143,6 +150,11 @@ struct SettingsFocusPlate: View {
         .opacity(entrance?.active == true ? 0 : 1)
         .transformEnvironment(\.gliding) { [gliding] in $0 = $0 || gliding }
         .onChange(of: duo) { follows = true }
+        .task {
+            guard backed else { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            backed = false
+        }
         .task(id: duo) {
             guard follows else { return }
             try? await Task.sleep(for: .seconds(DuoMotion.longest))
@@ -377,18 +389,28 @@ private struct SelectionPillBody: View {
     @State private var top = 0.0
     @State private var height = 0.0
     @State private var visible = false
+    /// iPhone Duo's layout the pill came to rest in.
+    @State private var rested: Duo?
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
+
+    /// While iPhone Duo's picture unfolds or turns the pill lies on its tab and moves with it.
+    private var riding: CGRect? { duo == rested || !visible ? nil : target }
 
     var body: some View {
         Capsule()
             .fill(colors.accent.color)
-            .frame(width: max(right - left, 0), height: height)
-            .offset(x: left, y: top)
+            .frame(width: riding?.width ?? CGFloat(max(right - left, 0)), height: riding?.height ?? CGFloat(height))
+            .offset(x: riding?.minX ?? CGFloat(left), y: riding?.minY ?? CGFloat(top))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .opacity(visible ? 1 : 0)
             .allowsHitTesting(false)
             .onChange(of: target, initial: true) { _, new in move(to: new) }
+            .task(id: duo) {
+                if visible { try? await Task.sleep(for: .seconds(DuoMotion.longest)) }
+                if !Task.isCancelled { rested = duo }
+            }
     }
 
     private func move(to bounds: CGRect?) {
@@ -403,7 +425,7 @@ private struct SelectionPillBody: View {
             top = bounds.minY
             height = bounds.height
         }
-        guard visible, !reduced else {
+        guard visible, !reduced, riding == nil else {
             withTransaction(still) {
                 left = bounds.minX
                 right = bounds.maxX
