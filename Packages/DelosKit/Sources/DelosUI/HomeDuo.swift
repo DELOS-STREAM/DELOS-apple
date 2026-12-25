@@ -170,7 +170,7 @@ struct HomeDuoLayout: Equatable {
     func block(_ parts: HomeDuoParts) -> Block {
         var block = Block()
         var heights = [StatLines.row]
-        if shape != .tall, parts.badges { heights.append(Self.pills) }
+        if parts.badges { heights.append(Self.pills) }
         if parts.about { heights.append(Self.about) }
         if parts.ratings { heights.append(shape == .tall ? Self.ringTall : Self.ringColumn) }
         let room = bottom - top - heights.reduce(0, +)
@@ -178,7 +178,7 @@ struct HomeDuoLayout: Equatable {
             - Self.rise
         let gaps = Double(heights.count)
         // The title takes what the others leave, then the gaps do; what is left even then stands above and below the block
-        block.titleBox = shape == .tall ? min(max(room - gaps * Self.gapMostTall, 200), Self.titleMostTall) : min(room - gaps * (shape == .open ? Self.gapOpen : Self.gap), Self.titleMost)
+        block.titleBox = shape == .tall ? min(max(room - gaps * Self.gapMostTall, 160), Self.titleMostTall) : min(room - gaps * (shape == .open ? Self.gapOpen : Self.gap), Self.titleMost)
         let gap = min((room - block.titleBox) / gaps, shape == .tall ? Self.gapMostTall : Self.gapMost)
         var y = top + (room - block.titleBox - gaps * gap) / 2
         block.title = y
@@ -186,7 +186,7 @@ struct HomeDuoLayout: Equatable {
         block.stats = y
         block.pills = y
         y += StatLines.row
-        if shape != .tall, parts.badges {
+        if parts.badges {
             block.pills = y + gap
             y = block.pills + Self.pills
         }
@@ -200,9 +200,8 @@ struct HomeDuoLayout: Equatable {
     func bars(_ block: Block) -> [HeldBar] {
         func bar(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> HeldBar { HeldBar(x: x, y: y - top, width: width, height: height) }
         var bars = [bar(0, block.stats + StatLines.row / 2, 330, 36)]
-        let pills = shape == .tall ? 370.0 : 0
-        let y = block.pills + (shape == .tall ? StatLines.row : Self.pills) / 2
-        bars += [bar(pills, y, 170, 36), bar(pills + 184, y, 230, 36)]
+        let y = block.pills + Self.pills / 2
+        bars += [bar(0, y, 170, 36), bar(184, y, 230, 36)]
         if let about = block.about {
             for (line, share) in [1.0, 0.94, 0.6].enumerated() { bars.append(bar(0, about + Self.aboutLine * (Double(line) + 0.5), width * share, 20)) }
         }
@@ -350,21 +349,14 @@ struct HomeDuoInfo: View {
     private func rest(_ block: HomeDuoLayout.Block, content: OverviewContent?, badges: GameBadges) -> some View {
         let text = HomeDuoText.about(app, metadata)
         return ZStack(alignment: .topLeading) {
-            switch layout.shape {
-            case .column, .open:
-                InfoRow(playtime: playtime, height: StatLines.row, hasFacts: false, hasTags: false, above: true) { EmptyView() } tags: { EmptyView() }
+            InfoRow(playtime: playtime, height: StatLines.row, hasFacts: false, hasTags: false, above: true) { EmptyView() } tags: { EmptyView() }
+                .modifier(DuoReflow(shape: layout.shape, width: stage.px(layout.width)))
+                .modifier(Place(y: block.stats - layout.top))
+            if badges.hasFacts || badges.hasTags {
+                BadgeStrip(hasFacts: badges.hasFacts, hasTags: badges.hasTags, facts: { badges.facts }, tags: { badges.tags })
+                    .frame(height: stage.px(HomeDuoLayout.pills))
                     .modifier(DuoReflow(shape: layout.shape, width: stage.px(layout.width)))
-                    .modifier(Place(y: block.stats - layout.top))
-                if badges.hasFacts || badges.hasTags {
-                    BadgeStrip(hasFacts: badges.hasFacts, hasTags: badges.hasTags, facts: { badges.facts }, tags: { badges.tags })
-                        .frame(height: stage.px(HomeDuoLayout.pills))
-                        .modifier(DuoReflow(shape: layout.shape, width: stage.px(layout.width)))
-                        .modifier(Place(y: block.pills - layout.top))
-                }
-            case .tall:
-                InfoRow(playtime: playtime, height: StatLines.row, hasFacts: badges.hasFacts, hasTags: badges.hasTags, above: false) { badges.facts } tags: { badges.tags }
-                    .modifier(DuoReflow(shape: layout.shape, width: stage.px(layout.width)))
-                    .modifier(Place(y: block.stats - layout.top))
+                    .modifier(Place(y: block.pills - layout.top))
             }
             if let y = block.about, let text {
                 Text(text)

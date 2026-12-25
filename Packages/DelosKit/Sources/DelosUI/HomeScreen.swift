@@ -1489,6 +1489,29 @@ private struct DuoRowShift: Equatable {
     static let rest = DuoRowShift(scale: 1, x: 0)
 }
 
+/// The scale of a badge or hint in a cover of the scaled row: from [from] to its own size with each turn of the pose. The turns are counted, for a
+/// scale that is 1 before and after would not animate at all.
+private struct ChipSize: ViewModifier, Animatable {
+    var from: Double
+    var turns: Double
+    var anchor = UnitPoint.center
+
+    nonisolated var animatableData: Double {
+        get { turns }
+        set { turns = newValue }
+    }
+
+    func at(_ anchor: UnitPoint) -> ChipSize {
+        var size = self
+        size.anchor = anchor
+        return size
+    }
+
+    func body(content: Content) -> some View {
+        content.scaleEffect(from + (1 - from) * (1 - (turns.rounded(.up) - turns)), anchor: anchor)
+    }
+}
+
 /// Draws the row's content by [shift] about [anchor], the focused cover's top leading corner in it.
 private struct DuoRowGlide: ViewModifier {
     let shift: DuoRowShift
@@ -2156,7 +2179,7 @@ private struct Cover: View, Equatable {
     /// The first cover's size on iPhone Duo (points), which glides when the device unfolds; nil: its place's.
     @State private var glided: CGSize?
     /// The row is scaled as a whole while iPhone Duo unfolds (``DuoRowGlide``); the badge and the hint keep their own size in it.
-    @State private var chipScale = 1.0
+    @State private var chips = ChipSize(from: 1, turns: 0)
     @Environment(\.duo) private var duo
 
     /// What the row gives the cover; its art, state and environment redraw it by themselves.
@@ -2195,9 +2218,9 @@ private struct Cover: View, Equatable {
             }
         }
         .onChange(of: DuoCovers(covers: geometry, duo: duo)) { old, now in
-            guard let motion = now.motion(from: old) else { return chipScale = 1 }
-            chipScale = now.covers.height / old.covers.height
-            withAnimation(motion) { chipScale = 1 }
+            guard let motion = now.motion(from: old) else { return }
+            chips.from = now.covers.height / old.covers.height
+            withAnimation(motion) { chips.turns += 1 }
         }
         .modifier(SpotVisibility(visible: $visible))
         .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
@@ -2301,7 +2324,7 @@ private struct Cover: View, Equatable {
                 .padding(.horizontal, stage.px(14))
                 .padding(.vertical, stage.px(6))
                 .background(GlassShape(Capsule(), tint: .overArt(0.55), role: .badge, share: 1))
-                .scaleEffect(chipScale, anchor: .topLeading)
+                .modifier(chips.at(.topLeading))
                 .padding(stage.px(18))
             }
             ZStack(alignment: .bottom) {
@@ -2314,7 +2337,7 @@ private struct Cover: View, Equatable {
                         .transition(.opacity)
                     GameInfoHint(kind: geometry.roomy ? HomeDuoHint.kind(ControllerGlyphs.shared.kind, width: width, stage: stage) : ControllerGlyphs.shared.kind, onOpen: openInfo, active: visible && artMotion, layered: !copy, appID: app.id)
                         .onGeometryChange(for: CGSize.self) { $0.size } action: { chipSize = $0 }
-                        .scaleEffect(chipScale, anchor: .bottom)
+                        .modifier(chips.at(.bottom))
                         .padding(.bottom, stage.px(Self.chipBottom))
                         .transition(.opacity.combined(with: .offset(y: stage.px(8))))
                 }
