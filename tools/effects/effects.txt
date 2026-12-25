@@ -99,7 +99,7 @@ TutorialParts.swift | blur | 1 | off: TutorialCardGlows
 GameOverview.swift | mask | 4 | bounded: the page's fade is one pass while it scrolls and keeps it off the status bar; the left shade is baked, the others small
 GameOverview.swift | offscreen layer | 1 | bounded: the flying cover, half a second
 GameOverview.swift | visual effect | 1 | light: the media tiles have no parallax
-GameSettingsScreen.swift | mask | 2 | bounded: a still picture strip at the top of the page, its soft side edge on iPhone Duo only
+GameSettingsScreen.swift | mask | 3 | bounded: a still picture strip at the top of the page; its two soft side edges on iPhone Duo only
 
 # Stream menu and overlay
 StillShadow.swift | shadow | 2 | bounded: made once and kept as a texture (docs/ARCHITECTURE.md, "What the glass costs")
