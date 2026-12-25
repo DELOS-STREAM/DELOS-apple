@@ -27,6 +27,16 @@ import Testing
         #expect(follow.shown == 8 && follow.rested == 8 && !follow.passing && !follow.running && follow.travel == 1)
     }
 
+    /// The run stops at the end of the row with the button still down (``HoldPace/end()``): its game shows at once, without a pause.
+    @Test func aRunThatReachedTheEndShowsItsGameAtOnce() {
+        let follow = HomeFollow()
+        step(follow, to: 16, at: 0)
+        for i in 17...19 { step(follow, to: i, at: 400 + Double(i - 17) * 150, holding: true) }
+        #expect(follow.passing && follow.shown == 17)
+        step(follow, to: 19, at: 850)
+        #expect(follow.shown == 20 && follow.rested == 20 && !follow.running)
+    }
+
     /// Held at the end of the row, or before the first repeat has moved anything: the block stays.
     @Test func aHoldThatMovesNothingShowsNoBars() {
         let follow = HomeFollow()

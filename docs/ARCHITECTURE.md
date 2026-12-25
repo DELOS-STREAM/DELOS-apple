@@ -192,7 +192,7 @@ Android (after 500 ms, every 50 ms), of which `HoldPace` lets one through every 
 `ui/HoldPace.kt`: twenty covers a second are more than anybody reads); a press of its own is never dropped, and a held Left or
 Right on a slider gets every repeat (`View.sliderHold(_:)`). The handler gets the number of the repeat among all of them
 (`Navigator.commandRepeat`), which the settings use to speed up a slider, as fast as before, and to stop a held Up at the first
-row. While a direction repeats `HoldPace.holding` is true, and Home waits for the release ([The library row](#the-library-row)).
+row. While a direction repeats `HoldPace.holding` is true, and Home waits for the release or the end of the row ([The library row](#the-library-row)).
 `FocusItem` wraps a view for both engines. It registers its frame when the frame changes and refreshes its action, cue,
 menu and `moves` at every drawing (`FocusModel.refresh`), so A runs what the item shows now (a settings switch flips the
 value it shows, a row switched on by another one takes A). A modifier around a `FocusItem` must not come and go with the
@@ -3285,8 +3285,11 @@ stood still, and a fast tapper's presses alternated between a glide and a hop (t
 centred on the focused item) and the settings lists all use the lists' pace (`SettingsScrollMotion`: 600 to 950 ms by
 distance, braking a fast retarget close by), on Apple TV too (Android's TV keeps a 200 ms step for its slow boxes). A touch
 that drags the scroll view stops the glide. The wrap round the row is a timed run of the same glide (`GlideRun`), and the focus moves only when the
-row has arrived, as on Android: quick presses never leave the focus on a cover off the screen, and a step on the way takes
-over from where the row is (#97). The filter sheet's sections keep their SwiftUI animations. A focus step redraws only the two items whose focus changed (`FocusModel.isFocused`, one observable flag per
+row has arrived, as on Android: quick presses never leave the focus on a cover off the screen (#97). One press goes round once
+(`LibraryWrap.step`, Android `RowWrap.kt`): while the row is on its way Left and Right do nothing, a direction still held then runs on
+from the other end, and a run that reaches an end stops there until a new press, where `HoldPace.end` lets the game's title and background
+catch up at once though the button is still down. On Apple TV the focus engine makes the steps inside the row by itself, so there a press
+back on the way still ends the trip, and the row follows the focus. The filter sheet's sections keep their SwiftUI animations. A focus step redraws only the two items whose focus changed (`FocusModel.isFocused`, one observable flag per
 item; a view that reads `focused` itself is redrawn at every step), the covers are an equatable view of their own
 (`LibraryCovers`), so the library's redraws at each step do not rebuild them, and the root reads the game background in
 `ShellBackdrop`, so a new focused game's background redraws the backdrop alone.
