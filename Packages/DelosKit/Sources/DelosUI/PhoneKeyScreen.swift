@@ -339,15 +339,19 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
                     statusLines
                     button
                 }
+                .transition(last)
             } else {
-                statusLines
+                statusLines.transition(last)
                 // The pill keeps its focus gap (``PhoneKeyLayout/gap``) where the gaps above it tighten
-                button.padding(.top, stage.px(PhoneKeyLayout.gap - plan.gap))
+                button.padding(.top, stage.px(PhoneKeyLayout.gap - plan.gap)).transition(last)
             }
         }
         .onChange(of: active ? url : nil, initial: true) { _, now in DuoPhoneKeyCode.shared.url = now }
         .onDisappear { DuoPhoneKeyCode.shared.url = nil }
     }
+
+    /// The status and the button stand beside each other or one under the other: unfolding iPhone Duo they never cross.
+    private var last: AnyTransition { duo == nil ? .opacity : .duoReflow }
 
     /// The [status], nothing at all for a page without one: a measured empty view still takes a place, and a gap, in the column.
     @ViewBuilder private var statusLines: some View {
