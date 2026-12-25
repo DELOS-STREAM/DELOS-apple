@@ -1,6 +1,7 @@
 #if DEBUG
 import CoreVideo
 import DelosCore
+import DelosData
 import DelosHost
 import DelosInput
 import DelosMedia
@@ -14,14 +15,19 @@ import Synchronization
 ///   -DelosDemoStreamStop <seconds|never>       how long stopping the connection takes (default 0.3)
 ///   -DelosDemoStreamQuit <seconds|never|fail>  how long the PC's answer to Quit app takes (default 0.3), or that it refuses
 ///   -DelosDemoStreamEnds <seconds>             the PC ends the stream itself that long after it started
+///   -DelosDemoStreamFails <seconds>            the connection breaks that long after it started: the result screen
 ///   -DelosDemoStreamLuma <16...235>            how bright the grey picture is (default 90; 235 is white), for what is drawn over it
+///   -DelosDemoStreamSettings "<key>=<value> ..."  stream settings by their stored keys, over the demo profile's
+///                                              ("checkbox_geranos=true", "checkbox_show_onscreen_controls=true")
 @MainActor
 final class DemoStreamSteps: StreamSteps {
     let pcName = "Meiton-PC"
     let appName: String
     let events: AsyncStream<StreamEvent>
     /// A session that is never started: what is sent goes nowhere.
-    let input: (any StreamInputSink)? = StreamSession()
+    let input: (any StreamInputSink)?
+    let statisticsSource: StreamStatisticsSource?
+    let negotiatedVideo: NegotiatedVideo? = NegotiatedVideo(format: .h264, width: 1920, height: 1080)
     private let continuation: AsyncStream<StreamEvent>.Continuation
     private let picture: DemoStreamPicture
     /// The sound as ``LiveStream`` sets it up with "Sound on this device" on, the default.
@@ -30,8 +36,23 @@ final class DemoStreamSteps: StreamSteps {
 
     init(appID: Int, renderer: any VideoRenderer) {
         appName = DemoHarness.apps.first { $0.id == appID }?.title ?? "Desktop"
+        let session = StreamSession(), watchdog = WatchdogVideoRenderer(renderer: renderer)
+        input = session
         picture = DemoStreamPicture(renderer: renderer)
+        statisticsSource = StreamStatisticsSource(video: picture.statistics, renderer: renderer, session: session, watchdog: watchdog)
         (events, continuation) = AsyncStream.makeStream()
+    }
+
+    /// [settings] with `-DelosDemoStreamSettings` over them.
+    static func settings(_ settings: StreamSettings) -> StreamSettings {
+        guard DemoHarness.on, let text = UserDefaults.standard.string(forKey: "DelosDemoStreamSettings") else { return settings }
+        var settings = settings
+        for pair in text.split(separator: " ") {
+            let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let key = SettingKey(rawValue: parts[0]) else { continue }
+            settings.set(key, Bool(parts[1]).map(StoredSetting.bool) ?? Int(parts[1]).map(StoredSetting.int) ?? .text(parts[1]))
+        }
+        return settings
     }
 
     func launch(display: DisplayInfo) async throws(LaunchFailure) {
@@ -48,11 +69,11 @@ final class DemoStreamSteps: StreamSteps {
         picture.start()
         sound.start()
         continuation.yield(.connectionStarted)
-        let end = UserDefaults.standard.double(forKey: "DelosDemoStreamEnds")
-        guard end > 0 else { return }
+        let end = UserDefaults.standard.double(forKey: "DelosDemoStreamEnds"), failure = UserDefaults.standard.double(forKey: "DelosDemoStreamFails")
+        guard end > 0 || failure > 0 else { return }
         Task { [continuation] in
-            try? await Task.sleep(for: .seconds(end))
-            continuation.yield(.terminated(.graceful))
+            try? await Task.sleep(for: .seconds(end > 0 ? end : failure))
+            continuation.yield(.terminated(end > 0 ? .graceful : .error(-1)))
         }
     }
 
@@ -85,6 +106,7 @@ private final class DemoStreamPicture: Sendable {
     private let renderer: any VideoRenderer
     private let output: VideoOutput
     private let running = Mutex(false)
+    var statistics: VideoStatistics { output.statistics }
 
     init(renderer: any VideoRenderer) {
         self.renderer = renderer

@@ -100,6 +100,8 @@ enum KeyRing {
 /// out of the side insets of a notch).
 struct FullKeyboardLayer: View {
     let state: FullKeyboardState
+    /// iPhone Duo's upright fold, stage pixels across: the keyboard stands in two halves beside it.
+    var fold: ClosedRange<Double>?
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
@@ -112,6 +114,7 @@ struct FullKeyboardLayer: View {
         let metrics = KeyboardFit.metrics(stage: stage, screenWidth: stage.width - insets.leading - insets.trailing, prefs: state.prefs,
                                           measure: KeyboardFit.measureLegend)
         let palette = KeyboardPalette(colors)
+        let split = fold.map { KeyLayout.split(fold: $0, metrics: metrics, room: stage.width - insets.leading - insets.trailing, leading: insets.leading, align: state.prefs.align) }
         let height = metrics.popupRoom + metrics.barHeight
         VStack(spacing: 0) {
             Spacer(minLength: 0)
@@ -122,9 +125,9 @@ struct FullKeyboardLayer: View {
                     .allowsHitTesting(false)
                 VStack(spacing: 0) {
                     Color.clear.frame(height: stage.px(metrics.popupRoom)).allowsHitTesting(false)
-                    KeyboardBar(state: state, metrics: metrics, palette: palette, shown: shown, insets: insets)
+                    KeyboardBar(state: state, metrics: metrics, split: split, palette: palette, shown: shown, insets: insets)
                 }
-                KeyPopupLayer(state: state, metrics: metrics, palette: palette, insets: insets, stageWidth: stage.width)
+                KeyPopupLayer(state: state, metrics: metrics, split: split, palette: palette, insets: insets, stageWidth: stage.width)
             }
             .frame(height: stage.px(height))
         }
@@ -154,6 +157,7 @@ struct FullKeyboardLayer: View {
 private struct KeyboardBar: View {
     let state: FullKeyboardState
     let metrics: KeyboardMetrics
+    let split: ClosedRange<Double>?
     let palette: KeyboardPalette
     let shown: Bool
     let insets: (leading: Double, trailing: Double)
@@ -173,7 +177,7 @@ private struct KeyboardBar: View {
                     .opacity(shown ? 1 : 0)
                     .animation(
                         .timingCurve(0.25, 0.1, 0.25, 1, duration: (shown ? Motion.cardFadeIn : Motion.exit) / 1000), value: shown)
-                KeyRows(state: state, metrics: metrics, palette: palette, shown: shown)
+                KeyRows(state: state, metrics: metrics, split: split, palette: palette, shown: shown)
                     .frame(width: stage.px(metrics.bodyWidth))
                     .frame(maxWidth: .infinity, alignment: alignment)
                     .padding(.leading, stage.px(KeyboardMetrics.side + insets.leading))
@@ -186,7 +190,7 @@ private struct KeyboardBar: View {
             .gesture(DragGesture(minimumDistance: 0).onChanged { _ in })
             #endif
             // The hints are not dimmed with the keys: they say what the buttons do
-            HintStrip(state: state, palette: palette, bodyWidth: metrics.bodyWidth)
+            HintStrip(state: state, palette: palette, bodyWidth: metrics.bodyWidth, split: split)
                 .frame(width: stage.px(metrics.bodyWidth))
                 .frame(maxWidth: .infinity, alignment: alignment)
                 .padding(.leading, stage.px(KeyboardMetrics.side + insets.leading))
@@ -204,8 +208,41 @@ struct KeyLayout {
     let spans: [[KeySpan]]
     let keyHeight: Double
 
-    init(metrics: KeyboardMetrics) {
+    /// How far a key stays from the fold.
+    static let foldAir = 14.0
+
+    /// The part of the body's width no key may take for a [fold] of the stage, with the body aligned in the [room] right of [leading].
+    static func split(fold: ClosedRange<Double>, metrics: KeyboardMetrics, room: Double, leading: Double, align: KeyboardAlign) -> ClosedRange<Double> {
+        let free = room - 2 * KeyboardMetrics.side - metrics.bodyWidth
+        let body = leading + KeyboardMetrics.side + (align == .left ? 0 : align == .right ? free : free / 2)
+        return (fold.lowerBound - foldAir - body)...(fold.upperBound + foldAir - body)
+    }
+
+    /// [row] in two halves beside [split]: it parts between the two keys nearest to the split's middle, and each half fills its side with its keys'
+    /// own proportions and gaps.
+    static func parted(_ row: [KeySpan], at split: ClosedRange<Double>, width: Double) -> [KeySpan] {
+        guard row.count > 1, split.lowerBound > 0, split.upperBound < width else { return row }
+        let middle = (split.lowerBound + split.upperBound) / 2
+        let cut = (1..<row.count).min { a, b in abs((row[a - 1].end + row[a].start) / 2 - middle) < abs((row[b - 1].end + row[b].start) / 2 - middle) }!
+        func fill(_ keys: ArraySlice<KeySpan>, from: Double, to: Double) -> [KeySpan] {
+            let keys = Array(keys)
+            let widths = keys.reduce(0) { $0 + $1.end - $1.start }
+            let gaps = zip(keys, keys.dropFirst()).reduce(0) { $0 + $1.1.start - $1.0.end }
+            let scale = (to - from - gaps) / widths
+            var x = from
+            return keys.indices.map { i in
+                if i > 0 { x += keys[i].start - keys[i - 1].end }
+                let span = KeySpan(start: x, end: x + (keys[i].end - keys[i].start) * scale)
+                x = span.end
+                return span
+            }
+        }
+        return fill(row[..<cut], from: 0, to: split.lowerBound) + fill(row[cut...], from: split.upperBound, to: width)
+    }
+
+    init(metrics: KeyboardMetrics, split: ClosedRange<Double>? = nil) {
         let rows = metrics.arrangement.rows
+        let spans: [[KeySpan]]
         if let tracks = metrics.tracks {
             // Where KeyboardFit laid the rows out with floors: each key's track, its margins inside it
             spans = zip(rows, tracks).map { row, widths in
@@ -219,6 +256,7 @@ struct KeyLayout {
         } else {
             spans = rows.map { KeyGrid.layoutSpans($0, width: metrics.bodyWidth) }
         }
+        self.spans = split.map { split in spans.map { Self.parted($0, at: split, width: metrics.bodyWidth) } } ?? spans
         keyHeight = metrics.keyHeight
     }
 
@@ -233,6 +271,7 @@ struct KeyLayout {
 private struct KeyRows: View {
     let state: FullKeyboardState
     let metrics: KeyboardMetrics
+    let split: ClosedRange<Double>?
     let palette: KeyboardPalette
     let shown: Bool
     @Environment(\.stage) private var stage
@@ -242,7 +281,7 @@ private struct KeyRows: View {
     @State private var nudge = 0.0
 
     var body: some View {
-        let layout = KeyLayout(metrics: metrics)
+        let layout = KeyLayout(metrics: metrics, split: split)
         let grid = metrics.arrangement.grid
         ZStack(alignment: .topLeading) {
             ForEach(grid.rows.indices, id: \.self) { r in
@@ -463,6 +502,7 @@ private struct ArrowGlyph: View {
 private struct KeyPopupLayer: View {
     let state: FullKeyboardState
     let metrics: KeyboardMetrics
+    let split: ClosedRange<Double>?
     let palette: KeyboardPalette
     let insets: (leading: Double, trailing: Double)
     let stageWidth: Double
@@ -479,7 +519,7 @@ private struct KeyPopupLayer: View {
     var body: some View {
         if let popup = state.popup, let pos = state.grid.find(popup.code) {
             let on = state.popupOn
-            let key = KeyLayout(metrics: metrics).frame(pos)
+            let key = KeyLayout(metrics: metrics, split: split).frame(pos)
             // The rows' box: inside the side padding, aligned in the room the setting gives it
             let room = stageWidth - insets.leading - insets.trailing - 2 * KeyboardMetrics.side
             let alignOffset: Double = switch state.prefs.align {
@@ -524,6 +564,9 @@ private struct HintStrip: View {
     let state: FullKeyboardState
     let palette: KeyboardPalette
     let bodyWidth: Double
+    /// iPhone Duo's fold: the hints stand left of it, the title right.
+    let split: ClosedRange<Double>?
+    @Environment(\.streamDuo) private var duo
     @Environment(\.stage) private var stage
 
     static let bottom = 14.0
@@ -534,20 +577,26 @@ private struct HintStrip: View {
 
     var body: some View {
         let on = state.open && state.input == .controller
-        HStack(spacing: stage.px(30)) {
-            hint([.south], L("keyboard_hint_press"))
-            hint([.east], L("keyboard_hint_delete"))
-            hint([.west], L("keyboard_hint_space"))
-            hint([.north], L("keyboard_hint_shift"))
-            hint([.leftShoulder, .rightShoulder], L("keyboard_hint_cursor"))
-            hint([.menuRight], L("keyboard_hint_close"))
-            Spacer(minLength: 0)
-            if bodyWidth >= Self.titleMinWidth {
-                Text(L("keyboard_title"))
-                    .font(DelosFonts.figtree(stage.tpx(17), .semibold))
-                    .tracking(stage.tpx(17) * 0.14)
-                    .foregroundStyle(palette.text3.color)
-                    .lineLimit(1)
+        Group {
+            if duo == nil {
+                HStack(spacing: stage.px(30)) {
+                    hints(6)
+                    Spacer(minLength: 0)
+                    if bodyWidth >= Self.titleMinWidth { title }
+                }
+            } else if let split {
+                HStack(spacing: 0) {
+                    fitting.frame(width: stage.px(split.lowerBound), alignment: .leading)
+                    Spacer(minLength: 0)
+                    title
+                }
+            } else {
+                // As many as one line of the narrower window holds
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: stage.px(30)) { hints(6); Spacer(minLength: 0); title.fixedSize() }
+                    fitting
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(height: stage.px(Self.height))
@@ -557,6 +606,30 @@ private struct HintStrip: View {
             on ? .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000).delay(Motion.rowDelay / 1000)
                 : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.exit / 1000),
             value: on)
+    }
+
+    private var title: some View {
+        Text(L("keyboard_title"))
+            .font(DelosFonts.figtree(stage.tpx(17), .semibold))
+            .tracking(stage.tpx(17) * 0.14)
+            .foregroundStyle(palette.text3.color)
+            .lineLimit(1)
+    }
+
+    private var fitting: some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach([6, 5, 4, 3], id: \.self) { count in HStack(spacing: stage.px(30)) { hints(count) } }
+        }
+    }
+
+    /// The first [count] hints less one, and Close.
+    @ViewBuilder private func hints(_ count: Int) -> some View {
+        hint([.south], L("keyboard_hint_press"))
+        hint([.east], L("keyboard_hint_delete"))
+        if count > 3 { hint([.west], L("keyboard_hint_space")) }
+        if count > 4 { hint([.north], L("keyboard_hint_shift")) }
+        if count > 5 { hint([.leftShoulder, .rightShoulder], L("keyboard_hint_cursor")) }
+        hint([.menuRight], L("keyboard_hint_close"))
     }
 
     private func hint(_ glyphs: [GlyphRole], _ label: String) -> some View {

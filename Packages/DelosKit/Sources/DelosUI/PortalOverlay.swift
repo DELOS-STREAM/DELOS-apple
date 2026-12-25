@@ -74,6 +74,7 @@ struct PortalOverlay: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.streamDuo) private var duo
     @State private var started = Date()
     @State private var burstStarted: Date?
 
@@ -85,7 +86,8 @@ struct PortalOverlay: View {
                     ripples(at: timeline.date)
                 }
             }
-            core
+            // Over a stream on iPhone Duo whole on one side of the fold, its rings around it over the whole window
+            core.frame(maxWidth: duo == nil ? nil : .infinity, maxHeight: duo == nil ? nil : .infinity).streamPart(duo?.single, of: duo)
             #if os(tvOS)
             // Menu reaches the app only through a focused view: this one holds the focus
             if holdsFocus {
@@ -127,7 +129,7 @@ struct PortalOverlay: View {
         let flash = burstStarted.map { Motion.progress(date.timeIntervalSince($0) * 1000, delay: 0, duration: PortalLook.flashDuration * 1000, Motion.easeOut) }
         return Canvas { context, size in
             let k = stage.px(1)
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let center = duo.map { CGPoint(x: $0.single.midX, y: $0.single.midY) } ?? CGPoint(x: size.width / 2, y: size.height / 2)
             for index in 0..<PortalLook.rippleCount {
                 guard let u = PortalLook.ringPhase(index: index, time: time) else { continue }
                 let alpha = PortalLook.ringAlpha(u)

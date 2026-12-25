@@ -1,4 +1,5 @@
 import DelosCore
+import DelosInput
 import SwiftUI
 
 /// The numbers of the stream menu's dock (`StreamMenuLayout` and `StreamMenuMotion` of DELOS for Android) for [count]
@@ -101,6 +102,12 @@ struct StreamMenu: View {
     /// Where the statistics that stay over the open menu lie, stage pixels; nil while none do. The Screenshot button keeps
     /// clear of them (Android `StreamMenuHost.statsInMenu`).
     var statsBox: StageBox? = nil
+    /// iPhone Duo's window, whose menu is a grid (``StreamMenuGrid``) in ``StreamDuo/bottom``; nil on every other device.
+    var duo: StreamDuo? = nil
+    /// The menu stands there while the game plays too (the clamshell without touch controls): it has the input only once it is opened.
+    var stays = false
+    /// The frame rate the PC sends, for the clamshell's readings.
+    var sentFPS: Double = 0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
@@ -123,6 +130,25 @@ struct StreamMenu: View {
 
     private var tiles: [BarItem] { controller.capabilities.tiles(for: controller.menuVariant) }
     private var popOpen: Bool { open && controller.menu.isOpen }
+    /// The menu has the input and shows the focus.
+    private var live: Bool { !stays || controller.menuOpen }
+    @State private var openedByTile = false
+
+    private var grid: StreamMenuGrid? {
+        guard let duo, duo.duo.pose != .tent else { return nil }
+        let pose = duo.duo.pose, count = tiles.count + 1
+        let fold = duo.foldX.map { ($0.upperBound - $0.lowerBound) / stage.scale } ?? 0
+        let columns = StreamMenuGrid.columns(pose, count: count)
+        let pitch = D.tile + StreamMenuGrid.gap(pose, columns: columns, width: stage.width, fold: fold)
+        let playStation = controller.menuVariant == .playStation
+        let labels = [false, true].flatMap { supersampling in
+            tiles.map { L(DockLabels.labelKey($0, playStation: playStation, supersampling: supersampling)) }
+        } + Self.shotKeys.map { L($0) }
+        let lines = DockLabels.lines(DockLabels.gridFits(labels, stage: stage, pitch: pitch))
+        return StreamMenuGrid(duo, stage: stage, count: count, labelHeight: stage.textStagePx(D.labelSize) * M.labelLineHeight * Double(lines))
+    }
+
+    private static let shotKeys = ["stream_menu_screenshot", "stream_menu_screenshot_saved"]
 
     // MARK: Geometry
 
@@ -168,7 +194,7 @@ struct StreamMenu: View {
     /// writable Photos library or Pictures folder), so it has none, as Android hides what a device cannot do.
     private var cameraShows: Bool {
         #if os(iOS) || os(macOS)
-        guard controller.picker == nil, tourContent == nil else { return false }
+        guard duo == nil || duo?.duo.pose == .tent, controller.picker == nil, tourContent == nil else { return false }
         let shift = popOpen ? M.dockShift : 0
         var others: [StageBox] = []
         if !headHidden(geometry) {
@@ -194,50 +220,72 @@ struct StreamMenu: View {
     var body: some View {
         let count = tiles.count
         let cameraShows = cameraShows
+        let grid = grid
         ZStack(alignment: .topLeading) {
             TimelineView(.animation(paused: !animating)) { timeline in
                 let now = timeline.date
                 let t = now.timeIntervalSince(openedAt) * 1000
                 let exitT = closedAt.map { now.timeIntervalSince($0) * 1000 } ?? 0
                 ZStack(alignment: .topLeading) {
-                    ScreenshotEffect(controller: controller)
-                    backdrop(t: t, exitT: exitT)
-                    dock(t: t, exitT: exitT, cameraShows: cameraShows)
-                    #if os(iOS) || os(macOS)
-                    camera(t: t, exitT: exitT, shows: cameraShows)
-                    #endif
+                    // Over a picture that stays sharp (the clamshell) only the flash is needed
+                    if duo?.clamshell != true { ScreenshotEffect(controller: controller).modifier(StreamShotPlace(duo: duo)) }
+                    backdrop(t: t, exitT: exitT, grid: grid)
+                    if let grid {
+                        gridDock(grid, t: t, exitT: exitT)
+                    } else {
+                        dock(t: t, exitT: exitT, cameraShows: cameraShows)
+                        #if os(iOS) || os(macOS)
+                        camera(t: t, exitT: exitT, shows: cameraShows)
+                        #endif
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             .disabled(!open)
             StreamPopoverHost(
                 controller: controller, anchorX: anchorX, bottom: stage.height - M.popoverBottom - M.caretHeight - lift,
-                maxHeight: M.maxHeight(stageHeight: stage.height, lift: lift, top: stage.safe.top, margin: M.popoverMargin(stage)))
+                maxHeight: M.maxHeight(stageHeight: stage.height, lift: lift, top: stage.safe.top, margin: M.popoverMargin(stage)),
+                grid: grid, opener: opener)
                 .disabled(!open)
             // The popup of a choice or slider row (touch, issue #92), over the dock and the card
             if open, let picker = controller.picker, let row = pickerRow(picker.id) {
+                let side = side(of: opener, grid)
                 RowPopover(
-                    row: row, kind: picker.kind, focus: picker.focus, anchor: controller.menu.rowFrames[picker.id] ?? .zero,
+                    row: row, kind: picker.kind, focus: picker.focus,
+                    anchor: (controller.menu.rowFrames[picker.id] ?? .zero).offsetBy(dx: -(side?.minX ?? 0), dy: 0),
                     slider: picker.slider,
                     onPick: { index in
                         controller.setRow(picker.id, index)
                         controller.closePicker()
                     },
                     onClose: { controller.closePicker() })
+                    .streamPart(side, of: duo)
             }
-            ScreenshotEffect(controller: controller, burst: true)
+            ScreenshotEffect(controller: controller, burst: true).modifier(StreamShotPlace(duo: duo))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlayPreferenceValue(HintLiftKey.self) { lifts in
-            FirstUseHintLayer(kind: .streamMenu, content: tourContent, place: .above, lifts: lifts, header: .edge, footer: .edge,
-                              onChip: tourChip) { controller.firstUse.tourMove(.end, focus: focus) }
+            // Beside the fold the hint stands whole in the half of its tile, over a dim of the whole window
+            let side = controller.firstUse.tourStep.flatMap { step in tiles.firstIndex(of: step.item) }.flatMap { hintSide(of: $0, grid) }
+            ZStack {
+                if side != nil, tourContent != nil { HintLiftLayer(dim: HintSize.dim, lift: nil).transition(.opacity.animation(Motion.out(Motion.fade))) }
+                FirstUseHintLayer(kind: .streamMenu, content: tourContent, place: .above, lifts: lifts, header: .edge, footer: .edge,
+                                  dim: side == nil ? HintSize.dim : 0, onChip: tourChip) { controller.firstUse.tourMove(.end, focus: focus) }
+                    .streamPart(side, of: duo)
+            }
         }
         .coordinateSpace(name: Self.space)
         .environment(\.modalFocus, controller.picker?.focus ?? (popOpen ? controller.menu.focus : nil))
         .onAppear { focus.focus(Self.resumeID) }
-        .task(id: open) {
-            guard open, controller.menu.page == .main else { return }
+        .task(id: open && live) {
+            guard open, live, controller.menu.page == .main else { return }
             controller.firstUse.beginTour(tiles: tiles, focus: focus)
+        }
+        // The menu that stays gets the input: the focus starts at Resume, or where the finger that opened it was
+        .onChange(of: controller.menuOpen) { _, now in
+            guard stays else { return }
+            if now, !openedByTile { focus.focus(Self.resumeID) }
+            if !now { openedByTile = false }
         }
         .onDisappear { controller.firstUse.menuClosed() }
         // The renderer's upscaler status and supersampling, read again every 250 ms while the menu is up (StreamMenuRoot.kt:286-296)
@@ -278,6 +326,8 @@ struct StreamMenu: View {
         // The tile that opened a page wears the focus while the page is open (another tile's page moves it there)
         .onChange(of: controller.menu.page) { _, page in
             if page == .main, open { controller.firstUse.tourPageClosed(focus: focus) }
+            // A page a finger opened in the menu that stays is all it wanted: the game has the input again
+            if page == .main, stays, openedByTile { controller.closeMenu() }
             guard let opener = page.barItem, focus.focused != AnyHashable(opener.id) else { return }
             focus.focus(opener.id)
         }
@@ -297,11 +347,7 @@ struct StreamMenu: View {
         let leaving = Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)
         let rest = cameraRest
         let sink = popOpen ? M.dockShift : 0
-        return StreamCamera(focus: focus, screenshot: controller.screenshot, returnID: cameraReturnID) {
-            controller.screenshot.capture(feedback: layers?.feedback) {
-                toasts?.show(L("stream_screenshot_failed"), icon: Symbols.error, kind: .error)
-            }
-        }
+        return StreamCamera(focus: focus, screenshot: controller.screenshot, returnID: cameraReturnID) { shoot() }
         .fixedSize()
         .scaleEffect(shows || reducedMotion ? 1 : M.hiddenScale, anchor: .bottomTrailing)
         .opacity(shows ? 1 : 0)
@@ -331,21 +377,30 @@ struct StreamMenu: View {
 
     /// `#grad`: the soft ramp under the dock, and the extra scrim while a popover is open (`#scrim`). Nothing else dims the
     /// stream; a tap beside the tiles closes the popover and never resumes.
-    private func backdrop(t: Double, exitT: Double) -> some View {
+    private func backdrop(t: Double, exitT: Double, grid: StreamMenuGrid?) -> some View {
         let alpha = open || closedAt == nil
             ? Motion.progress(t, delay: 0, duration: D.gradientIn, Motion.ease)
             : 1 - Motion.progress(exitT, delay: 0, duration: D.gradientOut, Motion.ease)
         let ink = RGBA(red: 4 / 255, green: 6 / 255, blue: 14 / 255)
-        let rise = M.gradientRise(stageHeight: stage.height, tilesTop: top)
+        let rise = M.gradientRise(stageHeight: stage.height, tilesTop: grid.map { Double($0.tiles[0].y) } ?? top)
+        // Upright the tiles fill the window: an even shade under all of them. The clamshell's half has its own dark ground
+        let even = duo?.duo.pose == .closed || duo?.duo.pose == .tall
         return ZStack {
-            LinearGradient(stops: [
-                .init(color: ink.opacity(0).color, location: 0),
-                .init(color: ink.opacity(0).color, location: 0.34 - rise),
-                .init(color: ink.opacity(0.22).color, location: 0.48 - rise),
-                .init(color: ink.opacity(0.55).color, location: 0.66 - rise),
-                .init(color: ink.opacity(0.80).color, location: 0.84 - rise),
-                .init(color: ink.opacity(0.90).color, location: 1),
-            ], startPoint: .top, endPoint: .bottom)
+            if duo?.clamshell == true {
+                Color.clear
+            } else {
+                LinearGradient(stops: even ? [
+                    .init(color: ink.opacity(0.45).color, location: 0), .init(color: ink.opacity(0.72).color, location: 0.4),
+                    .init(color: ink.opacity(0.85).color, location: 1),
+                ] : [
+                    .init(color: ink.opacity(0).color, location: 0),
+                    .init(color: ink.opacity(0).color, location: 0.34 - rise),
+                    .init(color: ink.opacity(0.22).color, location: 0.48 - rise),
+                    .init(color: ink.opacity(0.55).color, location: 0.66 - rise),
+                    .init(color: ink.opacity(0.80).color, location: 0.84 - rise),
+                    .init(color: ink.opacity(0.90).color, location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+            }
             ink.opacity(M.scrimPopover).color
                 .opacity(popOpen ? 1 : 0)
                 .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: popOpen)
@@ -356,6 +411,96 @@ struct StreamMenu: View {
         .onTapGesture {
             guard controller.menuOpen else { return }
             controller.tapOutside()
+        }
+    }
+
+    // MARK: iPhone Duo
+
+    /// The tile that opened the open page.
+    private var opener: Int { controller.menu.shownPage.barItem.flatMap { tiles.firstIndex(of: $0) } ?? 0 }
+
+    /// The half of the window with the open page of tile [index], points; nil without a fold.
+    private func side(of index: Int, _ grid: StreamMenuGrid?) -> CGRect? {
+        guard let duo, let grid, grid.pages.count > 1 else { return nil }
+        return duo.half(left: grid.pageSide(of: index) == 0)
+    }
+
+    private func hintSide(of index: Int, _ grid: StreamMenuGrid?) -> CGRect? {
+        guard let duo, let grid, grid.pages.count > 1 else { return nil }
+        return duo.half(left: grid.pageSide(of: index) == 1)
+    }
+
+    /// The dock in rows: the name with the help over the tiles, the Screenshot button as their last one. An open page stands beside its tile, on the
+    /// other side of the fold, or over the tiles, which make way for it.
+    private func gridDock(_ grid: StreamMenuGrid, t: Double, exitT: Double) -> some View {
+        let count = grid.tiles.count, shot = tiles.count
+        let focused = focus.focused == AnyHashable(StreamScreenshot.focusID) ? shot : tiles.firstIndex { focus.focused == AnyHashable($0.id) } ?? 0
+        let covered = popOpen ? Set((0..<count).filter { grid.covered($0, by: opener) }) : []
+        let saved = controller.screenshot.saved
+        let shotSpec = DockTile.Spec(icon: saved ? Symbols.check : Symbols.streamScreenshot, label: L(Self.shotKeys[saved ? 1 : 0]))
+        let fits = DockLabels.gridFits(tiles.map { spec($0).label } + [shotSpec.label], stage: stage, pitch: grid.pitch)
+        return ZStack(alignment: .topLeading) {
+            if stays {
+                StreamDuoReadings(statistics: controller.statistics, sentFPS: sentFPS)
+                    .frame(width: stage.px(grid.head.width), height: stage.px(grid.head.height))
+                    .offset(x: stage.px(grid.head.minX), y: stage.px(grid.head.minY))
+                    .opacity(popOpen ? 0 : 1)
+                    .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: popOpen)
+            } else {
+                GridHead(title: controller.appName, help: caption, t: t, exitT: exitT, hidden: popOpen, top: duo?.clamshell == true)
+                    .frame(width: stage.px(grid.head.width), height: stage.px(grid.head.height))
+                    .offset(x: stage.px(grid.head.minX), y: stage.px(grid.head.minY))
+            }
+            DockRing(index: focused, spot: grid.tiles[focused], t: t, exitT: exitT, count: count)
+                .opacity(live && !covered.contains(focused) ? 1 : 0)
+                .animation(.easeOut(duration: Motion.fade / 1000), value: live)
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<count, id: \.self) { index in
+                    let moves = grid.moves(from: index).mapValues { AnyHashable($0 == shot ? StreamScreenshot.focusID : tiles[$0].id) }
+                    Group {
+                        if index == shot {
+                            FocusItem(id: StreamScreenshot.focusID, model: focus, moves: moves, clickCue: nil, action: shoot) { focused in
+                                gridTile(shotSpec, fits[index], focused: focused, index: index, count: count, t: t, exitT: exitT)
+                            }
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frame in
+                                let place = StreamShotPlace.frame(duo) ?? .zero, area = duo?.bottom ?? .zero
+                                controller.screenshot.origin = CGPoint(x: frame.midX + area.minX - place.minX, y: frame.midY + area.minY - place.minY)
+                            }
+                        } else {
+                            let item = tiles[index]
+                            FocusItem(id: item.id, model: focus, moves: moves,
+                                      clickCue: StreamMenuNavigation.tileWorks(opensPage: item.page != nil, popoverOpen: popOpen) ? cue(item) : nil,
+                                      action: { activate(item) }) { focused in
+                                HintLift(.streamMenu, enabled: open && controller.firstUse.tourStep?.item == item, id: item.id) {
+                                    gridTile(spec(item), fits[index], focused: focused, index: index, count: count, t: t, exitT: exitT)
+                                }
+                            }
+                            // The menu that stays has nothing to resume while the game plays
+                            .opacity(live || item != .resume ? 1 : M.tileDimmed)
+                            .animation(.easeOut(duration: Motion.fade / 1000), value: live)
+                        }
+                    }
+                    .opacity(covered.contains(index) ? 0 : 1)
+                    .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: covered)
+                    .allowsHitTesting(!covered.contains(index))
+                    .offset(x: stage.px(grid.tiles[index].x), y: stage.px(grid.tiles[index].y))
+                }
+            }
+            .backgroundPreferenceValue(DockTileStates.self, alignment: .topLeading) { states in
+                if GlassDetail.grouped { DockPlates(states: states, spots: grid.tiles, size: grid.size, reach: 60, t: t, exitT: exitT, dims: popOpen, covered: covered) }
+            }
+        }
+        .frame(width: stage.px(stage.width), height: stage.px(stage.height), alignment: .topLeading)
+    }
+
+    private func gridTile(_ spec: DockTile.Spec, _ fit: DockLabelFit, focused: Bool, index: Int, count: Int, t: Double, exitT: Double) -> some View {
+        DockTile(spec: spec, labelFit: fit, focused: focused && live, index: index, count: count, t: t, exitT: exitT, dimmed: popOpen && !focused,
+                 labelsHidden: false, platesBehind: GlassDetail.grouped)
+    }
+
+    private func shoot() {
+        controller.screenshot.capture(feedback: layers?.feedback) {
+            toasts?.show(L("stream_screenshot_failed"), icon: Symbols.error, kind: .error)
         }
     }
 
@@ -400,7 +545,7 @@ struct StreamMenu: View {
     private func tilesRow(t: Double, exitT: Double, geometry: DockGeometry, cameraShows: Bool) -> some View {
         let focusedIndex = tiles.firstIndex { focus.focused == AnyHashable($0.id) }
         let row = ZStack(alignment: .topLeading) {
-            DockRing(index: focusedIndex ?? 0, t: t, exitT: exitT, count: tiles.count)
+            DockRing(index: focusedIndex ?? 0, spot: CGPoint(x: D.tileLeft(focusedIndex ?? 0), y: 0), t: t, exitT: exitT, count: tiles.count)
                 .opacity(focus.focused == AnyHashable(StreamScreenshot.focusID) ? 0 : 1)
             // One line where the neighbours' labels leave room; else two, at the width the row's fit gave it (DockLabels)
             let fits = DockLabels.fits(tiles.map { spec($0).label }, stage: stage)
@@ -411,7 +556,10 @@ struct StreamMenu: View {
                 }
             }
             .backgroundPreferenceValue(DockTileStates.self, alignment: .topLeading) { states in
-                if GlassDetail.grouped { DockPlates(states: states, count: tiles.count, t: t, exitT: exitT, dims: popOpen) }
+                if GlassDetail.grouped {
+                    DockPlates(states: states, spots: tiles.indices.map { CGPoint(x: D.tileLeft($0), y: 0) },
+                               size: CGSize(width: D.rowWidth(count: tiles.count), height: D.tile), t: t, exitT: exitT, dims: popOpen)
+                }
             }
         }
         .frame(width: stage.px(D.rowWidth(count: tiles.count)), height: stage.px(D.tile), alignment: .topLeading)
@@ -488,6 +636,12 @@ struct StreamMenu: View {
     private func activate(_ item: BarItem) {
         guard StreamMenuNavigation.tileWorks(opensPage: item.page != nil, popoverOpen: popOpen),
               controller.firstUse.tourActivate(item, focus: focus) else { return }
+        // The menu that stays: a tile a finger touches takes the input for what it does
+        if stays, !controller.menuOpen {
+            guard item != .resume else { return }
+            openedByTile = true
+            if item != .keyboard { controller.openMenu() }
+        }
         switch item {
         case .resume: controller.closeMenu()
         case .keyboard: controller.toggleFullKeyboard()
@@ -574,8 +728,8 @@ private struct DockHead: View {
         // A low compact stage has no room for the two hints one above the other: side by side there
         let inRow = stage.compact && stage.height < 800
         let hints = Group {
-            hint("A", L("stream_menu_hint_select"))
-            hint("B", L("stream_menu_hint_back"))
+            DockHint(letter: "A", label: L("stream_menu_hint_select"))
+            DockHint(letter: "B", label: L("stream_menu_hint_back"))
         }
         let block = VStack(alignment: .leading, spacing: stage.px(M.headGap)) {
             // Scrolls whenever it is wider than its room (StreamMenuBar.kt:271-278)
@@ -604,8 +758,18 @@ private struct DockHead: View {
             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: hidden)
             .offset(y: reducedMotion ? 0 : stage.px(24 * (1 - p)))
     }
+}
 
-    private func hint(_ letter: String, _ label: String) -> some View {
+/// What a button does, over the dock.
+private struct DockHint: View {
+    let letter: String
+    let label: String
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    private typealias M = StreamMenuLayout
+
+    var body: some View {
         HStack(spacing: stage.px(14)) {
             ButtonGlyph(letter: letter, size: M.hintGlyph)
             Text(label)
@@ -613,6 +777,82 @@ private struct DockHead: View {
                 .foregroundStyle(colors.text2.color)
                 .lineLimit(1)
                 .stillShadow(color: .black.opacity(0.55), radius: stage.px(8), y: stage.px(2))
+        }
+    }
+}
+
+/// The head of iPhone Duo's grid: the game's name and, where there is room for two lines, the help of the focused tile under it.
+private struct GridHead: View {
+    let title: String
+    let help: String
+    let t: Double
+    let exitT: Double
+    /// A page is open: its own title and help take over.
+    let hidden: Bool
+    /// At the top of its room (the clamshell), else on the tiles.
+    let top: Bool
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reducedMotion
+
+    private typealias D = StreamDockLayout
+    private typealias M = StreamMenuLayout
+
+    var body: some View {
+        let p = Motion.progress(t, delay: 60, duration: D.enter, Motion.easeOut)
+        let leaving = Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)
+        GeometryReader { proxy in
+            let line = stage.textStagePx(M.captionSize) * M.captionLineHeight, gap = 12.0
+            let lines = Int((Double(proxy.size.height) / stage.scale - StreamMenuGrid.titleHeight - gap) / line)
+            VStack(alignment: .leading, spacing: stage.px(gap)) {
+                HStack(spacing: stage.px(32)) {
+                    MarqueeLabel(text: title, active: true)
+                        .font(DelosFonts.unbounded(stage.px(M.titleSize)))
+                        .foregroundStyle(colors.text.color)
+                        .textShadow(color: .black.opacity(0.55), radius: stage.px(8), y: stage.px(2))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    // A finger needs no buttons explained
+                    if ControllerGlyphs.shared.kind != .touch {
+                        DockHint(letter: "A", label: L("stream_menu_hint_select")).fixedSize()
+                        DockHint(letter: "B", label: L("stream_menu_hint_back")).fixedSize()
+                    }
+                }
+                .frame(height: stage.px(StreamMenuGrid.titleHeight))
+                if lines >= 2 {
+                    AutoScrollingHelp(identity: help, inset: 0, edgeFade: 12) {
+                        Text(DockCaption.unitsKept(help))
+                            .font(DelosFonts.figtree(stage.tpx(M.captionSize), .medium))
+                            .lineSpacing(stage.tpx(M.captionSize) * (M.captionLineHeight - 1.2))
+                            .foregroundStyle(colors.text.color)
+                            .textShadow(color: .black.opacity(0.65), radius: stage.px(7), y: stage.px(2))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(height: stage.px(Double(min(lines, 4)) * line), alignment: .top)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: top ? .topLeading : .bottomLeading)
+        }
+        .opacity(min(max(p, 0), 1) * (1 - leaving) * (hidden ? 0 : 1))
+        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: hidden)
+        .offset(y: reducedMotion ? 0 : stage.px(24 * (1 - p)))
+        .allowsHitTesting(false)
+    }
+}
+
+/// The Screenshot's flash lies over the whole picture, also where the menu has only a part of iPhone Duo's window.
+private struct StreamShotPlace: ViewModifier {
+    let duo: StreamDuo?
+
+    /// Points of the window: the video view, whose middle the picture is; in the clamshell the window.
+    static func frame(_ duo: StreamDuo?) -> CGRect? { duo.map { $0.clamshell ? $0.duo.window : $0.surface } }
+
+    func body(content: Content) -> some View {
+        if let duo, let place = Self.frame(duo) {
+            content.frame(width: place.width, height: place.height)
+                .offset(x: place.minX - duo.bottom.minX, y: place.minY - duo.bottom.minY)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            content
         }
     }
 }
@@ -644,7 +884,7 @@ private struct HeadShade: View {
 
 /// The caption under the tiles: the complete help of the focused tile, centered, in a box as tall as three lines. A new text
 /// slides up 18 px out of a 6 px blur; it rises 20 px from 520 ms; while a popover is open it is gone.
-private struct DockCaption: View {
+struct DockCaption: View {
     /// [text] with a number and the word after it joined by a no-break space ("60 fps", "4.85 ms", "30 %"), so a line never
     /// ends on a number with its unit on the next line (owner, 2026-12-19).
     static func unitsKept(_ text: String) -> String {
@@ -888,11 +1128,14 @@ private struct DockTileMotion: ViewModifier {
 private struct DockTileFade: ViewModifier {
     let opacity: Double
     let dimmed: Bool
+    /// The page lies over it.
+    var covered = false
 
     func body(content: Content) -> some View {
         content
-            .opacity(opacity * (dimmed ? StreamMenuLayout.tileDimmed : 1))
+            .opacity(opacity * (covered ? 0 : dimmed ? StreamMenuLayout.tileDimmed : 1))
             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: dimmed)
+            .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: covered)
     }
 }
 
@@ -927,11 +1170,17 @@ private struct DockPlateBase: View {
 /// is sampled once a frame, not once a tile. The group leaves out an opacity inside it, so the tiles fade by the mask's columns.
 private struct DockPlates: View {
     let states: [Int: DockTileState]
-    let count: Int
+    /// Each tile's top left corner, and the size of the whole dock, stage pixels.
+    let spots: [CGPoint]
+    let size: CGSize
+    /// How far above and below its place a tile comes from.
+    var reach = 110.0
     let t: Double
     let exitT: Double
     /// A page is open: every tile but the focused one is dimmed.
     let dims: Bool
+    /// The tiles under the open page.
+    var covered: Set<Int> = []
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
@@ -943,10 +1192,12 @@ private struct DockPlates: View {
             plates { index, state in DockPlateBase(focused: state.focused).modifier(fade(index, state)) }
             glass
         }
-        .frame(width: stage.px(D.rowWidth(count: count)), height: stage.px(D.tile), alignment: .topLeading)
+        .frame(width: stage.px(size.width), height: stage.px(size.height), alignment: .topLeading)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    private var count: Int { spots.count }
 
     private var glass: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(D.tileRadius), style: .continuous)
@@ -956,23 +1207,20 @@ private struct DockPlates: View {
                 ZStack(alignment: .topLeading) {
                     ForEach(0..<count, id: \.self) { index in
                         Rectangle()
-                            .frame(width: stage.px(D.tile + D.gap), height: stage.px(D.tile + 2 * Self.reach))
+                            .frame(width: stage.px(D.tile + D.gap), height: stage.px(D.tile + 2 * reach))
                             .modifier(fade(index, states[index] ?? DockTileState()))
-                            .offset(x: stage.px(D.tileLeft(index) - D.gap / 2), y: -stage.px(Self.reach))
+                            .offset(x: stage.px(spots[index].x - D.gap / 2), y: stage.px(spots[index].y - reach))
                     }
                 }
             }
     }
-
-    /// How far above and below the row a tile comes from.
-    private static let reach = 110.0
 
     private func entrance(_ index: Int) -> DockTileEntrance {
         DockTileEntrance(t: t, exitT: exitT, index: index, count: count, reduced: reducedMotion)
     }
 
     private func fade(_ index: Int, _ state: DockTileState) -> DockTileFade {
-        DockTileFade(opacity: entrance(index).opacity, dimmed: dims && !state.focused)
+        DockTileFade(opacity: entrance(index).opacity, dimmed: dims && !state.focused, covered: covered.contains(index))
     }
 
     private func plates<Plate: View>(@ViewBuilder _ plate: @escaping (Int, DockTileState) -> Plate) -> some View {
@@ -983,7 +1231,7 @@ private struct DockPlates: View {
                     .frame(width: stage.px(D.tile), height: stage.px(D.tile))
                     .modifier(DockTileMotion(state: state, entrance: entrance(index)))
                     .pressLook(state.pressed)
-                    .offset(x: stage.px(D.tileLeft(index)))
+                    .offset(x: stage.px(spots[index].x), y: stage.px(spots[index].y))
             }
         }
     }
@@ -994,6 +1242,8 @@ private struct DockPlates: View {
 /// It shares the focused tile's entrance, including its delay, opacity, scale and rise.
 private struct DockRing: View {
     let index: Int
+    /// The focused tile's top left corner, stage pixels.
+    let spot: CGPoint
     let t: Double
     let exitT: Double
     let count: Int
@@ -1016,7 +1266,7 @@ private struct DockRing: View {
         .opacity(entrance.opacity)
         .frame(width: stage.px(D.ring), height: stage.px(D.ring))
         .animation(reducedMotion ? nil : .timingCurve(0.3, 1.22, 0.42, 1, duration: D.ringGlide / 1000)) { content in
-            content.offset(x: stage.px(D.ringLeft(index)), y: stage.px((D.tile - D.ring) / 2))
+            content.offset(x: stage.px(spot.x + (D.tile - D.ring) / 2), y: stage.px(spot.y + (D.tile - D.ring) / 2))
         }
         .offset(y: stage.px(entrance.rise))
         .allowsHitTesting(false)

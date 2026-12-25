@@ -130,7 +130,9 @@ struct LaunchLoader: View {
     let card: LaunchCard
     /// Cancels the launch (the persistent pill; B and Escape do the same through the screen). Nil: no pill.
     var onCancel: (@MainActor () -> Void)?
-    @Environment(\.stage) private var stage
+    @Environment(\.stage) private var window
+    @Environment(\.streamDuo) private var duo
+    private var stage: Stage { duo.map { $0.stage(in: $0.words) } ?? window }
 
     /// The pill's height: 64 stage pixels, at least 44 points for a finger.
     private var pillHeight: CGFloat { max(stage.px(LaunchLook.cancelHeight), 44) }
@@ -167,6 +169,8 @@ struct LaunchLoader: View {
                         .allowsHitTesting(alpha > 0.5)
                 }
                 .padding(.bottom, stage.px(LaunchLook.cancelBottom + stage.safe.bottom))
+                .frame(maxHeight: duo == nil ? nil : .infinity, alignment: .bottom)
+                .streamPart(duo?.words, of: duo)
             }
             #endif
         }
@@ -216,7 +220,9 @@ struct LaunchScene: View {
     /// How far the information is lifted (the Cancel pill is under it), points.
     var lift: CGFloat = 0
     @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
+    @Environment(\.stage) private var window
+    @Environment(\.streamDuo) private var duo
+    private var stage: Stage { duo.map { $0.stage(in: $0.words) } ?? window }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -225,7 +231,10 @@ struct LaunchScene: View {
             } else {
                 LaunchTunnel(run: run, time: time, progress: progress, opening: opening, symbols: card.symbols)
             }
+            // On iPhone Duo whole on one side of the fold; the tunnel fills the window
             information
+                .frame(maxHeight: duo == nil ? nil : .infinity, alignment: .bottom)
+                .streamPart(duo?.words, of: duo)
         }
     }
 
