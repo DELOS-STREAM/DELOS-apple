@@ -14,8 +14,8 @@ enum DeviceDetailsTable {
             if duo != nil, stage.width < Stage.minStageWidth {
                 (label, pad) = (216, 28)
                 value = stage.width - stage.safe.leading - stage.safe.trailing - 2 * Duo.margin - label - 2 * pad
-            } else if duo?.pose == .clamshell {
-                (label, value, pad) = (230, 300, 28)
+            } else if duo?.low == true {
+                (label, value, pad) = duo?.pose == .tent ? (210, 270, 24) : (230, 300, 28)
             } else {
                 value = DeviceDetailsTable.value(stage)
             }
@@ -76,6 +76,7 @@ private struct DetailsRow: View {
     let row: DeviceDetails.Row
     let text: String
     let columns: DeviceDetailsTable.Columns
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -97,7 +98,7 @@ private struct DetailsRow: View {
                 .frame(width: stage.px(columns.value), alignment: .leading)
         }
         .padding(.vertical, stage.px(8))
-        .frame(minHeight: stage.px(74))
+        .frame(minHeight: stage.px(duo?.pose == .tent ? 58 : 74))
         .accessibilityElement(children: .combine)
     }
 }
@@ -249,12 +250,12 @@ struct DeviceDetailsPage: View {
         GeometryReader { proxy in
             let k = stage.scale
             // iPhone Duo: the whole table always, under its heading beside the rail, right of it over the fold of the clamshell; the heading wraps
-            let upright = duo != nil && stage.width < Stage.minStageWidth, low = duo?.pose == .clamshell
+            let upright = duo != nil && stage.width < Stage.minStageWidth, low = duo?.low == true
             let areaWidth = proxy.size.width / k - 2 * (upright ? Duo.margin : low ? Compact.margin : Compact.side) - stage.safe.leading - stage.safe.trailing
-            let offered: [DeviceDetailsFit.Layout] = upright ? [.today] : low ? [.side] : DeviceDetailsFit.Layout.allCases
+            let offered: [DeviceDetailsFit.Layout] = upright || duo?.pose == .tall ? [.today] : low ? [.side] : DeviceDetailsFit.Layout.allCases
             let height = proxy.size.height / k
             let parts = DetailsParts(title: title, note: note, rows: rows, headWidth: low ? areaWidth - DeviceDetailsFit.sideGap - DeviceDetailsTable.Columns(stage, duo).card : max(DeviceDetailsFit.headMin, titleWidth ?? 0),
-                                     wraps: upright || low,
+                                     wraps: duo != nil,
                                      areaWidth: areaWidth, reach: FocusSpacing.pillReach(), first: first)
             let list = offered.compactMap { layout in
                 needs[layout].map { DeviceDetailsFit.Need(layout: layout, width: $0.width, height: $0.height) }
@@ -424,7 +425,8 @@ private struct DetailsLayout: View {
     /// The title: 56, or in ``DeviceDetailsFit/Layout/pagesSmall`` the small heading's size (42 compact / 44; Android
     /// `titleStyle(small)`). The paged layouts keep a title wider than the area inside it (it wraps; Czech at 120 / 130 %).
     private func titleText(start: Bool) -> some View {
-        let size = layout == .pagesSmall || parts.wraps ? (stage.compact ? 42.0 : 44) : 56
+        let narrow = parts.wraps && (layout == .side || parts.areaWidth < 900)
+        let size = parts.wraps && layout == .side && parts.headWidth < 340 ? 34 : layout == .pagesSmall || narrow ? (stage.compact ? 42.0 : 44) : 56
         let room: Double? = parts.wraps ? (layout == .side ? parts.headWidth : parts.areaWidth) : layout.pages ? parts.areaWidth : nil
         return Text(parts.title)
             .font(DelosFonts.unbounded(stage.tpx(size)))

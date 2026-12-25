@@ -157,6 +157,7 @@ struct PhoneKeyView: View {
     let onBack: @MainActor () -> Void
     @State private var entrance = 0.0
     @Environment(\.delosColors) private var colors
+    @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
 
     static let actionID = "phone-key-action"
@@ -212,7 +213,7 @@ struct PhoneKeyView: View {
             PhoneKeyStep(number: 1, text: L("phone_key_step_open"), url: url)
             PhoneKeyStep(number: 2, text: L("phone_key_step_paste"))
             // Closed, iPhone Duo keeps the code large: the status under it says what the last step says
-            if stage.duo == nil { PhoneKeyStep(number: 3, text: L("phone_key_step_save")) }
+            if stage.duo == nil, duo?.pose != .tent { PhoneKeyStep(number: 3, text: L("phone_key_step_save")) }
         } status: {
             status
         } button: {
@@ -292,15 +293,20 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
     @State private var statusHeight = 0.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
 
     var body: some View {
-        let stacked = stage.width < 1412, upright = stage.duo != nil
+        // iPhone Duo's clamshell and tent are low: the code stands beside the steps, the title alone above them
+        let low = duo?.low == true
+        let stacked = stage.width < 1412 && !low, upright = stage.duo != nil
         let sides = CenterColumnLayout.sides(stage), room = stage.width - sides.left - sides.right
         // The layout variant chain (L6; owner, 2026-12-18: this page never scrolls, it gets smaller): the full column; where it is
         // taller than the content area (a 16:9 iPhone) the status stands beside the pill on one row; where that is still too tall the
         // QR code gets smaller, down to ``PhoneKeyLayout/minQR`` (the steps' text keeps its size, L5). Before both, Android's fit: the
         // gaps around the cards tighten to their floor, then the QR card gets smaller down to ``PhoneKeyLayout/qrMin``
-        let plan = upright ? PhoneKeyLayout.duoPlan(area: stage.contentArea().height, head: headHeight, steps: stepsHeight, status: statusHeight)
+        let tent = duo?.pose == .tent
+        let plan = low ? (inline: true, qr: tent ? PhoneKeyLayout.duoTentQR : PhoneKeyLayout.duoLowQR, gap: tent ? PhoneKeyLayout.duoTentGap : PhoneKeyLayout.duoGap)
+            : upright ? PhoneKeyLayout.duoPlan(area: stage.contentArea().height, head: headHeight, steps: stepsHeight, status: statusHeight)
             : PhoneKeyLayout.plan(area: stage.contentArea().height, head: headHeight, steps: stepsHeight, status: statusHeight,
                                        stacked: stacked)
         CenterColumn(gap: plan.gap) {
@@ -308,12 +314,16 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
             // it clear of the status bar (docs/DESIGN_SYSTEM.md L2 of DELOS for Android: no inset of its own)
             VStack(spacing: stage.px(PhoneKeyLayout.headGap)) {
                 Text(title)
-                    .font(DelosFonts.unbounded(stage.tpx(42)))
+                    .font(DelosFonts.unbounded(stage.tpx(tent ? 34 : 42)))
                     .foregroundStyle(colors.text.color)
-                Text(note)
-                    .font(DelosFonts.figtree(stage.tpx(24)))
-                    .foregroundStyle(colors.text2.color)
-                    .frame(maxWidth: stage.px(upright ? room : 1100))
+                    // Its lines are measured whole; the code gives way (iPhone Duo)
+                    .fixedSize(horizontal: false, vertical: duo != nil)
+                if !low {
+                    Text(note)
+                        .font(DelosFonts.figtree(stage.tpx(24)))
+                        .foregroundStyle(colors.text2.color)
+                        .frame(maxWidth: stage.px(upright ? room : 1100))
+                }
             }
             .multilineTextAlignment(.center)
             .staggerEntrance(index: 0)
@@ -322,11 +332,11 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
                 if stacked {
                     VStack(spacing: stage.px(PhoneKeyLayout.stackedGap)) { cards(qr: plan.qr, stacked: true) }
                 } else {
-                    HStack(spacing: stage.px(56)) { cards(qr: plan.qr, stacked: false) }
+                    HStack(spacing: stage.px(low ? PhoneKeyLayout.duoGap : 56)) { cards(qr: plan.qr, stacked: false) }
                 }
             }
             if plan.inline {
-                HStack(spacing: stage.px(PhoneKeyLayout.inlineGap)) {
+                HStack(spacing: stage.px(duo == nil ? PhoneKeyLayout.inlineGap : PhoneKeyLayout.duoGap)) {
                     statusLines
                     button
                 }
@@ -351,16 +361,24 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
         return { Double($0.size.height) / scale }
     }
 
+    /// The steps card: [width] and its padding.
+    private func stepsCard(qr: Double) -> (width: Double, padH: Double, padV: Double) {
+        if stage.duo != nil { return (stage.width - stage.safe.trailing - 2 * Duo.margin, PhoneKeyLayout.duoPad, PhoneKeyLayout.duoPad) }
+        if duo?.low == true { return (stage.width - stage.safe.leading - stage.safe.trailing - 2 * Compact.margin - qr - PhoneKeyLayout.duoGap, PhoneKeyLayout.duoPad, PhoneKeyLayout.duoPad) }
+        return (PhoneKeyLayout.stepsWidth, PhoneKeyLayout.stepsPadH, PhoneKeyLayout.stepsPadV)
+    }
+
     @ViewBuilder private func cards(qr: Double, stacked: Bool) -> some View {
+        let sizes = stepsCard(qr: qr)
         PhoneKeyQRCard(url: url, active: active, size: qr)
         let card = RoundedRectangle(cornerRadius: stage.px(32), style: .continuous)
         VStack(alignment: .leading, spacing: stage.px(PhoneKeyLayout.stepGap)) { steps }
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: Double.self, of: heightOf) { stepsHeight = $0 }
-            .padding(.horizontal, stage.px(stage.duo == nil ? PhoneKeyLayout.stepsPadH : PhoneKeyLayout.duoPad))
-            .padding(.vertical, stage.px(stage.duo == nil ? PhoneKeyLayout.stepsPadV : PhoneKeyLayout.duoPad))
+            .padding(.horizontal, stage.px(sizes.padH))
+            .padding(.vertical, stage.px(sizes.padV))
             // At least as tall as the QR card beside it, taller where its steps need it (a longer translation, a larger interface)
-            .frame(width: stage.px(stage.duo == nil ? PhoneKeyLayout.stepsWidth : stage.width - stage.safe.trailing - 2 * Duo.margin), alignment: .leading)
+            .frame(width: stage.px(sizes.width), alignment: .leading)
             .frame(minHeight: stacked ? nil : stage.px(qr))
             .background {
                 GlassShape(card, tint: colors.surface, role: .panel)
@@ -458,7 +476,7 @@ enum PhoneKeyLayout {
     static let stepsPadV = 44.0
     static let stepGap = 26.0
     /// iPhone Duo's upright area: the steps card's padding, the least QR card and the gap around the cards.
-    static let duoPad = 28.0, duoMinQR = 200.0, duoGap = 24.0
+    static let duoPad = 28.0, duoMinQR = 172.0, duoGap = 24.0, duoLowQR = 280.0, duoTentQR = 230.0, duoTentGap = 14.0
 
     /// ``plan(area:head:steps:status:stacked:)`` there: everything one under the other, the QR card with the room the texts leave.
     static func duoPlan(area: Double, head: Double, steps: Double, status: Double) -> (inline: Bool, qr: Double, gap: Double) {

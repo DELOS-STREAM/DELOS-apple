@@ -25,6 +25,8 @@ struct DialogLayer: View {
     /// The card has settled in (it enters from a slight scale and a little lower: `dialogEnter`).
     @State private var entered = false
     @Environment(\.delosColors) private var colors
+    @State private var rowWidth = 0.0
+    @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.textEntry) private var textEntry
@@ -44,7 +46,60 @@ struct DialogLayer: View {
     /// Where the focus starts: the first field, or the confirm button of a dialog without fields (a question).
     static func firstFocus(_ spec: DialogSpec) -> AnyHashable { spec.fields.isEmpty ? confirmID : fieldID(0) }
 
-    private var width: Double { DialogLayout.cardWidth(stage) }
+    private var pairedFields: Bool { duo?.low == true && spec.fields.count == 2 }
+
+    private var dialogFields: some View {
+        ForEach(spec.fields.indices, id: \.self) { index in
+            DialogFieldView(
+                field: spec.fields[index], value: $values[index], index: index, typing: $typing, focus: layers.focus,
+                width: pairedFields ? min(DialogLayout.fieldWidth, (width - 2 * padding - DialogLayout.duoFieldGap) / 2 - 16) : DialogLayout.fieldWidth, title: spec.title
+            ) {
+                // Return in a field before the last types on in the next one, the keyboard stays up (inventory G-18)
+                if index == spec.fields.count - 1 { confirm() } else { layers.focus.focus(Self.fieldID(index + 1)); typing = index + 1 }
+            }
+            .staggerEntrance(index: index + 2, base: Motion.menuDelay)
+        }
+    }
+
+    /// The buttons and the alternative at their own widths, unseen: whether they fit one row of the low card.
+    @ViewBuilder private var rowProbe: some View {
+        if duo?.low == true, let alternative = spec.alternative {
+            HStack(spacing: stage.px(DialogLayout.duoButtonGap)) {
+                PillButton(label: spec.confirm, icon: Symbols.check, primary: true, focused: false)
+                PillButton(label: L("common_cancel"), focused: false)
+                PillButton(label: alternative.label, icon: alternative.icon, focused: false, compact: true)
+            }
+            .fixedSize()
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { rowWidth = $0 / stage.px(1) }
+            .hidden()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// The alternative as its icon alone, where its text has no room beside the buttons.
+    private func alternativeIcon(_ alternative: DialogAlternative, focused: Bool) -> some View {
+        SymbolView(symbol: alternative.icon, size: 34, color: colors.text)
+            .frame(width: stage.px(77), height: stage.px(77))
+            .background { GlassShape(Circle(), tint: colors.surface2).overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
+            .focusLook(focused, scale: 1.06, ring: 5, glowBlur: 30, glowY: 8)
+            .accessibilityLabel(alternative.label)
+    }
+
+    private func alternativeItem(_ alternative: DialogAlternative) -> some View {
+        FocusItem(id: Self.alternativeID, model: layers.focus, action: {
+            layers.close()
+            alternative.open()
+        }) { focused in
+            if duo?.low == true, rowWidth > width - 2 * padding {
+                alternativeIcon(alternative, focused: focused)
+            } else {
+                PillButton(label: alternative.label, icon: alternative.icon, focused: focused, compact: true)
+            }
+        }
+    }
+
+    private var width: Double { duo?.low == true ? min(DialogLayout.duoLow, stage.width - stage.safe.leading - stage.safe.trailing - 2 * 48) : DialogLayout.cardWidth(stage) }
     private var padding: Double { stage.compact ? 36 : 52 }
 
     var body: some View {
@@ -65,17 +120,11 @@ struct DialogLayer: View {
                 .staggerEntrance(index: 1, base: Motion.menuDelay)
             if fields {
                 // The fields breathe apart around the focused one (Android DialogLayer.kt, docs/DESIGN_SYSTEM.md "Breathing row")
-                FocusColumn(gap: DialogLayout.fields.gap) {
-                    ForEach(spec.fields.indices, id: \.self) { index in
-                        DialogFieldView(
-                            field: spec.fields[index], value: $values[index], index: index, typing: $typing, focus: layers.focus,
-                            width: DialogLayout.fieldWidth, title: spec.title
-                        ) {
-                            // Return in a field before the last types on in the next one, the keyboard stays up (inventory G-18)
-                            if index == spec.fields.count - 1 { confirm() } else { layers.focus.focus(Self.fieldID(index + 1)); typing = index + 1 }
-                        }
-                        .staggerEntrance(index: index + 2, base: Motion.menuDelay)
-                    }
+                if pairedFields {
+                    // iPhone Duo's clamshell and tent: two fields stand side by side
+                    FocusRow(gap: DialogLayout.duoFieldGap) { dialogFields }
+                } else {
+                    FocusColumn(gap: DialogLayout.fields.gap) { dialogFields }
                 }
             }
         }
@@ -83,27 +132,26 @@ struct DialogLayer: View {
         .padding(.bottom, stage.px(fields ? DialogLayout.ringRoom : 0))
         // The buttons and the alternative under them breathe apart too
         let footer = FocusColumn(gap: DialogLayout.alternative.gap) {
-            FocusRow(gap: stage.compact ? Compact.buttonGap : 24) {
+            // iPhone Duo's clamshell and tent are low and wide: the alternative stands in the buttons' row
+            let low = duo?.low == true
+            FocusRow(gap: low ? DialogLayout.duoButtonGap : stage.compact ? Compact.buttonGap : 24) {
                 FocusItem(id: Self.confirmID, model: layers.focus, action: confirm) { focused in
                     PillButton(label: spec.confirm, icon: Symbols.check, primary: true, focused: focused)
                 }
                 FocusItem(id: Self.cancelID, model: layers.focus, clickCue: .back, action: layers.back) { focused in
                     PillButton(label: L("common_cancel"), focused: focused)
                 }
+                if low, let alternative = spec.alternative { alternativeItem(alternative) }
             }
             .staggerEntrance(index: spec.fields.count + 2, base: Motion.menuDelay)
             // While the keyboard is up on a compact stage the alternative steps out: the room above the keyboard is the field's
             // (iPhone landscape: the SteamGridDB key field was cut to a sliver under the title); it is back when typing ends
-            if let alternative = spec.alternative, keyboardTop == nil || !stage.compact {
-                FocusItem(id: Self.alternativeID, model: layers.focus, action: {
-                    layers.close()
-                    alternative.open()
-                }) { focused in
-                    PillButton(label: alternative.label, icon: alternative.icon, focused: focused, compact: true)
-                }
-                .staggerEntrance(index: spec.fields.count + 3, base: Motion.menuDelay)
+            if let alternative = spec.alternative, !low, keyboardTop == nil || !stage.compact {
+                alternativeItem(alternative)
+                    .staggerEntrance(index: spec.fields.count + 3, base: Motion.menuDelay)
             }
         }
+        .background { rowProbe }
         .padding(.top, stage.px(DialogLayout.footerTop(fields: fields)))
         // The last field and the buttons breathe apart across the two parts: the footer moves down into the card's padding, the card
         // keeps its size (Android DialogLayer.kt, placement)
@@ -218,6 +266,8 @@ enum DialogLayout {
     /// inner edge on a compact stage too (L13), where a field across the card's whole width came within 10 px of it.
     static let fieldWidth = 560.0
 
+    /// The card's width in iPhone Duo's clamshell: its half is low, so the note takes fewer lines.
+    static let duoLow = 1075.0, duoFieldGap = 28.0, duoButtonGap = 22.0
     /// The card's width: 760, on a compact stage at most the stage less 48 px on each side (Android DialogLayer.kt).
     static func cardWidth(_ stage: Stage) -> Double { stage.compact ? min(760, stage.width - 2 * 48) : 760 }
 

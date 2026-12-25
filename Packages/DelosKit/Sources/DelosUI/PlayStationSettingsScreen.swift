@@ -11,6 +11,7 @@ import SwiftUI
 struct PlayStationSettingsScreen: View {
     let focus: FocusModel
     let navigator: Navigator
+    @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(Toasts.self) private var toasts: Toasts?
@@ -172,8 +173,8 @@ struct PlayStationSettingsScreen: View {
                 .offset(y: stage.px(SettingsLayout.top(stage)))
             // The help beside a compact list where its dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
             let beside = SettingsFit.variant(stage, rowsTop: top + 14) == .beside
-            if stage.duo != nil {
-                // iPhone Duo: the list alone, as in Settings, its help on the left half
+            if stage.duo != nil || duo?.pose == .tent {
+                // iPhone Duo and its tent: the list alone, as in Settings, its help on the left half
                 list
                     .environment(\.rowCarriesHelp, true)
                     .padding(.horizontal, -stage.px(DuoSettings.plateRoom))

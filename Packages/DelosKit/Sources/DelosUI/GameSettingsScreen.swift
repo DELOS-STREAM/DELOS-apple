@@ -25,6 +25,7 @@ struct GameSettingsScreen: View {
     let navigator: Navigator
     let actions: ShellActions
     @Environment(\.delosColors) private var colors
+    @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
     @Environment(HostStore.self) private var hosts
     @State private var model: GameSettingsModel
@@ -89,6 +90,10 @@ struct GameSettingsScreen: View {
                                       rows: docked ? rows.map { Optional(info($0)) } + [nil] : [nil])
         ZStack(alignment: .topLeading) {
             GameBanner(hostID: hostID, app: app, blur: heroBlur)
+                .mask {
+                    // iPhone Duo: the strip ends softly at the side where the other half opens, the same closed and open; the left half lies under this area
+                    LinearGradient(stops: [.init(color: stage.duo == nil ? .black : .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .leading, endPoint: .trailing)
+                }
             // The eyebrow and the app's name (it keeps at least ``GameSettingsLayout/titleMin`` where the tabs need the room), the
             // tabs with their custom counts and Reset all as a circle, its accent badge the count of custom settings
             SettingsHeader(
@@ -101,8 +106,8 @@ struct GameSettingsScreen: View {
                 .offset(y: stage.px(headTop))
             // The content under the header row turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
             ZStack(alignment: .topLeading) {
-                if stage.duo != nil {
-                    // iPhone Duo: the list alone, as in Settings; where a value comes from and what more there is to say stand on the left half
+                if stage.duo != nil || duo?.pose == .tent {
+                    // iPhone Duo and its tent: the list alone, as in Settings; where a value comes from and what more there is to say stand on the left half
                     list(rows, current: current)
                         .environment(\.rowCarriesHelp, true)
                         .padding(.leading, stage.px(edges.left - DuoSettings.plateRoom))
@@ -815,10 +820,6 @@ private struct GameBanner: View {
             LinearGradient(stops: [
                 .init(color: .black, location: 0), .init(color: .black, location: 0.35), .init(color: .clear, location: 1),
             ], startPoint: .top, endPoint: .bottom)
-            .mask {
-                // iPhone Duo: the strip ends softly at the side where the other half opens, the same closed and open
-                LinearGradient(stops: [.init(color: stage.duo == nil ? .black : .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .leading, endPoint: .trailing)
-            }
         }
         .allowsHitTesting(false)
         .task(id: "\(GameArt.key(hostID, app.id))#\(art.artwork.revision(hostID: hostID, appID: app.id))/\(blur)/\(area.width)x\(area.height)") {

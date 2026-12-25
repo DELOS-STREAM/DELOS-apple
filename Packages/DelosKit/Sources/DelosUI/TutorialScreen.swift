@@ -83,6 +83,8 @@ struct TutorialScreen: View {
     @State private var owner = InputOwner()
     @Environment(Navigator.self) private var navigator
     @Environment(\.delosColors) private var colors
+    /// The stage's width when the lesson's menu opened.
+    @State private var menuWidth = 0.0
     @Environment(\.stage) private var shell
     private var stage: Stage { shell.withoutRail }
     @Environment(\.reducedMotion) private var reduced
@@ -340,6 +342,7 @@ struct TutorialScreen: View {
         let state = flow.lesson
         let lesson = flow.lessonId
         state.menu = true
+        menuWidth = stage.width
         let frame = focus.focused.flatMap { focus.registeredFrames[$0] } ?? focus.registeredFrames[AnyHashable(TutorialCovers.id(1))]
         actions.layers.openContextMenu(tutorialGameMenu { if lesson == .back { state.pickedRow = true } }, anchor: frame)
     }
@@ -347,6 +350,15 @@ struct TutorialScreen: View {
     /// The menu layer opened or closed: closing it is the Back lesson (B, a tap beside it); a row chosen there is a wrong press and the
     /// menu comes back.
     private func layerChanged(was: Bool, open: Bool) {
+        // iPhone Duo was turned or folded, which closes a menu whose place is gone: that is no step of the lesson, its menu opens again
+        if was, !open, flow.lesson.menu, menuWidth != stage.width {
+            let token = flow.token, cover = AnyHashable(TutorialCovers.id(1))
+            Task {
+                await focus.settled(cover)
+                if flow.token == token { openMenu() }
+            }
+            return
+        }
         let state = flow.lesson
         guard was, !open, state.menu else { return }
         state.menu = false

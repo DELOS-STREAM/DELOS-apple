@@ -1,0 +1,78 @@
+import SwiftUI
+import Testing
+@testable import DelosUI
+
+/// The pages, the popovers and the text keyboard on iPhone Duo in its poses.
+@MainActor @Suite struct ScreensDuoTests {
+    private static let poses = DuoTests.all.map { Duo($0) }
+
+    private static func keyboard(_ duo: Duo) -> (place: DuoKeyboard, body: Double, units: Double, rows: [[KeyDef]]) {
+        let host = TextEntry(), rows = host.state.rows
+        let units = TextKeyboardMetrics.units(rows), place = DuoKeyboard(duo)
+        let metrics = TextKeyboardMetrics(width: place.area.width / duo.unit, height: place.area.height / duo.unit, compact: true, units: units,
+                                          rows: max(rows.count, 1), hintBar: 106, maxKey: DuoKeyboard.maxKey)
+        return (place, place.split.map { TextKeyboardMetrics.splitBody(metrics.bodyWidth, $0, units: units) } ?? metrics.bodyWidth, units, rows)
+    }
+
+    @Test func theKeyboardIsWhereTheHandsAre() throws {
+        for duo in Self.poses {
+            let place = DuoKeyboard(duo)
+            #expect(duo.window.contains(place.area) && duo.window.contains(place.field), "\(duo.pose)")
+            #expect((place.split != nil) == (duo.pose == .book))
+            // As drawn, with the keyboard's margin at both sides
+            if let fold = duo.fold { #expect(!place.field.insetBy(dx: KeyboardMetrics.side * duo.unit, dy: 0).intersects(fold), "\(duo.pose)") }
+            if duo.pose == .clamshell { #expect(place.area.minY >= duo.main.maxY) }
+        }
+    }
+
+    /// Opening the closed device moves no key.
+    @Test func theOpenKeyboardStandsWhereTheClosedOneDid() throws {
+        let closed = try #require(Self.poses.first { $0.pose == .closed }), open = try #require(Self.poses.first { $0.pose == .open })
+        #expect(DuoKeyboard(closed).area.size == DuoKeyboard(open).area.size)
+        #expect(closed.window.maxX - DuoKeyboard(closed).area.maxX == open.window.maxX - DuoKeyboard(open).area.maxX)
+    }
+
+    @Test func noKeyOfTheBookReachesTheFold() throws {
+        let duo = try #require(Self.poses.first { $0.pose == .book })
+        let (place, body, units, _) = Self.keyboard(duo)
+        let split = try #require(place.split)
+        for row in [Array(repeating: 1.0, count: 12), [1.5] + Array(repeating: 1, count: 9) + [1.5], [1.5, 1, 5, 1, 1, 1.5]] {
+            let free = body - TextKeyboardMetrics.keyGap * Double(row.count - 1), total = row.reduce(0, +)
+            var x = 0.0
+            let spans = row.map { weight in defer { x += free * weight / total + TextKeyboardMetrics.keyGap }; return KeySpan(start: x, end: x + free * weight / total) }
+            let places = TextKeyboardMetrics.places(spans, body: body, split: split, units: units)
+            #expect(Set(places.map(\.col)).count == row.count && Set(places.map(\.id)).count == places.count)
+            for place in places {
+                #expect(place.end <= split.left + 0.01 || place.start >= split.right - 0.01, "\(place)")
+                #expect(place.start >= 0 && place.end <= split.total + 0.01)
+            }
+        }
+    }
+
+    @Test func withoutASplitEveryKeyStaysAtItsSpan() {
+        let spans = [KeySpan(start: 0, end: 80), KeySpan(start: 86, end: 500), KeySpan(start: 506, end: 600)]
+        #expect(TextKeyboardMetrics.places(spans, body: 600, split: nil, units: 6).map(\.start) == [0, 86, 506])
+    }
+
+    @Test func theDeviceTableStandsBesideTheRail() {
+        for duo in Self.poses {
+            let stage = duo.stage(in: duo.main), card = DeviceDetailsTable.Columns(stage, duo).card
+            #expect(card <= stage.width - stage.safe.leading - stage.safe.trailing - 2 * Duo.margin + 0.01, "\(duo.pose)")
+        }
+    }
+
+    @Test(arguments: [105.0, 160, 215], [180.0, 240, 330]) func theCodeOfTheKeyPageKeepsAReadableSize(head: Double, steps: Double) throws {
+        let duo = try #require(Self.poses.first { $0.pose == .closed }), stage = duo.stage(in: duo.main)
+        let plan = PhoneKeyLayout.duoPlan(area: stage.contentArea().height, head: head, steps: steps, status: 80)
+        #expect(plan.qr >= PhoneKeyLayout.duoMinQR && plan.qr <= PhoneKeyLayout.qr)
+    }
+
+    /// A page without the shell's bars has the rail's room, in the poses with a rail only.
+    @Test func aPageWithoutBarsHasTheWholeWidth() {
+        for duo in Self.poses {
+            let stage = duo.stage(in: duo.main), whole = stage.withoutRail
+            #expect(abs(whole.width - stage.width) < 0.01 && whole.scale == stage.scale)
+            if duo.rail == nil { #expect(whole == stage) } else { #expect(whole.duo == nil && whole.safe.trailing == 0 && whole.safe.top == DuoSettings.cameraRoom) }
+        }
+    }
+}

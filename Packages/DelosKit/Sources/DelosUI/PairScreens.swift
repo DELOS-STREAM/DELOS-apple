@@ -131,7 +131,20 @@ enum PairFailure: Equatable {
 
 extension Duo {
     /// The factor of the big circles above the fold of the clamshell; nil in every other pose.
-    var lowCircles: Double? { pose == .clamshell ? CircleRowLayout.duoLow / CircleRowLayout.bigCircle : nil }
+    /// A low, wide area: the clamshell's upper half and the tent. A page stands side by side there instead of one part under the other.
+    var low: Bool { pose == .clamshell || pose == .tent }
+
+    /// The tent has the camera and the rounded corners at its sides: its circles stand closer.
+    var tentItem: Double? { pose == .tent ? CircleRowLayout.duoTentItem : nil }
+
+    var lowCircles: Double? {
+        switch pose {
+        case .clamshell: CircleRowLayout.duoLow / CircleRowLayout.bigCircle
+        case .tent: CircleRowLayout.duoTent / CircleRowLayout.bigCircle
+        case .closed, .open, .book: CircleRowLayout.duoBig / CircleRowLayout.bigCircle
+        case .tall: nil
+        }
+    }
 }
 
 // MARK: Screens
@@ -146,7 +159,7 @@ enum CircleRowLayout {
 
     /// iPhone Duo (``CircleFlow``): the gap beside a big item, between two rows, and the sizes of the profile's five actions, which stand three and two
     /// beside the rail and in one row on the upright inner display. A clamshell's half is low: its big circles are ``duoLow``.
-    static let duoGap = 48.0, duoRowGap = 40.0, duoSmall = 152.0, duoSmallItem = 184.0, duoSmallGap = 22.0, duoLow = 150.0
+    static let duoGap = 48.0, duoRowGap = 40.0, duoSmall = 152.0, duoSmallItem = 184.0, duoSmallGap = 22.0, duoLow = 150.0, duoBig = 164.0, duoTent = 126.0, duoTentItem = 180.0, duoTentGap = 16.0
 
     /// A circle and a big one (Devices, Pair a PC) at the prototype's size.
     static let circle = 176.0, bigCircle = 220.0
@@ -228,7 +241,7 @@ struct CircleRow<Content: View>: View {
             .glideRingHost(focusScale: c.focusScale, ring: c.ring, gap: c.ringGap)
         } else if duo != nil {
             // iPhone Duo: every circle is in sight, in as many rows as they need
-            CircleFlow(gap: stage.px(duoGap), rowGap: stage.px(CircleRowLayout.duoRowGap)) { content() }
+            CircleFlow(gap: stage.px(duo?.pose == .tent ? min(duoGap, CircleRowLayout.duoTentGap) : duoGap), rowGap: stage.px(CircleRowLayout.duoRowGap)) { content() }
                 .glideRingHost(focusScale: CircleRowLayout.focusScale, ring: CircleRowLayout.ring, gap: CircleRowLayout.ringGap)
         } else {
             // The 40 px around the circles keep the ring and glow of the first and last from being cut where the row scrolls; they
@@ -372,17 +385,17 @@ struct PairPCScreen: View {
                         CircleItem(
                             icon: Symbols.desktopWindows, label: host.name, meta: L(PairList.status(host)),
                             metaDot: host.reachability == .online ? .onlineGreen : nil, selected: host.pin != nil,
-                            pulse: host.reachability == .online && host.pin == nil, scale: scale, focused: focused
+                            pulse: host.reachability == .online && host.pin == nil, width: duo?.tentItem, scale: scale, focused: focused
                         )
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
                 FocusItem(id: "address", model: focus, action: onAddress) { focused in
-                    CircleItem(icon: Symbols.addAddress, label: L("pairing_pc_address"), meta: L("pairing_pc_address_hint"), scale: scale, focused: focused)
+                    CircleItem(icon: Symbols.addAddress, label: L("pairing_pc_address"), meta: L("pairing_pc_address_hint"), width: duo?.tentItem, scale: scale, focused: focused)
                 }
                 .staggerEntrance(index: min(shown.count + 1, Motion.staggerCap))
                 FocusItem(id: "search", model: focus, action: searchAgain) { focused in
-                    CircleItem(icon: Symbols.refresh, label: L("pairing_pc_search_again"), meta: L("pairing_pc_network"), scale: scale, focused: focused)
+                    CircleItem(icon: Symbols.refresh, label: L("pairing_pc_search_again"), meta: L("pairing_pc_network"), width: duo?.tentItem, scale: scale, focused: focused)
                 }
                 .staggerEntrance(index: min(shown.count + 2, Motion.staggerCap))
             }

@@ -131,9 +131,12 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
         let _ = BodyCount.note("header", of: focus)
         let edges = SettingsHeaderLayout.edges(stage)
         let size = SettingsLayout.searchSize(stage)
-        let kept = min(titleWidth, titleKeeps)
-        let left = edges.left + kept + SettingsHeaderLayout.titleGap
         let right = stage.width - edges.right - size - SettingsLayout.searchGap
+        // iPhone Duo's tent: where a long title leaves the named tab no room it steps out, the bar over it names the place already
+        let untitled = duo != nil && titleKeeps == .infinity
+            && right - edges.left - titleWidth - SettingsHeaderLayout.titleGap < DuoSettings.tabsNeed(count: tabs.count, label: labelWidths[selected] ?? 0)
+        let kept = untitled ? 0 : min(titleWidth, titleKeeps)
+        let left = edges.left + (untitled ? 0 : kept + SettingsHeaderLayout.titleGap)
         let collapse = SettingsHeaderLayout.collapses(stage, room: right - left, tabs: tabs, labelWidths: labelWidths)
         // The title has what the placed row leaves it, never less than it keeps (a row may overhang its room by TabRowLayout.overhang)
         let titleRoom = duo != nil ? kept : max(kept, tabsX + ShoulderLabel.outset - SettingsHeaderLayout.titleGap - edges.left)
@@ -153,6 +156,7 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
             }
             title()
                 .frame(width: stage.px(titleRoom), alignment: .leading)
+                .opacity(untitled ? 0 : 1)
                 .offset(x: stage.px(edges.left))
             button()
                 .offset(x: stage.px(stage.width - edges.right - size))

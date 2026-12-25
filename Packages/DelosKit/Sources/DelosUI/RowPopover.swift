@@ -175,6 +175,7 @@ struct RowPopover: View {
                 Color.black.opacity(0.25)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onClose)
+                    .duoBleed()
                 ZStack(alignment: .topLeading) {
                     PopoverGlass(shape: shape, blurred: true)
                     content(listHeight: layout.list, width: place.card.width, height: place.card.height)

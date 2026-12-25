@@ -71,7 +71,7 @@ struct DevicesScreen: View {
         let paired = DevicesLogic.paired(hosts.hosts)
         // Android DeviceScreens.kt `CenterColumn(gap = 48f)` (L2)
         CenterColumn(gap: 48) {
-            Heading(title: L("devices_title"), sub: L("devices_note"))
+            Heading(title: L("devices_title"), sub: duo?.pose == .tent ? nil : L("devices_note"))
                 // The places run top-down and left to right, as Android composes them: the headline, the PCs, then the pair circle
                 .staggerEntrance(index: 0)
             CircleRow {
@@ -85,12 +85,12 @@ struct DevicesScreen: View {
                             icon: Symbols.desktopWindows, label: host.name,
                             meta: DevicesLogic.status(host, active: active),
                             metaDot: host.reachability == .online ? .onlineGreen : nil,
-                            selected: active, scale: duo?.lowCircles, focused: focused)
+                            selected: active, width: duo?.tentItem, scale: duo?.lowCircles, focused: focused)
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
                 FocusItem(id: "pair", model: focus, action: onPair) { focused in
-                    CircleItem(icon: Symbols.addDevice, label: L("devices_pair_new"), meta: L("devices_pair_new_meta"), scale: duo?.lowCircles, focused: focused)
+                    CircleItem(icon: Symbols.addDevice, label: L("devices_pair_new"), meta: L("devices_pair_new_meta"), width: duo?.tentItem, scale: duo?.lowCircles, focused: focused)
                 }
                 .staggerEntrance(index: min(paired.count + 1, Motion.staggerCap))
             }

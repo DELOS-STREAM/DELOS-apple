@@ -51,6 +51,8 @@ enum CreateProfileFit {
     /// room across for a row of pills ([width]: the content area's width less the pills' focus reach at both ends).
     struct Stage: Equatable, Sendable {
         var compact: Bool, compactScale: Double, compactRowGap: Double, areaToday: Double, area: Double, width: Double
+        /// An avatar's circle.
+        var avatar = CreateProfileFit.avatar
     }
 
     /// A layout, the column's [gap], the [headGap] above the avatars, whether the heading shows its [note], the [pill]'s width, and
@@ -69,7 +71,7 @@ enum CreateProfileFit {
     static func gap(_ stage: Stage) -> Double { max(designGap * (stage.compact ? stage.compactScale : 1), floor) }
 
     /// The heading → avatars gap on [stage]: the column's gap, at least a focused avatar's reach and the focus air from the note.
-    static func headGap(_ stage: Stage) -> Double { max(gap(stage), rowGap(avatar * (stage.compact ? stage.compactScale : 1))) }
+    static func headGap(_ stage: Stage) -> Double { max(gap(stage), rowGap(stage.avatar * (stage.compact ? stage.compactScale : 1))) }
 
     /// Today's column: two rows of eight on a standard stage, four rows of four in the compact stage's scrolling column.
     static func todayHeight(_ parts: Parts, _ stage: Stage) -> Double {

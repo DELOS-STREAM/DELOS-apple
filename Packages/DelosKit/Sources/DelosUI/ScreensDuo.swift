@@ -214,7 +214,13 @@ struct DevicesDuoSide: View {
                     }
                 }
                 let recent = recentApps(host, apps)
-                if !recent.isEmpty {
+                if recent.isEmpty {
+                    if apps.isEmpty { PairWays() } else {
+                        DuoCard {
+                            VStack(spacing: 0) { ForEach(apps.prefix(8), id: \.id) { app in DuoLine(icon: Symbols.sportsEsports, label: app.title) } }
+                        }
+                    }
+                } else {
                     DuoCard(title: L("playtime_eyebrow_last")) {
                         VStack(spacing: 0) {
                             ForEach(recent, id: \.id) { app in
@@ -236,12 +242,14 @@ struct DevicesDuoSide: View {
 
 /// Beside pairing: the three ways to add a PC.
 struct PairDuoSide: View {
-    var body: some View {
-        DuoCards {
-            way(Symbols.dialpad, "pairing_pc_with_pin", "pairing_pin_note")
-            way(Symbols.password, "pairing_pc_with_code", "pairing_otp_note")
-            way(Symbols.addAddress, "pairing_pc_address", "devices_address_note")
-        }
+    var body: some View { DuoCards { PairWays() } }
+}
+
+private struct PairWays: View {
+    @ViewBuilder var body: some View {
+        way(Symbols.dialpad, "pairing_pc_with_pin", "pairing_pin_note")
+        way(Symbols.password, "pairing_pc_with_code", "pairing_otp_note")
+        way(Symbols.addAddress, "pairing_pc_address", "devices_address_note")
     }
 
     private func way(_ icon: String, _ title: String, _ text: String) -> some View {
@@ -340,10 +348,17 @@ struct DeviceDuoSide: View {
             (SettingKey.gamepadMotionFallback.rawValue, device.deviceMotion),
         ]
         DuoCards {
-            ForEach(abilities.compactMap { ability in SettingsCatalog.spec(ability.id).map { ($0, ability.on) } }, id: \.0.id) { spec, on in
-                DuoCard {
-                    HStack(spacing: stage.px(18)) {
-                        DuoLine(icon: spec.icon, label: spec.label, value: L(on ? "common_on" : "common_off"))
+            DuoCard {
+                VStack(spacing: stage.px(18)) {
+                    ForEach(abilities.compactMap { ability in SettingsCatalog.spec(ability.id).map { ($0, ability.on) } }, id: \.0.id) { spec, on in
+                        HStack(spacing: stage.px(18)) {
+                            DuoLine(icon: spec.icon, label: spec.label)
+                            // What the device can do, not whether it is switched on
+                            SymbolView(symbol: on ? Symbols.checkCircle : Symbols.close, size: 34, color: on ? .onlineGreen : colors.text3)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(spec.label)
+                        .accessibilityValue(L(on ? "common_on" : "common_off"))
                     }
                 }
             }

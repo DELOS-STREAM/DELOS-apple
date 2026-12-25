@@ -306,8 +306,8 @@ struct SettingsScreen: View {
                 title: { HeaderTitle(text: L("settings_screen_title")) },
                 button: { SearchCircle(focus: focus, id: Self.searchID, action: openSearch) })
                 .offset(y: stage.px(SettingsLayout.top(stage)))
-            if stage.duo != nil {
-                // iPhone Duo: the list alone, its focused row carries its own help and controls (``SettingRowView``); the row's room for its
+            if stage.duo != nil || duo?.pose == .tent {
+                // iPhone Duo (and its tent, too low for a panel or a dock): the list alone, its focused row carries its own help and controls (``SettingRowView``); the row's room for its
                 // plate lies in the margins. What more there is to say stands on the left half when open (``SettingsDuoSide``)
                 list
                     .environment(\.rowCarriesHelp, true)

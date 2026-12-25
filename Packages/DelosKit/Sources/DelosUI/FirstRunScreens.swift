@@ -23,6 +23,7 @@ struct CreateProfileScreen: View {
     @State private var measured: [Part: CGSize] = [:]
     @Environment(\.stage) private var stage
     @Environment(\.duo) private var duo
+    @Environment(\.delosColors) private var colors
 
     init(
         editing: Bool, initial: Profile?, focus: FocusModel, actions: ShellActions,
@@ -79,7 +80,8 @@ struct CreateProfileScreen: View {
             compact: stage.compact, compactScale: stage.compactScale,
             compactRowGap: CreateProfileFit.rowGap(CreateProfileFit.avatar * stage.compactScale),
             areaToday: stage.contentArea().height, area: stage.contentArea(reach: reach).height,
-            width: stage.duo == nil ? stage.width - 2 * Compact.side - stage.safe.leading - stage.safe.trailing - 2 * reach : stage.width - stage.safe.trailing - 2 * Duo.margin)
+            width: stage.duo == nil ? stage.width - 2 * Compact.side - stage.safe.leading - stage.safe.trailing - 2 * reach : stage.width - stage.safe.trailing - 2 * Duo.margin,
+            avatar: avatarSide)
     }
 
     private enum Part: Hashable { case heading, title, avatar, name, create, actions }
@@ -92,8 +94,8 @@ struct CreateProfileScreen: View {
             measure(.heading) { Heading(title: title, sub: note) }
             measure(.title) { Heading(title: title) }
             measure(.avatar) {
-                CircleItem(icon: first.icon, label: first.label, big: false, avatar: first, selected: false, diameter: 144, width: 184,
-                           labelGap: CircleRowLayout.labelGap(144 * stage.compactScale), focused: false)
+                CircleItem(icon: first.icon, label: first.label, big: false, avatar: first, selected: false, diameter: avatarSide, width: avatarCell,
+                           labelGap: CircleRowLayout.labelGap(avatarSide * stage.compactScale), focused: false)
             }
             measure(.name) { nameRow(measuring: true) }
             measure(.create) { createButton(focused: false) }
@@ -119,6 +121,24 @@ struct CreateProfileScreen: View {
                   width: width)
     }
 
+    /// iPhone Duo beside its rail and in the clamshell: Change name beside the name has no room, so the name itself is the button.
+    /// The avatars of the one-row layouts; smaller in iPhone Duo's low tent.
+    private var avatarSide: Double { duo?.pose == .tent ? 104 : 144 }
+    private var avatarCell: Double { duo?.pose == .tent ? 150 : AvatarGridLayout.cell }
+
+    private var nameIsButton: Bool { stage.duo != nil || duo?.low == true }
+
+    private func nameButton(_ width: Double, moves: [FocusDirection: AnyHashable]) -> some View {
+        let wide = stage.duo == nil ? width : stage.width - stage.safe.trailing - 2 * Duo.margin
+        return FocusItem(id: Self.changeNameID, model: focus, moves: moves, action: askName) { focused in
+            namePill(wide)
+                .overlay(alignment: .trailing) { SymbolView(symbol: Symbols.edit, size: 32, color: focused ? colors.accentText : colors.text2).padding(.trailing, stage.px(32)) }
+                .focusLook(focused, scale: 1.03, ring: 5, glowBlur: 30, glowY: 8)
+        }
+        .accessibilityLabel(L("firstrun_create_change_name"))
+        .accessibilityValue(name)
+    }
+
     private func changeButton(focused: Bool) -> some View {
         PillButton(label: L("firstrun_create_change_name"), icon: Symbols.edit, focused: focused)
     }
@@ -131,8 +151,13 @@ struct CreateProfileScreen: View {
     @ViewBuilder private func nameRow(measuring: Bool = false, pill: Double = CreateProfileFit.namePill, moves: [FocusDirection: AnyHashable] = [:]) -> some View {
         // A breathing row (Android FirstRunScreens.kt): its gaps rest at the focus air at least and open beside the focused button
         FocusRow(gap: buttonGap) {
-            namePill(pill)
-            if measuring {
+            if nameIsButton {
+                if measuring { namePill(pill) } else { nameButton(pill, moves: moves) }
+            } else {
+                namePill(pill)
+            }
+            if nameIsButton {
+            } else if measuring {
                 changeButton(focused: false)
             } else {
                 FocusItem(id: Self.changeNameID, model: focus, moves: moves, action: askName) { changeButton(focused: $0) }
@@ -143,12 +168,18 @@ struct CreateProfileScreen: View {
     /// The name, Change name and Create / Save on one line (a breathing row).
     @ViewBuilder private func actionRow(measuring: Bool = false, pill: Double = CreateProfileFit.namePill, up: AnyHashable? = nil) -> some View {
         FocusRow(gap: buttonGap) {
-            namePill(pill)
+            if nameIsButton, !measuring {
+                nameButton(pill, moves: up.map { [.up: $0] } ?? [:])
+            } else {
+                namePill(pill)
+            }
             if measuring {
-                changeButton(focused: false)
+                if !nameIsButton { changeButton(focused: false) }
                 createButton(focused: false)
             } else {
-                FocusItem(id: Self.changeNameID, model: focus, moves: up.map { [.up: $0] } ?? [:], action: askName) { changeButton(focused: $0) }
+                if !nameIsButton {
+                    FocusItem(id: Self.changeNameID, model: focus, moves: up.map { [.up: $0] } ?? [:], action: askName) { changeButton(focused: $0) }
+                }
                 FocusItem(id: "create", model: focus, moves: up.map { [.up: $0] } ?? [:], action: submit) { createButton(focused: $0) }
             }
         }
@@ -184,7 +215,7 @@ struct CreateProfileScreen: View {
             Heading(title: title, sub: fit.note ? note : nil)
                 .staggerEntrance(index: 0)
                 .padding(.bottom, stage.px(fit.headGap - fit.gap))
-            avatarRow(side: 144, cell: AvatarGridLayout.cell) {
+            avatarRow(side: avatarSide, cell: avatarCell) {
                 // iPhone Duo's upright area has the room for two rows, which scroll together
                 let rows = twoRows(fit) ? 2 : 1, inRow = n / rows
                 VStack(alignment: .leading, spacing: stage.px(CreateProfileFit.rowGap)) {
@@ -198,8 +229,8 @@ struct CreateProfileScreen: View {
                             if a.index == (row + 1) * inRow - 1 { moves[.right] = Self.avatarID(row * inRow) }
                         }()
                         FocusItem(id: Self.avatarID(a.index), model: focus, moves: moves, action: { pick(a.index) }) { focused in
-                            CircleItem(icon: a.icon, label: a.label, big: false, avatar: a, selected: a.index == avatar, diameter: 144, width: 184,
-                                       labelGap: CircleRowLayout.labelGap(144), focused: focused)
+                            CircleItem(icon: a.icon, label: a.label, big: false, avatar: a, selected: a.index == avatar, diameter: avatarSide, width: avatarCell,
+                                       labelGap: CircleRowLayout.labelGap(avatarSide), focused: focused)
                         }
                         .staggerEntrance(index: min(a.index + 1, Motion.staggerCap))
                     }
