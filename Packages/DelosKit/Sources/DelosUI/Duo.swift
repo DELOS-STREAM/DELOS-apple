@@ -228,6 +228,7 @@ public struct Duo: Equatable, Sendable {
                 : DuoInsets(top: Self.contentTop, bottom: Self.contentBottom), size: rect.size, unit: unit,
             safe: EdgeInsets(top: 0, leading: pose == .tent ? safe.leading / unit : 0, bottom: bottom,
                              trailing: rail.map { rect.intersects($0) ? $0.width / unit : 0 } ?? (pose == .tent ? safe.trailing / unit : 0)))
+        if rail == nil, pose != .tent { stage.duoSide = StatusBarLayout.edge(safe: 0) }
         stage.footerless = pose == .clamshell && lower.map { rect.maxY <= $0.minY } == true
         return stage
     }
