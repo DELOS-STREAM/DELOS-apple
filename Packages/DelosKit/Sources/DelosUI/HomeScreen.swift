@@ -353,14 +353,9 @@ struct HomeScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .screenModal(sheetOpen ? sheetFocus : overview?.focus ?? duoLink.pictures?.focus)
-        // iPhone Duo: the library's filter is in the rail, and its left half shows what is open here
+        // iPhone Duo: the library's filter is in the rail
         .duoRailActions(duo?.rail != nil && offeredNow && overview == nil
             ? [DuoRailAction(id: "filter", icon: Symbols.filter, label: LibraryFilter.hintLabel(filters)) { openSheet() }] : [])
-        .onChange(of: DuoShown(overview: duo == nil ? nil : overview.map(ObjectIdentifier.init), sheet: duo != nil && sheetOpen), initial: true) { _, now in
-            guard duo != nil || duoLink.overview != nil || duoLink.sheetOpen else { return }
-            duoLink.overview = now.overview == nil ? nil : overview
-            duoLink.sheetOpen = now.sheet
-        }
         .onChange(of: duoLink.pictures?.viewer) { old, now in
             guard old != nil, now == nil, let session = duoLink.pictures else { return }
             duoLink.closed()
@@ -445,12 +440,6 @@ struct HomeScreen: View {
             session.targets.rest = rest
         }
         navigator.takeInput(focus) { command in capture(command) }
-    }
-
-    /// What iPhone Duo's left half has to know of this screen.
-    private struct DuoShown: Equatable {
-        let overview: ObjectIdentifier?
-        let sheet: Bool
     }
 
     // MARK: Game overview
@@ -1116,7 +1105,7 @@ struct GameLibrary: View {
                 LibraryCovers(
                     hostID: hostID, apps: apps, focus: focus, actions: actions, running: running, last: last, menuOpen: menuOpen,
                     covers: covers, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad), descent: descent,
-                    focusedIndex: current, spots: spots)
+                    focusedIndex: current, spots: spots, picture: metrics.duo?.boxes != nil && metadata.details(for: shown).map { !OverviewContent.media($0).isEmpty } ?? false)
                     .equatable()
                     .anchoredRowContent(follow)
                     .focusDrivenScroll()
@@ -1151,10 +1140,11 @@ struct GameLibrary: View {
                 spots.configure(now)
             }
             // iPhone Duo turned or half folded has covers of another size: the focused one stays at the row's start
-            .onChange(of: covers) { _, _ in
+            .onChange(of: covers) { old, _ in
                 guard duo != nil else { return }
+                let motion = old.wideWidth == HomeDuoLayout.columnWide && !reduceMotion ? DuoMotion.unfold : DuoMotion.animation(reduced: reduceMotion)
                 follow.glide.stop()
-                withAnimation(DuoMotion.animation(reduced: reduceMotion)) { position.scrollTo(x: place(current)) }
+                withAnimation(duo?.unfolded == true ? motion : nil) { position.scrollTo(x: place(current)) }
             }
             .onScrollGeometryChange(for: RowSpots.Geometry.self) { geometry in
                 RowSpots.Geometry(offset: geometry.contentOffset.x, viewport: geometry.containerSize.width)
@@ -1214,14 +1204,6 @@ struct GameLibrary: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        // iPhone Duo's left half shows the game of the info block
-        .onChange(of: duo == nil ? nil : HomeDuoLink.Game(hostID: hostID, app: shown, travel: follower.travel, passing: follower.passing), initial: true) { _, now in
-            guard let now else { return }
-            HomeDuoLink.shared.show(now, from: follow)
-        }
-        .onChange(of: duo == nil ? nil : apps.first.map { AnyHashable(Self.id($0)) }, initial: true) { _, now in
-            if let now { HomeDuoLink.shared.first = now }
-        }
         .firstUseHint(firstUse, host: actions.hints, ready: !apps.isEmpty, content: FirstUseHintTexts.home(),
                       place: descent.active || layers.isOpen || actions.connection.isActive ? nil : .aboveEnd)
         .onChange(of: descent.active || menuOpen) { _, now in
@@ -1244,7 +1226,6 @@ struct GameLibrary: View {
             focus.carry = nil
             cancelWrap()
             infoRelease?.cancel()
-            HomeDuoLink.shared.leave(follow)
         }
         // The information of the game the focus rests on is looked up (the store decides from its cache whether it is due), not that of
         // the games a held direction passes (#102)
@@ -1393,6 +1374,8 @@ private struct LibraryCovers: View, Equatable {
     let focusedIndex: Int
     /// Where the row shows its content, per cover (``RowSpots``).
     let spots: RowSpots
+    /// The focused game has a picture in iPhone Duo's boxes over the row.
+    let picture: Bool
     @Environment(HostStore.self) private var hosts
     @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
@@ -1404,7 +1387,7 @@ private struct LibraryCovers: View, Equatable {
             // The focused index matters only to the covers' lift while an overview is there: each cover's focus follows its
             // own item, and the focused cover is drawn by its own focus (``slot``), so a focus step does not run this body
             && (a.descent.appID == nil && b.descent.appID == nil || a.focusedIndex == b.focusedIndex)
-            && a.spots === b.spots
+            && a.spots === b.spots && a.picture == b.picture
     }
 
     /// A or a tap on [app] opens its menu (another game runs on the PC) instead of starting it.
@@ -1416,8 +1399,8 @@ private struct LibraryCovers: View, Equatable {
 
     var body: some View {
         let keys = apps.map { AnyHashable(GameLibrary.id($0)) }
-        // iPhone Duo opened: the panel's pictures on the left half are nearer than the rail, whose lowest button Up leads to when closed
-        let up = duo?.side == nil ? nil : AnyHashable("nav-devices")
+        // iPhone Duo unfolded: over the row is the game's picture (``HomeDuoBoxes``), and beside that the rail
+        let up = duo?.rail == nil || duo?.unfolded == false ? nil : AnyHashable(picture ? HomeDuoPicture.id(0) : "nav-devices")
         HStack(spacing: stage.px(covers.gap)) {
             ForEach(Array(apps.enumerated()), id: \.element.id) { index, app in
                 let badge = coverBadge(app, index: index)
@@ -1473,6 +1456,21 @@ private struct LibraryCovers: View, Equatable {
     private func place(_ index: Int) -> CGRect {
         CoverPlaces(start: start, pad: pad, covers: covers, scale: stage.scale).place(index)
     }
+}
+
+/// The size a cover has in this frame while iPhone Duo unfolds: the cover and its mirror in the row's edge are both drawn from it, so one that
+/// appears on the way has the size of the moment.
+private struct CoverGlide<Content: View>: View, Animatable {
+    var width: CGFloat
+    var height: CGFloat
+    @ViewBuilder let content: (CGSize) -> Content
+
+    nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(width, height) }
+        set { (width, height) = (newValue.first, newValue.second) }
+    }
+
+    var body: some View { content(CGSize(width: width, height: height)) }
 }
 
 /// Where the covers of Home's row lie in its content (points): after the leading room [start], at each one's start in the row,
@@ -2086,6 +2084,9 @@ private struct Cover: View, Equatable {
     @State private var cueLift = 0.0
     /// The focused cover's Game info chip as laid out (points), which its placeholder title clears (``CoverChipClear``).
     @State private var chipSize = CGSize.zero
+    /// The first cover's size on iPhone Duo (points), which glides when the device unfolds; nil: its place's.
+    @State private var glided: CGSize?
+    @Environment(\.duo) private var duo
 
     /// What the row gives the cover; its art, state and environment redraw it by themselves.
     nonisolated static func == (a: Cover, b: Cover) -> Bool {
@@ -2108,14 +2109,22 @@ private struct Cover: View, Equatable {
     var body: some View {
         // Home's first-use hint lifts the focused cover above its scrim (HomeScreen.kt `hintLift`): the copy is made from this cover's
         // own values (its decoded art, its animation's state), so it shows the same picture in its first frame
-        HintLift(.home, enabled: focused, id: app.id, aim: { HomeHintAim.aim($0, wide: wide) }) {
-            face(focused: focused, copy: false)
-        } copy: {
-            HintLiftFocus { face(focused: $0, copy: true) }
+        let target = CGSize(width: stage.px(wide ? geometry.wide : geometry.tile), height: stage.px(geometry.height)), size = glided ?? target
+        CoverGlide(width: size.width, height: size.height) { size in
+            HintLift(.home, enabled: focused, id: app.id, aim: { HomeHintAim.aim($0, wide: wide) }) {
+                face(focused: focused, copy: false, size: size)
+            } copy: {
+                HintLiftFocus { face(focused: $0, copy: true, size: size) }
+            }
+            // In the row's faded edges a mirror made from this cover's own values dissolves in its place (``View/edgeDissolveMirrored(room:mirror:)``):
+            // the live cover, whose focus look animates, is never drawn inside the dissolve's effect layer
+            .edgeDissolveMirrored(room: EdgeDissolve.focusRoom) { face(focused: focused, copy: true, size: size) }
         }
-        // In the row's faded edges a mirror made from this cover's own values dissolves in its place (``View/edgeDissolveMirrored(room:mirror:)``):
-        // the live cover, whose focus look animates, is never drawn inside the dissolve's effect layer
-        .edgeDissolveMirrored(room: EdgeDissolve.focusRoom) { face(focused: focused, copy: true) }
+        // The first cover alone changes its shape with iPhone Duo's pose: it grows from the size it has
+        .onChange(of: target, initial: true) { old, now in
+            guard wide, geometry.roomy else { return }
+            withAnimation(duo?.unfolded != true || old == now ? nil : reduced ? DuoMotion.animation(reduced: true) : DuoMotion.unfold) { glided = now }
+        }
         .modifier(SpotVisibility(visible: $visible))
         .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
         // The overview's flight starts from the picture this cover shows and lands on it (``OverviewLauncher/pictures``)
@@ -2139,7 +2148,7 @@ private struct Cover: View, Equatable {
 
     /// The cover as drawn, its focus look included; [copy]: the lifted copy over the hint's scrim, which shows the still under its own
     /// player of the animation and writes nothing back.
-    private func face(focused: Bool, copy: Bool) -> some View {
+    private func face(focused: Bool, copy: Bool, size: CGSize) -> some View {
         let _ = BodyCount.note(copy ? "cover-copy" : "cover")
         let width = wide ? geometry.wide : geometry.tile
         let tone = CoverTone.of(focused: focused, menuOpen: menuOpen)
@@ -2151,7 +2160,7 @@ private struct Cover: View, Equatable {
                 if let shown {
                     Image(decorative: shown, scale: 1).resizable().scaledToFill()
                         .opacity(animating && !copy ? 0 : 1)
-                        .frame(width: stage.px(width), height: stage.px(geometry.height))
+                        .frame(width: size.width, height: size.height)
                         // The chosen animated cover plays over its still first frame, cropped and muted exactly like it, only while
                         // the cover is on screen; decoded no bigger than the cover (its focused size) needs
                         .overlay {
@@ -2223,7 +2232,7 @@ private struct Cover: View, Equatable {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.5), value: hint)
         }
-        .frame(width: stage.px(width), height: stage.px(geometry.height))
+        .frame(width: size.width, height: size.height)
         .clipShape(shape)
         // The online pulse of the start screen, around the selected game (`focusPulse`), inside the scaled layer
         .background { if focused, !LightLook.on { FocusPulse(corner: geometry.corner, copy: copy) } }

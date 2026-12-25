@@ -904,6 +904,8 @@ public struct DelosRoot: View {
     @State private var appearance: Appearance
     /// iPhone Duo's layout, animated from one pose to the next; nil on every other device.
     @State private var duo: Duo?
+    /// The closed picture stands on the open display until it unfolds.
+    @State private var duoHold: Task<Void, Never>?
     /// The shown screen's buttons in iPhone Duo's rail.
     @State private var railActions: [DuoRailAction] = []
     @State private var input: MenuInput?
@@ -1264,8 +1266,20 @@ public struct DelosRoot: View {
         // The one place where a pose becomes a layout: what stays does not move, the rest follows in this animation
         .onChange(of: DuoDevice.shared.window, initial: true) { old, now in
             let next = now.map { Duo($0) }
+            duoHold?.cancel()
             guard let shown = duo, let next, old != nil else { return duo = next }
-            withAnimation(DuoMotion.animation(from: shown, to: next, reduced: systemReduceMotion || appearance.reducedMotion)) { duo = next }
+            let reduced = systemReduceMotion || appearance.reducedMotion, motion = DuoMotion.animation(from: shown, to: next, reduced: reduced)
+            guard !shown.unfolded, next.unfolded, next.rail != nil else { return withAnimation(motion) { duo = next } }
+            // The closed picture first stands on the open display: also when the window and the open hinge come together
+            if shown.pose == .closed, var held = now {
+                held.unfolded = false
+                duo = Duo(held)
+            }
+            duoHold = Task {
+                try? await Task.sleep(for: DuoMotion.hold)
+                guard !Task.isCancelled else { return }
+                withAnimation(motion) { duo = next }
+            }
         }
         #endif
         // The shade follows a swipe, so it is already where the swipe left it when the swipe ends

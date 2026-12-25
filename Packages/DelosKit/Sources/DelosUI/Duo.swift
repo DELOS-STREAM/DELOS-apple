@@ -217,11 +217,12 @@ public struct DuoInsets: Equatable, Sendable {
 /// unfolds (``DuoUnfold``).
 public enum DuoMotion {
     public static let turn = Animation.timingCurve(0.3, 0, 0.1, 1, duration: 0.4)
-    /// The closed picture unfolds over the inner display, a moment after it is open.
-    public static let unfold = Animation.timingCurve(0.42, 0.02, 0.16, 1, duration: 0.88).delay(unfoldDelay)
-    static let unfoldDelay = 0.12
+    /// The closed picture unfolds over the inner display.
+    public static let unfold = Animation.timingCurve(0.42, 0.02, 0.16, 1, duration: 0.88)
+    /// It stands this long on the open display first, while iOS's own blur clears.
+    static let hold = Duration.milliseconds(320)
     /// ``Duo/side`` fades in while the column nears its place.
-    static let side = Animation.easeOut(duration: 0.42).delay(unfoldDelay + 0.43)
+    static let side = Animation.easeOut(duration: 0.42).delay(0.43)
 
     /// Nil where nothing may glide: between the two displays.
     public static func animation(from old: Duo, to now: Duo, reduced: Bool) -> Animation? {
