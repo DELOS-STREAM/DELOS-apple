@@ -9,6 +9,7 @@ struct ButtonCaptureLayer: View {
     let onTap: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
 
     /// Android's `fadeIn(tween(250))` and `fadeOut(tween(250))`: 250 ms with Compose's default `FastOutSlowInEasing`.
     static let fade = Animation.timingCurve(0.4, 0, 0.2, 1, duration: 0.25)
@@ -42,6 +43,7 @@ struct ButtonCaptureLayer: View {
         .padding(stage.px(compact ? 36 : 52))
         ZStack {
             colors.scrim.color.ignoresSafeArea()
+                .duoBleed()
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onTap)
             // What still does not fit scrolls inside the card with faded edges instead of being cut off, the last resort
@@ -54,7 +56,7 @@ struct ButtonCaptureLayer: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollEdgeFade(.vertical, FadeEdges(24))
             }
-            .frame(width: stage.px(compact ? min(820, stage.width - 2 * Compact.margin) : 820))
+            .frame(width: stage.px(compact ? min(820, (duo.map { $0.stage(in: $0.layer) } ?? stage).width - 2 * Compact.margin) : 820))
             .background(GlassShape(RoundedRectangle(cornerRadius: stage.px(40)), tint: colors.surface3, role: .panel))
             .overlay(RoundedRectangle(cornerRadius: stage.px(40)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
             .clipShape(RoundedRectangle(cornerRadius: stage.px(40)))
@@ -64,6 +66,7 @@ struct ButtonCaptureLayer: View {
             // The card is centred in the content area, clear of the status bar and the hint bar (ButtonCapture.kt, L1–L2)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentAreaPadding()
+            .duoLayer()
         }
     }
 }

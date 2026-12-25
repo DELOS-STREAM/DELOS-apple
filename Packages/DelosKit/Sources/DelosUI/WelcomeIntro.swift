@@ -79,7 +79,7 @@ struct WelcomeIntro: View {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.bottom, stage.px(30))
-                    .duoFilmMain()
+                    .duoFilmRoom()
                 // The version, in the info pill of Home's chips, in the bottom right corner 48 px inside the safe area; it rises in with
                 // the prompt (owner, 2026-12-15; WelcomeIntro.kt:177)
                 InfoChip(icon: Symbols.version, label: AboutSetting.version)

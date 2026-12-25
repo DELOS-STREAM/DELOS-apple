@@ -49,14 +49,14 @@ struct DuoKeyboard: Equatable {
 
     init(_ duo: Duo, digits: Bool = false) {
         switch duo.pose {
-        case .book where digits: (area, field) = (duo.main, duo.main)
-        case .closed, .open: (area, field) = (duo.main, duo.main)
+        case .book where digits: (area, field) = (duo.layer, duo.layer)
+        case .closed, .open: (area, field) = (duo.layer, duo.layer)
         case .clamshell: (area, field) = (duo.lower ?? duo.main, duo.lower ?? duo.main)
         case .tall, .tent: (area, field) = (duo.window, duo.window)
         case .book:
             area = CGRect(x: 0, y: 0, width: duo.window.width, height: duo.main.height)
-            field = duo.main
-            let fold = duo.fold ?? CGRect(x: duo.main.minX, y: 0, width: 0, height: 0), side = KeyboardMetrics.side
+            field = duo.layer
+            let fold = duo.fold ?? CGRect(x: duo.layer.minX, y: 0, width: 0, height: 0), side = KeyboardMetrics.side
             split = Split(left: fold.minX / duo.unit - 2 * side, right: fold.maxX / duo.unit, total: duo.window.width / duo.unit - 2 * side)
         }
     }

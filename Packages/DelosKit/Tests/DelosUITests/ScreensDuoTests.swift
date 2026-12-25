@@ -21,7 +21,7 @@ import Testing
             #expect((place.split != nil) == (duo.pose == .book))
             // As drawn, with the keyboard's margin at both sides
             if let fold = duo.fold { #expect(!place.field.insetBy(dx: KeyboardMetrics.side * duo.unit, dy: 0).intersects(fold), "\(duo.pose)") }
-            if duo.pose == .clamshell { #expect(place.area.minY >= duo.main.maxY) }
+            if duo.pose == .clamshell { #expect(place.area.minY >= duo.column.maxY) }
         }
     }
 
@@ -51,7 +51,7 @@ import Testing
 
     @Test func thePINPadStaysWholeInTheBook() throws {
         let duo = try #require(Self.poses.first { $0.pose == .book }), pad = DuoKeyboard(duo, digits: true)
-        #expect(pad.split == nil && pad.area == duo.main)
+        #expect(pad.split == nil && pad.area == duo.layer)
     }
 
     @Test func withoutASplitEveryKeyStaysAtItsSpan() {
@@ -61,7 +61,7 @@ import Testing
 
     @Test func theDeviceTableStandsBesideTheRail() {
         for duo in Self.poses {
-            let stage = duo.stage(in: duo.main), card = DeviceDetailsTable.Columns(stage, duo).card
+            let stage = duo.stage(in: duo.column), card = DeviceDetailsTable.Columns(stage, duo).card
             #expect(card <= stage.width - stage.safe.leading - stage.safe.trailing - 2 * Duo.margin + 0.01, "\(duo.pose)")
         }
     }
@@ -75,7 +75,7 @@ import Testing
     /// A page without the shell's bars has the rail's room, in the poses with a rail only.
     @Test func aPageWithoutBarsHasTheWholeWidth() {
         for duo in Self.poses {
-            let stage = duo.stage(in: duo.main), whole = stage.withoutRail
+            let stage = duo.stage(in: duo.column), whole = stage.withoutRail
             #expect(abs(whole.width - stage.width) < 0.01 && whole.scale == stage.scale)
             if duo.rail == nil { #expect(whole == stage) } else { #expect(whole.duo == nil && whole.safe.trailing == 0 && whole.safe.top == DuoSettings.cameraRoom) }
         }

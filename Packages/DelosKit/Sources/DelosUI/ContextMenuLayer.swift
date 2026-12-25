@@ -61,6 +61,13 @@ struct ContextMenuLayer: View {
             marginX: marginX, marginY: marginY, marginBottom: marginBottom, besideWhenCramped: stage.compact, underOnly: menu.underOnly)
     }
 
+    /// The caret's tip as a fraction of the layers' area, which on iPhone Duo may be more than this menu's half.
+    private func fraction(_ place: MenuPlacement) -> CGPoint {
+        guard let duo else { return CGPoint(x: place.tipX / stage.width, y: place.tipY / stage.height) }
+        let room = duo.menuRoom(anchor: anchor)
+        return CGPoint(x: (room.minX - duo.main.minX + stage.px(place.tipX)) / duo.main.width, y: (room.minY - duo.main.minY + stage.px(place.tipY)) / duo.main.height)
+    }
+
     var body: some View {
         let place = placement
         let room = L.caretDepth
@@ -89,7 +96,7 @@ struct ContextMenuLayer: View {
                 if measured { shown = true }
             }
             .onChange(of: place, initial: true) { _, now in
-                layers.menuTip = CGPoint(x: now.tipX / stage.width, y: now.tipY / stage.height)
+                layers.menuTip = fraction(now)
             }
     }
 }

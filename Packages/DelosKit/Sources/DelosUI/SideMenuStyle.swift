@@ -47,7 +47,7 @@ struct SideMenuStyle: Equatable, Sendable {
     init(device: Device = Self.device, stage: Stage) {
         switch device {
         case .tv: kind = .box
-        case .window: kind = stage.duo != nil || stage.largeWindow && stage.width >= Stage.compactWidth ? .box : .edge
+        case .window: kind = stage.duo != nil || stage.footerless || stage.largeWindow && stage.width >= Stage.compactWidth ? .box : .edge
         }
     }
 
@@ -56,7 +56,7 @@ struct SideMenuStyle: Equatable, Sendable {
     /// clear of it, ``contentInsets(_:)``); the box keeps ``gap(_:)`` away from the left, top and bottom edges of the
     /// screen, the same on all three as the eye measures it.
     ///
-    /// On a half of iPhone Duo the box keeps the content's margin all around and ends at the rail.
+    /// Beside iPhone Duo's rail the box keeps the content's margin all around and ends at the rail.
     func frame(_ stage: Stage, need: Double = 0) -> CGRect {
         if stage.duo != nil {
             return CGRect(x: Duo.margin, y: Duo.margin, width: min(Self.width, stage.width - Duo.margin - max(stage.railWidth, Duo.margin)),

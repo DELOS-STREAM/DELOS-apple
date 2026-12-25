@@ -68,13 +68,14 @@ struct DevicesScreen: View {
     @Environment(\.duo) private var duo
 
     var body: some View {
-        let paired = DevicesLogic.paired(hosts.hosts)
+        let paired = DevicesLogic.paired(hosts.hosts), circles = duo?.circles(paired.count + 1)
         // Android DeviceScreens.kt `CenterColumn(gap = 48f)` (L2)
-        CenterColumn(gap: 48) {
+        CenterColumn(gap: 48, minGap: duo?.pose == .clamshell ? CircleRowLayout.duoLowHead : 0) {
             Heading(title: L("devices_title"), sub: duo?.pose == .tent ? nil : L("devices_note"))
+                .duoLines()
                 // The places run top-down and left to right, as Android composes them: the headline, the PCs, then the pair circle
                 .staggerEntrance(index: 0)
-            CircleRow {
+            CircleRow(duoGap: circles?.gap ?? CircleRowLayout.duoGap) {
                 ForEach(Array(paired.enumerated()), id: \.element.id) { index, host in
                     let active = host.id == activeID
                     FocusItem(
@@ -85,15 +86,17 @@ struct DevicesScreen: View {
                             icon: Symbols.desktopWindows, label: host.name,
                             meta: DevicesLogic.status(host, active: active),
                             metaDot: host.reachability == .online ? .onlineGreen : nil,
-                            selected: active, width: duo?.tentItem, scale: duo?.lowCircles, focused: focused)
+                            selected: active, width: circles?.item, scale: duo?.lowCircles, focused: focused)
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
                 FocusItem(id: "pair", model: focus, action: onPair) { focused in
-                    CircleItem(icon: Symbols.addDevice, label: L("devices_pair_new"), meta: L("devices_pair_new_meta"), width: duo?.tentItem, scale: duo?.lowCircles, focused: focused)
+                    CircleItem(icon: Symbols.addDevice, label: L("devices_pair_new"), meta: L("devices_pair_new_meta"), width: circles?.item, scale: duo?.lowCircles, focused: focused)
                 }
                 .staggerEntrance(index: min(paired.count + 1, Motion.staggerCap))
             }
+            .id(circles?.gap)
+            .transition(.duoReflow)
         }
         .onAppear { hosts.startDiscovery() }
         .onDisappear { hosts.stopDiscovery() }

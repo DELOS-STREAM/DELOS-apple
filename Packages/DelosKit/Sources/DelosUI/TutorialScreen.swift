@@ -200,7 +200,7 @@ struct TutorialScreen: View {
         let flag: Bool
     }
 
-    /// The lessons and the present one, for the left half of the opened iPhone Duo; none during the intro and at the end.
+    /// The lessons and the present one, for iPhone Duo's panel; none during the intro and at the end.
     private var course: DuoTutorialModel.Course {
         guard flow.learning else { return .init() }
         let lessons = TutorialPlan.lessons(flow.input, flow.device)

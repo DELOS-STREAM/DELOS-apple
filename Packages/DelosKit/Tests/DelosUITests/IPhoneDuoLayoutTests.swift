@@ -73,44 +73,135 @@ import Testing
     static let all = [closed, inner(wide, upright, active: false), inner(wide, upright, active: true),
                       inner(high, across, active: true), inner(high, across, active: false)]
 
+    /// The same window before the device is open.
+    static func held(_ window: DuoWindow) -> DuoWindow {
+        var window = window
+        window.unfolded = false
+        return window
+    }
+
     @Test func thePoseComesFromTheWindowAndTheActiveFold() {
         #expect(DuoWindow(size: CGSize(width: 678, height: 466)).pose == .tent)
         #expect(Self.all.map(\.pose) == [.closed, .open, .book, .clamshell, .tall])
     }
 
-    /// The closed display's picture is the trailing half of the open one: same size, same stage, same distance from the trailing edge.
-    @Test func openingMovesNothingOfTheClosedPicture() {
-        let duos = Self.all.prefix(3).map { Duo($0) }
+    /// Until the device is open the closed display's picture stands on the trailing half: same size, same stage, same distance from the trailing edge.
+    @Test func theHeldPictureIsTheClosedOne() {
+        let duos = [Self.closed, Self.held(Self.all[1]), Self.held(Self.all[2])].map { Duo($0) }
         #expect(Set(duos.map { $0.stage(in: $0.main).width }) == [466 * 1.75])
         #expect(Set(duos.map { $0.stage(in: $0.main).height }) == [669 * 1.75])
-        #expect(duos.allSatisfy { $0.window.maxX == $0.main.maxX && $0.main.minY == 0 && $0.rail?.width == 84 && $0.rail?.maxX == $0.window.maxX })
-        #expect(Set(duos.map { $0.stage(in: $0.main).safe.trailing }) == [147])
-        #expect(DuoMotion.animation(from: .closed, to: .open, reduced: false) == nil && DuoMotion.animation(from: .book, to: .closed, reduced: false) == nil)
-        #expect(DuoMotion.animation(from: .tall, to: .clamshell, reduced: false) != nil)
+        #expect(duos.allSatisfy { $0.window.maxX == $0.main.maxX && $0.main.minY == 0 && $0.column == $0.main && $0.side == nil && !$0.unfolded })
+        #expect(Set(duos.map { $0.stage(in: $0.column).safe.trailing }) == [147])
+    }
+
+    /// Unfolded: the screen's column up to the fold, its panel between the fold and the rail, which has not moved.
+    @Test func theOpenDeviceUnfoldsThePicture() throws {
+        for window in Self.all[1...2] {
+            let duo = Duo(window), side = try #require(duo.side), rail = try #require(duo.rail)
+            #expect(duo.unfolded && duo.main == duo.window && duo.column.minX == 0 && duo.column.maxX == Self.upright.minX)
+            #expect(side.minX + Duo.margin * duo.unit == Self.upright.maxX && side.maxX == rail.minX)
+            #expect(rail == Duo(Self.held(window)).rail)
+            let column = duo.stage(in: duo.column), panel = duo.stage(in: side)
+            #expect(column.safe.trailing == 0 && column.width - 2 * Duo.margin > 725 && panel.safe.trailing == 0 && panel.width - 2 * Duo.margin > 613)
+        }
+        let seated = Duo(Self.all[3])
+        #expect(seated.unfolded && seated.column.maxY == Self.across.minY && seated.side?.minY == Self.across.maxY && seated.side == seated.lower)
+        // The hint bar is below the fold
+        #expect(seated.stage(in: seated.column).footerless && !seated.stage(in: seated.main).footerless && !Duo(Self.all[4]).stage(in: CGRect(origin: .zero, size: Self.high)).footerless)
+    }
+
+    @Test func thePictureGlidesOnlyOverTheOpenDevice() {
+        let closed = Duo(Self.closed), held = Duo(Self.held(Self.all[1])), open = Duo(Self.all[1]), book = Duo(Self.all[2]), seated = Duo(Self.all[3]), tall = Duo(Self.all[4])
+        #expect(DuoMotion.animation(from: closed, to: held, reduced: false) == nil && DuoMotion.animation(from: book, to: closed, reduced: false) == nil)
+        #expect(DuoMotion.animation(from: held, to: open, reduced: false) == DuoMotion.unfold && DuoMotion.animation(from: held, to: open, reduced: true) != DuoMotion.unfold)
+        #expect(DuoMotion.animation(from: open, to: book, reduced: false) == DuoMotion.turn && DuoMotion.animation(from: tall, to: seated, reduced: false) == DuoMotion.turn)
     }
 
     @Test func nothingLiesInTheFoldAndThePartsDoNotOverlap() {
         for window in Self.all {
-            let duo = Duo(window), parts = [duo.side, duo.main, duo.lower].compactMap { $0 }
+            let duo = Duo(window), parts = duo.side == nil ? [duo.column] : [duo.column, duo.side, duo.rail].compactMap { $0 }
             for (i, part) in parts.enumerated() {
-                #expect(duo.window.contains(part) && part.width > 0)
-                #expect(parts[(i + 1)...].allSatisfy { !$0.intersects(part) })
+                #expect(duo.window.contains(part) && part.width > 0, "\(duo.pose)")
+                #expect(parts[(i + 1)...].allSatisfy { $0.intersection(part).width < 0.01 || $0.intersection(part).height < 0.01 }, "\(duo.pose)")
             }
-            // The content's margin (36 stage pixels) clears what the fold takes of the main area in the book pose
-            if let fold = duo.fold, duo.pose == .book { #expect(fold.maxX <= duo.main.minX + Duo.margin * duo.unit && duo.side?.maxX == fold.minX) }
-            if let fold = duo.fold, duo.pose == .clamshell { #expect(duo.main.maxY == fold.minY && duo.lower?.minY == fold.maxY) }
+            // A panel's margin may lie in the fold, its content never does
+            guard let fold = duo.fold else { continue }
+            let margin = duo.rail == nil ? 0 : Duo.margin * duo.unit
+            for part in [duo.column, duo.side].compactMap({ $0 }) { #expect(!part.insetBy(dx: margin, dy: 0).intersects(fold), "\(duo.pose)") }
+        }
+    }
+
+    /// What lies over the interface stands whole beside an active fold, beside the rail where the closed display showed it.
+    @Test func theLayersStandWholeBesideTheFold() {
+        for window in Self.all {
+            let duo = Duo(window), held = Duo(Self.held(window))
+            #expect(duo.window.contains(duo.layer) && duo.window.contains(duo.menu))
+            if duo.rail != nil { #expect(duo.layer == held.main && duo.stage(in: duo.layer) == held.stage(in: held.main), "\(duo.pose)") }
+            guard let fold = duo.fold else { continue }
+            #expect(!duo.layer.insetBy(dx: Duo.margin * duo.unit, dy: 0).intersects(fold) && !duo.filmRoom.intersects(fold), "\(duo.pose)")
+            for point in [CGPoint(x: 100, y: 100), CGPoint(x: duo.window.maxX - 100, y: duo.window.maxY - 100)] {
+                let anchor = CGRect(origin: point, size: CGSize(width: 10, height: 10)), room = duo.menuRoom(anchor: anchor)
+                #expect(room.contains(anchor) && !room.insetBy(dx: duo.rail == nil ? 0 : ContextMenuLayout.duoMargin * duo.unit, dy: 0).intersects(fold), "\(duo.pose)")
+            }
+        }
+    }
+
+    /// The first-use hint has the column, and upright the half of its element, never both.
+    @Test func theHintStandsOnOneSideOfTheFold() {
+        for window in Self.all {
+            let duo = Duo(window), high = CGRect(x: 50, y: 100, width: 20, height: 20), deep = CGRect(x: 50, y: duo.window.maxY - 100, width: 20, height: 20)
+            for room in [duo.hintRoom(anchor: nil), duo.hintRoom(anchor: high), duo.hintRoom(anchor: deep)] {
+                #expect(duo.window.contains(room))
+                if let fold = window.fold { #expect(!room.intersects(fold.rect), "\(duo.pose)") }
+            }
+            if duo.rail == nil { #expect(duo.hintRoom(anchor: high).contains(high) && duo.hintRoom(anchor: deep).contains(deep), "\(duo.pose)") }
         }
     }
 
     /// Upright the inner display has DELOS's ordinary top bar.
     @Test func theRailIsThereOnlyWhereTheSystemPutsItsBarsVertically() {
         #expect(Self.all.map { Duo($0).rail != nil } == [true, true, true, false, false])
-        #expect(Self.all.map { Duo($0).side != nil } == [false, true, true, false, false])
+        #expect(Self.all.map { Duo($0).side != nil } == [false, true, true, true, false])
+        #expect(Self.all.allSatisfy { Duo(Self.held($0)).side == nil || $0.pose == .clamshell })
     }
 
     @Test func everyPoseHasTheSameStagePixelAndNoTextUnder11Points() {
         let stages = Self.all.map { Duo($0) }.map { $0.stage(in: $0.main) }
         #expect(Set(stages.map(\.scale)).count == 1)
         #expect(stages.allSatisfy { $0.shape == .compact && $0.tpx(14) == 11 })
+    }
+}
+
+/// When the closed picture may unfold.
+@Suite struct DuoUnfoldTests {
+    private let closed = DuoTests.closed, open = DuoTests.all[1], book = DuoTests.all[2], seated = DuoTests.all[3]
+
+    /// Whether the picture is unfolded after each report of the window with the hinge's status.
+    private func unfolded(_ steps: [(DuoWindow, Bool?)]) -> [Bool] {
+        var unfold = DuoUnfold()
+        return steps.map { unfold.step($0.0, fullyOpen: $0.1) }
+    }
+
+    @Test func theLargerWindowAloneHoldsThePicture() {
+        #expect(unfolded([(closed, false), (open, false), (open, true)]) == [false, false, true])
+    }
+
+    @Test func aFoldThatRestsPartlyOpenUnfoldsIt() {
+        for window in [book, seated] { #expect(unfolded([(closed, false), (open, false), (window, false)]) == [false, false, true]) }
+    }
+
+    @Test func itStaysWhileTheDeviceClosesUntilTheOuterDisplay() {
+        #expect(unfolded([(open, true), (open, false), (closed, false), (open, false)]) == [true, true, false, false])
+    }
+
+    /// A slow hand: the window grows, shrinks and grows again before the device is open.
+    @Test func aSlowOpeningNeverUnfoldsBeforeItsEnd() {
+        let slow = unfolded([closed, open, closed, open, closed, open].map { ($0, false) })
+        #expect(!slow.contains(true))
+    }
+
+    /// Launched on the open device, before the hinge has said anything.
+    @Test func withoutAHingeStatusTheInnerDisplayIsUnfolded() {
+        #expect(unfolded([(open, nil)]) == [true] && unfolded([(closed, nil)]) == [false])
     }
 }

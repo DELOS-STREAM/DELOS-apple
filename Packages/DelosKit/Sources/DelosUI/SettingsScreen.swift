@@ -256,6 +256,8 @@ struct SettingsScreen: View {
         .onFocusChange(focus) { _ in focusMoved() }
         .onChange(of: searchFocus == nil) { sendHints() }
         .onChange(of: popup?.kind) { sendHints() }
+        // Its row follows the picture as iPhone Duo unfolds or closes; turned or bent, the list is another one
+        .onChange(of: duo?.rail == nil) { if popup != nil { closePopup() } }
     }
 
     /// The focus moved: the header's circle leads down to the row it is on, the hint bar shows that row's buttons.
@@ -307,9 +309,9 @@ struct SettingsScreen: View {
                 title: { HeaderTitle(text: L("settings_screen_title")) },
                 button: { SearchCircle(focus: focus, id: Self.searchID, action: openSearch) })
                 .offset(y: stage.px(SettingsLayout.top(stage)))
-            if stage.duo != nil || duo?.pose == .tent {
-                // iPhone Duo (and its tent, too low for a panel or a dock): the list alone, its focused row carries its own help and controls (``SettingRowView``); the row's room for its
-                // plate lies in the margins. What more there is to say stands on the left half when open (``SettingsDuoSide``)
+            if duo?.listAlone == true {
+                // iPhone Duo (and its tent, too low for a panel or a dock): the list alone, its focused row carries its controls and, closed, its help
+                // (``SettingRowView``); the row's room for its plate lies in the margins. Unfolded, the help stands in the panel (``SettingsDuoSide``)
                 list
                     .environment(\.rowCarriesHelp, true)
                     .padding(.leading, stage.px(left - DuoSettings.plateRoom))
@@ -320,10 +322,9 @@ struct SettingsScreen: View {
                     .background {
                         FocusedRow(rows: helped, focus: focus) { [tab = turn.shown, form, appearanceForm, link = linkGuidance] row in
                             DuoHelpSource(
-                                help: .settings(row, tab: tab, form: form, appearance: appearanceForm, link: link, rows: helped),
+                                help: .settings(row, tab: tab, form: form, appearance: appearanceForm, link: link),
                                 pick: { index in if let row { pick(row.id, index) } },
-                                reset: { if let row, let fresh = DuoHelp.standard(row, form: form, appearance: appearanceForm) { restore(row, to: fresh.value) } },
-                                open: { focus.focus(AnyHashable($0)) })
+                                reset: { if let row, let fresh = DuoHelp.standard(row, form: form, appearance: appearanceForm) { restore(row, to: fresh.value) } })
                         }
                     }
             } else if compact {
@@ -1697,7 +1698,8 @@ enum SettingsLayout {
     static func tallRow(_ stage: Stage) -> Double { max(120 * stage.compactScale, 64.2 + 28 * stage.compactScale) }
 
     /// The room kept free at the bottom: the content area's bottom limit (the hint bar, the cutout and the gap).
-    static func bottom(_ stage: Stage) -> Double { area(stage).bottom }
+    /// Over iPhone Duo's fold the list scrolls down to it.
+    static func bottom(_ stage: Stage) -> Double { stage.footerless ? 24 : area(stage).bottom }
 }
 
 /// The help dock under a compact settings list (`HelpDockLayout` of DELOS for Android).

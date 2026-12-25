@@ -108,6 +108,8 @@ struct CircleItem: View {
     /// The factor of the circle, its icon, badge and spacing (the item's width and its labels keep their size); nil: 1 (Android
     /// `CircleItem(scale)`; the start screen gives its fit's circle).
     var scale: Double?
+    /// The label's size, for a grid whose places are narrower than an item's own width (the avatars in iPhone Duo's panel).
+    var labelSize = CircleItemText.size
     let focused: Bool
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -137,7 +139,7 @@ struct CircleItem: View {
             VStack(spacing: stage.px(labelGap ?? CircleRowLayout.labelGap(side))) {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
                 CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit,
-                               width: max(width ?? CircleRowLayout.itemWidth, side))
+                               width: max(width ?? CircleRowLayout.itemWidth, side), size: labelSize)
                     .labelSlide(focused, distance: CircleRowLayout.labelSlide)
             }
             .frame(width: stage.px(max(width ?? CircleRowLayout.itemWidth, side)))
@@ -213,6 +215,8 @@ struct CircleItemText: View {
     var beside = false
     var lit = false
     var width: Double = CircleRowLayout.itemWidth
+    static let size = 28.0
+    var size = size
     @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -264,7 +268,7 @@ struct CircleItemText: View {
 
     /// The label, broken into its lines [wrapped] stage px wide (``LabelWrap``, one line per `\n`), or as it is (nil).
     private func labelText(wrapped: Double?) -> some View {
-        let size = stage.tpx(28)
+        let size = stage.tpx(size)
         let shown = wrapped.map { width in
             LabelWrap.lines(label, width: stage.px(width), maxLines: CircleRowLayout.labelLines) {
                 LabelWrap.figtreeWidth($0, size: size, weight: 600)

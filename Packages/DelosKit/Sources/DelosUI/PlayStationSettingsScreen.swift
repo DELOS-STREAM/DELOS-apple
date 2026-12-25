@@ -145,6 +145,7 @@ struct PlayStationSettingsScreen: View {
             settings.set(SettingKey.frameGeneration.rawValue, form.settings.text(.frameGeneration))
         }
         .onDisappear { navigator.releaseInput(focus) }
+        .onChange(of: duo?.rail == nil) { if popup != nil { closePopup() } }
         .duoRailActions(searchFocus == nil ? [DuoRailAction(id: Self.searchID, icon: Symbols.search, label: L("settings_screen_search"), run: openSearch)] : [])
     }
 
@@ -173,15 +174,15 @@ struct PlayStationSettingsScreen: View {
                 .offset(y: stage.px(SettingsLayout.top(stage)))
             // The help beside a compact list where its dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
             let beside = SettingsFit.variant(stage, rowsTop: top + 14) == .beside
-            if stage.duo != nil || duo?.pose == .tent {
-                // iPhone Duo and its tent: the list alone, as in Settings, its help on the left half
+            if duo?.listAlone == true {
+                // iPhone Duo and its tent: the list alone, as in Settings
                 list
                     .environment(\.rowCarriesHelp, true)
                     .padding(.horizontal, -stage.px(DuoSettings.plateRoom))
                     .frame(width: stage.px(stage.width - left - right), height: stage.px(stage.height - top - bottom))
                     .tabSwipe(turn: turn, selected: tab, place: { $0 }, count: tabs.count) { select(tab + $0) }
                     .offset(x: stage.px(left), y: stage.px(top))
-                    .background { DuoHelpSource(help: duoHelp, pick: { index in if let focused { pick(focused, index) } }, open: { focus.focus(AnyHashable($0)) }) }
+                    .background { DuoHelpSource(help: duoHelp, pick: { index in if let focused { pick(focused, index) } }) }
             } else {
             VStack(spacing: stage.px(16)) {
                 HStack(alignment: .top, spacing: stage.px(beside ? SettingsFit.panelGap : 36)) {
@@ -285,7 +286,6 @@ struct PlayStationSettingsScreen: View {
         // Not the catalog's texts: they speak of a PC
         var help = DuoHelp.row(row, tab: tab, foot: L("settings_game_saved_note"))
         if AmbientPreview.rows.contains(row.id) { help.preview = .ambient(settings.streamSettings.ambientSettings, reduced: false) }
-        help.relate(row, in: rows)
         return help
     }
     private var helpRow: SettingRow {

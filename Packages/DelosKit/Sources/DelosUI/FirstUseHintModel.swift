@@ -165,6 +165,8 @@ struct HintBox: Sendable, Hashable {
     var midX: Double { (left + right) / 2 }
     var midY: Double { (top + bottom) / 2 }
 
+    func moved(_ x: Double, _ y: Double) -> HintBox { HintBox(left: left + x, top: top + y, right: right + x, bottom: bottom + y) }
+
     func overlaps(_ other: HintBox) -> Bool { left < other.right && right > other.left && top < other.bottom && bottom > other.top }
 
     init(left: Double, top: Double, right: Double, bottom: Double) {

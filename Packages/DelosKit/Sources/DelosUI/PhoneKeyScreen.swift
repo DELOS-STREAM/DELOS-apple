@@ -209,11 +209,11 @@ struct PhoneKeyView: View {
 
     private var waiting: some View {
         let url = session.receiver?.url
-        return QrPage(title: L("phone_key_title"), note: L("phone_key_note"), url: url, active: session.liveCode) {
+        return QrPage(title: L("phone_key_title"), note: L("phone_key_note"), url: url, active: session.liveCode, codeBeside: duo?.side != nil) {
             PhoneKeyStep(number: 1, text: L("phone_key_step_open"), url: url)
             PhoneKeyStep(number: 2, text: L("phone_key_step_paste"))
-            // Closed, iPhone Duo keeps the code large: the status under it says what the last step says
-            if stage.duo == nil, duo?.pose != .tent { PhoneKeyStep(number: 3, text: L("phone_key_step_save")) }
+            // Closed, iPhone Duo keeps the code large: the status under it says what the last step says; unfolded the panel says it
+            if duo == nil || duo?.pose == .tall { PhoneKeyStep(number: 3, text: L("phone_key_step_save")) }
         } status: {
             status
         } button: {
@@ -284,6 +284,8 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
     let note: String
     let url: String?
     let active: Bool
+    /// iPhone Duo's panel shows the code.
+    var codeBeside = false
     @ViewBuilder let steps: Steps
     @ViewBuilder let status: Status
     @ViewBuilder let button: Button
@@ -322,7 +324,7 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
                     Text(note)
                         .font(DelosFonts.figtree(stage.tpx(24)))
                         .foregroundStyle(colors.text2.color)
-                        .frame(maxWidth: stage.px(upright ? room : 1100))
+                        .frame(maxWidth: stage.px(upright ? min(room, Duo.closedWidth) : 1100))
                 }
             }
             .multilineTextAlignment(.center)
@@ -363,14 +365,14 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
 
     /// The steps card: [width] and its padding.
     private func stepsCard(qr: Double) -> (width: Double, padH: Double, padV: Double) {
-        if stage.duo != nil { return (stage.width - stage.safe.trailing - 2 * Duo.margin, PhoneKeyLayout.duoPad, PhoneKeyLayout.duoPad) }
+        if stage.duo != nil { return (Duo.closedWidth, PhoneKeyLayout.duoPad, PhoneKeyLayout.duoPad) }
         if duo?.low == true { return (stage.width - stage.safe.leading - stage.safe.trailing - 2 * Compact.margin - qr - PhoneKeyLayout.duoGap, PhoneKeyLayout.duoPad, PhoneKeyLayout.duoPad) }
         return (PhoneKeyLayout.stepsWidth, PhoneKeyLayout.stepsPadH, PhoneKeyLayout.stepsPadV)
     }
 
     @ViewBuilder private func cards(qr: Double, stacked: Bool) -> some View {
-        let sizes = stepsCard(qr: qr)
-        PhoneKeyQRCard(url: url, active: active, size: qr)
+        let sizes = stepsCard(qr: codeBeside ? -PhoneKeyLayout.duoGap : qr)
+        if !codeBeside { PhoneKeyQRCard(url: url, active: active, size: qr).transition(.duoReflow) }
         let card = RoundedRectangle(cornerRadius: stage.px(32), style: .continuous)
         VStack(alignment: .leading, spacing: stage.px(PhoneKeyLayout.stepGap)) { steps }
             .fixedSize(horizontal: false, vertical: true)
@@ -379,7 +381,7 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
             .padding(.vertical, stage.px(sizes.padV))
             // At least as tall as the QR card beside it, taller where its steps need it (a longer translation, a larger interface)
             .frame(width: stage.px(sizes.width), alignment: .leading)
-            .frame(minHeight: stacked ? nil : stage.px(qr))
+            .frame(minHeight: stacked || codeBeside ? nil : stage.px(qr))
             .background {
                 GlassShape(card, tint: colors.surface, role: .panel)
                     .overlay(card.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
