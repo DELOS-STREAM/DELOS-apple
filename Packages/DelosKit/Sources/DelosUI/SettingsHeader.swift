@@ -136,7 +136,7 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
         let right = stage.width - end - size - SettingsLayout.searchGap
         // iPhone Duo's tent: where a long title leaves the named tab no room it steps out, the bar over it names the place already
         let untitled = duo != nil && titleKeeps == .infinity
-            && right - edges.left - titleWidth - SettingsHeaderLayout.titleGap < DuoSettings.tabsNeed(count: tabs.count, label: labelWidths[selected] ?? 0)
+            && right - edges.left - titleWidth - SettingsHeaderLayout.titleGap < DuoSettings.tabsNeed(count: tabs.count, label: labelWidths[selected] ?? 0) - DuoSettings.tabSlack
         let free = duo == nil ? 0 : right - edges.left - SettingsHeaderLayout.titleGap - DuoSettings.tabsWant(count: tabs.count, label: labelWidths[selected] ?? 0)
         let kept = untitled ? 0 : min(titleWidth, max(titleKeeps, free))
         let left = edges.left + (untitled ? 0 : kept + SettingsHeaderLayout.titleGap)

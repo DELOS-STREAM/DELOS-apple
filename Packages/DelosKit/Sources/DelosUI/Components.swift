@@ -140,7 +140,7 @@ struct CircleItem: View {
             // one slides down by ``CircleRowLayout/labelSlide`` to the focus air (Android Controls.kt `CircleItem`, L11)
             let item = max(width ?? CircleRowLayout.itemWidth, side)
             let label = CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit,
-                                       width: spill > 0 && CircleItemText.cuts([label], width: item, stage) ? item + spill : item, size: labelSize)
+                                       width: spill > 0 && CircleItemText.cuts([label], width: item, stage, size: labelSize) ? item + spill : item, size: labelSize)
             VStack(spacing: stage.px(labelGap ?? CircleRowLayout.labelGap(side))) {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
                 label.labelSlide(focused, distance: CircleRowLayout.labelSlide)
@@ -289,7 +289,7 @@ struct CircleItemText: View {
     static func dotTop(_ stage: Stage) -> Double { 6 + (stage.textStagePx(22) - 22) * 1.2 / 2 }
 
     /// Whether one of [labels] does not fit its lines in [width].
-    static func cuts(_ labels: [String], width: Double, _ stage: Stage) -> Bool {
+    static func cuts(_ labels: [String], width: Double, _ stage: Stage, size: Double = size) -> Bool {
         let size = stage.tpx(size)
         return labels.contains { label in
             LabelWrap.lines(label, width: stage.px(width), maxLines: CircleRowLayout.labelLines) { LabelWrap.figtreeWidth($0, size: size, weight: 600) }

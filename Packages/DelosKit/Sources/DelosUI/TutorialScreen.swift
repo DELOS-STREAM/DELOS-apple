@@ -81,6 +81,7 @@ struct TutorialScreen: View {
     @State private var buttons: TutorialButtons
     @State private var introFocus = FocusModel(initial: "begin")
     @State private var owner = InputOwner()
+    @Environment(\.duo) private var duo
     @Environment(Navigator.self) private var navigator
     @Environment(\.delosColors) private var colors
     /// The stage's width when the lesson's menu opened.
@@ -548,7 +549,8 @@ struct TutorialScreen: View {
                 ? [Hint(button: .pad(.north), label: L("tutorial_skip_hold_compact"), shortLabel: L("tutorial_skip_all_short"), keep: .essential,
                         hold: flow.skipHold)]
                 : (learn ? [Hint(button: .pad(.north), label: skip, keep: .essential)] : [])
-                    + [Hint(button: .pad(.north), label: L("tutorial_hold_skip_all"), keep: .essential, hold: flow.skipHold)]
+                    + [Hint(button: .pad(.north), label: L("tutorial_hold_skip_all"), shortLabel: duo == nil ? nil : L("tutorial_skip_all_short"), keep: .essential,
+                            hold: flow.skipHold)]
         }
         let list: [Hint]? = switch flow.page {
         case .intro, .end: nil
@@ -596,6 +598,7 @@ private struct TutorialInputPage: View {
     let focus: FocusModel
     let onPick: @MainActor (TutorialInput) -> Void
     @State private var entrance = 0.0
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -714,7 +717,8 @@ private struct TutorialInputPage: View {
         let areaWidth = stage.width - 2 * stage.compactMargin - stage.safe.leading - stage.safe.trailing
         let titleFont = TutorialChoiceCard.titleFont(stage), noteFont = TutorialChoiceCard.noteFont(stage)
         let text = textHeight
-        let preferStack = stage.compact && TutorialInputFit.preferStack(width: stage.width, height: stage.height)
+        // Beside iPhone Duo's panel two cards side by side are too narrow for their texts, and there is the height
+        let preferStack = stage.compact && (duo?.unfolded == true && duo?.rail != nil || TutorialInputFit.preferStack(width: stage.width, height: stage.height))
         if !stage.compact && !preferStack {
             let row = TutorialInputFit.fit(areaTop: area.top, areaHeight: areaHeight, text: text, icon: TutorialInputFit.cardIcon) { w in
                 choices.map { height($0.title, titleFont, width: w) + TutorialInputFit.textGap + height($0.note, noteFont, width: w) }.max() ?? 0

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The panel of the unfolded iPhone Duo beside the screens that are no settings list (docs/ARCHITECTURE.md, "iPhone Duo"): what belongs to the shown
 /// thing and is not in the column, in glass cards on the column's middle line; under the fold of the clamshell in rows of two.
-/// [bare]: the screen has no rail and no hint bar (the tutorial, the benchmark), so the panel has their room too.
+/// [bare]: the screen has no rail (the tutorial, the benchmark), so the panel has its room too.
 struct DuoCards<Content: View>: View {
     var bare = false
     /// Columns under the fold; 1 for one wide card.
@@ -16,7 +16,7 @@ struct DuoCards<Content: View>: View {
 
     var body: some View {
         let low = duo?.pose == .clamshell, insets = DuoSettings.panel(stage, low: low)
-        let bottom = bare && low ? stage.contentArea(.edge, .edge).bottom : insets.bottom
+        let bottom = insets.bottom
         let cards = DuoCardFlow(columns: low ? columns : 1, gap: stage.px(Self.gap)) { content() }
         ViewThatFits(in: .vertical) {
             // In the middle of the content area, as the column; taller ones have the whole panel
@@ -313,7 +313,7 @@ struct DevicesDuoSide: View {
 
 /// Beside pairing: the three ways to add a PC.
 struct PairDuoSide: View {
-    var body: some View { DuoCards(columns: 1) { PairWays() } }
+    var body: some View { DuoCards { PairWays() } }
 }
 
 private struct PairWays: View {
@@ -366,7 +366,7 @@ struct CreateProfileDuoSide: View {
                             ForEach(Avatar.all[row..<min(row + columns, Avatar.all.count)]) { avatar in
                                 FocusItem(id: CreateProfileScreen.avatarID(avatar.index), model: focus, action: { model.pick(avatar.index) }) { focused in
                                     CircleItem(icon: avatar.icon, label: avatar.label, big: false, avatar: avatar, selected: avatar.index == model.avatar,
-                                               diameter: side, width: cell, labelSize: 22, focused: focused)
+                                               diameter: side, width: cell, labelSize: 22, spill: 32, focused: focused)
                                 }
                             }
                         }

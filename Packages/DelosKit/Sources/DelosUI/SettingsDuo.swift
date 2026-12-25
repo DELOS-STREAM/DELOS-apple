@@ -44,7 +44,8 @@ enum DuoSettings {
 
     /// A tab's widths in a row [width] wide with [count] tabs: the selected one as wide as its label ([label]) needs, the others share the rest, at most
     /// ``tabMax`` and at least ``tabMin`` each; a label too long for that rest scrolls in its tab.
-    static let tabGap = 4.0, tabMin = 48.0, tabMax = 66.0, tabIcon = 33.0, tabPad = 22.0, tabIconGap = 12.0
+    /// ``tabSlack``: so much less room still leaves a title its place, the named tab's padding gives way.
+    static let tabSlack = 20.0, tabGap = 4.0, tabMin = 48.0, tabMax = 66.0, tabIcon = 33.0, tabPad = 22.0, tabIconGap = 12.0
     /// The least width of a row whose selected tab shows its whole [label].
     static func tabsNeed(count: Int, label: Double) -> Double { tabIcon + tabIconGap + label + 2 * tabPad + Double(count - 1) * (tabMin + tabGap) }
 
