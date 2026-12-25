@@ -47,10 +47,13 @@ struct OscPanel: Equatable, Sendable {
     /// One layout unit in pixels: a 72nd of the height, times ``scale``.
     let unit: Float
     private let rightDisplacement: Int
+    /// An upright fold of iPhone Duo's window: the default layout puts nothing in it.
+    let fold: ClosedRange<Int>?
 
-    init(width: Int, height: Int) {
+    init(width: Int, height: Int, fold: ClosedRange<Int>? = nil) {
         self.width = width
         self.height = height
+        self.fold = fold
         // 2 * width >= 3 * height is "108 units wide or more", without a float comparison
         scale = 2 * Int64(width) >= 3 * Int64(height) ? 1 : 2 * Float(width) / (3 * Float(height))
         unit = (Float(height) / Float(Self.gridHeight)) * scale
@@ -143,10 +146,12 @@ enum OscDefaultLayout {
         let center = p.centerX
         let middleWidth = p.size(startBackWidth)
         let gap = p.size(middleGap)
-        let guideX = center - middleWidth / 2
+        // Beside a fold Back and Guide stand left of it, Start and the trackpad right of it: no half has room for the whole row
+        let guideX = p.fold.map { $0.lowerBound - p.size(1) - middleWidth } ?? center - middleWidth / 2
         let backX = guideX - gap - middleWidth
-        let startX = guideX + middleWidth + gap
+        let startX = p.fold.map { $0.upperBound + p.size(1) } ?? guideX + middleWidth + gap
         let padWidth = p.size(trackpadWidth)
+        let padX = p.fold == nil ? center - padWidth / 2 : startX
         let padHeight = p.size(trackpadHeight)
         let padY = p.bottomLine(startBackY - middleGap) - padHeight
 
@@ -170,7 +175,7 @@ enum OscDefaultLayout {
                 left: startX, top: p.bottom(startBackY, startBackHeight), width: p.size(startBackWidth), height: p.size(startBackHeight))))
             slots.append((.leftStickButton, shoulderClick(p, rightSide: false, triggerLeftX)))
             slots.append((.rightStickButton, shoulderClick(p, rightSide: true, triggerRightX + triggerDistance)))
-            slots.append((.touchpad, OscSlot(left: center - padWidth / 2, top: padY, width: padWidth, height: padHeight)))
+            slots.append((.touchpad, OscSlot(left: padX, top: padY, width: padWidth, height: padHeight)))
         } else {
             slots.append((.leftStickButton, shoulderClick(p, rightSide: false, triggerLeftX)))
             slots.append((.rightStickButton, shoulderClick(p, rightSide: true, triggerRightX + triggerDistance)))

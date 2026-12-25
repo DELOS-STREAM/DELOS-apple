@@ -251,10 +251,10 @@ final class OnScreenControls {
 
     /// Lays the controls out on a panel of [width] x [height] pixels: the default layout, with the stored changes over it
     /// unless [saved] is false. A panel of the same size keeps what is there, unless [force].
-    func layOut(width: Int, height: Int, saved: Bool = true, force: Bool = false) {
-        guard width > 0, height > 0, force || width != panel.width || height != panel.height || elements.isEmpty else { return }
+    func layOut(width: Int, height: Int, fold: ClosedRange<Int>? = nil, saved: Bool = true, force: Bool = false) {
+        guard width > 0, height > 0, force || width != panel.width || height != panel.height || fold != panel.fold || elements.isEmpty else { return }
         releaseAll()
-        panel = OscPanel(width: width, height: height)
+        panel = OscPanel(width: width, height: height, fold: fold)
         elements = OscDefaultLayout.compute(panel, onlyL3R3: options.onlyL3R3, showGuide: options.showGuide).map {
             OscElement(id: $0.id, kind: Self.kind($0.id, options), slot: $0.slot)
         }

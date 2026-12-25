@@ -257,7 +257,8 @@ struct StreamScreen: View {
         controller.rumbleConfiguration = settings.rumble
         controller.videoScaleMode = options.scaleMode
         controller.scaleModeApplied = { renderer.setScaleMode($0) }
-        controller.besideCutout = CameraCutout.isBeside(settings) && device.cutoutFree != nil
+        // iPhone Duo has the cutout beside the picture in one pose only, which the stream may reach later
+        controller.besideCutout = CameraCutout.isBeside(settings) && (device.cutoutFree != nil || DuoDevice.shared.window != nil)
         controller.ambient = options.ambient
         controller.ambientChosen = { renderer.setAmbient($0) }
         controller.pictureInPictureEnabled = pictureInPicture
@@ -561,6 +562,8 @@ struct StreamContent: View {
     @State private var statsCompact = false
     @State private var statsTicker = StatsTicker()
     @State private var statsArrived = false
+    /// This stream's first-use hints were offered.
+    @State private var hintsOffered = false
     /// The launch scene's clock and choreography; a new one for each attempt.
     @State private var director: LaunchDirector?
     @State private var display: DisplayInfo?
@@ -580,7 +583,7 @@ struct StreamContent: View {
             return CGSize(width: size.width, height: size.height)
         } ?? CGSize(width: 16, height: 9)
         return StreamDuo(window, aspect: size.height > 0 ? size.width / size.height : 0, touch: touchShown,
-                         topAligned: settings.bool(.enableViewTopCenter), camera: DuoDevice.shared.window?.cameraBottom ?? 0)
+                         topAligned: settings.bool(.enableViewTopCenter), beside: controller.besideCutout, camera: DuoDevice.shared.window?.cameraBottom ?? 0)
     }
 
     /// The free layout is up; in the clamshell DELOS Geranos stands in for it.
@@ -609,10 +612,14 @@ struct StreamContent: View {
                 if controller.menuOpen { statsMotion.roll(now, reduced: reducedMotion) }
             }
             .onChange(of: menuStays) { _, now in
-                // The clamshell opens or a controller leaves: the menu that stood there goes as a closed one does
-                guard !now, !controller.menuOpen else { return }
-                dockShown = true
-                unmountDock()
+                controller.firstUse.menuStands(now)
+                // The clamshell opens or a controller leaves: the menu that stood there is the one that goes, as a closed one does
+                if now {
+                    unmount?.cancel()
+                    dockShown = true
+                } else if !controller.menuOpen {
+                    unmountDock()
+                }
             }
     }
 
@@ -651,10 +658,11 @@ struct StreamContent: View {
                         onBackspace: { controller.typedBackspace() },
                         onKeyboardHidden: { controller.keyboardDismissed() },
                         pictureInPicture: controller.pictureInPictureMayStart,
-                        onPictureInPicture: { controller.pictureInPicture($0) }
+                        onPictureInPicture: { controller.pictureInPicture($0) },
+                        clips: duo != nil
                     )
                     // Beside a camera cutout the picture keeps out of the safe area at the sides (#166); the black lies under it
-                    .ignoresSafeArea(edges: controller.besideCutout && (duo == nil || duo?.duo.pose == .tent) ? .vertical : .all)
+                    .ignoresSafeArea(edges: duo != nil ? [] : controller.besideCutout ? .vertical : .all)
                     .modifier(StreamSurfacePlace(duo: duo))
                     .opacity(pictureOpacity(cover))
                     // The stream behind the menu is blurred (it follows the gradient behind the tiles)
@@ -683,20 +691,21 @@ struct StreamContent: View {
             // The on-screen controls over the picture, under the launch scene and the menu; blurred with the picture behind
             // the menu. Their touches come from the video surface (``StreamController/touch(_:_:at:area:time:)``)
             if let onScreen = controller.onScreen, controller.phase == .streaming {
-                OnScreenControlsCanvas(controls: onScreen, palette: palette)
-                    .ignoresSafeArea(edges: duo?.controls == nil ? .all : [])
-                    .streamPart(duo?.controls, of: duo)
+                OnScreenControlsCanvas(controls: onScreen, palette: palette, fold: duo?.foldX)
+                    .ignoresSafeArea(edges: duo?.canvas == nil ? .all : [])
+                    .streamPart(duo?.canvas, of: duo)
                     .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp ? stage.px(StreamDockLayout.videoBlur) : 0)
                     .opacity(duo?.clamshell == true ? 0 : 1)
             }
             if let geranos = controller.geranos, controller.phase == .streaming {
-                GeranosCanvas(controls: geranos, palette: palette, besideCutout: controller.besideCutout && (duo == nil || duo?.duo.pose == .tent),
-                              apart: duo?.controls != nil)
-                    .streamPart(duo?.controls, of: duo)
+                GeranosCanvas(controls: geranos, palette: palette, besideCutout: controller.besideCutout && duo == nil,
+                              apart: duo?.canvas != nil, fold: duo?.foldX)
+                    .streamPart(duo?.canvas, of: duo)
                     .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp && duo?.clamshell != true ? stage.px(StreamDockLayout.videoBlur) : 0)
                     // In the clamshell the menu and the keyboard take their place
-                    .opacity(duo?.clamshell == true && (controller.menuOpen || controller.fullKeyboard.open) ? 0 : 1)
-                    .animation(.easeOut(duration: Motion.fade / 1000), value: controller.menuOpen || controller.fullKeyboard.open)
+                    .animation(.easeOut(duration: Motion.fade / 1000)) {
+                        $0.opacity(duo?.clamshell == true && (controller.menuOpen || controller.fullKeyboard.open) ? 0 : 1)
+                    }
                     .onDisappear { geranos.stop() }
             }
             if let duo { menuButton(duo) }
@@ -710,6 +719,8 @@ struct StreamContent: View {
                     .ignoresSafeArea()
                     .streamPart(duo?.bottom, of: duo)
                     .softBlur(radius: controller.menuOpen ? stage.px(StreamDockLayout.videoBlur) : 0)
+                    // In the clamshell the menu's tiles stand on the same half
+                    .animation(.easeOut(duration: Motion.fade / 1000)) { $0.opacity(duo?.clamshell == true && controller.menuOpen ? 0 : 1) }
             }
             if let director, director.isActive, launching {
                 LaunchLoader(director: director, card: card, onCancel: {
@@ -735,8 +746,9 @@ struct StreamContent: View {
                             .environment(\.glassOverMedia, true)
                             .streamPart(duo?.bottom, of: duo)
                             // The keyboard stands on the same half
-                            .opacity(menuStays && controller.fullKeyboard.open ? 0 : 1)
-                            .animation(.easeOut(duration: Motion.fade / 1000), value: controller.fullKeyboard.open)
+                            .animation(.easeOut(duration: Motion.fade / 1000)) {
+                                $0.opacity(menuStays && controller.fullKeyboard.open && !controller.menuOpen ? 0 : 1)
+                            }
                     }
                     // In the menu's own layer, over its blurred backdrop: what stays over the open menu (Full in the top-left
                     // corner rolled up to its header, Compact at the top where it touches no part of the menu) is sharp there
@@ -755,7 +767,7 @@ struct StreamContent: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay {
-                    StreamHintLayers(hints: controller.firstUse, menuOpen: controller.menuOpen && dockShown, duo: duo)
+                    StreamHintLayers(hints: controller.firstUse, menuOpen: controller.menuOpen && dockShown, duo: duo, stays: menuStays)
                 }
                 .overVideoColors()
             case .leaving, .ended:
@@ -808,7 +820,7 @@ struct StreamContent: View {
             if open {
                 unmount?.cancel()
                 dockShown = true
-            } else {
+            } else if !menuStays {
                 unmountDock()
             }
         }
@@ -820,11 +832,14 @@ struct StreamContent: View {
             }
         }
         // The first picture shows: a second later the stream's first-use hints that are due (StreamHints.streamStarted)
-        .task(id: statsArrived) {
-            guard statsArrived else { return }
+        .task(id: [statsArrived, menuStays]) {
+            guard statsArrived else { return hintsOffered = false }
+            // The clamshell's menu stands there already: nothing to say about how it opens until another pose
+            guard !hintsOffered, !menuStays else { return }
             try? await Task.sleep(for: .seconds(1))
-            // The clamshell's menu stands there already: nothing to say about how it opens
-            guard !Task.isCancelled, controller.phase == .streaming, !controller.menuOpen, !menuStays else { return }
+            guard !Task.isCancelled else { return }
+            hintsOffered = true
+            guard controller.phase == .streaming, !controller.menuOpen else { return }
             controller.firstUse.streamStarted(input: currentTutorialInput(), device: tutorialDevice(settings),
                                               playStation: controller.menuVariant == .playStation)
         }
@@ -932,8 +947,8 @@ struct StreamContent: View {
     /// Whether the overlay as it is now stays over the open menu (Android `StreamStatsPanel.staysInMenu`): Full in the top-left
     /// corner rolled up to its header, both where they touch no part of the menu (Android `fullStatsClearOfMenu`).
     private var statsStaysInMenu: Bool {
-        // On iPhone Duo only the clamshell's picture is clear of the menu
-        if let window, window.pose != .tent { return window.pose == .clamshell }
+        // On iPhone Duo only the clamshell's picture is clear of the menu, and the tour's hint stands on it
+        if let window, window.pose != .tent { return window.pose == .clamshell && (controller.firstUse.tourStep == nil || controller.menu.isOpen) }
         let position = settings.statsPosition
         guard controller.statisticsOverlay == .compact else {
             return position == .topLeft && StreamMenuLayout.fullStatsClearOfMenu(
@@ -1057,17 +1072,15 @@ private struct StreamSurfacePlace: ViewModifier {
     let duo: StreamDuo?
 
     func body(content: Content) -> some View {
-        if let duo {
-            content
-                .frame(width: duo.surface.width, height: duo.surface.height)
-                .clipped()
-                .offset(x: duo.surface.minX, y: duo.surface.minY)
-                // It may be higher than the window: the least size keeps it from growing what it stands in
-                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
-                .transaction { $0.animation = nil }
-        } else {
-            content
-        }
+        // One view with and without iPhone Duo's window: a monitor that takes the stream must not build the video view anew
+        let place = duo?.surface
+        content
+            .frame(width: place?.width, height: place?.height)
+            .offset(x: place?.minX ?? 0, y: place?.minY ?? 0)
+            // It may be higher than the window: the least size keeps it from growing what it stands in
+            .frame(minWidth: place == nil ? nil : 0, maxWidth: place == nil ? nil : .infinity,
+                   minHeight: place == nil ? nil : 0, maxHeight: place == nil ? nil : .infinity, alignment: .topLeading)
+            .transaction { if place != nil { $0.animation = nil } }
     }
 }
 
@@ -1079,7 +1092,7 @@ private struct StatsStage: ViewModifier {
     @Environment(\.streamDuo) private var duo
 
     func body(content: Content) -> some View {
-        content.environment(\.stage, stage.zoomed(by: duo == nil ? scale : StreamDuo.statisticsScale(scale, compact: compact, width: stage.width)))
+        content.environment(\.stage, stage.zoomed(by: duo?.statisticsScale(scale, compact: compact, width: stage.width) ?? scale))
     }
 }
 

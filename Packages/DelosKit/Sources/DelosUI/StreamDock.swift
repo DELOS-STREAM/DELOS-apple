@@ -265,13 +265,19 @@ struct StreamMenu: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlayPreferenceValue(HintLiftKey.self) { lifts in
-            // Beside the fold the hint stands whole in the half of its tile, over a dim of the whole window
-            let side = controller.firstUse.tourStep.flatMap { step in tiles.firstIndex(of: step.item) }.flatMap { hintSide(of: $0, grid) }
+            // Beside the fold the hint stands whole in the half of its tile, over a dim of the whole window; where it has no room on its
+            // tile, in one clear of the tiles
+            let index = controller.firstUse.tourStep.flatMap { step in tiles.firstIndex(of: step.item) }
+            let side = index.flatMap { hintSide(of: $0, grid) }, room = index.flatMap { hintRoom(of: $0, grid) }
             ZStack {
-                if side != nil, tourContent != nil { HintLiftLayer(dim: HintSize.dim, lift: nil).transition(.opacity.animation(Motion.out(Motion.fade))) }
-                FirstUseHintLayer(kind: .streamMenu, content: tourContent, place: .above, lifts: lifts, header: .edge, footer: .edge,
-                                  dim: side == nil ? HintSize.dim : 0, onChip: tourChip) { controller.firstUse.tourMove(.end, focus: focus) }
-                    .streamPart(side, of: duo)
+                if side != nil || room != nil, tourContent != nil {
+                    HintLiftLayer(dim: HintSize.dim, lift: room == nil ? nil : lifts[HintLiftSlot(.streamMenu)])
+                        .transition(.opacity.animation(Motion.out(Motion.fade)))
+                }
+                FirstUseHintLayer(kind: .streamMenu, content: tourContent, place: room == nil ? .above : .center(), lifts: room == nil ? lifts : [:],
+                                  header: .edge, footer: .edge, dim: side == nil && room == nil ? HintSize.dim : 0,
+                                  onChip: tourChip) { controller.firstUse.tourMove(.end, focus: focus) }
+                    .streamPart(room ?? side, of: duo)
             }
         }
         .coordinateSpace(name: Self.space)
@@ -283,8 +289,7 @@ struct StreamMenu: View {
         }
         // The menu that stays gets the input: the focus starts at Resume, or where the finger that opened it was
         .onChange(of: controller.menuOpen) { _, now in
-            guard stays else { return }
-            if now, !openedByTile { focus.focus(Self.resumeID) }
+            if stays, now, !openedByTile { focus.focus(Self.resumeID) }
             if !now { openedByTile = false }
         }
         .onDisappear { controller.firstUse.menuClosed() }
@@ -326,8 +331,9 @@ struct StreamMenu: View {
         // The tile that opened a page wears the focus while the page is open (another tile's page moves it there)
         .onChange(of: controller.menu.page) { _, page in
             if page == .main, open { controller.firstUse.tourPageClosed(focus: focus) }
-            // A page a finger opened in the menu that stays is all it wanted: the game has the input again
-            if page == .main, stays, openedByTile { controller.closeMenu() }
+            // A page a finger opened in the menu that stays is all it wanted: the game has the input again, also when the page
+            // turned the touch controls on and the menu does not stay any more
+            if page == .main, openedByTile { controller.closeMenu() }
             guard let opener = page.barItem, focus.focused != AnyHashable(opener.id) else { return }
             focus.focus(opener.id)
         }
@@ -430,12 +436,31 @@ struct StreamMenu: View {
         return duo.half(left: grid.pageSide(of: index) == 1)
     }
 
+    /// Where the tour's hint of tile [index] stands clear of the tiles, points of the menu's area: on the clamshell's picture, else in the
+    /// grid's own room on the tile's side of the fold (``StreamMenuGrid/hintRoom(for:)``); nil where it stands on its tile.
+    private func hintRoom(of index: Int, _ grid: StreamMenuGrid?) -> CGRect? {
+        guard let duo, let grid else { return nil }
+        if duo.clamshell { return duo.duo.main.offsetBy(dx: 0, dy: -duo.bottom.minY) }
+        guard let room = grid.hintRoom(for: index) else { return nil }
+        let side = hintSide(of: index, grid) ?? CGRect(x: 0, y: 0, width: stage.px(stage.width), height: 0)
+        return CGRect(x: side.minX, y: stage.px(room.minY), width: side.width, height: stage.px(room.height))
+    }
+
+    /// The tiles under the tour's hint: they make way for it.
+    private func hintCovers(_ grid: StreamMenuGrid) -> Set<Int> {
+        guard duo?.clamshell == false, tourContent != nil, let step = controller.firstUse.tourStep, let index = tiles.firstIndex(of: step.item),
+              let room = grid.hintRoom(for: index) else { return [] }
+        return Set(grid.tiles.indices.filter { grid.covered($0, under: room) })
+    }
+
     /// The dock in rows: the name with the help over the tiles, the Screenshot button as their last one. An open page stands beside its tile, on the
     /// other side of the fold, or over the tiles, which make way for it.
     private func gridDock(_ grid: StreamMenuGrid, t: Double, exitT: Double) -> some View {
         let count = grid.tiles.count, shot = tiles.count
         let focused = focus.focused == AnyHashable(StreamScreenshot.focusID) ? shot : tiles.firstIndex { focus.focused == AnyHashable($0.id) } ?? 0
-        let covered = popOpen ? Set((0..<count).filter { grid.covered($0, by: opener) }) : []
+        let covered = popOpen ? Set((0..<count).filter { grid.covered($0, by: opener) }) : hintCovers(grid)
+        // The tour's hint says more than the head and stands over it, except on the clamshell's picture
+        let headHidden = popOpen || (tourContent != nil && duo?.clamshell == false)
         let saved = controller.screenshot.saved
         let shotSpec = DockTile.Spec(icon: saved ? Symbols.check : Symbols.streamScreenshot, label: L(Self.shotKeys[saved ? 1 : 0]))
         let fits = DockLabels.gridFits(tiles.map { spec($0).label } + [shotSpec.label], stage: stage, pitch: grid.pitch)
@@ -447,7 +472,7 @@ struct StreamMenu: View {
                     .opacity(popOpen ? 0 : 1)
                     .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: popOpen)
             } else {
-                GridHead(title: controller.appName, help: caption, t: t, exitT: exitT, hidden: popOpen, top: duo?.clamshell == true)
+                GridHead(title: controller.appName, help: caption, t: t, exitT: exitT, hidden: headHidden, top: duo?.clamshell == true)
                     .frame(width: stage.px(grid.head.width), height: stage.px(grid.head.height))
                     .offset(x: stage.px(grid.head.minX), y: stage.px(grid.head.minY))
             }

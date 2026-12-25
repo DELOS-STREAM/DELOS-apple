@@ -89,12 +89,17 @@ struct GeranosLayout: Sendable {
     /// How far outside its edge a control still takes a finger.
     static let reach: Float = 1.5
 
-    init(width: Float, height: Float, settings: GeranosSettings) {
+    /// [fold]: an upright fold of iPhone Duo's window, mm; no control stands in it.
+    init(width: Float, height: Float, settings: GeranosSettings, fold: ClosedRange<Float>? = nil) {
         self.width = width
         self.height = height
         self.settings = settings
         let floating = settings.kind != .gamepad
-        let k = floating ? min(settings.size, (width - 3) / 103, height / 57) : min(settings.size, width / 138, height / 61)
+        // The cross right of the fold and the arc of the triggers have room beside each other up to a 67th of that half
+        let half = fold.map { floating ? (width - $0.upperBound) / 67.3 : .infinity } ?? .infinity
+        let k = min(half, floating ? min(settings.size, (width - 3) / 103, height / 57) : min(settings.size, width / 138, height / 61))
+        // The row of the rarely used buttons: in the middle, or left of the fold with 2 mm to it
+        let middle = fold.map { $0.lowerBound - 17 * k } ?? width / 2
         scale = k
         let clean = settings.kind == .clean
         var list: [GeranosControl] = []
@@ -113,10 +118,10 @@ struct GeranosLayout: Sendable {
         func rare(_ button: GeranosButton, _ x: Float, _ y: Float, toggle: Bool = false, extra: Bool) {
             list.append(GeranosControl(button: button, x: x, y: y, radius: Self.rare * k, toggle: toggle, extra: extra))
         }
-        rare(.back, width / 2 - 11 * k, 7 * k, extra: clean)
-        rare(.guide, width / 2, 7 * k, extra: clean)
-        rare(.start, width / 2 + 11 * k, 7 * k, extra: clean)
-        if settings.touchpad { rare(.touchpad, width / 2 - 22 * k, 7 * k, extra: clean) }
+        rare(.back, middle - 11 * k, 7 * k, extra: clean)
+        rare(.guide, middle, 7 * k, extra: clean)
+        rare(.start, middle + 11 * k, 7 * k, extra: clean)
+        if settings.touchpad { rare(.touchpad, middle - 22 * k, 7 * k, extra: clean) }
         if floating {
             let main = settings.main
             arc(main, 21, 45, 6.5)
@@ -126,7 +131,7 @@ struct GeranosLayout: Sendable {
             for (i, button) in second.filter({ $0 != main && !first.contains($0) }).enumerated() {
                 arc(button, 47, 28 + 17 * Float(i), 4.6, toggle: button == .lt || button == .lb, extra: clean && (button == .lb || button == .rb))
             }
-            dpad(width - 64 * k, height - 15 * k, 7.6 * k)
+            dpad(max(width - 64 * k, fold.map { $0.upperBound + 12.6 * k } ?? 0), height - 15 * k, 7.6 * k)
             let aside: Float = clean ? 11 * k : 0
             if clean { rare(.more, width - 9 * k, 7 * k, extra: false) }
             rare(.l3, width - 9 * k - aside, 7 * k, toggle: true, extra: clean)
@@ -144,8 +149,8 @@ struct GeranosLayout: Sendable {
                 list.append(GeranosControl(button: button, x: x, y: y, radius: 5 * k))
             }
             dpad(47 * k, height - 13 * k, 7 * k)
-            rare(.l3, width / 2 - 6 * k, height - 6 * k, extra: false)
-            rare(.r3, width / 2 + 6 * k, height - 6 * k, extra: false)
+            rare(.l3, (fold?.lowerBound ?? width / 2) - 6 * k, height - 6 * k, extra: false)
+            rare(.r3, (fold?.upperBound ?? width / 2) + 6 * k, height - 6 * k, extra: false)
             stickX = 19 * k
             stickY = height - 25 * k
             rightX = width - 49 * k

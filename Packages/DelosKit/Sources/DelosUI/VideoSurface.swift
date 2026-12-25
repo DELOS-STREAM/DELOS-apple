@@ -36,6 +36,8 @@ struct VideoSurface {
     /// renderer), and what its window did.
     var pictureInPicture = false
     var onPictureInPicture: @MainActor (PictureInPictureEvent) -> Void = { _ in }
+    /// The view is a part of the window (iPhone Duo): a zoomed picture stays in it.
+    var clips = false
 }
 
 #if canImport(UIKit)
@@ -59,6 +61,7 @@ extension VideoSurface: UIViewRepresentable {
     }
 
     @MainActor private func update(_ view: VideoHostView) {
+        view.clipsToBounds = clips
         view.onDisplay = onDisplay
         view.onTouches = onTouches
         view.onPenHover = onPenHover

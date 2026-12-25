@@ -25,8 +25,9 @@ struct StreamDuo: Equatable {
     static let leastControls = 200.0
 
     /// [aspect]: the stream's width by its height. [touch]: touch controls are up. [topAligned]: the player's picture stands at the top of
-    /// its view (`checkbox_enable_view_top_center`). [camera]: how far down the camera reaches (``DuoWindow/cameraBottom``).
-    init(_ duo: Duo, aspect: Double, touch: Bool, topAligned: Bool = false, camera: Double = 0) {
+    /// its view (`checkbox_enable_view_top_center`). [beside]: the picture keeps beside the camera, which is at the tent's side
+    /// (``CameraCutout``). [camera]: how far down the camera reaches (``DuoWindow/cameraBottom``).
+    init(_ duo: Duo, aspect: Double, touch: Bool, topAligned: Bool = false, beside: Bool = false, camera: Double = 0) {
         self.duo = duo
         let window = duo.window, aspect = aspect.isFinite && aspect > 0 ? aspect : 16.0 / 9
         func fit(_ room: CGSize) -> CGSize {
@@ -34,8 +35,12 @@ struct StreamDuo: Equatable {
             return CGSize(width: width, height: width / aspect)
         }
         switch duo.pose {
-        case .open, .book, .tent:
+        case .open, .book:
             (picture, surface, controls) = (nil, window, nil)
+        case .tent:
+            let sides = beside ? (duo.safe.leading, duo.safe.trailing) : (0, 0)
+            (picture, controls) = (nil, nil)
+            surface = CGRect(x: sides.0, y: 0, width: window.width - sides.0 - sides.1, height: window.height)
         case .clamshell:
             let size = fit(duo.main.size)
             picture = CGRect(x: (window.width - size.width) / 2, y: topAligned ? 0 : (duo.main.height - size.height) / 2, width: size.width, height: size.height)
@@ -44,7 +49,8 @@ struct StreamDuo: Equatable {
         case .closed, .tall:
             let band = max(Duo.contentTop * duo.unit, camera)
             let size = fit(CGSize(width: window.width, height: window.height - (touch ? band + Self.leastControls + duo.safe.bottom : 0)))
-            let place = CGRect(x: (window.width - size.width) / 2, y: touch ? band : (window.height - size.height) / 2, width: size.width, height: size.height)
+            let y = touch ? band : topAligned ? min(band, window.height - size.height) : (window.height - size.height) / 2
+            let place = CGRect(x: (window.width - size.width) / 2, y: y, width: size.width, height: size.height)
             picture = place
             if size.width < window.width - 0.5 {
                 // As high as its room: the bars are at its sides
@@ -60,6 +66,9 @@ struct StreamDuo: Equatable {
     }
 
     var clamshell: Bool { duo.pose == .clamshell }
+
+    /// Where the touch controls are drawn: ``controls``, or on the video view that keeps beside the camera; nil: over the whole window.
+    var canvas: CGRect? { controls ?? (duo.pose == .tent && surface != duo.window ? surface : nil) }
 
     /// The fingers of the touch controls: ``controls`` down to the window's edge, where the stream menu's swipe starts.
     var touches: CGRect? {
@@ -80,12 +89,31 @@ struct StreamDuo: Equatable {
 
     /// The least width of the Compact notch with its margins, stage pixels: three pinned readings side by side.
     static let compactWidth = 660.0
-    /// The statistics are this much larger than on other devices: Compact's labels have 11 points.
+    /// The statistics are this much larger than on other devices: with it their readings have 11 points.
     static let statisticsZoom = 1.2
 
-    /// The statistics' size for the player's [scale], as far as they fit [width] stage pixels.
-    static func statisticsScale(_ scale: Double, compact: Bool, width: Double) -> Double {
-        min(scale * statisticsZoom, width / (compact ? compactWidth : StreamMenuLayout.statsFullWidth + 2 * StreamMenuLayout.statsEdgeInset))
+    /// Full's distance to the edges, stage pixels: a part of the window is hardly larger than the panel.
+    var statisticsEdge: Double { picture == nil && duo.pose != .book ? StreamMenuLayout.statsEdgeInset : 20 }
+
+    /// The statistics' size for the player's [scale], as far as they fit [width] stage pixels. Under 100 % the text would be smaller than
+    /// 11 points, so they stay at 100 %.
+    func statisticsScale(_ scale: Double, compact: Bool, width: Double) -> Double {
+        min(max(scale, 1) * Self.statisticsZoom, width / (compact ? Self.compactWidth : StreamMenuLayout.statsFullWidth + 2 * statisticsEdge))
+    }
+
+    /// What Full shows besides its readings, and whether all of them.
+    struct FullParts: Equatable {
+        var trace = true, format = true, all = true
+    }
+
+    /// What fits a part of the window [height] stage pixels high, with a [line]'s height and the lines of each group: the trace leaves
+    /// first, then the format, then the readings of least use, so the panel never reaches the touch controls under the picture.
+    func fullParts(height: Double, line: Double, cadence: Int, link: Int, timing: Int, format: Int) -> FullParts {
+        func group(_ count: Int) -> Int { count > 0 ? count + 1 : 0 }
+        // The panel's paddings, its header and rules
+        let readings = 80 + 2 * statisticsEdge + Double(max(group(cadence) + group(link), group(timing))) * line
+        let formats = format > 0 ? 6 + Double(group((format + 1) / 2)) * line : 0
+        return FullParts(trace: height >= readings + formats + 41 + line, format: height >= readings + formats, all: height >= readings)
     }
 
     /// The loader's words, under the tunnel's ring in the window's middle.
@@ -167,6 +195,8 @@ struct StreamMenuGrid: Equatable {
     let pages: [CGRect]
     /// The area's size.
     let size: CGSize
+    /// A tile with its label at rest.
+    let row: Double
 
     private typealias D = StreamDockLayout
     /// Under a row's labels: the focused label slides 18 down, the next row's state pill stands 14 above its tile.
@@ -201,6 +231,7 @@ struct StreamMenuGrid: Equatable {
         let rows = (count + columns - 1) / columns
         let floor = stage.height - stage.safe.bottom - Self.bottomGap
         let row = D.tile + D.labelGap + labelHeight
+        self.row = row
         // Four rows with labels on two lines leave the closed display less air; the name keeps its line
         // The clamshell's half is low: a little less air there leaves the help its two lines
         let headGap = pose == .clamshell ? 36 : Self.headGap
@@ -239,6 +270,29 @@ struct StreamMenuGrid: Equatable {
         let room = pages[pageSide(of: index)]
         let width = min(natural, room.width), height = min(height, room.height)
         return CGRect(x: room.midX - width / 2, y: room.maxY - height, width: width, height: height)
+    }
+
+    /// The height a hint of the tour has at most, with the air of its content area over and under it.
+    static let hintHeight = 480.0
+
+    /// Where the tour's hint of tile [index] stands: nil where it may stand on its tile, from above; for the other rows above all tiles;
+    /// where the tiles reach too high, in the larger room above or below the tile's row, whose tiles make way (``covered(_:under:)``).
+    func hintRoom(for index: Int) -> CGRect? {
+        let air = HintSize.anchorGap, free = tiles[0].y - air
+        if free >= Self.hintHeight {
+            return index < columns ? nil : CGRect(x: 0, y: free - Self.hintHeight, width: size.width, height: Self.hintHeight)
+        }
+        let above = tiles[index].y - air, below = tiles[index].y + row + D.labelFocusShift + air, floor = pages[0].maxY
+        if above >= floor - below {
+            let height = min(above, Self.hintHeight)
+            return CGRect(x: 0, y: above - height, width: size.width, height: height)
+        }
+        return CGRect(x: 0, y: below, width: size.width, height: min(floor - below, Self.hintHeight))
+    }
+
+    /// Tile [index] with its label lies in [room].
+    func covered(_ index: Int, under room: CGRect) -> Bool {
+        CGRect(x: tiles[index].x, y: tiles[index].y, width: D.tile, height: row).intersects(room)
     }
 
     /// Tile [index] lies under the open page of tile [opener].
