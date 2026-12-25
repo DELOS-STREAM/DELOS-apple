@@ -8,13 +8,23 @@ import Foundation
 enum OverviewDuoSize {
     /// The closed display's cover, and the ones of the upright inner display and of the clamshell, which have the full width and buttons
     /// beside the cover.
-    static let cover = 220.0, tallCover = 340.0, clamshellCover = 194.0
-    /// Between the cover and the column beside it, and between the first page's rows.
-    static let coverGap = 32.0, row = 36.0
-    /// The gaps over the streaming time and over the ratings: the clamshell's first page ends with the ratings, above the page's fade.
-    static func statRow(_ shape: OverviewDuoShape?) -> Double { shape == .clamshell ? 20 : row }
-    /// Between two sections of the page (every overview's).
-    static let section = 70.0
+    static let cover = 220.0, unfoldedCover = 268.0, tallCover = 340.0, clamshellCover = 236.0
+    /// A page beside the rail wider than this is the unfolded one.
+    static let unfoldedWidth = 660.0
+    /// Between the first page's rows, and between the cover and the column beside it.
+    static let row = 36.0
+    static func coverGap(_ shape: OverviewDuoShape?) -> Double { shape == .tall ? 48 : 32 }
+    /// The gaps over the streaming time and over the ratings: the clamshell's first page ends with the ratings, above the page's fade; the
+    /// upright display has air.
+    static func statRow(_ shape: OverviewDuoShape?) -> Double {
+        switch shape {
+        case .tall: 48
+        case .clamshell: 26
+        case .rail, nil: row
+        }
+    }
+    /// Between two sections of the page (70 is every overview's).
+    static func section(_ shape: OverviewDuoShape?) -> Double { shape == .tall ? 88 : 70 }
     /// The title's largest and smallest size and its logo's height.
     static let title = 50.0, titleMin = 30.0, titleLines = 3.0
     static func logo(_ shape: OverviewDuoShape?) -> Double {
@@ -34,6 +44,8 @@ enum OverviewDuoSize {
     static let summaryLines = 3.0
     /// The panel's top, its rows' gaps (at least), a heading and the room under it.
     static let sideTop = 48.0, blockGap = 40.0, heading = 40.0, headingGap = 20.0
+    /// Under the clamshell's fold: the panel's top, its air over the hint bar (L1) and the gap between its two columns.
+    static let lowerTop = 36.0, lowerAir = 48.0, lowerGap = 40.0
     /// Between the media tiles and between the similar games.
     static let tileGap = 24.0, similarGap = 36.0
     /// A similar game that shares the row with at most one more: its cover beside its name.
@@ -47,6 +59,13 @@ enum OverviewDuoSize {
 
     static let lightShade = 0.8
 
+    /// What a panel on [stage] leaves free at its end: beside the rail the button hints while there are any, under the fold always the hint
+    /// bar's room, which shows hints for touch too.
+    static func sideBottom(_ stage: Stage, hints: Bool) -> Double {
+        if stage.duo != nil { return stage.safe.bottom + (hints ? Duo.contentBottom : 0) }
+        return ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom) + lowerAir
+    }
+
     /// The page's fade at the bottom beside the rail (distances from the bottom edge): over the button hints ([hints]), else down to the home
     /// indicator.
     static func pageFade(hints: Bool, safeBottom: Double) -> (solid: Double, clear: Double) {
@@ -56,7 +75,7 @@ enum OverviewDuoSize {
 
 /// How Game info is laid out on iPhone Duo.
 enum OverviewDuoShape: Equatable, Sendable {
-    /// Beside the rail: closed, and the trailing half when open.
+    /// Beside the rail: closed, and the leading half once the picture has unfolded.
     case rail
     /// The inner display upright, and its half above the fold.
     case tall, clamshell
@@ -76,21 +95,23 @@ extension OverviewHeaderFit {
     static func duo(_ shape: OverviewDuoShape, stage: Stage) -> OverviewHeaderFit {
         typealias S = OverviewDuoSize
         let side = shape == .rail ? Duo.margin : OverviewSize.compactSide
+        let width = stage.width - stage.safe.leading - stage.safe.trailing - 2 * side
         let cover = switch shape {
-        case .rail: S.cover
+        case .rail: width > S.unfoldedWidth ? S.unfoldedCover : S.cover
         case .tall: S.tallCover
         case .clamshell: S.clamshellCover
         }
-        let width = stage.width - stage.safe.leading - stage.safe.trailing - 2 * side
-        return OverviewHeaderFit(layout: .duo, side: side, cover: cover, coverHeight: cover * 1.5, column: width - cover - S.coverGap, roundSettings: false,
+        return OverviewHeaderFit(layout: .duo, side: side, cover: cover, coverHeight: cover * 1.5, column: width - cover - S.coverGap(shape), roundSettings: false,
                                  duo: shape)
     }
 }
 
-/// What the opened device's left half shows of Game info and where, stage pixels of ``Duo/side``. Everything here has left the page on the
-/// right: the closed display's first page keeps it whole (``OverviewDuoPlan/factsOnPage``), so opening moves nothing of the picture.
+/// What the unfolded device's panel shows of Game info and where, stage pixels of ``Duo/side``. Everything here has left the page beside or
+/// above it.
 struct OverviewDuoPlan: Equatable, Sendable {
     var facts: CGRect?
+    /// The facts' tiles in a row: under the fold their column is narrow, and one beside the other broke the labels.
+    var factColumns = 2
     var media: [CGRect] = []
     var similar: [CGRect] = []
     /// The similar games are cards with their names beside the covers.
@@ -105,7 +126,7 @@ struct OverviewDuoPlan: Equatable, Sendable {
         return sections
     }
 
-    /// Whether the focus id [id] is an item of this half.
+    /// Whether the focus id [id] is an item of the panel.
     func holds(_ id: String) -> Bool { ids.contains(id) }
 
     /// The focus ids of what stands here.
@@ -114,21 +135,30 @@ struct OverviewDuoPlan: Equatable, Sendable {
             + (details == nil ? [] : [OverviewNavigation.details]) + similar.indices.map(OverviewNavigation.similar)
     }
 
-    /// Where a page scrolled to [scroll] goes when sections leave it (they moved to the left half) or come back, so that what is read stays in
-    /// place: [frames] are theirs, with the gap above each, on the page that has them, and [line] is where the page's content begins.
-    static func scroll(_ scroll: Double, leaving frames: [CGRect], line: Double) -> Double {
-        max(scroll - frames.reduce(0) { $0 + min(max(scroll + line - $1.minY, 0), $1.height) }, 0)
-    }
-
-    static func scroll(_ scroll: Double, returning frames: [CGRect], line: Double) -> Double {
-        frames.sorted { $0.minY < $1.minY }.reduce(scroll) { $1.minY < $0 + line ? $0 + $1.height : $0 }
+    /// Where a page scrolled to [scroll] goes when its sections are laid out anew, so that what is read stays at [line] under the page's top:
+    /// [old] and [new] are the frames of the sections before and after by their keys. A section that has left the page (it is on the panel
+    /// now) gives way to the next one that stayed. Nil: nothing of the page is known yet.
+    static func scroll(_ scroll: Double, line: Double, old: [String: CGRect], new: [String: CGRect]) -> Double? {
+        let point = scroll + line, sections = old.sorted { $0.value.minY < $1.value.minY }
+        // Above the first section stands the header, which stays where it is
+        guard let first = sections.first, point >= first.value.minY else { return scroll }
+        guard let at = sections.lastIndex(where: { $0.value.minY <= point }) else { return scroll }
+        if let now = new[sections[at].key] {
+            let was = sections[at].value
+            return max(now.minY + min((point - was.minY) / max(was.height, 1), 1) * now.height - line, 0)
+        }
+        if let next = sections[(at + 1)...].lazy.compactMap({ new[$0.key] }).first { return max(next.minY - line, 0) }
+        return sections[..<at].reversed().lazy.compactMap { new[$0.key] }.first.map { max($0.maxY - line, 0) }
     }
 
     var frames: [CGRect] { [facts, details].compactMap { $0 } + media + similar }
 
     /// A heading's frame above its section's first tile.
-    static func heading(over tiles: [CGRect], width: Double) -> CGRect? {
-        tiles.first.map { CGRect(x: $0.minX, y: $0.minY - OverviewDuoSize.headingGap - OverviewDuoSize.heading, width: width, height: OverviewDuoSize.heading) }
+    static func heading(over tiles: [CGRect]) -> CGRect? {
+        tiles.first.map {
+            CGRect(x: $0.minX, y: $0.minY - OverviewDuoSize.headingGap - OverviewDuoSize.heading, width: (tiles.map(\.maxX).max() ?? $0.maxX) - $0.minX,
+                   height: OverviewDuoSize.heading)
+        }
     }
 
     /// A way to lay the pictures out: [tiles] by how much higher (or lower) than 16:9 their rows are drawn, [rows] of them. The pictures fill
@@ -191,17 +221,63 @@ struct OverviewDuoPlan: Equatable, Sendable {
             + [3, 4].filter { 2 * $0 <= count }.map { n in (shelf(n, count: 2 * n) { $0 * 1.5 }, false) }
     }
 
-    /// The panel [size] large with [bottom] free at its end: the facts ([facts] high), the pictures and the similar games, in the sizes
-    /// that fill it best. Where the game has no pictures or no similar games its details ([details] high) take their place. What finds no
-    /// room stays on the page.
-    static func of(size: CGSize, bottom: Double, facts: Double?, media: Int, similar: Int, details: Double?) -> OverviewDuoPlan {
+    /// The panel [size] large with [bottom] free at its end: the facts ([facts] high at a width with so many tiles in a row, [factsLeast] wide at least with two), the pictures and the similar games, in the
+    /// sizes that fill it best. Where the game has no pictures or no similar games its details ([details] high) take their place. What finds
+    /// no room stays on the page. [wide]: under the clamshell's fold, two columns.
+    static func of(size: CGSize, bottom: Double, wide: Bool = false, facts: (_ width: Double, _ columns: Int) -> Double?, factsLeast: Double = 0, media: Int, similar: Int,
+                   details: (Double) -> Double?) -> OverviewDuoPlan {
         typealias S = OverviewDuoSize
-        let x = Duo.margin, width = size.width - 2 * Duo.margin
-        let end = size.height - max(bottom, Duo.margin), room = end - S.sideTop
+        guard wide else {
+            let area = CGRect(x: Duo.margin, y: S.sideTop, width: size.width - 2 * Duo.margin, height: size.height - max(bottom, Duo.margin) - S.sideTop)
+            return column(area, facts: facts(area.width, 2), media: media, similar: similar, details: media == 0 || similar == 0 ? details(area.width) : nil)
+        }
+        let side = OverviewSize.compactSide
+        let area = CGRect(x: side, y: S.lowerTop, width: size.width - 2 * side, height: size.height - bottom - S.lowerTop)
+        // One fact under the other where they all fit, else as wide a column as two of them need
+        let single = facts((area.width - S.lowerGap) / 2, 1).map { $0 <= area.height } ?? true
+        let half = single ? (area.width - S.lowerGap) / 2 : min(max((area.width - S.lowerGap) / 2, factsLeast), area.width * 0.6)
+        let height = facts(half, single ? 1 : 2)
+        var start = area, end = area
+        start.size.width = half
+        end.size.width = area.width - S.lowerGap - half
+        end.origin.x = area.maxX - end.width
+        // The pictures fill a column of their own; without any the similar games do, without those the details
+        let known = height != nil
+        var plan: OverviewDuoPlan, other: OverviewDuoPlan
+        if media > 0 {
+            guard known || similar > 0 || details(half) != nil else { return column(area, facts: nil, media: media, similar: 0, details: nil) }
+            plan = column(start, facts: height, media: 0, similar: similar, details: similar == 0 ? details(half) : nil)
+            // Neither fits: the pictures have the whole of it
+            if plan.frames.isEmpty { return column(area, facts: nil, media: media, similar: 0, details: nil) }
+            other = column(end, facts: nil, media: media, similar: 0, details: nil)
+        } else {
+            guard known, similar > 0 || details(half) != nil else {
+                return column(area, facts: facts(area.width, 2), media: 0, similar: similar, details: details(area.width))
+            }
+            plan = column(start, facts: height, media: 0, similar: 0, details: nil)
+            other = column(end, facts: nil, media: 0, similar: similar, details: details(end.width))
+            if plan.frames.isEmpty || other.frames.isEmpty {
+                return column(area, facts: facts(area.width, 2), media: 0, similar: similar, details: details(area.width))
+            }
+        }
+        plan.media = other.media
+        if !other.similar.isEmpty { (plan.similar, plan.cards) = (other.similar, other.cards) }
+        plan.details = plan.details ?? other.details
+        plan.factColumns = single ? 1 : 2
+        // Alone in its column the card is as high as what stands beside it, its tiles up to so much higher
+        if plan.facts != nil, plan.frames.allSatisfy({ $0.minX >= end.minX || $0 == plan.facts }), let low = other.frames.map(\.maxY).max() {
+            plan.facts?.size.height = min(max(height ?? 0, low - area.minY), (height ?? 0) * 1.75)
+        }
+        return plan
+    }
+
+    /// One column of the panel in [area].
+    private static func column(_ area: CGRect, facts: Double?, media: Int, similar: Int, details: Double?) -> OverviewDuoPlan {
+        typealias S = OverviewDuoSize
+        let x = area.minX, width = area.width, room = area.height
         let heading = S.heading + S.headingGap
         let galleries: [Gallery?] = galleries(media, width: width) + [nil]
         let shelves = shelves(similar, width: width) + [(tiles: [], cards: false)]
-        let details = media == 0 || similar == 0 ? details : nil
         // Every choice: more kinds of content first, then no band left over, then the more pictures and games
         var best: (score: Double, plan: OverviewDuoPlan)?
         for gallery in galleries {
@@ -219,7 +295,7 @@ struct OverviewDuoPlan: Equatable, Sendable {
                     guard score > best?.score ?? -.infinity else { continue }
                     // The room that is still left opens the gaps, up to double: more would tear the blocks apart
                     let gap = S.blockGap + (gaps > 0 ? min(max(left, 0) / gaps, S.blockGap) : 0)
-                    var plan = OverviewDuoPlan(), y = S.sideTop
+                    var plan = OverviewDuoPlan(), y = Double(area.minY)
                     if let facts {
                         plan.facts = CGRect(x: x, y: y, width: width, height: facts)
                         y += facts + gap
@@ -244,18 +320,18 @@ struct OverviewDuoPlan: Equatable, Sendable {
     }
 }
 
-/// What the texts of Game info need on iPhone Duo, as Core Text measures them, for the first page and the left half alike.
+/// What the texts of Game info need on iPhone Duo, as Core Text measures them, for the first page and the panel alike.
 @MainActor
 enum OverviewDuoMeasure {
     /// The facts card's height at [width] (``FactsCard``): its tiles' rows as high as their longer text, nil without facts.
-    static func facts(_ content: OverviewContent, width: Double, stage: Stage) -> Double? {
+    static func facts(_ content: OverviewContent, width: Double, columns: Int = 2, stage: Stage) -> Double? {
         guard !content.facts.isEmpty else { return nil }
         let k = stage.scale
         let label = DelosFonts.figtreeFont(stage.tpx(FactTile.label), weight: 700), value = DelosFonts.figtreeFont(stage.tpx(FactTile.value), weight: 500)
         let inner = width - 2 * FactTile.cardPad
         var total = 2 * FactTile.cardPad, i = 0
         while i < content.facts.count {
-            let pair = content.facts[i..<min(i + 2, content.facts.count)]
+            let pair = content.facts[i..<min(i + columns, content.facts.count)]
             let tile = pair.count == 2 ? (inner - FactTile.gap) / 2 : inner
             let text = (tile - 2 * FactTile.padH - FactTile.disc - FactTile.iconGap) * k
             let height = pair.map { fact in
@@ -263,9 +339,16 @@ enum OverviewDuoMeasure {
                 Double(DelosFonts.height(fact.label.uppercased() + "MMM", label, width: text) + DelosFonts.height(fact.text, value, width: text)) / k + 4 + FactTile.valueTop
             }.max() ?? 0
             total += max(height, FactTile.disc) + 2 * FactTile.padV + (i > 0 ? FactTile.gap : 0)
-            i += 2
+            i += columns
         }
         return total
+    }
+
+    /// The narrowest facts card with two tiles in a row that breaks no label.
+    static func factsLeast(_ facts: [OverviewContent.Fact], stage: Stage) -> Double {
+        let size = stage.tpx(FactTile.label), font = DelosFonts.figtreeFont(size, weight: 700)
+        let label = facts.map { Double(DelosFonts.width($0.label.uppercased(), font) + size * 0.16 * CGFloat($0.label.count)) / stage.scale }.max() ?? 0
+        return 2 * FactTile.cardPad + FactTile.gap + 2 * (2 * FactTile.padH + FactTile.disc + FactTile.iconGap + label.rounded(.up) + 2)
     }
 
     /// The details card's height in two columns at [width] (``OverviewDuoDetails``).
@@ -365,38 +448,40 @@ enum OverviewDuoMeasure {
         return (g, t)
     }
 
-    /// The plan of [duo]'s left half for [content], nil without one, and whether the facts end the first page
+    /// The plan of [duo]'s panel for [content], nil without one, and whether the facts end the first page
     /// (``OverviewDuoMemo/factsFirst``). [memo]: the last ones and what they were made for.
-    static func plan(_ content: OverviewContent?, duo: Duo?, memo: OverviewDuoMemo) -> OverviewDuoPlan? {
-        guard let content, let duo, OverviewDuoShape(duo) == .rail else {
+    /// [hints]: button hints are shown, which in the rail's poses stand under the panel.
+    static func plan(_ content: OverviewContent?, duo: Duo?, hints: Bool, memo: OverviewDuoMemo) -> OverviewDuoPlan? {
+        guard let content, let duo, let shape = OverviewDuoShape(duo), shape != .tall else {
             memo.key = []
             memo.plan = nil
             memo.factsFirst = false
             return nil
         }
-        let page = duo.stage(in: duo.main), side = duo.side.map { duo.stage(in: $0) }
-        let key: [AnyHashable] = [side?.width, side?.height, page.scale, page.width, content.details.id, content.facts.map(\.text), content.media.count,
+        let page = duo.stage(in: duo.column), side = duo.side.map { duo.stage(in: $0) }
+        let key: [AnyHashable] = [hints, side?.width, side?.height, page.scale, page.width, content.details.id, content.facts.map(\.text), content.media.count,
                                   content.similar.count, content.groups.map(\.values)]
         if memo.key == key { return memo.plan }
         memo.key = key
-        memo.factsFirst = !content.facts.isEmpty && factsOnPage(content, width: page.width - page.safe.trailing - 2 * Duo.margin, stage: page)
+        // On the panel they stand at its top
+        memo.factsFirst = side == nil && !content.facts.isEmpty && factsOnPage(content, width: page.width - page.safe.trailing - 2 * Duo.margin, stage: page)
         memo.plan = side.map { side in
-            let width = side.width - 2 * Duo.margin
-            return OverviewDuoPlan.of(
-                size: CGSize(width: side.width, height: side.height), bottom: side.safe.bottom,
-                facts: memo.factsFirst ? nil : facts(content, width: width, stage: side),
-                media: content.media.count, similar: content.similar.count, details: details(content.duoGroups, width: width, stage: side))
+            OverviewDuoPlan.of(
+                size: CGSize(width: side.width, height: side.height),
+                bottom: OverviewDuoSize.sideBottom(side, hints: hints),
+                wide: shape == .clamshell, facts: { facts(content, width: $0, columns: $1, stage: side) }, factsLeast: factsLeast(content.facts, stage: side),
+                media: content.media.count, similar: content.similar.count, details: { details(content.duoGroups, width: $0, stage: side) })
         }
         return memo.plan
     }
 }
 
-/// The left half's plan as it was last made.
+/// The panel's plan as it was last made.
 @MainActor
 final class OverviewDuoMemo {
     var key: [AnyHashable] = []
     var plan: OverviewDuoPlan?
-    /// About's text is short: the facts end the first page.
+    /// About's text is short: the facts end the closed display's first page.
     var factsFirst = false
 }
 

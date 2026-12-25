@@ -83,9 +83,9 @@ final class OverviewRing {
         }
     }
 
-    func hide() {
+    func hide(animated: Bool = true) {
         holder = nil
-        withAnimation(.easeOut(duration: 0.2)) { alpha = 0 }
+        withAnimation(animated ? .easeOut(duration: 0.2) : nil) { alpha = 0 }
     }
 }
 

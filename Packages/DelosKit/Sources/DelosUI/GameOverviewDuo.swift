@@ -4,14 +4,16 @@ import DelosInput
 import SwiftUI
 
 /// Game info on iPhone Duo (docs/ARCHITECTURE.md, "iPhone Duo"; prototype `build/duo-proto`). The first page is the closed display's: the cover
-/// beside the title, Play and App settings, the streaming time, the ratings and About, and what follows begins under its end. So opening the
-/// device moves nothing of it: only what lies below goes to the left half (``OverviewDuoPlan``).
+/// beside the title, Play and App settings, the streaming time, the ratings and About, and what follows begins under its end. Unfolded, it is
+/// the leading half, a little wider, and what the panel beside it has leaves the page (``OverviewDuoPlan``).
 extension GameOverview {
     /// The header and About as one block; beside the rail at least a page high.
     func duoFirstPage(_ content: OverviewContent?) -> some View {
         typealias S = OverviewDuoSize
-        let fit = layout, rail = fit.duo == .rail, data = metadata.data(for: session.app)
-        let widths = rail ? OverviewDuoMeasure.buttons(width: pageWidth, stage: stage) : OverviewDuoMeasure.buttons(width: fit.column, stage: stage)
+        let fit = layout, rail = fit.duo == .rail, tall = fit.duo == .tall, data = metadata.data(for: session.app)
+        // Under the cover where they have no room beside it with both labels
+        let beside = rail ? nil : OverviewDuoMeasure.buttons(width: fit.column, stage: stage), under = rail || beside == nil
+        let widths = under ? OverviewDuoMeasure.buttons(width: pageWidth, stage: stage) : beside
         let title = OverviewDuoMeasure.title(session.app.title, width: fit.column, shape: fit.duo, stage: stage)
         let texts = PlaytimeTexts(actions.playtime(hostID: session.hostID, appID: session.app.id))
         let completion = data?.completionSeconds.map(CompletionLength.init(seconds:))
@@ -19,25 +21,34 @@ extension GameOverview {
         let stats = OverviewDuoMeasure.stats(texts, completion: completion, width: pageWidth, stage: stage)
         let chip = stats == nil ? completion : nil
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: stage.px(S.coverGap)) {
+            HStack(alignment: .top, spacing: stage.px(S.coverGap(fit.duo))) {
                 OverviewCover(session: session)
                 VStack(alignment: .leading, spacing: 0) {
-                    if let eyebrow = content?.eyebrow {
-                        Text(eyebrow.uppercased())
-                            .font(DelosFonts.figtree(stage.tpx(17), .bold)).tracking(stage.tpx(17) * 0.08)
-                            .foregroundStyle(headerColors.accentText.color)
-                            .lineLimit(fit.duo == .clamshell ? 1 : 2)
-                            .padding(.bottom, stage.px(12))
-                            .modifier(Rise(index: 0, delay: OverviewMotion.headerDelay, shown: session.shown))
+                    VStack(alignment: .leading, spacing: 0) {
+                        // Upright the facts, which say the same, are on this page
+                        if let eyebrow = content?.eyebrow, !(tall && content?.facts.isEmpty == false) {
+                            Text(eyebrow.uppercased())
+                                .font(DelosFonts.figtree(stage.tpx(17), .bold)).tracking(stage.tpx(17) * 0.08)
+                                .foregroundStyle(headerColors.accentText.color)
+                                .lineLimit(fit.duo == .clamshell ? 1 : 2)
+                                .padding(.bottom, stage.px(12))
+                                .modifier(Rise(index: 0, delay: OverviewMotion.headerDelay, shown: session.shown))
+                        }
+                        OverviewTitle(session: session, logo: art.cachedLogo(hostID: session.hostID, app: session.app),
+                                      box: CGSize(width: fit.column, height: S.logo(fit.duo)), size: title, width: .infinity)
+                            .lineLimit(fit.duo == .clamshell ? 2 : nil)
                     }
-                    OverviewTitle(session: session, logo: art.cachedLogo(hostID: session.hostID, app: session.app),
-                                  box: CGSize(width: fit.column, height: S.logo(fit.duo)), size: title, width: fit.column)
-                        .lineLimit(fit.duo == .clamshell ? 2 : nil)
+                    .modifier(DuoFinalText(width: fit.column))
                     Spacer(minLength: stage.px(16))
-                    tags(data, popping: true, limit: tagLimit(data, title: title, completion: chip), completion: chip)
+                    // They keep to the foot of the cover while it grows
+                    tags(data, popping: true, limit: tagLimit(data, completion: chip), completion: chip)
                         .modifier(Rise(index: 1, delay: OverviewMotion.headerDelay, shown: session.shown))
-                    if !rail {
-                        buttons(round: widths == nil).padding(.top, stage.px(S.row - 8))
+                        .modifier(DuoFinalText(width: fit.column))
+                        // Other tags in other rows: the ones before fade, instead of crossing each other
+                        .id(fit.column)
+                        .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .opacity.animation(.easeOut(duration: Motion.exit / 1000))))
+                    if !under {
+                        buttons(round: false).padding(.top, stage.px(S.row - 8))
                     }
                 }
                 .frame(width: stage.px(fit.column), alignment: .leading)
@@ -45,27 +56,33 @@ extension GameOverview {
             }
             // As high as the cover or its texts, not as the page: before About is there the column took all of the page's room
             .fixedSize(horizontal: false, vertical: true)
-            if rail {
+            if under {
                 // The two share the row's width
                 buttons(round: widths == nil, widths: widths ?? (pageWidth - Breathing.rest(OverviewSpacing.buttonsGap) - OverviewSize.roundSettings, 0))
                     .padding(.top, stage.px(S.row))
             }
-            OverviewDuoStats(texts: texts, completion: stats == nil ? nil : completion, look: stats ?? .init(name: "", gap: 36))
+            VStack(alignment: .leading, spacing: stage.px(24)) {
+                OverviewDuoStats(texts: texts, completion: stats == nil ? nil : completion, look: stats ?? .init(name: "", gap: 36))
+                // Upright it says all there is about the streaming, so the page has no section of it
+                if tall { duoStreamed(texts, seconds: data?.completionSeconds) }
+            }
                 .environment(\.delosColors, headerColors)
+                .modifier(DuoFinalText(width: pageWidth))
                 .modifier(Rise(index: 4, delay: OverviewMotion.headerDelay, shown: session.shown))
                 .padding(.top, stage.px(S.statRow(fit.duo)))
             ratings(content)
+                .modifier(DuoFinalText(width: pageWidth))
                 .modifier(Rise(index: 2, delay: OverviewMotion.headerDelay, shown: session.shown))
                 .padding(.top, stage.px(S.statRow(fit.duo)))
             if let content, content.details.summary != nil || content.details.storyline != nil {
-                sectionFrame(.about) { sectionView(.about, content: content) }
+                sectionFrame(.about) { sectionView(.about, content: content).modifier(DuoFinalText(width: pageWidth)) }
                     // Game info's first-use hint points at About's heading: there is no cue on this page
                     .onAppear { cueShown = true }
                     .onDisappear { cueShown = false }
                     // It belongs to the first page, so it comes in with it, after the ratings
                     .modifier(Rise(index: 5, delay: OverviewMotion.headerDelay, shown: session.shown))
                     // Not a trace of it in the fade under the clamshell's first page
-                    .padding(.top, stage.px(fit.duo == .clamshell ? S.section : S.row + 8))
+                    .padding(.top, stage.px(rail ? S.row + 8 : S.section(fit.duo)))
             }
             if let content, session.duoMemo.factsFirst, session.belowFold {
                 factsCard(content)
@@ -75,20 +92,59 @@ extension GameOverview {
             }
         }
         .padding(.top, stage.px(stage.contentArea().top))
-        .frame(maxWidth: .infinity, minHeight: rail ? stage.px(stage.height - S.section) : nil, alignment: .topLeading)
+        // Unfolded what follows is right under it
+        .frame(maxWidth: .infinity, minHeight: rail && duo?.side == nil ? stage.px(stage.height - S.section(.rail)) : nil, alignment: .topLeading)
+    }
+
+    /// The share of the game's length that is streamed, and the PC it runs on.
+    @ViewBuilder private func duoStreamed(_ texts: PlaytimeTexts, seconds: Int64?) -> some View {
+        let share = OverviewContent.completionShare(streamedSeconds: actions.playtime(hostID: session.hostID, appID: session.app.id).totalSeconds, completionSeconds: seconds)
+        let notes = [share.map { L("overview_hltb_share", "\(texts.full.number) \(texts.full.unit)", $0) }, runningOn.map { L("overview_running_on", $0) }].compactMap { $0 }
+        if !notes.isEmpty {
+            VStack(alignment: .leading, spacing: stage.px(14)) {
+                if let share { FillBar(value: share, active: session.ratingsOn) }
+                Text(notes.joined(separator: " · ")).font(DelosFonts.figtree(stage.tpx(21))).foregroundStyle(headerColors.text3.color)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// The details' groups on the page: upright without what its header shows already.
+    func duoGroups(_ content: OverviewContent) -> [OverviewContent.DetailGroup] {
+        guard layout.duo == .tall else { return content.duoGroups }
+        let data = metadata.data(for: session.app), shown = tagLimit(data, completion: nil)
+        return content.duoGroups.filter {
+            switch $0.kind {
+            case .genres: GameTags.rankedGenres(data?.candidate?.genres ?? []).count > shown.genres
+            case .themes: GameTags.rankedThemes(data?.candidate?.themes ?? []).count > shown.themes
+            case .ageRatings: content.ageRatings.count > 1
+            default: true
+            }
+        }
+    }
+
+    /// The sections of the page, but for those on the panel ([side]) and what the header says already.
+    func duoSections(_ content: OverviewContent, side: OverviewDuoPlan?) -> [OverviewContent.Section] {
+        OverviewContent.pageSections(content.sections, banded: true).filter { section in
+            if side?.sections.contains(section) == true { return false }
+            return layout.duo != .tall || section != .streaming && (section != .details || !duoGroups(content).isEmpty)
+        }
     }
 
     /// The tags the column has room for beside the cover.
-    private func tagLimit(_ data: GameMetadata?, title: Double, completion: CompletionLength?) -> (genres: Int, themes: Int) {
-        let genres = GameTags.topGenres(data?.candidate?.genres.filter { !$0.name.isEmpty } ?? [], steamTags: data?.steamTags ?? []).prefix(2).map(TagLook.genreName)
-        let themes = GameTags.topThemes(data?.candidate?.themes.filter { !$0.name.isEmpty } ?? [], steamTags: data?.steamTags ?? []).prefix(2).map(TagLook.themeName)
+    private func tagLimit(_ data: GameMetadata?, completion: CompletionLength?) -> (genres: Int, themes: Int) {
+        let title = OverviewDuoMeasure.title(session.app.title, width: layout.column, shape: layout.duo, stage: stage)
+        // Upright all of them, so the details need not name them again
+        let most = layout.duo == .tall ? 4 : 2
+        let genres = GameTags.topGenres(data?.candidate?.genres.filter { !$0.name.isEmpty } ?? [], steamTags: data?.steamTags ?? [], limit: most).map(TagLook.genreName)
+        let themes = GameTags.topThemes(data?.candidate?.themes.filter { !$0.name.isEmpty } ?? [], steamTags: data?.steamTags ?? [], limit: most).map(TagLook.themeName)
         let font = DelosFonts.unboundedFont(stage.tpx(title), weight: 700)
         let name = Double(DelosFonts.height(session.app.title, font, width: stage.px(layout.column))) / stage.scale
         // Under the eyebrow's one line and the title or the logo, over the buttons where they stand beside the cover
         let room = layout.coverHeight - 24 - 12 - max(name, OverviewDuoSize.logo(layout.duo)) - 16
             - (layout.duo == .rail ? 0 : OverviewSpacing.buttonHeight + OverviewDuoSize.row - 8)
         let rows = max(Int((room + OverviewSpacing.tagGap) / (40 + OverviewSpacing.tagGap)), 1)
-        return OverviewDuoMeasure.tags(genres: Array(genres), themes: Array(themes), chips: (data?.hdrBadge == nil ? [] : [124])
+        return OverviewDuoMeasure.tags(genres: genres, themes: themes, chips: (data?.hdrBadge == nil ? [] : [124])
             + (completion.map { [OverviewDuoMeasure.chip(L("home_chip_hltb", TagLook.completionText($0)), stage: stage)] } ?? []), column: layout.column, rows: rows, stage: stage)
     }
 
@@ -96,12 +152,14 @@ extension GameOverview {
     @ViewBuilder func duoFacts(_ content: OverviewContent) -> some View {
         if !content.facts.isEmpty {
             factsCard(content)
-                .padding(.top, stage.px(OverviewDuoSize.section))
+                .modifier(DuoFinalText(width: pageWidth))
+                // Upright they end About, as every other device's do
+                .padding(.top, stage.px(layout.duo == .tall ? OverviewSize.aboutGap : OverviewDuoSize.section(layout.duo)))
                 // With the gap above it, as the sections' frames are
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
                     session.sectionFrames[OverviewNavigation.facts] = $0
                 }
-                .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
+                .transition(.asymmetric(insertion: .opacity.animation(Motion.fastOutSlowIn(Motion.fade)), removal: .identity))
                 .modifier(PageLeave(shown: session.shown))
         }
     }
@@ -141,8 +199,12 @@ private struct OverviewDuoStats: View {
         if divided { divider(colors.accent.opacity(0.7)) }
         column(texts.eyebrowLast) { value(texts.last) }
         if let completion {
-            if divided { divider(colors.text3.opacity(0.4)) }
-            column(look.name) { value(TagLook.completionText(completion)) }
+            Group {
+                if divided { divider(colors.text3.opacity(0.4)) }
+                column(look.name) { value(TagLook.completionText(completion)) }
+            }
+            // The unfolded page has room for it: it comes once it is clear of the rail
+            .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .identity))
         }
     }
 
@@ -176,22 +238,23 @@ struct OverviewDuoRatings: View {
         ViewThatFits(in: .horizontal) {
             row(gap: 30, lines: 1, bare: false)
             row(gap: 30, lines: 1, bare: true)
+            row(gap: 30, lines: 2, bare: true, note: 200)
             row(gap: 20, lines: 2, bare: true)
         }
     }
 
-    private func row(gap: Double, lines: Int, bare: Bool) -> some View {
+    private func row(gap: Double, lines: Int, bare: Bool, note: Double = 136) -> some View {
         HStack(spacing: stage.px(gap)) {
-            rating(content.critics, label: L("overview_critics"), color: colors.accent, delay: 0, sub: OverviewHeaderMeasure.criticsSub(content), lines: lines)
+            rating(content.critics, label: L("overview_critics"), color: colors.accent, delay: 0, sub: OverviewHeaderMeasure.criticsSub(content), lines: lines, note: note)
             rating(content.players, label: L("overview_players"), color: colors.accent2, delay: OverviewMotion.ratingStagger,
-                   sub: OverviewHeaderMeasure.playersSub(content), lines: lines)
+                   sub: OverviewHeaderMeasure.playersSub(content), lines: lines, note: note)
             AgeBadge(rating: content.ageRatings.first, bare: bare)
                 .modifier(ChipPop(active: active, delay: OverviewMotion.ratingStagger * 2))
         }
     }
 
-    /// [lines]: 1, the texts as wide as they are; 2, the note wraps in the room beside the ring.
-    private func rating(_ rating: OverviewContent.Rating, label: String, color: RGBA, delay: Double, sub: String, lines: Int) -> some View {
+    /// [lines]: 1, the texts as wide as they are; 2, the note wraps in the room beside the ring, [note] wide.
+    private func rating(_ rating: OverviewContent.Rating, label: String, color: RGBA, delay: Double, sub: String, lines: Int, note: Double) -> some View {
         HStack(spacing: stage.px(14)) {
             RatingRing(value: rating.value, size: 84, color: color, active: active, delay: delay)
             VStack(alignment: .leading, spacing: stage.px(3)) {
@@ -199,17 +262,47 @@ struct OverviewDuoRatings: View {
                 Text(sub).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(colors.text3.color).lineLimit(lines)
             }
             .fixedSize(horizontal: lines == 1, vertical: true)
-            .frame(width: lines == 1 ? nil : stage.px(136), alignment: .leading)
+            .frame(width: lines == 1 ? nil : stage.px(note), alignment: .leading)
         }
     }
 }
 
-// MARK: The left half
+/// Texts have their final width ([width], stage pixels) at once while the picture unfolds, so no line wraps anew on the way: only their place
+/// glides. No change on any other device.
+struct DuoFinalText: ViewModifier {
+    let width: Double
+    @Environment(\.duo) private var duo
+    @Environment(\.stage) private var stage
 
-/// Game info on the left half of the opened device: the facts, the pictures and videos and the similar games, which have left the page on
-/// the right for it. All of it fits the half; the last picture says how many more the viewer has. The focus crosses between the halves by
-/// Left and Right; Up and Down stay in the half they are in (``OverviewDuoOpening``). A game nothing is known of keeps Home's picture and
-/// cards in their places (``HomeDuoSide``).
+    func body(content: Content) -> some View {
+        if duo == nil {
+            content
+        } else {
+            // The words of the new lines are there at once too, instead of flying to them one by one
+            FinalWidth(width: stage.px(width)) { content }.contentTransition(.identity)
+        }
+    }
+
+    /// A frame whose width SwiftUI does not animate: a layout without animatable data has the new one from the first frame on.
+    private struct FinalWidth: Layout {
+        let width: CGFloat
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            CGSize(width: width, height: subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)).height ?? 0)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: width, height: proposal.height))
+        }
+    }
+}
+
+// MARK: The panel
+
+/// Game info's panel on the unfolded device, beside the page or under the clamshell's fold: the facts, the pictures and videos and the similar
+/// games, which have left the page for it. All of it fits; the last picture says how many more the viewer has. The focus crosses between the
+/// two by Left and Right, across the clamshell's fold by Up and Down (``OverviewDuoOpening``). A game nothing is known of keeps Home's picture
+/// and cards in their places (``HomeDuoSide``).
 struct OverviewDuoSide: View {
     let session: OverviewSession
     let content: OverviewContent?
@@ -229,6 +322,8 @@ struct OverviewDuoSide: View {
             }
         }
         .animation(Motion.fastOutSlowIn(Motion.fade), value: plan?.frames.isEmpty ?? true)
+        // The button hints come and go under it
+        .animation(DuoMotion.animation(reduced: reduced), value: plan)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overviewRingHost(session.sideRing, hidden: session.viewer != nil || !session.shown)
         // The backdrop under it is blurred already (``GameOverview``)
@@ -247,22 +342,21 @@ struct OverviewDuoSide: View {
             HomeDuoCards(hostID: session.hostID, app: session.app, playtime: actions.playtime(hostID: session.hostID, appID: session.app.id))
                 .frame(height: stage.px(P.cards))
         }
-        .padding(.horizontal, stage.px(P.side))
-        .padding(.top, stage.px(P.top))
-        .padding(.bottom, stage.px(stage.safe.bottom))
+        .padding(.horizontal, stage.px(stage.duo == nil ? OverviewSize.compactSide : P.side))
+        .padding(.top, stage.px(stage.duo == nil ? OverviewDuoSize.lowerTop : P.top))
+        .padding(.bottom, stage.px(OverviewDuoSize.sideBottom(stage, hints: ControllerGlyphs.shared.kind != .touch)))
         .modifier(rise(0))
     }
 
     @ViewBuilder private func panel(_ content: OverviewContent, _ plan: OverviewDuoPlan) -> some View {
-        let width = stage.width - 2 * Duo.margin
         if let frame = plan.facts {
             OverviewFocusable(id: OverviewNavigation.facts, focus: session.focus, corner: 34, pad: 8, scale: 1) {
-                FactsCard(content: content).frame(height: stage.px(frame.height)).background(OverviewCard())
+                FactsCard(content: content, columns: plan.factColumns, fills: true).frame(height: stage.px(frame.height)).background(OverviewCard())
             } action: {}
             .placed(frame, stage)
             .modifier(rise(0))
         }
-        if let frame = OverviewDuoPlan.heading(over: plan.media, width: width) {
+        if let frame = OverviewDuoPlan.heading(over: plan.media) {
             heading(L("overview_section_media"), Symbols.overviewMedia, count: content.media.count).placed(frame, stage).modifier(rise(1))
         }
         ForEach(Array(plan.media.enumerated()), id: \.offset) { index, frame in
@@ -275,7 +369,7 @@ struct OverviewDuoSide: View {
                 .placed(frame, stage)
                 .modifier(rise(3))
         }
-        if let frame = OverviewDuoPlan.heading(over: plan.similar, width: width) {
+        if let frame = OverviewDuoPlan.heading(over: plan.similar) {
             heading(L("overview_section_similar"), Symbols.overviewSimilar).placed(frame, stage).modifier(rise(4))
         }
         ForEach(Array(plan.similar.enumerated()), id: \.offset) { index, frame in
@@ -313,7 +407,6 @@ struct OverviewDuoSide: View {
                     }
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { session.thumbFrames[item.id] = $0 }
-                .onDisappear { session.thumbFrames[item.id] = nil }
         } action: {
             session.viewerMedia = media
             session.viewerFromBand = false
@@ -357,53 +450,136 @@ private extension View {
     }
 }
 
-/// Keeps the page and the focus right while iPhone Duo opens and closes with Game info on: Up and Down stay in the half the focus is in, Right
-/// from the left half returns to the item of the page it came from, and a page that is scrolled stays at what is read when sections leave for
-/// the left half or come back.
+/// Keeps the page and the focus right while iPhone Duo unfolds, bends, turns and closes with Game info on: Up and Down stay in the half the
+/// focus is in (over the clamshell's fold they cross it at the end of either), Left from the panel returns to the item of the page it came
+/// from, a page that is scrolled stays at what is read, and an item that is nowhere any more gives the focus to its nearest relative.
 struct OverviewDuoOpening: ViewModifier {
     let session: OverviewSession
     let side: OverviewDuoPlan?
-    @Environment(\.stage) private var stage
+    /// Shows the focused item of the page where a move of the focus would.
+    let settle: (AnyHashable?) -> Void
+    @Environment(\.duo) private var duo
+    @State private var place = Place()
+
+    /// What is read on the page, kept over a change of the pose. The system reports one opening in several steps, so it is noted at the first
+    /// and holds until the parts have come to rest.
+    @MainActor private final class Place {
+        var duo: Duo?
+        /// The scroll, where the content began and the sections' frames before the page was laid out anew.
+        var before: (scroll: Double, line: Double, frames: [String: CGRect])?
+        var steps = 0
+        /// The section the focus came back to the page with, which shows it.
+        var reveal: String?
+
+        /// Asked while the page is drawn: once it is laid out the frames are the new ones.
+        func note(_ now: Duo?, _ session: OverviewSession) {
+            guard now != duo else { return }
+            if let duo, before == nil { before = (session.scroll, OverviewDuoOpening.line(duo), session.sectionFrames) }
+            duo = now
+        }
+    }
 
     func body(content: Content) -> some View {
-        content
-            .onChange(of: side?.ids, initial: true) { _, ids in
+        place.note(duo, session)
+        return content
+            .onChange(of: Rule(ids: side?.ids, below: duo?.lower != nil), initial: true) { old, now in
                 let focus = session.focus
-                guard let ids else { return focus.nextRow = nil }
-                let left = Set(ids.map { AnyHashable($0) })
-                focus.nextRow = { [weak focus] id, direction in focus.flatMap { Self.next(id, direction, focus: $0, left: left) } }
-                // Left and Right cross the fold: back on the page, the item the focus left from has it again
-                focus.restoreFocus(in: "overview-page", items: Self.page.map { AnyHashable($0) } + (0..<20).map { AnyHashable(OverviewNavigation.link($0)) })
-            }
-            .onChange(of: moved) { old, now in
-                guard session.scroll > 1 else { return }
-                let line = stage.px(Duo.contentTop)
-                let left = now.subtracting(old).compactMap { session.sectionFrames[$0] }
-                if !left.isEmpty { session.position.scrollTo(y: OverviewDuoPlan.scroll(session.scroll, leaving: left, line: line)) }
-                let back = old.subtracting(now)
-                guard !back.isEmpty else { return }
-                // Once they are laid out again
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(16))
-                    session.position.scrollTo(y: OverviewDuoPlan.scroll(session.scroll, returning: back.compactMap { session.sectionFrames[$0] }, line: line))
+                // The focused item moves between the page and the panel: its old place gives up the ring at once
+                if let focused = focus.focused as? String, case let was = old.ids?.contains(focused) == true, was != (now.ids?.contains(focused) == true) {
+                    (was ? session.sideRing : session.ring).hide(animated: false)
+                    if was, ControllerGlyphs.shared.kind != .touch { place.reveal = Self.section(of: focused) }
                 }
+                guard let ids = now.ids else { return focus.nextRow = nil }
+                let panel = Set(ids.map { AnyHashable($0) }), below = now.below
+                focus.nextRow = { [weak focus] id, direction in focus.flatMap { Self.next(id, direction, focus: $0, panel: panel, below: below) } }
+                // Crossing the fold back to the page, the item the focus left from has it again
+                focus.restoreFocus(in: "overview-page", items: Self.page.map { AnyHashable($0) }.filter { !panel.contains($0) })
+                guard let focused = focus.focused as? String, let heir = Self.heir(of: focused, on: ids) else { return }
+                focus.focus(heir)
+            }
+            .onChange(of: duo) { old, now in
+                guard old != nil, let now else { return }
+                // Upright the streaming time is a part of the header
+                if now.pose == .tall, session.focus.focused == AnyHashable(OverviewNavigation.streaming) { session.focus.focus(OverviewNavigation.play) }
+                keep()
             }
     }
 
-    /// The page's items that never stand on the left half.
-    private static let page = [OverviewNavigation.play, OverviewNavigation.settings, OverviewNavigation.summary, OverviewNavigation.story,
-                               OverviewNavigation.streaming]
+    /// Longer than the longest motion of a pose, in frames.
+    private static let steps = 75
 
-    /// Where Up and Down lead from [id]: in the half it is in ([left]: the left one's items), or nowhere; nil: not this rule's concern.
-    static func next(_ id: AnyHashable, _ direction: FocusDirection, focus: FocusModel, left: Set<AnyHashable>) -> AnyHashable? {
-        guard direction == .up || direction == .down, let frame = focus.frameNow(id) else { return nil }
-        let here = focus.reachableFrames.filter { left.contains($0.key) == left.contains(id) }
-        return FocusGeometry.next(from: frame, direction: direction, candidates: here, clips: focus.registeredClips, grids: left) ?? id
+    /// What was read before the change stays at its place under the page's top while the parts glide to theirs.
+    private func keep() {
+        let place = place, running = place.steps > 0
+        place.steps = Self.steps
+        // The new frames are here already, so the first frame drawn is right
+        adjust()
+        guard !running else { return }
+        Task { @MainActor in
+            while place.steps > 0, session.phase == .open {
+                place.steps -= 1
+                try? await Task.sleep(for: .milliseconds(16))
+                adjust()
+            }
+            (place.steps, place.before, place.reveal) = (0, nil, nil)
+            if session.phase == .open, session.viewer == nil { settle(session.focus.focused) }
+        }
     }
 
-    /// The keys of the page's blocks that stand on the left half (``OverviewSession/sectionFrames``).
+    private func adjust() {
+        guard let before = place.before, let duo = place.duo, before.scroll > 1 || place.reveal != nil else { return }
+        let gone = duo.pose == .tall ? [OverviewContent.Section.streaming.rawValue] : []
+        let frames = session.sectionFrames.filter { !moved.contains($0.key) && !gone.contains($0.key) }
+        guard let point = OverviewDuoPlan.scroll(before.scroll, line: before.line, old: before.frames, new: frames) else { return }
+        let target = max(place.reveal.flatMap { frames[$0]?.minY } ?? point + before.line, Self.line(duo)) - Self.line(duo)
+        if abs(target - session.scroll) > 0.5 { session.position.scrollTo(y: target) }
+    }
+
+    /// The key of the block that has the panel's item [id].
+    private static func section(of id: String) -> String {
+        if id == OverviewNavigation.facts { return id }
+        return (id.hasPrefix("ov-media-") ? OverviewContent.Section.media : id.hasPrefix("ov-similar-") ? .similar : .details).rawValue
+    }
+
+    /// The keys of the page's blocks that stand on the panel (``OverviewSession/sectionFrames``).
     private var moved: Set<String> {
-        guard let side else { return [] }
-        return Set(side.sections.map(\.rawValue)).union(side.facts == nil ? [] : [OverviewNavigation.facts])
+        guard let plan = session.duoMemo.plan else { return [] }
+        return Set(plan.sections.map(\.rawValue)).union(plan.facts == nil ? [] : [OverviewNavigation.facts])
+    }
+
+    private struct Rule: Equatable {
+        let ids: [String]?
+        let below: Bool
+    }
+
+    /// Where the page's content begins under its top, points.
+    private static func line(_ duo: Duo) -> Double {
+        let stage = duo.stage(in: duo.column)
+        return stage.px(stage.contentArea().top)
+    }
+
+    /// The ids of everything that can stand on the page.
+    private static let page = [OverviewNavigation.play, OverviewNavigation.settings, OverviewNavigation.summary, OverviewNavigation.story, OverviewNavigation.facts,
+                               OverviewNavigation.details, OverviewNavigation.streaming]
+        + (0..<40).flatMap { [OverviewNavigation.media($0), OverviewNavigation.link($0), OverviewNavigation.similar($0)] }
+
+    /// The panel's last picture or game for one it has no room for; nil: [id] is still there.
+    static func heir(of id: String, on ids: [String]) -> String? {
+        guard !ids.contains(id), let kind = ["ov-media-", "ov-similar-"].first(where: { id.hasPrefix($0) }) else { return nil }
+        return ids.last { $0.hasPrefix(kind) }
+    }
+
+    /// Where Up and Down lead from [id]: in the part it is in ([panel]: the panel's items), or nowhere; nil: not this rule's concern. With the
+    /// panel [below] the page Left and Right stay in their part too, Down from the page's last item goes to the panel's first and Up from its
+    /// top back to the page.
+    static func next(_ id: AnyHashable, _ direction: FocusDirection, focus: FocusModel, panel: Set<AnyHashable>, below: Bool) -> AnyHashable? {
+        let vertical = direction == .up || direction == .down
+        guard vertical || below, let frame = focus.frameNow(id) else { return nil }
+        let here = panel.contains(id), all = focus.reachableFrames
+        if let next = FocusGeometry.next(from: frame, direction: direction, candidates: all.filter { panel.contains($0.key) == here },
+                                         clips: focus.registeredClips, grids: panel) { return next }
+        guard below, vertical, here == (direction == .up) else { return id }
+        let there = all.filter { panel.contains($0.key) != here }
+        return FocusGeometry.fallback(near: nil, candidates: there).map { here ? focus.restored($0, from: id) : $0 } ?? id
     }
 }
