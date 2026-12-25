@@ -340,6 +340,8 @@ struct HomeScreen: View {
             // The screen under the sheet blurs like under every layer
             .modifier(LayerBackdropBlur(active: sheetOpen))
             sheet(listed: listed)
+                // Partly open it stands whole on one half of iPhone Duo
+                .duoColumn(duo?.pose == .book ? duo : nil, whole: false)
             // Where the overview stands is what the covers' frames are measured against. It takes the screen's size whatever it holds: a
             // wider child made the whole screen wider and moved the flight beside its card (iPhone Duo)
             ZStack(alignment: .topLeading) {
