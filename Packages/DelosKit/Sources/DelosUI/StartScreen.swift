@@ -150,6 +150,8 @@ struct StartScreen: View {
         }()
         return TabRow(tabs: Self.worlds, selected: playStation.showsPlayStation, focus: focus, focusID: { "world-\($0)" },
                collapse: collapse, left: left, right: right, between: shown != nil, onSelect: pickWorld)
+            // A compact stage's tabs are lower than the row: in its middle they stand on the logo's and the clock's centre line (Android `TabRow(height)`)
+            .frame(height: stage.px(SettingsLayout.tabsHeight))
             .padding(.top, stage.px(stage.safe.top + (Compact.statusBar * BarZoom.factor - SettingsLayout.tabsHeight) / 2))
     }
 
