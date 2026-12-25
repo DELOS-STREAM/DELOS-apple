@@ -161,6 +161,13 @@ import Testing
         #expect(abs(board.cover.width / board.cover.height - ArtworkTab.cover.ratio) < 0.001 && board.logo.maxY == board.cover.maxY)
     }
 
+    /// The focus on the board (or a tab) leaves the picture it shows alone; other devices describe the first choice then, as before.
+    @Test func theBoardKeepsTheLastTile() {
+        #expect(ArtworkScreen.isTile("art-12") && ArtworkScreen.isTile(ArtworkScreen.noneID))
+        #expect(!ArtworkScreen.isTile(AnyHashable(ArtworkDuoSide.slotID(.cover))) && !ArtworkScreen.isTile(AnyHashable(ArtworkScreen.tabID(.cover))))
+        #expect(!ArtworkScreen.isTile(AnyHashable(ArtworkScreen.searchID)) && !ArtworkScreen.isTile(nil))
+    }
+
     @Test func theArtworkTabsStandInTheMiddleOrScroll() {
         let fits = ArtworkDuoLayout.placeTabs(rowWidth: 400, left: 36, width: 596), wide = ArtworkDuoLayout.placeTabs(rowWidth: 900, left: 36, width: 596)
         #expect(!fits.scrolls && fits.x + 200 == 36 + 298)

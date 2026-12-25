@@ -136,8 +136,13 @@ final class ArtworkModel {
 
     /// What the focus [focused] is on in the grid: its image, else the first choice.
     func described(_ focused: AnyHashable?) -> ArtworkDescribed {
-        images?.first { AnyHashable(ArtworkScreen.tileID($0.id)) == focused }.map { .image($0) } ?? .firstChoice
+        let tile = restingTile == nil || ArtworkScreen.isTile(focused) ? focused : restingTile
+        return images?.first { AnyHashable(ArtworkScreen.tileID($0.id)) == tile }.map { .image($0) } ?? .firstChoice
     }
+
+    /// iPhone Duo: the tile that had the focus last. Its picture stays on the board while the focus is on the board itself
+    /// (``ArtworkRestingTile``); nil on every other device.
+    var restingTile: AnyHashable?
 
     /// Whether the first choice (the PC's artwork, the name) is the one in use.
     var noneInUse: Bool {
@@ -217,6 +222,11 @@ struct ArtworkScreen: View {
     static let filterID = "art-filter"
     static let firstFocus = noneID
     static func tileID(_ image: Int) -> String { "art-\(image)" }
+    /// Whether [id] is a tile of the grid: an image's or the first choice's.
+    static func isTile(_ id: AnyHashable?) -> Bool {
+        guard let id = id as? String else { return false }
+        return id == noneID || id.hasPrefix("art-") && Int(id.dropFirst(4)) != nil
+    }
     static func tabID(_ tab: ArtworkTab) -> String { "art-tab-\(tab)" }
 
     /// The shell builds this again whenever its own body runs, and it runs on every move of the focus (the hint bar asks the
@@ -471,6 +481,7 @@ private struct ArtworkContent: View, Equatable {
             .offset(x: stage.px(left), y: stage.px(layout.info))
         ArtworkSheetLayer(model: model, left: left, right: right, top: layout.chip, onReset: resetFilters, onClose: closeSheet)
         ArtworkRailActions(model: model, enabled: actions.artwork.enabled, onSearch: search, onFilter: openSheet)
+        ArtworkRestingTile(model: model, focus: focus)
     }
 
     private func gameChip(compact: Bool) -> some View {

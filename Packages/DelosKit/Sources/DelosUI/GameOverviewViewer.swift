@@ -15,6 +15,7 @@ struct OverviewViewer: View {
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.duo) private var duo
+    @Environment(\.delosOverVideoColors) private var overVideo
     /// 0: on the thumbnail, 1: fitted.
     @State private var zoom = 0.0
     @State private var ready = false
@@ -361,6 +362,8 @@ struct OverviewViewer: View {
             }
         }
         .environment(\.stage, stage)
+        // On iPhone Duo the controls lie on black more than on the picture: always the dark colours, as over a stream
+        .overVideoColors(duo != nil)
         .frame(width: area?.width, height: area?.height, alignment: .topLeading)
         .offset(x: area?.minX ?? 0, y: area?.minY ?? 0)
     }
@@ -368,7 +371,7 @@ struct OverviewViewer: View {
     private func closeButton(_ stage: Stage) -> some View {
         let focused = video.controls.focus == .close && OverviewDock.ringShown
         return Button { close() } label: {
-            InkSymbol(symbol: Symbols.close, size: DockButton.glyph(76), color: colors.text, filled: focused)
+            InkSymbol(symbol: Symbols.close, size: DockButton.glyph(76), color: (duo == nil ? colors : overVideo).text, filled: focused)
                 .frame(width: stage.px(76), height: stage.px(76))
                 .background {
                     DockGlass(radius: stage.px(38))

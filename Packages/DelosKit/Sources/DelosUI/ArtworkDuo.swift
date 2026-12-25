@@ -57,6 +57,18 @@ struct ArtworkRailActions: View {
     }
 }
 
+/// Notes the tile the focus rests on (``ArtworkModel/restingTile``). A view of its own: it reads the focus, which the screen's body must not.
+struct ArtworkRestingTile: View {
+    let model: ArtworkModel
+    let focus: FocusModel
+
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0).onChange(of: focus.focused, initial: true) { _, now in
+            if ArtworkScreen.isTile(now) { model.restingTile = now }
+        }
+    }
+}
+
 /// Where the left half's parts stand, stage pixels: a board of the game's four pictures and under it the card about the focused one.
 struct ArtworkDuoBoard: Equatable {
     static let gap = 24.0, top = OverviewDuoSize.sideTop

@@ -344,7 +344,7 @@ struct GameOverview: View {
                 .environment(\.glassFlat, true)
                 .animation(session.shown ? OverviewMotion.settle
                            : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageSink / 1000)) {
-                    $0.offset(y: session.shown || reduced ? 0 : stage.px(OverviewMotion.pageRise))
+                    $0.offset(y: session.shown || reduced || duo != nil ? 0 : stage.px(OverviewMotion.pageRise))
                 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -421,6 +421,11 @@ struct GameOverview: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             // Touch shows its focus too: a first tap only focuses (focus-first), and the ring says so
             .overviewRingHost(session.ring, hidden: session.viewer != nil || !session.shown)
+            // iPhone Duo: the page's rise and sink are its content's. The scroll view itself jumped the whole way in one frame as the page
+            // closed (iOS 27.2, 40 frames a second of a recording)
+            .animation(session.shown ? OverviewMotion.settle : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageSink / 1000)) {
+                $0.offset(y: session.shown || reduced || self.duo == nil ? 0 : stage.px(OverviewMotion.pageRise))
+            }
         }
         .scrollPosition(Binding(get: { session.position }, set: { session.position = $0 }))
         .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { globalTop = $0 }
@@ -765,8 +770,9 @@ struct GameOverview: View {
 
     @ViewBuilder func sectionView(_ section: OverviewContent.Section, content: OverviewContent) -> some View {
         VStack(alignment: .leading, spacing: stage.px(28)) {
-            // About's heading: Game info's hint's alternate anchor, lifted while the cue is below a tablet's screen
-            HintLift(.gameInfo, alternate: true, enabled: section == .about) {
+            // About's heading: Game info's hint's alternate anchor, lifted while the cue is below a tablet's screen; iPhone Duo's page has no
+            // cue, the hint points at the heading
+            HintLift(.gameInfo, alternate: layout.duo == nil, enabled: section == .about) {
             HStack(spacing: stage.px(14)) {
                 SymbolView(symbol: sectionIcon(section), size: 32, color: colors.accent2Text)
                 Text(sectionTitle(section)).font(DelosFonts.unbounded(stage.tpx(30), .semibold)).foregroundStyle(colors.text.color)
@@ -1026,6 +1032,7 @@ struct OverviewDetails: View {
     var gap = OverviewSize.detailsGap
     @Environment(GameMetadataModel.self) private var metadata
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
 
     var body: some View {
@@ -1040,7 +1047,10 @@ struct OverviewDetails: View {
                         Text(OverviewContent.title(group.kind).uppercased()).font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.tpx(15) * 0.16)
                             .foregroundStyle(colors.text3.color)
                         if group.kind == .ageRatings {
-                            WrapLayout(spacing: stage.px(OverviewSpacing.badgeGap)) {
+                            // On iPhone Duo never wider than the column: long descriptors ran out of the card
+                            let lines = duo == nil ? AnyLayout(WrapLayout(spacing: stage.px(OverviewSpacing.badgeGap)))
+                                : AnyLayout(RatingsFlow(gap: stage.px(OverviewSpacing.badgeGap), lineGap: stage.px(16)))
+                            lines {
                                 ForEach(ageRatings, id: \.organization) { AgeBadge(rating: $0) }
                             }
                         } else {

@@ -181,8 +181,8 @@ struct OverviewDuoPlan: Equatable, Sendable {
         }
         if count == 0 { return [] }
         if count < 3 { return [S.cardHeight, S.cardMin].map { h in (shelf(count, count: count) { _ in h }, true) } }
-        return [3, 4, 5].filter { $0 <= count }.map { n in (shelf(n, count: n) { $0 * 1.5 }, false) }
-            + [3, 4, 5].filter { 2 * $0 <= count }.map { n in (shelf(n, count: 2 * n) { $0 * 1.5 }, false) }
+        return [3, 4].filter { $0 <= count }.map { n in (shelf(n, count: n) { $0 * 1.5 }, false) }
+            + [3, 4].filter { 2 * $0 <= count }.map { n in (shelf(n, count: 2 * n) { $0 * 1.5 }, false) }
     }
 
     /// The panel [size] large with [bottom] free at its end: the facts ([facts] high), the pictures and the similar games, in the sizes
@@ -196,7 +196,7 @@ struct OverviewDuoPlan: Equatable, Sendable {
         let galleries: [Gallery?] = galleries(media, width: width) + [nil]
         let shelves = shelves(similar, width: width) + [(tiles: [], cards: false)]
         let details = media == 0 || similar == 0 ? details : nil
-        // Every choice: more kinds of content first, then the least room left
+        // Every choice: more kinds of content first, then no band left over, then the more pictures and games
         var best: (score: Double, plan: OverviewDuoPlan)?
         for gallery in galleries {
             for shelf in shelves {
@@ -209,7 +209,7 @@ struct OverviewDuoPlan: Equatable, Sendable {
                     let tiles = gallery?.filling(left - heading) ?? []
                     if gallery != nil { left -= heading + height(tiles) }
                     guard left >= -0.01 else { continue }
-                    let score = Double(count) * 10_000 - left
+                    let score = Double(count) * 1e6 - max(left - S.blockGap, 0) * 1e3 + Double(tiles.count + shelf.tiles.count) * 100 - left
                     guard score > best?.score ?? -.infinity else { continue }
                     // The room that is still left opens the gaps, up to double: more would tear the blocks apart
                     let gap = S.blockGap + (gaps > 0 ? min(max(left, 0) / gaps, S.blockGap) : 0)

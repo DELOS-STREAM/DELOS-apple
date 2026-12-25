@@ -42,6 +42,8 @@ extension GameOverview {
                 .frame(width: stage.px(fit.column), alignment: .leading)
                 .frame(minHeight: stage.px(fit.coverHeight), alignment: .topLeading)
             }
+            // As high as the cover or its texts, not as the page: before About is there the column took all of the page's room
+            .fixedSize(horizontal: false, vertical: true)
             if rail {
                 // The two share the row's width
                 buttons(round: widths == nil, widths: widths ?? (pageWidth - Breathing.rest(OverviewSpacing.buttonsGap) - OverviewSize.roundSettings, 0))
@@ -54,19 +56,20 @@ extension GameOverview {
             ratings(content)
                 .modifier(Rise(index: 2, delay: OverviewMotion.headerDelay, shown: session.shown))
                 .padding(.top, stage.px(S.row))
-            if let content, session.belowFold, content.sections.contains(.about) {
-                VStack(alignment: .leading, spacing: stage.px(OverviewSize.aboutGap - 28)) {
-                    if content.details.summary != nil || content.details.storyline != nil {
-                        sectionFrame(.about) { sectionView(.about, content: content) }
-                            // Game info's first-use hint points at About's heading: there is no cue on this page
-                            .onAppear { cueShown = true }
-                            .onDisappear { cueShown = false }
-                    }
-                    if session.duoMemo.factsFirst { factsCard(content) }
-                }
-                .padding(.top, stage.px(S.row + 8))
-                .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
-                .modifier(PageLeave(shown: session.shown))
+            if let content, content.details.summary != nil || content.details.storyline != nil {
+                sectionFrame(.about) { sectionView(.about, content: content) }
+                    // Game info's first-use hint points at About's heading: there is no cue on this page
+                    .onAppear { cueShown = true }
+                    .onDisappear { cueShown = false }
+                    // It belongs to the first page, so it comes in with it, after the ratings
+                    .modifier(Rise(index: 5, delay: OverviewMotion.headerDelay, shown: session.shown))
+                    .padding(.top, stage.px(S.row + 8))
+            }
+            if let content, session.duoMemo.factsFirst, session.belowFold {
+                factsCard(content)
+                    .padding(.top, stage.px(S.row))
+                    .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
+                    .modifier(PageLeave(shown: session.shown))
             }
         }
         .padding(.top, stage.px(stage.contentArea().top))
