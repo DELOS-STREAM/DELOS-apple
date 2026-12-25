@@ -7,8 +7,8 @@ import SwiftUI
 /// does not: what the setting is for, what every choice means, previews, the cost and the benchmark.
 enum DuoSettings {
     static let titleSize = 46.0, titleLine = 60.0
-    /// The tabs under the title, and the list under the tabs.
-    static let tabsGap = 18.0, tabsHeight = 70.0, listGap = 8.0
+    /// The tabs under the title (44 points high, a finger's target), and the list under the tabs.
+    static let tabsGap = 14.0, tabsHeight = 77.0, listGap = 5.0
     static let headerHeight = titleLine + tabsGap + tabsHeight
     /// A row's first line, the gap between two rows, and what the focused row's plate and glow need beside the list.
     static let row = 88.0, rowGap = 8.0, plateRoom = 18.0
@@ -504,17 +504,19 @@ extension AppearanceForm {
     }
 }
 
-/// Stands unseen in a settings screen and passes its focused row's [help] to the left half.
+/// Stands unseen in a settings screen and passes its focused row's [help] to the left half. Under the open search the screen is ``EnvironmentValues/covered``
+/// and passes nothing; it passes its help again when the search closes, although that help has not changed.
 struct DuoHelpSource: View {
     let help: DuoHelp
     let pick: (Int) -> Void
     var reset: () -> Void = {}
     var open: (String) -> Void = { _ in }
     @Environment(\.duo) private var duo
+    @Environment(\.covered) private var covered
 
     var body: some View {
         if duo != nil {
-            Color.clear.onChange(of: help, initial: true) { _, now in DuoHelpModel.shared.show(now, from: self) }.accessibilityHidden(true)
+            Color.clear.onChange(of: covered ? nil : help, initial: true) { _, now in if let now { DuoHelpModel.shared.show(now, from: self) } }.accessibilityHidden(true)
         }
     }
 }

@@ -26,7 +26,7 @@ struct TextKeyboardLayer: View {
             if let session = entry.session {
                 let rows = state.rows
                 let units = TextKeyboardMetrics.units(rows)
-                let place = duo.map(DuoKeyboard.init)
+                let place = duo.map { DuoKeyboard($0, digits: session.spec.digits) }
                 let area = place?.area ?? CGRect(origin: .zero, size: proxy.size)
                 // iPhone Duo has the hint bar's room only while there is one
                 let bare = duo != nil && hints.isEmpty
@@ -368,6 +368,28 @@ private struct TextEntryCap: View {
         }
     }
 
+    /// Done and Paste under their symbols. On iPhone Duo no text is under its floor: where the capitals are wider than the key it is written as it is, and
+    /// where that is too wide the symbol stands alone.
+    @ViewBuilder private func actionLabel(_ text: String, size: Double) -> some View {
+        let capitals = text.uppercased(with: .current)
+        if duo == nil {
+            actionText(capitals, size: stage.px(size), tracking: 0.10)
+        } else {
+            let points = stage.tpx(size)
+            ViewThatFits(in: .horizontal) {
+                actionText(capitals, size: points, tracking: 0.10)
+                actionText(capitals, size: points, tracking: 0)
+                actionText(text, size: points, tracking: 0)
+                Color.clear.frame(width: 0, height: 0).accessibilityLabel(text)
+            }
+            .padding(.horizontal, stage.px(6))
+        }
+    }
+
+    private func actionText(_ text: String, size: CGFloat, tracking: Double) -> some View {
+        Text(text).font(DelosFonts.figtree(size, .bold)).tracking(size * tracking).lineLimit(1).fixedSize()
+    }
+
     var body: some View {
         let focused = selected && state.isOpen && state.input == .controller && state.strip == nil
         let pressed = state.pressed.contains(key.code)
@@ -387,13 +409,7 @@ private struct TextEntryCap: View {
                 SymbolView(symbol: symbol, size: size * (done || paste ? 1.05 : 1.1),
                            color: done && !pressed ? palette.hideIcon : ink,
                            filled: (done || paste) ? focused : key.code == TextKeys.shift && state.shift == .caps)
-                if done || paste {
-                    Text((done ? L("keyboard_key_done") : L("keyboard_key_paste")).uppercased(with: .current))
-                        .font(DelosFonts.figtree(stage.px(size * 0.52), .bold))
-                        .tracking(stage.px(size * 0.52) * 0.10)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
+                if done || paste { actionLabel(done ? L("keyboard_key_done") : L("keyboard_key_paste"), size: size * 0.52) }
             } else {
                 if let secondary = label.secondary { Text(secondary).font(DelosFonts.figtree(stage.tpx(size * 0.65), .semibold)) }
                 Text(label.primary).font(DelosFonts.figtree(stage.tpx(size), .semibold))

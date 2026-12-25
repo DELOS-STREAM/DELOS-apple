@@ -49,6 +49,11 @@ import Testing
         }
     }
 
+    @Test func thePINPadStaysWholeInTheBook() throws {
+        let duo = try #require(Self.poses.first { $0.pose == .book }), pad = DuoKeyboard(duo, digits: true)
+        #expect(pad.split == nil && pad.area == duo.main)
+    }
+
     @Test func withoutASplitEveryKeyStaysAtItsSpan() {
         let spans = [KeySpan(start: 0, end: 80), KeySpan(start: 86, end: 500), KeySpan(start: 506, end: 600)]
         #expect(TextKeyboardMetrics.places(spans, body: 600, split: nil, units: 6).map(\.start) == [0, 86, 506])
@@ -74,5 +79,12 @@ import Testing
             #expect(abs(whole.width - stage.width) < 0.01 && whole.scale == stage.scale)
             if duo.rail == nil { #expect(whole == stage) } else { #expect(whole.duo == nil && whole.safe.trailing == 0 && whole.safe.top == DuoSettings.cameraRoom) }
         }
+    }
+
+    /// Folding the device while a PIN is typed keeps the fields, so the keyboard stays.
+    @Test func theFieldsKeepTheirArrangementWhileTyping() {
+        #expect(DialogLayout.paired(low: true, fields: 2, held: nil) && !DialogLayout.paired(low: true, fields: 1, held: nil))
+        #expect(!DialogLayout.paired(low: false, fields: 2, held: nil))
+        #expect(!DialogLayout.paired(low: true, fields: 2, held: false) && DialogLayout.paired(low: false, fields: 2, held: true))
     }
 }
