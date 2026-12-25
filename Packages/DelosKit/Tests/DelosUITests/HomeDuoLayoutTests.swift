@@ -99,20 +99,55 @@ import Testing
     }
 
     @Test func thePanelIsFullWhateverTheGameHas() {
-        for pictures in [1, 2, 3, 11] {
+        for pictures in [0, 1, 2, 3, 11] {
             for facts in 0...3 {
                 for cards in [true, false] {
                     for story in [0, 2, 5, 30] {
                         let l = HomeDuoPanelLayout(width: 725, height: 1063, pictures: pictures, factRows: facts, facts: { 48 + Double($0) * 91 + Double($0 - 1) * 14 },
                                                    hasCards: cards, storyLines: story)
-                        let parts = [l.gallery.height(725) + l.taller, l.rows > 0 ? 48 + Double(l.rows) * 91 + Double(l.rows - 1) * 14 : 0, l.cards, l.story].filter { $0 > 0 }
+                        // Without pictures the game's art stands there
+                        let art = pictures == 0 ? HomeDuoGallery.strip.height(725) : l.gallery.height(725)
+                        let parts = [art + l.taller, l.rows > 0 ? 48 + Double(l.rows) * 91 + Double(l.rows - 1) * 14 : 0, l.cards, l.story].filter { $0 > 0 }
                         let used = parts.reduce(0, +) + Double(parts.count - 1) * HomeDuoPanelLayout.gap
                         #expect(used <= 1063.01, "\(pictures) \(facts) \(cards) \(story): \(used)")
                         #expect(used >= 1063 - 0.01, "\(pictures) \(facts) \(story): \(used)")
-                        #expect(l.gallery != .none)
+                        #expect((l.gallery == .none) == (pictures == 0))
                     }
                 }
             }
         }
+    }
+
+    /// A library that leaves after another one wrote its game does not empty the panel.
+    @Test func aLibraryClearsOnlyItsOwnGame() {
+        let link = HomeDuoLink(), old = FocusModel(), new = FocusModel()
+        link.show(.init(hostID: "pc", app: HostApp(id: 1, title: "A")), from: old)
+        link.show(.init(hostID: "pc", app: HostApp(id: 2, title: "B")), from: new)
+        link.leave(old)
+        #expect(link.game?.app.id == 2)
+        link.leave(new)
+        #expect(link.game == nil)
+    }
+
+    /// The pictures go with the pose: the focus goes back to their game's cover, and stays where it is on anything else.
+    @Test func aPictureGivesTheFocusBackToItsGame() {
+        let focus = FocusModel(), app = HostApp(id: 7, title: "A"), cover = AnyHashable(GameLibrary.id(app))
+        focus.register(cover, frame: CGRect(x: 0, y: 500, width: 100, height: 150)) {}
+        focus.register("cover-other", frame: CGRect(x: 200, y: 200, width: 100, height: 150)) {}
+        focus.register(HomeDuoPicture.id(0), frame: CGRect(x: 200, y: 0, width: 100, height: 60)) {}
+        focus.focus(HomeDuoPicture.id(0))
+        HomeDuoPicture.handBack(focus, to: app)
+        #expect(focus.focused == cover)
+        focus.focus("cover-other")
+        HomeDuoPicture.handBack(focus, to: app)
+        #expect(focus.focused == AnyHashable("cover-other"))
+    }
+
+    @Test func aPictureIsSelectedNotStarted() {
+        func label(_ focused: String) -> String? {
+            ShellHints.hints(ShellHints.Context(screen: .home(hostID: "pc"), focused: focused), kind: .controller).first { $0.button == .pad(.south) }?.label
+        }
+        #expect(label(HomeDuoPicture.id(0)) == L("shell_hint_select"))
+        #expect(label("cover-1") == L("shell_hint_start"))
     }
 }
