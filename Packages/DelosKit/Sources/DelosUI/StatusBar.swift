@@ -704,7 +704,7 @@ struct BatteryIndicator: View {
 }
 
 /// Which settings a settings screen holds, in the PC pill's place and look, without its dot (`BadgePill` of DELOS for Android).
-private struct BadgePill: View {
+struct BadgePill: View {
     let text: String
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -724,7 +724,7 @@ private struct BadgePill: View {
 }
 
 /// The connected PC beside the brand (`PcPill` of DELOS for Android); the dot is green while the PC is online.
-private struct PcPill: View {
+struct PcPill: View {
     let name: String
     let online: Bool
     @Environment(\.delosColors) private var colors

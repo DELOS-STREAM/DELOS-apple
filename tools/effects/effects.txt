@@ -74,6 +74,8 @@ MetadataChips.swift | clock | 1 | bounded: moves only badges that do not fit, so
 SettingsReading.swift | clock | 1 | bounded: moves only a focused text that does not fit, so it can be read
 PairScreens.swift | clock | 1 | bounded: a 30 px spinner while pairing waits
 StatusBar.swift | clock | 2 | bounded: the clock, once a minute; an Apple TV has no battery to charge
+DuoRail.swift | clock | 1 | absent: iPhone Duo; the time, once a minute
+DuoShellControls.swift | clock | 1 | absent: the same
 
 # Entrances, one-off effects
 Entrance.swift | visual effect | 2 | bounded: opacity, offset and scale of an entrance, no layer effect

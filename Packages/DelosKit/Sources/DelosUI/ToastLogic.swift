@@ -51,6 +51,9 @@ let toastMaxLines = 2
 /// still has room for the icon block and the margins (`toastTextMaxWidth`).
 func toastTextMaxWidth(stageWidth: Double) -> Double { min(560, stageWidth - 360) }
 
+/// The widest beside iPhone Duo's rail [rail] wide: the content's width without the icon block (92) and the paddings (24 and 26).
+func toastTextDuoWidth(stageWidth: Double, rail: Double) -> Double { min(560, stageWidth - rail - 2 * Duo.margin - 92 - 24 - 26) }
+
 /// Timings of the console toast that are not in ``Motion`` (`ToastTiming` of DELOS for Android; milliseconds, stage
 /// pixels, fractions).
 enum ToastTiming {

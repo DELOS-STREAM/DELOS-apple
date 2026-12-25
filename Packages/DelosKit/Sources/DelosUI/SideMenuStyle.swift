@@ -28,6 +28,8 @@ struct SideMenuStyle: Equatable, Sendable {
     /// The floating box's gap to the left, top and bottom edges beyond the deepest of their safe areas, and its corner radius,
     /// in stage pixels.
     static let inset = 48.0, radius = 40.0
+    /// The box's sides on iPhone Duo, where the header's two values need the room.
+    static let duoPadding = 28.0
 
     /// The device this build runs on.
     static var device: Device {
@@ -45,7 +47,7 @@ struct SideMenuStyle: Equatable, Sendable {
     init(device: Device = Self.device, stage: Stage) {
         switch device {
         case .tv: kind = .box
-        case .window: kind = stage.largeWindow && stage.width >= Stage.compactWidth ? .box : .edge
+        case .window: kind = stage.duo != nil || stage.largeWindow && stage.width >= Stage.compactWidth ? .box : .edge
         }
     }
 
@@ -53,7 +55,13 @@ struct SideMenuStyle: Equatable, Sendable {
     /// The edge panel is flush with the left, top and bottom edges and reaches under the safe area (its content keeps
     /// clear of it, ``contentInsets(_:)``); the box keeps ``gap(_:)`` away from the left, top and bottom edges of the
     /// screen, the same on all three as the eye measures it.
+    ///
+    /// On a half of iPhone Duo the box keeps the content's margin all around and ends at the rail.
     func frame(_ stage: Stage, need: Double = 0) -> CGRect {
+        if stage.duo != nil {
+            return CGRect(x: Duo.margin, y: Duo.margin, width: min(Self.width, stage.width - Duo.margin - max(stage.railWidth, Duo.margin)),
+                          height: stage.height - 2 * Duo.margin)
+        }
         let width = Self.width(need: need, stageWidth: stage.width)
         switch kind {
         case .edge:
@@ -77,7 +85,9 @@ struct SideMenuStyle: Equatable, Sendable {
         case .edge:
             let area = stage.contentArea(.edge, .edge)
             return EdgeInsets(top: area.top, leading: Self.padding + stage.safe.leading, bottom: area.bottom, trailing: Self.padding)
-        case .box: return EdgeInsets(top: Self.padding, leading: Self.padding, bottom: Self.padding, trailing: Self.padding)
+        case .box:
+            let side = stage.duo == nil ? Self.padding : Self.duoPadding
+            return EdgeInsets(top: Self.padding, leading: side, bottom: Self.padding, trailing: side)
         }
     }
 

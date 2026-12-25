@@ -17,6 +17,7 @@ struct DuoSide: View {
 
     @ViewBuilder private var panel: some View {
         switch entry.screen {
+        case .start: StartDuoSide(focus: entry.focus, actions: actions)
         case .home(let hostID): HomeDuoSide(hostID: hostID, focus: entry.focus, actions: actions)
         case .settings: SettingsDuoSide(focus: entry.focus, actions: actions)
         default: DuoSideRest()

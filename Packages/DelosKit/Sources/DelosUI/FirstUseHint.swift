@@ -529,7 +529,8 @@ private struct HintPlacement: View {
     /// [main] and [alt]: the lifts' bounds in this layer (stage px), the card's aim applied.
     private func arrange(main: HintBox?, alt: HintBox?) -> Arranged {
         let area = stage.contentArea(header, footer)
-        let areaBox = HintBox(left: HintSize.side + stage.safe.leading, top: area.top, right: stage.width - HintSize.side - stage.safe.trailing,
+        let duo = stage.duo != nil, side = duo ? Duo.margin : HintSize.side
+        let areaBox = HintBox(left: side + stage.safe.leading, top: area.top, right: stage.width - side - stage.safe.trailing,
                               bottom: stage.height - area.bottom)
         // An anchor out of sight (below the page's first screen: Game info's cue on a tablet) is no anchor: the alternate lift in sight
         // takes its place (a tablet band's About heading) and is the element lifted, else it stands at the content area's bottom, centred,
@@ -543,9 +544,10 @@ private struct HintPlacement: View {
         if case .above = place, let m = main, !inSight(m) {
             if let alt, inSight(alt) { anchor = alt; useAlternate = true } else { place = .bottom; anchor = nil; pointsBelow = true }
         }
-        let besideWidth: Double? = if case .aboveEnd = place { HintLayout.besideWidth(anchor, stageWidth: stage.width, safeRight: stage.safe.trailing) } else { nil }
+        let besideWidth: Double? = if case .aboveEnd = place { HintLayout.besideWidth(anchor, stageWidth: stage.width, safeRight: stage.safe.trailing, side: side) } else { nil }
         let beside = besideWidth != nil
-        let width = besideWidth ?? HintLayout.width(place, stageWidth: stage.width, safeLeft: stage.safe.leading, safeRight: stage.safe.trailing)
+        let width = besideWidth ?? HintLayout.width(place, stageWidth: stage.width, safeLeft: stage.safe.leading, safeRight: stage.safe.trailing,
+                                                         side: side, duo: duo)
         let tip = HintSize.caret / 2
         // The probes' widths: its own (less the side caret's room beside the anchor), then narrower while it looks for room
         let probeWidths = HintSize.fitWidths.map { $0 * width }.filter { $0 >= min(width, HintSize.minWidth) - 0.5 }
@@ -555,7 +557,8 @@ private struct HintPlacement: View {
         let preferred = probe(0).map { m in
             HintLayout.place(place, stageWidth: stage.width, areaTop: area.top, areaBottom: stage.height - area.bottom,
                              safeLeft: stage.safe.leading, safeRight: stage.safe.trailing,
-                             hintWidth: m.width + (beside ? tip : 0), hintHeight: m.height + (anchor != nil && !beside || pointsBelow ? tip : 0), anchor: anchor)
+                             hintWidth: m.width + (beside ? tip : 0), hintHeight: m.height + (anchor != nil && !beside || pointsBelow ? tip : 0), anchor: anchor,
+                             side: side)
         }
         let preferredSide: HintCaret.Side? = pointsBelow ? .down : anchor == nil ? nil : beside ? .start : .down
         // Off its anchor and inside the content area (`FirstUseHint.kt · HintPlacement`, HintLayout.fit); the narrower probes are drawn
