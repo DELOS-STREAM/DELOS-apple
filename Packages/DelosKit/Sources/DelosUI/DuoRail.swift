@@ -5,14 +5,14 @@ import SwiftUI
 /// The rail's places, stage pixels (the prototype's), measured from the top and the bottom of ``Duo/main``, so they are the same closed and
 /// open.
 enum DuoRailLayout {
-    /// A button's side, and the gap to the next one.
-    static let button = 84.0, gap = 20.0
+    /// A button's side, and the gap to the next one. Back is a little higher than wide (owner, 2026-12-25), and so are the navigation's.
+    static let button = 84.0, gap = 20.0, back = 108.0
     /// A button's symbol.
     static let icon = 36.0
     /// The clock's line, the gap under it, and the network, the battery and its charge together.
     static let clock = 28.0, clockGap = 18.0, status = 76.0, statusGap = 28.0
     /// The navigation's buttons in their capsule.
-    static let navButton = 72.0, navGap = 6.0
+    static let navButton = 72.0, navHeight = 82.0, navGap = 6.0
     /// From the bottom of the area to the last button. The hint row's centre line is that button's.
     static let bottom = 36.0
     /// The top line: DELOS's name with the PC, or which settings these are.
@@ -24,7 +24,7 @@ enum DuoRailLayout {
     /// Where Back stands from the top; without it the navigation begins there.
     static var first: Double { Duo.railTop + clock + clockGap + status + statusGap }
     /// The navigation's height with [count] buttons.
-    static func nav(_ count: Int) -> Double { StatusBarLayout.navWidth(buttons: count, button: navButton, gap: navGap) }
+    static func nav(_ count: Int) -> Double { StatusBarLayout.navWidth(buttons: count, button: navHeight, gap: navGap) }
     /// The room the row of hints takes at the bottom, stage pixels: ``button`` high on the last button's line.
     static var footer: Double { bottom + button }
 }
@@ -58,12 +58,12 @@ struct DuoRail: View {
                         .padding(.top, stage.px(DuoRailLayout.clockGap))
                         .padding(.bottom, stage.px(DuoRailLayout.statusGap))
                     if touch, let back = bar.onBack {
-                        DuoRailButton(icon: Symbols.arrowBack, label: L("shell_hint_back"), action: back)
+                        DuoRailButton(icon: Symbols.arrowBack, label: L("shell_hint_back"), height: DuoRailLayout.back, action: back)
                             .padding(.bottom, stage.px(DuoRailLayout.gap))
                             .transition(arrival)
                     }
                     if let navigation = bar.navigation {
-                        TopNav(buttons: navigation.buttons, focus: navigation.focus, buttonSize: DuoRailLayout.navButton, rail: true)
+                        TopNav(buttons: navigation.buttons, focus: navigation.focus, buttonSize: DuoRailLayout.navButton, buttonHeight: DuoRailLayout.navHeight, rail: true)
                             .id(ObjectIdentifier(navigation.focus))
                             .transition(arrival)
                     }
@@ -159,10 +159,11 @@ private struct DuoRailStatus: View {
     }
 }
 
-/// A round button of the rail. A long press shows its name (``RailName``) and does nothing more.
+/// A button of the rail, round or higher than wide. A long press shows its name (``RailName``) and does nothing more.
 struct DuoRailButton: View {
     let icon: String
     let label: String
+    var height = DuoRailLayout.button
     let action: @MainActor () -> Void
     @State private var named = false
     @Environment(\.delosColors) private var colors
@@ -173,9 +174,9 @@ struct DuoRailButton: View {
             if !named { action() }
         } label: {
             SymbolView(symbol: icon, size: DuoRailLayout.icon, color: colors.text)
-                .frame(width: stage.px(DuoRailLayout.button), height: stage.px(DuoRailLayout.button))
-                .background { ChromeGlass(Circle()) }
-                .contentShape(Circle())
+                .frame(width: stage.px(DuoRailLayout.button), height: stage.px(height))
+                .background { ChromeGlass(Capsule()) }
+                .contentShape(Capsule())
         }
         .pressButton()
         .modifier(RailName(label: label, named: $named))

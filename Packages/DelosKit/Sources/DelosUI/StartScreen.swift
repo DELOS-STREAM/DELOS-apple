@@ -1112,10 +1112,11 @@ public struct DelosRoot: View {
                         }
                         let entry = navigator.stack[navigator.stack.count - 1]
                         #if os(iOS)
-                        // The open device's left half: under the scrims of the screen it belongs to, and blurred with it
+                        // The unfolded device's other half: under the scrims of the screen it belongs to, and blurred with it
                         if duo?.side != nil, shellInFront { DuoSide(entry: entry, actions: actions).duoBleed() }
                         #endif
                         screen(entry)
+                            .duoColumn(shellInFront ? duo : nil, whole: showsLibrary)
                             // Its content area follows what its own bar can show (L1), the same for as long as it is open
                             .modifier(ScreenBarReach(reach: entry.screen.barReach(canGoBack: navigator.canGoBack)))
                             .id(ObjectIdentifier(entry.focus))
@@ -1255,19 +1256,6 @@ public struct DelosRoot: View {
             }
             // A stream has the whole window and divides it itself; DELOS's own screens stand where the closed display's picture stays
             .duoArea(duo, duo.map { shellInFront ? $0.main : $0.window })
-            #if os(iOS)
-            .overlay {
-                // Over the scrims: the controls drive what is open above the fold too. The overview's viewer has its own controls there
-                if let duo, let lower = duo.lower, shellInFront, !navigator.chrome.viewer, textEntry.session == nil {
-                    DuoShellControls(input: input, store: streamSettings, profile: profiles.current?.id ?? "",
-                                     palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, pc: sidePC ?? startPC, clock: appearance.clock)
-                        .duoPlaced(lower, in: duo)
-                        .environment(\.stage, duo.stage(in: lower))
-                        .environment(\.duo, duo)
-                        .transition(.opacity)
-                }
-            }
-            #endif
         }
         .onPreferenceChange(VideoCoversBackdrop.self) { videoCoversBackdrop = $0 }
         .onPreferenceChange(DuoRailActions.self) { railActions = $0 }
@@ -1277,7 +1265,7 @@ public struct DelosRoot: View {
         .onChange(of: DuoDevice.shared.window, initial: true) { old, now in
             let next = now.map { Duo($0) }
             guard let shown = duo, let next, old != nil else { return duo = next }
-            withAnimation(DuoMotion.animation(from: shown.pose, to: next.pose, reduced: systemReduceMotion || appearance.reducedMotion)) { duo = next }
+            withAnimation(DuoMotion.animation(from: shown, to: next, reduced: systemReduceMotion || appearance.reducedMotion)) { duo = next }
         }
         #endif
         // The shade follows a swipe, so it is already where the swipe left it when the swipe ends

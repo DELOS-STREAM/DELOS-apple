@@ -440,7 +440,7 @@ struct StreamMenu: View {
     /// grid's own room on the tile's side of the fold (``StreamMenuGrid/hintRoom(for:)``); nil where it stands on its tile.
     private func hintRoom(of index: Int, _ grid: StreamMenuGrid?) -> CGRect? {
         guard let duo, let grid else { return nil }
-        if duo.clamshell { return duo.duo.main.offsetBy(dx: 0, dy: -duo.bottom.minY) }
+        if duo.clamshell { return duo.duo.column.offsetBy(dx: 0, dy: -duo.bottom.minY) }
         guard let room = grid.hintRoom(for: index) else { return nil }
         let side = hintSide(of: index, grid) ?? CGRect(x: 0, y: 0, width: stage.px(stage.width), height: 0)
         return CGRect(x: side.minX, y: stage.px(room.minY), width: side.width, height: stage.px(room.height))

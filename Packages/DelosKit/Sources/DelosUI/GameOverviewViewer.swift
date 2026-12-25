@@ -210,7 +210,7 @@ struct OverviewViewer: View {
     /// [item]'s place on the screen, points.
     private func target(_ item: OverviewContent.Media) -> CGRect {
         // Half open with the fold across: the picture above it
-        if let duo, duo.pose == .clamshell { return duo.main }
+        if let duo, duo.pose == .clamshell { return duo.column }
         let fit = Self.frame(item, width: stage.width, height: stage.height)
         return CGRect(x: stage.px(fit.minX), y: stage.px(fit.minY), width: stage.px(fit.width), height: stage.px(fit.height))
     }

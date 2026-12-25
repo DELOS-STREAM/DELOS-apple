@@ -679,7 +679,7 @@ struct StreamContent: View {
             // The clamshell's lower half: a calm dark ground from the fold down
             if let duo, duo.clamshell, controller.phase == .streaming {
                 StreamDuoGround()
-                    .streamPart(CGRect(x: 0, y: duo.duo.main.maxY, width: duo.duo.window.width, height: duo.duo.window.height - duo.duo.main.maxY), of: duo)
+                    .streamPart(CGRect(x: 0, y: duo.duo.column.maxY, width: duo.duo.window.width, height: duo.duo.window.height - duo.duo.column.maxY), of: duo)
                     .overVideoColors()
                     .transition(.opacity)
             }
@@ -737,7 +737,7 @@ struct StreamContent: View {
                         // The picture beside the menu: a tap there is a tap beside the tiles
                         Color.clear.contentShape(Rectangle())
                             .onTapGesture { controller.tapOutside() }
-                            .streamPart(duo.duo.main, of: duo)
+                            .streamPart(duo.duo.column, of: duo)
                             .accessibilityHidden(true)
                     }
                     if dockShown || menuStays {

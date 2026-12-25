@@ -240,11 +240,6 @@ public final class ControllerGlyphs {
     public private(set) var controllers = 0
     /// A gamepad is connected now (the demo's pretended one too): the tutorial's Controller card says "Connected" while it is.
     public private(set) var hasGamepad = false
-    /// DELOS Geranos drives the interface (``MenuInput/virtualController(_:id:)``): for the hints a gamepad is there. ``hasGamepad`` is a
-    /// real one's.
-    @ObservationIgnored public var virtualPad = false {
-        didSet { if virtualPad != oldValue { refresh() } }
-    }
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var state = InputKindState()
     @ObservationIgnored private var tvChoice = TvGlyphChoice()
@@ -364,7 +359,7 @@ public final class ControllerGlyphs {
         #else
         let hasGamepad = pad != nil
         #endif
-        state.controllersChanged(hasGamepad: hasGamepad || virtualPad)
+        state.controllersChanged(hasGamepad: hasGamepad)
         if hasGamepad != self.hasGamepad { self.hasGamepad = hasGamepad }
         let next = pad?.family ?? .generic
         if next != family { family = next }

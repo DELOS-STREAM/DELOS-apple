@@ -42,8 +42,11 @@ public struct DuoWindow: Equatable, Sendable {
     public var fold: DuoFold?
     /// How far down the camera's region reaches at the trailing edge; 0 without one.
     public var cameraBottom: Double
+    /// The inner display's layout may take its place (``DuoUnfold``).
+    public var unfolded: Bool
 
-    public init(size: CGSize, safe: EdgeInsets = EdgeInsets(), fold: DuoFold? = nil, cameraBottom: Double = 0) {
+    public init(size: CGSize, safe: EdgeInsets = EdgeInsets(), fold: DuoFold? = nil, cameraBottom: Double = 0, unfolded: Bool = true) {
+        self.unfolded = unfolded
         self.size = size
         self.safe = safe
         self.fold = fold
@@ -61,6 +64,21 @@ public struct DuoWindow: Equatable, Sendable {
     /// the first layout on, before the hinge has said anything.
     public static func isDuo(phone: Bool, size: CGSize) -> Bool {
         phone && min(size.width, size.height) > OrientationRule.largestPhoneSide
+    }
+}
+
+/// When the closed display's picture may unfold over the inner display. The window changes while the device still opens (measured, iOS 27.2:
+/// between 90 and 164 degrees, and with a slow hand there and back), and until it is flat iOS blurs the moving half itself. So the picture stays on
+/// the trailing half until the hinge is fully open or rests partly open, which the active fold says. From then on it stays unfolded, also while
+/// the device closes, until the app is on the outer display again. No timer and no angle of DELOS's own.
+struct DuoUnfold {
+    private(set) var unfolded = false
+
+    /// [fullyOpen]: the hinge's own status; nil before it said anything, at the launch on the open device.
+    mutating func step(_ window: DuoWindow, fullyOpen: Bool?) -> Bool {
+        if window.pose == .closed || window.pose == .tent { unfolded = false }
+        else if fullyOpen ?? true || window.fold?.active == true { unfolded = true }
+        return unfolded
     }
 }
 
@@ -83,7 +101,7 @@ public struct DuoWindow: Equatable, Sendable {
     func report(_ now: DuoWindow) {
         guard now != reported else { return }
         reported = now
-        DiagLog.i("Duo", "\(now.pose) \(Int(now.size.width)) x \(Int(now.size.height)), fold \(now.fold.map { "at \(Int($0.rect.midX)), \(Int($0.rect.midY)) \($0.active ? "active" : "flat")" } ?? "none"), camera \(Int(now.cameraBottom))")
+        DiagLog.i("Duo", "\(now.pose) \(Int(now.size.width)) x \(Int(now.size.height)), fold \(now.fold.map { "at \(Int($0.rect.midX)), \(Int($0.rect.midY)) \($0.active ? "active" : "flat")" } ?? "none"), camera \(Int(now.cameraBottom)), \(now.unfolded ? "unfolded" : "held")")
         guard window != nil else { return window = now }
         pending = now
         guard flush == nil else { return }
@@ -99,11 +117,10 @@ public struct DuoWindow: Equatable, Sendable {
 
 /// Where things stand in one pose, in points of the window.
 ///
-/// What the closed device shows stays exactly where it is when it opens (owner, 2026-12-24; Apple's Home Screen does the same): the moving half
-/// swings away to the left, so ``main``, the closed display's area, is the trailing half of the open one, with the same size, the same
-/// stage and the rail at the same place. The room that opens on the left is ``side``, which the screen fills with more of its content. The
-/// inner display held upright has room for a bar of its own (Apple's guidelines), so there DELOS has its ordinary top bar and layouts, and so
-/// it has in the tent.
+/// While the device opens, what the closed display shows stays where it is: on the trailing half of the inner one, with the same size and the
+/// rail at the same place, as Apple's Home Screen does. Once it is open (``DuoUnfold``) the picture unfolds over the whole display (owner,
+/// 2026-12-25): the ``column`` glides to the leading half, ``side`` appears beside it with more of the screen's content, and the library has the
+/// whole of ``main``. The rail never moves. The inner display held upright has DELOS's ordinary top bar and layouts, and so has the tent.
 public struct Duo: Equatable, Sendable {
     /// Stage pixels per point, the same in every pose, so nothing changes its size when the device opens (the prototype's).
     public static let pixelsPerPoint = 1.75
@@ -121,11 +138,16 @@ public struct Duo: Equatable, Sendable {
     public let window: CGRect
     /// Points per stage pixel.
     public let unit: Double
-    /// Where every screen of DELOS stands, the rail included.
+    /// The whole interface of DELOS, the rail included.
     public let main: CGRect
+    /// Where a screen stands that is not the library: ``main`` until the device is unfolded, then its leading half, in the clamshell the half
+    /// above the fold.
+    public let column: CGRect
+    /// The picture has unfolded over the inner display.
+    public let unfolded: Bool
     /// The rail at the trailing edge of ``main``: the clock, Back, the navigation and the screen's actions. Nil where the top bar is.
     public let rail: CGRect?
-    /// Left of ``main`` and of the fold when open: more of the screen's content.
+    /// Between the fold and the rail, in the clamshell below the fold: more of the screen's content.
     public let side: CGRect?
     /// The clamshell's half below the fold, down to the window's bottom.
     public let lower: CGRect?
@@ -144,21 +166,32 @@ public struct Duo: Equatable, Sendable {
         fold = now.fold?.active == true ? folded : nil
         switch pose {
         case .closed, .open, .book:
-            // A narrower window (Split View) is the main area alone
-            let width = min(Self.mainSize.width, window.width)
-            main = CGRect(x: window.width - width, y: 0, width: width, height: min(Self.mainSize.height, window.height))
+            unfolded = pose != .closed && now.unfolded
+            // A narrower window (Split View) is the closed display's area alone
+            let width = unfolded ? window.width : min(Self.mainSize.width, window.width), height = min(Self.mainSize.height, window.height)
+            main = CGRect(x: window.width - width, y: 0, width: width, height: height)
             let railWidth = max(Self.railWidth * unit, pose == .closed ? now.safe.trailing : 0)
-            rail = CGRect(x: window.width - railWidth, y: 0, width: railWidth, height: main.height)
-            let end = min(folded?.minX ?? main.minX, main.minX)
-            side = pose == .closed ? nil : CGRect(x: 0, y: 0, width: end, height: main.height)
+            let rail = CGRect(x: window.width - railWidth, y: 0, width: railWidth, height: height)
+            self.rail = rail
+            if unfolded {
+                let gap = folded ?? CGRect(x: window.midX, y: 0, width: 0, height: height)
+                column = CGRect(x: 0, y: 0, width: gap.minX, height: height)
+                // The content's margin lies in the fold, whose other side is the air to the column
+                let start = gap.maxX - Self.margin * unit
+                side = CGRect(x: start, y: 0, width: rail.minX - start, height: height)
+            } else {
+                (column, side) = (main, nil)
+            }
             lower = nil
         case .tall, .tent:
-            (main, rail, side, lower) = (window, nil, nil, nil)
+            unfolded = pose == .tall
+            (main, column, rail, side, lower) = (window, window, nil, nil, nil)
         case .clamshell:
+            unfolded = true
             let folded = folded ?? CGRect(x: 0, y: window.midY, width: window.width, height: 0)
-            main = CGRect(x: 0, y: 0, width: window.width, height: folded.minY)
-            lower = CGRect(x: 0, y: folded.maxY, width: window.width, height: window.height - folded.maxY)
-            (rail, side) = (nil, nil)
+            let below = CGRect(x: 0, y: folded.maxY, width: window.width, height: window.height - folded.maxY)
+            (main, column) = (window, CGRect(x: 0, y: 0, width: window.width, height: folded.minY))
+            (rail, side, lower) = (nil, below, below)
         }
     }
 
@@ -179,15 +212,21 @@ public struct DuoInsets: Equatable, Sendable {
     public var bottom: Double
 }
 
-/// The device opens or closes. The picture of that moment is the system's: iOS keeps what was on the closed display in place, blurs the moving half
-/// and sharpens it with the hinge. DELOS adds no blur; ``Duo/main`` does not move, and what is new in ``Duo/side`` is simply there. This
-/// animation is for the clamshell and for turning the open device, where the parts do move.
+/// The device opens, bends, turns or closes. The picture of the opening is the system's: iOS keeps what was on the closed display in place, blurs
+/// the moving half and sharpens it with the hinge, so nothing of DELOS moves then and DELOS adds no blur. When the device is open the picture
+/// unfolds (``DuoUnfold``).
 public enum DuoMotion {
     public static let turn = Animation.timingCurve(0.3, 0, 0.1, 1, duration: 0.4)
-    /// Nothing between the two displays and while the open device bends: the parts that stay must not glide, not even by a point.
-    public static func animation(from old: DuoPose, to now: DuoPose, reduced: Bool) -> Animation? {
-        let railed: Set<DuoPose> = [.closed, .open, .book]
-        if railed.contains(old), railed.contains(now) { return nil }
+    /// The closed picture unfolds over the inner display, a moment after it is open.
+    public static let unfold = Animation.timingCurve(0.42, 0.02, 0.16, 1, duration: 0.88).delay(unfoldDelay)
+    static let unfoldDelay = 0.12
+    /// ``Duo/side`` fades in while the column nears its place.
+    static let side = Animation.easeOut(duration: 0.42).delay(unfoldDelay + 0.43)
+
+    /// Nil where nothing may glide: between the two displays.
+    public static func animation(from old: Duo, to now: Duo, reduced: Bool) -> Animation? {
+        if now.pose == .closed || now.pose == .tent || !now.unfolded { return nil }
+        if !old.unfolded { return reduced ? animation(reduced: true) : unfold }
         return animation(reduced: reduced)
     }
 
@@ -209,6 +248,9 @@ extension View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     }
 
+    /// A screen inside ``Duo/main`` stands in ``Duo/column`` with its stage; [whole]: it has the whole of it. No change on any other device.
+    func duoColumn(_ duo: Duo?, whole: Bool) -> some View { modifier(DuoColumn(duo: duo, whole: whole)) }
+
     /// DELOS's screens on iPhone Duo stand in [area] of the window, with its stage. No change on any other device.
     func duoArea(_ duo: Duo?, _ area: CGRect?) -> some View { modifier(DuoArea(duo: duo, area: area)) }
 
@@ -228,6 +270,21 @@ private struct DuoArea: ViewModifier {
             .environment(\.stage, duo.map { $0.stage(in: area ?? $0.main) } ?? stage)
             .frame(width: area?.width, height: area?.height)
             .padding(.top, area?.minY ?? 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: area == nil ? .center : .topTrailing)
+    }
+}
+
+private struct DuoColumn: ViewModifier {
+    let duo: Duo?
+    let whole: Bool
+    @Environment(\.stage) private var stage
+
+    func body(content: Content) -> some View {
+        let area = duo.map { whole ? $0.main : $0.column }
+        content
+            .environment(\.stage, duo.flatMap { duo in area.map { duo.stage(in: $0) } } ?? stage)
+            .frame(width: area?.width, height: area?.height)
+            .padding(.trailing, duo.flatMap { duo in area.map { duo.main.maxX - $0.maxX } } ?? 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: area == nil ? .center : .topTrailing)
     }
 }
@@ -256,16 +313,19 @@ struct DuoProbe: UIViewRepresentable {
     final class ProbeView: UIView {
         /// The system says this device has no hinge: a large window (iPhone Mirroring, a monitor) does not make it iPhone Duo.
         private var hingeless = false
+        private var fullyOpen: Bool?
+        private var unfold = DuoUnfold()
 
         override init(frame: CGRect) {
             super.init(frame: frame)
             isUserInteractionEnabled = false
             if #available(iOS 27.1, *) {
-                // The angle itself is not used: iOS says with it when the fold becomes active or inactive
+                // The angle itself is not used: iOS says with it when the fold becomes active or inactive, and when the device is open
                 addInteraction(UIHingeInteraction { [weak self] _, update in
                     guard let self else { return }
                     // Out of a window there is no hinge either, which says nothing about the device
                     hingeless = update.hinge == nil && window != nil
+                    fullyOpen = update.hinge.map { $0.status == .fullyOpen }
                     // Through the layout pass: the system lays a view out again only for the regions it read there
                     setNeedsLayout()
                 })
@@ -299,6 +359,7 @@ struct DuoProbe: UIViewRepresentable {
             now.fold = reservedRegions(kind: .division, options: .includeInactive).first.map { DuoFold(rect: $0.frame, active: $0.isActive) }
             now.cameraBottom = reservedRegions(kind: .occlusion, options: .includeInactive)
                 .filter { $0.frame.maxX > bounds.midX }.map { Double($0.frame.maxY) }.max() ?? 0
+            now.unfolded = unfold.step(now, fullyOpen: fullyOpen)
             DuoDevice.shared.report(now)
         }
     }

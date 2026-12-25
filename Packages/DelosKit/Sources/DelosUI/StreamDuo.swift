@@ -42,9 +42,9 @@ struct StreamDuo: Equatable {
             (picture, controls) = (nil, nil)
             surface = CGRect(x: sides.0, y: 0, width: window.width - sides.0 - sides.1, height: window.height)
         case .clamshell:
-            let size = fit(duo.main.size)
-            picture = CGRect(x: (window.width - size.width) / 2, y: topAligned ? 0 : (duo.main.height - size.height) / 2, width: size.width, height: size.height)
-            surface = duo.main
+            let size = fit(duo.column.size)
+            picture = CGRect(x: (window.width - size.width) / 2, y: topAligned ? 0 : (duo.column.height - size.height) / 2, width: size.width, height: size.height)
+            surface = duo.column
             controls = duo.lower.map { CGRect(x: 0, y: $0.minY, width: $0.width, height: $0.height - duo.safe.bottom) }
         case .closed, .tall:
             let band = max(Duo.contentTop * duo.unit, camera)
@@ -126,8 +126,8 @@ struct StreamDuo: Equatable {
         switch duo.pose {
         case .closed, .open, .tall, .tent: duo.window
         // Upright, the fold is in the window's middle: the half under the hand
-        case .book: CGRect(x: duo.fold?.maxX ?? duo.main.minX, y: 0, width: duo.window.width - (duo.fold?.maxX ?? duo.main.minX), height: duo.window.height)
-        case .clamshell: duo.main
+        case .book: CGRect(x: duo.fold?.maxX ?? duo.column.minX, y: 0, width: duo.window.width - (duo.fold?.maxX ?? duo.column.minX), height: duo.window.height)
+        case .clamshell: duo.column
         }
     }
 
@@ -142,8 +142,8 @@ struct StreamDuo: Equatable {
     var foldX: ClosedRange<CGFloat>? {
         guard duo.pose == .open || duo.pose == .book else { return nil }
         if let fold = duo.fold { return fold.minX...fold.maxX }
-        guard let side = duo.side, side.maxX < duo.window.midX else { return nil }
-        return side.maxX...(duo.window.width - side.maxX)
+        guard duo.unfolded, duo.column.maxX < duo.window.midX else { return nil }
+        return duo.column.maxX...(duo.window.width - duo.column.maxX)
     }
 
     /// The stage of [rect]: an ordinary compact one. The rail and its room are the shell's, a stream has none.

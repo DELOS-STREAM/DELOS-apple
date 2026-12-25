@@ -12,12 +12,12 @@ extension Duo {
         return CGRect(x: window.width - width, y: 0, width: width, height: max(Self.backdropSize.height, window.height))
     }
 
-    /// How far [rect] reaches past the area that has [stage]: ``main``, or the window (a stream), which has nothing around it.
+    /// How far [rect] reaches past the area that has [stage]: ``column``, ``side`` or ``main``, or the window (a stream), which has nothing around it.
     func reach(_ rect: CGRect, from stage: Stage) -> EdgeInsets {
         func fills(_ area: CGRect) -> Bool {
             abs(stage.width * stage.scale - area.width) < 0.5 && abs(stage.height * stage.scale - area.height) < 0.5
         }
-        let area = fills(main) ? main : window
+        let area = [main, column, side].compactMap { $0 }.first(where: fills) ?? window
         return EdgeInsets(top: area.minY - rect.minY, leading: area.minX - rect.minX, bottom: rect.maxY - area.maxY, trailing: rect.maxX - area.maxX)
     }
 }

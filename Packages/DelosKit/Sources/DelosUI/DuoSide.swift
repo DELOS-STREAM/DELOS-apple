@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The left half of the opened iPhone Duo (``Duo/side``): more of the shown screen's content beside the closed display's picture, which stays as it
-/// is (docs/ARCHITECTURE.md, "iPhone Duo"). Each screen has its panel in a file of its own. It never repeats what ``Duo/main`` shows.
+/// The other half of the unfolded iPhone Duo (``Duo/side``): more of the shown screen's content beside its ``Duo/column`` (docs/ARCHITECTURE.md,
+/// "iPhone Duo"). Each screen has its panel in a file of its own. It never repeats what the column shows.
 struct DuoSide: View {
     let entry: Navigator.Entry
     let actions: ShellActions
@@ -12,13 +12,15 @@ struct DuoSide: View {
             panel
                 .environment(\.stage, duo.stage(in: side))
                 .duoPlaced(side, in: duo)
+                .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .opacity.animation(.easeOut(duration: Motion.exit / 1000))))
         }
     }
 
     @ViewBuilder private var panel: some View {
         switch entry.screen {
         case .start: StartDuoSide(focus: entry.focus, actions: actions)
-        case .home(let hostID): HomeDuoSide(hostID: hostID, focus: entry.focus, actions: actions)
+        // The library has the whole display and places its boxes itself
+        case .home: Color.clear
         case .settings, .appSettings, .playStationSettings, .debugInfo: SettingsDuoSide(focus: entry.focus, actions: actions)
         // Its own content draws the board on the left half (ArtworkDuoSide)
         case .artwork: Color.clear

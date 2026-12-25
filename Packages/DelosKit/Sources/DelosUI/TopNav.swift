@@ -24,6 +24,8 @@ struct TopNav: View {
     let buttons: [NavButton]
     let focus: FocusModel
     var buttonSize = 64.0
+    /// The rail's buttons are higher than wide; nil: round.
+    var buttonHeight: Double?
     var rail = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -156,7 +158,7 @@ struct TopNav: View {
                 .opacity(focused ? 1 : 0)
                 .animation(.focusRing(focused: focused), value: focused)
             // The accent fill is the focus itself; while the pill is on its way it shows instead, and this fades in over it
-            Circle().fill(colors.accent.color)
+            Capsule().fill(colors.accent.color)
                 .opacity(filled ? (pill.visible && !selected ? pill.handover : 1) : 0)
                 .animation(nil, value: filled)
             SymbolView(symbol: button.icon, size: rail ? DuoRailLayout.icon : 34, color: iconColor, filled: filled)
@@ -168,7 +170,7 @@ struct TopNav: View {
                     .padding(.bottom, stage.px(5))
             }
         }
-        .frame(width: stage.px(size), height: stage.px(size))
+        .frame(width: stage.px(size), height: stage.px(buttonHeight ?? size))
         .focusLift(focused, scale: Self.focusScale)
         .animation(.focusScale(pressed: false, reduced: reduceMotion), value: focused)
         // The name under the focused button (`.nav-btn .tip`), without widening the bar: it fades in over 280 ms and slides
@@ -306,17 +308,8 @@ struct SideMenu: View {
     /// transitions.
     var progress: Double? = nil
     @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var area
-    @Environment(\.duo) private var duo
+    @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
-    /// iPhone Duo was open when the menu opened: it stands on the left half, at the window's edge as everywhere. One that opened on the
-    /// closed device stays where it is when the device opens.
-    @State private var beside: Bool?
-
-    /// The open iPhone Duo's left half while the menu stands there.
-    private var half: CGRect? { beside ?? true ? duo?.side : nil }
-    private var stage: Stage { half.flatMap { half in duo?.stage(in: half) } ?? area }
-
     /// The panel's width in stage pixels (the safe area on its left comes on top of the edge panel's).
     static let width = SideMenuStyle.width
     /// How far the focused row's scale, ring and glow reach beyond the rows' place at the sides and above and below.
@@ -402,9 +395,6 @@ struct SideMenu: View {
             .offset(x: Self.dragOffset(progress, frame: frame, stage: stage))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .environment(\.stage, stage)
-        .modifier(SideMenuHalf(rect: half))
-        .onAppear { if beside == nil { beside = duo?.side != nil } }
         // `sideEnter` / `sideExit` (``transition(kind:reducedMotion:stage:)``) on the whole layer, which is what the root
         // inserts; none while a drag moves the panel
         .transition(progress != nil ? .identity : Self.transition(kind: style.kind, reducedMotion: reduceMotion, stage: stage))
@@ -460,16 +450,6 @@ struct SideMenu: View {
 
     private static func fade(_ ms: Double) -> AnyTransition {
         .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: ms / 1000))
-    }
-}
-
-/// The side menu's layer in [rect] of iPhone Duo's window; nil: where it is.
-private struct SideMenuHalf: ViewModifier {
-    let rect: CGRect?
-    @Environment(\.duo) private var duo
-
-    func body(content: Content) -> some View {
-        if let rect, let duo { content.duoPlaced(rect, in: duo).duoBleed() } else { content }
     }
 }
 
