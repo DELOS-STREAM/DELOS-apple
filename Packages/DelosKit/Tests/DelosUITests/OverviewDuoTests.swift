@@ -10,24 +10,28 @@ import Testing
     private static let duos = DuoTests.all.map { Duo($0) }
     private static var open: Duo { duos[1] }
     private static let side = CGSize(width: open.stage(in: open.side!).width, height: open.stage(in: open.side!).height)
-    private static let bottom = open.stage(in: open.side!).safe.bottom
-    private static let lower: (size: CGSize, bottom: Double) = {
+    private static let bottom = open.stage(in: open.side!).contentArea().bottom
+    private static let lower: (size: CGSize, side: Double, bottom: Double) = {
         let stage = duos[3].stage(in: duos[3].side!)
-        return (CGSize(width: stage.width, height: stage.height), OverviewDuoSize.sideBottom(stage, hints: true))
+        return (CGSize(width: stage.width, height: stage.height), OverviewDuoSize.side(stage), stage.contentArea().bottom)
     }()
 
+    /// The panel's room for what is focusable: inside the content's sides and its end by the ring's reach.
+    private static func room(wide: Bool) -> CGRect {
+        typealias S = OverviewDuoSize
+        let size = wide ? lower.size : side, x = (wide ? lower.side : Duo.margin) + S.sideIndent, top = wide ? S.lowerTop : S.sideTop
+        return CGRect(x: x, y: top, width: size.width - 2 * x, height: size.height - (wide ? lower.bottom : bottom) - S.sideReach - top)
+    }
+
     private func plan(facts: Double? = 349, media: Int = 11, similar: Int = 4, details: Double? = 480, wide: Bool = false) -> OverviewDuoPlan {
-        OverviewDuoPlan.of(size: wide ? Self.lower.size : Self.side, bottom: wide ? Self.lower.bottom : Self.bottom, wide: wide, facts: { _, _ in facts },
+        OverviewDuoPlan.of(size: wide ? Self.lower.size : Self.side, side: wide ? Self.lower.side : Duo.margin, bottom: wide ? Self.lower.bottom : Self.bottom, wide: wide, facts: { _, _ in facts },
                            media: media, similar: similar, details: { _ in details })
     }
 
     /// Every mix of long and short facts, few and many pictures and games, beside the page and under the fold: all of it on the panel, nothing
     /// over anything else.
     @Test(arguments: [false, true]) func thePanelsPartsNeverLeaveItAndNeverOverlap(wide: Bool) {
-        let room = (wide ? CGRect(x: OverviewSize.compactSide, y: OverviewDuoSize.lowerTop, width: Self.lower.size.width - 2 * OverviewSize.compactSide,
-                                  height: Self.lower.size.height - Self.lower.bottom - OverviewDuoSize.lowerTop)
-            : CGRect(x: Duo.margin, y: OverviewDuoSize.sideTop, width: Self.side.width - 2 * Duo.margin,
-                     height: Self.side.height - Self.bottom - OverviewDuoSize.sideTop)).insetBy(dx: -0.01, dy: -0.01)
+        let room = Self.room(wide: wide).insetBy(dx: -0.01, dy: -0.01)
         for facts in [nil, 139, 244, 349, 470, 700, 1200] as [Double?] {
             for media in [0, 1, 2, 3, 4, 5, 6, 11, 40] {
                 for similar in [0, 1, 2, 3, 4, 5, 10] {
@@ -42,8 +46,9 @@ import Testing
                             OverviewDuoPlan.heading(over: tiles).map { tiles.reduce($0) { $0.union($1) } }
                         }
                         #expect(Self.apart(blocks, by: OverviewDuoSize.blockGap), "\(what)")
-                        #expect(Self.apart(frames, by: OverviewDuoSize.tileGap), "\(what)")
+                        #expect(Self.apart(frames, by: OverviewDuoSize.similarGap), "\(what)")
                         #expect(blocks.allSatisfy { room.contains($0) }, "\(what)")
+                        #expect(plan.media.allSatisfy { $0.height >= OverviewDuoSize.tileMin }, "\(what)")
                     }
                 }
             }
@@ -59,16 +64,16 @@ import Testing
     @Test func anOrdinaryGameFillsThePanelWithFactsPicturesAndGames() {
         let plan = plan()
         #expect(plan.sections == [.media, .similar] && plan.facts != nil)
-        #expect(plan.media.count >= 3 && plan.similar.count >= 3)
-        #expect((plan.similar.map(\.maxY).max() ?? 0) > Self.side.height - Self.bottom - 60, "no empty band at the end")
+        #expect(plan.media.count >= 2 && plan.similar.count >= 3)
+        #expect((plan.similar.map(\.maxY).max() ?? 0) > Self.room(wide: false).maxY - 60, "no empty band at the end")
         // Pictures nearly keep their shape, covers theirs
-        #expect(plan.media.allSatisfy { (1.3...2.1).contains($0.width / $0.height) })
+        #expect(plan.media.allSatisfy { (1.3...2.2).contains($0.width / $0.height) })
         #expect(plan.similar.allSatisfy { abs($0.width / $0.height - 2.0 / 3) < 0.01 })
     }
 
     /// Whatever a game lacks, the rest fills the panel: more covers without pictures, more pictures without similar games, then the details.
     @Test func whatAGameLacksIsFilledByTheRest() {
-        let end = Self.side.height - Self.bottom
+        let end = Self.room(wide: false).maxY
         func reach(_ plan: OverviewDuoPlan) -> Double { Double(plan.frames.map(\.maxY).max() ?? 0) }
         let bare = plan(media: 0, similar: 10), alone = plan(similar: 0)
         #expect(bare.similar.count >= 6 && reach(bare) > end - 100)
@@ -112,7 +117,7 @@ import Testing
             }
         }
         let widths = Self.duos.map { OverviewHeaderFit.duo(OverviewDuoShape($0)!, stage: $0.stage(in: $0.column)).cover }
-        #expect(widths == [220, 268, 268, 236, 340])
+        #expect(widths == [220, 220, 220, 236, 340])
         #expect(Self.duos.map { OverviewDuoShape($0) } == [.rail, .rail, .rail, .clamshell, .tall])
     }
 
@@ -182,16 +187,55 @@ import Testing
     @Test func theClamshellShowsTheRatings() {
         typealias S = OverviewDuoSize
         let duo = Self.duos[3], stage = duo.stage(in: duo.column), fit = OverviewHeaderFit.duo(.clamshell, stage: stage)
-        let line = { (font: Double) in Double(DelosFonts.height("M", DelosFonts.figtreeFont(stage.tpx(font), weight: 700), width: 1000)) / stage.scale }
         for name in ["Hades", "The Witcher 3: Wild Hunt – Complete Edition", "Warhammer 40,000: Inquisitor – Martyr Ultimate Edition"] {
             let size = OverviewDuoMeasure.title(name, width: fit.column, shape: .clamshell, stage: stage)
             let title = Double(DelosFonts.height(name, DelosFonts.unboundedFont(stage.tpx(size), weight: 700), width: stage.px(fit.column))) / stage.scale
             #expect(title <= S.titleLimit(.clamshell).height, "\(name)")
         }
-        let buttons = OverviewSpacing.buttonHeight + S.row - 8, column = line(17) + 12 + S.titleLimit(.clamshell).height + 16 + 40 + buttons
+        let buttons = OverviewSpacing.buttonHeight + S.row(fit), column = S.titleLimit(.clamshell).height + 16 + 40 + buttons
         let area = stage.contentArea(), ratings = 84.0, stats = 65.0
-        let end = area.top + max(fit.coverHeight, column) + S.statRow(.clamshell) + stats + S.statRow(.clamshell) + ratings
+        let end = area.top + max(fit.coverHeight, column) + S.statRow(fit) + stats + S.ratingRow(fit) + ratings
         #expect(end <= stage.height - area.bottom, "\(end) of \(stage.height - area.bottom)")
+    }
+
+    /// A box as large as [rect] drawn focused, its ring's band included.
+    private static func focused(_ rect: CGRect, ring: Double, scale: Double) -> CGRect {
+        let grow = { (size: Double) in size * (scale - 1) / 2 + ring }
+        return rect.insetBy(dx: -grow(rect.width), dy: -grow(rect.height))
+    }
+
+    /// Unfolded a focused element ends at the content's sides, its ring included, and keeps 24 px to its neighbours: on the page as on the panel.
+    @Test func everyRingEndsAtTheContentsSideAndKeepsItsDistance() {
+        typealias S = OverviewDuoSize
+        for duo in Self.duos.dropFirst() {
+            let stage = duo.stage(in: duo.column), fit = OverviewHeaderFit.duo(OverviewDuoShape(duo)!, stage: stage), look = OverviewSpacing.buttonLook
+            #expect(fit.side == (duo.rail == nil ? Compact.side * BarZoom.factor : Duo.margin) && fit.unfolded)
+            #expect(S.row(fit) - look.reach(OverviewSpacing.buttonHeight) >= 24 && S.statRow(fit) >= S.row(fit))
+            #expect(fit.indent >= OverviewSpacing.summaryPad + OverviewSpacing.ring)
+            for (width, beside) in [(stage.width - stage.safe.trailing - 2 * fit.side, false), (fit.column, true)] where !beside || duo.rail == nil {
+                guard let row = OverviewDuoMeasure.buttons(width: width, rings: true, beside: beside, stage: stage) else { continue }
+                let gap = Breathing.rest(OverviewSpacing.buttonsGap), open = Breathing.target(look, size: row.play, rest: gap)
+                #expect(row.start + row.play + gap + open + row.settings <= width + 0.01)
+                #expect(row.start + row.play + gap + Breathing.target(look, size: row.settings, rest: gap) + row.settings + look.reach(row.settings) <= width + 1, "\(duo.pose)")
+                #expect(row.start + (beside ? S.coverGap(fit.duo) - 24 : 0) >= look.reach(row.play) - 1, "\(duo.pose)")
+            }
+        }
+        for wide in [false, true] {
+            let size = wide ? Self.lower.size : Self.side, side = wide ? Self.lower.side : Duo.margin
+            let room = CGRect(x: side, y: 0, width: size.width - 2 * side, height: size.height - (wide ? Self.lower.bottom : Self.bottom)).insetBy(dx: -0.01, dy: -0.01)
+            for media in [1, 2, 3, 4, 6, 11] {
+                for similar in [0, 1, 2, 4] {
+                    let plan = plan(media: media, similar: similar, wide: wide), what = "\(media) pictures, \(similar) games, wide \(wide)"
+                    let rings = plan.media.map { Self.focused($0, ring: 4, scale: OverviewSpacing.mediaScale) }
+                        + plan.similar.map { Self.focused($0, ring: 4, scale: OverviewSpacing.similarScale) } + [plan.facts, plan.details].compactMap { $0?.insetBy(dx: -12, dy: -12) }
+                    #expect(rings.allSatisfy { room.contains($0) }, "\(what)")
+                    let rest = plan.media + plan.similar + [plan.facts, plan.details].compactMap { $0 }
+                    for (i, ring) in rings.enumerated() {
+                        #expect(rest.indices.allSatisfy { $0 == i || !rest[$0].insetBy(dx: -23.9, dy: -23.9).intersects(ring) }, "\(what)")
+                    }
+                }
+            }
+        }
     }
 
     // MARK: The viewer
@@ -222,7 +266,7 @@ import Testing
             #expect(layout.chip < layout.tabs && layout.tabs < layout.strip && layout.strip < layout.grid && layout.grid < layout.info)
             #expect(layout.info + ArtworkLayout.infoHeight <= stage.height - stage.safe.bottom)
             for (tab, columns) in [(ArtworkTab.cover, 2), (.wide, 2), (.hero, 1), (.logo, 2)] {
-                let grid = ArtworkDuoLayout.grid(tab, width: layout.width)
+                let grid = ArtworkDuoLayout.grid(tab, width: layout.width, viewport: layout.viewport)
                 #expect(grid.columns == columns)
                 #expect(Double(columns) * grid.tileWidth + Double(columns - 1) * grid.gapX <= layout.width + 0.01)
                 #expect(grid.rowRoom <= layout.viewport, "a focused row shows whole: \(tab)")
@@ -231,16 +275,30 @@ import Testing
     }
 
     @Test(arguments: [false, true]) func theArtworkBoardShowsAllFourPicturesAndTheCard(wide low: Bool) {
-        let size = low ? Self.lower.size : Self.side, bottom = low ? Self.lower.bottom : Self.bottom, margin = low ? OverviewSize.compactSide : Duo.margin
-        let board = ArtworkDuoBoard(size: size, bottom: bottom, card: 304, wide: low)
+        let size = low ? Self.lower.size : Self.side, bottom = low ? Self.lower.bottom : Self.bottom, margin = low ? Self.lower.side : Duo.margin
+        let board = ArtworkDuoBoard(size: size, side: margin, bottom: bottom, card: 304, wide: low)
         let parts = [board.hero, board.cover, board.wide, board.logo, board.card]
         let room = CGRect(x: margin, y: 0, width: size.width - 2 * margin, height: size.height - bottom).insetBy(dx: -0.01, dy: -0.01)
         for (i, part) in parts.enumerated() {
             #expect(room.contains(part) && part.height > 100)
-            #expect(parts[(i + 1)...].allSatisfy { !$0.insetBy(dx: -11.9, dy: -11.9).intersects(part.insetBy(dx: -11.9, dy: -11.9)) })
+            #expect(Self.apart(parts, by: ArtworkDuoBoard.gap))
+            if part != board.card { #expect(room.contains(Self.focused(part, ring: 4, scale: 1.03)), "\(i)") }
         }
+        #expect(abs(board.card.maxY - (size.height - bottom)) <= (low ? OverviewDuoSize.sideReach : 0) + 0.01, "it ends where the screen beside it does")
         #expect(abs(board.cover.width / board.cover.height - ArtworkTab.cover.ratio) < 0.001 && abs(board.logo.maxY - board.cover.maxY) < 0.01)
         #expect(abs(board.wide.width / board.wide.height - ArtworkTab.wide.ratio) < 0.001 && abs(board.hero.width / board.hero.height - ArtworkTab.hero.ratio) < 0.02)
+    }
+
+    /// The grid's resting line moves with the pose: a row brought into view again after it goes to the new one, not to the first pose's.
+    @Test func theGridRevealsAtThePosesOwnLine() {
+        let reveal = FocusReveal()
+        var asked: [Double?] = []
+        reveal.anchor = 37.5
+        reveal.attach { _, _, anchor, _ in asked.append(anchor) }
+        reveal.reveal("art-1", frame: .zero, animated: true, current: { .zero })
+        reveal.anchor = 46
+        reveal.viewportResized()
+        #expect(asked == [37.5, 46])
     }
 
     /// The focus on the board (or a tab) leaves the picture it shows alone; other devices describe the first choice then, as before.

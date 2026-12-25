@@ -216,13 +216,16 @@ struct RatingRing: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.duo) private var duo
 
     var body: some View {
         let side = stage.px(size), line = stage.px(8)
+        // White under the light theme's backdrop would not show
+        let ink = duo?.unfolded == true && !colors.dark ? colors.text.color : .white
         let clock = active || reduced ? OverviewMotion.ratingRun : 0
         let run: Animation? = reduced ? nil : .linear(duration: OverviewMotion.ratingRun / 1000).delay(delay / 1000)
         ZStack {
-            Circle().inset(by: line / 2).stroke(Color.white.opacity(0.1), lineWidth: line)
+            Circle().inset(by: line / 2).stroke(ink.opacity(0.1), lineWidth: line)
             if let value {
                 ZStack {
                     RingArc(target: value, clock: clock, inset: line / 2)

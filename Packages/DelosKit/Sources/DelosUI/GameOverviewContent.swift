@@ -639,6 +639,10 @@ struct OverviewHeaderFit: Equatable, Sendable {
     var band: OverviewBand? = nil
     /// How iPhone Duo is held; nil in every other layout.
     var duo: OverviewDuoShape? = nil
+    /// How far inside its sides a section stands (iPhone Duo's unfolded page, ``OverviewDuoSize/indent``).
+    var indent = 0.0
+    /// iPhone Duo's page on its inner display.
+    var unfolded: Bool { indent > 0 }
 
     /// The compact sections (sides 72, About and Your streaming stacked where narrow, pictures × the compact scale) go with C.
     var compact: Bool { layout == .c || layout == .c2 || layout == .duo }

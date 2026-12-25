@@ -33451,13 +33451,13 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Material"
+            "value": "Матеріал"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Material"
+            "value": "材质"
           }
         }
       }

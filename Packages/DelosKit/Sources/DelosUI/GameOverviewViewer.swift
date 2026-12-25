@@ -58,6 +58,8 @@ struct OverviewViewer: View {
                     .accessibilityHidden(true)
                     .transition(.identity)
                     .transaction { $0.animation = nil; $0.disablesAnimations = true }
+                    // Its place in the viewer never animates, the viewer's own place does (iPhone Duo's picture unfolds): the two move as one
+                    .geometryGroup()
             }
             picture(item, tall: stage.height > 1200, target: target)
                 .offset(x: slide)

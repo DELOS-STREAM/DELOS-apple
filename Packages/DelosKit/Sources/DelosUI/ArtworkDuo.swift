@@ -26,9 +26,18 @@ struct ArtworkDuoLayout: Equatable {
         viewport = (showsInfo ? info - ArtworkLayout.infoGap : stage.height - area.bottom) - grid
     }
 
-    /// Two covers, wide covers or logos in a row, one background.
-    static func grid(_ tab: ArtworkTab, width: Double) -> ArtworkGrid {
-        ArtworkGrid.fitted(width: width, ratio: tab.ratio, columns: tab == .hero ? 1 : 2)
+    /// Two covers, wide covers or logos in a row, one background; smaller ones where [viewport] would cut a focused row.
+    static func grid(_ tab: ArtworkTab, width: Double, viewport: Double) -> ArtworkGrid {
+        func grid(_ most: Double) -> ArtworkGrid { ArtworkGrid.fitted(width: width, ratio: tab.ratio, columns: tab == .hero ? 1 : 2, maxTile: most) }
+        var fit = grid(.greatestFiniteMagnitude)
+        while fit.rowRoom > viewport, fit.tileWidth > ArtworkLayout.coverMin { fit = grid(fit.tileWidth - 1) }
+        return fit
+    }
+
+    /// The unfolded device's [grid] of a width, [width] wide with the ring of a focused tile at either side: [inset] is the room for it.
+    static func ringed(width: Double, _ grid: (Double) -> ArtworkGrid) -> (grid: ArtworkGrid, inset: Double) {
+        let inset = grid(width).ringX.rounded(.up)
+        return (grid(width - 2 * inset), inset)
     }
 
     /// Only the selected tab is named where the names of all have no room side by side.
@@ -75,18 +84,21 @@ struct ArtworkRestingTile: View {
 /// Where the panel's parts stand, stage pixels: a board of the game's four pictures and under it, in the clamshell beside it, the card about
 /// the focused one.
 struct ArtworkDuoBoard: Equatable {
-    static let gap = 24.0, top = OverviewDuoSize.sideTop
+    /// A focused picture's ring keeps 24 px to its neighbours.
+    static let gap = 36.0, top = OverviewDuoSize.sideTop
     let hero: CGRect, cover: CGRect, wide: CGRect, logo: CGRect, card: CGRect
 
     /// The card's width in the clamshell, one tile wide.
     static let cardWide = 424.0
 
-    /// [size]: the panel's; [bottom]: what stays free at its end; [card]: the card's height; [wide]: under the clamshell's fold.
-    init(size: CGSize, bottom: Double, card cardHeight: Double, wide low: Bool = false) {
+    /// [size]: the panel's; [side], [bottom]: what stays free at its sides and its end, a focused picture's ring included; [card]: the card's
+    /// least height; [wide]: under the clamshell's fold.
+    init(size: CGSize, side: Double, bottom: Double, card cardHeight: Double, wide low: Bool = false) {
+        typealias S = OverviewDuoSize
+        let x = side + S.sideIndent, width = size.width - 2 * x
         guard !low else {
-            typealias S = OverviewDuoSize
             // The board as beside the page, and the card beside it as high as the board
-            let x = OverviewSize.compactSide, y = S.lowerTop, width = size.width - 2 * x, height = size.height - bottom - y
+            let y = S.lowerTop, height = size.height - bottom - S.sideReach - y
             card = CGRect(x: x + width - Self.cardWide, y: y, width: Self.cardWide, height: height)
             let room = width - Self.cardWide - Self.gap
             hero = CGRect(x: x, y: y, width: room, height: (room / ArtworkTab.hero.ratio).rounded())
@@ -97,13 +109,14 @@ struct ArtworkDuoBoard: Equatable {
             logo = CGRect(x: left, y: wide.maxY + Self.gap, width: wideWidth, height: cover.maxY - wide.maxY - Self.gap)
             return
         }
-        let x = Duo.margin, width = size.width - 2 * Duo.margin, end = size.height - max(bottom, Duo.margin)
-        card = CGRect(x: x, y: end - cardHeight, width: width, height: cardHeight)
+        let end = size.height - bottom
         hero = CGRect(x: x, y: Self.top, width: width, height: (width / ArtworkTab.hero.ratio).rounded())
-        let y = hero.maxY + Self.gap, height = card.minY - Self.gap - y
+        let y = hero.maxY + Self.gap, height = end - cardHeight - Self.gap - y
         // The cover as high as the room, but never so wide that the wide cover beside it gets lost
         let coverHeight = min(height, width * 0.55 / ArtworkTab.cover.ratio)
         cover = CGRect(x: x, y: y, width: coverHeight * ArtworkTab.cover.ratio, height: coverHeight)
+        // What the pictures leave is the card's
+        card = CGRect(x: x, y: cover.maxY + Self.gap, width: width, height: end - cover.maxY - Self.gap)
         let right = cover.maxX + Self.gap
         wide = CGRect(x: right, y: y, width: x + width - right, height: (x + width - right) / ArtworkTab.wide.ratio)
         logo = CGRect(x: right, y: wide.maxY + Self.gap, width: wide.width, height: cover.maxY - wide.maxY - Self.gap)
@@ -137,8 +150,7 @@ struct ArtworkDuoSide: View {
     var body: some View {
         let described = model.described(focus.focused), facts = facts(described), low = duo?.lower != nil
         let rows = described == .firstChoice || low ? facts.count : (facts.count + 1) / 2
-        let bottom = OverviewDuoSize.sideBottom(stage, hints: ControllerGlyphs.shared.kind != .touch)
-        let board = ArtworkDuoBoard(size: CGSize(width: stage.width, height: stage.height), bottom: bottom,
+        let board = ArtworkDuoBoard(size: CGSize(width: stage.width, height: stage.height), side: OverviewDuoSize.side(stage), bottom: stage.contentArea().bottom,
                                     card: 2 * Self.cardPad + Self.titleRow + 2 * (Self.tile + FactTile.gap), wide: low)
         ZStack(alignment: .topLeading) {
             ForEach(ArtworkTab.allCases, id: \.self) { tab in
@@ -148,8 +160,9 @@ struct ArtworkDuoSide: View {
                 }
                 .offset(x: stage.px(frame.minX), y: stage.px(frame.minY))
             }
-            // Under the fold the tiles share the height
-            card(described, facts, rows: rows, tile: low ? min((board.card.height - 2 * Self.cardPad - Self.titleRow) / Double(max(rows, 1)) - FactTile.gap, Self.tile * 2.5) : Self.tile)
+            // The tiles share the height
+            card(described, facts, rows: rows, width: board.card.width,
+                 tile: min((board.card.height - 2 * Self.cardPad - Self.titleRow) / Double(max(low ? rows : 2, 1)) - FactTile.gap, Self.tile * 2.5))
                 .frame(width: stage.px(board.card.width), height: stage.px(board.card.height), alignment: .topLeading)
                 .background(OverviewCard())
                 .offset(x: stage.px(board.card.minX), y: stage.px(board.card.minY))
@@ -189,8 +202,10 @@ struct ArtworkDuoSide: View {
         return duo?.lower == nil ? L("home_meta_join", model.tab.label, moves) : moves
     }
 
-    private func card(_ described: ArtworkDescribed, _ facts: [OverviewContent.Fact], rows: Int, tile: Double) -> some View {
+    private func card(_ described: ArtworkDescribed, _ facts: [OverviewContent.Fact], rows: Int, width: Double, tile: Double) -> some View {
         let columns = rows == facts.count ? 1 : 2
+        // A long label (German) stays whole in a tile with less room at its sides
+        let side = columns == 1 || OverviewDuoMeasure.factsLeast(facts, stage: stage) <= width ? FactTile.padH : FactTile.padH - 8
         let title = switch described {
         case .firstChoice: L(model.tab == .logo ? "artwork_first_name_only" : "artwork_first_from_pc")
         case .image(let image): ArtworkFact.title(image, fallback: model.tab.label)
@@ -205,7 +220,7 @@ struct ArtworkDuoSide: View {
             .frame(height: stage.px(Self.titleRow))
             ForEach(Array(stride(from: 0, to: facts.count, by: columns)), id: \.self) { start in
                 HStack(spacing: stage.px(FactTile.gap)) {
-                    ForEach(facts[start..<min(start + columns, facts.count)], id: \.label) { FactTileView(fact: $0) }
+                    ForEach(facts[start..<min(start + columns, facts.count)], id: \.label) { FactTileView(fact: $0, side: side) }
                 }
                 .frame(height: stage.px(tile))
             }

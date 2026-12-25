@@ -355,6 +355,11 @@ private struct ArtworkContent: View, Equatable {
                 ArtworkDuoSide(model: model, hostID: hostID, app: app, focus: focus, onSelect: { select($0, sound: .select) })
                     .environment(\.stage, duo.stage(in: side))
                     .frame(width: side.width, height: side.height)
+                    // It stands in the window while the column it is laid out in glides to its half
+                    .visualEffect { effect, proxy in
+                        let now = proxy.frame(in: .global)
+                        return effect.offset(x: side.minX - now.minX, y: side.minY - now.minY)
+                    }
                     .offset(x: side.minX - duo.column.minX, y: side.minY - duo.column.minY)
                     .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .opacity.animation(.easeOut(duration: Motion.exit / 1000))))
             }
@@ -400,7 +405,7 @@ private struct ArtworkContent: View, Equatable {
     /// right) share the first row, the filter strip and the two pills the second; the grid and the info strip follow at full width,
     /// and a stage too short for a row of covers above the info strip has none.
     @ViewBuilder private var compactParts: some View {
-        let margin = SettingsLayout.margin(stage)
+        let margin = stage.duoSide ?? SettingsLayout.margin(stage)
         let contentWidth = stage.width - 2 * margin
         let top = ArtworkLayout.top(stage)
         let toolbarY = ArtworkLayout.toolbarY(stage)
@@ -409,8 +414,11 @@ private struct ArtworkContent: View, Equatable {
         let info = duo?.side == nil && ArtworkLayout.hasInfo(width: contentWidth, stage)
         let viewport = ArtworkLayout.viewport(stage, info: info)
         let infoY = stage.height - SettingsLayout.bottom(stage) - ArtworkLayout.infoHeight
-        let grid = ArtworkGrid.compact(width: contentWidth, viewport: viewport, ratio: model.tab.ratio,
-                                       minTile: model.tab.compactMin, maxTile: model.tab.compactMax)
+        let tab = model.tab
+        let sized = { ArtworkGrid.compact(width: $0, viewport: viewport, ratio: tab.ratio, minTile: tab.compactMin, maxTile: tab.compactMax) }
+        // On iPhone Duo a focused tile's and pill's ring ends at the content's side
+        let (grid, inset) = stage.duoSide == nil ? (sized(contentWidth), 0) : ArtworkDuoLayout.ringed(width: contentWidth, sized)
+        let pillInset = stage.duoSide == nil ? 0 : FocusSpacing.pill.reach(200).rounded(.up)
         let toolbarLit = focus.focused == AnyHashable(ArtworkScreen.searchID) || focus.focused == AnyHashable(ArtworkScreen.filterID)
         // The first row moves up by the opening while a toolbar pill has the focus (ArtworkScreen.kt:539-545, COMPACT_ROWS)
         ZStack(alignment: .leading) {
@@ -433,12 +441,12 @@ private struct ArtworkContent: View, Equatable {
         .frame(height: stage.px(ArtworkLayout.tabsHeight))
         .breathingOffset(ArtworkLayout.compactRows, beforeLit: false, afterLit: toolbarLit, sign: -1)
         .offset(y: stage.px(top))
-        compactToolbar(contentWidth: contentWidth)
-            .frame(width: stage.px(contentWidth), height: stage.px(ArtworkLayout.toolbarHeight))
+        compactToolbar(contentWidth: contentWidth - pillInset)
+            .frame(width: stage.px(contentWidth - pillInset), height: stage.px(ArtworkLayout.toolbarHeight))
             .offset(x: stage.px(margin), y: stage.px(toolbarY))
         // The scrolling viewport starts GRID_INSET under the toolbar (ArtworkScreen.kt:627-629)
         ArtworkGridView(
-            model: model, hostID: hostID, app: app, focus: focus, actions: actions, left: margin, right: margin,
+            model: model, hostID: hostID, app: app, focus: focus, actions: actions, left: margin + inset, right: margin + inset,
             compact: ArtworkCompactGrid(grid: grid, viewport: viewport),
             onReset: resetFilters, onChange: openSheet)
             .frame(width: stage.px(stage.width), height: stage.px(max(viewport - ArtworkLayout.gridInset, 0)))
@@ -461,7 +469,8 @@ private struct ArtworkContent: View, Equatable {
         let strip = duo?.side == nil
         let layout = ArtworkDuoLayout(stage: stage, info: strip)
         let left = layout.left, right = stage.width - left - layout.width
-        let grid = ArtworkDuoLayout.grid(model.tab, width: layout.width)
+        let tab = model.tab, sized = { ArtworkDuoLayout.grid(tab, width: $0, viewport: layout.viewport) }
+        let (grid, inset) = duo?.unfolded == true ? ArtworkDuoLayout.ringed(width: layout.width, sized) : (sized(layout.width), 0)
         gameChip(compact: true)
             .frame(width: stage.px(layout.width))
             .offset(x: stage.px(left), y: stage.px(layout.chip))
@@ -482,7 +491,7 @@ private struct ArtworkContent: View, Equatable {
                 .offset(x: stage.px(left - 12), y: stage.px(layout.strip))
         }
         ArtworkGridView(
-            model: model, hostID: hostID, app: app, focus: focus, actions: actions, left: left, right: right,
+            model: model, hostID: hostID, app: app, focus: focus, actions: actions, left: left + inset, right: right + inset,
             compact: ArtworkCompactGrid(grid: grid, viewport: layout.viewport), onReset: resetFilters, onChange: openSheet)
             .frame(width: stage.px(stage.width), height: stage.px(layout.viewport - ArtworkLayout.gridInset))
             .tabSwipe(turn: turn, selected: selected, place: Self.place, count: ArtworkTab.allCases.count,
@@ -501,7 +510,8 @@ private struct ArtworkContent: View, Equatable {
     private func gameChip(compact: Bool) -> some View {
         ArtworkGameChip(
             match: model.match, looking: model.looking, appName: app.title, tab: model.tab,
-            imageCount: model.total ?? (model.filters.active ? nil : model.images?.count), compact: compact)
+            // Unfolded the filter strip's count stands right under it
+            imageCount: duo?.unfolded == true ? nil : model.total ?? (model.filters.active ? nil : model.images?.count), compact: compact)
     }
 
     /// The compact toolbar (ArtworkScreen.kt:555-590): the filter strip, scrolling in what the pills leave, then Search and Filter.
@@ -821,6 +831,7 @@ private struct ArtworkGridView: View {
     let onReset: @MainActor () -> Void
     let onChange: @MainActor () -> Void
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
 
     /// Beside iPhone Duo's rail a message has the grid's column, else the whole stage.
     private func message(icon: String, title: String, text: String?) -> some View {
@@ -872,6 +883,7 @@ private struct ArtworkGridView: View {
                         .padding(.trailing, stage.px(right - layout.overhang))
                         .padding(.top, stage.px(edges?.padTop ?? 46))
                         .padding(.bottom, stage.px(compact?.grid.padBottom ?? 96))
+                        .background(ArtworkGridRest(focus: focus))
                         // A 2-D grid: Up and Down keep the column
                         .onChange(of: all, initial: true) { _, now in
                             focus.keepColumn(in: "artwork-grid", items: now.map { AnyHashable($0.image.map { ArtworkScreen.tileID($0.id) } ?? ArtworkScreen.noneID) })
@@ -879,6 +891,7 @@ private struct ArtworkGridView: View {
                     }
                     .leavesFocusToItems()
                     .scrollClipDisabled()
+                    .environment(\.dissolveStays, duo != nil)
                 }
                 if let empty {
                     NoImages(
@@ -905,6 +918,24 @@ private struct ArtworkGridView: View {
                 .equatable()
         }
         .staggerEntrance(index: place < Motion.staggerCap ? place : nil)
+    }
+}
+
+/// The focused tile of a grid that appears on iPhone Duo's inner display (the device turned or bent) rests at its line as after a move of the
+/// focus: the first reveal, before the tiles are laid out, only centres it, which cut the first row's ring off.
+private struct ArtworkGridRest: View {
+    let focus: FocusModel
+    @Environment(\.focusReveal) private var reveal
+    @Environment(\.duo) private var duo
+
+    var body: some View {
+        // Once a tile has the focus: the choices may still load as the grid appears
+        let onTile = ArtworkScreen.isTile(focus.focused)
+        Color.clear.task(id: onTile) {
+            guard onTile, duo?.unfolded == true else { return }
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            reveal?.viewportResized()
+        }
     }
 }
 
@@ -1189,6 +1220,7 @@ struct ArtworkTileView: View, Equatable {
     @Environment(HomeArt.self) private var art
     @Environment(HostStore.self) private var hosts
     @Environment(\.artMotion) private var artMotion
+    @Environment(\.duo) private var duo
     @State private var picture: CGImage?
     @State private var visible = false
     /// The animation has faded in over the thumbnail: the still under it is hidden.
@@ -1238,18 +1270,15 @@ struct ArtworkTileView: View, Equatable {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
             if inUse {
-                HStack(spacing: stage.px(6)) {
-                    SymbolView(symbol: Symbols.check, size: 20, color: colors.onAccent)
-                    Text(L("artwork_in_use"))
-                        .font(DelosFonts.figtree(stage.tpx(16), .bold))
-                        .foregroundStyle(colors.onAccent.color)
-                        .lineLimit(1)
+                if duo == nil {
+                    inUseBadge(named: true)
+                } else {
+                    // The check alone where the words are wider than iPhone Duo's small tile
+                    ViewThatFits(in: .horizontal) {
+                        inUseBadge(named: true)
+                        inUseBadge(named: false)
+                    }
                 }
-                .fixedSize()
-                .padding(.horizontal, stage.px(12))
-                .padding(.vertical, stage.px(4))
-                .background(Capsule().fill(colors.accent.color))
-                .padding(stage.px(12))
             }
         }
         .frame(width: stage.px(width), height: stage.px(height))
@@ -1262,6 +1291,23 @@ struct ArtworkTileView: View, Equatable {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isImage)
+    }
+
+    private func inUseBadge(named: Bool) -> some View {
+        HStack(spacing: stage.px(6)) {
+            SymbolView(symbol: Symbols.check, size: 20, color: colors.onAccent)
+            if named {
+                Text(L("artwork_in_use"))
+                    .font(DelosFonts.figtree(stage.tpx(16), .bold))
+                    .foregroundStyle(colors.onAccent.color)
+                    .lineLimit(1)
+            }
+        }
+        .fixedSize()
+        .padding(.horizontal, stage.px(named ? 12 : 6))
+        .padding(.vertical, stage.px(named ? 4 : 6))
+        .background(Capsule().fill(colors.accent.color))
+        .padding(stage.px(12))
     }
 
     private var accessibilityText: String {
