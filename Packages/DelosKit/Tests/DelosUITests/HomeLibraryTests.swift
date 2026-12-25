@@ -88,13 +88,47 @@ import Testing
                 AnyHashable(id), frame: CGRect(x: 100 * index, y: 0, width: 80, height: 80),
                 moves: LibraryWrap.moves(index: index, ids: ids), action: {})
         }
-        var asked: [AnyHashable] = []
-        model.carry = { _, target in asked.append(target); return true }
-        // Quick presses past the end: the focus stays where the row shows it
-        #expect(model.handle(.right) && model.handle(.right))
-        #expect(model.focused == AnyHashable("c") && asked == ["a", "a"])
-        // A step back inside the row is not carried
-        #expect(model.handle(.left) && model.focused == AnyHashable("b") && asked.count == 2)
+        var running = false
+        model.carry = { _, direction in
+            if running { return false }
+            running = direction == .right
+            return running ? true : nil
+        }
+        // Quick presses past the end, and one back: the focus stays where the row shows it, and only the first one is a move
+        #expect(model.handle(.right) && !model.handle(.right) && !model.handle(.left))
+        #expect(model.focused == AnyHashable("c"))
+        // The row has arrived: its own steps are the focus engine's again
+        running = false
+        #expect(model.handle(.left) && model.focused == AnyHashable("b"))
+    }
+
+    /// `RowWrapTest.aHeldDirectionGoesRoundOnceAndRunsOnFromTheOtherEnd`.
+    @Test func aHeldDirectionGoesRoundOnceAndRunsOnFromTheOtherEnd() {
+        let last = 63
+        for (direction, from, to) in [(-1, 0, last), (1, last, 0)] {
+            #expect(LibraryWrap.step(direction, repeats: false, running: false, index: from, last: last) == .round)
+            #expect(LibraryWrap.step(direction, repeats: true, running: true, index: from, last: last) == .stay)
+            #expect(LibraryWrap.step(direction, repeats: true, running: false, index: to, last: last) == .pass)
+            // The run comes to the end it started from: it stops there until the button is pressed anew
+            #expect(LibraryWrap.step(direction, repeats: true, running: false, index: from, last: last) == .end)
+            #expect(LibraryWrap.step(direction, repeats: false, running: false, index: from, last: last) == .round)
+        }
+    }
+
+    /// `RowWrapTest.nothingMovesTheFocusWhileTheRowGoesRound`.
+    @Test func nothingMovesTheFocusWhileTheRowGoesRound() {
+        for repeats in [false, true] {
+            #expect(LibraryWrap.step(-1, repeats: repeats, running: true, index: 0, last: 63) == .stay)
+            #expect(LibraryWrap.step(1, repeats: repeats, running: true, index: 0, last: 63) == .stay)
+        }
+    }
+
+    /// `RowWrapTest.stepsInsideTheRowAndASingleGameAreLeftToTheRow`.
+    @Test func stepsInsideTheRowAndASingleGameAreLeftToTheRow() {
+        #expect(LibraryWrap.step(1, repeats: false, running: false, index: 0, last: 63) == .pass)
+        #expect(LibraryWrap.step(1, repeats: true, running: false, index: 1, last: 63) == .pass)
+        #expect(LibraryWrap.step(-1, repeats: false, running: false, index: 0, last: 0) == .pass)
+        #expect(LibraryWrap.step(1, repeats: false, running: false, index: 0, last: 0) == .pass)
     }
 
     @Test func onlyTheJumpBetweenTheEndsIsAWrap() {

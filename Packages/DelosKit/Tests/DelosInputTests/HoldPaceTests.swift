@@ -60,6 +60,26 @@ import Testing
         #expect(!pace.holding)
     }
 
+    /// `HoldPaceTest.aRunThatReachedItsEndRestsThoughTheButtonStaysDown`.
+    @Test func aRunThatReachedItsEndRestsThoughTheButtonStaysDown() {
+        let pace = HoldPace()
+        _ = pace.drops(.right, repeatCount: 0, at: origin)
+        _ = pace.drops(.right, repeatCount: 1, at: origin + .milliseconds(400))
+        pace.end()
+        #expect(!pace.holding)
+        // The repeats go on, those the pace drops too
+        for i in 2...9 {
+            _ = pace.drops(.right, repeatCount: i, at: origin + .milliseconds(400 + i * 50))
+            #expect(!pace.holding && pace.repeats)
+        }
+        pace.release()
+        #expect(!pace.repeats)
+        _ = pace.drops(.right, repeatCount: 0, at: origin + .milliseconds(1000))
+        #expect(!pace.repeats)
+        _ = pace.drops(.right, repeatCount: 1, at: origin + .milliseconds(1400))
+        #expect(pace.holding)
+    }
+
     /// Through ``MenuInput``: the repeats a direction loses are counted all the same, and a slider gets every one of them, so its
     /// acceleration grows as before.
     @Test(arguments: [false, true])
@@ -91,8 +111,11 @@ import Testing
         watch.began("ring")
         #expect(!pace.holding)
         while !pace.holding { await Task.yield() }
+        // The end of the row, with the direction still down
+        pace.end()
+        #expect(!pace.holding && pace.repeats)
         watch.ended("ring")
-        #expect(!pace.holding)
+        #expect(!pace.holding && !pace.repeats)
         // Let go before it counts as held
         let slow = HoldWatch(pace: pace, after: .seconds(3600))
         slow.began("ring")

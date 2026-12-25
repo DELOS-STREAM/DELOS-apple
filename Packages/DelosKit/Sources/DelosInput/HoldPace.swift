@@ -19,6 +19,10 @@ public final class HoldPace {
     /// instead of being looked up and laid out at every step it passes (`HoldPace.holding`).
     public private(set) var holding = false
 
+    /// The direction that is down repeats (a press of its own: false). It stays so where ``holding`` has ended (``end()``).
+    @ObservationIgnored public private(set) var repeats = false
+    /// The held direction has come to the end of its row: the button is still down, but nothing moves any more.
+    @ObservationIgnored private var ended = false
     @ObservationIgnored private var lastStep: ContinuousClock.Instant?
     /// The focused sliders: a held Left or Right moves their value. Weak: a slider whose view is gone counts no more.
     @ObservationIgnored private let sliders = NSHashTable<SliderHold>.weakObjects()
@@ -30,7 +34,7 @@ public final class HoldPace {
     public func drops(_ command: MenuCommand, repeatCount: Int, at time: ContinuousClock.Instant = .now) -> Bool {
         let horizontal = command == .left || command == .right
         guard horizontal || command == .up || command == .down else { return false }
-        set(holding: repeatCount > 0)
+        set(repeats: repeatCount > 0)
         if horizontal, sliders.allObjects.contains(where: \.active) { return false }
         if repeatCount > 0, let lastStep, time - lastStep < Self.step { return true }
         lastStep = time
@@ -38,12 +42,22 @@ public final class HoldPace {
     }
 
     /// tvOS: a direction is held (``HoldWatch``). The focus engine steps then, at its own pace.
-    func hold() { set(holding: true) }
+    func hold() { set(repeats: true) }
+
+    /// The run stops at the end of its row while the button stays down: what follows the focus catches up now, not at the release
+    /// (`HoldPace.end`).
+    public func end() {
+        ended = true
+        set(repeats: repeats)
+    }
 
     /// The direction came up, or the hold is over without its key coming up here: the app lost the keyboard (`HoldPace.release`).
-    public func release() { set(holding: false) }
+    public func release() { set(repeats: false) }
 
-    private func set(holding now: Bool) {
+    private func set(repeats: Bool) {
+        self.repeats = repeats
+        if !repeats { ended = false }
+        let now = repeats && !ended
         if holding != now { holding = now }
     }
 
