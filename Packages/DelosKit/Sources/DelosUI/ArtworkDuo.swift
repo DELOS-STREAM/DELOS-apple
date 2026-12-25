@@ -131,6 +131,11 @@ struct ArtworkDuoSide: View {
                 .offset(x: stage.px(board.card.minX), y: stage.px(board.card.minY))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onDisappear {
+            // The device closes while a picture of the board has the focus: the described choice gets it back
+            guard ArtworkTab.allCases.contains(where: { focus.focused == AnyHashable(Self.slotID($0)) }) else { return }
+            focus.focus(model.describedTile)
+        }
     }
 
     private func facts(_ described: ArtworkDescribed) -> [OverviewContent.Fact] {

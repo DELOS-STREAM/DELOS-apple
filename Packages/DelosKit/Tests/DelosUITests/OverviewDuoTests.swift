@@ -114,6 +114,22 @@ import Testing
         #expect(focus.handle(.left) && focus.focused == AnyHashable("left-1"))
     }
 
+    /// The clamshell's first page ends with the whole ratings row, above the page's fade.
+    @Test func theClamshellShowsTheRatings() {
+        typealias S = OverviewDuoSize
+        let duo = Self.duos[3], stage = duo.stage(in: duo.main), fit = OverviewHeaderFit.duo(.clamshell, stage: stage)
+        let line = { (font: Double) in Double(DelosFonts.height("M", DelosFonts.figtreeFont(stage.tpx(font), weight: 700), width: 1000)) / stage.scale }
+        for name in ["Hades", "The Witcher 3: Wild Hunt – Complete Edition", "Warhammer 40,000: Inquisitor – Martyr Ultimate Edition"] {
+            let size = OverviewDuoMeasure.title(name, width: fit.column, shape: .clamshell, stage: stage)
+            let title = Double(DelosFonts.height(name, DelosFonts.unboundedFont(stage.tpx(size), weight: 700), width: stage.px(fit.column))) / stage.scale
+            #expect(title <= S.titleLimit(.clamshell).height, "\(name)")
+        }
+        let buttons = OverviewSpacing.buttonHeight + S.row - 8, column = line(17) + 12 + S.titleLimit(.clamshell).height + 16 + 40 + buttons
+        let area = stage.contentArea(), ratings = 84.0, stats = 65.0
+        let end = area.top + max(fit.coverHeight, column) + S.statRow(.clamshell) + stats + S.statRow(.clamshell) + ratings
+        #expect(end <= stage.height - area.bottom, "\(end) of \(stage.height - area.bottom)")
+    }
+
     // MARK: The viewer
 
     @Test func theViewersControlsKeepOutOfTheFoldAndUnderTheCamera() {
@@ -172,5 +188,19 @@ import Testing
         let fits = ArtworkDuoLayout.placeTabs(rowWidth: 400, left: 36, width: 596), wide = ArtworkDuoLayout.placeTabs(rowWidth: 900, left: 36, width: 596)
         #expect(!fits.scrolls && fits.x + 200 == 36 + 298)
         #expect(wide.scrolls && wide.width == 596 + 2 * ShoulderLabel.outset)
+    }
+
+    /// The count of the pictures reads on its plate in every palette and theme.
+    @Test func theArtworksCountReads() {
+        for palette in Palette.allCases {
+            for dark in [true, false] {
+                let colors = DelosColors(palette: palette, dark: dark)
+                for tint in [colors.accent, colors.accent2] {
+                    let count = ArtworkFilterStrip.count(colors, tint: tint)
+                    let ratio = Legibility.contrast(Legibility.luminance(count.text), Legibility.luminance(count.plate))
+                    #expect(ratio >= Legibility.minContrast - 0.001, "\(palette) dark=\(dark): \(ratio)")
+                }
+            }
+        }
     }
 }

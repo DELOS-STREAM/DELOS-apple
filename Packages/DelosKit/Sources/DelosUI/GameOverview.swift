@@ -682,7 +682,11 @@ struct GameOverview: View {
     @ViewBuilder func ratings(_ content: OverviewContent?) -> some View {
         if let content {
             Group {
-                if layout.duo == .rail { OverviewDuoRatings(content: content, active: session.ratingsOn) } else { HeaderRatings(content: content, active: session.ratingsOn) }
+                if layout.duo == .rail || layout.duo == .clamshell {
+                    OverviewDuoRatings(content: content, active: session.ratingsOn)
+                } else {
+                    HeaderRatings(content: content, active: session.ratingsOn)
+                }
             }
             .environment(\.delosColors, headerColors)
         } else {
@@ -1442,7 +1446,8 @@ struct SimilarCover: View {
     var corner = SimilarCover.corner
     /// "In library" on the cover of a game the player owns.
     var label = true
-    @Environment(\.delosColors) private var colors
+    /// The badge's plate is dark in every theme.
+    @Environment(\.delosOverVideoColors) private var overArt
     @Environment(\.stage) private var stage
     @Environment(\.displayScale) private var displayScale
     @Environment(\.overviewLayout) private var layout
@@ -1466,11 +1471,11 @@ struct SimilarCover: View {
                 Group {
                     // A small cover has no room for the words: a tick says it (VoiceOver reads the cover's own label)
                     if let size, size.width < 54 + Double(DelosFonts.width(text, DelosFonts.figtreeFont(stage.tpx(17), weight: 700))) / stage.scale + 4 {
-                        SymbolView(symbol: Symbols.check, size: 22, color: colors.accentText)
+                        SymbolView(symbol: Symbols.check, size: 22, color: overArt.accentText)
                             .frame(width: stage.px(38), height: stage.px(38))
                     } else {
                         Text(text)
-                            .font(DelosFonts.figtree(stage.tpx(17), .bold)).foregroundStyle(colors.accentText.color)
+                            .font(DelosFonts.figtree(stage.tpx(17), .bold)).foregroundStyle(overArt.accentText.color)
                             .padding(.horizontal, stage.px(12)).padding(.vertical, stage.px(5))
                     }
                 }
@@ -1853,6 +1858,8 @@ struct MediaThumb: View {
     var size: CGSize? = nil
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
+    /// The play mark's plate is dark in every theme.
+    @Environment(\.delosOverVideoColors) private var overArt
     @Environment(GameMetadataModel.self) private var metadata
     @Environment(\.overviewLayout) private var layout
     @State private var still: CGImage?
@@ -1898,7 +1905,7 @@ struct MediaThumb: View {
                     if making {
                         RingSpinner(size: 48)
                     } else {
-                        InkSymbol(symbol: Symbols.playerPlay, size: 32, color: colors.accentText, filled: true, centroid: true)
+                        InkSymbol(symbol: Symbols.playerPlay, size: 32, color: overArt.accentText, filled: true, centroid: true)
                             .softShadow(color: colors.accent.color.opacity(focused ? 0.7 : 0.35), radius: stage.px(focused ? 16 : 10))
                             .frame(width: stage.px(72), height: stage.px(72))
                             .background {

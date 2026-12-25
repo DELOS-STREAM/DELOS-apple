@@ -140,6 +140,13 @@ final class ArtworkModel {
         return images?.first { AnyHashable(ArtworkScreen.tileID($0.id)) == tile }.map { .image($0) } ?? .firstChoice
     }
 
+    /// The tile of what the board describes while the focus is on the board itself.
+    var describedTile: String {
+        if let empty { return empty.firstFocus }
+        if case .image(let image) = described(nil) { return ArtworkScreen.tileID(image.id) }
+        return ArtworkScreen.noneID
+    }
+
     /// iPhone Duo: the tile that had the focus last. Its picture stays on the board while the focus is on the board itself
     /// (``ArtworkRestingTile``); nil on every other device.
     var restingTile: AnyHashable?
@@ -808,17 +815,25 @@ private struct ArtworkGridView: View {
     let onChange: @MainActor () -> Void
     @Environment(\.stage) private var stage
 
+    /// Beside iPhone Duo's rail a message has the grid's column, else the whole stage.
+    private func message(icon: String, title: String, text: String?) -> some View {
+        let duo = stage.duo != nil
+        return ArtworkMessage(icon: icon, title: title, text: text)
+            .padding(.leading, stage.px(duo ? left : 0))
+            .padding(.trailing, stage.px(duo ? right : 0))
+    }
+
     var body: some View {
         switch model.choices {
         case .loading:
-            ArtworkMessage(icon: Symbols.loading, title: L("artwork_loading"), text: nil)
+            message(icon: Symbols.loading, title: L("artwork_loading"), text: nil)
         case .noKey:
-            ArtworkMessage(icon: Symbols.key, title: L("artwork_no_key_title"), text: L("artwork_no_key_note"))
+            message(icon: Symbols.key, title: L("artwork_no_key_title"), text: L("artwork_no_key_note"))
         case .noGame:
             let text = ArtworkNoGame.text(app)
-            ArtworkMessage(icon: Symbols.search, title: text.title, text: text.note)
+            message(icon: Symbols.search, title: text.title, text: text.note)
         case .failed(let text):
-            ArtworkMessage(icon: Symbols.error, title: L("artwork_unreachable"), text: text)
+            message(icon: Symbols.error, title: L("artwork_unreachable"), text: text)
         case .ready(_, let images, let total):
             let empty = model.empty
             let layout = compact?.grid ?? ArtworkGrid(
@@ -1073,12 +1088,13 @@ private struct NoImages: View {
                 .foregroundStyle(colors.text3.color)
                 .frame(maxWidth: stage.px(min(820, stage.width - 160)))
             ChipGlideHost(look: .pill) {
-                FocusRow(gap: ArtworkLayout.toolbarGap) {
-                    FocusItem(id: ArtworkEmpty.resetID, model: focus, clickCue: nil, action: onReset) { focused in
-                        ToolbarPill(label: L("filters_art_reset"), icon: Symbols.reset, focused: focused, glyph: ArtworkEmpty.resetGlyph)
-                    }
-                    FocusItem(id: ArtworkEmpty.changeID, model: focus, clickCue: nil, action: onChange) { focused in
-                        ToolbarPill(label: L("filters_art_change"), icon: Symbols.filter, focused: focused, glyph: ArtworkEmpty.changeGlyph)
+                if stage.duo == nil {
+                    FocusRow(gap: ArtworkLayout.toolbarGap) { buttons }
+                } else {
+                    // The column beside the rail is narrower than the two in most languages
+                    ViewThatFits(in: .horizontal) {
+                        FocusRow(gap: ArtworkLayout.toolbarGap) { buttons }
+                        FocusColumn(gap: ArtworkLayout.toolbarGap) { buttons }
                     }
                 }
             }
@@ -1088,6 +1104,15 @@ private struct NoImages: View {
         .padding(.leading, stage.px(left))
         .padding(.trailing, stage.px(right))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        FocusItem(id: ArtworkEmpty.resetID, model: focus, clickCue: nil, action: onReset) { focused in
+            ToolbarPill(label: L("filters_art_reset"), icon: Symbols.reset, focused: focused, glyph: ArtworkEmpty.resetGlyph)
+        }
+        FocusItem(id: ArtworkEmpty.changeID, model: focus, clickCue: nil, action: onChange) { focused in
+            ToolbarPill(label: L("filters_art_change"), icon: Symbols.filter, focused: focused, glyph: ArtworkEmpty.changeGlyph)
+        }
     }
 
     /// The note stands beside the first choice's tile, centred on its height.
@@ -1151,6 +1176,8 @@ struct ArtworkTileView: View, Equatable {
     }
 
     @Environment(\.delosColors) private var colors
+    /// The badge's plate is dark in every theme.
+    @Environment(\.delosOverVideoColors) private var overArt
     @Environment(\.stage) private var stage
     @Environment(HomeArt.self) private var art
     @Environment(HostStore.self) private var hosts
@@ -1188,7 +1215,7 @@ struct ArtworkTileView: View, Equatable {
             if image?.animated == true {
                 // The icon alone on the covers, where "In use" takes the room (`Tile`)
                 HStack(spacing: stage.px(6)) {
-                    SymbolView(symbol: Symbols.animated, size: 20, color: colors.accent2, filled: true)
+                    SymbolView(symbol: Symbols.animated, size: 20, color: overArt.accent2, filled: true)
                     if tab != .cover {
                         Text(L("artwork_animated"))
                             .font(DelosFonts.figtree(stage.tpx(16), .bold))
