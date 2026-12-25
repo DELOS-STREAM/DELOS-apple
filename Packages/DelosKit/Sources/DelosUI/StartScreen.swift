@@ -516,6 +516,10 @@ struct StartPill<Pill: View>: View {
     @Environment(\.duo) private var duo
     @Environment(\.networkWarning) private var warning
 
+    @ViewBuilder private var warningPill: some View {
+        if let warning { NetworkWarningPill(problem: warning.problem, cellularName: warning.cellularName).transition(.opacity) }
+    }
+
     var body: some View {
         let fit = plan?.fit
         if stage.duo != nil, let plan {
@@ -523,9 +527,7 @@ struct StartPill<Pill: View>: View {
             VStack(spacing: stage.px(plan.fit.noticeGap)) {
                 pill().popEntrance(index: place)
                 ZStack(alignment: .top) {
-                    if let warning {
-                        NetworkWarningPill(problem: warning.problem, cellularName: warning.cellularName).transition(.opacity)
-                    } else {
+                    if warning != nil { warningPill } else {
                         StartNotice(text: notice).staggerEntrance(index: min(place + 1, Motion.staggerCap)).transition(.opacity)
                     }
                 }
@@ -534,7 +536,18 @@ struct StartPill<Pill: View>: View {
                 .animation(.easeOut(duration: Motion.fade / 1000), value: warning != nil)
             }
         } else if duo?.pose == .clamshell, fit?.layout == .today {
+            // The notice has no room over the fold; a warning about the network stands at the end of the pill's line
             pill().popEntrance(index: place)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    HStack(spacing: 0) {
+                        Color.clear.frame(maxWidth: .infinity)
+                        Color.clear.frame(width: stage.px((plan?.pill ?? 0) + 2 * (FocusSpacing.pillReach() + FocusSpacing.air)))
+                        Color.clear.frame(maxWidth: .infinity).overlay(alignment: .trailing) { warningPill }
+                    }
+                    .allowsHitTesting(false)
+                    .animation(.easeOut(duration: Motion.fade / 1000), value: warning != nil)
+                }
         } else if let plan, fit?.noticeBeside == true {
             // The pill and the notice's lines on one line, the pill on their middle
             HStack(alignment: .center, spacing: stage.px(StartFit.noticeBesideGap)) {
@@ -558,9 +571,14 @@ struct StartPill<Pill: View>: View {
             // In the column: a compact stage's today holds the notice, a variant keeps the taller side's room for it
             VStack(spacing: stage.px(fit?.noticeGap ?? StartBlock.noticeGap)) {
                 pill().popEntrance(index: place)
-                CappedWidth(max: stage.px(StartBlock.noticeWidth)) { StartNotice(text: notice) }
-                    .staggerEntrance(index: min(place + 1, Motion.staggerCap))
-                    .allowsHitTesting(false)
+                ZStack(alignment: .top) {
+                    // Upright on iPhone Duo's inner display a warning about the network takes the notice's place
+                    if duo?.pose == .tall, warning != nil { warningPill } else {
+                        CappedWidth(max: stage.px(StartBlock.noticeWidth)) { StartNotice(text: notice) }
+                            .staggerEntrance(index: min(place + 1, Motion.staggerCap))
+                    }
+                }
+                .allowsHitTesting(false)
             }
             .frame(height: fit?.layout == .today ? nil
                        : stage.px(FocusSpacing.pillHeight + (fit?.noticeGap ?? StartBlock.noticeGap) + (plan?.notice ?? 0)),
@@ -600,7 +618,7 @@ private struct ProfileChipPlace: ViewModifier {
         let duo = stage.duo != nil
         content
             .frame(height: duo ? stage.px(DuoRailLayout.header) : nil)
-            .padding(.leading, stage.px(duo ? DuoStartFit.chipLeading : 72 + stage.safe.leading))
+            .padding(.leading, stage.px(duo ? DuoStartFit.chipLeading : stage.duoSide ?? 72 + stage.safe.leading))
             .padding(.trailing, duo ? stage.px(stage.railWidth + Duo.margin) : 0)
             .padding(.top, duo ? stage.px(DuoRailLayout.headerTop) : 0)
             .padding(.bottom, duo ? 0 : stage.px((pose?.pose == .clamshell ? DuoStartFit.lowBottom + (FocusSpacing.pillHeight - 68) / 2 : stage.compact ? 12 : 22) + stage.safe.bottom))
@@ -679,8 +697,11 @@ struct StartPlan: Equatable {
     var duo = false
     /// ``DuoStartFit/itemWidth(_:wide:)``.
     var wide = false
+    /// Without the rail: the width of an item on iPhone Duo (``Duo/circles(_:)``), and the pill's.
+    var duoItem: Double?
+    var pill = 0.0
     /// ``item`` in a row of [count].
-    func item(in count: Int) -> Double? { duo ? DuoStartFit.itemWidth(count, wide: wide) : item }
+    func item(in count: Int) -> Double? { duo ? DuoStartFit.itemWidth(count, wide: wide) : duoItem ?? item }
 
     /// The circles' side when their labels stand beside them, else nil.
     var beside: Double? { fit.beside ? fit.side : nil }
@@ -731,6 +752,9 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
     /// iPhone Duo's clamshell, with as many circles as stand in one row over their names.
     private var seated: Bool { pose?.pose == .clamshell && sides.allSatisfy { $0.items.count <= DuoStartFit.lowItems } }
 
+    /// The most circles on one side.
+    private var most: Int { sides.map(\.items.count).max() ?? 0 }
+
     /// The layout once the parts are measured.
     private var plan: StartPlan? {
         guard let heading = measured[.heading], let status = measured[.status], let below = measured[.below],
@@ -741,11 +765,17 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
         if seated {
             // iPhone Duo above the fold: the circles over their names, the pill on the profile chip's line; the notice has no room
             let fit = StartFit.Fit(layout: .today, side: CircleRowLayout.duoLow, gapTop: 0, gapPill: 0, statusRoom: parts.status, height: 0)
-            return StartPlan(fit: fit, notice: 0, noticeBeside: 0, noticeWidth: noticeWidth)
+            return StartPlan(fit: fit, notice: 0, noticeBeside: 0, noticeWidth: noticeWidth, duoItem: pose?.circles(most).item, pill: Double(measured[.pill]?.width ?? 0))
         }
-        let fit = StartFit.choose(parts, StartFit.Stage(compact: stage.compact, compactScale: stage.compactScale,
+        var fit = StartFit.choose(parts, StartFit.Stage(compact: stage.compact, compactScale: stage.compactScale,
                                                         area: SettingsLayout.area(stage).height, width: stage.width))
-        return StartPlan(fit: fit, notice: parts.notice, noticeBeside: parts.noticeBeside, noticeWidth: noticeWidth)
+        var item: Double?
+        if let pose, pose.pose == .tall, fit.layout == .today {
+            // Upright three circles are as large as on the other pages; of more four stand in a row over the shelf
+            (fit.side, item) = most <= 3 ? (CircleRowLayout.duoTall, CircleRowLayout.duoTallItem) : (CircleRowLayout.bigCircle, CircleRowLayout.duoLowFour)
+            fit.gapTop = max(fit.gapTop, pose.overCircles(fit.side))
+        }
+        return StartPlan(fit: fit, notice: parts.notice, noticeBeside: parts.noticeBeside, noticeWidth: noticeWidth, duoItem: item)
     }
 
     /// The unfolded column has room for a name the closed one cuts; the others keep their lines as the picture unfolds.
@@ -798,7 +828,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
                     Spacer(minLength: 0)
                     pill(plan)
                 }
-                .padding(.horizontal, stage.px(Compact.margin))
+                .padding(.horizontal, stage.px(stage.duoSide ?? Compact.margin))
                 .padding(.top, stage.px(stage.contentArea().top))
                 .padding(.bottom, stage.px(DuoStartFit.lowBottom))
                 .entranceScope()
@@ -809,6 +839,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
                     Spacer(minLength: 0)
                     card(0)
                 }
+                .padding(.horizontal, stage.px(stage.duoSide ?? Compact.margin))
                 .contentAreaPadding()
                 .entranceScope()
             } else {
@@ -1168,7 +1199,7 @@ public struct DelosRoot: View {
                                 clock: appearance.clock,
                                 // The network warning sits under the bar on the start screen only (its PC and PlayStation tabs), as on
                                 // Android (Shell.kt:936, owner 2026-11-27)
-                                cellularName: device.cellularName, networkProblem: navigator.current == .start ? device.networkProblem : nil,
+                                cellularName: device.cellularName, networkProblem: navigator.current == .start && duo?.unfolded != true ? device.networkProblem : nil,
                                 onBack: navigator.current.showsTopBarBack(canGoBack: navigator.canGoBack, capturingBack: capturesBack) ? {
                                     if capturesBack { _ = navigator.commandCapture?(.back) }
                                     else { feedback?.play(.back); go { navigator.back() } }
