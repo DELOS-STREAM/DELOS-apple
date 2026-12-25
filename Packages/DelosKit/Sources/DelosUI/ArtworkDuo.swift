@@ -7,6 +7,8 @@ import SwiftUI
 /// (two covers, one background in a row).
 struct ArtworkDuoLayout: Equatable {
     static let gap = 20.0, stripHeight = 68.0
+    /// Unfolded a focused tab's ring keeps 24 px to the game above it and the filters below.
+    static let openGap = 24 + FocusSpacing.pillReach(ArtworkLayout.tabsHeight)
     let left = Duo.margin
     let width: Double
     /// The tops of the game's chip, the tabs, the filter strip, the grid and the strip about the focused image.
@@ -18,9 +20,10 @@ struct ArtworkDuoLayout: Equatable {
         let area = stage.contentArea()
         width = stage.width - stage.safe.trailing - 2 * Duo.margin
         chip = area.top
-        tabs = chip + ArtworkLayout.toolbarHeight + Self.gap
+        let gap = showsInfo ? Self.gap : Self.openGap
+        tabs = chip + ArtworkLayout.toolbarHeight + gap
         // The strip's own row has room for a focused chip above and below its line
-        strip = tabs + ArtworkLayout.tabsHeight + Self.gap - 12
+        strip = tabs + ArtworkLayout.tabsHeight + gap - 12
         grid = strip + Self.stripHeight - 12
         info = stage.height - area.bottom - ArtworkLayout.infoHeight
         viewport = (showsInfo ? info - ArtworkLayout.infoGap : stage.height - area.bottom) - grid

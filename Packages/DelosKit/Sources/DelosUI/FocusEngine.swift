@@ -584,6 +584,27 @@ final class FocusReveal {
         if let scrollTo { scrollTo(id, frame, anchor, animated) } else { pending = id }
     }
 
+    /// On iPhone Duo, whose poses lay a scroll view out anew: [jump] brings the item [id] to its line as soon as it is laid out outside the
+    /// viewport ([hides] its frame), and once more when it is at rest, its entrance over.
+    func settle(_ id: AnyHashable, hides: @escaping (CGRect) -> Bool, jump: @escaping (CGRect) -> Void) {
+        settling?.cancel()
+        settling = Task { @MainActor [weak self] in
+            var last: CGRect?, still = 0, shown = false
+            for _ in 0..<40 {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard let self, !Task.isCancelled, let item = self.last, item.id == id else { return }
+                guard let frame = item.frame() else { continue }
+                if !shown, hides(frame) { jump(frame) }
+                shown = true
+                still = frame == last ? still + 1 : 0
+                last = frame
+                if still == 8 { return jump(frame) }
+            }
+        }
+    }
+
+    private var settling: Task<Void, Never>?
+
     /// The viewport changed its length: the last revealed item is brought into view again, from where it is laid out now.
     func viewportResized() {
         guard let last, let scrollTo else { return }
@@ -661,10 +682,15 @@ struct FocusScroll<Content: View>: View {
                     reveal.attach { id, frame, anchor, animated in
                         guard animated, !reducedMotion, let frame else {
                             glide.stop()
-                            if let anchor, let frame {
+                            let jump = { (frame: CGRect, anchor: Double) in
                                 glide.jump(to: glide.geometry.anchoring(
                                     itemStart: horizontal ? frame.minX : frame.minY,
                                     viewStart: (horizontal ? glide.viewport.minX : glide.viewport.minY) + anchor * unit))
+                            }
+                            if let anchor, DuoDevice.shared.window != nil {
+                                reveal.settle(id) { !glide.viewport.contains($0) } jump: { jump($0, reveal.anchor ?? anchor) }
+                            } else if let anchor, let frame {
+                                jump(frame, anchor)
                             } else {
                                 proxy.scrollTo(id, anchor: .center)
                             }

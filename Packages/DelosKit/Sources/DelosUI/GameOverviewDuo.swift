@@ -33,7 +33,7 @@ extension GameOverview {
                                 .lineLimit(fit.duo == .clamshell ? 1 : 2)
                                 .padding(.bottom, stage.px(12))
                                 .modifier(Rise(index: 0, delay: OverviewMotion.headerDelay, shown: session.shown))
-                                .transition(.opacity.animation(.easeOut(duration: Motion.exit / 1000)))
+                                .transition(.duoFade(in: .easeOut(duration: Motion.exit / 1000), out: .easeOut(duration: Motion.exit / 1000)))
                         }
                         OverviewTitle(session: session, logo: art.cachedLogo(hostID: session.hostID, app: session.app),
                                       box: CGSize(width: fit.column, height: S.logo(fit.duo)), size: title, width: .infinity)
@@ -46,8 +46,9 @@ extension GameOverview {
                         .modifier(Rise(index: 1, delay: OverviewMotion.headerDelay, shown: session.shown))
                         .modifier(DuoFinalText(width: fit.column))
                         // Other tags in other rows: the ones before fade, instead of crossing each other
+                        .modifier(KeepsWidth(width: stage.px(fit.column)))
                         .id(fit.column)
-                        .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .opacity.animation(.easeOut(duration: Motion.exit / 1000))))
+                        .transition(.duoFade(in: rail ? DuoMotion.side : Self.unseen, out: .easeOut(duration: 0.12)))
                     if !under {
                         buttons(round: false, widths: beside.map { ($0.play, $0.settings) }).padding(.top, stage.px(S.row(fit)))
                     }
@@ -75,6 +76,10 @@ extension GameOverview {
                 .modifier(Rise(index: 4, delay: OverviewMotion.headerDelay, shown: session.shown))
                 .padding(.top, stage.px(S.statRow(fit)))
             ratings(content)
+                // In another row of theirs the old ones fade too
+                .modifier(KeepsWidth(width: stage.px(pageWidth)))
+                .id(content.map { OverviewDuoMeasure.ratingRow($0, width: pageWidth, stage: stage) })
+                .transition(.duoFade(in: rail ? DuoMotion.clear : Self.unseen, out: .easeOut(duration: 0.12)))
                 .modifier(DuoFinalText(width: pageWidth))
                 .modifier(Rise(index: 2, delay: OverviewMotion.headerDelay, shown: session.shown))
                 .padding(.top, stage.px(S.ratingRow(fit)))
@@ -86,12 +91,12 @@ extension GameOverview {
                     // It belongs to the first page, so it comes in with it, after the ratings
                     .modifier(Rise(index: 5, delay: OverviewMotion.headerDelay, shown: session.shown))
                     // Not a trace of it in the fade under the clamshell's first page
-                    .padding(.top, stage.px(rail ? 44 : S.section(fit.duo)))
+                    .padding(.top, stage.px(rail ? S.about(fit) : S.section(fit.duo)))
             }
             if let content, session.duoMemo.factsFirst, session.belowFold {
                 factsCard(content)
                     .padding(.top, stage.px(S.row(fit)))
-                    .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
+                    .transition(.duoFade(in: Motion.fastOutSlowIn(Motion.fade), out: Motion.fastOutSlowIn(Motion.fade)))
                     .modifier(PageLeave(shown: session.shown))
             }
         }
@@ -99,6 +104,9 @@ extension GameOverview {
         // Unfolded what follows is right under it
         .frame(maxWidth: .infinity, minHeight: rail && duo?.side == nil ? stage.px(stage.height - S.section(.rail)) : nil, alignment: .topLeading)
     }
+
+    /// Upright and in the clamshell the whole page comes in at once (``OverviewDuoStill``): nothing of it has a time of its own.
+    private static let unseen = Animation.linear(duration: 0.01)
 
     /// The share of the game's length that is streamed, and the PC it runs on.
     @ViewBuilder private func duoStreamed(_ texts: PlaytimeTexts, seconds: Int64?) -> some View {
@@ -170,7 +178,7 @@ extension GameOverview {
                     session.sectionFrames[OverviewNavigation.facts] = $0
                 }
                 .onDisappear { session.sectionFrames[OverviewNavigation.facts] = nil }
-                .transition(.asymmetric(insertion: .opacity.animation(Motion.fastOutSlowIn(Motion.fade)), removal: .identity))
+                .transition(.asymmetric(insertion: .duoFade(in: Motion.fastOutSlowIn(Motion.fade), out: Motion.fastOutSlowIn(Motion.fade)), removal: .identity))
                 .modifier(PageLeave(shown: session.shown))
         }
     }
@@ -217,7 +225,7 @@ private struct OverviewDuoStats: View {
                 column(look.name) { value(TagLook.completionText(completion)) }
             }
             // The unfolded page has room for it: it comes once it is clear of the rail
-            .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .identity))
+            .transition(.asymmetric(insertion: .duoFade(in: DuoMotion.side, out: DuoMotion.side), removal: .identity))
         }
     }
 
@@ -476,31 +484,82 @@ private extension View {
 
 extension DuoMotion {
     /// What has a new width on the unfolded page comes back when the column has left the rail behind it.
-    static let clear = Animation.easeOut(duration: 0.3).delay(0.28)
+    static let clear = Animation.easeOut(duration: 0.3).delay(0.2)
 }
 
-/// A scrolled page is laid out anew as iPhone Duo's picture unfolds, and its width passes the rail on the way: it fades out while the open device
-/// still shows the closed picture (``DuoMotion/hold``) and comes back on the way, once it is clear of the rail.
+/// What of the page is shown while it is laid out anew at once (``OverviewDuoStill``).
+@MainActor @Observable final class OverviewDuoVeilState {
+    fileprivate(set) var veiled = false
+    /// The pose the page was last drawn in.
+    @ObservationIgnored var shown: Duo?
+
+    /// Whether [now] lays the page out so anew that nothing of it glides: a scrolled page that unfolds, whose new width passes the rail on the way,
+    /// and the upright page and the clamshell's, whose rows cross each other.
+    func swaps(to now: Duo?, scroll: Double) -> Bool {
+        guard let old = shown, let now, old != now, old.window == now.window, DuoMotion.current != nil else { return false }
+        if old.rail != nil { return now.rail != nil && !old.unfolded && now.unfolded && scroll > 1 }
+        return old.pose != now.pose && now.rail == nil && old.pose != .tent && now.pose != .tent
+    }
+}
+
+/// The page is hidden for the moment of a swap.
 struct OverviewDuoVeil: ViewModifier {
+    let veil: OverviewDuoVeilState
+
+    func body(content: Content) -> some View { content.opacity(veil.veiled ? 0 : 1) }
+}
+
+/// A page that is laid out anew at once: the picture of the old one stands where it was and fades out as the glide begins, then the new one comes
+/// in, clear of the rail.
+struct OverviewDuoStill: View {
     let session: OverviewSession
+    let veil: OverviewDuoVeilState
     @Environment(\.duo) private var duo
-    @Environment(\.reducedMotion) private var reduced
-    @State private var veiled = false
+    @State private var camera = DuoCamera()
+    @State private var picture: DuoPicture?
+    @State private var fades = false
 
-    /// The device is open and its picture about to unfold.
-    private var holding: Bool { duo != nil && duo?.rail != nil && duo?.unfolded == false && DuoDevice.shared.window?.unfolded == true }
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            DuoCameraView(camera: camera).frame(width: 1, height: 1)
+            if let picture {
+                DuoPictureView(picture: picture)
+                    .frame(width: picture.rect.width, height: picture.rect.height)
+                    .duoPinned(picture.rect)
+                    .opacity(fades ? 0 : 1)
+                    .id(picture.id)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear { veil.shown = duo }
+        .onChange(of: duo) { _, now in
+            let old = veil.shown, swaps = veil.swaps(to: now, scroll: session.scroll)
+            veil.shown = now
+            guard swaps, session.viewer == nil, let old, let picture = camera.picture(of: Self.page(old)) else { return veil.veiled = false }
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) {
+                (veil.veiled, self.picture, fades) = (true, picture, false)
+            }
+            Task { @MainActor in
+                // Once the picture is on the screen
+                try? await Task.sleep(for: .milliseconds(20))
+                withAnimation(.easeOut(duration: 0.18)) { fades = true }
+                withAnimation(now?.rail == nil ? .easeOut(duration: 0.25).delay(0.14) : DuoMotion.clear) { veil.veiled = false }
+                try? await Task.sleep(for: .milliseconds(400))
+                if self.picture?.id == picture.id { self.picture = nil }
+            }
+        }
+    }
 
-    func body(content: Content) -> some View {
-        content
-            .opacity(veiled ? 0 : 1)
-            .onChange(of: holding) { _, now in
-                // With reduced motion the whole picture fades (``DuoMotion``)
-                if now, session.scroll > 1, !reduced { withAnimation(.easeOut(duration: 0.12).delay(0.14)) { veiled = true } }
-            }
-            .onChange(of: duo) { _, now in
-                guard veiled else { return }
-                withAnimation(now?.unfolded == true ? DuoMotion.clear : nil) { veiled = false }
-            }
+    /// What the page showed of itself, points of the window: under the header, over the hints, beside the rail.
+    private static func page(_ duo: Duo) -> CGRect {
+        let stage = duo.stage(in: duo.column), top = stage.px(ScreenInsets.headerContent(.statusBar, safeTop: stage.safe.top))
+        let bottom = stage.duo == nil ? (stage.footerless ? 0 : ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom))
+            : OverviewDuoSize.pageFade(stage, unfolded: duo.unfolded, hints: true).clear
+        let width = duo.column.width - stage.px(stage.safe.trailing)
+        return CGRect(x: duo.column.minX, y: duo.column.minY + top, width: width, height: duo.column.height - top - stage.px(bottom))
     }
 }
 

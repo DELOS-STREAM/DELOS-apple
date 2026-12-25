@@ -305,6 +305,7 @@ struct GameOverview: View {
     /// its scrim (``HintLift``); scrolling down is what it teaches. Whether the cue is on the page.
     @State private var firstUse = FirstUseHintState(.gameInfo)
     @State var cueShown = false
+    @State private var veil = OverviewDuoVeilState()
 
     /// The page's stage: the screen's; on iPhone Duo that of ``Duo/column``, while this screen has the whole of ``Duo/main``.
     var stage: Stage {
@@ -346,8 +347,12 @@ struct GameOverview: View {
             if let duo, let rect = duo.side {
                 OverviewDuoSide(session: session, content: content, plan: side, actions: actions, onJump: onJump)
                     .environment(\.stage, duo.stage(in: rect))
+                    .frame(width: rect.width, height: rect.height)
+                    .duoPinned(rect)
+                    // Fading out it keeps its own pose's layout
+                    .environment(\.duo, duo)
                     .duoPlaced(rect, in: duo)
-                    .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.side), removal: .opacity.animation(.easeOut(duration: Motion.exit / 1000))))
+                    .transition(.duoFade(in: DuoMotion.side, out: DuoMotion.sideOut))
             }
             // Its own view: the flight's start and the swap of covers do not evaluate the page again
             OverviewFlightLayer(session: session)
@@ -362,9 +367,10 @@ struct GameOverview: View {
                            : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageSink / 1000)) {
                     $0.offset(y: session.shown || reduced || duo != nil ? 0 : stage.px(OverviewMotion.pageRise))
                 }
-                .modifier(OverviewDuoVeil(session: session))
+                .modifier(OverviewDuoVeil(veil: veil))
                 .environment(\.stage, stage)
                 .frame(width: duo?.column.width, height: duo?.column.height)
+            if duo != nil { OverviewDuoStill(session: session, veil: veil) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .environment(\.overviewLayout, fit)
@@ -427,7 +433,8 @@ struct GameOverview: View {
                             .onDisappear { if duo { session.sectionFrames[section.rawValue] = nil } }
                             // GameOverview.kt:326–333: sections fade only after the flight lands.
                             // On iPhone Duo one that goes to the panel gives its place to the next at once
-                            .transition(.asymmetric(insertion: .opacity.animation(Motion.fastOutSlowIn(Motion.fade)),
+                            .transition(.asymmetric(insertion: duo ? .duoFade(in: Motion.fastOutSlowIn(Motion.fade), out: Motion.fastOutSlowIn(Motion.fade))
+                                                        : .opacity.animation(Motion.fastOutSlowIn(Motion.fade)),
                                                     removal: duo ? .identity : .opacity.animation(Motion.fastOutSlowIn(Motion.fade))))
                             .modifier(PageLeave(shown: session.shown))
                     }
@@ -450,8 +457,8 @@ struct GameOverview: View {
                 $0.offset(y: session.shown || reduced || self.duo == nil ? 0 : stage.px(OverviewMotion.pageRise))
             }
             // iPhone Duo unfolds with the page scrolled: it is laid out anew at once and what is read stays (``OverviewDuoOpening``), the page
-            // glides as a whole. Sections gliding inside it ran against the scroll
-            .transaction(value: self.duo) { if session.scroll > 1 { $0.animation = nil } }
+            // glides as a whole. Sections gliding inside it ran against the scroll. The same where the page changes unseen (``OverviewDuoStill``)
+            .transaction(value: self.duo) { if session.scroll > 1 || veil.swaps(to: self.duo, scroll: session.scroll) { $0.animation = nil } }
         }
         .scrollPosition(Binding(get: { session.position }, set: { session.position = $0 }))
         .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { globalTop = $0 }
@@ -502,9 +509,10 @@ struct GameOverview: View {
                 session.streamingOn = true
             }
         }
-        guard kind != .pointer, kind != .touch else { return }
         let k = max(stage.scale, 0.01)
         let frame = session.focus.registeredFrames[AnyHashable(id)]
+        if kind == .touch, layout.unfolded, let frame { return show(frame) }
+        guard kind != .pointer, kind != .touch else { return }
         let target: Double
         if let section, inBand(section), let frame {
             // The part is in a tablet's band under the header: the page scrolls only as far as it must to show it, keeping the
@@ -524,6 +532,16 @@ struct GameOverview: View {
         }
         let scroll = { session.position.scrollTo(y: stage.px(target)) }
         if reduced { scroll() } else { withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.62)) { scroll() } }
+    }
+
+    /// A tap on iPhone Duo's unfolded page: what it touched and its ring come out of the page's fade, no further than that.
+    private func show(_ frame: CGRect) {
+        let ring = stage.px(OverviewDuoSize.indent), area = stage.contentArea(.statusBar, .hintBar)
+        let below = frame.maxY + ring - (globalTop + stage.px(stage.height - area.bottom))
+        let above = frame.minY - ring - (globalTop + stage.px(area.top))
+        guard below > 1, above > 0 else { return }
+        let target = session.scroll + min(below, above)
+        withAnimation(reduced ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.62)) { session.position.scrollTo(y: target) }
     }
 
     /// The page's viewport top in global points.
@@ -887,8 +905,9 @@ struct GameOverview: View {
     /// of it.
     private func reflowed(_ text: some View) -> some View {
         text
+            .modifier(KeepsWidth(width: layout.duo == .rail ? stage.px(sectionWidth) : nil))
             .id(layout.duo == .rail ? sectionWidth : 0)
-            .transition(.asymmetric(insertion: .opacity.animation(DuoMotion.clear), removal: .opacity.animation(.easeOut(duration: 0.12))))
+            .transition(.duoFade(in: layout.duo == .rail ? DuoMotion.clear : .linear(duration: 0.01), out: .easeOut(duration: 0.12)))
     }
 
     /// The summary and, opened, the storyline under it.

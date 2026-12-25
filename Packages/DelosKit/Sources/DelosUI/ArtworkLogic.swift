@@ -638,6 +638,8 @@ enum ArtworkLayout {
     static let gridInset = 8.0
     /// The compact info strip and the room above it (`INFO_HEIGHT`, `INFO_GAP`).
     static let infoHeight = 84.0, infoGap = 16.0
+    /// iPhone Duo's upright one has the room for even air round its texts, and the last row's glow over it.
+    static func infoHeight(_ stage: Stage) -> Double { stage.duoSide == nil ? infoHeight : 112 }
     /// The compact grid's fades (`FADE_TOP`, `FADE_BOTTOM`).
     static let fadeTop = 28.0, fadeBottom = 40.0
     /// The compact filter sheet's padding above its header (`SHEET_PAD_TOP`).
@@ -656,7 +658,7 @@ enum ArtworkLayout {
 
     /// The compact grid's height with ([info]) or without the info strip under it, down to the content area's bottom (`viewport`).
     static func viewport(_ stage: Stage, info: Bool) -> Double {
-        max(stage.height - SettingsLayout.bottom(stage) - (info ? infoHeight + infoGap : 0) - gridY(stage), 0)
+        max(stage.height - SettingsLayout.bottom(stage) - (info ? infoHeight(stage) + infoGap : 0) - gridY(stage), 0)
     }
 
     /// Whether the info strip fits: with it, a focused row of the covers still shows whole at their least width (`hasInfo`).

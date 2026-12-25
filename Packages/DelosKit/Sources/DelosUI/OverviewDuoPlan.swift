@@ -22,6 +22,8 @@ enum OverviewDuoSize {
     /// upright display has air.
     static func statRow(_ fit: OverviewHeaderFit) -> Double { fit.duo == .tall ? 48 : row(fit) }
     static func ratingRow(_ fit: OverviewHeaderFit) -> Double { fit.duo == .tall ? 48 : fit.unfolded ? 26 : row(fit) }
+    /// About's gap under the ratings beside the rail. Unfolded two whole lines of its text stand over the page's end and the third fades out.
+    static func about(_ fit: OverviewHeaderFit) -> Double { fit.unfolded ? 28 : 44 }
     /// Between two sections of the page (70 is every overview's).
     static func section(_ shape: OverviewDuoShape?) -> Double { shape == .tall ? 88 : 70 }
     /// The title's largest and smallest size and its logo's height.
@@ -66,10 +68,11 @@ enum OverviewDuoSize {
     static func side(_ stage: Stage) -> Double { stage.duoSide ?? Duo.margin }
 
     /// The page's fade at the bottom beside the rail (distances from the bottom edge). Closed over the button hints ([hints]), else down to the
-    /// home indicator; unfolded always from the content area's end, where the panel ends too, to the hints' top.
+    /// home indicator; unfolded always from the content area's end, where the panel ends too, one line of About's text further: of the
+    /// one after it there is no trace.
     static func pageFade(_ stage: Stage, unfolded: Bool, hints: Bool) -> (solid: Double, clear: Double) {
         let area = stage.contentArea().bottom, safe = stage.safe.bottom
-        if unfolded { return (area, area - ScreenInsets.gapBottom) }
+        if unfolded { return (area, area - summary * summaryLine) }
         return hints ? (safe + Duo.contentBottom + 28, safe + Duo.contentBottom - 6) : (safe + 28, safe * 0.5)
     }
 }
@@ -443,6 +446,22 @@ enum OverviewDuoMeasure {
         }
         let half = room / 2
         return play <= half && settings <= half ? (half, half, start) : settings > half ? (room - settings, settings, start) : (play, room - play, start)
+    }
+
+    /// Which of ``OverviewDuoRatings``' rows fits [width]; the same one in two poses glides, another one fades in.
+    static func ratingRow(_ content: OverviewContent, width: Double, stage: Stage) -> Int {
+        func wide(_ text: String, _ size: Double, _ weight: Int = 400) -> Double {
+            Double(DelosFonts.width(text, DelosFonts.figtreeFont(stage.tpx(size), weight: CGFloat(weight)))) / stage.scale
+        }
+        let rings = 2 * (84.0 + 14) + max(wide(L("overview_critics"), 23, 700), wide(OverviewHeaderMeasure.criticsSub(content), 20))
+            + max(wide(L("overview_players"), 23, 700), wide(OverviewHeaderMeasure.playersSub(content), 20))
+        let rating = content.ageRatings.first
+        let badge = max(16 + Double(DelosFonts.width(rating?.rating ?? "—", DelosFonts.unboundedFont(stage.tpx(22), weight: 700))) / stage.scale, 54)
+        let notes = rating.map { max(wide("\($0.organization) \($0.rating)", 24), wide($0.descriptors.joined(separator: ", "), 17)) }
+            ?? max(wide(L("overview_not_rated"), 24), wide(L("overview_no_age_rating"), 17))
+        if rings + badge + 12 + min(notes, 520) + 60 <= width { return 0 }
+        if rings + badge + 60 <= width { return 1 }
+        return 2 * (84 + 14 + 200) + badge + 60 <= width ? 2 : 3
     }
 
     /// The stat row's name of HowLongToBeat and the gap between its parts.
