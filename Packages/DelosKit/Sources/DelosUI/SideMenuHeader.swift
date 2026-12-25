@@ -47,6 +47,8 @@ struct SideMenuHeader: View {
     let pc: SidePC?
     let playtime: Playtime
     @Environment(\.duo) private var duo
+    /// The two values stand one under the other: kept while the menu is open, so nothing jumps out of the card as it unfolds.
+    @State private var stacked: Bool?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -67,9 +69,11 @@ struct SideMenuHeader: View {
             Group {
                 if duo == nil { besides(texts) } else {
                     // The closed iPhone Duo has no room for both beside each other in every language
-                    ViewThatFits(in: .horizontal) {
-                        besides(texts)
-                        VStack(alignment: .leading, spacing: stage.px(20)) { time(texts); last(texts) }
+                    if stacked == true { stack(texts) } else {
+                        ViewThatFits(in: .horizontal) {
+                            besides(texts)
+                            stack(texts).onAppear { stacked = true }
+                        }
                     }
                 }
             }
@@ -90,6 +94,10 @@ struct SideMenuHeader: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, stage.px(14))
         .accessibilityElement(children: .combine)
+    }
+
+    private func stack(_ texts: PlaytimeTexts) -> some View {
+        VStack(alignment: .leading, spacing: stage.px(20)) { time(texts); last(texts) }
     }
 
     private func besides(_ texts: PlaytimeTexts) -> some View {

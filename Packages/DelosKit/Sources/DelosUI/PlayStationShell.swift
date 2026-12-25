@@ -100,9 +100,9 @@ struct PlayStationStartContent: View {
                 if let on = side.internetPlay { PlayStationInternetLine(on: on).staggerEntrance(index: 1) }
             }
         } circles: { plan in
-            CircleRow(beside: plan.beside) {
+            CircleRow(beside: plan.beside, duoGap: plan.duoGap) {
                 ForEach(Array(consoles.enumerated()), id: \.element.id) { index, console in
-                    FocusItem(id: "ps-\(console.id)", model: focus, menu: { menu(console) }, action: {
+                    FocusItem(id: "ps-\(console.id)", model: focus, moves: StartFocus.moves(duo, to: StartFocus.psSettings), menu: { menu(console) }, action: {
                         (launcher ?? PendingPlayStationLauncher(toasts: actions.toasts)).start(console: console)
                     }) { focused in
                         // The model comes from the console's target, never a fixed one (#180)
@@ -112,7 +112,7 @@ struct PlayStationStartContent: View {
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
-                FocusItem(id: "ps-pair", model: focus, action: onPair) { focused in
+                FocusItem(id: "ps-pair", model: focus, moves: StartFocus.moves(duo, to: StartFocus.psSettings), action: onPair) { focused in
                     CircleItem(icon: Symbols.addDevice, label: side.items.last!.label, meta: side.items.last!.meta,
                                width: plan.item(in: side.items.count), labelGap: CircleRowLayout.labelGap(plan.fit.side), beside: plan.fit.beside, scale: plan.scale,
                                focused: focused)

@@ -112,6 +112,7 @@ struct GameSettingsScreen: View {
                         .padding(.trailing, stage.px(edges.right - DuoSettings.listReach(stage)))
                         .padding(.bottom, stage.px(bottom))
                         .background { DuoHelpSource(help: duoHelp(focusedRow, tab: current, counts: counts), pick: { index in if let focusedRow { pick(focusedRow.id, index) } }) }
+                        .duoSwap()
                 } else if besideList {
                     // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
                     let panelWidth = SettingsFit.panelWidth(stage)
@@ -134,12 +135,14 @@ struct GameSettingsScreen: View {
                         .tvFocusSection(alignment: .leading)
                         // The dock has one height per list (its longest help): the list ends listGap over its top (GameSettingsScreen.kt `listBox`)
                         .padding(.bottom, stage.px(bottom + (tall ? DuoSettings.dockGap : HelpDockLayout.listGap)) + (dockShown > 0 ? dockShown : stage.px(dockHeight)))
+                        .duoSwap()
                     panel
-                        .frame(maxHeight: stage.px(tall ? DuoSettings.tallDock : dockHeight))
+                        .frame(maxHeight: stage.px(tall ? DuoSettings.gameDock : dockHeight), alignment: .bottom)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockShown = $0 }
                         .padding(.horizontal, stage.px(margin))
                         .padding(.bottom, stage.px(bottom))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .duoSwap()
                 } else {
                     // The list spans from 132 to 38 short of the panel, which starts where the global settings' panel does
                     list(rows, current: current)
@@ -228,7 +231,7 @@ struct GameSettingsScreen: View {
         help.foot = L("settings_game_saved_note")
         help.source = model.isCustom(row.id)
             ? .init(custom: true, title: L("settings_game_custom_title"), text: L("settings_game_profile_value_touch", model.profileLabel(row.id)))
-            : .init(custom: false, title: L("settings_game_from_profile"), text: L("settings_game_only_this_game", app.title))
+            : .init(custom: false, title: L("settings_game_from_profile"), text: duo == nil ? L("settings_game_currently", GameSettingsModel.valueLabel(row)) : L("settings_game_only_this_game", app.title))
         return help
     }
 
@@ -285,7 +288,7 @@ struct GameSettingsScreen: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     // Settings' section headings, over the first row of each section (GameSettingsScreen.kt:300-306)
                     if index == 0 || rows[index - 1].section != row.section {
-                        SectionHeading(label: row.section)
+                        SectionHeading(label: row.section, first: index == 0)
                     }
                     FocusItem(
                         id: row.id, model: focus, moves: SettingsHeaderLayout.rowMoves(index: index, button: Self.resetAllID),
@@ -515,6 +518,9 @@ private struct GameSettingsPanel: View {
         if docked { dock } else { panel }
     }
 
+    /// The same room on all sides on iPhone Duo's upright inner display.
+    private var padY: Double { duo?.pose == .tall ? HelpDockLayout.padX : HelpDockLayout.padY }
+
     private var dock: some View {
         VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.bodyGap)) {
             HStack(spacing: stage.px(HelpDockLayout.titleGap)) {
@@ -539,9 +545,9 @@ private struct GameSettingsPanel: View {
             }
         }
         .padding(.horizontal, stage.px(HelpDockLayout.padX))
-        .padding(.vertical, stage.px(HelpDockLayout.padY))
+        .padding(.vertical, stage.px(padY))
         // ONE height per list (Android `HelpDock`): the longest help of [rows], up to the dock's height; the list above follows its top
-        .frame(maxHeight: HelpDockLayout.fitHeight(tallest, stage: stage))
+        .frame(maxHeight: HelpDockLayout.fitHeight(tallest, stage: stage, padY: padY))
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background {
             GlassShape(RoundedRectangle(cornerRadius: stage.px(28)), tint: colors.surface, role: .panel)
@@ -866,14 +872,21 @@ private struct GameBanner: View {
 private struct DuoBannerEdge: ViewModifier {
     @Environment(\.duo) private var duo
 
+    private func edge(soft: Bool, from side: UnitPoint) -> some View {
+        LinearGradient(stops: [.init(color: soft ? .clear : .black, location: 0), .init(color: .black, location: 0.3)], startPoint: side,
+                       endPoint: side == .leading ? .trailing : .leading)
+    }
+
     func body(content: Content) -> some View {
         if let duo {
-            content.mask {
-                let clear = duo.rail == nil ? Color.black : .clear, unfolded = duo.unfolded
-                LinearGradient(stops: [.init(color: unfolded ? .black : clear, location: 0), .init(color: .black, location: 0.3),
-                                       .init(color: .black, location: 0.7), .init(color: unfolded ? clear : .black, location: 1)],
-                               startPoint: .leading, endPoint: .trailing)
-            }
+            let railed = duo.rail != nil, unfolded = duo.unfolded
+            // The side the banner moves away from is soft as the glide begins, the one it moves to stays soft until it is there
+            content
+                .mask {
+                    edge(soft: railed && !unfolded, from: .leading)
+                        .animation(DuoMotion.current == nil ? nil : .easeOut(duration: 0.3).delay(unfolded ? 0.55 : 0), value: unfolded)
+                }
+                .mask { edge(soft: railed && unfolded, from: .trailing).animation(DuoMotion.current == nil ? nil : .easeOut(duration: 0.15), value: unfolded) }
         } else {
             content
         }

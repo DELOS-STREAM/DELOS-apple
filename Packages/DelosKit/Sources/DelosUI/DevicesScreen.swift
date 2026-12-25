@@ -96,7 +96,7 @@ struct DevicesScreen: View {
                 }
                 .staggerEntrance(index: min(paired.count + 1, Motion.staggerCap))
             }
-            .id(circles?.gap)
+            .id(duo?.circleRows(paired.count + 1))
             .transition(.duoReflow)
         }
         .onAppear { hosts.startDiscovery() }

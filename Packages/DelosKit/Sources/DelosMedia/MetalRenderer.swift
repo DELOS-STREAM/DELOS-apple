@@ -188,6 +188,10 @@ public final class MetalRenderer: VideoRenderer {
         pipeline.observeDecoded(body)
     }
 
+    /// iPhone Duo: until the next picture comes, the last one keeps its shape on a surface that changed with the pose. Elsewhere it fills the surface,
+    /// as it always has (a window dragged by its edge).
+    @MainActor public static var keepsShape = false
+
     @MainActor public func resize(to bounds: CGRect, scale: CGFloat) {
         if let sink {
             sink.resize(to: bounds, scale: scale)
@@ -199,8 +203,7 @@ public final class MetalRenderer: VideoRenderer {
         layer.contentsScale = scale
         let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
         if size.width > 0, size.height > 0 {
-            // Until the next picture comes, the last one keeps its shape on a surface that changed (iPhone Duo's poses): never stretched
-            if layer.drawableSize.width > 0, layer.drawableSize != size { layer.contentsGravity = .resizeAspect }
+            if layer.drawableSize.width > 0, layer.drawableSize != size { layer.contentsGravity = Self.keepsShape ? .resizeAspect : .resize }
             layer.drawableSize = size
         }
         CATransaction.commit()

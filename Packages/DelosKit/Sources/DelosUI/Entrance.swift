@@ -58,11 +58,23 @@ struct EntranceLook: Equatable {
 @MainActor @Observable
 final class EntrancePresentation {
     private(set) var active = true
+    @ObservationIgnored private var waiting: [@MainActor () -> Void] = []
 
     func finish() {
         var transaction = Transaction()
         transaction.disablesAnimations = true
-        withTransaction(transaction) { active = false }
+        let told = waiting
+        waiting = []
+        withTransaction(transaction) {
+            active = false
+            told.forEach { $0() }
+        }
+    }
+
+    /// Tells a host outside the element's own tree that the entrance has ended ([then], once; at once where it has). Reading ``active`` alone now and
+    /// then missed it: the settings' focus plate stayed hidden after quick tab changes.
+    func whenFinished(_ then: @escaping @MainActor () -> Void) {
+        if active { waiting.append(then) } else { then() }
     }
 }
 

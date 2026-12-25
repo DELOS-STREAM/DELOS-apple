@@ -333,7 +333,7 @@ struct LayerHost: View {
                 case let .context(menu, anchor):
                     let tip = UnitPoint(x: layers.menuTip.x, y: layers.menuTip.y)
                     ContextMenuLayer(layers: layers, menu: menu, anchor: anchor)
-                        .duoLayer { $0.menuRoom(anchor: anchor) }
+                        .duoLayer { $0.menuRoom(anchor: anchor, rows: menu.items.count) }
                         .id(layers.generation)
                         .transition(.asymmetric(
                             insertion: .identity,

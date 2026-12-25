@@ -17,8 +17,8 @@ extension Duo {
     /// How much the fold takes of the upright inner display, points; while it is flat only what may choose its place keeps off it.
     static let foldRoom = 40.0
 
-    /// Where the side menu stands: at the leading edge of ``main``, in the clamshell above the fold.
-    var menu: CGRect { pose == .clamshell ? column : main }
+    /// Where the side menu stands: at the leading edge of ``main``, with an active fold before it.
+    var menu: CGRect { unfolded && fold != nil ? column : main }
 
     /// Where a context menu opens: over the whole of ``main``, with an active fold on the half its element ([anchor], points of the window) is on.
     func menuRoom(anchor: CGRect?) -> CGRect {
@@ -26,6 +26,22 @@ extension Duo {
         guard let anchor else { return layer }
         if let lower { return anchor.midY < fold.midY ? column : lower }
         return anchor.midX < fold.midX ? column : layer
+    }
+
+    /// Where a context menu with [rows] rows opens: on its element's half (``menuRoom(anchor:)``), on the other one where it would lie over the element.
+    func menuRoom(anchor: CGRect?, rows: Int) -> CGRect {
+        let own = menuRoom(anchor: anchor)
+        guard unfolded, fold != nil, let anchor else { return own }
+        let k = unit, area = menuArea(own), at = CGRect(x: (anchor.minX - own.minX) / k, y: (anchor.minY - own.minY) / k, width: anchor.width / k, height: anchor.height / k)
+        let card = CGSize(width: min(620, area.width), height: DuoMenuPlacement.height(rows: rows))
+        guard DuoMenuPlacement.sides(at, size: card, area: area, below: false, underOnly: false).isEmpty else { return own }
+        return lower.map { own == $0 ? column : $0 } ?? (own == layer ? column : layer)
+    }
+
+    /// What a menu may use of [room], in its stage's pixels: clear of the bars and the rail, which are not under the clamshell's fold.
+    func menuArea(_ room: CGRect) -> CGRect {
+        let stage = stage(in: room), area = room == lower ? stage.contentArea(.edge, .hintBar) : ContextMenuLayout.area(stage), side = ContextMenuLayout.duoMargin
+        return CGRect(x: side, y: area.top, width: stage.width - stage.safe.trailing - 2 * side, height: stage.height - area.top - area.bottom)
     }
 
     /// The part of the welcome film's words: the middle of the whole picture, with an active fold the middle of one half.
@@ -106,6 +122,47 @@ extension View {
     }
 }
 
+extension View {
+    /// A settings list, and what stands under it, in the arrangement of one pose. In the other pose the leaving one is hidden at once, for its rows take
+    /// the new one's sizes and would lie over each other, and the new one fades in.
+    func duoSwap() -> some View { modifier(DuoSwap()) }
+}
+
+private struct DuoSwap: ViewModifier {
+    @Environment(\.duo) private var duo
+    /// The arrangement it was made for (``Duo/listAlone``).
+    @State private var alone: Bool?
+
+    func body(content: Content) -> some View {
+        let gone = alone != nil && alone != duo?.listAlone
+        content.opacity(gone ? 0 : 1)
+            .transaction(value: gone) { $0.animation = nil }
+            // Not as it appears: the first frame of the app does not know the device yet
+            .onChange(of: duo?.listAlone, initial: true) { _, now in if alone == nil { alone = now } }
+            .transition(duo == nil ? .opacity : .duoFade(in: .easeOut(duration: 0.25), out: .linear(duration: 0.05)))
+    }
+}
+
+/// An element of which there is one, in other places in iPhone Duo's upright and wide layouts ([to]): it does not cross the picture as that turns but is
+/// gone at once and comes back in its place.
+struct DuoReturns: ViewModifier {
+    let to: Bool
+    init(to: Bool) { self.to = to }
+    @Environment(\.duo) private var duo
+    @State private var shown = true
+
+    func body(content: Content) -> some View {
+        content.opacity(shown ? 1 : 0)
+            .onChange(of: to) {
+                guard duo != nil, DuoMotion.rebuilds else { return }
+                var hide = Transaction()
+                hide.disablesAnimations = true
+                withTransaction(hide) { shown = false }
+                withAnimation(.easeOut(duration: 0.25).delay(0.4)) { shown = true }
+            }
+    }
+}
+
 private struct DuoFade: Transition {
     let arriving: Animation
     let leaving: Animation
@@ -169,15 +226,16 @@ private struct DuoLayer: ViewModifier {
     }
 }
 
-/// A line of parts joined by dots ("Automatic · 1280 × 900"). Where it has no room it breaks at them, and no line begins or ends with a dot.
+/// A line of parts joined by dots ("Automatic · 1280 × 900"). Where it has no room it breaks at them, and no line begins or ends with a dot; also before
+/// a bracket ("Native (2852 × 2006)").
 struct DotLines: View {
     private let text: String
     init(_ text: String) { self.text = text }
 
-    static func broken(_ text: String) -> String { text.replacingOccurrences(of: " · ", with: "\n") }
+    static func broken(_ text: String) -> String { text.replacingOccurrences(of: " · ", with: "\n").replacingOccurrences(of: " (", with: "\n(") }
 
     var body: some View {
-        if text.contains(" · ") {
+        if Self.broken(text) != text {
             ViewThatFits(in: .horizontal) {
                 Text(text).lineLimit(1)
                 Text(Self.broken(text))

@@ -42,13 +42,16 @@ struct ContextMenuLayer: View {
     private var marginX: Double { stage.duo != nil ? L.duoMargin : (stage.compact ? L.compactMargin : L.marginX) + max(stage.safe.leading, stage.safe.trailing) }
     private var area: ContentArea {
         // Under iPhone Duo's fold there is no status bar
-        if let duo, let lower = duo.lower, duo.menuRoom(anchor: anchor) == lower { return stage.contentArea(.edge, .hintBar) }
+        if let duo, let lower = duo.lower, home == lower { return stage.contentArea(.edge, .hintBar) }
         return L.area(stage)
     }
     /// The width a card may use: iPhone Duo's rail stays free.
     private var room: Double { stage.duo == nil ? stage.width : stage.width - stage.safe.trailing }
     private var marginY: Double { area.top }
     private var marginBottom: Double { area.bottom }
+
+    /// The part of iPhone Duo's display it stands in.
+    private var home: CGRect? { duo?.menuRoom(anchor: anchor, rows: menu.items.count) }
 
     private var stageAnchor: CGRect? {
         (held ?? anchor?.offsetBy(dx: -origin.x, dy: -origin.y)).map {
@@ -57,28 +60,34 @@ struct ContextMenuLayer: View {
         }
     }
 
-    private var placement: MenuPlacement {
+    /// Where the card is and the tallest it may be there.
+    private var placement: (place: MenuPlacement, height: Double) {
         let estimated = CGSize(width: L.minWidth, height: 110 + Double(menu.items.count) * (L.rowHeight + L.rowGap) + 2 * L.padding + 8)
         let card = size ?? estimated
-        return placeContextMenu(
+        let most = L.maxHeight(stageHeight: stage.height, marginY: marginY, marginBottom: marginBottom)
+        if let duo, duo.unfolded, let home, let stageAnchor {
+            let natural = DuoMenuPlacement.height(rows: MenuPath.items(menu.items, layers.menuPath).count)
+            if let found = DuoMenuPlacement.place(stageAnchor, size: card, natural: natural, area: duo.menuArea(home), below: menu.below, underOnly: menu.underOnly) { return found }
+        }
+        return (placeContextMenu(
             anchor: stageAnchor, w: card.width, h: card.height, below: menu.below, stageW: room, stageH: stage.height,
-            marginX: marginX, marginY: marginY, marginBottom: marginBottom, besideWhenCramped: stage.compact, underOnly: menu.underOnly)
+            marginX: marginX, marginY: marginY, marginBottom: marginBottom, besideWhenCramped: stage.compact, underOnly: menu.underOnly), most)
     }
 
     /// The caret's tip as a fraction of the layers' area, which on iPhone Duo may be more than this menu's half.
     private func fraction(_ place: MenuPlacement) -> CGPoint {
         guard let duo else { return CGPoint(x: place.tipX / stage.width, y: place.tipY / stage.height) }
-        let room = duo.menuRoom(anchor: anchor)
+        let room = home ?? duo.main
         return CGPoint(x: (room.minX - duo.main.minX + stage.px(place.tipX)) / duo.main.width, y: (room.minY - duo.main.minY + stage.px(place.tipY)) / duo.main.height)
     }
 
     var body: some View {
-        let place = placement
+        let (place, most) = placement
         let room = L.caretDepth
         // The point the card grows from and shrinks to: the caret's tip, within the card with its room
         let card = size ?? CGSize(width: L.minWidth, height: 200)
         let tip = UnitPoint(x: (place.tipX - place.x + room) / (card.width + 2 * room), y: (place.tipY - place.y + room) / (card.height + 2 * room))
-        MenuCard(layers: layers, menu: menu, path: layers.menuPath, maxHeight: L.maxHeight(stageHeight: stage.height, marginY: marginY, marginBottom: marginBottom))
+        MenuCard(layers: layers, menu: menu, path: layers.menuPath, maxHeight: most)
             .padding(stage.px(room))
             .background { CardGlass(side: place.side, caret: place.caret) }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { points in
@@ -184,9 +193,11 @@ private struct MenuCard: View {
                 MenuCardHeader(menu: menu, parent: parent, submenu: !path.isEmpty) {
                     layers.back()
                 }
-                if 2 * L.padding + 130 + rowsHeight > maxHeight {
+                let header = duo?.unfolded == true ? DuoMenuPlacement.header : 130
+                if 2 * L.padding + header + rowsHeight > maxHeight + 0.5 {
+                    let room = maxHeight - 2 * L.padding - header
                     FocusScroll(axis: .vertical, fades: .menu) { rows(items) }.focusable(false)
-                        .frame(height: stage.px(maxHeight - 2 * L.padding - 130))
+                        .frame(height: stage.px(duo?.unfolded == true ? DuoMenuPlacement.cut(room) : room))
                 } else {
                     rows(items)
                 }

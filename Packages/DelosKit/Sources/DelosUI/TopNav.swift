@@ -310,8 +310,6 @@ struct SideMenu: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
-    @Environment(\.duo) private var duo
-    @Environment(\.glassFlat) private var flat
     /// The panel's width in stage pixels (the safe area on its left comes on top of the edge panel's).
     static let width = SideMenuStyle.width
     /// How far the focused row's scale, ring and glow reach beyond the rows' place at the sides and above and below.
@@ -353,15 +351,13 @@ struct SideMenu: View {
                                 value: .toggle(hidden.showing), help: "", note: hidden.note), place: quick.count + 1) { onStep(Self.hiddenID, 1) }
                         }
                     }
-                    // One plate glides between the rows (`SettingRowList`'s `RowGlideHost`), as in Settings. On iPhone Duo's light panel it is a plain
-                    // one: glass on the panel's glass took the ring's yellow over its whole face
+                    // One plate glides between the rows (`SettingRowList`'s `RowGlideHost`), as in Settings
                     .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
                         GeometryReader { proxy in
                             let anchor = (focus.focused as? String).flatMap { anchors[$0] }
                             SettingsFocusPlate(anchor: anchor, in: proxy)
                         }
                     }
-                    .environment(\.glassFlat, flat || duo != nil && !colors.dark)
                     .padding(.horizontal, stage.px(14 + Self.glowSide))
                     .padding(.vertical, stage.px(18 + Self.glowVertical))
                 }

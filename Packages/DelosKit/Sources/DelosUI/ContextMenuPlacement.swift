@@ -127,6 +127,76 @@ func placeContextMenu(
     return MenuPlacement(x: x, y: y, side: .right, caret: caret, tipX: x + w + L.caretDepth, tipY: y + caret)
 }
 
+/// The menu on the unfolded iPhone Duo: it never lies over its element while there is room beside, over or under it, and keeps clear of its focus
+/// ring.
+enum DuoMenuPlacement {
+    /// From the element to the card, the caret between them.
+    static let reach = 14 + ContextMenuLayout.caretDepth
+    /// Over it: a circle's ring reaches past its item there, where no name is.
+    static let reachOver = 28 + ContextMenuLayout.caretDepth
+    /// The card's header at its tallest: a tile with a status line and a title.
+    static let header = 104.0
+    /// The least rows a card squeezed over or under its element shows.
+    static let leastRows = 3
+    /// A card farther than this from its element has no caret, stage pixels.
+    static let caretReach = 60.0
+
+    /// The height of a card with [rows] rows.
+    static func height(rows: Int) -> Double {
+        2 * ContextMenuLayout.padding + header + 8 + Double(rows) * (ContextMenuLayout.rowHeight + ContextMenuLayout.rowGap) - ContextMenuLayout.rowGap
+    }
+
+    enum Side: CaseIterable { case right, left, over, under }
+
+    /// The sides of [anchor] in [area] with the whole room for a card [size], the ones the menu likes best first.
+    static func sides(_ anchor: CGRect, size: CGSize, area: CGRect, below: Bool, underOnly: Bool) -> [Side] {
+        let order: [Side] = underOnly ? [.under, .right, .left, .over] : below ? [.under, .over, .right, .left] : [.right, .left, .over, .under]
+        return order.filter { size.width <= area.width && size.height <= area.height && size.width <= room($0, anchor, area).width && size.height <= room($0, anchor, area).height }
+    }
+
+    private static func room(_ side: Side, _ anchor: CGRect, _ area: CGRect) -> CGSize {
+        switch side {
+        case .right: CGSize(width: area.maxX - anchor.maxX - reach, height: area.height)
+        case .left: CGSize(width: anchor.minX - reach - area.minX, height: area.height)
+        case .over: CGSize(width: area.width, height: anchor.minY - reachOver - area.minY)
+        case .under: CGSize(width: area.width, height: area.maxY - anchor.maxY - reach)
+        }
+    }
+
+    /// The card [size] beside, over or under [anchor], and the tallest it may be there; nil where no side has the room for ``leastRows``.
+    static func place(_ anchor: CGRect, size: CGSize, natural: Double, area: CGRect, below: Bool, underOnly: Bool) -> (place: MenuPlacement, height: Double)? {
+        let whole = CGSize(width: size.width, height: min(natural, area.height))
+        let side: Side
+        if let first = sides(anchor, size: whole, area: area, below: below, underOnly: underOnly).first { side = first } else {
+            let best: Side = room(.over, anchor, area).height > room(.under, anchor, area).height ? .over : .under
+            guard room(best, anchor, area).height >= height(rows: leastRows) else { return nil }
+            side = best
+        }
+        let most = min(room(side, anchor, area).height, area.height), w = size.width, h = min(size.height, most)
+        let depth = ContextMenuLayout.caretDepth
+        func hold(_ value: Double, _ low: Double, _ high: Double) -> Double { min(max(value, low), max(low, high)) }
+        switch side {
+        case .right, .left:
+            let y = hold(anchor.midY - h / 2, area.minY, area.maxY - h), right = side == .right
+            // The element may be in the other half, beyond the fold
+            let x = right ? max(anchor.maxX + reach, area.minX) : min(anchor.minX - reach - w, area.maxX - w)
+            let far = (right ? x - anchor.maxX : anchor.minX - x - w) > caretReach, caret = caretAlong(anchor.midY - y, length: h)
+            return (MenuPlacement(x: x, y: y, side: far ? .none : right ? .left : .right, caret: caret, tipX: right ? x - depth : x + w + depth, tipY: y + caret), most)
+        case .over, .under:
+            let x = hold(anchor.midX - w / 2, area.minX, area.maxX - w), over = side == .over
+            let y = over ? min(anchor.minY - reachOver, area.maxY) - h : max(anchor.maxY + reach, area.minY)
+            let far = (over ? anchor.minY - y - h : y - anchor.maxY) > caretReach, caret = caretAlong(anchor.midX - x, length: w)
+            return (MenuPlacement(x: x, y: y, side: far ? .none : over ? .bottom : .top, caret: caret, tipX: x + caret, tipY: over ? y + h + depth : y - depth), most)
+        }
+    }
+
+    /// How high the scrolling rows are in [room]: the last one in sight is cut in half, so they show that they go on.
+    static func cut(_ room: Double) -> Double {
+        let row = ContextMenuLayout.rowHeight + ContextMenuLayout.rowGap
+        return min((((room - 6) / row - 0.5).rounded(.down) + 0.5) * row + 6, room)
+    }
+}
+
 /// The caret's center along an edge of [length]: the element's center [at], kept ``ContextMenuLayout/caretInset`` from
 /// both corners.
 func caretAlong(_ at: Double, length: Double) -> Double {

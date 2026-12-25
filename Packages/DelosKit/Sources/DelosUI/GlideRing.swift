@@ -72,6 +72,8 @@ final class GlideRing {
             focus(key, frame, entrance: entrance)
             return
         }
+        // iPhone Duo's picture unfolds: the frame is the final one at once, the element glides there, and the ring with it
+        if DuoMotion.rebuilds { return DuoMotion.glide { shown = frame } }
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { shown = frame }

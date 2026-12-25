@@ -144,7 +144,19 @@ extension Duo {
         case .clamshell where count == 4: (CircleRowLayout.duoLowFour, CircleRowLayout.duoGap)
         case .clamshell where count > 4: (CircleRowLayout.duoLowItem, CircleRowLayout.duoLowGap)
         case .open where unfolded && count > 4, .book where unfolded && count > 4: (nil, CircleRowLayout.duoOpenGap)
+        // Three in a row closed too: the page stands whole, and its circles keep their places as the picture unfolds
+        case .closed where count > 4, .open where count > 4, .book where count > 4: (CircleRowLayout.duoClosedItem, CircleRowLayout.duoClosedGap)
         default: (nil, CircleRowLayout.duoGap)
+        }
+    }
+
+    /// The arrangement of ``circles(_:)``: with the same one a page's circles glide, with another they are drawn anew.
+    func circleRows(_ count: Int) -> Int {
+        switch pose {
+        case .tent: 10
+        case .clamshell: 20 + (count > 4 ? 1 : 0)
+        case .tall: 30
+        case .closed, .open, .book: count > 4 ? 3 : 2
         }
     }
 
@@ -177,7 +189,7 @@ enum CircleRowLayout {
 
     /// iPhone Duo (``CircleFlow``): the gap beside a big item, between two rows, and the sizes of the profile's five actions, which stand three and two
     /// beside the rail and in one row on the upright inner display. A clamshell's half is low: its big circles are ``duoLow``.
-    static let duoGap = 48.0, duoRowGap = 40.0, duoSmall = 152.0, duoOpenSmall = 140.0, duoSmallItem = 184.0, duoSmallGap = 22.0, duoSmallLowGap = 18.0, duoLow = 150.0, duoBig = 164.0, duoTent = 126.0, duoTentItem = 180.0, duoTentGap = 16.0, duoLowItem = 177.0, duoLowGap = 25.0, duoLowFour = 215.0, duoOpenGap = 30.0
+    static let duoGap = 48.0, duoRowGap = 40.0, duoSmall = 152.0, duoOpenSmall = 140.0, duoSmallItem = 184.0, duoSmallGap = 22.0, duoSmallLowGap = 18.0, duoLow = 150.0, duoBig = 164.0, duoTent = 126.0, duoTentItem = 180.0, duoTentGap = 16.0, duoLowItem = 177.0, duoLowGap = 25.0, duoLowFour = 215.0, duoOpenGap = 30.0, duoClosedItem = 190.0, duoClosedGap = 13.0
     /// On the upright inner display: a big circle, one of the profile's five actions, an item's width and the gap to the next one.
     static let duoTall = 264.0, duoTallSmall = 200.0, duoTallItem = 290.0, duoTallGap = 40.0
 
@@ -422,7 +434,7 @@ struct PairPCScreen: View {
                 }
                 .staggerEntrance(index: min(shown.count + 2, Motion.staggerCap))
             }
-            .id(circles?.gap)
+            .id(duo?.circleRows(shown.count + 2))
             .transition(.duoReflow)
         }
         .onAppear { hosts.startDiscovery() }

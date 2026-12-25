@@ -58,7 +58,7 @@ struct CircleColumn<Content: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: Double.self) { $0.size.height / k } action: { height in
                         guard duo.unfolded, height > room + 0.5, self.factor > Self.least else { return }
-                        withAnimation(DuoMotion.current) { self.factor = max(self.factor - 0.1, Self.least) }
+                        DuoMotion.glide { self.factor = max(self.factor - 0.1, Self.least) }
                     }
                     .frame(maxHeight: duo.unfolded && factor > Self.least ? stage.px(room) : nil)
                 FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false) {

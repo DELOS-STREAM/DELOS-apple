@@ -146,6 +146,26 @@ import Testing
         }
     }
 
+    /// A context menu on the unfolded device is whole, on one side of an active fold and never over its element.
+    @Test func aMenuNeverCoversItsElement() throws {
+        for window in Self.all {
+            let duo = Duo(window), k = duo.unit
+            guard duo.unfolded else { continue }
+            // A cover of the library, a circle in the middle and one low at the side
+            for element in [CGRect(x: 22, y: duo.column.maxY * 0.55, width: 390, height: 190), CGRect(x: 180, y: 260, width: 110, height: 150),
+                            CGRect(x: 300, y: 420, width: 110, height: 110)] {
+                for rows in [2, 4, 6] {
+                    let room = duo.menuRoom(anchor: element, rows: rows), area = duo.menuArea(room), natural = DuoMenuPlacement.height(rows: rows)
+                    let anchor = CGRect(x: (element.minX - room.minX) / k, y: (element.minY - room.minY) / k, width: element.width / k, height: element.height / k)
+                    let (place, most) = try #require(DuoMenuPlacement.place(anchor, size: CGSize(width: 560, height: natural), natural: natural, area: area, below: false, underOnly: false))
+                    let card = CGRect(x: place.x, y: place.y, width: 560, height: min(natural, most))
+                    #expect(!card.intersects(anchor.insetBy(dx: -24, dy: -24)), "\(duo.pose) \(rows)")
+                    #expect(area.insetBy(dx: -0.01, dy: -0.01).contains(card), "\(duo.pose) \(rows)")
+                }
+            }
+        }
+    }
+
     /// The first-use hint has the column, and upright the half of its element, never both.
     @Test func theHintStandsOnOneSideOfTheFold() {
         for window in Self.all {
@@ -231,5 +251,60 @@ import Testing
         #expect(!upright.unfolded && upright.main == upright.window)
         #expect(DuoMotion.animation(from: tent, to: upright, reduced: false) == nil)
         #expect(DuoMotion.animation(from: upright, to: Duo(seated), reduced: false) == DuoMotion.turn)
+    }
+}
+
+/// What the root does with each report of the window.
+@Suite struct DuoChangeTests {
+    private let closed = DuoTests.closed, open = DuoTests.all[1], book = DuoTests.all[2], seated = DuoTests.all[3], tall = DuoTests.all[4]
+    private let tent = DuoWindow(size: CGSize(width: 678, height: 466))
+
+    private func plan(_ shown: DuoWindow?, _ now: DuoWindow?, started: Bool = true, shell: Bool = true, holding: Bool = false) -> DuoChange {
+        DuoChange.plan(shown: shown.map { Duo($0) }, reported: now, started: started, shellInFront: shell, holding: holding)
+    }
+
+    @Test func theFirstReportAndAnotherDeviceAreSetAtOnce() {
+        #expect(plan(nil, open, started: false) == .set(Duo(open)) && plan(open, nil) == .set(nil) && plan(nil, nil) == .set(nil))
+    }
+
+    @Test func theClosedPictureStandsFirstAndThenUnfolds() {
+        let held = DuoTests.held(open)
+        // The window grew before the hinge was open: the held picture, without any hold yet
+        #expect(plan(closed, held) == .glide(Duo(held)))
+        // The hinge is open: it stands, and nothing has to be put first
+        #expect(plan(held, open) == .hold(first: nil))
+        // The window and the open hinge in one report, from the closed device and from the tent: the held picture comes first
+        #expect(plan(closed, open) == .hold(first: Duo(held)) && plan(tent, open) == .hold(first: Duo(held)))
+        // A second report inside the hold does not change what is shown
+        #expect(plan(held, open, holding: true) == .hold(first: nil))
+    }
+
+    @Test func closingOrTurningEndsTheHold() {
+        let held = DuoTests.held(open)
+        #expect(plan(held, closed, holding: true) == .glide(Duo(closed)))
+        #expect(plan(held, tall, holding: true) == .set(Duo(tall)) && plan(held, seated, holding: true) == .set(Duo(seated)))
+        #expect(plan(tall, seated) == .glide(Duo(seated)) && plan(open, book) == .glide(Duo(book)))
+    }
+
+    @Test func aStreamHasTheWholeWindowAtOnce() {
+        #expect(plan(closed, DuoTests.held(open), shell: false) == .glide(Duo(open)))
+        #expect(plan(DuoTests.held(open), open, shell: false, holding: true) == .set(Duo(open)))
+    }
+}
+
+/// The pose's movement ends with the screen it began on.
+@MainActor @Suite(.serialized) struct DuoMotionEndTests {
+    @Test func aNewScreenEntersAsAlwaysRightAfterTheDeviceOpened() {
+        DuoDevice.shared.report(DuoTests.closed)
+        DuoDevice.shared.report(DuoTests.all[1])
+        defer {
+            DuoMotion.current = nil
+            DuoDevice.shared.screenChanged()
+            DuoDevice.shared.clear()
+        }
+        DuoMotion.current = DuoMotion.unfold
+        #expect(DuoMotion.rebuilds && DuoMotion.current == DuoMotion.unfold)
+        DuoDevice.shared.screenChanged()
+        #expect(!DuoMotion.rebuilds && DuoMotion.current == nil && !DuoMotion.still)
     }
 }

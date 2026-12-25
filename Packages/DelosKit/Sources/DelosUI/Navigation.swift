@@ -151,7 +151,10 @@ public final class Navigator {
 
     public private(set) var stack: [Entry] {
         // Only the top screen's focus may move on by itself (``FocusModel/parked``)
-        didSet { for (index, entry) in stack.enumerated() { entry.focus.parked = index != stack.count - 1 } }
+        didSet {
+            for (index, entry) in stack.enumerated() { entry.focus.parked = index != stack.count - 1 }
+            if oldValue.last?.focus !== stack.last?.focus { DuoDevice.shared.screenChanged() }
+        }
     }
     /// The focus of a sheet or a list of values the screen shown has open (the library filter, the Artwork filter, Settings'
     /// search and pickers): while it is set the focus engine of tvOS keeps every other item, the top navigation's too, from

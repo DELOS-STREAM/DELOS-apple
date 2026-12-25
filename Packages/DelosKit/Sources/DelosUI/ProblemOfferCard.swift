@@ -113,10 +113,10 @@ struct ProblemOfferCard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, stage.px(ProblemOfferLayout.gap + 6))
+            .padding(.top, stage.px(ProblemOfferLayout.gap + (duo?.unfolded == true ? 14 : 6)))
         }
         // 48 also on a compact stage (Android `OFFER_PADDING`): a focused pill's edge keeps FocusSpacing.air from the card's edge
-        .padding(stage.px(stage.duo != nil ? 38 : stage.compact ? ProblemOfferLayout.padding : 52))
+        .padding(stage.px(duo?.unfolded == true ? 50 : stage.duo != nil ? 38 : stage.compact ? ProblemOfferLayout.padding : 52))
         .background {
             GlassShape(RoundedRectangle(cornerRadius: stage.px(34)), tint: colors.surface, role: .panel)
                 .overlay(RoundedRectangle(cornerRadius: stage.px(34)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
