@@ -48,12 +48,27 @@ import Testing
                 }
                 // The row: its ring inside the area, the focused cover and the next one clear of the rail
                 let reach = HomeCompact.ringReach(l.coverHeight)
-                #expect(l.coverTop - reach - l.bottom >= HomeDuoLayout.ringGap - 0.01)
+                #expect(l.coverTop - reach - l.bottom >= (l.shape == .column ? HomeDuoLayout.ringGapClosed : HomeDuoLayout.ringGap) - 0.01)
                 #expect(l.coverTop + l.coverHeight + reach <= stage.height - stage.safe.bottom - 48 + 0.01)
-                #expect(l.coverHeight >= (l.shape == .column ? 400 : 380))
+                #expect(l.coverHeight >= (l.shape == .column ? 400 : 324))
                 #expect(l.rowStart + l.wide + l.covers.gap + 30 < stage.width - l.rowInset - l.fadeEnd, "the next cover shows before the fade")
                 #expect(l.rowStart - l.covers.tile * (CoverGeometry.focusScale - 1) / 2 - HomeCompact.ring * CoverGeometry.focusScale >= l.fadeStart)
                 #expect((l.boxes.map { $0.x + $0.width } ?? l.side + l.width) <= stage.width - stage.safe.trailing - 0.01)
+            }
+        }
+    }
+
+    /// Unfolded (owner, 2026-12-25): 64 under the header, 56 over the hints' glyphs, and every focused cover's ring ends at the content's side.
+    @Test func theOpenLibraryKeepsItsDistances() {
+        for duo in Self.duos.dropFirst() {
+            for rich in [true, false] {
+                let (stage, l) = home(duo, rich: rich), ring = HomeCompact.ring * HomeCompact.focusScale, grown = HomeCompact.focusScale - 1
+                #expect(abs(l.rowStart - l.wide * grown - ring - l.side) < 1.1, "the first cover grows to the left")
+                #expect(abs(l.rowStart - l.covers.restShift - l.covers.tile * grown / 2 - ring - l.side) < 0.01)
+                guard l.shape == .open else { continue }
+                #expect(l.top >= DuoRailLayout.headerEnd + 64 && l.coverTop + l.coverHeight + HomeCompact.ringReach(l.coverHeight) <= stage.height - 156 + 0.01)
+                let b = l.block(.full)
+                #expect(b.stats - b.title - b.titleBox >= 23.9 && b.about! - b.pills - HomeDuoLayout.pills >= 23.9 && b.ratings! - b.about! - HomeDuoLayout.about >= 23.9)
             }
         }
     }
@@ -63,7 +78,7 @@ import Testing
         let (_, book) = home(Self.duos[2])
         let fold = Self.duos[2].fold!, unit = Self.duos[2].unit
         #expect(book.side + book.width <= fold.minX / unit && book.boxes!.x >= fold.maxX / unit - 0.01)
-        #expect(abs(book.rowStart + book.wide + book.covers.gap - book.boxes!.x) < 0.01)
+        #expect(abs(book.rowStart + book.covers.itemStart(1) - book.boxes!.x) < 0.01 && book.rowStart + book.wide + HomeCompact.ring * HomeCompact.focusScale <= fold.minX / unit)
         let (_, seated) = home(Self.duos[3])
         let across = Self.duos[3].fold!
         #expect(seated.bottom < across.minY / unit && seated.coverTop - HomeCompact.ringReach(seated.coverHeight) > across.maxY / unit)

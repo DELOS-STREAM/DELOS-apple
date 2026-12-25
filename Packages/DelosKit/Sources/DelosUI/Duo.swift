@@ -224,7 +224,8 @@ public struct Duo: Equatable, Sendable {
     public func stage(in rect: CGRect) -> Stage {
         let bottom = rect.maxY > window.maxY - 20 ? safe.bottom / unit : 0
         var stage = Stage(
-            duo: rail == nil ? nil : unfolded ? DuoInsets(top: Self.openTop, bottom: Self.openBottom - bottom)
+            // What lies over the interface stays as the closed display has it (``layer``)
+            duo: rail == nil ? nil : unfolded && rect != layer ? DuoInsets(top: Self.openTop, bottom: Self.openBottom - bottom)
                 : DuoInsets(top: Self.contentTop, bottom: Self.contentBottom), size: rect.size, unit: unit,
             safe: EdgeInsets(top: 0, leading: pose == .tent ? safe.leading / unit : 0, bottom: bottom,
                              trailing: rail.map { rect.intersects($0) ? $0.width / unit : 0 } ?? (pose == .tent ? safe.trailing / unit : 0)))

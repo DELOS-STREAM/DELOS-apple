@@ -67,7 +67,7 @@ struct HomeDuoLayout: Equatable {
     static let aboutSize = 25.0, aboutLine = 35.5, aboutLines = 3
     static var about: Double { aboutLine * Double(aboutLines) }
     /// The least and the most room between two parts, and between the last one and the focused cover's ring.
-    static let gap = 18.0, gapOpen = 24.0, gapMost = 40.0, gapMostTall = 48.0, ringGap = 24.0
+    static let gap = 18.0, gapOpen = 24.0, gapMost = 40.0, gapMostTall = 48.0, ringGap = 24.0, ringGapClosed = 22.0
     /// The focused first cover's ring ends here from the content's side; the text begins between it and the other covers' rings.
     static let rowIndent = 22.0
     static let rise = 6.0
@@ -110,7 +110,7 @@ struct HomeDuoLayout: Equatable {
         case .open:
             boxes = (fold.upperBound, end - fold.upperBound)
             width = fold.lowerBound - 2 * side
-            coverHeight = rich ? 326 : 420
+            coverHeight = rich ? 324 : 420
             // The first cover with its ring is as wide as the words, its focus growing to the left; the second one starts under the boxes
             wide = ((width - 2 * ring) / (1 + grown)).rounded(.down)
             rowStart = side + ring + wide * grown
@@ -125,7 +125,7 @@ struct HomeDuoLayout: Equatable {
             rowStart = side + ring + wide * grown
         }
         coverTop = ringBottom - reach(coverHeight) - coverHeight
-        bottom = shape == .tall ? fold.lowerBound - Self.foldAir : coverTop - reach(coverHeight) - Self.ringGap
+        bottom = shape == .tall ? fold.lowerBound - Self.foldAir : coverTop - reach(coverHeight) - (shape == .column ? Self.ringGapClosed : Self.ringGap)
     }
 
     /// Nil where Home has another device's layout: no iPhone Duo, or its outer display on its side. [stage]: ``Duo/main``'s.
