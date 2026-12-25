@@ -17,15 +17,75 @@ struct TextKeyboardMetrics {
     let fieldWidth: Double
     let barHeight: Double
 
-    init(width: Double, height: Double, compact: Bool, units: Double, rows: Int, hintBar: Double) {
+    init(width: Double, height: Double, compact: Bool, units: Double, rows: Int, hintBar: Double, maxKey: Double = KeyboardMetrics.maxKey) {
         let room = width - 2 * KeyboardMetrics.side
         let frame = KeyboardMetrics.topPad + Self.fieldHeight + Self.fieldGap + hintBar
             + Double(rows - 1) * Self.keyGap
         let proposed = compact ? (height * 0.78 - frame) / Double(rows) : width * KeyboardMetrics.widthPerKey
-        keyHeight = min(KeyboardMetrics.maxKey, max(KeyboardMetrics.minKey, proposed))
+        keyHeight = min(maxKey, max(KeyboardMetrics.minKey, proposed))
         bodyWidth = min(units * 122 + (units - 1) * Self.keyGap, room)
         fieldWidth = max(bodyWidth, min(760, room))
         barHeight = frame + Double(rows) * keyHeight
+    }
+}
+
+/// Where the text keyboard stands on iPhone Duo, in points of the window: closed and open over the whole width of the closed display's area (so opening
+/// the device moves no key), in the clamshell on the half below the fold, in the book in two halves clear of the fold.
+struct DuoKeyboard: Equatable {
+    /// The highest key: a finger's, as on iOS's own keyboard.
+    static let maxKey = 80.0
+    /// Under the keys where no hint bar stands.
+    static let foot = 40.0
+
+    let area: CGRect
+    /// Where the field stands over the keys: never across the fold.
+    let field: CGRect
+    /// The book: how far the left half reaches and where the right one starts, stage pixels from the keyboard's margin; with the whole width between
+    /// the margins.
+    var split: Split?
+
+    struct Split: Equatable { var left: Double, right: Double, total: Double }
+
+    init(_ duo: Duo) {
+        switch duo.pose {
+        case .closed, .open: (area, field) = (duo.main, duo.main)
+        case .clamshell: (area, field) = (duo.lower ?? duo.main, duo.lower ?? duo.main)
+        case .tall, .tent: (area, field) = (duo.window, duo.window)
+        case .book:
+            area = CGRect(x: 0, y: 0, width: duo.window.width, height: duo.main.height)
+            field = duo.main
+            let fold = duo.fold ?? CGRect(x: duo.main.minX, y: 0, width: 0, height: 0), side = KeyboardMetrics.side
+            split = Split(left: fold.minX / duo.unit - 2 * side, right: fold.maxX / duo.unit, total: duo.window.width / duo.unit - 2 * side)
+        }
+    }
+}
+
+extension TextKeyboardMetrics {
+    /// A key as drawn: a wide one across the middle (the space bar) is drawn twice in the split keyboard, once for each thumb.
+    struct Place: Equatable, Identifiable {
+        var col: Int, start: Double, end: Double, second = false
+        var id: Int { second ? -1 - col : col }
+        var center: Double { (start + end) / 2 }
+    }
+
+    /// The two halves' width together: no key of the left one reaches the fold.
+    static func splitBody(_ body: Double, _ split: DuoKeyboard.Split, units: Double) -> Double {
+        let half = min(split.left, split.total - split.right)
+        // A key belongs to the half its middle is in, so it may reach half its width further
+        return min(body, 2 * half * units / (units + 1.5))
+    }
+
+    /// Where the keys at [spans] of a row [body] wide stand; in the split keyboard the right half moves to the trailing edge.
+    static func places(_ spans: [KeySpan], body: Double, split: DuoKeyboard.Split?, units: Double) -> [Place] {
+        guard let split else { return spans.enumerated().map { Place(col: $0.offset, start: $0.element.start, end: $0.element.end) } }
+        let middle = body / 2, move = split.total - body, wide = 2 * body / units
+        return spans.enumerated().flatMap { col, span -> [Place] in
+            if span.start < middle, span.end > middle, span.end - span.start > wide {
+                return [Place(col: col, start: span.start, end: middle), Place(col: col, start: middle + move, end: span.end + move, second: true)]
+            }
+            let shift = span.center < middle ? 0 : move
+            return [Place(col: col, start: span.start + shift, end: span.end + shift)]
+        }
     }
 }
 

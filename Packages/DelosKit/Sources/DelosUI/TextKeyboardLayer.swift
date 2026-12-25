@@ -9,6 +9,7 @@ extension EnvironmentValues {
 struct TextKeyboardLayer: View {
     let entry: TextEntry
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
     @State private var landed = false
@@ -25,13 +26,22 @@ struct TextKeyboardLayer: View {
             if let session = entry.session {
                 let rows = state.rows
                 let units = TextKeyboardMetrics.units(rows)
-                let hintHeight = 92 * BarZoom.factor + stage.safe.bottom
-                let metrics = TextKeyboardMetrics(width: stage.width - stage.safe.leading - stage.safe.trailing,
-                                                  height: stage.height, compact: stage.compact, units: units,
-                                                  rows: max(1, rows.count), hintBar: hintHeight)
-                let destination = CGRect(x: (proxy.size.width - stage.px(metrics.fieldWidth)) / 2,
-                                         y: proxy.size.height - stage.px(metrics.barHeight - KeyboardMetrics.topPad),
-                                         width: stage.px(metrics.fieldWidth), height: stage.px(TextKeyboardMetrics.fieldHeight))
+                let place = duo.map(DuoKeyboard.init)
+                let area = place?.area ?? CGRect(origin: .zero, size: proxy.size)
+                // iPhone Duo has the hint bar's room only while there is one
+                let bare = duo != nil && hints.isEmpty
+                let safeBottom = duo.map { $0.stage(in: area).safe.bottom } ?? stage.safe.bottom
+                let hintHeight = (bare ? DuoKeyboard.foot : 92 * BarZoom.factor) + safeBottom
+                let k = stage.scale
+                let metrics = TextKeyboardMetrics(width: duo != nil && duo?.pose != .tent ? area.width / k : stage.width - stage.safe.leading - stage.safe.trailing,
+                                                  height: duo?.pose == .clamshell ? area.height / k / 0.8 : duo == nil ? stage.height : area.height / k,
+                                                  compact: stage.compact, units: units,
+                                                  rows: max(1, rows.count), hintBar: hintHeight, maxKey: duo == nil ? KeyboardMetrics.maxKey : DuoKeyboard.maxKey)
+                let over = place?.field ?? area
+                let fieldWidth = min(metrics.fieldWidth, over.width / k - 2 * KeyboardMetrics.side)
+                let destination = CGRect(x: over.midX - stage.px(fieldWidth) / 2,
+                                         y: area.maxY - stage.px(metrics.barHeight - KeyboardMetrics.topPad),
+                                         width: stage.px(fieldWidth), height: stage.px(TextKeyboardMetrics.fieldHeight))
                 let bounds = proxy.frame(in: .global)
                 let source = session.from.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
                 let rect = landed || source.isEmpty ? destination : source
@@ -43,11 +53,14 @@ struct TextKeyboardLayer: View {
                     let palette = KeyboardPalette(colors)
                     LinearGradient(colors: [palette.barTop.color, palette.barBottom.color], startPoint: .top, endPoint: .bottom)
                         .frame(height: stage.px(metrics.barHeight))
+                        .offset(y: area.maxY - proxy.size.height)
                         .opacity(visible ? 1 : 0)
                         .animation(TextKeyboardMotion.ease(visible ? Motion.cardFadeIn : Motion.exit), value: visible)
                         .allowsHitTesting(false)
-                    keyboard(metrics, bottom: hintHeight)
+                    keyboard(metrics, bottom: hintHeight, split: place?.split, units: units)
+                        .frame(width: area.width).offset(x: area.midX - proxy.size.width / 2, y: area.maxY - proxy.size.height)
                     ShellHintBar(hints: hints)
+                        .frame(width: over.width).offset(x: over.midX - proxy.size.width / 2, y: area.maxY - proxy.size.height)
                         .opacity(visible ? 1 : 0)
                         .animation(TextKeyboardMotion.ease(visible ? Motion.cardFadeIn : Motion.exit), value: visible)
                     if stage.width >= 1900 && !session.spec.digits {
@@ -61,6 +74,7 @@ struct TextKeyboardLayer: View {
                 .id(ObjectIdentifier(session))
             }
         }
+        .duoBleed()
         .allowsHitTesting(entry.session != nil)
         .task(id: FlightID(session: entry.session.map(ObjectIdentifier.init), open: entry.isOpen, sourceGone: entry.sourceGone)) {
             await runFlight()
@@ -192,28 +206,30 @@ struct TextKeyboardLayer: View {
         .accessibilityValue(shown)
     }
 
-    private func keyboard(_ metrics: TextKeyboardMetrics, bottom: Double) -> some View {
+    private func keyboard(_ metrics: TextKeyboardMetrics, bottom: Double, split: DuoKeyboard.Split?, units: Double) -> some View {
         let palette = KeyboardPalette(colors)
+        let body = split.map { TextKeyboardMetrics.splitBody(metrics.bodyWidth, $0, units: units) } ?? metrics.bodyWidth
+        let whole = split?.total ?? metrics.bodyWidth
         return VStack(spacing: stage.px(TextKeyboardMetrics.keyGap)) {
             ForEach(state.rows.indices, id: \.self) { row in
                 ZStack(alignment: .leading) {
-                    let spans = KeyGrid.layoutSpans(state.rows[row], width: metrics.bodyWidth, gap: TextKeyboardMetrics.keyGap)
-                    ForEach(state.rows[row].indices, id: \.self) { col in
-                        let span = spans[col]
+                    let spans = KeyGrid.layoutSpans(state.rows[row], width: body, gap: TextKeyboardMetrics.keyGap)
+                    ForEach(TextKeyboardMetrics.places(spans, body: body, split: split, units: units)) { span in
+                        let col = span.col
                         let key = state.rows[row][col]
                         TextEntryCap(key: key, state: state, palette: palette, height: metrics.keyHeight, width: span.end - span.start,
                                      selected: state.focus == KeyPos(row: row, col: col))
                             .frame(width: stage.px(span.end - span.start))
                             .offset(x: stage.px(span.start))
                             .overlay(alignment: .topLeading) {
-                                if let strip = state.strip, strip.code == key.code {
+                                if let strip = state.strip, strip.code == key.code, !span.second {
                                     let cell = metrics.keyHeight * 1.1
                                     let stripWidth = Double(strip.choices.count) * cell + Double(strip.choices.count - 1) * TextKeyboardMetrics.keyGap + 16
-                                    let leading = min(metrics.bodyWidth - stripWidth, max(0, span.center - 8 - cell / 2))
+                                    let leading = min(whole - stripWidth, max(0, span.center - 8 - cell / 2))
                                     accents(strip, palette: palette, height: metrics.keyHeight)
                                         .fixedSize()
                                         .offset(x: stage.px(max(0, leading)), y: -stage.px(metrics.keyHeight * 1.15 + 26))
-                                } else if state.popupOn, let popup = state.popup, popup.code == key.code {
+                                } else if state.popupOn, let popup = state.popup, popup.code == key.code, !span.second {
                                     Text(popup.text)
                                         .font(DelosFonts.figtree(stage.tpx(metrics.keyHeight * 0.55), .semibold))
                                         .foregroundStyle(palette.onPopup.color)
@@ -226,7 +242,7 @@ struct TextKeyboardLayer: View {
                             .zIndex(state.strip?.code == key.code || (state.popupOn && state.popup?.code == key.code) ? 1 : 0)
                     }
                 }
-                .frame(width: stage.px(metrics.bodyWidth), height: stage.px(metrics.keyHeight), alignment: .leading)
+                .frame(width: stage.px(whole), height: stage.px(metrics.keyHeight), alignment: .leading)
                 .opacity(visible ? 1 : 0)
                 .offset(y: !reduced && !visible ? stage.px(Motion.rise) : 0)
                 .animation(TextKeyboardMotion.row(row, shown: visible), value: visible)
@@ -333,6 +349,7 @@ private struct TextEntryCap: View {
     let width: Double
     let selected: Bool
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     #if !os(tvOS)
     @GestureState private var touching = false
