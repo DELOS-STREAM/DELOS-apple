@@ -321,7 +321,7 @@ struct FillBar: View {
     @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
-        Capsule().fill(Color.white.opacity(0.1))
+        Capsule().fill((colors.dark ? Color.white : colors.text.color).opacity(0.1))
             .overlay(alignment: .leading) {
                 Capsule().fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
                     .scaleEffect(x: active ? Double(value) / 100 : 0, anchor: .leading)

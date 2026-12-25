@@ -39,6 +39,18 @@ struct ReadableColorsTests {
         }
     }
 
+    /// The keys of both keyboards: the stream's (dark) and the app's own text fields' (the theme's).
+    @Test func theKeysOfTheKeyboardsRead() {
+        for (name, c) in Self.themes {
+            let p = KeyboardPalette(c)
+            for key in [p.key, p.quiet] { for (what, text) in [("text", p.text), ("text2", p.text2)] { expectReads("\(name) \(what)", text, on: key) } }
+            expectReads("\(name) focus", p.onFocus, on: p.focus)
+            expectReads("\(name) latched", p.onLatched, on: p.latched)
+            expectReads("\(name) pressed", p.onPressed, on: p.pressed)
+            expectReads("\(name) popup", p.onPopup, on: p.popup)
+        }
+    }
+
     @Test func textOnTheScrimReads() {
         for (name, c) in Self.themes { for (what, text) in texts(c.onScrim) { for bg in [c.bg, c.bg2] { expectReads("\(name) \(what)", text, on: c.scrim.over(bg)) } } }
     }

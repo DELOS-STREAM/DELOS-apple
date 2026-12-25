@@ -19,9 +19,18 @@ struct DuoSide: View {
         switch entry.screen {
         case .start: StartDuoSide(focus: entry.focus, actions: actions)
         case .home(let hostID): HomeDuoSide(hostID: hostID, focus: entry.focus, actions: actions)
-        case .settings: SettingsDuoSide(focus: entry.focus, actions: actions)
+        case .settings, .appSettings, .playStationSettings, .debugInfo: SettingsDuoSide(focus: entry.focus, actions: actions)
         // Its own content draws the board on the left half (ArtworkDuoSide)
         case .artwork: Color.clear
+        case .profile: ProfileDuoSide(actions: actions)
+        case .devices: DevicesDuoSide(focus: entry.focus, actions: actions)
+        case .pair: PairDuoSide()
+        case .pin(let hostID), .pairCode(let hostID, _): DevicesDuoSide(hostID: hostID, focus: entry.focus, actions: actions)
+        case .createProfile: CreateProfileDuoSide()
+        case .phoneKey: PhoneKeyDuoSide()
+        case .deviceDetails, .deviceBenchmark: DeviceDuoSide()
+        case .tutorial: TutorialDuoSide()
+        case .boot: Color.clear
         default: DuoSideRest()
         }
     }

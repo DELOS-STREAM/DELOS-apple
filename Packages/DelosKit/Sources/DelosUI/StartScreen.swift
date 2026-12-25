@@ -1258,7 +1258,7 @@ public struct DelosRoot: View {
             #if os(iOS)
             .overlay {
                 // Over the scrims: the controls drive what is open above the fold too. The overview's viewer has its own controls there
-                if let duo, let lower = duo.lower, shellInFront, !navigator.chrome.viewer {
+                if let duo, let lower = duo.lower, shellInFront, !navigator.chrome.viewer, textEntry.session == nil {
                     DuoShellControls(input: input, values: streamSettings.load(profile: profiles.current?.id ?? ""),
                                      palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, pc: sidePC ?? startPC, clock: appearance.clock)
                         .duoPlaced(lower, in: duo)

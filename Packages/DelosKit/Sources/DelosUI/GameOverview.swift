@@ -1943,9 +1943,10 @@ struct MediaThumb: View {
 private struct OverviewFlightLayer: View {
     let session: OverviewSession
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
 
     var body: some View {
-        let covers = HomeMetrics(stage: stage).covers
+        let covers = HomeMetrics(stage: stage, duo: duo).covers
         OverviewFlight(hostID: session.hostID, app: session.app, from: session.source,
                        to: session.flightSlot ?? session.headerSlot ?? OverviewMotion.headerSlot(stage, .today), back: session.back,
                        targets: session.targets, liveHeader: session.flightSlot == nil, closeStart: session.closeStart,
