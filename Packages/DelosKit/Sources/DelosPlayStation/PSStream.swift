@@ -12,6 +12,8 @@ public protocol PSStreamListener: AnyObject, Sendable {
     /// A frame could not be rebuilt; a keyframe was requested.
     func psStreamVideoLost()
     func psStreamAudio(opus: [UInt8], frameIndex: Int)
+    /// A copy of an earlier Opus unit that a later packet carries along (7.4), in case its own packet was lost.
+    func psStreamAudioRepeat(opus: [UInt8], frameIndex: Int)
     /// Classic motor commands (data type 7 or 8).
     func psStreamRumble(left: Int, right: Int)
     /// The motor levels the DualSense haptics were reduced to (``PSHaptics``).
@@ -38,6 +40,7 @@ public extension PSStreamListener {
     func psStreamSilent() { psStreamEnded(reason: "No packets from the console for \(PSReconnect.silenceMs / 1000) seconds") }
     func psStreamHapticsRumble(left: Int, right: Int) { psStreamRumble(left: left, right: right) }
     func psStreamHapticsWaveform(_ pcm: [UInt8]) {}
+    func psStreamAudioRepeat(opus: [UInt8], frameIndex: Int) {}
 }
 
 public struct PSStreamError: Error, Sendable, CustomStringConvertible {
@@ -155,7 +158,10 @@ public final class PSStream: @unchecked Sendable {
     private var state = PSControllerState()
     private var history: [[UInt8]] = []
     private var stateSentNs: UInt64 = 0
-    private var audioUnits = 0
+    private lazy var historyRepeats = PSHistoryRepeats(
+        later: { [weak self] ms, task in self?.after(ms: ms, task) },
+        send: { [weak self] in self?.sendHistory() })
+    private var audioUnits = 0, audioRepeats = -1
     private var haptics = PSHaptics()
     private let receiveClock = NSLock()
     private var lastReceiveNs = DispatchTime.now().uptimeNanoseconds
@@ -296,7 +302,8 @@ public final class PSStream: @unchecked Sendable {
             if let info = pendingStreamInfo { pendingStreamInfo = nil; onStreamInfo(info) }
             addTimer(every: .seconds(1)) { $0.sendMessage(channel: 1, dataType: 0, PSMsg.simple(PSMsg.heartbeat)) }
             addTimer(every: .milliseconds(200)) { $0.sendCongestion() }
-            // The state every 200 ms, and the button history with it, so a lost release cannot leave a button held (8.3)
+            // The state every 200 ms, and the button history with it, so a lost release cannot leave a button held (8.3);
+            // a new button event is repeated sooner (PSHistoryRepeats)
             addTimer(every: .milliseconds(200)) { s in s.sendFeedbackState(); if !s.history.isEmpty { s.sendHistory() } }
             addTimer(every: .milliseconds(50)) { $0.stopIdleHaptics() }
             addTimer(every: .milliseconds(100)) { $0.repeatKeyframeRequest() }
@@ -599,11 +606,20 @@ public final class PSStream: @unchecked Sendable {
             audioUnits += 1
             let size = packet.fecOrAudioDesc >> 8, sources = packet.fecOrAudioDesc & 0xF
                     lastMediaNs = DispatchTime.now().uptimeNanoseconds
+            let repeats = (packet.fecOrAudioDesc >> 4) & 0xF
+            if repeats != audioRepeats {
+                audioRepeats = repeats
+                DiagLog.i("PlayStation", "Audio packets: \(sources) new units, \(repeats) repeated, \(size) bytes each")
+            }
+            func unit(_ i: Int) -> [UInt8]? {
+                size > 0 && (i + 1) * size <= packet.payload.count ? Array(packet.payload[(i * size)..<((i + 1) * size)]) : nil
+            }
+            // The repeated units are older than the new ones: they go first, before a missing one is concealed
+            for j in 0..<repeats {
+                if let copy = unit(sources + j) { listener?.psStreamAudioRepeat(opus: copy, frameIndex: packet.frameIndex - repeats + j) }
+            }
             for i in 0..<sources {
-                let from = i * size
-                if size > 0, from + size <= packet.payload.count {
-                    listener?.psStreamAudio(opus: Array(packet.payload[from..<(from + size)]), frameIndex: packet.frameIndex + i)
-                }
+                if let new = unit(i) { listener?.psStreamAudio(opus: new, frameIndex: packet.frameIndex + i) }
             }
         }
     }
@@ -739,9 +755,16 @@ public final class PSStream: @unchecked Sendable {
             for e in events { history.insert(e, at: 0); historySeq += 1 }
             if history.count > 8 { history.removeLast(history.count - 8) }
             sendHistory()
+            historyRepeats.sent()
         }
         let now = DispatchTime.now().uptimeNanoseconds
         if sticksChanged || (motionChanged && now - stateSentNs >= Self.motionSendNs) { stateSentNs = now; sendFeedbackState() }
+    }
+
+    /// Runs `task` on the queue unless the stream is closed by then.
+    private func after(ms: Int, _ task: @escaping () -> Void) {
+        nonisolated(unsafe) let task = task
+        queue.asyncAfter(deadline: .now() + .milliseconds(ms)) { [weak self] in if self?.closed == false { task() } }
     }
 
     private func sendFeedbackState() {
