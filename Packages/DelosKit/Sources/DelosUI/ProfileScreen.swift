@@ -16,9 +16,18 @@ struct ProfileScreen: View {
     let onAdd: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
 
     var body: some View {
-        if stage.compact {
+        if stage.duo != nil {
+            // iPhone Duo's upright area: the avatar as large as the two rows of actions leave it
+            ViewThatFits(in: .vertical) {
+                content(avatar: 220, beside: false).compactVariant(stage)
+                content(avatar: 180, beside: false).compactVariant(stage)
+                content(avatar: 140, beside: false).compactVariant(stage)
+                CenterColumn(gap: 54) { content(avatar: 96, beside: true) }
+            }
+        } else if stage.compact {
             // Smaller before scrolling (L12; Android ProfileScreen.kt, owner 2026-12-18): the full avatar, the avatar at 120 px, then
             // the avatar beside the name; the column scrolls only when none of them fits
             // Each variant is measured with the content area's padding against the whole window; the scrolling column is the last
@@ -59,6 +68,7 @@ struct ProfileScreen: View {
             Text(L("profile_signed_in", DeviceModel.name, count))
                 .font(DelosFonts.figtree(stage.tpx(26)))
                 .foregroundStyle(colors.text2.color)
+                .multilineTextAlignment(beside ? .leading : .center)
         }
         if beside {
             HStack(spacing: stage.px(28)) { avatar; texts }
@@ -68,28 +78,28 @@ struct ProfileScreen: View {
     }
 
     private var circles: some View {
-            CircleRow {
+            CircleRow(duoGap: CircleRowLayout.duoSmallGap) {
                 FocusItem(id: "change-avatar", model: focus, action: onChangeAvatar) { focused in
-                    CircleItem(icon: Symbols.face, label: L("profile_change_avatar"), big: false, focused: focused)
+                    CircleItem(icon: Symbols.face, label: L("profile_change_avatar"), big: false, diameter: duo == nil ? nil : CircleRowLayout.duoSmall, width: duo == nil ? nil : CircleRowLayout.duoSmallItem, focused: focused)
                 }
                 // The circles' places run left to right, as Android composes them (the name above is not part of the entrance)
                 .staggerEntrance(index: 0)
                 FocusItem(id: "rename", model: focus, action: actions.renameProfile) { focused in
-                    CircleItem(icon: Symbols.edit, label: L("profile_rename"), big: false, focused: focused)
+                    CircleItem(icon: Symbols.edit, label: L("profile_rename"), big: false, diameter: duo == nil ? nil : CircleRowLayout.duoSmall, width: duo == nil ? nil : CircleRowLayout.duoSmallItem, focused: focused)
                 }
                 .staggerEntrance(index: 1)
                 FocusItem(
                     id: "switch", model: focus, menu: { actions.profilesMenu() }, action: { actions.layers.openContextMenu(of: focus) }
                 ) { focused in
-                    CircleItem(icon: Symbols.switchAccount, label: L("profile_switch"), big: false, focused: focused)
+                    CircleItem(icon: Symbols.switchAccount, label: L("profile_switch"), big: false, diameter: duo == nil ? nil : CircleRowLayout.duoSmall, width: duo == nil ? nil : CircleRowLayout.duoSmallItem, focused: focused)
                 }
                 .staggerEntrance(index: 2)
                 FocusItem(id: "add", model: focus, action: onAdd) { focused in
-                    CircleItem(icon: Symbols.personAdd, label: L("profile_add"), big: false, focused: focused)
+                    CircleItem(icon: Symbols.personAdd, label: L("profile_add"), big: false, diameter: duo == nil ? nil : CircleRowLayout.duoSmall, width: duo == nil ? nil : CircleRowLayout.duoSmallItem, focused: focused)
                 }
                 .staggerEntrance(index: 3)
                 FocusItem(id: "delete", model: focus, action: actions.deleteProfile) { focused in
-                    CircleItem(icon: Symbols.delete, label: L("profile_delete"), big: false, focused: focused)
+                    CircleItem(icon: Symbols.delete, label: L("profile_delete"), big: false, diameter: duo == nil ? nil : CircleRowLayout.duoSmall, width: duo == nil ? nil : CircleRowLayout.duoSmallItem, focused: focused)
                 }
                 .staggerEntrance(index: 4)
             }

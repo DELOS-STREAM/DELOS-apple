@@ -13,6 +13,11 @@ enum CenterColumnLayout {
         stage.compact ? Compact.margin + max(stage.safe.leading, stage.safe.trailing) : 0
     }
 
+    /// The room kept at the left and the right: ``side(_:)`` at both, on iPhone Duo its content's margins beside the rail.
+    static func sides(_ stage: Stage) -> (left: Double, right: Double) {
+        stage.duo == nil ? (side(stage), side(stage)) : SettingsHeaderLayout.edges(stage)
+    }
+
     /// The column's gap in stage pixels: [gap] times the compact scale, at least [min].
     static func gap(_ gap: Double, min: Double, _ stage: Stage) -> Double { max(gap * stage.compactScale, min) }
 }
@@ -25,7 +30,8 @@ extension View {
         fixedSize(horizontal: false, vertical: true)
             .entranceScope()
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, stage.px(CenterColumnLayout.side(stage) + CenterColumnLayout.scrollPad))
+            .padding(.leading, stage.px(CenterColumnLayout.sides(stage).left + (stage.duo == nil ? CenterColumnLayout.scrollPad : 0)))
+            .padding(.trailing, stage.px(CenterColumnLayout.sides(stage).right + (stage.duo == nil ? CenterColumnLayout.scrollPad : 0)))
             .padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
             .contentAreaPadding()
     }
@@ -57,7 +63,8 @@ struct CenterColumn<Content: View>: View {
                 }
                 .leavesFocusToItems()
             }
-            .padding(.horizontal, stage.px(CenterColumnLayout.side(stage)))
+            .padding(.leading, stage.px(CenterColumnLayout.sides(stage).left))
+            .padding(.trailing, stage.px(CenterColumnLayout.sides(stage).right))
             .contentAreaPadding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

@@ -83,7 +83,8 @@ struct TutorialScreen: View {
     @State private var owner = InputOwner()
     @Environment(Navigator.self) private var navigator
     @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
+    @Environment(\.stage) private var shell
+    private var stage: Stage { shell.withoutRail }
     @Environment(\.reducedMotion) private var reduced
 
     private final class InputOwner {}
@@ -116,6 +117,10 @@ struct TutorialScreen: View {
     private var feedback: Feedback? { actions.feedback }
 
     var body: some View {
+        whole.environment(\.stage, stage)
+    }
+
+    private var whole: some View {
         ZStack {
             page
                 .id("\(flow.index)-\(flow.input)")
@@ -150,6 +155,7 @@ struct TutorialScreen: View {
             arrive()
         }
         .onChange(of: flow.input) { _, _ in arrive() }
+        .onChange(of: course, initial: true) { _, now in DuoTutorialModel.shared.course = now }
         .onChange(of: flow.page) { _, page in
             guard page == .end else { return }
             TutorialStore.markSeen()
@@ -190,6 +196,14 @@ struct TutorialScreen: View {
         let token: Int
         let step: Int
         let flag: Bool
+    }
+
+    /// The lessons and the present one, for the left half of the opened iPhone Duo; none during the intro and at the end.
+    private var course: DuoTutorialModel.Course {
+        guard flow.learning else { return .init() }
+        let lessons = TutorialPlan.lessons(flow.input, flow.device)
+        return .init(lessons: lessons.map { .init(group: L($0.group), title: L(TutorialPlan.lesson($0, flow.input, flow.device).title)) },
+                     current: flow.lessonId.flatMap { lessons.firstIndex(of: $0) })
     }
 
     // MARK: Flow

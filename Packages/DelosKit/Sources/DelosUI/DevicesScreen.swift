@@ -65,6 +65,7 @@ struct DevicesScreen: View {
     let onPair: @MainActor () -> Void
     @Environment(HostStore.self) private var hosts
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
 
     var body: some View {
         let paired = DevicesLogic.paired(hosts.hosts)
@@ -84,12 +85,12 @@ struct DevicesScreen: View {
                             icon: Symbols.desktopWindows, label: host.name,
                             meta: DevicesLogic.status(host, active: active),
                             metaDot: host.reachability == .online ? .onlineGreen : nil,
-                            selected: active, focused: focused)
+                            selected: active, scale: duo?.lowCircles, focused: focused)
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
                 FocusItem(id: "pair", model: focus, action: onPair) { focused in
-                    CircleItem(icon: Symbols.addDevice, label: L("devices_pair_new"), meta: L("devices_pair_new_meta"), focused: focused)
+                    CircleItem(icon: Symbols.addDevice, label: L("devices_pair_new"), meta: L("devices_pair_new_meta"), scale: duo?.lowCircles, focused: focused)
                 }
                 .staggerEntrance(index: min(paired.count + 1, Motion.staggerCap))
             }

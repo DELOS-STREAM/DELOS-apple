@@ -178,6 +178,8 @@ struct DialogLayer: View {
         // number pad's lower top after the taller keyboard with its Passwords bar is already shown (the card hung under it)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            // Turning iPhone Duo reports the hidden keyboard's place under the screen
+            if let screen = note.object as? UIScreen, frame.minY >= screen.bounds.height { return keyboardTop = nil }
             keyboardTop = min(keyboardTop ?? .infinity, frame.minY)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification)) { note in

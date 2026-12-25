@@ -22,6 +22,8 @@ enum DuoSettings {
     /// The left half's card: its distance from the half's edges and its padding.
     /// The help dock under the list on the upright inner display, which has the room for a preview.
     static let tallDock = 430.0
+    /// Free above a page without a rail: with the page's own gap its first line stands under the camera.
+    static let cameraRoom = 86.0
     static let panelTop = 48.0, panelPad = 40.0, panelCorner = 34.0
 
     /// A tab's widths in a row [width] wide with [count] tabs: the selected one as wide as its label ([label]) needs, the others share the rest, at most
@@ -33,6 +35,16 @@ enum DuoSettings {
         let wanted = tabIcon + tabIconGap + label + 2 * tabPad
         let selected = min(wanted, room - rest * tabMin)
         return (selected, min((room - selected) / rest, tabMax))
+    }
+}
+
+extension Stage {
+    /// The stage of a page without the shell's bars (the intro, the tutorial, the benchmark) on iPhone Duo: the whole width, as there is no rail, under
+    /// the closed display's camera. Unchanged on every other device and in the poses without a rail.
+    var withoutRail: Stage {
+        guard duo != nil else { return self }
+        return Stage(duo: nil, size: CGSize(width: width * scale, height: height * scale), unit: scale,
+                     safe: EdgeInsets(top: DuoSettings.cameraRoom, leading: 0, bottom: safe.bottom, trailing: 0))
     }
 }
 
@@ -728,6 +740,8 @@ private struct DuoHelpCard: View {
                 }
             }
         }
+        // Each row as high as its own cards, however little room the half has
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func card(_ option: DuoHelp.Option) -> some View {

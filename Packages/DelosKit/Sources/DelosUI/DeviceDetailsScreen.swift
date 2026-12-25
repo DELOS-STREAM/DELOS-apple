@@ -6,6 +6,24 @@ import SwiftUI
 enum DeviceDetailsTable {
     static let labelColumn = 320.0, valueColumn = 620.0, cardPaddingX = 40.0, cardPaddingY = 8.0
 
+    /// The table's columns on a stage; iPhone Duo's beside its rail and over its fold are narrower, so the whole table stands there without pages.
+    struct Columns: Equatable {
+        var label = labelColumn, value = valueColumn, pad = cardPaddingX
+
+        init(_ stage: Stage, _ duo: Duo?) {
+            if duo != nil, stage.width < Stage.minStageWidth {
+                (label, pad) = (216, 28)
+                value = stage.width - stage.safe.leading - stage.safe.trailing - 2 * Duo.margin - label - 2 * pad
+            } else if duo?.pose == .clamshell {
+                (label, value, pad) = (230, 300, 28)
+            } else {
+                value = DeviceDetailsTable.value(stage)
+            }
+        }
+
+        var card: Double { 2 * pad + label + value }
+    }
+
     /// The value column on [stage]: ``valueColumn``, narrower where the stage is.
     static func value(_ stage: Stage) -> Double { min(valueColumn, stage.width - 2 * Compact.side - 2 * cardPaddingX - labelColumn) }
 
@@ -57,7 +75,7 @@ enum DeviceDetailsTable {
 private struct DetailsRow: View {
     let row: DeviceDetails.Row
     let text: String
-    let value: Double
+    let columns: DeviceDetailsTable.Columns
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -70,13 +88,13 @@ private struct DetailsRow: View {
                     .foregroundStyle(colors.text2.color)
                     .lineLimit(1)
             }
-            .frame(width: stage.px(DeviceDetailsTable.labelColumn), alignment: .leading)
+            .frame(width: stage.px(columns.label), alignment: .leading)
             Text(verbatim: text)
                 .font(DelosFonts.figtree(stage.tpx(25), .medium))
                 .foregroundStyle(colors.text.color)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(width: stage.px(value), alignment: .leading)
+                .frame(width: stage.px(columns.value), alignment: .leading)
         }
         .padding(.vertical, stage.px(8))
         .frame(minHeight: stage.px(74))
@@ -86,12 +104,12 @@ private struct DetailsRow: View {
 
 /// The line between two rows, as wide as the table.
 private struct DetailsRowLine: View {
-    let value: Double
+    let columns: DeviceDetailsTable.Columns
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
-        Rectangle().fill(colors.line.color).frame(width: stage.px(DeviceDetailsTable.labelColumn + value), height: stage.px(1))
+        Rectangle().fill(colors.line.color).frame(width: stage.px(columns.label + columns.value), height: stage.px(1))
     }
 }
 
@@ -101,13 +119,14 @@ extension View {
 }
 
 private struct DetailsCard: ViewModifier {
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
         content
-            .padding(.horizontal, stage.px(DeviceDetailsTable.cardPaddingX))
+            .padding(.horizontal, stage.px(DeviceDetailsTable.Columns(stage, duo).pad))
             .padding(.vertical, stage.px(DeviceDetailsTable.cardPaddingY))
             .background {
                 GlassShape(shape, tint: colors.surface, role: .panel)
@@ -120,13 +139,14 @@ private struct DetailsCard: ViewModifier {
 private struct DetailsTable: View {
     let rows: [(row: DeviceDetails.Row, value: String)]
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
 
     var body: some View {
-        let value = DeviceDetailsTable.value(stage)
+        let columns = DeviceDetailsTable.Columns(stage, duo)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, entry in
-                if index > 0 { DetailsRowLine(value: value) }
-                DetailsRow(row: entry.row, text: entry.value, value: value)
+                if index > 0 { DetailsRowLine(columns: columns) }
+                DetailsRow(row: entry.row, text: entry.value, columns: columns)
             }
         }
         .detailsCard()
@@ -156,6 +176,7 @@ private struct DetailsPagerCard: View, Animatable {
     let page: Int
     let onPage: ((Int) -> Void)?
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
 
     nonisolated var animatableData: Double {
         get { at }
@@ -163,22 +184,22 @@ private struct DetailsPagerCard: View, Animatable {
     }
 
     var body: some View {
-        let value = DeviceDetailsTable.value(stage)
-        let width = DeviceDetailsTable.labelColumn + value
+        let columns = DeviceDetailsTable.Columns(stage, duo)
+        let width = columns.label + columns.value
         let pages = stride(from: 0, to: rows.count, by: DeviceDetailsFit.pageRows).map { Array(rows[$0..<min($0 + DeviceDetailsFit.pageRows, rows.count)]) }
         let turn = PagerTurn(at: at, rest: Double(page))
         VStack(alignment: .leading, spacing: 0) {
             if pages.count > 1 {
                 PagerCorner(count: pages.count, page: page, onPage: onPage)
                     .frame(width: stage.px(width), height: stage.px(DeviceDetailsFit.strip))
-                DetailsRowLine(value: value)
+                DetailsRowLine(columns: columns)
             }
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(pages.enumerated()), id: \.offset) { i, shown in
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(shown.enumerated()), id: \.offset) { index, entry in
-                            if index > 0 { DetailsRowLine(value: value) }
-                            DetailsRow(row: entry.row, text: entry.value, value: value)
+                            if index > 0 { DetailsRowLine(columns: columns) }
+                            DetailsRow(row: entry.row, text: entry.value, columns: columns)
                         }
                     }
                     .frame(width: stage.px(width), alignment: .topLeading)
@@ -212,6 +233,7 @@ struct DeviceDetailsPage: View {
     var first = 0
     var fill = false
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
     @State private var needs: [DeviceDetailsFit.Layout: CGSize] = [:]
     @State private var titleWidth: Double?
 
@@ -226,14 +248,18 @@ struct DeviceDetailsPage: View {
         let rows = details.rows(.localized).map { (row: $0.row, value: $0.value) }
         GeometryReader { proxy in
             let k = stage.scale
-            let areaWidth = proxy.size.width / k - 2 * Compact.side - stage.safe.leading - stage.safe.trailing
+            // iPhone Duo: the whole table always, under its heading beside the rail, right of it over the fold of the clamshell; the heading wraps
+            let upright = duo != nil && stage.width < Stage.minStageWidth, low = duo?.pose == .clamshell
+            let areaWidth = proxy.size.width / k - 2 * (upright ? Duo.margin : low ? Compact.margin : Compact.side) - stage.safe.leading - stage.safe.trailing
+            let offered: [DeviceDetailsFit.Layout] = upright ? [.today] : low ? [.side] : DeviceDetailsFit.Layout.allCases
             let height = proxy.size.height / k
-            let parts = DetailsParts(title: title, note: note, rows: rows, headWidth: max(DeviceDetailsFit.headMin, titleWidth ?? 0),
+            let parts = DetailsParts(title: title, note: note, rows: rows, headWidth: low ? areaWidth - DeviceDetailsFit.sideGap - DeviceDetailsTable.Columns(stage, duo).card : max(DeviceDetailsFit.headMin, titleWidth ?? 0),
+                                     wraps: upright || low,
                                      areaWidth: areaWidth, reach: FocusSpacing.pillReach(), first: first)
-            let list = DeviceDetailsFit.Layout.allCases.compactMap { layout in
+            let list = offered.compactMap { layout in
                 needs[layout].map { DeviceDetailsFit.Need(layout: layout, width: $0.width, height: $0.height) }
             }
-            let need = titleWidth != nil && list.count == DeviceDetailsFit.Layout.allCases.count
+            let need = titleWidth != nil && list.count == offered.count
                 ? DeviceDetailsFit.choose(list, width: areaWidth, height: height) : nil
             let gaps = need.map { $0.layout.pages ? DeviceDetailsFit.gaps(need: $0.height, height: height) : (head: DeviceDetailsFit.head, foot: DeviceDetailsFit.foot) }
             ZStack {
@@ -301,6 +327,8 @@ private struct DetailsParts {
     let note: String
     let rows: [(row: DeviceDetails.Row, value: String)]
     let headWidth: Double
+    /// The title, smaller, and the note wrap in their column (iPhone Duo).
+    var wraps = false
     let areaWidth: Double
     let reach: Double
     let first: Int
@@ -396,14 +424,15 @@ private struct DetailsLayout: View {
     /// The title: 56, or in ``DeviceDetailsFit/Layout/pagesSmall`` the small heading's size (42 compact / 44; Android
     /// `titleStyle(small)`). The paged layouts keep a title wider than the area inside it (it wraps; Czech at 120 / 130 %).
     private func titleText(start: Bool) -> some View {
-        let size = layout == .pagesSmall ? (stage.compact ? 42.0 : 44) : 56
+        let size = layout == .pagesSmall || parts.wraps ? (stage.compact ? 42.0 : 44) : 56
+        let room: Double? = parts.wraps ? (layout == .side ? parts.headWidth : parts.areaWidth) : layout.pages ? parts.areaWidth : nil
         return Text(parts.title)
             .font(DelosFonts.unbounded(stage.tpx(size)))
             .tracking(-stage.tpx(size) * 0.01)
             .foregroundStyle(colors.text.color)
             .multilineTextAlignment(start ? .leading : .center)
-            .frame(maxWidth: layout.pages ? stage.px(parts.areaWidth) : nil)
-            .fixedSize(horizontal: false, vertical: layout.pages)
+            .frame(maxWidth: room.map { stage.px($0) })
+            .fixedSize(horizontal: false, vertical: room != nil)
             .accessibilityAddTraits(.isHeader)
             .staggerEntrance(index: entrance(0), base: 0, step: DeviceDetailsPage.entranceStep)
     }
@@ -413,6 +442,8 @@ private struct DetailsLayout: View {
             .font(DelosFonts.figtree(stage.tpx(24)))
             .foregroundStyle(colors.text2.color)
             .multilineTextAlignment(start ? .leading : .center)
+            .frame(maxWidth: parts.wraps && layout == .today ? stage.px(parts.areaWidth) : nil)
+            .fixedSize(horizontal: false, vertical: parts.wraps)
             .staggerEntrance(index: entrance(1), base: 0, step: DeviceDetailsPage.entranceStep)
     }
 

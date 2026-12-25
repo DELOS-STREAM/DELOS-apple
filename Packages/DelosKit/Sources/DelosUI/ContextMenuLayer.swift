@@ -29,6 +29,10 @@ struct ContextMenuLayer: View {
     @State private var size: CGSize?
     /// Where the layer starts in global points (the anchor is converted to the layer's stage pixels).
     @State private var origin = CGPoint.zero
+    /// The element's frame in the layer, points, from the first layout on: iPhone Duo's window grows to the left under an open menu, the layer and the
+    /// element stay where they are.
+    @State private var held: CGRect?
+    @Environment(\.duo) private var duo
     @State private var shown = false
 
     private typealias L = ContextMenuLayout
@@ -43,8 +47,8 @@ struct ContextMenuLayer: View {
     private var marginBottom: Double { area.bottom }
 
     private var stageAnchor: CGRect? {
-        anchor.map {
-            CGRect(x: ($0.minX - origin.x) / stage.scale, y: ($0.minY - origin.y) / stage.scale,
+        (held ?? anchor?.offsetBy(dx: -origin.x, dy: -origin.y)).map {
+            CGRect(x: $0.minX / stage.scale, y: $0.minY / stage.scale,
                    width: $0.width / stage.scale, height: $0.height / stage.scale)
         }
     }
@@ -75,7 +79,12 @@ struct ContextMenuLayer: View {
             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (reducedMotion ? Motion.fade : Motion.cardFadeIn) / 1000), value: shown)
             .offset(x: stage.px(place.x - room), y: stage.px(place.y - room))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { origin = $0 }
+            .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: {
+                origin = $0
+                if held == nil { held = anchor?.offsetBy(dx: -$0.x, dy: -$0.y) }
+            }
+            // Turned to a pose with another layout, the element is elsewhere
+            .onChange(of: stage.width) { if duo != nil { layers.close() } }
             .onChange(of: size != nil, initial: true) { _, measured in
                 if measured { shown = true }
             }

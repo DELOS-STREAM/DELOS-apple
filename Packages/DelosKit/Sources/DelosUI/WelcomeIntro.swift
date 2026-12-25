@@ -31,7 +31,8 @@ struct WelcomeIntro: View {
     let onBegin: @MainActor () -> Void
     var onSkip: (@MainActor () -> Void)?
     @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
+    @Environment(\.stage) private var shell
+    private var stage: Stage { shell.withoutRail }
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
     @Environment(Navigator.self) private var navigator
@@ -48,6 +49,10 @@ struct WelcomeIntro: View {
     private var logoSide: Double { stage.px(240 * (stage.compact ? 0.8 : 1)) }
 
     var body: some View {
+        film.environment(\.stage, stage)
+    }
+
+    private var film: some View {
         GeometryReader { proxy in
             let wave = min(max((time - IntroTimeline.shock) / IntroTimeline.waveDuration, 0), 1)
             let reach = hypot(max(center.x, proxy.size.width - center.x), max(center.y, proxy.size.height - center.y)) + stage.px(160)

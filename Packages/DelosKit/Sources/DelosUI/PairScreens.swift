@@ -129,6 +129,11 @@ enum PairFailure: Equatable {
     }
 }
 
+extension Duo {
+    /// The factor of the big circles above the fold of the clamshell; nil in every other pose.
+    var lowCircles: Double? { pose == .clamshell ? CircleRowLayout.duoLow / CircleRowLayout.bigCircle : nil }
+}
+
 // MARK: Screens
 
 /// The numbers of ``CircleRow``, stage pixels.
@@ -138,6 +143,10 @@ enum CircleRowLayout {
     /// The gap between two circles (``FocusSpacing``): a focused 220 px circle grows by 17.6 a side and its ring reaches
     /// 10 beyond that, so two neighbours need 2 × 27.6 + 8 = 63.2.
     static let gap = 64.0
+
+    /// iPhone Duo (``CircleFlow``): the gap beside a big item, between two rows, and the sizes of the profile's five actions, which stand three and two
+    /// beside the rail and in one row on the upright inner display. A clamshell's half is low: its big circles are ``duoLow``.
+    static let duoGap = 48.0, duoRowGap = 40.0, duoSmall = 152.0, duoSmallItem = 184.0, duoSmallGap = 22.0, duoLow = 150.0
 
     /// A circle and a big one (Devices, Pair a PC) at the prototype's size.
     static let circle = 176.0, bigCircle = 220.0
@@ -200,8 +209,11 @@ enum CircleRowLayout {
 /// stand beside their circles of [beside] px are centred on the row's middle line, in a ``LogoRow`` on every shape.
 struct CircleRow<Content: View>: View {
     var beside: Double? = nil
+    /// iPhone Duo's gap between two items side by side.
+    var duoGap = CircleRowLayout.duoGap
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
 
     var body: some View {
         if let beside {
@@ -214,6 +226,10 @@ struct CircleRow<Content: View>: View {
             }
             .padding(.horizontal, stage.compact ? -stage.px(Compact.margin) : 0)
             .glideRingHost(focusScale: c.focusScale, ring: c.ring, gap: c.ringGap)
+        } else if duo != nil {
+            // iPhone Duo: every circle is in sight, in as many rows as they need
+            CircleFlow(gap: stage.px(duoGap), rowGap: stage.px(CircleRowLayout.duoRowGap)) { content() }
+                .glideRingHost(focusScale: CircleRowLayout.focusScale, ring: CircleRowLayout.ring, gap: CircleRowLayout.ringGap)
         } else {
             // The 40 px around the circles keep the ring and glow of the first and last from being cut where the row scrolls; they
             // take no room in the layout (Android's scroll area gives them back: `bleed`), so the heading keeps its distance
@@ -226,6 +242,44 @@ struct CircleRow<Content: View>: View {
                 // The cut edges fade over 40 px where circles go on behind them; the mask reaches over the glow room
                 FocusScroll(axis: .horizontal, fades: FadeEdges(40), bleed: 40) { row }.scrollClipDisabled().leavesFocusToItems()
             }
+        }
+    }
+}
+
+/// Circles in centred rows, as many in each as fit the width (iPhone Duo), the items of a row on one top line.
+struct CircleFlow: Layout {
+    let gap: CGFloat
+    let rowGap: CGFloat
+
+    private func rows(_ width: CGFloat, _ subviews: Subviews) -> [(items: [(LayoutSubview, CGSize)], width: CGFloat, height: CGFloat)] {
+        var rows: [(items: [(LayoutSubview, CGSize)], width: CGFloat, height: CGFloat)] = []
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if let last = rows.last, last.width + gap + size.width <= width + 0.5 {
+                rows[rows.count - 1].items.append((view, size))
+                rows[rows.count - 1].width += gap + size.width
+                rows[rows.count - 1].height = max(last.height, size.height)
+            } else {
+                rows.append(([(view, size)], size.width, size.height))
+            }
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = rows(proposal.width ?? .infinity, subviews)
+        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0, height: rows.reduce(0) { $0 + $1.height } + rowGap * CGFloat(max(rows.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(bounds.width, subviews) {
+            var x = bounds.midX - row.width / 2
+            for (view, size) in row.items {
+                view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + gap
+            }
+            y += row.height + rowGap
         }
     }
 }
@@ -275,6 +329,8 @@ struct PairPCScreen: View {
     @Environment(HostStore.self) private var hosts
     @Environment(\.stage) private var stage
     @State private var searching = false
+    @Environment(\.duo) private var duo
+    private var scale: Double? { duo?.lowCircles }
 
     /// The focus id of a PC's circle.
     static func hostFocusID(_ hostID: String) -> String { "host-\(hostID)" }
@@ -316,17 +372,17 @@ struct PairPCScreen: View {
                         CircleItem(
                             icon: Symbols.desktopWindows, label: host.name, meta: L(PairList.status(host)),
                             metaDot: host.reachability == .online ? .onlineGreen : nil, selected: host.pin != nil,
-                            pulse: host.reachability == .online && host.pin == nil, focused: focused
+                            pulse: host.reachability == .online && host.pin == nil, scale: scale, focused: focused
                         )
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
                 FocusItem(id: "address", model: focus, action: onAddress) { focused in
-                    CircleItem(icon: Symbols.addAddress, label: L("pairing_pc_address"), meta: L("pairing_pc_address_hint"), focused: focused)
+                    CircleItem(icon: Symbols.addAddress, label: L("pairing_pc_address"), meta: L("pairing_pc_address_hint"), scale: scale, focused: focused)
                 }
                 .staggerEntrance(index: min(shown.count + 1, Motion.staggerCap))
                 FocusItem(id: "search", model: focus, action: searchAgain) { focused in
-                    CircleItem(icon: Symbols.refresh, label: L("pairing_pc_search_again"), meta: L("pairing_pc_network"), focused: focused)
+                    CircleItem(icon: Symbols.refresh, label: L("pairing_pc_search_again"), meta: L("pairing_pc_network"), scale: scale, focused: focused)
                 }
                 .staggerEntrance(index: min(shown.count + 2, Motion.staggerCap))
             }

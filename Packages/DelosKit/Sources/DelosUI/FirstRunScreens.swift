@@ -22,6 +22,7 @@ struct CreateProfileScreen: View {
     @State private var lastAvatar: Int
     @State private var measured: [Part: CGSize] = [:]
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
 
     init(
         editing: Bool, initial: Profile?, focus: FocusModel, actions: ShellActions,
@@ -58,6 +59,7 @@ struct CreateProfileScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(alignment: .topLeading) { probes.hidden().accessibilityHidden(true).allowsHitTesting(false) }
+        .onChange(of: DuoProfileDraft.Draft(name: name, avatar: avatar), initial: true) { _, now in DuoProfileDraft.shared.show(now) { index in pick(index) } }
         .onChange(of: focus.focused) { _, now in
             if let id = now as? String, id.hasPrefix("avatar-"), let index = Int(id.dropFirst(7)) { lastAvatar = index }
         }
@@ -77,7 +79,7 @@ struct CreateProfileScreen: View {
             compact: stage.compact, compactScale: stage.compactScale,
             compactRowGap: CreateProfileFit.rowGap(CreateProfileFit.avatar * stage.compactScale),
             areaToday: stage.contentArea().height, area: stage.contentArea(reach: reach).height,
-            width: stage.width - 2 * Compact.side - stage.safe.leading - stage.safe.trailing - 2 * reach)
+            width: stage.duo == nil ? stage.width - 2 * Compact.side - stage.safe.leading - stage.safe.trailing - 2 * reach : stage.width - stage.safe.trailing - 2 * Duo.margin)
     }
 
     private enum Part: Hashable { case heading, title, avatar, name, create, actions }
@@ -183,12 +185,17 @@ struct CreateProfileScreen: View {
                 .staggerEntrance(index: 0)
                 .padding(.bottom, stage.px(fit.headGap - fit.gap))
             avatarRow(side: 144, cell: AvatarGridLayout.cell) {
+                // iPhone Duo's upright area has the room for two rows, which scroll together
+                let rows = twoRows(fit) ? 2 : 1, inRow = n / rows
+                VStack(alignment: .leading, spacing: stage.px(CreateProfileFit.rowGap)) {
+                ForEach(0..<rows, id: \.self) { row in
                 HStack(alignment: .top, spacing: stage.px(stage.compact ? AvatarGridLayout.compactGap : AvatarGridLayout.wideGap)) {
-                    ForEach(Avatar.all) { a in
-                        var moves: [FocusDirection: AnyHashable] = [.down: AnyHashable(Self.changeNameID)]
+                    ForEach(Avatar.all[(row * inRow)..<((row + 1) * inRow)]) { a in
+                        var moves: [FocusDirection: AnyHashable] = [.down: row == rows - 1 ? AnyHashable(Self.changeNameID) : Self.avatarID(a.index + inRow)]
                         let _ = {
-                            if a.index == 0 { moves[.left] = Self.avatarID(n - 1) }
-                            if a.index == n - 1 { moves[.right] = Self.avatarID(0) }
+                            if row > 0 { moves[.up] = Self.avatarID(a.index - inRow) }
+                            if a.index == row * inRow { moves[.left] = Self.avatarID(a.index + inRow - 1) }
+                            if a.index == (row + 1) * inRow - 1 { moves[.right] = Self.avatarID(row * inRow) }
                         }()
                         FocusItem(id: Self.avatarID(a.index), model: focus, moves: moves, action: { pick(a.index) }) { focused in
                             CircleItem(icon: a.icon, label: a.label, big: false, avatar: a, selected: a.index == avatar, diameter: 144, width: 184,
@@ -196,6 +203,8 @@ struct CreateProfileScreen: View {
                         }
                         .staggerEntrance(index: min(a.index + 1, Motion.staggerCap))
                     }
+                }
+                }
                 }
                 .glideRingHost(focusScale: 1.16)
             }
@@ -227,6 +236,13 @@ struct CreateProfileScreen: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentAreaPadding(reach: FocusSpacing.pillReach()))
+    }
+
+    /// Whether a second row of avatars fits under the first on iPhone Duo.
+    private func twoRows(_ fit: CreateProfileFit.Fit) -> Bool {
+        guard duo != nil, let parts, fit.layout != .today else { return false }
+        return CreateProfileFit.height(fit.layout, parts, gap: fit.gap, headGap: fit.headGap, note: fit.note) + CreateProfileFit.rowGap + parts.avatar
+            <= stage.contentArea(reach: FocusSpacing.pillReach()).height
     }
 
     /// All avatars in rows. Up and down move to the same column; left at the start of a row and right at its end

@@ -74,7 +74,7 @@ struct Heading: View {
                     .font(DelosFonts.figtree(stage.tpx(26)))
                     .foregroundStyle(colors.text2.color)
                     .lineSpacing(stage.tpx(26) * 0.4)
-                    .frame(maxWidth: stage.px(stage.compact ? stage.width - 144 : 1000))
+                    .frame(maxWidth: stage.px(stage.compact ? stage.width - (stage.duo == nil ? 144 : stage.safe.trailing + 2 * Duo.margin) : 1000))
             }
         }
         .multilineTextAlignment(.center)

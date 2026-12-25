@@ -43,7 +43,8 @@ struct DeviceBenchmarkScreen: View {
     @State private var resultScroll = DpadScroll()
     /// The device slide's pages (DeviceDetailsFit, D-pad ← → while OK keeps the focus).
     @State private var devicePages = DeviceDetailsPages()
-    @Environment(\.stage) private var stage
+    @Environment(\.stage) private var shell
+    private var stage: Stage { shell.withoutRail }
     @Environment(\.reducedMotion) private var reducedMotion
 
     private final class InputOwner {}
@@ -65,6 +66,10 @@ struct DeviceBenchmarkScreen: View {
     private var isDone: Bool { if case .done = phase { true } else { false } }
 
     var body: some View {
+        whole.environment(\.stage, stage)
+    }
+
+    private var whole: some View {
         ZStack {
             Group {
                 switch phase {
