@@ -9,12 +9,14 @@ import SwiftUI
 /// PC instead (``DuoSeatedPanel``).
 struct DuoShellControls: View {
     let input: MenuInput?
-    let values: StreamSettings
+    let store: StreamSettingsStore
+    let profile: String
     /// The profile's palette: the controls' pressed colour.
     let palette: Palette
     let pc: SidePC?
     let clock: ClockFormat
     @State private var controls: GeranosControls?
+    @State private var shown: GeranosSettings?
     @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
@@ -37,17 +39,36 @@ struct DuoShellControls: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.easeOut(duration: Motion.fade / 1000), value: pad)
-        .onAppear { if controls == nil { controls = Self.controls(values, input: input) } }
+        .onAppear { if controls == nil { rebuild() } }
+        // Settings are open above the fold: what is changed there counts at once
+        .onChange(of: profile) { _, _ in rebuild() }
+        .onReceive(NotificationCenter.default.publisher(for: StreamSettingsStore.didSave)) { note in
+            // Not for every setting: it would let go of the button that is changing it
+            guard note.object as? String == profile, GeranosPrefs.read(Self.interface(store.load(profile: profile))) != shown else { return }
+            rebuild()
+        }
+    }
+
+    private func rebuild() {
+        let values = Self.interface(store.load(profile: profile))
+        controls?.stop()
+        shown = GeranosPrefs.read(values)
+        controls = Self.controls(values, input: input)
     }
 
     /// The player's DELOS Geranos for the interface: always up, no button that stays down after a tap, no mouse, and at full strength,
     /// as there is no picture under it.
-    static func controls(_ values: StreamSettings, input: MenuInput?) -> GeranosControls {
-        var values = values
+    static func interface(_ player: StreamSettings) -> StreamSettings {
+        var values = player
         values.set(.geranos, .bool(true))
         values.set(.geranosToggles, .bool(false))
         values.set(.geranosCamera, .text(GeranosCamera.stick.rawValue))
         values.set(.geranosOpacity, .int(100))
+        return values
+    }
+
+    /// [values]: the ``interface(_:)`` ones.
+    static func controls(_ values: StreamSettings, input: MenuInput?) -> GeranosControls {
         let haptics = GeranosHaptics(), id = ObjectIdentifier(haptics)
         return GeranosControls(values: values, output: GeranosOutput(send: { [weak input] in input?.virtualController($0, id: id) },
                                                                      tick: { haptics.tick() }))

@@ -133,11 +133,12 @@ public struct Duo: Equatable, Sendable {
     public let fold: CGRect?
     let safe: EdgeInsets
 
-    /// [size]: the interface scale (`Appearance.stageSize`).
-    public init(_ now: DuoWindow, size: Double = 1) {
+    /// The interface scale (`Appearance.stageSize`) does not count here: the parts are measured for both displays, and any other scale would
+    /// move the picture as the device opens.
+    public init(_ now: DuoWindow) {
         pose = now.pose
         window = CGRect(origin: .zero, size: now.size)
-        unit = size / Self.pixelsPerPoint
+        unit = 1 / Self.pixelsPerPoint
         safe = now.safe
         let folded = now.fold?.rect
         fold = now.fold?.active == true ? folded : nil
@@ -263,8 +264,10 @@ struct DuoProbe: UIViewRepresentable {
                 // The angle itself is not used: iOS says with it when the fold becomes active or inactive
                 addInteraction(UIHingeInteraction { [weak self] _, update in
                     guard let self else { return }
-                    hingeless = update.hinge == nil
-                    report()
+                    // Out of a window there is no hinge either, which says nothing about the device
+                    hingeless = update.hinge == nil && window != nil
+                    // Through the layout pass: the system lays a view out again only for the regions it read there
+                    setNeedsLayout()
                 })
             }
         }
@@ -289,13 +292,13 @@ struct DuoProbe: UIViewRepresentable {
             guard !hingeless, window.windowScene?.session.role == .windowApplication,
                   DuoWindow.isDuo(phone: traitCollection.userInterfaceIdiom == .phone, size: bounds.size)
             else { return DuoDevice.shared.clear() }
+            // The first iOS of iPhone Duo; without its regions a large window says nothing
+            guard #available(iOS 27.1, *) else { return DuoDevice.shared.clear() }
             var now = DuoWindow(size: bounds.size, safe: EdgeInsets(
                 top: safeAreaInsets.top, leading: safeAreaInsets.left, bottom: safeAreaInsets.bottom, trailing: safeAreaInsets.right))
-            if #available(iOS 27.1, *) {
-                now.fold = reservedRegions(kind: .division, options: .includeInactive).first.map { DuoFold(rect: $0.frame, active: $0.isActive) }
-                now.cameraBottom = reservedRegions(kind: .occlusion, options: .includeInactive)
-                    .filter { $0.frame.maxX > bounds.midX }.map { Double($0.frame.maxY) }.max() ?? 0
-            }
+            now.fold = reservedRegions(kind: .division, options: .includeInactive).first.map { DuoFold(rect: $0.frame, active: $0.isActive) }
+            now.cameraBottom = reservedRegions(kind: .occlusion, options: .includeInactive)
+                .filter { $0.frame.maxX > bounds.midX }.map { Double($0.frame.maxY) }.max() ?? 0
             DuoDevice.shared.report(now)
         }
     }

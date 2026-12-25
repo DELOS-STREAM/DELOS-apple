@@ -221,6 +221,8 @@ public final class Navigator {
         commandCapture = capture
     }
 
+    func owns(_ owner: AnyObject) -> Bool { inputOwner === owner }
+
     /// [owner]'s screen is gone: its capture and its hints go, unless another screen took them meanwhile.
     func releaseInput(_ owner: AnyObject) {
         clearHints(of: owner)

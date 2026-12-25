@@ -424,7 +424,8 @@ struct HomeScreen: View {
         }
         .onAppear { takeInput() }
         // They measure with the stage of the moment they were made: iPhone Duo's comes after the first layout, and changes with the pose
-        .onChange(of: stage) { _, _ in takeInput() }
+        // Never from a screen opened meanwhile: a stream takes the whole window, which changes the stage under Home as it leaves
+        .onChange(of: stage) { _, _ in if navigator.owns(focus) { takeInput() } }
         .onDisappear {
             navigator.releaseInput(focus)
             jumping?.cancel()

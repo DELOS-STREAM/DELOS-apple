@@ -1259,7 +1259,7 @@ public struct DelosRoot: View {
             .overlay {
                 // Over the scrims: the controls drive what is open above the fold too. The overview's viewer has its own controls there
                 if let duo, let lower = duo.lower, shellInFront, !navigator.chrome.viewer, textEntry.session == nil {
-                    DuoShellControls(input: input, values: streamSettings.load(profile: profiles.current?.id ?? ""),
+                    DuoShellControls(input: input, store: streamSettings, profile: profiles.current?.id ?? "",
                                      palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, pc: sidePC ?? startPC, clock: appearance.clock)
                         .duoPlaced(lower, in: duo)
                         .environment(\.stage, duo.stage(in: lower))
@@ -1275,11 +1275,10 @@ public struct DelosRoot: View {
         .background { DuoProbe().ignoresSafeArea() }
         // The one place where a pose becomes a layout: what stays does not move, the rest follows in this animation
         .onChange(of: DuoDevice.shared.window, initial: true) { old, now in
-            let next = now.map { Duo($0, size: appearance.stageSize) }
+            let next = now.map { Duo($0) }
             guard let shown = duo, let next, old != nil else { return duo = next }
             withAnimation(DuoMotion.animation(from: shown.pose, to: next.pose, reduced: systemReduceMotion || appearance.reducedMotion)) { duo = next }
         }
-        .onChange(of: appearance.stageSize) { _, size in duo = DuoDevice.shared.window.map { Duo($0, size: size) } }
         #endif
         // The shade follows a swipe, so it is already where the swipe left it when the swipe ends
         .onChange(of: playStation.swipe) { _, swipe in

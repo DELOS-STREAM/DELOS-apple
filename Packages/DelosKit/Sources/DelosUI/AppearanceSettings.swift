@@ -20,6 +20,8 @@ struct AppearanceForm: Equatable {
     var canVibrate = true
     /// DELOS can show its game on Discord (``discordPresenceAvailable``, the Mac): the Discord status row is shown.
     var offersDiscordPresence = false
+    /// iPhone Duo's layout is measured for both of its displays and has one scale (``Duo``).
+    var offersInterfaceSize = true
 
     /// Whether DELOS can show its game on Discord (`discordPresenceAvailable`, SettingsDevice.kt): only the Mac talks to the
     /// local Discord app; iPhone, iPad and Apple TV have no Rich Presence from apps.
@@ -69,8 +71,8 @@ struct AppearanceForm: Equatable {
         case .controls: canVibrate ? [hapticsRow] : []
         case .appearance:
             [themeRow] + (offersMaterialYou ? [materialYouRow] : [])
-                + [paletteRow, matchColorsRow, clockRow, backgroundRow, heroBackgroundRow, heroBlurRow, heroOpacityRow, interfaceSizeRow,
-                   motionRow]
+                + [paletteRow, matchColorsRow, clockRow, backgroundRow, heroBackgroundRow, heroBlurRow, heroOpacityRow]
+                + (offersInterfaceSize ? [interfaceSizeRow] : []) + [motionRow]
                 // Where the edges never blur the row would change nothing (``EdgeDissolve/sigma(_:lowPower:reducedMotion:light:)``)
                 + (LightLook.on ? [] : [edgeBlurRow])
                 + (offersDiscordPresence ? [discordPresenceRow] : [])

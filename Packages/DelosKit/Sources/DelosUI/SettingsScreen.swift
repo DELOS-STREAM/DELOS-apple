@@ -108,7 +108,8 @@ struct SettingsScreen: View {
 
     private var appearanceForm: AppearanceForm {
         AppearanceForm(appearance: appearance, offersMaterialYou: SystemAccent.supported, systemHue: SystemAccent.hue,
-                       canVibrate: DeviceHardware.interfaceHaptics, offersDiscordPresence: AppearanceForm.discordPresenceAvailable)
+                       canVibrate: DeviceHardware.interfaceHaptics, offersDiscordPresence: AppearanceForm.discordPresenceAvailable,
+                       offersInterfaceSize: DuoDevice.shared.window == nil)
     }
 
     private var coversForm: CoversForm {
