@@ -67,6 +67,7 @@ struct HomeMetrics: Equatable {
     let infoWidth: Double
     /// The row's left fade ends this far from the edge.
     let fadeStart: Double
+    let fadeStartClear: Double
     /// The row's right fade: opaque up to this far from the edge, clear at the least distance.
     let fadeSolid: Double
     let fadeClear: Double
@@ -86,6 +87,7 @@ struct HomeMetrics: Equatable {
         duo = HomeDuoLayout(stage: stage, duo: pose, rich: rich)
         rowInset = duo?.rowInset ?? 0
         fadeStart = duo?.fadeStart ?? RowFade.start
+        fadeStartClear = duo?.fadeStartClear ?? 0
         if let duo {
             titleTop = duo.top
             titleBox = HomeCompact.titleMax

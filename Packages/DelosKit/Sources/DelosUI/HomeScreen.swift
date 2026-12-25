@@ -340,12 +340,18 @@ struct HomeScreen: View {
             // The screen under the sheet blurs like under every layer
             .modifier(LayerBackdropBlur(active: sheetOpen))
             sheet(listed: listed)
-            overviewLayer(listed: listed)
+            // Where the overview stands is what the covers' frames are measured against. It takes the screen's size whatever it holds: a
+            // wider child made the whole screen wider and moved the flight beside its card (iPhone Duo)
+            ZStack(alignment: .topLeading) {
+                Color.clear.allowsHitTesting(false)
+                overviewLayer(listed: listed)
+            }
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+            .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { homeOrigin = $0 }
             HomeHintObserver(overview: overview, viewer: overview ?? duoLink.pictures, label: offeredNow ? LibraryFilter.hintLabel(filters) : nil,
                              sheetOpen: sheetOpen, navigator: navigator, focus: focus)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { homeOrigin = $0 }
         .screenModal(sheetOpen ? sheetFocus : overview?.focus ?? duoLink.pictures?.focus)
         // iPhone Duo: the library's filter is in the rail, and its left half shows what is open here
         .duoRailActions(duo?.rail != nil && offeredNow && overview == nil
@@ -416,17 +422,9 @@ struct HomeScreen: View {
                 sheetFocus.focus(LibraryFilterIDs.show)
             }
         }
-        .onAppear {
-            launcher.canOpen = { [metadata] app in metadata.hasOverview(app) }
-            launcher.isFocused = { [focus] app in focus.focused == AnyHashable(GameLibrary.id(app)) }
-            launcher.open = { app, release in openOverview(app, release: release) }
-            // The card at rest as its row lays it now: the flight back reads it in every frame (Android a109add1f)
-            launcher.restMoved = {
-                guard let session = overview, session.back != nil, let rest = cardFrame(session.app) else { return }
-                session.targets.rest = rest
-            }
-        }
-        .onAppear { navigator.takeInput(focus) { command in capture(command) } }
+        .onAppear { takeInput() }
+        // They measure with the stage of the moment they were made: iPhone Duo's comes after the first layout, and changes with the pose
+        .onChange(of: stage) { _, _ in takeInput() }
         .onDisappear {
             navigator.releaseInput(focus)
             jumping?.cancel()
@@ -434,6 +432,19 @@ struct HomeScreen: View {
         }
     }
 
+
+    /// The commands and what the covers ask of the overview run against this drawing of the screen.
+    private func takeInput() {
+        launcher.canOpen = { [metadata] app in metadata.hasOverview(app) }
+        launcher.isFocused = { [focus] app in focus.focused == AnyHashable(GameLibrary.id(app)) }
+        launcher.open = { app, release in openOverview(app, release: release) }
+        // The card at rest as its row lays it now: the flight back reads it in every frame (Android a109add1f)
+        launcher.restMoved = {
+            guard let session = overview, session.back != nil, let rest = cardFrame(session.app) else { return }
+            session.targets.rest = rest
+        }
+        navigator.takeInput(focus) { command in capture(command) }
+    }
 
     /// What iPhone Duo's left half has to know of this screen.
     private struct DuoShown: Equatable {
@@ -1150,7 +1161,7 @@ struct GameLibrary: View {
             // The ends fade where covers go on behind them, so the first and the last cover's ring and glow stay whole; the
             // mask reaches far above and below the row for the focused cover's glow and ring
             .scrollEdgeFade(.horizontal, FadeEdges(
-                start: FadeEdge(solid: metrics.fadeStart), end: FadeEdge(solid: metrics.fadeSolid, clear: metrics.fadeClear)),
+                start: FadeEdge(solid: metrics.fadeStart, clear: metrics.fadeStartClear), end: FadeEdge(solid: metrics.fadeSolid, clear: metrics.fadeClear)),
                 growth: .row, outset: 1000, dissolve: true, shift: follow.glide.shift)
             .padding(.trailing, stage.px(metrics.rowInset))
             .padding(.top, stage.px(metrics.coverTop - metrics.rowPad))

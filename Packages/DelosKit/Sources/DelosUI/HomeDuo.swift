@@ -53,6 +53,9 @@ struct HomeDuoLayout: Equatable {
     let rowStart: Double
     /// The row's edge fades: whole again before the focused cover's ring, and solid until the next cover shows.
     let fadeStart: Double, fadeEnd: Double
+    /// Nothing of the row shows this near the leading edge: beside the rail that is the fold's place when open, and what of the cover before
+    /// the focused one is left there would be a streak.
+    let fadeStartClear: Double
     /// The row ends this far from the stage's trailing edge: at the rail.
     let rowInset: Double
 
@@ -83,6 +86,7 @@ struct HomeDuoLayout: Equatable {
         rowInset = shape == .column ? stage.safe.trailing : 0
         // Two upright covers are whole beside the rail. The ring of an upright cover, whose growth is at most 10 on a side
         fadeStart = side + Self.rowIndent - 10 - HomeCompact.ring * HomeCompact.focusScale - 4
+        fadeStartClear = shape == .column ? 20 : 0
         fadeEnd = shape == .column ? 34 : HomeCompact.fadeSolid
         width = stage.width - rowInset - 2 * side
         let ringBottom: Double

@@ -290,7 +290,7 @@ struct LibraryFilterSheet: View {
                 Text(title)
                     .font(DelosFonts.unbounded(stage.tpx(29)))
                     .foregroundStyle(colors.text.color)
-                    .lineLimit(1)
+                    .lineLimit(stage.duo == nil ? 1 : 2)
             }
             .edgeDissolveItem()
             FocusScroll(axis: .horizontal) {
