@@ -283,8 +283,12 @@ struct DuoProbe: UIViewRepresentable {
         }
 
         private func report() {
-            guard !hingeless else { return DuoDevice.shared.clear() }
-            guard window != nil, DuoWindow.isDuo(phone: traitCollection.userInterfaceIdiom == .phone, size: bounds.size) else { return }
+            // Between two windows there is nothing to say; the next one reports
+            guard let window else { return }
+            // On a monitor (``ExternalDisplays``) any iPhone's window is large: that is no iPhone Duo, and back on the phone nothing of it stays
+            guard !hingeless, window.windowScene?.session.role == .windowApplication,
+                  DuoWindow.isDuo(phone: traitCollection.userInterfaceIdiom == .phone, size: bounds.size)
+            else { return DuoDevice.shared.clear() }
             var now = DuoWindow(size: bounds.size, safe: EdgeInsets(
                 top: safeAreaInsets.top, leading: safeAreaInsets.left, bottom: safeAreaInsets.bottom, trailing: safeAreaInsets.right))
             if #available(iOS 27.1, *) {
