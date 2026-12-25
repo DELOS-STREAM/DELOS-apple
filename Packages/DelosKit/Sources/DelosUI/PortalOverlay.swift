@@ -81,7 +81,8 @@ struct PortalOverlay: View {
         ZStack {
             scrim
             if LightLook.loops(reduced: reduced) {
-                TimelineView(.animation) { timeline in
+                // The rings that wait are an effect; the burst into the PC is a transition, at the display's own rate
+                TimelineView(.animation(minimumInterval: burst ? nil : AmbientSchedule.interval)) { timeline in
                     ripples(at: timeline.date)
                 }
             }

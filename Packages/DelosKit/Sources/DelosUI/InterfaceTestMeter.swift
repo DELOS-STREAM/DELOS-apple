@@ -52,7 +52,7 @@ final class InterfaceTestMeter: NSObject {
         #else
         link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         #endif
-        link?.preferredFrameRateRange = .gui
+        link?.preferredFrameRateRange = .effect()
         link?.add(to: .main, forMode: .common)
         glass.start()
         InterfaceTestSignals.start()

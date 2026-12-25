@@ -51,6 +51,12 @@ extension TimelineSchedule where Self == AmbientSchedule {
 }
 
 extension AmbientSchedule {
+    /// The shortest time between two frames of a decorative loop with a clock of its own, for `TimelineView(.animation(minimumInterval:))` and
+    /// ``SwiftUI/Animation/atEffectPace()``: ``period(fps:refresh:)`` at ``rate``. Nil on a display that shows no more than that anyway.
+    static func interval(refresh: Int) -> Double? { refresh > Int(rate) ? period(fps: rate, refresh: refresh) : nil }
+
+    @MainActor static var interval: Double? { interval(refresh: displayRefresh) }
+
     /// The refresh rate of the display the app is on (60 where it cannot be read).
     @MainActor static var displayRefresh: Int {
         #if os(macOS)

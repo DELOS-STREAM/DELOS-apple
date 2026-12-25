@@ -42,8 +42,7 @@ final class AnimatedFramesDriver: NSObject {
 
     func start(link: CADisplayLink) {
         stop()
-        let rate = Float(1 / AmbientSchedule.period(fps: AmbientSchedule.rate, refresh: AmbientSchedule.displayRefresh))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+        link.preferredFrameRateRange = .effect()
         link.isPaused = paused
         link.add(to: .main, forMode: .common)
         self.link = link

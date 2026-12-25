@@ -71,8 +71,7 @@ final class HeroTiltDriver: NSObject {
     func start(link: CADisplayLink?) {
         stop()
         guard let link else { return }
-        let rate = Float(1 / AmbientSchedule.period(fps: AmbientSchedule.rate, refresh: AmbientSchedule.displayRefresh))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+        link.preferredFrameRateRange = .effect()
         link.isPaused = idle
         link.add(to: .main, forMode: .common)
         self.link = link
@@ -125,6 +124,7 @@ final class HeroTiltDriver: NSObject {
         tilt.duration = HeroMotion.period
         tilt.repeatCount = .infinity
         tilt.isRemovedOnCompletion = false
+        tilt.preferredFrameRateRange = .effect()
         let turn = HeroMotion.turn(at: Date.now.timeIntervalSinceReferenceDate)
         tilt.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - turn * HeroMotion.period
         layer.transform = pose(turn)

@@ -39,11 +39,13 @@ struct PulseOutline {
             animation.keyTimes = times
             animation.calculationMode = .linear
             animation.duration = Self.period
+            animation.preferredFrameRateRange = .effect()
         }
         group.animations = [paths, opacities]
         group.duration = Self.period
         group.repeatCount = .infinity
         group.isRemovedOnCompletion = false
+        group.preferredFrameRateRange = .effect()
         // The same phase as the timeline's (seconds since the reference date, modulo the period), so a copy matches it
         let phase = Date.now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period)
         group.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - phase
