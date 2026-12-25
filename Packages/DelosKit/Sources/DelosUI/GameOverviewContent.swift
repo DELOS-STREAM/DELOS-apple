@@ -609,7 +609,8 @@ enum OverviewSize {
 /// tags move to the glance strip too, no cue. ``tablet`` (owner, 2026-12-18, #306; prototype `build/tablet-proto/gameinfo.html`, B
 /// "Header and gallery"): today's header with the cover grown by the room share, then About and the launch trailer side by side on
 /// the first page (``OverviewBand``); the Screenshots and videos section stays on the page under them (owner, 2026-12-19).
-enum OverviewHeaderLayout: Equatable, Sendable { case tablet, today, c, c2 }
+/// ``duo``: iPhone Duo's first page (``OverviewDuoShape``, GameOverviewDuo.swift), which About ends.
+enum OverviewHeaderLayout: Equatable, Sendable { case tablet, today, c, c2, duo }
 
 /// What the header needs (stage px, as measured): [buttons] Play + App settings with their gap, [ratings] the ratings row,
 /// [titleWord] the title's longest word, [header] today's column height at a column width, [columnC] / [columnC2] C's and C2's
@@ -636,9 +637,11 @@ struct OverviewHeaderFit: Equatable, Sendable {
     var roundSettings: Bool
     /// The tablet's band of About and the launch trailer; nil in every other layout.
     var band: OverviewBand? = nil
+    /// How iPhone Duo is held; nil in every other layout.
+    var duo: OverviewDuoShape? = nil
 
     /// The compact sections (sides 72, About and Your streaming stacked where narrow, pictures × the compact scale) go with C.
-    var compact: Bool { layout == .c || layout == .c2 }
+    var compact: Bool { layout == .c || layout == .c2 || layout == .duo }
 
     static let today = OverviewHeaderFit(layout: .today, side: OverviewSize.side, cover: OverviewSize.coverW, coverHeight: OverviewSize.coverH,
                                          column: 0, roundSettings: false)

@@ -28,6 +28,7 @@ struct StreamStatsOverlay: View {
     var sentFPS: Double = 0
     let motion: StatsMotion
     var ticker = StatsTicker()
+    @Environment(\.streamDuo) private var duo
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reducedMotion
@@ -163,6 +164,8 @@ struct StreamStatsOverlay: View {
         let shape = RoundedRectangle(cornerRadius: stage.px(18), style: .continuous)
         let bounce = stage.px(Motion.rollBounce)
         let box = motion.box.value(at: now)
+        // The picture of iPhone Duo held upright is hardly higher than the panel
+        let edge = duo?.picture == nil ? M.statsEdgeInset : 26
         // Past either end the box goes rollBounce at the spring's peak, whatever its height
         func past(_ over: Double) -> CGFloat { CGFloat(min(max(over / Motion.springPeak, 0), 1)) * bounce }
         return StatsShrinkLayout(shrink: past(-box)) {
@@ -191,8 +194,8 @@ struct StreamStatsOverlay: View {
         .opacity(min(max(motion.pill.value(at: now), 0), 1))
         .padding(.leading, stage.px(M.statsEdgeInset + stage.safe.leading))
         .padding(.trailing, stage.px(M.statsEdgeInset + stage.safe.trailing))
-        .padding(.top, position.top ? stage.px(M.statsEdgeInset + stage.safe.top) : 0)
-        .padding(.bottom, position.top ? 0 : stage.px(M.statsEdgeInset + stage.safe.bottom))
+        .padding(.top, position.top ? stage.px(edge + stage.safe.top) : 0)
+        .padding(.bottom, position.top ? 0 : stage.px(edge + stage.safe.bottom))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Self.alignment(position))
         .allowsHitTesting(false)
     }
@@ -252,6 +255,13 @@ struct StreamStatsOverlay: View {
         }
     }
 
+    /// Full with everything is this high with its margins, and without the trace, stage pixels.
+    private static let traceRoom = 590.0, formatRoom = 524.0
+
+    /// Over the picture of iPhone Duo held upright, which is lower than any other stage, the trace leaves first, then the format; the
+    /// panel never reaches the touch controls under the picture.
+    private func fullFits(_ height: Double) -> Bool { duo?.picture == nil || stage.height >= height }
+
     private func fullBody(now: Double, readings: [String], labels: [String], shown: Set<StatsMetric>) -> some View {
         let base = stage.px(16)
         let zero = DelosFonts.width("0", DelosFonts.monoFont(base))
@@ -297,23 +307,25 @@ struct StreamStatsOverlay: View {
             Rectangle().fill(colors.line.color).frame(height: stage.px(1)).padding(.top, stage.px(8) - stage.px(1))
             Spacer().frame(height: stage.px(6))
             // Frame time trace: the last 42 real presentation intervals around the target line; nothing drawn without them
-            VStack(spacing: stage.px(2)) {
-                HStack {
-                    Text(L("stats_overlay_trace")).lineLimit(1)
-                    Spacer(minLength: stage.px(8))
-                    Text(intervals != nil && target > 0
-                         ? L("stats_overlay_chart_target", String(format: "%.1f", locale: locale, target))
-                         : L("stats_overlay_unmeasured"))
-                        .lineLimit(1)
+            if fullFits(Self.traceRoom) {
+                VStack(spacing: stage.px(2)) {
+                    HStack {
+                        Text(L("stats_overlay_trace")).lineLimit(1)
+                        Spacer(minLength: stage.px(8))
+                        Text(intervals != nil && target > 0
+                             ? L("stats_overlay_chart_target", String(format: "%.1f", locale: locale, target))
+                             : L("stats_overlay_unmeasured"))
+                            .lineLimit(1)
+                    }
+                    .font(small)
+                    .foregroundStyle(colors.text2.color)
+                    StatsTrace(intervals: target > 0 ? intervals : nil, target: target, line: colors.line, stroke: colors.accent2Text,
+                               width: stage.px(1.55), dot: stage.px(1))
+                        .frame(height: stage.px(30))
                 }
-                .font(small)
-                .foregroundStyle(colors.text2.color)
-                StatsTrace(intervals: target > 0 ? intervals : nil, target: target, line: colors.line, stroke: colors.accent2Text,
-                           width: stage.px(1.55), dot: stage.px(1))
-                    .frame(height: stage.px(30))
+                .padding(.top, stage.px(4)).padding(.bottom, stage.px(5))
+                .opacity(band(0).opacity).offset(y: band(0).offset)
             }
-            .padding(.top, stage.px(4)).padding(.bottom, stage.px(5))
-            .opacity(band(0).opacity).offset(y: band(0).offset)
             HStack(alignment: .top, spacing: stage.px(12)) {
                 VStack(spacing: stage.px(6)) {
                     group(L("stats_overlay_cadence"), StatsMetric.range(.received, through: .judder))
@@ -326,19 +338,21 @@ struct StreamStatsOverlay: View {
                 group(L("stats_overlay_timing"), StatsMetric.range(.host, through: .sharpen), rules: true)
                     .opacity(band(1).opacity).offset(y: band(1).offset)
             }
-            Spacer().frame(height: stage.px(6))
-            VStack(alignment: .leading, spacing: 0) {
-                kicker(L("stats_overlay_format"), size: 12, tracking: 0.08, color: colors.accent2Text).padding(.bottom, stage.px(2))
-                HStack(alignment: .top, spacing: stage.px(12)) {
-                    ForEach(0..<2, id: \.self) { column in
-                        VStack(spacing: 0) {
-                            ForEach(format.enumerated().filter { $0.offset % 2 == column }.map(\.element), id: \.self) { datum($0) }
+            if fullFits(Self.formatRoom) {
+                Spacer().frame(height: stage.px(6))
+                VStack(alignment: .leading, spacing: 0) {
+                    kicker(L("stats_overlay_format"), size: 12, tracking: 0.08, color: colors.accent2Text).padding(.bottom, stage.px(2))
+                    HStack(alignment: .top, spacing: stage.px(12)) {
+                        ForEach(0..<2, id: \.self) { column in
+                            VStack(spacing: 0) {
+                                ForEach(format.enumerated().filter { $0.offset % 2 == column }.map(\.element), id: \.self) { datum($0) }
+                            }
+                            .frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: .infinity)
                     }
                 }
+                .opacity(band(3).opacity).offset(y: band(3).offset)
             }
-            .opacity(band(3).opacity).offset(y: band(3).offset)
         }
     }
 
@@ -398,22 +412,26 @@ struct StreamStatsOverlay: View {
         }
         func divider() -> some View { Rectangle().fill(colors.line.color).frame(width: px(1), height: px(28)) }
 
+        // A part of iPhone Duo's window is narrower than any other stage: three pinned readings alone, the loss runs with the others
+        let bare = duo != nil && stage.width < 900
         let signAndPins = Group {
-            HStack(spacing: px(10)) {
-                Text(verbatim: Symbols.overlay)
-                    .font(DelosFonts.symbol(px(24), filled: false))
-                    .foregroundStyle(colors.accentText.color)
-                Text(verbatim: sign)
-                    .font(DelosFonts.mono(px(15), weight: 650))
-                    .tracking(px(15) * 0.07)
-                    .foregroundStyle(colors.accentText.color)
-                    .lineLimit(1)
-                    .fixedSize()
+            if !bare {
+                HStack(spacing: px(10)) {
+                    Text(verbatim: Symbols.overlay)
+                        .font(DelosFonts.symbol(px(24), filled: false))
+                        .foregroundStyle(colors.accentText.color)
+                    Text(verbatim: sign)
+                        .font(DelosFonts.mono(px(15), weight: 650))
+                        .tracking(px(15) * 0.07)
+                        .foregroundStyle(colors.accentText.color)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                .allowsHitTesting(false)
+                divider()
             }
-            .allowsHitTesting(false)
-            divider()
             HStack(spacing: px(20)) {
-                ForEach(Array(StatsMetric.pins.enumerated()), id: \.element) { i, metric in datum(metric, pin: true, shortLabel: short?[i]) }
+                ForEach(Array(StatsMetric.pins.prefix(bare ? 3 : 4).enumerated()), id: \.element) { i, metric in datum(metric, pin: true, shortLabel: short?[i]) }
             }
             .allowsHitTesting(false)
         }
@@ -428,7 +446,7 @@ struct StreamStatsOverlay: View {
                             .foregroundStyle(colors.accent2Text.color)
                             .lineLimit(1)
                             .fixedSize()
-                        ForEach(group.metrics, id: \.self) { datum($0, pin: false) }
+                        ForEach(bare && group.section == 4 ? [.loss] + group.metrics : group.metrics, id: \.self) { datum($0, pin: false) }
                     }
                 }
                 .padding(.trailing, px(32))

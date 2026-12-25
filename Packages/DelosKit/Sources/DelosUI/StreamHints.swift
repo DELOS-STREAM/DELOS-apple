@@ -117,6 +117,8 @@ final class StreamFirstUseHints {
 struct StreamHintLayers: View {
     let hints: StreamFirstUseHints
     let menuOpen: Bool
+    /// iPhone Duo's window: the hints stand on one side of the fold, by the edge they speak of.
+    var duo: StreamDuo?
     @Environment(\.reducedMotion) private var reduced
     /// The bottom hint's height (stage px) once placed, and the room a centred hint leaves under it, taken once as both appear so it
     /// never jumps when the other goes (`StreamHints.android.kt · StreamHintLayer`).
@@ -136,6 +138,7 @@ struct StreamHintLayers: View {
     }
 
     var body: some View {
+        let part = duo.map { $0.clamshell ? $0.bottom : $0.single }
         ZStack {
             if !menuOpen {
                 ZStack {
@@ -147,6 +150,7 @@ struct StreamHintLayers: View {
                 ForEach(hints.shown, id: \.kind) { hint in
                     FirstUseHintLayer(kind: hint.kind, content: hint.content, place: place(hint.kind), header: .edge, footer: .edge, dim: 0,
                                       onPlaced: hint.kind == .stream ? { bottomHeight = $0.height } : nil) { hints.finish(hint.kind) }
+                        .streamPart(part, of: duo)
                 }
             }
         }

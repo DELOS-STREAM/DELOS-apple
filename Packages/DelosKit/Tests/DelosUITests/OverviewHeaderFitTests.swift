@@ -197,6 +197,7 @@ import Testing
                     #expect(max(f.coverHeight, n.columnC(f.column)) + n.cue <= area + 0.5, "\(name) \(s)")
                     #expect(f.column >= max(n.buttons, OverviewSize.columnMin))
                 case .c2: #expect(f.column >= OverviewSize.columnMin, "\(name) \(s)")
+                case .duo: Issue.record("iPhone Duo's alone: \(name) \(s)")
                 }
             }
         }
@@ -226,6 +227,7 @@ import Testing
             case .today: #expect(max(OverviewSize.coverH, n.header(f.column) + 2 * breath) + n.cue <= a, "\(id)")
             case .c: #expect(max(f.coverHeight, n.columnC(f.column) + breath) + n.cue <= a + 0.5, "\(id)")
             case .c2: #expect(max(f.coverHeight, n.columnC2(f.column) + breath) <= a + 0.5, "\(id)")
+            case .duo: Issue.record("iPhone Duo's alone: \(id)")
             }
         } }
     }

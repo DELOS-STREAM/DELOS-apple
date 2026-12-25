@@ -72,6 +72,12 @@ public struct DuoWindow: Equatable, Sendable {
     @ObservationIgnored private var pending: DuoWindow?
     @ObservationIgnored private var flush: Task<Void, Never>?
 
+    func clear() {
+        pending = nil
+        reported = nil
+        if window != nil { window = nil }
+    }
+
     /// The size, the safe area and the fold come in callbacks of their own: the last report of a turn of the run loop counts, so no
     /// pose between two of them is laid out. The first one counts at once.
     func report(_ now: DuoWindow) {
@@ -247,12 +253,19 @@ struct DuoProbe: UIViewRepresentable {
     func updateUIView(_ view: ProbeView, context: Context) {}
 
     final class ProbeView: UIView {
+        /// The system says this device has no hinge: a large window (iPhone Mirroring, a monitor) does not make it iPhone Duo.
+        private var hingeless = false
+
         override init(frame: CGRect) {
             super.init(frame: frame)
             isUserInteractionEnabled = false
             if #available(iOS 27.1, *) {
                 // The angle itself is not used: iOS says with it when the fold becomes active or inactive
-                addInteraction(UIHingeInteraction { [weak self] _, _ in self?.report() })
+                addInteraction(UIHingeInteraction { [weak self] _, update in
+                    guard let self else { return }
+                    hingeless = update.hinge == nil
+                    report()
+                })
             }
         }
 
@@ -270,6 +283,7 @@ struct DuoProbe: UIViewRepresentable {
         }
 
         private func report() {
+            guard !hingeless else { return DuoDevice.shared.clear() }
             guard window != nil, DuoWindow.isDuo(phone: traitCollection.userInterfaceIdiom == .phone, size: bounds.size) else { return }
             var now = DuoWindow(size: bounds.size, safe: EdgeInsets(
                 top: safeAreaInsets.top, leading: safeAreaInsets.left, bottom: safeAreaInsets.bottom, trailing: safeAreaInsets.right))
