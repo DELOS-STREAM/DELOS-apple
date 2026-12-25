@@ -422,6 +422,10 @@ struct ArtworkFilterSheet: View {
     /// The compact sheet's options' greatest height (stage px; Android ArtworkScreen.kt:1136 `optionsMax`): it lies over the
     /// toolbar, shows the live count in place of its title and scrolls its options. Nil on the other shapes.
     var optionsMax: Double? = nil
+    /// Beside iPhone Duo's rail: the header on two lines, each row's name above its options.
+    private var stacked: Bool { stage.duo != nil }
+    /// What the second line of its header takes, and the gap above it, stage px.
+    static let stackedLine = ArtworkLayout.toolbarHeight, stackedGap = 20.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -439,36 +443,8 @@ struct ArtworkFilterSheet: View {
         let shape = RoundedRectangle(cornerRadius: stage.px(40), style: .continuous)
         // The header's pills and the options breathe apart (Android ArtworkScreen.kt `FilterSheetLayer`, `ArtworkLayout.SHEET_HEADER`)
         VStack(alignment: .leading, spacing: stage.px(ArtworkLayout.sheetHeader.rest)) {
-            HStack(spacing: stage.px(24)) {
-                if optionsMax == nil {
-                    Text(L("filters_art_title"))
-                        .font(DelosFonts.unbounded(stage.tpx(34)))
-                        .foregroundStyle(colors.text.color)
-                        .lineLimit(1)
-                }
-                if let images = state.images {
-                    Text(state.tab.resultLine(shown: images, total: state.total, all: false))
-                        .font(DelosFonts.figtree(stage.tpx(22), .semibold))
-                        .foregroundStyle(colors.accent3Text.color)
-                        .lineLimit(1)
-                        .padding(.horizontal, stage.px(22))
-                        .padding(.vertical, stage.px(8))
-                        .background {
-                            Capsule().fill(colors.accent.opacity(0.16).color)
-                                .overlay(Capsule().strokeBorder(colors.accent.opacity(0.45).color, lineWidth: stage.px(1)))
-                        }
-                }
-                if state.refreshing { RingSpinner(size: 30) }
-                Spacer(minLength: 0)
-                // Reset and Done share one ring that glides between them, and are far enough apart for it
-                ChipGlideHost(look: .pill) {
-                    FocusRow(gap: 24, anchor: .end) {
-                        resetPill(active: filters.active)
-                        FocusItem(id: Self.doneID, model: focus, clickCue: .back, action: onClose) { focused in
-                            ToolbarPill(label: L("filters_art_done"), icon: Symbols.check, focused: focused, glyph: .north)
-                        }
-                    }
-                }
+            Group {
+                if stacked { stackedHeader(active: filters.active) } else { header(active: filters.active) }
             }
             .padding(.bottom, stage.px(8))
             .breathingSpace(ArtworkLayout.sheetHeader, beforeLit: focus.focused == AnyHashable(Self.doneID) || focus.focused == AnyHashable(Self.resetID),
@@ -502,12 +478,82 @@ struct ArtworkFilterSheet: View {
         }
     }
 
+    private func header(active: Bool) -> some View {
+        HStack(spacing: stage.px(24)) {
+            if optionsMax == nil { title }
+            count
+            Spacer(minLength: 0)
+            // Reset and Done share one ring that glides between them, and are far enough apart for it
+            ChipGlideHost(look: .pill) {
+                FocusRow(gap: 24, anchor: .end) {
+                    resetPill(active: active)
+                    donePill
+                }
+            }
+        }
+    }
+
+    /// The title with Done, then the count with Reset; Reset under the count where the language has no room beside it.
+    private func stackedHeader(active: Bool) -> some View {
+        ChipGlideHost(look: .pill) {
+            VStack(spacing: stage.px(Self.stackedGap)) {
+                HStack(spacing: stage.px(24)) {
+                    title.frame(maxWidth: .infinity, alignment: .leading)
+                    donePill
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: stage.px(24)) {
+                        count
+                        Spacer(minLength: 0)
+                        resetPill(active: active)
+                    }
+                    VStack(alignment: .leading, spacing: stage.px(Self.stackedGap)) {
+                        HStack(spacing: stage.px(24)) { count }
+                        resetPill(active: active)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+    }
+
+    private var donePill: some View {
+        FocusItem(id: Self.doneID, model: focus, clickCue: .back, action: onClose) { focused in
+            ToolbarPill(label: L("filters_art_done"), icon: Symbols.check, focused: focused, glyph: .north)
+        }
+    }
+
+    private var title: some View {
+        Text(L("filters_art_title"))
+            .font(DelosFonts.unbounded(stage.tpx(34)))
+            .foregroundStyle(colors.text.color)
+            .lineLimit(1)
+            .minimumScaleFactor(stacked ? 0.8 : 1)
+    }
+
+    /// The live count.
+    @ViewBuilder private var count: some View {
+        if let images = state.images {
+            Text(state.tab.resultLine(shown: images, total: state.total, all: false))
+                .font(DelosFonts.figtree(stage.tpx(22), .semibold))
+                .foregroundStyle(colors.accent3Text.color)
+                .lineLimit(1)
+                .padding(.horizontal, stage.px(22))
+                .padding(.vertical, stage.px(8))
+                .background {
+                    Capsule().fill(colors.accent.opacity(0.16).color)
+                        .overlay(Capsule().strokeBorder(colors.accent.opacity(0.45).color, lineWidth: stage.px(1)))
+                }
+        }
+        if state.refreshing { RingSpinner(size: 30) }
+    }
+
     private var options: some View {
         let kind = state.tab.kind
         let filters = state.filters
         return ChipGlideHost {
                 // Each divider splits one full chip gap between the neighbouring rows.
-                VStack(alignment: .leading, spacing: stage.px(GlideLook.chipGap / 2)) {
+                VStack(alignment: .leading, spacing: stage.px(stacked ? 12 : GlideLook.chipGap / 2)) {
                     if ArtFilterRules.hasType(kind) {
                         row(icon: Symbols.movie, title: L("filters_art_row_type")) {
                             ForEach(ArtType.allCases, id: \.self) { type in
@@ -589,7 +635,8 @@ struct ArtworkFilterSheet: View {
     private func row<Options: View>(icon: String, title: String, @ViewBuilder options: @escaping () -> Options) -> some View {
         // The compact sheet's rows: a narrower disc and gaps, a wider name column (ArtworkScreen.kt:1190-1193)
         let compact = optionsMax != nil
-        return HStack(spacing: stage.px(compact ? 20 : 30)) {
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(-2))) : AnyLayout(HStackLayout(spacing: stage.px(compact ? 20 : 30)))
+        return layout {
             HStack(spacing: stage.px(compact ? 14 : 18)) {
                 SymbolView(symbol: icon, size: 28, color: colors.accent2Text, filled: true)
                     .frame(width: stage.px(compact ? 44 : 52), height: stage.px(compact ? 44 : 52))
@@ -599,7 +646,7 @@ struct ArtworkFilterSheet: View {
                     .foregroundStyle(colors.text.color)
                     .lineLimit(1)
             }
-            .frame(width: stage.px(compact ? 310 : 270), alignment: .leading)
+            .frame(width: stacked ? nil : stage.px(compact ? 310 : 270), alignment: .leading)
             FocusScroll(axis: .horizontal) {
                 // Every chip keeps its whole label; the row scrolls instead
                 HStack(spacing: stage.px(GlideLook.chipGap)) { options() }

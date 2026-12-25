@@ -75,9 +75,14 @@ struct OverviewDock: View {
     var caption = false
     /// The volume folds into Mute: Left / Right on Mute change it, a small bar shows above it while it is focused.
     var muteOnly = false
+    /// One display of iPhone Duo wide: the transport and Mute stand in the middle as one group (``OverviewViewerDuo/tight(_:)``).
+    var tight = false
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
+
+    /// The group is as wide as previous … next (564), a gap and Mute: how far its transport is left of the middle and Mute right of it.
+    private static let tightShift = (26.0 + 72) / 2, tightMute = (564.0 + 26) / 2
 
     private var video: OverviewVideo { session.video }
     private var controls: OverviewViewerControls { video.controls }
@@ -107,6 +112,7 @@ struct OverviewDock: View {
             let rowY = stage.px(playable ? 94 : 74)
             let videoRowY = stage.px(94)
             let middleWidth = playable ? stage.px(564) : pageWidth + stage.px(204)
+            let shift = tight && playable ? stage.px(Self.tightShift) : 0
             let infoWidth = Self.infoWidth(width: width, pageWidth: pageWidth, px: stage.px)
             ZStack(alignment: .bottom) {
                 // Only the glass changes its size through the morph (a scaled glass would squash its rounded corners); its
@@ -123,11 +129,11 @@ struct OverviewDock: View {
                     .offset(y: -stage.px(172) + (playable ? 0 : stage.px(Self.hiddenDrop)))
                     .shownWhen(playable)
                 navigation(.previous, symbol: Symbols.playerPrevious, enabled: index > 0) { go(index - 1) }
-                    .offset(x: -(middleWidth - stage.px(76)) / 2, y: -rowY + stage.px(38))
+                    .offset(x: -(middleWidth - stage.px(76)) / 2 - shift, y: -rowY + stage.px(38))
                 transport
                     .opacity(playable ? 1 : 0)
                     .animation(OverviewViewerMotion.animation(reduced: reduced), value: playable)
-                    .offset(y: -videoRowY + stage.px(62) + (playable ? 0 : stage.px(Self.hiddenDrop)))
+                    .offset(x: -shift, y: -videoRowY + stage.px(62) + (playable ? 0 : stage.px(Self.hiddenDrop)))
                     .shownWhen(playable)
                 pages
                     .opacity(playable ? 0 : 1)
@@ -135,11 +141,11 @@ struct OverviewDock: View {
                     .offset(y: -rowY + stage.px(38))
                     .shownWhen(!playable)
                 navigation(.next, symbol: Symbols.playerNext, enabled: index + 1 < media.count) { go(index + 1) }
-                    .offset(x: (middleWidth - stage.px(76)) / 2, y: -rowY + stage.px(38))
+                    .offset(x: (middleWidth - stage.px(76)) / 2 - shift, y: -rowY + stage.px(38))
                 sound
                     .videoPart(playable, reduced: reduced)
                     // Mute alone keeps the sound's right edge (Android `rect(w - 180, …, 72, 72)`)
-                    .offset(x: width / 2 - stage.px(44 + (muteOnly ? 36 : 128)), y: -videoRowY + stage.px(36) + (playable ? 0 : stage.px(Self.hiddenDrop)))
+                    .offset(x: tight ? stage.px(Self.tightMute) : width / 2 - stage.px(44 + (muteOnly ? 36 : 128)), y: -videoRowY + stage.px(36) + (playable ? 0 : stage.px(Self.hiddenDrop)))
                     .shownWhen(playable)
             }
             .frame(width: width, height: stage.px(248), alignment: .bottom)

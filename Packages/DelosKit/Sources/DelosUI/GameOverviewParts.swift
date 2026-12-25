@@ -363,6 +363,8 @@ struct OverviewTag: View {
 /// An age rating badge with its organization and descriptors (`.age`): PEGI in its colors, ESRB white.
 struct AgeBadge: View {
     let rating: GameDetails.AgeRating?
+    /// The badge alone, its texts read out.
+    var bare = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -384,18 +386,21 @@ struct AgeBadge: View {
                 .padding(.horizontal, stage.px(8))
                 .frame(minWidth: stage.px(54), minHeight: stage.px(54))
                 .background(RoundedRectangle(cornerRadius: stage.px(rating?.organization == "PEGI" || rating == nil ? 12 : 6)).fill(badgeColor))
-            VStack(alignment: .leading, spacing: 0) {
-                Text(rating.map { "\($0.organization) \($0.rating)" } ?? L("overview_not_rated"))
-                    .font(DelosFonts.figtree(stage.tpx(24))).foregroundStyle(colors.text.color)
-                    .lineLimit(1).truncationMode(.tail)
-                // At most two lines in at most 520 px, as on Android (GameOverview.kt AgeRatingView): a long list of
-                // descriptors made the ratings row wider than a narrow window (iPhone Duo's outer display)
-                Text(rating.map { $0.descriptors.isEmpty ? L("overview_no_descriptors") : $0.descriptors.joined(separator: ", ") } ?? L("overview_no_age_rating"))
-                    .font(DelosFonts.figtree(stage.tpx(17))).foregroundStyle(colors.text3.color)
-                    .lineLimit(2).truncationMode(.tail)
+            if !bare {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(rating.map { "\($0.organization) \($0.rating)" } ?? L("overview_not_rated"))
+                        .font(DelosFonts.figtree(stage.tpx(24))).foregroundStyle(colors.text.color)
+                        .lineLimit(1).truncationMode(.tail)
+                    // At most two lines in at most 520 px, as on Android (GameOverview.kt AgeRatingView): a long list of
+                    // descriptors made the ratings row wider than a narrow window (iPhone Duo's outer display)
+                    Text(rating.map { $0.descriptors.isEmpty ? L("overview_no_descriptors") : $0.descriptors.joined(separator: ", ") } ?? L("overview_no_age_rating"))
+                        .font(DelosFonts.figtree(stage.tpx(17))).foregroundStyle(colors.text3.color)
+                        .lineLimit(2).truncationMode(.tail)
+                }
+                .frame(maxWidth: stage.px(520), alignment: .leading)
             }
-            .frame(maxWidth: stage.px(520), alignment: .leading)
         }
+        .modifier(RoundButtonLabel(round: bare, label: rating.map { "\($0.organization) \($0.rating)" } ?? L("overview_not_rated")))
         // Its own width, never more than the ratings row offers (RatingsFlow): the texts end in an ellipsis there
         .fixedSize(horizontal: false, vertical: true)
     }
