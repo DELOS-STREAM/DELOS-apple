@@ -46,7 +46,10 @@ struct DialogLayer: View {
     /// Where the focus starts: the first field, or the confirm button of a dialog without fields (a question).
     static func firstFocus(_ spec: DialogSpec) -> AnyHashable { spec.fields.isEmpty ? confirmID : fieldID(0) }
 
-    private var pairedFields: Bool { duo?.low == true && spec.fields.count == 2 }
+    /// The arrangement when typing began, kept until it ends (``DialogLayout/paired(low:fields:held:)``).
+    @State private var heldPair: Bool?
+    private var pairedFields: Bool { DialogLayout.paired(low: duo?.low == true, fields: spec.fields.count, held: heldPair) }
+    private var beingTyped: Bool { typing != nil || textEntry?.session != nil }
 
     private var dialogFields: some View {
         ForEach(spec.fields.indices, id: \.self) { index in
@@ -181,7 +184,7 @@ struct DialogLayer: View {
         .frame(width: stage.px(width))
         // With the keyboard up the card ends a gap above it, measured from its own top (inventory F-04: the padding below the layer
         // alone left a two-field card under the keyboard with its Passwords bar)
-        .frame(maxHeight: keyboardTop.flatMap { top in cardTop > 0 ? max(top - cardTop - stage.px(DialogLayout.keyboardGap), 0) : nil })
+        .modifier(DialogHeightCap(height: keyboardTop.flatMap { top in cardTop > 0 ? max(top - cardTop - stage.px(DialogLayout.keyboardGap), 0) : nil }))
         .background {
             GlassShape(shape, tint: colors.surface3, role: .panel)
                 .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
@@ -216,6 +219,7 @@ struct DialogLayer: View {
         .contentAreaPadding(keyboardTop == nil ? .statusBar : .edge)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { layerBottom = $0 }
         .onChange(of: typing != nil) { _, now in navigator.textEditing(now) }
+        .onChange(of: beingTyped, initial: true) { _, now in heldPair = now ? pairedFields : nil }
         .onChange(of: navigator.isEditingText) { _, now in if !now { typing = nil } }
         .onChange(of: textEntry?.session == nil) { _, ended in
             if ended { typing = nil }
@@ -259,6 +263,9 @@ struct DialogLayer: View {
 enum DialogLayout {
     /// Between the title, the note and the fields.
     static let stackGap = 22.0
+    /// Whether the fields stand side by side: two of them in iPhone Duo's [low] clamshell and tent. While one is typed in they stay as they were when
+    /// typing began ([held]): the other arrangement is made of new fields, which would close the keyboard when the device is folded.
+    static func paired(low: Bool, fields: Int, held: Bool?) -> Bool { held ?? (low && fields == 2) }
     /// A text field's focus look (Android `FIELD_LOOK`): 84 px high, 1.05 with a 4 px ring 4 px out inside its scale.
     static let fieldLook = FocusLook(scale: 1.05, outset: 4, band: 4)
     static let fieldHeight = 84.0
@@ -319,6 +326,31 @@ struct DialogStack: Layout {
         // The scroll's ideal height is its content's
         let body = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
         return (CGSize(width: body.width, height: min(body.height, room ?? .infinity)), footer)
+    }
+}
+
+/// The card's height limit over the keyboard. A frame with a limit takes all of that height; on iPhone Duo, whose upright inner display has far more room
+/// than the card needs, the card keeps its own.
+private struct DialogHeightCap: ViewModifier {
+    let height: CGFloat?
+    @Environment(\.duo) private var duo
+
+    func body(content: Content) -> some View {
+        if duo == nil { content.frame(maxHeight: height) } else { CappedHeight(max: height ?? .infinity) { content } }
+    }
+
+    private struct CappedHeight: Layout {
+        let max: CGFloat
+
+        private func room(_ proposal: ProposedViewSize) -> ProposedViewSize {
+            ProposedViewSize(width: proposal.width, height: proposal.height.map { min($0, max) } ?? (max.isFinite ? max : nil))
+        }
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { subviews[0].sizeThatFits(room(proposal)) }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews[0].place(at: bounds.origin, proposal: room(proposal))
+        }
     }
 }
 

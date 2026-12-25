@@ -261,6 +261,10 @@ struct LibraryFilterSheet: View {
                 .frame(width: stage.px(64), height: stage.px(64))
                 .background { GlassShape(Circle(), tint: colors.surface).overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
                 .focusLook(focused, scale: GlideLook.pill.scale, ring: GlideLook.pill.ring, glowBlur: 50, glowY: 18)
+                // A finger's target is 77 (44 points); the row keeps the circle's own size
+                .padding(stage.px(6.5))
+                .contentShape(Circle())
+                .padding(-stage.px(6.5))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(L("filters_reset"))
         } else {
