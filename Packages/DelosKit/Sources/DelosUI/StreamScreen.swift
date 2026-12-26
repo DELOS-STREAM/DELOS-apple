@@ -599,6 +599,7 @@ struct StreamContent: View {
     var body: some View {
         let duo = duo
         content(duo)
+            .erased()
             .environment(\.streamDuo, duo)
             .environment(\.stage, duo.map { $0.stage(in: $0.duo.window) } ?? stage)
             // Before the first picture and at every fold: what the fingers hold comes up, then the window is divided anew
@@ -664,6 +665,7 @@ struct StreamContent: View {
                     // Beside a camera cutout the picture keeps out of the safe area at the sides (#166); the black lies under it
                     .ignoresSafeArea(edges: duo != nil ? [] : controller.besideCutout ? .vertical : .all)
                     .modifier(StreamSurfacePlace(duo: duo))
+                    .erased()
                     .opacity(pictureOpacity(cover))
                     // The stream behind the menu is blurred (it follows the gradient behind the tiles)
                     // Sharp while the Upscaler or Visuals page is open, so its changes can be judged (StreamMenuRoot.kt:167-170,298-300)
@@ -675,6 +677,7 @@ struct StreamContent: View {
                         value: controller.menuOpen)
                 }
             }
+            .erased()
             #if os(iOS)
             // The clamshell's lower half: a calm dark ground from the fold down
             if let duo, duo.clamshell, controller.phase == .streaming {
@@ -765,6 +768,7 @@ struct StreamContent: View {
                         StreamConnectionNotice(text: notice).streamPart(duo?.picture ?? duo?.single, of: duo)
                     }
                 }
+                .erased()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay {
                     StreamHintLayers(hints: controller.firstUse, menuOpen: controller.menuOpen && dockShown, duo: duo, stays: menuStays)
@@ -795,6 +799,7 @@ struct StreamContent: View {
             }
             #endif
         }
+        .erased()
         .onAppear {
             if director == nil { director = makeDirector() }
         }

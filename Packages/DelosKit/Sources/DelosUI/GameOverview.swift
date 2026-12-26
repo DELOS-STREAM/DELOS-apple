@@ -372,6 +372,7 @@ struct GameOverview: View {
                 .frame(width: duo?.column.width, height: duo?.column.height)
             if duo != nil { OverviewDuoStill(session: session, veil: veil) }
         }
+        .erased()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .environment(\.overviewLayout, fit)
         // Centred over the cue it points at, its caret down at it; its text says "below" (owner, 2026-12-18: anchored, it moves off
@@ -424,6 +425,7 @@ struct GameOverview: View {
                     // other section, Screenshots and videos included (owner, 2026-12-19)
                     ForEach(duo ? duoSections(content, side: side) : OverviewContent.pageSections(content.sections, banded: layout.band != nil), id: \.self) { section in
                         sectionView(section, content: content)
+                            .erased()
                             .modifier(DuoFinalText(width: pageWidth))
                             .padding(.top, stage.px(OverviewDuoSize.section(layout.duo)))
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
@@ -443,6 +445,7 @@ struct GameOverview: View {
                         .modifier(PageLeave(shown: session.shown))
                 }
             }
+            .erased()
             .padding(.leading, stage.px(start))
             .padding(.trailing, stage.px(layout.side + stage.safe.trailing))
             // The last line scrolls up into the content area, clear of the hint bar (80 px more than the area's
@@ -451,6 +454,7 @@ struct GameOverview: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             // Touch shows its focus too: a first tap only focuses (focus-first), and the ring says so
             .overviewRingHost(session.ring, hidden: session.viewer != nil || !session.shown)
+            .erased()
             // iPhone Duo: the page's rise and sink are its content's. The scroll view itself jumped the whole way in one frame as the page
             // closed (iOS 27.2, 40 frames a second of a recording)
             .animation(session.shown ? OverviewMotion.settle : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageSink / 1000)) {
@@ -461,6 +465,7 @@ struct GameOverview: View {
             .transaction(value: self.duo) { if session.scroll > 1 || veil.swaps(to: self.duo, scroll: session.scroll) { $0.animation = nil } }
         }
         .scrollPosition(Binding(get: { session.position }, set: { session.position = $0 }))
+        .erased()
         .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { globalTop = $0 }
         .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, now in
             session.scroll = now
@@ -494,8 +499,10 @@ struct GameOverview: View {
                 ], startPoint: .top, endPoint: .bottom)
             }
         }
+        .erased()
         .onChange(of: session.focus.focused) { _, now in focused(now, content: content) }
         .environment(\.focusReveal, nil)
+        .erased()
     }
 
     /// The focus moved: scroll the focused section to its line and count the streaming numbers when their section appears.

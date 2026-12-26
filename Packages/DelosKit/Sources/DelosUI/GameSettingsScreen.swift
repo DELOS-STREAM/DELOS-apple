@@ -160,6 +160,7 @@ struct GameSettingsScreen: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
             }
+            .erased()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .tabSwipe(turn: turn, selected: tab, place: { GameSettingsModel.tabs.firstIndex(of: $0) ?? 0 }, count: GameSettingsModel.tabs.count) {
                 select(GameSettingsModel.step(tab, by: $0), sound: .tab)
@@ -172,6 +173,7 @@ struct GameSettingsScreen: View {
                     onReset: model.isCustom(row.id) ? { @MainActor in resetFromPopup(row.id) } : nil, onClose: { closePopup() })
             }
         }
+        .erased()
         .coordinateSpace(.named(Self.space))
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of the app's settings are measured in the background
         .task(id: model.form.gpuSize) { await GpuFitRunner.shared.measure(model.form.gpuSize) }
@@ -183,6 +185,7 @@ struct GameSettingsScreen: View {
             navigator.takeInput(focus) { command in capture(command) }
             if focusedRow == nil { focus.focus(Self.firstFocus()) }
         }
+        .erased()
         // iPhone Duo folded or unfolded: Automatic resolution and Device native describe the display the app is on now
         .onChange(of: WindowPixels.of(CGSize(width: stage.width, height: stage.height), scale: stage.scale)) { model.device = .current }
         .onChange(of: duo?.rail == nil) { if popup != nil { closePopup() } }
