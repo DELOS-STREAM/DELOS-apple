@@ -129,7 +129,7 @@ struct PlateSurface: View {
                 .background { PlateGlow(size: size, tint: tint) }
                 .frame(width: size.width, height: size.height)
         }
-        .duoTravel("plate")
+        .duoTravel("plate", told: true)
     }
 }
 

@@ -55,6 +55,8 @@ struct DuoStand: Equatable {
     /// The scroll view it is in, by its name.
     var room = ""
     var cut: DuoCut?
+    /// That scroll view shows what comes in from outside of it on the way (``DuoRoomGate``).
+    var opens = false
     /// What it steps back with when another one crosses: a circle and its label.
     var pair: String?
     /// It steps back for every other one, however short its way is.
@@ -143,12 +145,15 @@ enum DuoWays {
         old.filter { id, stand in
             guard stand.seen else { return false }
             guard let next = now[id] else { return true }
-            return stand.turns(next) || emerges(stand, room: next.room, cut: next.cut)
+            return stand.turns(next) || emerges(stand, next)
         }.keys.sorted()
     }
 
-    /// Whether an element that goes from [old] to another part of the screen, seen in [cut], comes out of an edge or goes under one.
-    static func emerges(_ old: DuoStand, room: String, cut: DuoCut?) -> Bool { old.room != room && (cut != nil || old.cut?.cuts(old.rect) == true) }
+    /// Whether an element that goes from [old] to another part of the screen comes out of an edge or goes under one.
+    static func emerges(_ old: DuoStand, _ now: DuoStand) -> Bool {
+        guard old.room != now.room else { return false }
+        return old.cut?.cuts(old.rect) == true || now.cut.map { !now.opens || $0.cuts(now.rect) } == true
+    }
 
     /// The elements that would cross another one on the way though they stand clear of it before and after, and on which part of the way. The one that
     /// moves least keeps its way free, so of two that cross the farther traveller fades; two that both step back do so while they meet, too.
@@ -283,6 +288,8 @@ struct DuoPath: Hashable, Sendable {
     private(set) var changes = 0
     /// Counted already, and not read since.
     @ObservationIgnored private var changing = false
+    /// How many movements have begun.
+    @ObservationIgnored fileprivate private(set) var departures = 0
     @ObservationIgnored fileprivate var rooms: [String: DuoRoom] = [:]
     /// The drawings of each element, the shown one last: the one that leaves is laid out once more after the new one has come, and a page that slides away
     /// lies beside the next one for a while.
@@ -305,7 +312,7 @@ struct DuoPath: Hashable, Sendable {
         var yields: Bool
 
         @MainActor var stand: DuoStand {
-            DuoStand(rect: rect.offsetBy(dx: room.origin.x, dy: room.origin.y), size: size, look: look, wraps: wraps, room: room.name, cut: room.cut, pair: pair, yields: yields)
+            DuoStand(rect: rect.offsetBy(dx: room.origin.x, dy: room.origin.y), size: size, look: look, wraps: wraps, room: room.name, cut: room.cut, opens: room.opens, pair: pair, yields: yields)
         }
     }
 
@@ -352,6 +359,7 @@ struct DuoPath: Hashable, Sendable {
 
     /// [way]: how far a movement that is still running has come.
     fileprivate func depart(at way: Double?) {
+        departures += 1
         let old = before
         before = drawings.compactMapValues { $0.last.map { ($0.stand, $0.owner.picture) } }
         if let way {
@@ -359,7 +367,8 @@ struct DuoPath: Hashable, Sendable {
                 before[id]!.stand.rect = DuoWays.between(was.stand.rect, before[id]!.stand.rect, at: way)
             }
         }
-        for room in rooms.values { room.old = room.cut }
+        let seen = Set(before.values.map(\.stand.room))
+        for (name, room) in rooms { room.old = seen.contains(name) ? room.cut : nil }
         (dims, passes) = (nil, [:])
     }
 
@@ -391,7 +400,7 @@ struct DuoPath: Hashable, Sendable {
         guard let old = before[id]?.stand, old.seen else { return DuoTrip(from: nil, way: way, clear: min(max(over(id).left, 0.5), 0.95)) }
         // As the first frame is made the new places are not known yet, and nothing is on its way
         return DuoTrip(from: old.rect, scale: old.size / size, way: way, anchor: anchor, dims: way > 0 ? crossing[id] : nil, turns: old.look != look,
-                       surface: surface, moves: old.room != room, emerges: DuoWays.emerges(old, room: room, cut: rooms[room]?.cut), clear: over(id).reached)
+                       surface: surface, moves: old.room != room, emerges: drawings[id]?.last.map { DuoWays.emerges(old, $0.stand) } ?? false, clear: over(id).reached)
     }
 
     fileprivate struct Leaver: Identifiable {
@@ -427,6 +436,8 @@ struct DuoPath: Hashable, Sendable {
     /// Where its scroll view begins in the window, and its content in the scroll view. What moves around a scroll view (a screen that comes in) is not
     /// reported in its content. No scroll view: the window's corner, and the content in the window.
     fileprivate var window = CGPoint.zero
+    /// ``DuoStand/opens``.
+    fileprivate var opens = false
     fileprivate var content = CGPoint.zero
     /// What of the window it is seen in; [old]: in the layout before, while its elements travel.
     fileprivate(set) var cut: DuoCut?
@@ -478,12 +489,13 @@ extension View {
     /// An element of a scene: the one with the same [id] in the next layout is the same one. [look]: what makes its picture another one (a text's
     /// lines); then the old one fades on the way and the new one comes in. [size]: its text's size, which changes with it on the way. [surface]: it
     /// stands on a ``DuoSurface``, which does not fade with its look; its content is a ``duoInk()``. [anchor]: the point that travels, where its text
-    /// begins. [wraps]: it is a text as wide as its lines, so another size is another look. [pair]: the element it steps back with where another one
+    /// begins. [wraps]: it is a text as wide as its lines, so another size is another look. [told]: it goes by the place it reported: what a
+    /// list draws from its rows' anchors is not told in time that the list scrolled. [pair]: the element it steps back with where another one
     /// crosses. [yields]: it steps back for every other one that it crosses. Nil: no element. What is in an element is a part of it and does not travel by
     /// itself.
-    func duoTravel(_ id: String?, look: AnyHashable? = nil, size: Double = 1, surface: Bool = false, wraps: Bool = false, pair: String? = nil, yields: Bool = false,
+    func duoTravel(_ id: String?, look: AnyHashable? = nil, size: Double = 1, surface: Bool = false, wraps: Bool = false, pair: String? = nil, yields: Bool = false, told: Bool = false,
                    anchor: UnitPoint = .topLeading) -> some View {
-        DuoTraveller(id: id, look: look, size: size, surface: surface, wraps: wraps, pair: pair, yields: yields, anchor: anchor, content: self)
+        DuoTraveller(id: id, look: look, size: size, surface: surface, wraps: wraps, pair: pair, yields: yields, told: told, anchor: anchor, content: self)
     }
 
     /// What stands on a travelling element's surface.
@@ -535,6 +547,7 @@ private struct DuoRoomSpace: ViewModifier {
         let scene = scene ?? around, room = scene?.room(name)
         if band == nil, !tells { room?.cut = cut }
         if let window { room?.window = window }
+        room?.opens = tells
         let scrolls = tells || window != nil
         return content
             .environment(\.duoRoom, room)
@@ -605,6 +618,7 @@ private struct DuoTraveller<Content: View>: View {
     let wraps: Bool
     let pair: String?
     let yields: Bool
+    let told: Bool
     let anchor: UnitPoint
     let content: Content
     @Environment(\.duoScene) private var scene
@@ -612,7 +626,7 @@ private struct DuoTraveller<Content: View>: View {
 
     var body: some View {
         if let id, let scene, leaves == nil {
-            DuoElement(id: id, look: look, size: size, surface: surface, wraps: wraps, pair: pair, yields: yields, anchor: anchor, content: content, scene: scene)
+            DuoElement(id: id, look: look, size: size, surface: surface, wraps: wraps, pair: pair, yields: yields, told: told, anchor: anchor, content: content, scene: scene)
         } else {
             content
         }
@@ -622,6 +636,8 @@ private struct DuoTraveller<Content: View>: View {
 /// One drawing of an element; its place as last laid out.
 @MainActor private final class DuoOwner {
     var rect: CGRect?
+    /// The movement (``DuoTravelScene/departures``) in or after which it reported that place.
+    var departure = 0
     /// It as it was drawn last.
     var picture: (DuoLeaves) -> AnyView = { _ in AnyView(EmptyView()) }
     /// It is not shown. One that comes back with its state (a variant of `ViewThatFits`) has the place it had, which no geometry change reports.
@@ -636,6 +652,7 @@ private struct DuoElement<Content: View>: View {
     let wraps: Bool
     let pair: String?
     let yields: Bool
+    let told: Bool
     let anchor: UnitPoint
     let content: Content
     let scene: DuoTravelScene
@@ -645,15 +662,16 @@ private struct DuoElement<Content: View>: View {
 
     var body: some View {
         let trip = scene.trip(id, room: room?.name ?? "", size: size, look: look, surface: surface, anchor: anchor), cut = room?.cut
+        let resting = told && trip != nil ? restingPlace(way: trip?.way ?? 0) : nil
         let _ = owner.picture = { [content, environment] fades in AnyView(content.environment(\.duoLeaves, fades).environment(\.self, environment)) }
         content
             .environment(\.duoTrip, trip)
             .environment(\.duoScene, nil)
             .opacity(trip?.opacity ?? 1)
-            .visualEffect { [trip, cut, anchor, wraps] effect, proxy in
+            .visualEffect { [trip, cut, anchor, wraps, resting] effect, proxy in
                 var place = (offset: CGSize.zero, scale: 1.0), shown = 1.0
                 if var trip {
-                    let rest = proxy.frame(in: .global)
+                    let rest = resting ?? proxy.frame(in: .global)
                     // What the new layout does not show fades where it was
                     if trip.from != nil, cut?.shows(rest) == false { (shown, trip.way) = (trip.moves ? 0 : trip.oldOpacity, 0) }
                     place = trip.place(rest)
@@ -675,9 +693,16 @@ private struct DuoElement<Content: View>: View {
             }
     }
 
+    /// Where it reported to rest in the new layout, once it has; every report on the way asks anew.
+    private func restingPlace(way: Double) -> CGRect? {
+        _ = scene.changes
+        guard let room, let rect = owner.rect, way > 0 || owner.departure == scene.departures else { return nil }
+        return rect.offsetBy(dx: room.origin.x, dy: room.origin.y)
+    }
+
     private func stands(_ rect: CGRect) {
         guard let room else { return }
-        owner.rect = rect
+        (owner.rect, owner.departure) = (rect, scene.departures)
         scene.stands(id, owner: owner, room: room, rect: rect, size: size, look: look, surface: surface, wraps: wraps, pair: pair, yields: yields)
     }
 }
@@ -748,7 +773,8 @@ struct DuoRoomGate: View {
         let _ = scene?.changes
         let room = scene?.room(name)
         if let cut = room?.cut, let way = DuoTravel.shared.way {
-            let now = room?.old.map { DuoCut.between($0, cut, at: way) } ?? cut
+            // A scroll view that only the new layout has shows everything at first
+            let now = DuoCut.between(room?.old ?? DuoCut(rect: cut.rect.insetBy(dx: 0, dy: -400)), cut, at: way)
             Color.clear.overlay(alignment: .topLeading) {
                 DuoCutShade(cut: DuoCut(rect: CGRect(x: 0, y: 0, width: 4000, height: now.rect.height), top: now.top, bottom: now.bottom))
                     .offset(x: -2000, y: now.rect.minY - cut.rect.minY)

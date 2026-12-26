@@ -65,6 +65,7 @@ struct SideMenuHeader: View {
                     pcLine
                 }
             }
+            .duoTravel("who")
             .padding(.horizontal, stage.px(12))
             Group {
                 if duo == nil { besides(texts) } else {
@@ -82,14 +83,16 @@ struct SideMenuHeader: View {
             .padding(.vertical, stage.px(18))
             .padding(.horizontal, stage.px(24))
             .frame(maxWidth: .infinity, alignment: .leading)
+            .duoInk()
             .background {
                 let shape = RoundedRectangle(cornerRadius: stage.px(24), style: .continuous)
-                shape.fill(colors.surface.color).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                DuoSurface { shape.fill(colors.surface.color).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
             }
+            .duoTravel("playtime", surface: true)
             .padding(.horizontal, stage.px(12))
             .padding(.top, stage.px(22))
             .padding(.bottom, stage.px(24))
-            Rectangle().fill(colors.line.color).frame(height: stage.px(1))
+            DuoSurface { Rectangle().fill(colors.line.color) }.frame(height: stage.px(1)).duoTravel("line")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, stage.px(14))

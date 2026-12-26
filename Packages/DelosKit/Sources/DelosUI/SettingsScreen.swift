@@ -1169,6 +1169,7 @@ struct SettingRowView: View {
                             valueLine(value).fixedSize().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { valueWidth = $0 }
                         }
                         .hidden()
+                        .environment(\.duoScene, nil)
                     }
                     .onChange(of: needsStack, initial: true) { _, now in rowStack?.report(row.id, need: now) }
                     .onDisappear { rowStack?.leave(row.id) }
@@ -1231,8 +1232,8 @@ struct SettingRowView: View {
     @ViewBuilder private var pillValue: some View {
         switch row.value {
         case .choice(let label, let options, let selected):
-            SelectorPill(focused: focused) {
-                ChoiceValue(index: selected ?? 0, count: options.count, arrows: focused ? colors.accent2Text : colors.text3, onStep: onStep, spread: true) {
+            SelectorPill(focused: focused, element: stage.duo == nil ? nil : row.element("pill")) {
+                ChoiceValue(index: selected ?? 0, count: options.count, arrows: focused ? colors.accent2Text : colors.text3, onStep: onStep, spread: true, element: row.element("value")) {
                     HStack(spacing: stage.px(12)) {
                         if let swatch = row.swatch {
                             Circle().fill(swatch.color).frame(width: stage.px(26), height: stage.px(26))
@@ -1244,9 +1245,9 @@ struct SettingRowView: View {
                 }
             }
         case let .slider(value, range, step, divisor, unit):
-            SelectorPill(focused: focused) {
+            SelectorPill(focused: focused, element: stage.duo == nil ? nil : row.element("pill")) {
                 SettingSlider(value: value, range: range, step: step, divisor: divisor, unit: unit, minText: row.sliderMinText, zones: row.sliderZones,
-                              focused: focused, fill: true, onChange: onSlide)
+                              focused: focused, fill: true, element: row.element("value"), onChange: onSlide)
             }
         default:
             value.fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity, alignment: .leading)
@@ -1335,10 +1336,12 @@ struct SettingRowView: View {
             MarqueeLabel(text: row.label, active: focused)
                 .font(DelosFonts.figtree(stage.tpx(28), .semibold))
                 .foregroundStyle(colors.text.color)
+                .duoTravel(row.element("name"), size: 28, wraps: true)
             if let subtitle = row.productSubtitle {
                 Text(subtitle)
                     .font(DelosFonts.figtree(stage.tpx(21)))
                     .foregroundStyle(colors.text3.color)
+                    .duoTravel(row.element("subtitle"), wraps: true)
             }
         }
         .modifier(Greyed(on: !row.enabled))

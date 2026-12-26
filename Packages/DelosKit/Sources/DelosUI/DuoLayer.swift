@@ -192,6 +192,7 @@ private struct DuoLayer: ViewModifier {
         let rect = duo.map(area)
         content
             .environment(\.stage, duo.flatMap { duo in rect.map { duo.stage(in: $0) } } ?? stage)
+            .environment(\.duoPlace, rect?.origin)
             .frame(width: rect?.width, height: rect?.height)
             .padding(.trailing, duo.flatMap { duo in rect.map { duo.main.maxX - $0.maxX } } ?? 0)
             .padding(.top, rect?.minY ?? 0)

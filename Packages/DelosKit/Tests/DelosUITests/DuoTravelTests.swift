@@ -68,6 +68,38 @@ import Testing
         #expect(DuoTrip(from: nil, way: 0).place(now).offset == .zero)
     }
 
+    /// Two that both step back for a third one do not lie over each other while it is gone.
+    @Test func twoThatStepBackKeepClearOfEachOther() throws {
+        let old = ["rest": at(0, 200), "first": at(0, 100), "second": at(0, 0)]
+        let now = ["rest": at(0, 210), "first": at(0, 300), "second": at(0, 700)]
+        let crossing = DuoWays.crossing(old, now)
+        let first = try #require(crossing["first"]), second = try #require(crossing["second"])
+        for way in stride(from: 0.0, through: 1, by: 0.05) {
+            let a = DuoWays.between(old["first"]!.rect, now["first"]!.rect, at: way), b = DuoWays.between(old["second"]!.rect, now["second"]!.rect, at: way)
+            if a.intersection(b).height > 4 { #expect(first.contains(way) || second.contains(way)) }
+        }
+    }
+
+    @Test func whatYieldsStepsBackHoweverShortItsWay() {
+        var card = at(0, 200), there = at(0, 150)
+        (card.yields, there.yields) = (true, true)
+        #expect(Array(DuoWays.crossing(["card": card, "tile": at(0, 100)], ["card": there, "tile": at(0, 400)]).keys) == ["card"])
+    }
+
+    /// From the page into a list that shows what comes in, an element is drawn once more only where an edge cuts it.
+    @Test func anElementThatNoEdgeCutsJustTravelsIntoAScrollView() {
+        var inside = at(0, 200, in: "list", cut: Self.half), cut = at(0, 440, in: "list", cut: Self.half)
+        (inside.opens, cut.opens) = (true, true)
+        #expect(!DuoWays.emerges(at(0, 0), inside) && DuoWays.emerges(at(0, 0), cut))
+        #expect(DuoWays.emerges(at(0, 0), at(0, 200, in: "page", cut: Self.half)), "the page's mask hides what comes from outside")
+    }
+
+    @Test func aRowThatGoesOnFadesAtItsEnd() {
+        let row = DuoCut(rect: CGRect(x: 0, y: -1000, width: 400, height: 3000), trailing: 60)
+        #expect(!row.cuts(CGRect(x: 200, y: 0, width: 100, height: 100)) && row.cuts(CGRect(x: 280, y: 0, width: 100, height: 100)))
+        #expect(row.shows(CGRect(x: 300, y: 0, width: 100, height: 100)) && !row.shows(CGRect(x: 380, y: 0, width: 100, height: 100)))
+    }
+
     @Test func aPageOpensBeforeItsElementsNeedItAndClosesWithThem() {
         #expect(DuoCut.between(Self.half, Self.page, at: 0) == Self.half && DuoCut.between(Self.half, Self.page, at: 0.3).rect == Self.page.rect)
         #expect(DuoCut.between(Self.page, Self.half, at: 0.5).rect.height == 600 && DuoCut.between(Self.page, Self.half, at: 1) == Self.half)

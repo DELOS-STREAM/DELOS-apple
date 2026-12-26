@@ -26,6 +26,8 @@ struct DialogLayer: View {
     @State private var entered = false
     @Environment(\.delosColors) private var colors
     @State private var rowWidth = 0.0
+    /// The card and what is on it travel between iPhone Duo's layouts.
+    @State private var scene = DuoTravelScene()
     @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
@@ -53,14 +55,23 @@ struct DialogLayer: View {
 
     private var dialogFields: some View {
         ForEach(spec.fields.indices, id: \.self) { index in
-            DialogFieldView(
-                field: spec.fields[index], value: $values[index], index: index, typing: $typing, focus: layers.focus,
-                width: pairedFields ? min(DialogLayout.fieldWidth, (width - 2 * padding - DialogLayout.duoFieldGap) / 2 - 16) : DialogLayout.fieldWidth, title: spec.title
-            ) {
-                // Return in a field before the last types on in the next one, the keyboard stays up (inventory G-18)
-                if index == spec.fields.count - 1 { confirm() } else { layers.focus.focus(Self.fieldID(index + 1)); typing = index + 1 }
+            let width = pairedFields ? min(DialogLayout.fieldWidth, (width - 2 * padding - DialogLayout.duoFieldGap) / 2 - 16) : DialogLayout.fieldWidth
+            Group {
+                if duo == nil { dialogField(index, width: width) } else {
+                    DuoSized(rest: CGSize(width: stage.px(width), height: stage.px(DialogLayout.fieldHeight))) { dialogField(index, width: $0.width / stage.scale) }
+                        .duoTravel("field-\(index)")
+                }
             }
             .staggerEntrance(index: index + 2, base: Motion.menuDelay)
+        }
+    }
+
+    private func dialogField(_ index: Int, width: Double) -> some View {
+        DialogFieldView(
+            field: spec.fields[index], value: $values[index], index: index, typing: $typing, focus: layers.focus, width: width, title: spec.title
+        ) {
+            // Return in a field before the last types on in the next one, the keyboard stays up (inventory G-18)
+            if index == spec.fields.count - 1 { confirm() } else { layers.focus.focus(Self.fieldID(index + 1)); typing = index + 1 }
         }
     }
 
@@ -77,6 +88,7 @@ struct DialogLayer: View {
             .hidden()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            .environment(\.duoScene, nil)
         }
     }
 
@@ -100,6 +112,7 @@ struct DialogLayer: View {
                 PillButton(label: alternative.label, icon: alternative.icon, focused: focused, compact: duo?.low != true)
             }
         }
+        .duoTravel("alternative", look: duo?.low == true)
     }
 
     private var width: Double { duo?.low == true ? min(DialogLayout.duoLow, stage.width - stage.safe.leading - stage.safe.trailing - 2 * 48) : DialogLayout.cardWidth(stage) }
@@ -113,6 +126,7 @@ struct DialogLayer: View {
                 .font(DelosFonts.unbounded(stage.tpx(38)))
                 .foregroundStyle(colors.text.color)
                 .fixedSize(horizontal: false, vertical: true)
+                .duoTravel("title", wraps: true, anchor: .top)
                 .staggerEntrance(index: 0, base: Motion.menuDelay)
             Text(spec.note.keepingLines)
                 .font(DelosFonts.figtree(stage.tpx(26)))
@@ -120,6 +134,7 @@ struct DialogLayer: View {
                 .lineSpacing(stage.tpx(26) * (1.4 - 1.2))
                 .foregroundStyle(colors.text2.color)
                 .fixedSize(horizontal: false, vertical: true)
+                .duoTravel("note", wraps: true, anchor: .top)
                 .staggerEntrance(index: 1, base: Motion.menuDelay)
             if fields {
                 Group {
@@ -143,10 +158,10 @@ struct DialogLayer: View {
             let low = duo?.low == true
             FocusRow(gap: low ? DialogLayout.duoButtonGap : stage.compact ? Compact.buttonGap : 24) {
                 FocusItem(id: Self.confirmID, model: layers.focus, action: confirm) { focused in
-                    PillButton(label: spec.confirm, icon: Symbols.check, primary: true, focused: focused)
+                    PillButton(label: spec.confirm, icon: Symbols.check, primary: true, focused: focused).duoTravel("confirm")
                 }
                 FocusItem(id: Self.cancelID, model: layers.focus, clickCue: .back, action: layers.back) { focused in
-                    PillButton(label: L("common_cancel"), focused: focused)
+                    PillButton(label: L("common_cancel"), focused: focused).duoTravel("cancel")
                 }
                 if low, let alternative = spec.alternative { alternativeItem(alternative) }
             }
@@ -174,10 +189,11 @@ struct DialogLayer: View {
             // The scroll clips its sides: it reaches out over the card's whole side padding, so the focused field's
             // ring (scaled 1.05 across the field's width) is whole. It ignores the keyboard: the card stands above it itself, the scroll must not also
             // push its content up (the field ended above the screen)
-            FocusScroll(axis: .vertical, fades: FadeEdges(DialogLayout.fade), dissolve: false) {
+            FocusScroll(axis: .vertical, fades: FadeEdges(DialogLayout.fade), dissolve: false, room: duo == nil ? nil : "card") {
                 body.frame(maxWidth: .infinity).padding(.horizontal, stage.px(padding))
             }
                 .leavesFocusToItems()
+                .scrollClipDisabled(duo != nil)
                 .scrollBounceBehavior(.basedOnSize)
                 .ignoresSafeArea(.keyboard)
                 .padding(.horizontal, -stage.px(padding))
@@ -190,11 +206,14 @@ struct DialogLayer: View {
         // alone left a two-field card under the keyboard with its Passwords bar)
         .modifier(DialogHeightCap(height: keyboardTop.flatMap { top in cardTop > 0 ? max(top - cardTop - stage.px(DialogLayout.keyboardGap), 0) : nil }))
         .background {
-            GlassShape(shape, tint: colors.surface3, role: .panel)
-                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-                // A tap on the card stays on it; a tap beside it reaches the scrim
-                .contentShape(shape)
-                .onTapGesture {}
+            DuoSurface {
+                GlassShape(shape, tint: colors.surface3, role: .panel)
+                    .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                    // A tap on the card stays on it; a tap beside it reaches the scrim
+                    .contentShape(shape)
+                    .onTapGesture {}
+            }
+            .duoTravel("surface")
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { cardTop = $0 }
@@ -221,6 +240,7 @@ struct DialogLayer: View {
         // While typing the card may also take the status bar's room (it is under the scrim): on a landscape phone the room
         // above the keyboard is otherwise too short for the field and the buttons (iPhone SE: 90 of 375 pt)
         .contentAreaPadding(keyboardTop == nil ? .statusBar : .edge)
+        .duoTravels(scene)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { layerBottom = $0 }
         .onChange(of: typing != nil) { _, now in navigator.textEditing(now) }
         .onChange(of: beingTyped, initial: true) { _, now in heldPair = now ? pairedFields : nil }

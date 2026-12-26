@@ -83,11 +83,12 @@ private struct DetailsRow: View {
     var body: some View {
         HStack(spacing: 0) {
             HStack(spacing: stage.px(14)) {
-                SymbolView(symbol: DeviceDetailsTable.icon(row), size: 28, color: colors.accent2Text)
+                SymbolView(symbol: DeviceDetailsTable.icon(row), size: 28, color: colors.accent2Text).duoTravel(element("icon"), pair: "table")
                 Text(L(DeviceDetailsTable.label(row)))
                     .font(DelosFonts.figtree(stage.tpx(22), .semibold))
                     .foregroundStyle(colors.text2.color)
                     .lineLimit(1)
+                    .duoTravel(element("label"), wraps: true, pair: "table")
             }
             .frame(width: stage.px(columns.label), alignment: .leading)
             Text(verbatim: text)
@@ -95,22 +96,27 @@ private struct DetailsRow: View {
                 .foregroundStyle(colors.text.color)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
+                .duoTravel(element("value"), wraps: true, pair: "table")
                 .frame(width: stage.px(columns.value), alignment: .leading)
         }
         .padding(.vertical, stage.px(8))
         .frame(minHeight: stage.px(duo?.pose == .tent ? 58 : 74))
         .accessibilityElement(children: .combine)
     }
+
+    /// Its [part] among what travels between iPhone Duo's layouts (in the pages of ``DetailsPager``, which is an element itself, a part of that).
+    private func element(_ part: String) -> String { "\(part)-\(row)" }
 }
 
-/// The line between two rows, as wide as the table.
+/// The line between two rows, as wide as the table; [row]: the one under it, where the lines travel by themselves.
 private struct DetailsRowLine: View {
+    var row: DeviceDetails.Row?
     let columns: DeviceDetailsTable.Columns
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
-        Rectangle().fill(colors.line.color).frame(width: stage.px(columns.label + columns.value), height: stage.px(1))
+        DuoSurface { Rectangle().fill(colors.line.color) }.frame(width: stage.px(columns.label + columns.value), height: stage.px(1)).duoTravel(row.map { "line-\($0)" }, pair: "table")
     }
 }
 
@@ -129,12 +135,12 @@ private struct DetailsCard: ViewModifier {
         content
             .padding(.horizontal, stage.px(DeviceDetailsTable.Columns(stage, duo).pad))
             .padding(.vertical, stage.px(DeviceDetailsTable.cardPaddingY))
-            .duoInk()
             .background {
                 DuoSurface {
                     GlassShape(shape, tint: colors.surface, role: .panel)
                         .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
                 }
+                .duoTravel("table")
             }
     }
 }
@@ -149,7 +155,7 @@ private struct DetailsTable: View {
         let columns = DeviceDetailsTable.Columns(stage, duo)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, entry in
-                if index > 0 { DetailsRowLine(columns: columns) }
+                if index > 0 { DetailsRowLine(row: entry.row, columns: columns) }
                 DetailsRow(row: entry.row, text: entry.value, columns: columns)
             }
         }
@@ -440,7 +446,7 @@ private struct DetailsLayout: View {
             .frame(maxWidth: room.map { stage.px($0) })
             .fixedSize(horizontal: false, vertical: room != nil)
             .accessibilityAddTraits(.isHeader)
-            .duoTravel("heading", look: [size, room ?? 0], anchor: start ? .topLeading : .top)
+            .duoTravel("heading", look: [size, room ?? 0], yields: true, anchor: start ? .topLeading : .top)
             .staggerEntrance(index: entrance(0), base: 0, step: DeviceDetailsPage.entranceStep)
     }
 
@@ -451,19 +457,18 @@ private struct DetailsLayout: View {
             .multilineTextAlignment(start ? .leading : .center)
             .frame(maxWidth: parts.wraps && layout == .today ? stage.px(parts.areaWidth) : nil)
             .fixedSize(horizontal: false, vertical: parts.wraps)
-            .duoTravel("note", wraps: true, anchor: start ? .topLeading : .top)
+            .duoTravel("note", wraps: true, yields: true, anchor: start ? .topLeading : .top)
             .staggerEntrance(index: entrance(1), base: 0, step: DeviceDetailsPage.entranceStep)
     }
 
     @ViewBuilder private var table: some View {
         Group {
             if layout.pages {
-                DetailsPager(rows: parts.rows, page: page, onPage: measuring ? nil : onPage)
+                DetailsPager(rows: parts.rows, page: page, onPage: measuring ? nil : onPage).duoTravel("table", look: stage.width, surface: true)
             } else {
                 DetailsTable(rows: parts.rows)
             }
         }
-        .duoTravel("table", look: stage.width, surface: true)
         .staggerEntrance(index: entrance(2), base: 0, step: DeviceDetailsPage.entranceStep)
     }
 
@@ -473,7 +478,8 @@ private struct DetailsLayout: View {
             FocusItem(id: DeviceDetailsPage.okID, model: focus, action: onOk) { focused in
                 PillButton(label: L("device_details_ok"), icon: Symbols.check, primary: true, focused: focused)
             }
-            .duoTravel("ok")
+            // The table is the page: it keeps its way free
+            .duoTravel("ok", yields: true)
             .popEntrance(index: parts.first + 3, base: 0, step: DeviceDetailsPage.entranceStep)
         } else {
             PillButton(label: L("device_details_ok"), icon: Symbols.check, primary: true, focused: false)

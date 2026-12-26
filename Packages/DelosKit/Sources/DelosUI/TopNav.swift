@@ -310,6 +310,9 @@ struct SideMenu: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
+    @Environment(\.duo) private var duo
+    /// The panel and what is on it travel between iPhone Duo's layouts.
+    @State private var scene = DuoTravelScene()
     /// The panel's width in stage pixels (the safe area on its left comes on top of the edge panel's).
     static let width = SideMenuStyle.width
     /// How far the focused row's scale, ring and glow reach beyond the rows' place at the sides and above and below.
@@ -338,7 +341,7 @@ struct SideMenu: View {
                 // the glow's room beyond the rows, which is clear while rows continue behind that edge (`SideMenuLayer`)
                 FocusScroll(axis: .vertical, fades: FadeEdges(
                     start: FadeEdge(solid: Self.glowVertical + 16, clear: Self.glowVertical),
-                    end: FadeEdge(solid: Self.glowVertical + 40, clear: Self.glowVertical))) {
+                    end: FadeEdge(solid: Self.glowVertical + 40, clear: Self.glowVertical)), room: duo == nil ? nil : "rows") {
                     VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
                         let quick = QuickSettings.rows(appearance, canVibrate: DeviceHardware.interfaceHaptics)
                         ForEach(Array(quick.enumerated()), id: \.element.id) { index, row in
@@ -362,6 +365,7 @@ struct SideMenu: View {
                     .padding(.vertical, stage.px(18 + Self.glowVertical))
                 }
                 .focusable(false)
+                .scrollClipDisabled(duo != nil)
                 .padding(.horizontal, -stage.px(Self.glowSide))
                 .padding(.vertical, -stage.px(Self.glowVertical))
                 .frame(maxHeight: .infinity)
@@ -374,7 +378,19 @@ struct SideMenu: View {
             .background {
                 // backdropBlur(haze, 28f, surface3): the panel glass
                 // A tap on the panel stays on it (only a tap beside it reaches the scrim and closes the menu)
-                if style.kind == .box {
+                if duo != nil {
+                    // One surface at the edge and floating over the fold: it changes its size and its corners on the way
+                    let shape = RoundedRectangle(cornerRadius: stage.px(style.kind == .box ? style.cornerRadius : 0), style: .continuous)
+                    DuoSurface {
+                        GlassShape(shape, tint: colors.surface3, role: .panel)
+                            .overlay(alignment: .trailing) { if style.kind == .edge { Rectangle().fill(colors.line.color).frame(width: stage.px(1)) } }
+                            .padding(.leading, style.kind == .edge ? -Self.overhang(frame, stage) : 0)
+                            .contentShape(shape)
+                            .onTapGesture {}
+                    }
+                    .duoTravel("panel")
+                    .ignoresSafeArea()
+                } else if style.kind == .box {
                     let shape = RoundedRectangle(cornerRadius: stage.px(style.cornerRadius), style: .continuous)
                     GlassShape(shape, tint: colors.surface3, role: .panel)
                         .contentShape(shape)
@@ -395,6 +411,7 @@ struct SideMenu: View {
             .offset(x: Self.dragOffset(progress, frame: frame, stage: stage))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .duoTravels(scene)
         // `sideEnter` / `sideExit` (``transition(kind:reducedMotion:stage:)``) on the whole layer, which is what the root
         // inserts; none while a drag moves the panel
         .transition(progress != nil ? .identity : Self.transition(kind: style.kind, reducedMotion: reduceMotion, stage: stage))
