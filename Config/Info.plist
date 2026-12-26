@@ -3,8 +3,8 @@
 <!--
 Keys of the app's Info.plist that build settings cannot express: arrays (NSBonjourServices, UIBackgroundModes) and keys without an
 INFOPLIST_KEY_* setting (CADisableMinimumFrameDurationOnPhone: ProMotion iPhones show more than 60 frames per second
-only with it; GCSupportsGameMode: the system's Game Mode, which lowers background activity and Bluetooth
-latency of controllers and headphones while DELOS is in front; NSHighResolutionCapable false: the Mac draws the window
+only with it; LSSupportsGameMode, and GCSupportsGameMode for iOS 18.0 to 18.5: the system's Game Mode, which lowers background
+activity and Bluetooth latency of controllers and headphones while DELOS is in front; NSHighResolutionCapable false: the Mac draws the window
 at 1x, because a 4K TV in a scaled mode made it draw 6400 x 3600 and miss frames, DELOS-apple#102, owner 2026-12-21;
 iOS and tvOS ignore it), and what DELOS opens from outside: art:// links
 (CFBundleURLTypes),
@@ -35,6 +35,8 @@ this file with the keys it generates from the INFOPLIST_KEY_* settings in Shared
 	<key>UIRequiresFullScreen~ipad</key>
 	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>LSSupportsGameMode</key>
 	<true/>
 	<key>GCSupportsGameMode</key>
 	<true/>
