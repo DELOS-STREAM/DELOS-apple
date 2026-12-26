@@ -1367,8 +1367,10 @@ struct SettingRowView: View {
                 .frame(maxWidth: narrow || stage.duoSide != nil ? nil : stage.px((stage.compact ? RowValueFit.choiceLabelTight : RowValueFit.choiceLabel) + (row.swatch == nil ? 0 : 38)),
                        alignment: .trailing)
             }
+            .erased()
         case let .slider(value, range, step, divisor, unit):
             SettingSlider(value: value, range: range, step: step, divisor: divisor, unit: unit, minText: row.sliderMinText, zones: row.sliderZones, focused: focused, onChange: onSlide)
+                .erased()
         case .action(let label):
             labelled(label, arrows: arrows)
         case .text(let value):

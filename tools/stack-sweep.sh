@@ -22,26 +22,42 @@ xcrun simctl bootstatus "$udid" -b >/dev/null
 xcrun simctl install "$udid" "$app"
 
 failed=0
+# Seen already, or they stand in front of the screen: the device benchmark and the first-use hints
+seen="-gpuFit.deviceBenchmarkSeen YES"
+for hint in home game_info stream stream_menu guide playstation; do seen="$seen -hint_done_$hint YES"; done
 # <name> <seconds> <launch arguments...>
 try() {
     name=$1 seconds=$2
     shift 2
     xcrun simctl terminate "$udid" $bundle >/dev/null 2>&1 || true
-    pid=$(xcrun simctl launch "$udid" $bundle -DelosDemo YES -DelosMuteMedia YES -DelosDemoInput controller "$@" | awk '{print $2}')
+    pid=$(xcrun simctl launch "$udid" $bundle -DelosDemo YES -DelosMuteMedia YES \
+        -DelosDemoInput "${input:-controller}" $seen "$@" | awk '{print $2}')
     sleep "$seconds"
     if [ -n "$shots" ]; then mkdir -p "$shots"; xcrun simctl io "$udid" screenshot "$shots/$name.png" >/dev/null 2>&1 || true; fi
     if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then echo "ok    $name"; else echo "ENDED $name"; failed=1; fi
 }
-for screen in start home devices profile pair create artwork appsettings pssettings phonekey reportcode streampreview benchmark tutorial \
-    settings:stream settings:audio settings:controls settings:appearance settings:covers settings:devices settings:about; do
-    try "$(echo "$screen" | tr : -)" 6 -DelosScreen "$screen"
+for screen in start startscreen home homeoffline devices profile pair create artwork appsettings pssettings phonekey reportcode debuginfo \
+    streampreview tutorial; do
+    try "$screen" 6 -DelosScreen "$screen"
 done
-try overview 14 -DelosScreen home -DelosDemoCommands "w4 up w2 down"
+for tab in stream display audio controls appearance covers devices about; do
+    try "settings-$tab" 6 -DelosScreen "settings:$tab" -DelosSettings "$tab"
+done
+# The benchmark counts as seen for the others only
+try benchmark 8 -DelosScreen benchmark
+try overview 12 -DelosScreen home -DelosDemoCommands "w4 up"
+try overview-page 16 -DelosScreen home -DelosDemoCommands "w4 up w3 down w1 down w1 down"
 try sidemenu 9 -DelosScreen home -DelosDemoCommands "w4 menu"
 try options 9 -DelosScreen home -DelosDemoCommands "w4 options"
 try filter 9 -DelosScreen home -DelosDemoCommands "w4 toast"
-try stream 18 -DelosScreen stream -DelosDemoCommands "w7 streammenu w2 right right accept"
+try playstation 9 -DelosScreen startscreen -DelosDemoCommands "w3 nexttab"
+try stream 14 -DelosScreen stream
+try streammenu 18 -DelosScreen stream -DelosDemoCommands "w7 streammenu"
+try streampage 20 -DelosScreen stream -DelosDemoCommands "w7 streammenu w2 right right accept"
+# A connected controller hides DELOS Geranos
+input=touch
 try geranos 18 -DelosScreen stream -DelosDemoStreamSettings "checkbox_geranos=true"
+input=controller
 try psdock 12 -DelosScreen psdock -DelosPlayStationDemo YES -DelosPlayStationDock YES
 [ $failed = 0 ] && echo "== every screen fits half a device's stack"
 exit $failed
