@@ -160,7 +160,8 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   picture: on iPhone Duo one plate stands behind every form (`StatsPlatePlace`), and the old text leaves before the new one comes. Where controls take
   its row (`displaced`) it fades, because it would cross them.
 - **The picture and the pose.** The stream's drawable gets its new size one turn after the layer's frame (`MetalRenderer.resize`): a picture is presented at
-  once and the frame with the layout, so a new one would stand in the old frame, small or stretched. The menu's focused tile stays in the middle of the
+  once and the frame with the layout, so a new one would stand in the old frame, small or stretched. Between tall and the clamshell the finished view is
+  moved from the old place to the new one (`PictureWay`), never resized on the way. The menu's focused tile stays in the middle of the
   row in every frame of a change (`FocusReveal.middle`).
 - **Text keyboard** (`DuoKeyboard`): in `main` closed and open, two halves clear of the fold in the book, the lower half in the clamshell.
 - **Orientation.** Portrait is allowed on iPhone Duo's displays only (`OrientationRule`, asked again after every fold). `UIRequiresFullScreen` is set for

@@ -232,6 +232,8 @@ struct StreamMenu: View {
                     // Over a picture that stays sharp (the clamshell) only the flash is needed
                     if !clamshell { ScreenshotEffect(controller: controller).streamWindow(duo?.shot, of: duo) }
                     backdrop(t: t, exitT: exitT).streamWindow(clamshell ? duo?.menu : duo?.duo.window, of: duo)
+                    // Of the whole window in every pose, so a change of the pose shows no edge of it
+                    scrim(t: t, exitT: exitT).streamWindow(duo?.duo.window, of: duo)
                     // The clamshell's page stands over the tiles, which make way for it
                     dock(t: t, exitT: exitT, cameraShows: cameraShows)
                         .opacity(clamshell && popOpen ? 0 : 1)
@@ -385,15 +387,13 @@ struct StreamMenu: View {
 
     // MARK: Backdrop
 
-    /// `#grad`: the soft ramp under the dock, and the extra scrim while a popover is open (`#scrim`). Nothing else dims the
+    /// `#grad`: the soft ramp under the dock; with the extra scrim while a popover is open (`#scrim`, ``scrim(t:exitT:)``) nothing else dims the
     /// stream; a tap beside the tiles closes the popover and never resumes.
     private func backdrop(t: Double, exitT: Double) -> some View {
-        let alpha = open || closedAt == nil
-            ? Motion.progress(t, delay: 0, duration: D.gradientIn, Motion.ease)
-            : 1 - Motion.progress(exitT, delay: 0, duration: D.gradientOut, Motion.ease)
-        let ink = RGBA(red: 4 / 255, green: 6 / 255, blue: 14 / 255)
+        let ink = Self.ink
         let rise = M.gradientRise(stageHeight: stage.height, tilesTop: top)
         return ZStack {
+            Color.clear
             // The clamshell's half has its own dark ground
             if !clamshell {
                 LinearGradient(stops: [
@@ -405,17 +405,33 @@ struct StreamMenu: View {
                     .init(color: ink.opacity(0.90).color, location: 1),
                 ], startPoint: .top, endPoint: .bottom)
             }
-            ink.opacity(M.scrimPopover).color
-                .opacity(popOpen ? 1 : 0)
-                .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: popOpen)
         }
-        .opacity(alpha)
+        .opacity(backdropAlpha(t: t, exitT: exitT))
         .ignoresSafeArea()
         .contentShape(Rectangle())
         .onTapGesture {
             guard controller.menuOpen else { return }
             controller.tapOutside()
         }
+    }
+
+    private static let ink = RGBA(red: 4 / 255, green: 6 / 255, blue: 14 / 255)
+
+    private func backdropAlpha(t: Double, exitT: Double) -> Double {
+        open || closedAt == nil
+            ? Motion.progress(t, delay: 0, duration: D.gradientIn, Motion.ease)
+            : 1 - Motion.progress(exitT, delay: 0, duration: D.gradientOut, Motion.ease)
+    }
+
+    /// The extra scrim under an open page; none in the clamshell, whose page has a dark ground of its own.
+    private func scrim(t: Double, exitT: Double) -> some View {
+        let shows = popOpen && !clamshell
+        return Self.ink.opacity(M.scrimPopover).color
+            .opacity(shows ? 1 : 0)
+            .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: shows)
+            .opacity(backdropAlpha(t: t, exitT: exitT))
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
     }
 
     /// Where a page stands in the clamshell, stage pixels: under the strip with the statistics and the round buttons, over the tiles; nil in

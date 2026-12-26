@@ -1116,11 +1116,18 @@ struct VideoCoversBackdrop: PreferenceKey {
 }
 
 /// The video view in iPhone Duo's window (``StreamDuo/surface``). It takes its new size at once: resized at every frame of an animation, the
-/// renderer would make its textures anew each time.
+/// renderer would make its textures anew each time. Between tall and the clamshell the finished view is moved instead: the picture goes to its
+/// new place with everything around it (``PictureWay``).
 private struct StreamSurfacePlace: ViewModifier {
     let duo: StreamDuo?
+    @Environment(\.reducedMotion) private var reducedMotion
+    /// The pose before this one: known until the change has been drawn.
+    @State private var last: DuoPose?
+
+    private static func upright(_ pose: DuoPose?) -> Bool { pose == .tall || pose == .clamshell }
 
     func body(content: Content) -> some View {
+        let pose = duo?.duo.pose
         // One view with and without iPhone Duo's window: a monitor that takes the stream must not build the video view anew
         let place = duo?.surface
         content
@@ -1130,6 +1137,26 @@ private struct StreamSurfacePlace: ViewModifier {
             .frame(minWidth: place == nil ? nil : 0, maxWidth: place == nil ? nil : .infinity,
                    minHeight: place == nil ? nil : 0, maxHeight: place == nil ? nil : .infinity, alignment: .topLeading)
             .transaction { if place != nil { $0.animation = nil } }
+            .modifier(PictureWay(rest: duo?.picture ?? .zero, shown: duo?.picture ?? .zero)
+                .animation(Self.upright(last) && Self.upright(pose) && !reducedMotion ? DuoMotion.turn : nil))
+            .onChange(of: pose, initial: true) { _, now in last = now }
+    }
+}
+
+/// Draws a view whose picture stands at [rest] with the picture at [shown], which follows [rest] in the animation of the change.
+struct PictureWay: GeometryEffect {
+    var rest: CGRect
+    var shown: CGRect
+
+    var animatableData: CGRect.AnimatableData {
+        get { shown.animatableData }
+        set { shown.animatableData = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        guard rest != shown, rest.width > 0, shown.width > 0 else { return ProjectionTransform() }
+        let scale = shown.width / rest.width
+        return ProjectionTransform(CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: shown.minX - rest.minX * scale, ty: shown.minY - rest.minY * scale))
     }
 }
 
