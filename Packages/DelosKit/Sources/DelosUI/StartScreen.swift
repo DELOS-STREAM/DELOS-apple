@@ -274,7 +274,7 @@ struct StartScreen: View {
                     // callbacks stay its PC's (DeviceScreens.kt · StartScreen)
                     FocusItem(id: Self.pcID(host.id), model: focus, moves: StartFocus.moves(duo, to: StartFocus.pcSettings), menu: { actions.startMenu(host.id) }, action: { onPC(host) }) { focused in
                         CircleItem(
-                            icon: Symbols.desktopWindows, label: item.label, meta: item.meta, metaDot: item.metaDot,
+                            icon: Symbols.desktopWindows, label: item.label, element: host.id, meta: item.meta, metaDot: item.metaDot,
                             selected: host.id == defaultPC, width: plan.item(in: pcSide.items.count), labelGap: CircleRowLayout.labelGap(plan.fit.side),
                             beside: plan.fit.beside, scale: plan.scale, focused: focused
                         )

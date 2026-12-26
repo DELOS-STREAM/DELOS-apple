@@ -133,9 +133,12 @@ struct CreateProfileScreen: View {
     private func nameButton(_ width: Double, moves: [FocusDirection: AnyHashable]) -> some View {
         let wide = stage.duo == nil ? width : stage.width - stage.safe.trailing - 2 * Duo.margin
         return FocusItem(id: Self.changeNameID, model: focus, moves: moves, action: askName) { focused in
-            namePill(wide)
-                .overlay(alignment: .trailing) { SymbolView(symbol: Symbols.edit, size: 32, color: focused ? colors.accentText : colors.text2).padding(.trailing, stage.px(32)) }
-                .focusLook(focused, scale: 1.03, ring: 5, glowBlur: 30, glowY: 8)
+            DuoSized(rest: CGSize(width: stage.px(wide), height: stage.px(ValuePill.height))) { size in
+                namePill(size.width / stage.scale)
+                    .overlay(alignment: .trailing) { SymbolView(symbol: Symbols.edit, size: 32, color: focused ? colors.accentText : colors.text2).padding(.trailing, stage.px(32)) }
+                    .focusLook(focused, scale: 1.03, ring: 5, glowBlur: 30, glowY: 8)
+            }
+            .duoTravel("name")
         }
         .accessibilityLabel(L("firstrun_create_change_name"))
         .accessibilityValue(name)
@@ -377,7 +380,7 @@ struct CreateProfileScreen: View {
         let inset = (max(cell, side) - side) / 2
         return LogoRow(start: c.logoStart(safeLeft: stage.safe.leading, side: side, inset: inset),
                        end: c.clockEnd(safeRight: stage.safe.trailing, overhang: c.reach(side) - inset), row: row)
-            .duoBand("avatars")
+            .duoBand("avatars", trailing: FadeEdge(solid: stage.px(RowFade.endSolid), clear: stage.px(RowFade.endClear)))
     }
 
     private func wrap(_ i: Int) -> [FocusDirection: AnyHashable] {
@@ -438,6 +441,7 @@ struct ValuePill: View {
     let icon: String
     let placeholder: String
     var width = 520.0
+    static let height = 84.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -457,7 +461,7 @@ struct ValuePill: View {
             }
         }
         .padding(.horizontal, stage.px(28))
-        .frame(width: stage.px(width), height: stage.px(84), alignment: .leading)
+        .frame(width: stage.px(width), height: stage.px(Self.height), alignment: .leading)
         .background {
             GlassShape(Capsule(), tint: colors.surface2)
                 .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))

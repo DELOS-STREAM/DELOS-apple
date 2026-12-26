@@ -108,6 +108,9 @@ struct EdgeFadeMask: ViewModifier, Animatable {
     var dissolve = true
     /// The content is a scroll view, whose items dissolve themselves (``View/edgeDissolveItem(room:)``).
     var items = false
+    /// The scroll view's name among what travels between iPhone Duo's layouts (``DuoRoom``).
+    var room: String?
+    @Environment(\.duoScene) private var scene
     @Environment(\.edgeBlur) private var edgeBlur
     @Environment(\.stage) private var stage
 
@@ -120,8 +123,10 @@ struct EdgeFadeMask: ViewModifier, Animatable {
         let horizontal = axis == .horizontal
         let strength = (start: EdgeFadeMath.strength(hidden: hiddenStart, length: start.solid),
                         end: EdgeFadeMath.strength(hidden: hiddenEnd, length: end.solid))
+        // On the way to another layout of iPhone Duo the items' parts are outside of their items, whose layers would cut them
+        let travels = room != nil && scene != nil && DuoTravel.shared.travelling
         let fade = dissolve && edgeBlur > 0
-            ? FadeDissolve(axis: axis, start: start, end: end, strengthStart: strength.start, strengthEnd: strength.end, bleed: bleed,
+            ? FadeDissolve(axis: axis, start: start, end: end, strengthStart: travels ? 0 : strength.start, strengthEnd: travels ? 0 : strength.end, bleed: bleed,
                            sigma: stage.px(edgeBlur))
             : nil
         // [items] is fixed for each use, so the view stays the same whatever the fade does
@@ -138,16 +143,21 @@ struct EdgeFadeMask: ViewModifier, Animatable {
                 if dissolve, edgeBlur > 0 { flat.edgeDissolve(fade, along: bleed, across: outset) } else { flat }
             }
         }
+        .duoRoomWindow(room, top: start.solid * strength.start, bottom: end.solid * strength.end)
         .mask {
-            GeometryReader { proxy in
-                let stops = EdgeFadeMath.stops(
-                    length: Double(horizontal ? proxy.size.width : proxy.size.height), bleed: bleed, start: start, end: end,
-                    strength: strength)
-                LinearGradient(
-                    stops: stops.map { .init(color: .black.opacity($0.opacity), location: $0.location) },
-                    startPoint: horizontal ? .leading : .top, endPoint: horizontal ? .trailing : .bottom)
-                    .padding(horizontal ? .horizontal : .vertical, -bleed)
-                    .padding(horizontal ? .vertical : .horizontal, -outset)
+            if travels, let room {
+                DuoRoomGate(name: room)
+            } else {
+                GeometryReader { proxy in
+                    let stops = EdgeFadeMath.stops(
+                        length: Double(horizontal ? proxy.size.width : proxy.size.height), bleed: bleed, start: start, end: end,
+                        strength: strength)
+                    LinearGradient(
+                        stops: stops.map { .init(color: .black.opacity($0.opacity), location: $0.location) },
+                        startPoint: horizontal ? .leading : .top, endPoint: horizontal ? .trailing : .bottom)
+                        .padding(horizontal ? .horizontal : .vertical, -bleed)
+                        .padding(horizontal ? .vertical : .horizontal, -outset)
+                }
             }
         }
     }
@@ -191,6 +201,7 @@ private struct ScrollEdgeFade: ViewModifier {
     let shift: GlideShift?
     /// The scroll view jumps with its focus and its content follows (``SettingsListTravel``): so does the fade.
     let travel: SettingsListTravel?
+    let room: String?
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     @State private var hidden = Hidden()
@@ -207,7 +218,7 @@ private struct ScrollEdgeFade: ViewModifier {
         if case .always = growth {
             content.modifier(EdgeFadeMask(
                 hiddenStart: whole.start, hiddenEnd: whole.end, axis: axis, start: start, end: end,
-                bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: true))
+                bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: true, room: room))
         } else {
             // A layered glide's own frame: as the scroll geometry would give it there (the viewport's length cancels out)
             let gliding = shift.flatMap { $0.active ? $0 : nil }
@@ -242,7 +253,7 @@ private struct ScrollEdgeFade: ViewModifier {
                 }
                 .modifier(EdgeFadeMask(
                     hiddenStart: (shown ?? hidden).start, hiddenEnd: (shown ?? hidden).end, axis: axis, start: start, end: end,
-                    bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: true))
+                    bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: true, room: room))
         }
     }
 
@@ -278,9 +289,9 @@ extension View {
     /// each by ``View/edgeDissolveItem(room:)``) unless [dissolve] is false: a whole-screen scroll (inside elements yes,
     /// whole-screen scroll no).
     func scrollEdgeFade(_ axis: Axis, _ fades: FadeEdges, growth: FadeGrowth? = nil, bleed: Double = 0, outset: Double = 400,
-                        dissolve: Bool = true, shift: GlideShift? = nil, travel: SettingsListTravel? = nil) -> some View
+                        dissolve: Bool = true, shift: GlideShift? = nil, travel: SettingsListTravel? = nil, room: String? = nil) -> some View
     {
         modifier(ScrollEdgeFade(axis: axis, fades: fades, growth: growth ?? .standard(axis), bleed: bleed, outset: outset,
-                                dissolve: dissolve, shift: shift, travel: travel))
+                                dissolve: dissolve, shift: shift, travel: travel, room: room))
     }
 }

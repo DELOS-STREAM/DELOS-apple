@@ -456,7 +456,7 @@ struct GameOverview: View {
             .animation(travelling ? nil : session.shown ? OverviewMotion.settle : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageSink / 1000)) {
                 $0.offset(y: session.shown || reduced || self.duo == nil ? 0 : stage.px(OverviewMotion.pageRise))
             }
-            .duoRoom(Self.room, cut)
+            .duoRoom(Self.room, cut, window: self.duo?.column.origin)
         }
         // The page's mask alone cuts it: on the way to another layout of iPhone Duo its parts may be outside the page (``DuoRoomEdge``)
         .scrollClipDisabled(duo)

@@ -107,7 +107,7 @@ struct PlayStationStartContent: View {
                         (launcher ?? PendingPlayStationLauncher(toasts: actions.toasts)).start(console: console)
                     }) { focused in
                         // The model comes from the console's target, never a fixed one (#180)
-                        CircleItem(icon: PlayStationConsoleIcon.glyph(console), label: side.items[index].label, meta: side.items[index].meta,
+                        CircleItem(icon: PlayStationConsoleIcon.glyph(console), label: side.items[index].label, element: "\(console.id)", meta: side.items[index].meta,
                                    selected: false, width: plan.item(in: side.items.count), labelGap: CircleRowLayout.labelGap(plan.fit.side),
                                    beside: plan.fit.beside, scale: plan.scale, focused: focused)
                     }

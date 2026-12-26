@@ -408,7 +408,7 @@ struct PairPCScreen: View {
                         action: { onHost(host) }
                     ) { focused in
                         CircleItem(
-                            icon: Symbols.desktopWindows, label: host.name, meta: L(PairList.status(host)),
+                            icon: Symbols.desktopWindows, label: host.name, element: host.id, meta: L(PairList.status(host)),
                             metaDot: host.reachability == .online ? .onlineGreen : nil, selected: host.pin != nil,
                             pulse: host.reachability == .online && host.pin == nil, width: circles?.item, scale: scale, focused: focused
                         )

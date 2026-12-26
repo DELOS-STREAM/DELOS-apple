@@ -15,6 +15,8 @@ final class GlideRing {
     /// Where the ring is now (before growing by the focus scale); animated by the glide.
     private(set) var shown: CGRect?
     private(set) var alpha = 0.0
+    /// How much its element is seen on its way between two layouts of iPhone Duo.
+    private(set) var carried = 1.0
     private(set) var entrance: EntrancePresentation?
     let focusScale: Double
     let ring: Double
@@ -26,24 +28,27 @@ final class GlideRing {
         self.gap = gap
     }
 
-    var hostedAlpha: Double { entrance?.active == true ? 0 : alpha }
+    var hostedAlpha: Double { entrance?.active == true ? 0 : alpha * carried }
     @ObservationIgnored private var holder: AnyHashable?
     @ObservationIgnored private var grace: Task<Void, Never>?
     @ObservationIgnored var reduced = false
 
     /// The element [key] gained the focus; [frame] are its layout bounds in the host's space.
-    func focus(_ key: AnyHashable, _ frame: CGRect, entrance: EntrancePresentation? = nil) {
+    func focus(_ key: AnyHashable, _ frame: CGRect, entrance: EntrancePresentation? = nil, travels: Bool = false) {
         grace?.cancel()
         holder = key
         self.entrance = entrance
         guard frame != .zero else { return }
-        if alpha > 0, shown != nil, !reduced, entrance?.active != true {
+        if alpha > 0, shown != nil, !reduced, !travels, entrance?.active != true {
             withAnimation(.timingCurve(0.3, 1.22, 0.42, 1, duration: Motion.ring / 1000)) { shown = frame }
         } else {
             shown = frame
         }
         withAnimation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.12)) { alpha = 1 }
     }
+
+    /// The element [key] is seen by [opacity]: the ring steps back with it where another element crosses.
+    func carry(_ key: AnyHashable, _ opacity: Double) { if holder == key, carried != opacity { carried = opacity } }
 
     func blur(_ key: AnyHashable) {
         guard holder == key else { return }
@@ -70,7 +75,7 @@ final class GlideRing {
         guard holder == key, frame != .zero, frame != shown else { return }
         // The focus came before the first layout: the ring appears now
         if shown == nil || alpha == 0 {
-            focus(key, frame, entrance: entrance)
+            focus(key, frame, entrance: entrance, travels: travels)
             return
         }
         // iPhone Duo's picture unfolds: the frame is the final one at once, the element glides there, and the ring with it
@@ -172,8 +177,14 @@ private struct GlideTarget: ViewModifier {
                 if focused { ring?.moved(key, now, travels: trip != nil) }
             }
             .onChange(of: focused, initial: true) { _, now in
-                if now { ring?.focus(key, frame, entrance: entrance) } else { ring?.blur(key) }
+                if now {
+                    ring?.focus(key, frame, entrance: entrance, travels: trip != nil)
+                    ring?.carry(key, trip?.opacity ?? 1)
+                } else {
+                    ring?.blur(key)
+                }
             }
+            .onChange(of: trip?.opacity ?? 1) { _, now in ring?.carry(key, now) }
             .onDisappear { ring?.blur(key) }
     }
 }

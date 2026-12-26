@@ -84,7 +84,7 @@ struct DevicesScreen: View {
                         action: { actions.layers.openContextMenu(of: focus) }
                     ) { focused in
                         CircleItem(
-                            icon: Symbols.desktopWindows, label: host.name,
+                            icon: Symbols.desktopWindows, label: host.name, element: host.id,
                             meta: DevicesLogic.status(host, active: active),
                             metaDot: host.reachability == .online ? .onlineGreen : nil,
                             selected: active, width: circles?.item, scale: scale, focused: focused)
