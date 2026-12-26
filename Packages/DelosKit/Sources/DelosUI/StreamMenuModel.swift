@@ -350,7 +350,7 @@ enum StreamMenuLayout {
     }
 
     /// The caption's box is this many lines tall: it never grows, nothing scrolls.
-    static let captionHeight = captionSize * captionLineHeight * Double(captionLines)
+    static func captionHeight(_ lines: Int) -> Double { captionSize * captionLineHeight * Double(lines) }
 
     /// The tallest the card may be on a stage [stageHeight] high: from its bottom edge (``popoverBottom`` and the caret
     /// above the stage's bottom, lifted by [lift]) up to the margin below the stage's top.
@@ -534,18 +534,6 @@ enum DockLabels {
     @MainActor private static func measure(_ stage: Stage) -> (String) -> Double {
         let font = DelosFonts.figtreeFont(stage.tpx(StreamDockLayout.labelSize), weight: 600)
         return { Double(DelosFonts.width($0, font)) / stage.scale }
-    }
-
-    /// The labels of iPhone Duo's grid, whose tiles are [pitch] apart: each on its own, so the rows and the edges need no other rule.
-    @MainActor static func gridFits(_ labels: [String], stage: Stage, pitch: Double) -> [DockLabelFit] {
-        let width = measure(stage)
-        let room = pitch - clearance
-        return labels.map { label in
-            let one = width(label)
-            if one <= room { return DockLabelFit(width: one, lines: 1) }
-            if let two = twoLineWidth(label, width: width), two <= room { return DockLabelFit(width: two, lines: 2) }
-            return DockLabelFit(width: room, lines: 2, broken: true)
-        }
     }
 
     /// The lines the labels of a row of [items] take with either name of the DELOS Pearl tile (Upscaler or Supersampling).

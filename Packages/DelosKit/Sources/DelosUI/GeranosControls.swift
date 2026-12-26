@@ -33,6 +33,9 @@ final class GeranosControls {
     private(set) var gamepadInUse = false
     /// They stand in for the free layout while that is up (iPhone Duo's clamshell).
     private(set) var standsIn = false
+    /// Where the controls that show stand, points of the view, the sticks at rest too: what else lies on their part of the window keeps clear
+    /// of them (``StreamDuoStrip``).
+    private(set) var places: [CGRect] = []
     /// Counts what changed the picture: the canvas draws again.
     private(set) var frame = 0
     @ObservationIgnored var output: GeranosOutput
@@ -41,6 +44,8 @@ final class GeranosControls {
     @ObservationIgnored private(set) var touch: GeranosTouch?
     /// How visible each control is, 0 to 1: a hidden button grows out of its place.
     @ObservationIgnored private(set) var shown: [Float] = []
+    /// The controls in ``places``, a bit each.
+    @ObservationIgnored private var placed = 0
     @ObservationIgnored private(set) var pointsPerMm: CGFloat = 1
     @ObservationIgnored private(set) var insetLeft: CGFloat = 0
     /// The view they are laid out on, points: the touches come in its coordinates.
@@ -148,7 +153,25 @@ final class GeranosControls {
         }
         touch = next
         shown = layout.controls.map { next.shown($0) ? 1 : 0 }
+        placed = 0
+        findPlaces()
         frame &+= 1
+    }
+
+    /// Only once another control shows (the drawer): the views that read ``places`` are not drawn anew at every touch.
+    private func findPlaces() {
+        guard let touch else { return }
+        let layout = touch.layout
+        let now = layout.controls.indices.reduce(0) { touch.shown(layout.controls[$1]) ? $0 | 1 << $1 : $0 }
+        guard now != placed else { return }
+        placed = now
+        func box(_ x: Float, _ y: Float, _ radius: Float) -> CGRect {
+            let side = CGFloat(2 * radius) * pointsPerMm
+            return CGRect(x: insetLeft + CGFloat(x - radius) * pointsPerMm, y: CGFloat(y - radius) * pointsPerMm, width: side, height: side)
+        }
+        let stick = GeranosLayout.stick * layout.scale
+        places = layout.controls.indices.filter { now & 1 << $0 != 0 }.map { layout.controls[$0] }.map { box($0.x, $0.y, $0.radius) }
+            + [box(layout.stickX, layout.stickY, stick)] + (layout.look ? [] : [box(layout.rightX, layout.rightY, stick)])
     }
 
     // MARK: Touches
@@ -171,6 +194,7 @@ final class GeranosControls {
         }
         // A press goes out with its touch, not with the next frame
         send()
+        findPlaces()
         frame &+= 1
         wake()
         return true
@@ -180,6 +204,7 @@ final class GeranosControls {
     func release() {
         touch?.reset()
         send()
+        findPlaces()
         frame &+= 1
     }
 
@@ -215,6 +240,7 @@ final class GeranosControls {
         lastFrame = timestamp
         touch.tick(seconds, now: Int(timestamp * 1000))
         send()
+        findPlaces()
         var moving = false
         for (i, control) in touch.layout.controls.enumerated() {
             let goal: Float = touch.shown(control) ? 1 : 0
@@ -409,7 +435,7 @@ struct GeranosCanvas: View {
         let center = CGPoint(x: CGFloat(stick.baseX) * mm, y: CGFloat(stick.baseY) * mm)
         let travel = CGFloat(GeranosStick.travel) * mm
         style.stick(
-            &g, center: center, outer: 10 * scale * mm, deadZone: 0,
+            &g, center: center, outer: CGFloat(GeranosLayout.stick) * scale * mm, deadZone: 0,
             knob: CGPoint(x: center.x + CGFloat(stick.x) * k * travel, y: center.y + CGFloat(stick.y) * k * travel), knobRadius: 5 * scale * mm,
             active: stick.held, clicked: false, opacity: opacity)
     }

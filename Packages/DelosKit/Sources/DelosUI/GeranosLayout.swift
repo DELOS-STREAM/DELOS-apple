@@ -84,6 +84,8 @@ struct GeranosLayout: Sendable {
 
     /// The radius of a rarely used button.
     static let rare: Float = 3.75
+    /// The radius of a stick's ring.
+    static let stick: Float = 10
     /// The stick's resting place from the lower left corner.
     static let home: Float = 17
     /// How far outside its edge a control still takes a finger.

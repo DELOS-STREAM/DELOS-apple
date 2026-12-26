@@ -159,6 +159,12 @@ struct CompactStatsFit: Equatable, Sendable {
     /// The widest pinned readings a stream shows (120 fps, 12.3 ms, 45.6 ms, 0.00 %), in characters, in ``StatsMetric/pins`` order.
     private static let pinValueChars = [7, 7, 7, 6]
 
+    /// The width of each pinned reading with its label ([size] stage px), its value in the widest form; [tide]: the first one says two frame
+    /// rates ("60 / 120").
+    static func pinWidths(_ labels: [String], size: Double = 16, tide: Bool = false) -> [Double] {
+        labels.indices.map { monoWidth(labels[$0], size) + 8 + Double(tide && $0 == 0 ? 9 : pinValueChars[$0]) * 0.6 * 24 }
+    }
+
     /// JetBrains Mono's advance, em; glyphs it does not have (Japanese, Korean, Chinese) come from a fallback about one em wide.
     private static func monoWidth(_ text: String, _ size: Double, spacing: Double = 0) -> Double {
         text.unicodeScalars.reduce(0) { $0 + ($1.value >= 0x1100 ? 1 : 0.6) + spacing } * size
@@ -167,8 +173,7 @@ struct CompactStatsFit: Equatable, Sendable {
     /// The sign (24 px Overlay icon, 10, its 15 px word) and the four pins (16 px label, 8, the 24 px reading; 20 apart).
     private static func pinLine(_ sign: String, _ labels: [String]) -> Double {
         let signWidth = 24 + 10 + monoWidth(sign, 15, spacing: 0.07)
-        let pins = labels.indices.reduce(0.0) { $0 + monoWidth(labels[$1], 16) + 8 + Double(pinValueChars[$1]) * 0.6 * 24 }
-            + 20 * Double(labels.count - 1)
+        let pins = pinWidths(labels).reduce(0, +) + 20 * Double(labels.count - 1)
         return 2 * 28 + signWidth + 20 + 1 + 20 + pins
     }
 

@@ -4,6 +4,10 @@ struct StreamCamera: View {
     let focus: FocusModel
     let screenshot: StreamScreenshot
     let returnID: String
+    /// Without its word, as large as ``StreamMenuButton``, whose mirror it is in iPhone Duo's clamshell.
+    var round = false
+    /// The menu's place on what ``ScreenshotEffect`` lies on, points.
+    var origin = CGPoint.zero
     let action: @MainActor @Sendable () -> Void
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
@@ -27,13 +31,15 @@ struct StreamCamera: View {
                             .frame(width: stage.px(44), height: stage.px(44))
                             .opacity(screenshot.saved ? 1 : 0)
                     }
-                    ZStack(alignment: .leading) {
-                        word("stream_menu_screenshot", visible: !screenshot.saved, rise: screenshot.saved ? -28 : 0)
-                        word("stream_menu_screenshot_saved", visible: screenshot.saved, rise: screenshot.saved ? 0 : 28)
+                    if !round {
+                        ZStack(alignment: .leading) {
+                            word("stream_menu_screenshot", visible: !screenshot.saved, rise: screenshot.saved ? -28 : 0)
+                            word("stream_menu_screenshot_saved", visible: screenshot.saved, rise: screenshot.saved ? 0 : 28)
+                        }
                     }
                 }
-                .padding(.leading, stage.px(30)).padding(.trailing, stage.px(36))
-                .frame(height: stage.px(96))
+                .padding(.leading, stage.px(round ? 0 : 30)).padding(.trailing, stage.px(round ? 0 : 36))
+                .frame(width: round ? stage.px(StreamMenuButton.size) : nil, height: stage.px(round ? StreamMenuButton.size : 96))
                 .background {
                     ZStack {
                         Capsule().fill(Color(red: 5 / 255, green: 7 / 255, blue: 15 / 255).opacity(0.28))
@@ -52,7 +58,7 @@ struct StreamCamera: View {
         }
         .accessibilityLabel(L(screenshot.saved ? "stream_menu_screenshot_saved" : "stream_menu_screenshot"))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("stream-menu")) } action: { frame in
-            screenshot.origin = CGPoint(x: frame.minX + stage.px(52), y: frame.midY)
+            screenshot.origin = CGPoint(x: origin.x + (round ? frame.midX : frame.minX + stage.px(52)), y: origin.y + frame.midY)
         }
         .onChange(of: screenshot.saved, initial: true) { _, saved in
             withAnimation(reduced ? nil : .easeOut(duration: saved ? 0.36 : 0.16).delay(saved ? 0.12 : 0)) {

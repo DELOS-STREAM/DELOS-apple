@@ -38,9 +38,9 @@ struct StreamPopoverHost: View {
     let bottom: Double
     /// The tallest the card may be.
     let maxHeight: Double
-    /// iPhone Duo's grid, which has a place for the card, and its tile that opened the page.
-    var grid: StreamMenuGrid?
-    var opener = 0
+    /// Where the card stands over the tiles instead of above its own (iPhone Duo's clamshell), stage pixels, and the middle of their row.
+    var room: CGRect?
+    var tileMiddle = 0.0
     @Environment(\.reducedMotion) private var reducedMotion
     /// The popover is mounted from its opening until it has animated out.
     @State private var present = false
@@ -49,7 +49,7 @@ struct StreamPopoverHost: View {
         let menu = controller.menu
         ZStack(alignment: .topLeading) {
             if present {
-                StreamPopover(controller: controller, anchorX: anchorX, bottom: bottom, maxHeight: maxHeight, grid: grid, opener: opener, leaving: !menu.isOpen)
+                StreamPopover(controller: controller, anchorX: anchorX, bottom: bottom, maxHeight: maxHeight, room: room, tileMiddle: tileMiddle, leaving: !menu.isOpen)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -72,12 +72,13 @@ private struct StreamPopover: View {
     let anchorX: Double
     let bottom: Double
     let maxHeight: Double
-    let grid: StreamMenuGrid?
-    let opener: Int
+    let room: CGRect?
+    let tileMiddle: Double
     let leaving: Bool
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
+    @Environment(\.streamDuo) private var duo
     @State private var appeared = false
     /// The inset group's rows the card last had (``insetRows``), to tell the render where they change.
     @State private var lastInsetRows: Int?
@@ -93,25 +94,21 @@ private struct StreamPopover: View {
         let content = controller.menuContent(page)
         // DELOS Pearl's rows that animate out stay drawn, outside the focus's reach (``StreamMenuContent/leftBehind``)
         let _ = menu.focus.setUnreachable(content.leftBehind)
-        let card = grid.map { grid in
-            grid.card(for: opener, width: M.popoverWidth(page, stageWidth: stage.width, margin: 0),
-                      height: PopoverPlacement.of(page: page, content: content, anchorX: anchorX, stage: stage, maxHeight: .infinity).height)
-        }
-        let place = card.map { PopoverPlacement(left: $0.minX, width: $0.width, caretX: $0.width / 2, height: $0.height) }
-            ?? PopoverPlacement.of(page: page, content: content, anchorX: anchorX, stage: stage, maxHeight: maxHeight)
-        let bottom = card.map { $0.maxY } ?? bottom
-        // The grid's card has no caret: it grows out of its tile, which it covers or stands beside
-        let shape = StreamCardShape(caretX: stage.px(place.caretX), unit: stage.px(1), caret: card == nil)
-        let tile = grid.map { CGPoint(x: $0.tiles[opener].x + StreamDockLayout.tile / 2, y: $0.tiles[opener].y + StreamDockLayout.tile / 2) }
-        let tip = tile.map { UnitPoint(x: ($0.x - place.left) / place.width, y: ($0.y - bottom + place.height) / (place.height + M.caretHeight)) }
-            ?? UnitPoint(x: place.caretX / place.width, y: (place.height + M.caretHeight / 2) / (place.height + M.caretHeight))
+        let place = PopoverPlacement.of(page: page, content: content, anchorX: anchorX, stage: stage, maxHeight: room.map { Double($0.height) } ?? maxHeight)
+        let bottom = room.map { Double($0.maxY) } ?? bottom
+        // Over its tile the card has no caret: it grows out of it
+        let shape = StreamCardShape(caretX: stage.px(place.caretX), unit: stage.px(1), caret: room == nil)
+        let below = room == nil ? M.caretHeight / 2 : tileMiddle - bottom
+        let tip = UnitPoint(x: place.caretX / place.width, y: (place.height + below) / (place.height + M.caretHeight))
         let visible = appeared && !leaving
         // While the inset group opens or closes (DELOS Pearl's rows with Mode) the card's height follows it on the geometry spring,
         // closing as late as the group, so its top edge carries the header and the rows above as one block and the help stays put
         // (StreamMenuRoot.kt:348-361 `upscalerCardHeight`)
         let insetRows = Self.insetRows(content)
         let insetMoves = lastInsetRows != nil && lastInsetRows != insetRows && !reducedMotion
-        let follow: Animation? = menu.morph && !reducedMotion ? Self.follow
+        // With iPhone Duo's pose the card goes along with its tile
+        let turns = duo != nil && DuoDevice.shared.settling
+        let follow: Animation? = (menu.morph || turns) && !reducedMotion ? Self.follow
             : insetMoves ? Self.follow.delay(insetRows == 0 ? Motion.insetCloseDelay / 1000 : 0) : nil
         ZStack(alignment: .topLeading) {
             glass(shape)
@@ -122,7 +119,7 @@ private struct StreamPopover: View {
                     removal: .opacity.combined(with: .offset(y: reducedMotion ? 0 : -stage.px(10))).animation(.easeIn(duration: 0.14))))
         }
         .frame(width: stage.px(place.width), height: stage.px(place.height + M.caretHeight), alignment: .topLeading)
-        .environment(\.narrowPopover, card != nil && place.width < 800)
+        .environment(\.narrowPopover, duo != nil && place.width < 800)
         .contentShape(shape)
         // A tap on the card (between the rows) stays on it; a tap beside it reaches the backdrop and closes the popover
         .onTapGesture {}
@@ -148,7 +145,7 @@ private struct StreamPopover: View {
 }
 
 private extension EnvironmentValues {
-    /// The card stands on one half of iPhone Duo's window: its sliders are shorter, so the labels keep their room.
+    /// The card stands on a narrow part of iPhone Duo's window: its sliders are shorter, so the labels keep their room.
     @Entry var narrowPopover = false
 }
 

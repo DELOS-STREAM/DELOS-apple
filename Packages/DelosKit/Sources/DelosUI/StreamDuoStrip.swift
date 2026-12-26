@@ -1,0 +1,138 @@
+import DelosMedia
+import SwiftUI
+
+/// Where the statistics stand on the lower half of iPhone Duo's clamshell, stage pixels of that half: a strip between the two round buttons
+/// under the fold, and under it, over the menu's tiles, the rest of Full. They are never on the picture.
+///
+/// | Overlay | Without touch controls | With DELOS Geranos, a page or the keyboard |
+/// |---|---|---|
+/// | Full | the pinned readings in the strip, every other one in three columns under it | two lines: the pinned readings, the others running |
+/// | Compact | the pinned readings in one line | the same |
+///
+/// Where the player's own controls leave less room Full gives way to Compact, and Compact to fewer readings. A larger size (``StatsSize``)
+/// gets its room from the last pinned reading, which Full then has among the others.
+struct StreamDuoStrip: Equatable {
+    /// Every other reading of Full, under the strip.
+    struct Grid: Equatable {
+        let rect: CGRect
+        /// The size of its text, and the height of one of its lines.
+        let text: Double, line: Double
+        /// The readings of least use have left.
+        let trimmed: Bool
+    }
+
+    let rect: CGRect
+    let lines: Int
+    /// How many of ``StatsMetric/pins`` stand in the first line.
+    let pins: Int
+    /// The zoom of the overlay's stage: the player's size, as far as it fits.
+    let scale: Double
+    let grid: Grid?
+
+    typealias M = StreamMenuLayout
+    static let air = FocusSpacing.air, columns = 3
+    /// The strip's padding and the least gap between two pinned readings, pixels of its own stage.
+    static let padding = 24.0, pinGap = 16.0
+    private static let gridGap = 16.0
+    /// How much wider than its readings the strip gets at most.
+    private static let stretch = 1.25
+
+    /// The strip does not stand beside the menu's button: touch controls have that place. To there it cannot glide.
+    var displaced: Bool { rect.minY > StreamMenuButton.top }
+
+    /// The menu's round button and the Screenshot button's, its mirror.
+    static func button(left: Double = Duo.margin) -> CGRect {
+        CGRect(x: left, y: StreamMenuButton.top, width: StreamMenuButton.size, height: StreamMenuButton.size)
+    }
+
+    static func camera(_ stage: Stage) -> StageBox {
+        StageBox(left: stage.width - Duo.margin - StreamMenuButton.size, top: StreamMenuButton.top, right: stage.width - Duo.margin,
+                 bottom: StreamMenuButton.top + StreamMenuButton.size)
+    }
+
+    /// The height of a strip with [lines] at [scale]: one is as high as the buttons beside it.
+    static func height(lines: Int, scale: Double) -> Double {
+        lines == 1 ? max(M.statsCompactHeight * scale, StreamMenuButton.size) : M.statsCompactTwoLineHeight * scale
+    }
+
+    /// [full]: Full, else Compact. [size]: the player's (``StatsSize/scale(_:)``). [taken]: the buttons and the touch controls that show.
+    /// [pinWidths]: each pinned reading's width at a zoom, pixels of that zoom's stage. [below]: how many readings Full has besides the pinned
+    /// ones, and where the room for them ends; nil where something else stands there. Nil: no reading has room.
+    init?(full: Bool, size: Double, stage: Stage, taken: [CGRect], pinWidths: (Double) -> [Double], below: (count: Int, end: Double)? = nil) {
+        let least = StreamDuo.statisticsZoom, wanted = max(size, 1) * least
+        let boxes = taken.map { $0.insetBy(dx: -Self.air, dy: -Self.air) }
+        let tops = ([StreamMenuButton.top] + boxes.map(\.maxY)).filter { $0 >= StreamMenuButton.top }.sorted()
+
+        /// The widest free stretch of the row at [y], [height] high, in the upper part of the half; [width] and a little more of it.
+        func place(_ width: Double, _ height: Double, at y: Double) -> CGRect? {
+            guard y + height <= stage.height / 2 else { return nil }
+            var left = Duo.margin, best = 0.0...0.0
+            for box in boxes.filter({ $0.minY < y + height && $0.maxY > y }).sorted(by: { $0.minX < $1.minX }) {
+                if box.minX - left > best.upperBound - best.lowerBound { best = left...box.minX }
+                left = max(left, box.maxX)
+            }
+            let end = stage.width - Duo.margin
+            if end - left > best.upperBound - best.lowerBound { best = left...end }
+            let room = best.upperBound - best.lowerBound
+            guard room >= width else { return nil }
+            let own = min(room, width * Self.stretch)
+            return CGRect(x: best.lowerBound + (room - own) / 2, y: y, width: own, height: height)
+        }
+
+        /// The topmost row with room for [counts] of the pinned readings counts before the size, and the size before their number.
+        func strip(lines: Int, _ counts: [Int], _ fits: (CGRect, Int, Double) -> Bool = { _, _, _ in true }) -> (CGRect, Int, Double)? {
+            for y in tops {
+                for scale in stride(from: wanted, through: least - 0.001, by: -0.06) {
+                    let widths = pinWidths(scale), height = Self.height(lines: lines, scale: scale)
+                    // One line has the middle of the buttons beside it
+                    let y = lines == 1 && y == StreamMenuButton.top ? y - (height - StreamMenuButton.size) / 2 : y
+                    for pins in counts {
+                        let width = (2 * Self.padding + widths.prefix(pins).reduce(0, +) + Self.pinGap * Double(pins - 1)) * scale
+                        if let rect = place(width, height, at: y), fits(rect, pins, scale) { return (rect, pins, scale) }
+                    }
+                }
+            }
+            return nil
+        }
+
+        let all = StatsMetric.pins.count, most = [all, all - 1]
+        var grid: Grid?, lines = 1
+        var found: (CGRect, Int, Double)?
+        if full, let below {
+            for trimmed in [false, true] where found == nil {
+                found = strip(lines: 1, most) { rect, pins, scale in
+                    grid = Self.grid(under: rect, stage: stage, scale: scale, count: below.count + all - pins, trimmed: trimmed, end: below.end)
+                    return grid != nil
+                }
+            }
+        }
+        if full, found == nil {
+            found = strip(lines: 2, most) ?? strip(lines: 2, [2])
+            if found != nil { lines = 2 }
+        }
+        guard let found = found ?? strip(lines: 1, most) ?? strip(lines: 1, [2, 1]) else { return nil }
+        (rect, pins, scale) = found
+        self.lines = lines
+        self.grid = grid
+    }
+
+    /// The largest text up to the player's size whose lines hold [count] readings; [trimmed]: without the ones of least use.
+    private static func grid(under strip: CGRect, stage: Stage, scale: Double, count: Int, trimmed: Bool, end: Double) -> Grid? {
+        let top = strip.maxY + gridGap, height = end - top
+        let rows = (count - (trimmed ? StatsMetric.leastOfUse.count : 0) + columns - 1) / columns
+        for zoom in stride(from: scale, through: StreamDuo.statisticsZoom - 0.001, by: -0.06) {
+            let text = 16 * zoom, line = stage.textStagePx(text) * 1.32 + 1
+            guard Double(rows) * line <= height else { continue }
+            return Grid(rect: CGRect(x: Duo.margin, y: top, width: stage.width - 2 * Duo.margin, height: height), text: text,
+                        line: min(height / Double(rows), line * 1.3), trimmed: trimmed)
+        }
+        return nil
+    }
+
+    /// The readings of ``Grid`` in its order, down its columns: the rhythm of the pictures, the connection, the way through DELOS, the
+    /// format and the output; first the pinned ones without room in the strip.
+    static func gridMetrics(pins: Int, trimmed: Bool, _ s: StreamStatistics) -> [StatsMetric] {
+        let order: [StatsMetric] = StatsMetric.pins.dropFirst(pins) + [0, 4, 5, 1, 2, 3, 6, 7].flatMap { StatsMetric.pages[$0] }
+        return order.filter { statsApplicable($0, s, encrypted: s.encryption != nil) && !(trimmed && StatsMetric.leastOfUse.contains($0)) }
+    }
+}

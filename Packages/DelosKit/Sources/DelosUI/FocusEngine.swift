@@ -575,6 +575,9 @@ final class FocusReveal {
     /// ``FocusScroll/anchor`` as the layout has it now (it changes with iPhone Duo's pose).
     var anchor: Double?
     private var pending: AnyHashable?
+    /// The middle of the item last centred and the length of the content, from the content's start: while iPhone Duo's pose gives the scroll
+    /// view another length, the item stays in its middle in every frame.
+    var middle: (item: Double, content: Double)?
     /// The item last brought into view and where it is laid out now: when the viewport changes its length (the keyboard
     /// shortened a dialog's card), the item is brought into view again in the new room.
     private var last: (id: AnyHashable, frame: @MainActor () -> CGRect?)?
@@ -671,6 +674,9 @@ struct FocusScroll<Content: View>: View {
                 .onGeometryChange(for: Double.self) { axis == .horizontal ? $0.size.width : $0.size.height } action: { old, new in
                     guard abs(new - old) > 1 else { return }
                     let reveal = reveal
+                    if anchor == nil, DuoDevice.shared.settling, let middle = reveal.middle {
+                        return glide.jump(to: min(max(middle.item - new / 2, 0), max(middle.content - new, 0)))
+                    }
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(60))
                         reveal.viewportResized()
@@ -703,6 +709,8 @@ struct FocusScroll<Content: View>: View {
                                 viewStart: (horizontal ? view.minX : view.minY) + anchor * unit), unit: unit)
                             return
                         }
+                        let start = horizontal ? view.minX : view.minY, room = horizontal ? view.width : view.height
+                        reveal.middle = (glide.geometry.offset + (horizontal ? frame.midX : frame.midY) - start, glide.geometry.maxOffset + room)
                         glide.glide(
                             to: horizontal
                                 ? glide.geometry.centering(itemStart: frame.minX, itemEnd: frame.maxX, viewStart: view.minX, viewEnd: view.maxX)
