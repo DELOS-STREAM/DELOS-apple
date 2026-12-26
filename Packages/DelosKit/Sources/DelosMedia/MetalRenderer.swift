@@ -1,4 +1,5 @@
 import CoreMedia
+import DelosCore
 import Foundation
 import Metal
 import QuartzCore
@@ -48,8 +49,8 @@ public final class MetalRenderer: VideoRenderer {
     private let fps: Int
     private let pacing: FramePacing
     private let options: VideoRenderOptions
-    /// Created and replaced on the main actor; stopped there or by `deinit`, which may run on any thread.
-    private let ticker = Mutex<(any RefreshTicking)?>(nil)
+    /// Replaced on the main actor; stopped there or by `deinit`, which may run on any thread.
+    private let ticker = RefreshTickerSlot()
     /// The display the link runs on, so a live DELOS Tide change can pick the link's rate again.
     private nonisolated(unsafe) var display: VideoDisplay?
 
@@ -113,7 +114,7 @@ public final class MetalRenderer: VideoRenderer {
     }
 
     deinit {
-        ticker.withLock { $0?.stop() }
+        ticker.replace(with: nil)
         pipeline.invalidate()
     }
 
@@ -219,31 +220,34 @@ public final class MetalRenderer: VideoRenderer {
         // The host streams the plan's rate (Cap FPS at the refresh rate the display really runs): pace at it
         pipeline.retime(fps: Int(plan.streamFrameRate.rounded()))
         pipeline.setLinkFrameRate(plan.surfaceFrameRate)
-        ticker.withLock { $0?.stop() }
+        ticker.replace(with: refreshes(at: plan.surfaceFrameRate, on: display))
+        // The refresh that waits for its frame belongs to the display link that just stopped: it gives its drawable back
         pipeline.endWaitingRefresh()
-        #if os(macOS)
-        let next: any RefreshTicking = MetalDisplayLinkTicker(layer: layer, frameRate: plan.surfaceFrameRate) { [pipeline] tick in
-            pipeline.tick(tick)
-        }
-        #else
-        let next: any RefreshTicking = if let sink {
-            VideoLayerTicker(sink: sink, frameRate: plan.surfaceFrameRate) { [pipeline] tick in pipeline.tick(tick) }
-        } else {
-            MetalDisplayLinkTicker(layer: layer, frameRate: plan.surfaceFrameRate) { [pipeline] tick in pipeline.tick(tick) }
-        }
-        #endif
-        next.start()
-        ticker.withLock { $0 = next }
         return plan
     }
 
     @MainActor public func detached() {
         display = nil
-        ticker.withLock {
-            $0?.stop()
-            $0 = nil
-        }
+        ticker.replace(with: nil)
         pipeline.endWaitingRefresh()
+    }
+
+    /// The refreshes of `display` at `frameRate`, not started yet.
+    @MainActor private func refreshes(at frameRate: Double, on display: VideoDisplay) -> any RefreshTicking {
+        let tick: @Sendable (RefreshTick) -> Void = { [pipeline] in pipeline.tick($0) }
+        #if os(macOS)
+        let presentation = MacPresentation.choose(
+            pacing: pacing, frameGeneration: pipeline.frameGeneration.enabled, fullScreen: display.fullScreen, asked: MacPresentation.asked)
+        if case .drawable(let synced) = presentation, let link = DrawableTicker(
+            layer: layer, display: display, frameRate: frameRate, synced: synced, handler: tick) {
+            DiagLog.i("Video", "Mac presentation: drawables, display sync \(synced ? "on" : "off")")
+            return link
+        }
+        DiagLog.i("Video", "Mac presentation: display link")
+        #else
+        if let sink { return VideoLayerTicker(sink: sink, frameRate: frameRate, handler: tick) }
+        #endif
+        return MetalDisplayLinkTicker(layer: layer, frameRate: frameRate, handler: tick)
     }
 }
 
@@ -259,9 +263,7 @@ final class MetalDisplayLinkTicker: NSObject, CAMetalDisplayLinkDelegate, Refres
     private let nominal: Double
     private let frameRate: Float
     private nonisolated(unsafe) let layer: CAMetalLayer
-    private let running = Mutex(false)
-    /// A ticker has one thread lifetime. Reattachment creates a new ticker, never restarts a stopped one.
-    private let started = Mutex(false)
+    private let thread = RefreshThread()
     private var lastPresentation: Double?
     private var refresh: Double
 
@@ -274,38 +276,25 @@ final class MetalDisplayLinkTicker: NSObject, CAMetalDisplayLinkDelegate, Refres
     }
 
     func start() {
-        guard started.withLock({ state in
-            defer { state = true }
-            return !state
-        }) else { return }
-        running.withLock { $0 = true }
-        let thread = Thread { [self] in
+        thread.start { [self] runLoop in
+            #if os(macOS)
+            // ``DrawableTicker`` may have run on this layer before
+            layer.maximumDrawableCount = 3
+            layer.displaySyncEnabled = true
+            #endif
             let link = CAMetalDisplayLink(metalLayer: layer)
             link.delegate = self
             link.preferredFrameRateRange = CAFrameRateRange(minimum: frameRate, maximum: frameRate, preferred: frameRate)
             link.preferredFrameLatency = 2
-            let runLoop = RunLoop.current
-            // Keeps the run loop alive between callbacks
-            runLoop.add(Port(), forMode: .default)
             link.add(to: runLoop, forMode: .default)
-            while running.withLock({ $0 }) {
-                runLoop.run(mode: .default, before: Date(timeIntervalSinceNow: 0.25))
-            }
-            link.invalidate()
+            return { link.invalidate() }
         }
-        thread.name = "DELOS display link"
-        thread.qualityOfService = .userInteractive
-        thread.start()
     }
 
-    func stop() {
-        running.withLock { $0 = false }
-    }
+    func stop(then: @escaping @Sendable () -> Void) { thread.stop(then: then) }
 
     func metalDisplayLink(_ link: CAMetalDisplayLink, needsUpdate update: CAMetalDisplayLink.Update) {
-        // stop() waits for a running callback. Reattachment cannot encode into the old drawer concurrently.
-        running.withLock { active in
-            guard active else { return }
+        thread.callback {
             let presentation = update.targetPresentationTimestamp
             if let last = lastPresentation {
                 let delta = presentation - last
