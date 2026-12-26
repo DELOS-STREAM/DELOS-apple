@@ -60,6 +60,14 @@ cd Packages/DelosKit && DELOS_CORE_CHECKS=1 swift test
 The same variable works for `xcodebuild`; Xcode itself must be started from a shell that has it (`DELOS_CORE_CHECKS=1 xed .`).
 SwiftPM reads it when it loads the package, so resolve the packages again after changing it. Never measure latency with it.
 
+## The main thread's stack in simulators
+
+A device gives the main thread 1 MB of stack, a simulator 8 MB. The Swift runtime decodes the nested type of a view's body on that stack, so a body nested
+too deep works in the simulator and ends DELOS at launch on the device. Debug builds for simulators therefore get the device's size
+(`Config/Debug.xcconfig`, `-stack_size`). A crash with `KERN_PROTECTION_FAILURE` in a stack guard and `swift_getTypeByMangledName` in the
+backtrace is such a body: cut it with `.erased()` (`Erased.swift`). `sh tools/stack-sweep.sh` opens every
+screen on half that stack; run it before a build goes to a device or to TestFlight.
+
 ## Launch arguments of debug builds
 
 Debug builds read launch arguments for screenshots of each background, theme and palette: `-DelosBackground <kind>`
