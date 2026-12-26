@@ -1187,6 +1187,7 @@ public struct DelosRoot: View {
         return playStation.showsPlayStation
     }
 
+    /// Cut into parts with ``erased()``: as one type it does not fit the main thread's stack of a device.
     public var body: some View {
         StageReader(size: appearance.stageSize) {
             let _ = BodyCount.note("root")
@@ -1217,6 +1218,7 @@ public struct DelosRoot: View {
                         if duo?.side != nil, shellInFront { DuoSide(entry: entry, actions: actions).duoBleed().opacity(duoFaded ? 0 : 1) }
                         #endif
                         screen(entry)
+                            .erased()
                             .duoColumn(shellInFront ? duo : nil, whole: showsLibrary)
                             .opacity(duoFaded ? 0 : 1)
                             // Its content area follows what its own bar can show (L1), the same for as long as it is open
@@ -1259,6 +1261,7 @@ public struct DelosRoot: View {
                                 .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.chrome.viewer)
                         }
                     }
+                    .erased()
                     .modifier(PortalBackdropBlur(active: actions.connection.portal.map { !$0.arriving } ?? false))
                     // The scrim of the side menu or a dialog blurs the screen under it; while a touch drag moves the side menu, by
                     // its progress
@@ -1331,6 +1334,7 @@ public struct DelosRoot: View {
                         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.chrome.viewerControls)
                     }
                 }
+                .erased()
                 // The first-use hint (owner, 2026-12-16): over the screen, under the toast, the element it points at lifted above its scrim
                 // (the screens' HintLift); B closes it first (ShellRouter)
                 .overlayPreferenceValue(HintLiftKey.self) { lifts in
@@ -1365,6 +1369,7 @@ public struct DelosRoot: View {
             }
             // A stream has the whole window and divides it itself; DELOS's own screens stand where the closed display's picture stays
             .duoArea(duo, duo.map { shellInFront ? $0.main : $0.window })
+            .erased()
         }
         .onPreferenceChange(VideoCoversBackdrop.self) { videoCoversBackdrop = $0 }
         .onPreferenceChange(DuoRailActions.self) { railActions = $0 }
@@ -1428,6 +1433,7 @@ public struct DelosRoot: View {
                 }
             }
         }
+        .erased()
         .environment(hosts)
         .environment(homeArt)
         .environment(metadata)
@@ -1479,6 +1485,7 @@ public struct DelosRoot: View {
             actions.interfaceTest.reducedMotion = now
             router.reducedMotion = now
         }
+        .erased()
         .preferredColorScheme(colors.dark ? .dark : .light)
         .onChange(of: profiles.current?.id) { _, id in
             appearance = id.map { appearances.load(profile: $0) } ?? Appearance()
@@ -1497,6 +1504,7 @@ public struct DelosRoot: View {
             // A crash, hang or unclean exit of the last run: one card offers the report, once per problem
             ProblemOffers.shared.detect()
         }
+        .erased()
         // "Skip the start screen": straight into the default PC, once, when DELOS opens
         .task { await actions.skipStartIfChosen() }
         // Links from outside the app (`art://`), once there is a profile: the first launch keeps them until then
@@ -1533,6 +1541,7 @@ public struct DelosRoot: View {
         }
         .onMoveCommand { router.routeMove($0) }
         #endif
+        .erased()
         .onAppear(perform: startInput)
         // A start that has not run this benchmark revision yet (an update that changed DELOS Pearl or DELOS Tide, or the first
         // start with the device benchmark) opens on it at once (owner, 2026-12-14). Otherwise DELOS Pearl's and DELOS Tide's GPU

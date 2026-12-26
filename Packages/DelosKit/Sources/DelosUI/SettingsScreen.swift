@@ -214,6 +214,7 @@ struct SettingsScreen: View {
                 SettingsSearchView(model: search, focus: searchFocus, navigator: navigator, onOpen: openResult)
             }
         }
+        .erased()
         // The search has the focus from its first frame, not from when the root has heard of it (``ScreenModal``): each item is drawn once
         // and not twice. A dialog over it goes before
         .transformEnvironment(\.modalFocus) { [searchFocus] modal in if modal == nil { modal = searchFocus } }
@@ -247,6 +248,7 @@ struct SettingsScreen: View {
             #endif
         }
         .onDisappear { navigator.releaseInput(focus) }
+        .erased()
         // iPhone Duo: the search is a button of the rail, and Back in the rail closes it
         .duoRailActions(searchFocus == nil ? [DuoRailAction(id: Self.searchID, icon: Symbols.search, label: L("settings_screen_search"), run: openSearch)] : [])
         #if !os(tvOS)
@@ -1107,6 +1109,7 @@ struct SettingRowView: View {
 
     private func plate(compact: Bool) -> some View {
         rowContent(compact: compact)
+        .erased()
         // The icon and the arrows change color as the plate glides (Motion.ROW_FOCUS, CSS ease)
         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (reduceMotion ? Motion.fade : Motion.rowFocus) / 1000), value: focused)
         .padding(.horizontal, stage.cpx(RowValueFit.padding))
@@ -1121,6 +1124,7 @@ struct SettingRowView: View {
             // over the glide plate
             if danger { DangerRowTint() }
         }
+        .erased()
         .focusLift(focused, scale: SettingsPlateGeometry.focusScale)
         .zIndex(focused ? 1 : 0)
         // The scale of a focused row: the prototype's spring over Motion.ROW_FOCUS
@@ -1169,6 +1173,7 @@ struct SettingRowView: View {
                     }
                     .onChange(of: needsStack, initial: true) { _, now in rowStack?.report(row.id, need: now) }
                     .onDisappear { rowStack?.leave(row.id) }
+                    .erased()
             } else {
                 beside
             }
@@ -1362,8 +1367,10 @@ struct SettingRowView: View {
                 .frame(maxWidth: narrow || stage.duoSide != nil ? nil : stage.px((stage.compact ? RowValueFit.choiceLabelTight : RowValueFit.choiceLabel) + (row.swatch == nil ? 0 : 38)),
                        alignment: .trailing)
             }
+            .erased()
         case let .slider(value, range, step, divisor, unit):
             SettingSlider(value: value, range: range, step: step, divisor: divisor, unit: unit, minText: row.sliderMinText, zones: row.sliderZones, focused: focused, onChange: onSlide)
+                .erased()
         case .action(let label):
             labelled(label, arrows: arrows)
         case .text(let value):
