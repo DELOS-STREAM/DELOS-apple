@@ -237,7 +237,7 @@ public final class MetalRenderer: VideoRenderer {
         let tick: @Sendable (RefreshTick) -> Void = { [pipeline] in pipeline.tick($0) }
         #if os(macOS)
         let presentation = MacPresentation.choose(
-            pacing: pacing, frameGeneration: pipeline.frameGeneration.enabled, fullScreen: display.fullScreen, asked: MacPresentation.asked)
+            pacing: pacing, frameGeneration: pipeline.frameGeneration.enabled, asked: MacPresentation.asked)
         if case .drawable(let synced) = presentation, let link = DrawableTicker(
             layer: layer, display: display, frameRate: frameRate, synced: synced, handler: tick) {
             DiagLog.i("Video", "Mac presentation: drawables, display sync \(synced ? "on" : "off")")

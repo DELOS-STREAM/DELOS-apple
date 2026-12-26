@@ -98,18 +98,15 @@ private final class FakeTicker: RefreshTicking, Sendable {
     }
 
     #if os(macOS)
-    @Test func theMacLeavesTheDisplayLinkForLowestLatencyInFullScreenOnly() {
-        func choose(_ pacing: FramePacing, tide: Bool = false, full: Bool, asked: MacPresentation.Asked? = nil) -> MacPresentation {
-            MacPresentation.choose(pacing: pacing, frameGeneration: tide, fullScreen: full, asked: asked)
+    @Test func theMacLeavesTheDisplayLinkForLowestLatencyOnly() {
+        func choose(_ pacing: FramePacing, tide: Bool = false, asked: MacPresentation.Asked? = nil) -> MacPresentation {
+            MacPresentation.choose(pacing: pacing, frameGeneration: tide, asked: asked)
         }
-        #expect(choose(.lowestLatency, full: true) == .drawable(synced: true))
-        #expect(choose(.lowestLatency, full: false) == .displayLink)
-        #expect(choose(.lowestLatency, tide: true, full: true) == .displayLink)
-        #expect(choose(.balanced, full: true) == .displayLink)
-        #expect(choose(.lowestLatency, full: true, asked: .link) == .displayLink)
-        #expect(choose(.lowestLatency, full: false, asked: .unsynced) == .drawable(synced: false))
-        // Full screen would tear without the sync
-        #expect(choose(.lowestLatency, full: true, asked: .unsynced) == .drawable(synced: true))
+        #expect(choose(.lowestLatency) == .drawable(synced: true))
+        #expect(choose(.lowestLatency, tide: true) == .displayLink)
+        #expect(choose(.balanced) == .displayLink)
+        #expect(choose(.lowestLatency, asked: .link) == .displayLink)
+        #expect(choose(.lowestLatency, asked: .unsynced) == .drawable(synced: false))
     }
     #endif
 }
