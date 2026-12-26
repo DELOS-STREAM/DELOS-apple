@@ -15,7 +15,7 @@ final class LiveStream: StreamSteps {
     let events: AsyncStream<StreamEvent>
     var input: (any StreamInputSink)? { session }
     private(set) var serverCommands: [String] = []
-    let statisticsSource: StreamStatisticsSource?
+    let statisticsSource: (any StreamReadings)?
 
     private let hosts: HostStore
     private let hostID: String
