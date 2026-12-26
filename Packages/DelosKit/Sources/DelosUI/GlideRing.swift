@@ -65,7 +65,8 @@ final class GlideRing {
     }
 
     /// The focused element is somewhere else than it was (scrolled, laid out again): the ring is on it at once.
-    func moved(_ key: AnyHashable, _ frame: CGRect) {
+    /// [travels]: with an element that travels between two layouts of iPhone Duo (``DuoTrip``), reported at each frame of its way.
+    func moved(_ key: AnyHashable, _ frame: CGRect, travels: Bool = false) {
         guard holder == key, frame != .zero, frame != shown else { return }
         // The focus came before the first layout: the ring appears now
         if shown == nil || alpha == 0 {
@@ -73,7 +74,7 @@ final class GlideRing {
             return
         }
         // iPhone Duo's picture unfolds: the frame is the final one at once, the element glides there, and the ring with it
-        if DuoMotion.rebuilds { return DuoMotion.glide { shown = frame } }
+        if !travels, DuoMotion.rebuilds { return DuoMotion.glide { shown = frame } }
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { shown = frame }
@@ -151,6 +152,7 @@ private struct GlideTarget: ViewModifier {
     let focused: Bool
     @Environment(\.glideRing) private var ring
     @Environment(\.entrancePresentation) private var entrance
+    @Environment(\.duoTrip) private var trip
     @State private var key = UUID()
     @State private var frame = CGRect.zero
 
@@ -167,7 +169,7 @@ private struct GlideTarget: ViewModifier {
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(GlideRing.space)) } action: { now in
                 frame = now
-                if focused { ring?.moved(key, now) }
+                if focused { ring?.moved(key, now, travels: trip != nil) }
             }
             .onChange(of: focused, initial: true) { _, now in
                 if now { ring?.focus(key, frame, entrance: entrance) } else { ring?.blur(key) }

@@ -150,16 +150,6 @@ extension Duo {
         }
     }
 
-    /// The arrangement of ``circles(_:)``: with the same one a page's circles glide, with another they are drawn anew.
-    func circleRows(_ count: Int) -> Int {
-        switch pose {
-        case .tent: 10
-        case .clamshell: 20 + (count > 4 ? 1 : 0)
-        case .tall: 30
-        case .closed, .open, .book: count > 4 ? 3 : 2
-        }
-    }
-
     var lowCircles: Double? {
         switch pose {
         case .clamshell: CircleRowLayout.duoLow / CircleRowLayout.bigCircle
@@ -434,9 +424,8 @@ struct PairPCScreen: View {
                 }
                 .staggerEntrance(index: min(shown.count + 2, Motion.staggerCap))
             }
-            .id(duo?.circleRows(shown.count + 2))
-            .transition(.duoReflow)
         }
+        .duoTravels(.shell)
         .onAppear { hosts.startDiscovery() }
         .onDisappear { hosts.stopDiscovery() }
         .task(id: searching) {
@@ -476,7 +465,7 @@ struct PinScreen: View {
             if code == nil {
                 Heading(title: L("pairing_pin_title", name), sub: L("pairing_pin_note"))
                     .staggerEntrance(index: 0)
-                PinDigits(pin: generatedPIN)
+                PinDigits(pin: generatedPIN).duoTravel("pin", anchor: .top)
             } else {
                 Heading(title: L("pairing_code_title", name), sub: L("pairing_code_note"))
                     .staggerEntrance(index: 0)
@@ -487,10 +476,13 @@ struct PinScreen: View {
                     .font(DelosFonts.figtree(stage.tpx(26)))
                     .foregroundStyle(accepted ? RGBA.onlineGreen.color : colors.text2.color)
             }
+            .duoTravel("state", anchor: .top)
             FocusItem(id: "cancel", model: focus, action: onCancel) { focused in
                 PillButton(label: L("pairing_cancel"), icon: Symbols.close, focused: focused)
             }
+            .duoTravel("cancel")
         }
+        .duoTravels(.shell)
         .task { await pair() }
     }
 

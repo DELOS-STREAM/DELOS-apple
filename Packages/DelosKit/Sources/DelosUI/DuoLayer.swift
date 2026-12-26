@@ -86,12 +86,23 @@ extension DuoMotion {
 }
 
 extension AnyTransition {
-    /// What stands in other places once iPhone Duo's picture has unfolded: it leaves as the glide begins and comes back near its end, so nothing
-    /// crosses anything else on the way.
-    static var duoReflow: AnyTransition { .duoFade(in: .easeOut(duration: 0.3).delay(0.45), out: .easeOut(duration: 0.12)) }
-
     /// A fade by its own times. Where a pose comes at once (closing, reduced motion's change in the dark) it is there and gone at once too.
     static func duoFade(in arriving: Animation, out leaving: Animation) -> AnyTransition { AnyTransition(DuoFade(arriving: arriving, leaving: leaving)) }
+}
+
+extension AnyTransition {
+    /// What comes in later (a game's details have loaded) fades in; what a pose brings travels or appears by itself (``DuoTravelScene``) and gives its
+    /// place to the next at once.
+    static func duoEnters(_ animation: Animation) -> AnyTransition { .asymmetric(insertion: AnyTransition(DuoEnters(animation: animation)), removal: .identity) }
+}
+
+private struct DuoEnters: Transition {
+    let animation: Animation
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        let there = phase.isIdentity || DuoTravel.shared.travelling
+        content.opacity(there ? 1 : 0).animation(animation, value: there)
+    }
 }
 
 /// The room the content came in with: what fades out is still told the new layout's, and would break its lines anew while it goes. Nil: no change.
@@ -140,26 +151,6 @@ private struct DuoSwap: ViewModifier {
             // Not as it appears: the first frame of the app does not know the device yet
             .onChange(of: duo?.listAlone, initial: true) { _, now in if alone == nil { alone = now } }
             .transition(duo == nil ? .opacity : .duoFade(in: .easeOut(duration: 0.25), out: .linear(duration: 0.05)))
-    }
-}
-
-/// An element of which there is one, in other places in iPhone Duo's upright and wide layouts ([to]): it does not cross the picture as that turns but is
-/// gone at once and comes back in its place.
-struct DuoReturns: ViewModifier {
-    let to: Bool
-    init(to: Bool) { self.to = to }
-    @Environment(\.duo) private var duo
-    @State private var shown = true
-
-    func body(content: Content) -> some View {
-        content.opacity(shown ? 1 : 0)
-            .onChange(of: to) {
-                guard duo != nil, DuoMotion.rebuilds else { return }
-                var hide = Transaction()
-                hide.disablesAnimations = true
-                withTransaction(hide) { shown = false }
-                withAnimation(.easeOut(duration: 0.25).delay(0.4)) { shown = true }
-            }
     }
 }
 

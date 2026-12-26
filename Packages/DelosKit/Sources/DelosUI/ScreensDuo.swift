@@ -69,6 +69,10 @@ struct DuoCard<Content: View>: View {
     var title: String?
     /// A list of plain ``DuoLine``s: the card's padding is measured to their texts, not to the lines' height.
     var list = false
+    /// Its name among what travels between iPhone Duo's layouts, where it has no title.
+    var name = ""
+    /// Its content travels by itself, in and out of the card.
+    var open = false
     @ViewBuilder let content: () -> Content
     @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
@@ -86,13 +90,20 @@ struct DuoCard<Content: View>: View {
             }
             content().padding(.vertical, list ? -stage.px(DuoLine.slack) : 0)
         }
+        .duoInk()
         .padding(stage.px(DuoCards<EmptyView>.pad))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
-            GlassShape(shape, tint: colors.surface, role: .panel)
-                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            DuoSurface {
+                GlassShape(shape, tint: colors.surface, role: .panel)
+                    .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            }
+            .duoTravel(open ? element : nil)
         }
+        .duoTravel(open ? nil : element, look: [stage.width, low ? 1 : 0], surface: true)
     }
+
+    private var element: String { "card-\(title ?? name)" }
 }
 
 /// A line of a card: an icon, a name and its value; with [action] it opens something.
@@ -328,7 +339,7 @@ private struct PairWays: View {
     }
 
     private func way(_ icon: String, _ title: String, _ text: String) -> some View {
-        DuoCard {
+        DuoCard(name: title) {
             DuoLine(icon: icon, label: L(title))
             DuoText(text: L(text))
         }
@@ -363,7 +374,7 @@ struct CreateProfileDuoSide: View {
         let insets = DuoSettings.panel(stage, low: low)
         let cell = (stage.width - stage.safe.trailing - insets.leading - insets.trailing - 2 * Self.pad) / Double(columns), side = min((cell - CircleRowLayout.ring - FocusSpacing.air) / CircleRowLayout.focusScale, 108)
         DuoCards(columns: 1) {
-            DuoCard {
+            DuoCard(name: "avatars", open: true) {
                 VStack(spacing: stage.px(low ? 44 : 36)) {
                     ForEach(Array(stride(from: 0, to: Avatar.all.count, by: columns)), id: \.self) { row in
                         HStack(alignment: .top, spacing: 0) {
@@ -415,13 +426,14 @@ struct PhoneKeyDuoSide: View {
                 }
             } else {
                 PhoneKeyQRCard(url: url, active: url != nil, size: side)
+                    .duoTravel("qr")
                     .frame(maxWidth: .infinity)
                     .padding(.top, stage.px(insets.top))
                     .padding(.bottom, stage.px(insets.bottom))
             }
         } else {
             DuoCards {
-                PhoneKeyQRCard(url: url, active: url != nil, size: stage.width - stage.safe.trailing - 2 * Duo.margin)
+                PhoneKeyQRCard(url: url, active: url != nil, size: stage.width - stage.safe.trailing - 2 * Duo.margin).duoTravel("qr")
                 if key { DuoCard { what } }
             }
         }

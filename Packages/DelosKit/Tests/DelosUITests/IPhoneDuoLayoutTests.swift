@@ -112,9 +112,9 @@ import Testing
 
     @Test func thePictureGlidesOnlyOverTheOpenDevice() {
         let closed = Duo(Self.closed), held = Duo(Self.held(Self.all[1])), open = Duo(Self.all[1]), book = Duo(Self.all[2]), seated = Duo(Self.all[3]), tall = Duo(Self.all[4])
-        #expect(DuoMotion.animation(from: closed, to: held, reduced: false) == nil && DuoMotion.animation(from: book, to: closed, reduced: false) == nil)
-        #expect(DuoMotion.animation(from: held, to: open, reduced: false) == DuoMotion.unfold && DuoMotion.animation(from: held, to: open, reduced: true) != DuoMotion.unfold)
-        #expect(DuoMotion.animation(from: open, to: book, reduced: false) == DuoMotion.turn && DuoMotion.animation(from: tall, to: seated, reduced: false) == DuoMotion.turn)
+        #expect(DuoMotion.path(from: closed, to: held) == nil && DuoMotion.path(from: book, to: closed) == nil)
+        #expect(DuoMotion.path(from: held, to: open) == DuoMotion.unfold)
+        #expect(DuoMotion.path(from: open, to: book) == DuoMotion.turn && DuoMotion.path(from: tall, to: seated) == DuoMotion.turn)
     }
 
     @Test func nothingLiesInTheFoldAndThePartsDoNotOverlap() {
@@ -260,8 +260,8 @@ import Testing
         held.unfolded = false
         let tent = Duo(DuoWindow(size: CGSize(width: 678, height: 466))), upright = Duo(held)
         #expect(!upright.unfolded && upright.main == upright.window)
-        #expect(DuoMotion.animation(from: tent, to: upright, reduced: false) == nil)
-        #expect(DuoMotion.animation(from: upright, to: Duo(seated), reduced: false) == DuoMotion.turn)
+        #expect(DuoMotion.path(from: tent, to: upright) == nil)
+        #expect(DuoMotion.path(from: upright, to: Duo(seated)) == DuoMotion.turn)
     }
 }
 
@@ -313,8 +313,8 @@ import Testing
             DuoDevice.shared.screenChanged()
             DuoDevice.shared.clear()
         }
-        DuoMotion.current = DuoMotion.unfold
-        #expect(DuoMotion.rebuilds && DuoMotion.current == DuoMotion.unfold)
+        DuoMotion.current = DuoMotion.unfold.animation
+        #expect(DuoMotion.rebuilds && DuoMotion.current == DuoMotion.unfold.animation)
         DuoDevice.shared.screenChanged()
         #expect(!DuoMotion.rebuilds && DuoMotion.current == nil && !DuoMotion.still)
     }

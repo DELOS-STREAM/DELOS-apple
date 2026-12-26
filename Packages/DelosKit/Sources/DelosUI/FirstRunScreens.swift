@@ -60,7 +60,8 @@ struct CreateProfileScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(alignment: .topLeading) { probes.hidden().accessibilityHidden(true).allowsHitTesting(false) }
+        .background(alignment: .topLeading) { probes.hidden().accessibilityHidden(true).allowsHitTesting(false).environment(\.duoScene, nil) }
+        .duoTravels(.shell)
         .onChange(of: avatar, initial: true) { _, now in DuoProfileDraft.shared.show(now) { index in pick(index) } }
         .onChange(of: focus.focused) { _, now in
             if let id = now as? String, id.hasPrefix("avatar-"), let index = Int(id.dropFirst(7)) { lastAvatar = index }
@@ -141,11 +142,12 @@ struct CreateProfileScreen: View {
     }
 
     private func changeButton(focused: Bool) -> some View {
-        PillButton(label: L("firstrun_create_change_name"), icon: Symbols.edit, focused: focused)
+        PillButton(label: L("firstrun_create_change_name"), icon: Symbols.edit, focused: focused).duoTravel("rename")
     }
 
     private func createButton(focused: Bool) -> some View {
         PillButton(label: editing ? L("firstrun_create_save") : L("firstrun_create_create"), icon: Symbols.check, primary: true, focused: focused)
+            .duoTravel("create")
     }
 
     /// The name as it is (not an input) and the button that opens the dialog; D-pad: avatars, Change name, Create / Save.
@@ -195,6 +197,7 @@ struct CreateProfileScreen: View {
             AvatarBadge(avatar: .of(avatar), size: side, iconSize: side / 2).id(avatar).transition(.opacity)
         }
         .animation(.easeInOut(duration: Motion.fade / 1000), value: avatar)
+        .duoTravel("avatar", size: side)
     }
 
     /// Today's layout (``CreateProfileFit/Layout/today``): the avatars in rows of eight (a compact stage four, its column scrolling),
@@ -264,9 +267,9 @@ struct CreateProfileScreen: View {
                 .staggerEntrance(index: 0)
                 .padding(.bottom, stage.px(fit.headGap - fit.gap))
             if unfolded {
-                picture.transition(.duoReflow)
+                picture.transition(.identity)
             } else {
-                avatars(fit).transition(.duoReflow)
+                avatars(fit).transition(.identity)
             }
             if fit.layout == .rowLine {
                 actionRow(pill: fit.pill, up: back)
@@ -374,6 +377,7 @@ struct CreateProfileScreen: View {
         let inset = (max(cell, side) - side) / 2
         return LogoRow(start: c.logoStart(safeLeft: stage.safe.leading, side: side, inset: inset),
                        end: c.clockEnd(safeRight: stage.safe.trailing, overhang: c.reach(side) - inset), row: row)
+            .duoBand("avatars")
     }
 
     private func wrap(_ i: Int) -> [FocusDirection: AnyHashable] {

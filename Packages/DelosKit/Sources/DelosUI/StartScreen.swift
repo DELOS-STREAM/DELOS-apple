@@ -105,10 +105,11 @@ struct StartScreen: View {
                 }
                 // Leading: the full-width focus section must not pull the chip to the middle, under the notice (#179)
                 .tvFocusSection(alignment: .leading)
-                .modifier(DuoReturns(to: stage.duo == nil))
+                .duoTravel("profile-chip")
                 .modifier(ProfileChipPlace())
             }
         }
+        .duoTravels(.shell)
         .environment(playStation)
         .onAppear {
             hosts.startDiscovery()
@@ -150,6 +151,7 @@ struct StartScreen: View {
         }()
         return TabRow(tabs: Self.worlds, selected: playStation.showsPlayStation, focus: focus, focusID: { "world-\($0)" },
                collapse: collapse, left: left, right: right, between: shown != nil, onSelect: pickWorld)
+            .duoTravel("worlds", look: "bar")
             // A compact stage's tabs are lower than the row: in its middle they stand on the logo's and the clock's centre line (Android `TabRow(height)`)
             .frame(height: stage.px(SettingsLayout.tabsHeight))
             .padding(.top, stage.px(stage.safe.top + (Compact.statusBar * BarZoom.factor - SettingsLayout.tabsHeight) / 2))
@@ -168,6 +170,7 @@ struct StartScreen: View {
     private var duoModeSwitch: some View {
         TabRow(tabs: Self.worlds, selected: playStation.showsPlayStation, focus: focus, focusID: { "world-\($0)" },
                left: Duo.margin, right: stage.width - stage.railWidth, between: true, onSelect: pickWorld)
+            .duoTravel("worlds", look: "content")
             .padding(.top, stage.px(DuoStartFit.switchTop(unfolded: duo?.unfolded == true)))
     }
 
@@ -515,6 +518,7 @@ struct StartNotice: View {
             .foregroundStyle(colors.text3.color)
             .multilineTextAlignment(leading ? .leading : .center)
             .fixedSize(horizontal: false, vertical: true)
+            .duoTravel("notice", wraps: true, anchor: leading ? .topLeading : .top)
     }
 }
 
@@ -533,7 +537,7 @@ struct StartPill<Pill: View>: View {
     @Environment(\.networkWarning) private var warning
 
     @ViewBuilder private var warningPill: some View {
-        if let warning { NetworkWarningPill(problem: warning.problem, cellularName: warning.cellularName).transition(.opacity) }
+        if let warning { NetworkWarningPill(problem: warning.problem, cellularName: warning.cellularName).duoTravel("warning").transition(.opacity) }
     }
 
     var body: some View {
@@ -541,12 +545,12 @@ struct StartPill<Pill: View>: View {
         if stage.duo != nil, let plan {
             // The notice gives its place to a warning about the network
             VStack(spacing: stage.px(plan.fit.noticeGap)) {
-                pill().popEntrance(index: place)
+                pill().duoTravel("pill").popEntrance(index: place)
                 ZStack(alignment: .top) {
                     if warning != nil { warningPill } else {
                         // Unfolded it stands in narrower lines, its last one not a lone word
                         StartNotice(text: notice).frame(maxWidth: stage.px(plan.noticeWidth))
-                            .staggerEntrance(index: min(place + 1, Motion.staggerCap)).id(duo?.unfolded).transition(.duoReflow)
+                            .staggerEntrance(index: min(place + 1, Motion.staggerCap))
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -555,7 +559,7 @@ struct StartPill<Pill: View>: View {
             }
         } else if duo?.pose == .clamshell, fit?.layout == .today {
             // The notice has no room over the fold; a warning about the network stands at the end of the pill's line
-            pill().popEntrance(index: place)
+            pill().duoTravel("pill").popEntrance(index: place)
                 .frame(maxWidth: .infinity)
                 .overlay {
                     HStack(spacing: 0) {
@@ -569,7 +573,7 @@ struct StartPill<Pill: View>: View {
         } else if let plan, fit?.noticeBeside == true {
             // The pill and the notice's lines on one line, the pill on their middle
             HStack(alignment: .center, spacing: stage.px(StartFit.noticeBesideGap)) {
-                pill().popEntrance(index: place)
+                pill().duoTravel("pill").popEntrance(index: place)
                 if duo?.unfolded == true, warning != nil { warningPill } else {
                     StartNotice(text: notice, leading: true)
                         .frame(width: stage.px(plan.noticeWidth), alignment: .leading)
@@ -590,7 +594,7 @@ struct StartPill<Pill: View>: View {
         } else {
             // In the column: a compact stage's today holds the notice, a variant keeps the taller side's room for it
             VStack(spacing: stage.px(fit?.noticeGap ?? StartBlock.noticeGap)) {
-                pill().popEntrance(index: place)
+                pill().duoTravel("pill").popEntrance(index: place)
                 ZStack(alignment: .top) {
                     // On iPhone Duo's inner display a warning about the network takes the notice's place
                     if duo?.unfolded == true, warning != nil { warningPill } else {
@@ -760,7 +764,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
             if stage.duo != nil { if let duo { shown(duo.fit, plan: duo.plan) } } else if let plan { shown(plan) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(alignment: .topLeading) { probes.hidden().accessibilityHidden(true).allowsHitTesting(false) }
+        .background(alignment: .topLeading) { probes.hidden().accessibilityHidden(true).allowsHitTesting(false).environment(\.duoScene, nil) }
     }
 
     /// The content's width: the stage less its 72 px sides (a compact stage's column keeps 48 px more inside them).
@@ -969,7 +973,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
         return content()
             .fixedSize(horizontal: wide, vertical: true)
             .onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width / k, height: $0.size.height / k) } action: { size in
-                DuoMotion.glide { measured[part] = size }
+                measured[part] = size
             }
     }
 }
@@ -1377,6 +1381,7 @@ public struct DelosRoot: View {
                 endDuoHold()
                 endDuoFade()
                 DuoMotion.current = nil
+                DuoTravel.shared.end()
                 return duo = next
             case .glide(let next):
                 endDuoHold()
@@ -1609,15 +1614,19 @@ public struct DelosRoot: View {
 
     /// Brings the layout of [next] in, by the movement between the two.
     private func glide(to next: Duo, from shown: Duo) {
-        let reduced = systemReduceMotion || appearance.reducedMotion
-        var motion = DuoMotion.animation(from: shown, to: next, reduced: reduced)
         // The stream's picture fills the new display at once
-        if !shellInFront, shown.window != next.window { motion = nil }
+        let path = shellInFront || shown.window == next.window ? DuoMotion.path(from: shown, to: next) : nil
         // A fade still on its way would bring its own layout after this one
         endDuoFade()
-        guard reduced, motion != nil else {
-            DuoMotion.current = motion
-            return withAnimation(motion) { duo = next }
+        guard let path else {
+            DuoMotion.current = nil
+            DuoTravel.shared.end()
+            return duo = next
+        }
+        guard systemReduceMotion || appearance.reducedMotion else {
+            DuoMotion.current = path.animation
+            DuoTravel.shared.begin(path)
+            return withAnimation(path.animation) { duo = next }
         }
         // Reduced motion: nothing travels. The picture fades out, changes and fades in
         DuoMotion.current = nil

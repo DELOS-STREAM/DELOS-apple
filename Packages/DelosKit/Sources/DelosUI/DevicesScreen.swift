@@ -96,9 +96,8 @@ struct DevicesScreen: View {
                 }
                 .staggerEntrance(index: min(paired.count + 1, Motion.staggerCap))
             }
-            .id(duo?.circleRows(paired.count + 1))
-            .transition(.duoReflow)
         }
+        .duoTravels(.shell)
         .onAppear { hosts.startDiscovery() }
         .onDisappear { hosts.stopDiscovery() }
         .task { await hosts.refreshPaired() }

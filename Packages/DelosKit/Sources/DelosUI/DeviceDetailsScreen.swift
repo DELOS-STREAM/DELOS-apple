@@ -129,9 +129,12 @@ private struct DetailsCard: ViewModifier {
         content
             .padding(.horizontal, stage.px(DeviceDetailsTable.Columns(stage, duo).pad))
             .padding(.vertical, stage.px(DeviceDetailsTable.cardPaddingY))
+            .duoInk()
             .background {
-                GlassShape(shape, tint: colors.surface, role: .panel)
-                    .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                DuoSurface {
+                    GlassShape(shape, tint: colors.surface, role: .panel)
+                        .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                }
             }
     }
 }
@@ -305,6 +308,7 @@ struct DeviceDetailsPage: View {
                 .hidden()
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
+                .environment(\.duoScene, nil)
             }
             .onChange(of: need?.layout, initial: true) { _, layout in
                 pages.count = DeviceDetailsFit.pageCount(rows.count)
@@ -436,6 +440,7 @@ private struct DetailsLayout: View {
             .frame(maxWidth: room.map { stage.px($0) })
             .fixedSize(horizontal: false, vertical: room != nil)
             .accessibilityAddTraits(.isHeader)
+            .duoTravel("heading", look: [size, room ?? 0], anchor: start ? .topLeading : .top)
             .staggerEntrance(index: entrance(0), base: 0, step: DeviceDetailsPage.entranceStep)
     }
 
@@ -446,6 +451,7 @@ private struct DetailsLayout: View {
             .multilineTextAlignment(start ? .leading : .center)
             .frame(maxWidth: parts.wraps && layout == .today ? stage.px(parts.areaWidth) : nil)
             .fixedSize(horizontal: false, vertical: parts.wraps)
+            .duoTravel("note", wraps: true, anchor: start ? .topLeading : .top)
             .staggerEntrance(index: entrance(1), base: 0, step: DeviceDetailsPage.entranceStep)
     }
 
@@ -457,6 +463,7 @@ private struct DetailsLayout: View {
                 DetailsTable(rows: parts.rows)
             }
         }
+        .duoTravel("table", look: stage.width, surface: true)
         .staggerEntrance(index: entrance(2), base: 0, step: DeviceDetailsPage.entranceStep)
     }
 
@@ -466,6 +473,7 @@ private struct DetailsLayout: View {
             FocusItem(id: DeviceDetailsPage.okID, model: focus, action: onOk) { focused in
                 PillButton(label: L("device_details_ok"), icon: Symbols.check, primary: true, focused: focused)
             }
+            .duoTravel("ok")
             .popEntrance(index: parts.first + 3, base: 0, step: DeviceDetailsPage.entranceStep)
         } else {
             PillButton(label: L("device_details_ok"), icon: Symbols.check, primary: true, focused: false)
@@ -492,6 +500,7 @@ struct DeviceDetailsScreen: View {
             // Centred in the content area (L1–L3), the OK button's focus ring counted (DeviceDetailsScreen.kt)
             .contentAreaPadding(reach: FocusSpacing.pillReach())
             .entranceScope()
+            .duoTravels(.shell)
             .onAppear {
                 focus.focus(AnyHashable(DeviceDetailsPage.okID))
                 navigator.takeInput(owner) { command in

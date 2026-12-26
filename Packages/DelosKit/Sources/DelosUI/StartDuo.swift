@@ -143,6 +143,7 @@ struct StartDuoSide: View {
                         .font(DelosFonts.unbounded(stage.tpx(40), .semibold))
                         .foregroundStyle(colors.text.color)
                         .lineLimit(1)
+                        .duoTravel("pc")
                         .frame(height: stage.px(DuoRailLayout.header))
                     if low {
                         // One row: the last played ones come first in the library's order
@@ -154,12 +155,13 @@ struct StartDuoSide: View {
                             StartTitle(text: L("settings_section_video"))
                             HStack(spacing: stage.px(24)) { ForEach(actions.videoLines(), id: \.self) { StartFact(text: $0) } }
                         }
+                        .duoTravel("video")
                     } else {
                         if !recent.isEmpty { StartSection(title: L("home_badge_last_played")) { StartCovers(pc: pc, apps: recent) } }
                         Spacer(minLength: 0)
                         StartSection(title: L("shell_hint_library_label"), note: ShellHints.libraryNote(apps: library.count, pc: pc.name)) { StartCovers(pc: pc, apps: Array(rest)) }
                         Spacer(minLength: 0)
-                        StartSection(title: L("settings_section_video")) { facts(actions.videoLines()) }
+                        StartSection(title: L("settings_section_video")) { facts(actions.videoLines()).duoTravel("facts") }
                     }
                 }
                 .padding(.leading, stage.px(insets.leading))
@@ -186,26 +188,28 @@ struct StartDuoSide: View {
     /// The circle has its name and model: here is the video it streams.
     private func consolePanel(_ console: PSConsoleRecord) -> some View {
         centred {
-            glyph(PlayStationConsoleIcon.glyph(console))
-            StartTitle(text: L("settings_section_video")).padding(.top, stage.px(low ? 32 : 52))
-            ConsoleFacts(console: console).padding(.top, stage.px(24))
+            glyph(PlayStationConsoleIcon.glyph(console)).duoTravel("glyph")
+            StartTitle(text: L("settings_section_video")).duoTravel("video").padding(.top, stage.px(low ? 32 : 52))
+            ConsoleFacts(console: console).duoTravel("facts").padding(.top, stage.px(24))
         }
     }
 
     /// A symbol, a name and a line in the middle of the panel.
     private func note(_ icon: String, _ title: String?, _ line: String) -> some View {
         centred {
-            glyph(icon)
+            glyph(icon).duoTravel("glyph")
             if let title {
                 Text(title)
                     .font(DelosFonts.unbounded(stage.tpx(40), .semibold))
                     .foregroundStyle(colors.text.color)
+                    .duoTravel("note", wraps: true, anchor: .top)
                     .padding(.top, stage.px(low ? 32 : 52))
             }
             Text(line)
                 .font(DelosFonts.figtree(stage.tpx(26)))
                 .lineSpacing(stage.tpx(26) * 0.25)
                 .foregroundStyle(colors.text2.color)
+                .duoTravel("note-line", wraps: true, anchor: .top)
                 .padding(.top, stage.px(title == nil ? low ? 32 : 52 : 24))
         }
     }
@@ -240,7 +244,7 @@ struct StartConsoleCard: View {
         let shown = StartDuoSide.consoleKey(focus.focused) ?? key ?? consoles.first?.id
         ZStack {
             if let console = consoles.first(where: { $0.id == shown }) {
-                DuoCard {
+                DuoCard(name: "console") {
                     HStack(spacing: stage.px(48)) {
                         SymbolView(symbol: PlayStationConsoleIcon.glyph(console), size: 96, color: colors.text)
                             .frame(width: stage.px(200), height: stage.px(200))
@@ -342,6 +346,7 @@ private struct StartSection<Content: View>: View {
                 if let note { Text(note).font(DelosFonts.figtree(stage.tpx(21))).foregroundStyle(colors.text3.color) }
             }
             .lineLimit(1)
+            .duoTravel("section-\(title)")
             .frame(height: stage.px(StartSectionLayout.title))
             content()
         }
@@ -370,10 +375,13 @@ private struct StartCovers: View {
                 HStack(spacing: stage.px(Self.gap)) {
                     ForEach(apps[row..<min(row + columns, apps.count)], id: \.id) { app in
                         let shape = RoundedRectangle(cornerRadius: stage.px(24), style: .continuous)
-                        CardArt(hostID: pc.id, app: app, onScreen: true)
-                            .frame(width: stage.px(width), height: stage.px(width * 1.5))
-                            .clipShape(shape)
-                            .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                        DuoSized(rest: CGSize(width: stage.px(width), height: stage.px(width * 1.5))) { size in
+                            CardArt(hostID: pc.id, app: app, onScreen: true)
+                                .frame(width: size.width, height: size.height)
+                                .clipShape(shape)
+                                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                        }
+                            .duoTravel("game-\(app.id)")
                             .accessibilityElement()
                             .accessibilityLabel(app.title)
                     }

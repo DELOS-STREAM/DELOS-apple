@@ -69,11 +69,13 @@ struct Heading: View {
                 .tracking(-stage.tpx(size) * 0.01)
                 .foregroundStyle(colors.text.color)
                 .accessibilityAddTraits(.isHeader)
+                .duoTravel("heading", wraps: true, anchor: .top)
             if let sub {
                 Text(sub)
                     .font(DelosFonts.figtree(stage.tpx(26)))
                     .foregroundStyle(colors.text2.color)
                     .lineSpacing(stage.tpx(26) * 0.4)
+                    .duoTravel("heading-sub", wraps: true, anchor: .top)
                     .frame(maxWidth: stage.px(stage.compact ? stage.width - (stage.duo == nil ? 144 : stage.safe.trailing + 2 * Duo.margin) : 1000))
             }
         }
@@ -130,6 +132,7 @@ struct CircleItem: View {
                 // The focused circle's label slides right for the grown ring's air, in step with the circle's growth (the focus
                 // duration with the ease-out, never the spring's overshoot; reduced motion: at once); only its label moves
                 CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: true, lit: lit)
+                    .duoTravel("label-\(label)", wraps: true, pair: "circle-\(label)")
                     .labelSlide(focused, distance: CircleRowLayout.labelSlide, axis: .horizontal)
             }
             .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: CirclePress(focused: focused, pressed: pressed))
@@ -139,11 +142,11 @@ struct CircleItem: View {
             // The focused circle's ring stays off its own label: the label rests its reach and 16 px under the circle and the focused
             // one slides down by ``CircleRowLayout/labelSlide`` to the focus air (Android Controls.kt `CircleItem`, L11)
             let item = max(width ?? CircleRowLayout.itemWidth, side)
-            let label = CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit,
+            let text = CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit,
                                        width: spill > 0 && CircleItemText.cuts([label], width: item, stage, size: labelSize) ? item + spill : item, size: labelSize)
             VStack(spacing: stage.px(labelGap ?? CircleRowLayout.labelGap(side))) {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
-                label.labelSlide(focused, distance: CircleRowLayout.labelSlide)
+                text.duoTravel("label-\(label)", wraps: true, pair: "circle-\(label)", anchor: .top).labelSlide(focused, distance: CircleRowLayout.labelSlide)
             }
             .frame(width: stage.px(item))
             .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: CirclePress(focused: focused, pressed: pressed))
@@ -160,8 +163,10 @@ struct CircleItem: View {
             } else {
                 // `glass(colors.surface2)` on Android: the surface token over a blurred background; here Liquid Glass with the one
                 // light glass tint (owner, 2026-12-19: the token at its whole alpha covered the circles)
-                GlassShape(Circle(), tint: colors.surface2)
-                    .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                DuoSurface {
+                    GlassShape(Circle(), tint: colors.surface2)
+                        .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                }
                 SymbolView(symbol: icon, size: iconSize, color: colors.text, filled: focused)
             }
         }
@@ -188,7 +193,9 @@ struct CircleItem: View {
         .zIndex(focused ? 1 : 0)
         // One ring glides between the circles of a row (`GlideRingHost`); a lone circle draws its own. The target is the
         // circle's layout box: a view outside the scale, as a geometry reading inside it would include the growth
-        .background { Color.clear.frame(width: stage.px(side), height: stage.px(side)).glideTarget(focused: focused) }
+        .background { DuoSurface { Color.clear.glideTarget(focused: focused) } }
+        // The icon of a circle with a [diameter] of its own keeps its size
+        .duoTravel("circle-\(label)", size: avatar == nil && diameter != nil ? 1 : side, anchor: .center)
     }
 
     /// `.circle::before`: a 52 px circle in the secondary color with a check, centered on the circle's edge at the top

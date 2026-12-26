@@ -116,16 +116,30 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
 - **Motion.** What glides must know its size of the moment: a view that appears on the way (the row's edge mirror) would come in its final size
   (`CoverGlide`). Text gets its final width at once and cross-fades. `side` and the library's boxes fade in at the end (`DuoMotion.side`).
 - **From one layout to another.** `DuoChange.plan` alone decides what a report of the window does, and `DelosRoot` does it: `set` (the layout is there at
-  once: the first report, no layout, or an upright or a stream's layout in place of the held picture), `glide` (in by `DuoMotion.animation(from:to:reduced:)`,
+  once: the first report, no layout, or an upright or a stream's layout in place of the held picture), `glide` (in by `DuoMotion.path(from:to:)`,
   which is none towards the outer display) or `hold` (the closed picture first, then the glide). With reduced motion the picture fades out, changes and
   fades in.
-  - A size measured on the way is set through `DuoMotion.glide`; without it the element jumps to its new size in one frame.
+  - **Elements travel** (`DuoTravel.swift`): Game info, the start screen, the PCs, pairing, the profile, the profile's making, the page around a code and
+    the device's details are scenes (`duoTravels(_:part:)`; the screen and its panel are one, `DuoTravelScene.shell`). A scene's new layout is there at
+    once, without an animation, and each element with an id (`duoTravel(_:)`) is drawn where it stood and moves to its new place with one clock
+    (`DuoTravel`, the movement's curve), also from the page into the panel and back, and from a scrolled page: the page is scrolled for the new pose in the
+    first frame (`OverviewDuoOpening`). The view that moves is the real one. The clock starts with the first frame shown and steps at most a thirtieth of a
+    second, so the slow first layout swallows nothing of the movement. Only the elements are drawn again on the way; nothing is laid out again but a picture
+    or a card's surface that grows (`DuoSized`, `DuoSurface`).
+  - What an element looks like is its `look` (a text's lines). With another one the old look moves along and fades over the first 40 % of the way, and
+    the new one comes between 30 and 70 % (`DuoLeaving` draws the old one from the view as it was). A text's size changes on the way (`size`). An element that
+    only one of the layouts has, or shows (`DuoCut`: the part of the window a scroll view is seen in), fades where it is: away before a travelling element
+    comes over it, in once the last has passed.
+  - Of two elements whose paths cross the farther traveller is not seen while they meet (`DuoWays.crossing`). An element in an element is a part of it.
+  - `.animation(_:body:)` and a transition's animation drive the place of what is in them too: in a scene they are nil while something travels
+    (`DuoTravel.travelling`). Appearing by a pose is the scene's; what comes later (a game's details) fades by `duoEnters(_:)`.
+  - A focus ring of its own layer follows the element's frame as drawn, which `onGeometryChange` reports on the way; the frame of an item for a scroll is the
+    one it comes to rest in (`DuoTravelScene.rest(_:)`).
+  - The rest glides by its layout: the library, the shell's bars, dialogs, menus and toasts. A size measured on the way is set through `DuoMotion.glide` there;
+    without it the element jumps to its new size in one frame.
   - A settings list belongs to one arrangement (`duoSwap()`): in the other the leaving one is hidden at once, because its rows already have the new sizes,
-    and the new one fades in, on its focused row (`SettingsListScroll`). A page of circles keeps its views while `Duo.circleRows(_:)` stays the same,
-    else it is drawn anew (`duoReflow`).
-  - A page that cannot glide is swapped (`OverviewDuoStill`): a scrolled Game info that unfolds, and the upright one that bends or straightens. The old page
-    stays as a picture of the window (`DuoPicture`) and fades out while the new one, laid out at once, fades in.
-  - A panel that comes in on the way is held at its place in the window (`duoPinned`), because it is otherwise placed in a parent that still moves.
+    and the new one fades in, on its focused row (`SettingsListScroll`).
+  - Artwork's panel fades in at its place in the window (`duoPinned`), because its parent still moves.
   - A list with an anchor brings its focused item to its line once the item is laid out and at rest (`FocusReveal.settle`), so every pose rests where a
     fresh start does.
 - **The focus** stays on its item through every change of the pose. An item that is drawn anew leaves and registers again; `FocusModel.unregister` waits
