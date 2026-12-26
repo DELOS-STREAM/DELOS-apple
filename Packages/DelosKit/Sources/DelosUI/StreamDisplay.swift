@@ -80,10 +80,12 @@ extension StreamDisplay {
         let all = (CGDisplayCopyAllDisplayModes(id, nil) as? [CGDisplayMode]) ?? []
         let currentMode = mode(current)
         let modes = all.map(mode).filter { $0.width == currentMode.width && $0.height == currentMode.height }
-        return VideoDisplay(
+        var display = VideoDisplay(
             currentMode: currentMode, supportedModes: modes.isEmpty ? [currentMode] : modes,
             currentRefreshRate: min(currentMode.refreshRate, fastest), externalDisplay: CGDisplayIsBuiltin(id) == 0,
             reportsVariableRefreshRate: vrr, refreshRateCeiling: ceiling)
+        display.displayID = id
+        return display
     }
 
     /// Whether this app switched a display's mode (to give it back).

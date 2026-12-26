@@ -284,12 +284,6 @@ struct PackUniforms {
     var unused: Float
 }
 
-/// Starts and stops a renderer's refreshes (``MetalDisplayLinkTicker``, ``VideoLayerTicker``).
-protocol RefreshTicking: AnyObject, Sendable {
-    func start()
-    func stop()
-}
-
 #if !os(macOS)
 /// The refreshes of the video-layer output: a `CADisplayLink` on a thread of its own (`CAMetalDisplayLink` needs a Metal
 /// layer). Its `targetTimestamp` is the next refresh, the CPU's deadline; the picture handed over then is expected
@@ -300,8 +294,7 @@ final class VideoLayerTicker: NSObject, RefreshTicking, @unchecked Sendable {
     private let sink: VideoLayerSink
     private let nominal: Double
     private let frameRate: Float
-    private let running = Mutex(false)
-    private let started = Mutex(false)
+    private let thread = RefreshThread()
 
     init(sink: VideoLayerSink, frameRate: Double, handler: @escaping @Sendable (RefreshTick) -> Void) {
         self.sink = sink
@@ -311,36 +304,19 @@ final class VideoLayerTicker: NSObject, RefreshTicking, @unchecked Sendable {
     }
 
     func start() {
-        guard started.withLock({ state in
-            defer { state = true }
-            return !state
-        }) else { return }
-        running.withLock { $0 = true }
-        let thread = Thread { [self] in
+        thread.start { [self] runLoop in
             let link = CADisplayLink(target: self, selector: #selector(refreshed(_:)))
             link.preferredFrameRateRange = CAFrameRateRange(minimum: frameRate, maximum: frameRate, preferred: frameRate)
-            let runLoop = RunLoop.current
-            // Keeps the run loop alive between callbacks
-            runLoop.add(Port(), forMode: .default)
             link.add(to: runLoop, forMode: .default)
-            while running.withLock({ $0 }) {
-                runLoop.run(mode: .default, before: Date(timeIntervalSinceNow: 0.25))
-            }
             // The link holds its target: invalidating it ends that cycle
-            link.invalidate()
+            return { link.invalidate() }
         }
-        thread.name = "DELOS display link"
-        thread.qualityOfService = .userInteractive
-        thread.start()
     }
 
-    func stop() {
-        running.withLock { $0 = false }
-    }
+    func stop(then: @escaping @Sendable () -> Void) { thread.stop(then: then) }
 
     @objc private func refreshed(_ link: CADisplayLink) {
-        running.withLock { active in
-            guard active else { return }
+        thread.callback {
             let measured = link.targetTimestamp - link.timestamp
             let refresh = measured > 0.5 * nominal && measured < 1.5 * nominal ? measured : nominal
             handler(RefreshTick(

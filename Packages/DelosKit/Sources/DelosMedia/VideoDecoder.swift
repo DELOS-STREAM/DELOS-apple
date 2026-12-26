@@ -1,6 +1,8 @@
 import CoreMedia
 import CoreVideo
+import DelosCore
 import Foundation
+import QuartzCore
 import Synchronization
 import VideoToolbox
 
@@ -25,6 +27,27 @@ struct DecodedFrame: @unchecked Sendable {
     var completeAt: Double?
 }
 
+/// Tells when decoding one frame after the other falls behind for good: ``limit`` frames or more waiting at every frame handed
+/// over for ``patience``. A new session's first pictures (up to 50 ms) and a stalled stream's burst are caught up sooner.
+/// Measured on an Apple TV 4K (2nd generation), 4K HDR at up to 145 fps (DELOS-apple#103): 112 ms in the decoder one after the
+/// other, 8 ms asynchronously; at 60 fps both take the same.
+struct DecoderLoad {
+    static let limit = 3
+    static let patience = 0.5
+    private var since: Double?
+
+    /// `waiting`: frames not yet given to VideoToolbox, this one included, as it is handed over at `time` (seconds).
+    mutating func isBehind(waiting: Int, at time: Double) -> Bool {
+        guard waiting >= Self.limit else {
+            since = nil
+            return false
+        }
+        let since = since ?? time
+        self.since = since
+        return time - since >= Self.patience
+    }
+}
+
 /// Decodes the stream's frames with a `VTDecompressionSession`: hardware where the device has it, in the real-time
 /// mode, one frame at a time in the order they arrive (the host sends no B-frames). The session outputs Metal-compatible,
 /// IOSurface-backed two-plane 4:2:0 buffers (``ColorConversion/pixelFormats``) that the renderer draws without a copy:
@@ -36,7 +59,8 @@ struct DecodedFrame: @unchecked Sendable {
 /// whole decode (1.5 to 7 ms a 1080p frame on an M6 Mac), while the next frame's packets waited in the socket.
 /// `checkbox_async_decode` decides how that thread calls VideoToolbox: asynchronously
 /// (`kVTDecodeFrame_EnableAsynchronousDecompression`; frames come back in decode order on VideoToolbox's thread) or one
-/// frame after the other. Frames still waiting when the decoder falls ``maximumPending`` behind are discarded and the
+/// frame after the other, until the decoder falls behind (``DecoderLoad``): asynchronously from then on, for as long as this
+/// decoder lives. Frames still waiting when the decoder falls ``maximumPending`` behind are discarded and the
 /// stream asks for a key frame.
 ///
 /// `decode` is called from the core's video thread only; `discardPending` and `invalidate` may come from any thread.
@@ -55,8 +79,11 @@ final class VideoDecoder: @unchecked Sendable {
     private let onFrame: @Sendable (DecodedFrame) -> Void
     /// Called when a frame could not be decoded or the session broke; the next key frame starts decoding again.
     private let onFailure: @Sendable (OSStatus) -> Void
-    /// `kVTDecodeFrame_EnableAsynchronousDecompression`: VideoToolbox returns the picture after the call.
-    private let asynchronous: Bool
+    /// `kVTDecodeFrame_EnableAsynchronousDecompression`: VideoToolbox returns the picture after the call. Turns true once, never
+    /// back.
+    private let asynchronous: Atomic<Bool>
+    /// Touched by `decode` only.
+    private nonisolated(unsafe) var load = DecoderLoad()
     /// Debug builds: the frames waiting for the decoder's thread go into the throughput line.
     private let perf: StreamPerf?
     /// The stream test's records of the frames; nil for every other stream.
@@ -90,7 +117,7 @@ final class VideoDecoder: @unchecked Sendable {
         asynchronous: Bool = true, perf: StreamPerf? = nil, probe: StreamTestProbe? = nil,
         onFrame: @escaping @Sendable (DecodedFrame) -> Void, onFailure: @escaping @Sendable (OSStatus) -> Void
     ) {
-        self.asynchronous = asynchronous
+        self.asynchronous = Atomic(asynchronous)
         self.perf = perf
         self.probe = probe
         self.onFrame = onFrame
@@ -123,6 +150,10 @@ final class VideoDecoder: @unchecked Sendable {
         }
         perf?.decodeWaiting(handed.waiting)
         probe?.waiting(handed.waiting)
+        if !asynchronous.load(ordering: .relaxed), load.isBehind(waiting: handed.waiting, at: CACurrentMediaTime()) {
+            asynchronous.store(true, ordering: .relaxed)
+            DiagLog.w("Video", "The decoder is behind (\(handed.waiting) frames waiting); decoding asynchronously from now on")
+        }
         let frame = Pending(
             sample: sample, generation: handed.generation, handedAt: DispatchTime.now().uptimeNanoseconds, completeAt: completeAt)
         queue.async { [self] in
@@ -160,7 +191,7 @@ final class VideoDecoder: @unchecked Sendable {
         let onFrame = onFrame, onFailure = onFailure
         var info = VTDecodeInfoFlags()
         let status = VTDecompressionSessionDecodeFrame(
-            session, sampleBuffer: sample, flags: asynchronous ? [._EnableAsynchronousDecompression] : [], infoFlagsOut: &info
+            session, sampleBuffer: sample, flags: asynchronous.load(ordering: .relaxed) ? [._EnableAsynchronousDecompression] : [], infoFlagsOut: &info
         ) { status, flags, image, time, _ in
             guard status == noErr, let image, !flags.contains(.frameDropped) else {
                 onFailure(status == noErr ? OSStatus(kVTVideoDecoderBadDataErr) : status)
@@ -223,7 +254,7 @@ final class VideoDecoder: @unchecked Sendable {
         lock.unlock()
         guard let old else { return }
         // Frames still decoding come back first (or fail), so none arrives from a session that is gone
-        if asynchronous { VTDecompressionSessionWaitForAsynchronousFrames(old.session) }
+        if asynchronous.load(ordering: .relaxed) { VTDecompressionSessionWaitForAsynchronousFrames(old.session) }
         VTDecompressionSessionInvalidate(old.session)
     }
 
@@ -234,6 +265,8 @@ final class VideoDecoder: @unchecked Sendable {
                current.format == format || VTDecompressionSessionCanAcceptFormatDescription(current.session, formatDescription: format) {
                 return current.session
             }
+            // Its pictures come before the new session's
+            if asynchronous.load(ordering: .relaxed) { VTDecompressionSessionWaitForAsynchronousFrames(current.session) }
             VTDecompressionSessionInvalidate(current.session)
             self.current = nil
         }

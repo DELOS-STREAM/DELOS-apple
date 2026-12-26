@@ -449,4 +449,38 @@ enum NewestWinsModel {
         #expect(after.dropped <= legacy.dropped)
         #expect(after.glassPercentile(0.5) < legacy.glassPercentile(0.5))
     }
+
+    /// Lowest latency leaves the "a frame behind" state (``FrameQueue/followedLimit``): over eight phases of the stream against the
+    /// display, 60 fps on 60 Hz with an Apple TV A12's decoder reach the glass 3 ms sooner on average than without the catch-up, with
+    /// at most one drop in five seconds more. At 120 fps with the iPad's jitter there is little to gain; it must cost nothing.
+    @Test(arguments: [(fps: 120, decode: (p50: 3.75, p99: 4.7), gain: 0.0), (fps: 60, decode: (p50: 7.7, p99: 9.5), gain: 0.003)])
+    func lowestLatencyDoesNotStayAFrameBehind(fps: Int, decode: (p50: Double, p99: Double), gain: Double) {
+        let refresh = 1 / Double(fps), seconds = 120, phases = 8
+        // A frame can be drawn until 0.95 ms before the next callback at 120 Hz, as on the iPad (IPadLatchEnvelope.window)
+        let window = refresh - 0.00095
+        func mean(_ catchUp: Bool) -> (glass: Double, drops: Double, repeats: Double) {
+            var glass = 0.0, shown = 0, drops = 0, repeats = 0
+            for phase in 0..<phases {
+                let arrivals = ModeledDeviceEnvelope.arrivals(
+                    count: seconds * fps, hostFPS: Double(fps), seed: UInt64(phase), decode: decode
+                ) { _, random in ModeledDeviceEnvelope.delay(p50: 3.5, p99: 8, random: &random) }
+                let run = QueueReplay.run(
+                    arrivals: arrivals, pacing: .lowestLatency, fps: fps,
+                    display: VirtualDisplay(refresh: refresh, phase: refresh * Double(phase) / Double(phases)), lead: 2, window: window,
+                    catchUp: catchUp)
+                glass += run.shown.reduce(0) { $0 + $1.presentation - arrivals[$1.frame] }
+                shown += run.shown.count
+                drops += run.counters.dropped
+                repeats += run.counters.repeatedRefreshes
+            }
+            let time = Double(seconds * phases)
+            return (glass / Double(shown), Double(drops) / time, Double(repeats) / time)
+        }
+        let without = mean(false), with = mean(true)
+        print(String(format: "Lowest latency at %d fps: arrival to glass %.2f -> %.2f ms, drops/s %.3f -> %.3f, repeats/s %.3f -> %.3f",
+                     fps, without.glass * 1000, with.glass * 1000, without.drops, with.drops, without.repeats, with.repeats))
+        #expect(with.glass <= without.glass - gain)
+        #expect(with.drops <= without.drops + 0.2)
+        #expect(with.repeats <= without.repeats + 0.2)
+    }
 }

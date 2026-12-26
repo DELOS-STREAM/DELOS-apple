@@ -36,6 +36,8 @@ public struct VideoDisplay: Sendable, Equatable {
     /// The highest refresh rate the system grants the app now (Android `refreshRateCeiling`): Low Power Mode and a hot
     /// device hold the panel at its current rate; infinity when nothing is known to limit it.
     public var refreshRateCeiling: Double
+    /// The Mac: the display's `CGDirectDisplayID`, whose refreshes ``DrawableTicker`` follows.
+    public var displayID: UInt32?
 
     public init(
         currentMode: DisplayMode, supportedModes: [DisplayMode], currentRefreshRate: Double, television: Bool = false,

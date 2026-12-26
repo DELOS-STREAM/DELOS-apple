@@ -509,6 +509,14 @@ second on the owner's iPad Pro M5). In the iPad jitter model it now matches Bala
 120 Hz): Balanced holds a frame that came too soon after the last one for the refresh that keeps the cadence, Lowest
 latency shows it at the first refresh it makes.
 
+At the display's own rate one late frame used to leave Lowest latency a refresh behind for good: each callback found the
+frame that had come just after the one before and drew it, although the next frame would have made the same refresh. After
+60 such refreshes in a row (`FrameQueue.followedLimit`, only when the stream runs at the display's rate) one refresh waits
+for the next frame and drops the one behind; when none comes, it draws the one it has. In the replay over eight phases
+(`lowestLatencyDoesNotStayAFrameBehind`): 60 fps on 60 Hz with an Apple TV A12's decode times 34.7 to 31.3 ms from arrival to the
+glass on average for 0.02 more drops a second, 120 fps on 120 Hz with the iPad's 18.3 to 18.0 ms for 0.03. A limit of 24 gained
+0.8 ms at 120 fps and broke the replays' cadence floors. Not measured on a device.
+
 Phase lock (`ArrivalPhase`, `FrameQueue`, `MetalPipeline`) times each frame by the host: the sample carries the core's
 `presentationTimeUs` through VideoToolbox, and arrival minus host time over the last 240 frames (two seconds) gives the
 99th percentile arrival, which follows the network's jitter and the drift between the host's and the device's clocks.
@@ -589,6 +597,47 @@ Android's second #173 fix (a held frame made every following one be held too) is
 counterpart in the presentation before #173: its 0.9 rule is a continuous minimum after the previous frame's time, not a
 hold to a later refresh, so an early frame moves by at most a tenth of a frame and the delay cannot build up
 (`LegacyBalancedTests`).
+
+### The Mac's way to the glass
+
+The Mac takes its refreshes and drawables from `CAMetalDisplayLink`, in a window and in full screen, in every frame pacing mode. On
+macOS 27 the link hands a drawable out two refreshes before the glass in full screen and four in a window, whatever
+`preferredFrameLatency` asks for.
+
+**A shorter way, for trying only.** `-mac_present drawable` (debug builds) with Lowest latency and without DELOS Tide takes the
+refreshes from the screen's `CADisplayLink` and each one's drawable from `nextDrawable()`, two drawables in all, with the display's
+sync (`MacPresentation`, `DrawableTicker`); selection, late latch and one picture per refresh stay `MetalPipeline`'s. An adaptive
+display in full screen follows the presents: the link then called back up to 10 ms apart and locked a 120 fps stream at about 110
+refreshes a second (3 to 4 frames a second skipped), so a refresh is asked for as soon as the callback is 0.5 ms overdue. With the
+argument, `VideoHostView` attaches again when the window changes its screen.
+
+**It is not the default because the Mac's WindowServer hung during these measurements** (2026-12-26, about 01:58, macOS 27.2): the
+system's watchdog ended it, the new one did not come up, and the Mac restarted with a kernel panic ("userspace watchdog timeout").
+The cause is not proven. The measurements also ran pictures without the display's sync, the first suspect because other projects
+report kernel panics with it; that way was removed. The way with sync is not cleared either, and simulators ran at the
+same time. It stays behind the argument until the owner has tried it on his Mac. Save open work before trying it.
+
+Measured on 2026-12-26 with synthetic 1080p frames through `MetalRenderer` (a scratch program in a debug build, Mac mini M6, macOS
+27.2, 4K TV at 144 Hz adaptive), decoded to the glass, average / 95th percentile in ms, and frames missed (dropped or never shown)
+in 12 s:
+
+| Case | Display link | Drawables |
+|---|---|---|
+| Full screen, 120 fps (2 runs) | 9.2 / 11.5, missed 1 and 2 | 4.9 / 6.8, missed 4 and 1 |
+| Full screen, 120 fps, something over the picture (2 runs) | 17.2 / 21.2, missed 0 | 7.3 / 9.0, missed 0 |
+| Full screen, 60 fps | 20.6 / 28.2 (9.7 in other runs), missed 0 | 4.8 / 9.9, missed 0 |
+| Full screen, 144 fps | 20.2 / 23.0, missed 8 | 8.1 / 12.3, missed 10 |
+| Window, 120 fps (3 runs) | 24.9 / 28.4, missed 64, 31 and 95 | 17.1 / 23.2, missed 9, 2 and 13 |
+| Window, 60 fps (3 runs) | 35.1 / 43.7, missed 0 | 15.9 / 21.4, missed 0 |
+
+The rate held through full screen and back, a minimized window and 40 changes between both ways in a row. The log says which way
+runs (`Mac presentation: ...`). Not verified: a real stream, a display with a fixed refresh rate, HDR.
+
+One display link at a time: `RefreshTickerSlot` starts the next ticker only after the one before invalidated its link on its own
+thread (`RefreshThread`, which now wakes for it instead of noticing up to 0.25 s later). Before, a Tide toggle or a new display
+could run two links on one layer for that long, and `nextDrawable()` throws while a link is attached.
+
+### The debug A/B
 
 Debug builds measure a stream as Android and the Linux engine do (`StreamAb`, `AbFrames`, `AbStats.swift`): a sample
 every 5 s and a summary when the stream ends, as `[A/B apple] …` lines under the os_log category `DelosAB` and in the
@@ -782,7 +831,7 @@ so `VideoOutput` and `VideoSamples` are unchanged:
 
 | Part | What it does |
 |---|---|
-| `VideoDecoder` | A `VTDecompressionSession`: hardware decoding where the device has it (not required, so the simulator falls back to software), `RealTime`, one frame at a time in arrival order (no B-frames). The core's receive thread only hands a frame over: the decoding runs on the decoder's own thread (user-interactive), as Android's `MediaCodec` decodes apart from the thread that queues its input; decoding on the receive thread held it 1.5 to 7 ms a 1080p frame (below, "120 fps"). That thread calls VideoToolbox asynchronously with `checkbox_async_decode` (`kVTDecodeFrame_EnableAsynchronousDecompression`; VideoToolbox returns the frames in decode order, and a session that goes away waits for the frames still in flight first), else it decodes each frame before the next. At most 30 frames (a quarter second at 120 fps) wait for it; beyond that they are dropped and the stream asks for a key frame, and a flush drops them too. It outputs Metal-compatible, IOSurface-backed two-plane 4:2:0 buffers, 8 or 10 bits, video or full range, and measures the time from submit to output. A new format description (new parameter sets, another resolution) builds a new session; an error or an invalidated session (the app was in the background) makes the renderer refuse non-key frames until the next key frame, which `VideoOutput` turns into an IDR request |
+| `VideoDecoder` | A `VTDecompressionSession`: hardware decoding where the device has it (not required, so the simulator falls back to software), `RealTime`, one frame at a time in arrival order (no B-frames). The core's receive thread only hands a frame over: the decoding runs on the decoder's own thread (user-interactive), as Android's `MediaCodec` decodes apart from the thread that queues its input; decoding on the receive thread held it 1.5 to 7 ms a 1080p frame (below, "120 fps"). That thread calls VideoToolbox asynchronously with `checkbox_async_decode` (`kVTDecodeFrame_EnableAsynchronousDecompression`; VideoToolbox returns the frames in decode order, and a session that goes away waits for the frames still in flight first), else it decodes each frame before the next, until three or more frames have waited for it for half a second (`DecoderLoad`): from then on it is asynchronous too (Apple TV A12, 4K HDR at up to 145 fps, DELOS-apple#103: 112 ms in the decoder before, 8 ms asynchronously). At most 30 frames (a quarter second at 120 fps) wait for it; beyond that they are dropped and the stream asks for a key frame, and a flush drops them too. It outputs Metal-compatible, IOSurface-backed two-plane 4:2:0 buffers, 8 or 10 bits, video or full range, and measures the time from submit to output. A new format description (new parameter sets, another resolution) builds a new session; an error or an invalidated session (the app was in the background) makes the renderer refuse non-key frames until the next key frame, which `VideoOutput` turns into an IDR request |
 | `FrameQueue` | Holds at most four decoded pictures; overflow discards the oldest. Phase lock makes a picture due at its host time plus the 99th percentile arrival (`ArrivalPhase`) and compares that with the refresh's latest drawing time; one due picture may wait behind the shown one, for a second at most, and a skipped callback's pictures are dropped. Warp at matching rates selects the oldest due picture and preserves one more. Balanced shows the newest due picture (at most one per 80 % of a stream frame) and, with none waiting at the callback, takes the next one decoded before the latest drawing time; Lowest latency does the same without the 80 % rule; Smoothest and Balanced with FPS limit show every due picture in turn and cut a backlog that lasted half a second (`RefreshRelease`, DELOS-android #173; before it Balanced kept one due picture and Smoothest two). Larger backlogs skip stale pictures; an oversampled Warp stream selects the newest due picture. Fake-clock tests cover selection independently of physical presentation |
 | `CAMetalDisplayLink` | Supplies a drawable, CPU submission deadline (`targetTimestamp`) and estimated presentation time (`targetPresentationTimestamp`) on its own thread at the refresh plan's rate. GPU work may continue after the CPU deadline. The link owns presentation scheduling: timed-present variants are not used. A stopped ticker finishes its active callback before reattachment can encode with a replacement. Idle refreshes retain the layer's last picture; resize, upscaler changes and the launch arrival can redraw it without counting a new picture |
 | `MetalFrameDrawer` | The pixel buffer's planes become textures through a `CVMetalTextureCache` (no copy), `VideoShaders.metal` converts Y'CbCr to RGB and the picture is placed on the drawable on black by the scale mode (`PictureGeometry`: Fit, Fill with the edges cut off through the vertex shader's crop, Stretch). `ColorConversion` reads range and bit depth from the pixel format and the matrix and transfer function from the buffer's attachments; BT.601, BT.709 and BT.2020 matrices, limited and full range, 8 and 10 bits. The transfer function stays as encoded and the layer is tagged with the matching colour space (BT.709, BT.2020, PQ, HLG): tone mapping and linearising for HDR start in the shader, where `VideoUniforms.transfer` is already passed. With the upscaler on, the picture is converted at its own size first and `MetalUpscaler` draws it |
@@ -1489,7 +1538,8 @@ too: its decoder fits in a frame. On a device the receive thread also takes ever
 about 30 of them), so whether the old 1.5 to 7 ms a frame capped the iPad is for its log to tell. The core's own work
 per packet (`RtpvAddPacket` through the depacketizer, a C harness with a synthetic Sunshine stream and its parity) was
 0.8 µs at -O0 with `LC_DEBUG` (the FEC check of debug builds included) and 0.1 µs at -O2: under 2 % of the receive
-thread at 200 KB frames, so the debug build's core is not a cap and keeps Android's flags.
+thread at 200 KB frames, so the debug build's core was never a cap. The FEC check still made every frame wait for a parity
+packet, so debug builds leave it out and compile the core at -O2 ([BUILDING.md](BUILDING.md#the-c-core-in-debug-builds)).
 
 Debug builds log the path once a second under the os_log category `StreamPerf` (subsystem `io.github.meitoncz.delos`)
 and in the diagnostic log (`StreamPerf`, DelosMedia), plus a `StreamPerf launch` line (the launch's mode, the configured
@@ -1498,7 +1548,9 @@ refresh plan, the display link's rate). What the fields separate: `in` below `re
 `fecfail`); `in` below `req` with no gap and `host` below `req` is the PC encoding fewer frames; `submit` near 8 ms is
 the receive thread; `decq` growing or `dect` near 8 ms is the decoder; `skip` and `repeat` with `in` at 120 are frames
 arriving in bunches (Wi-Fi); `tickhz` below 120 is the display (`lpm=1`, `thermal`, Limit Frame Rate); `late` is the
-GPU; `prep` counts the pictures whose Tide anchor waited. In a debug build the core's FEC check recovers one synthetic
+GPU; `prep` counts the pictures whose Tide anchor waited. `InputPerf` (`InputTimes`, DelosInput) is the input's line once a
+second while a controller moves: from the system's time stamp of a reading (`lastEventTimestamp`) until it is in the core's send
+queue, median, 95th percentile and longest; `unknown` counts readings without a usable time stamp. In a debug build the core's FEC check recovers one synthetic
 packet per frame, so FEC recoveries are not shown.
 
 ## Stream output
@@ -1532,6 +1584,13 @@ cycles: an Apple TV 4K (2nd generation) with 5.1 over HDMI rendered only about 7
 ring threw the rest away, 2.5 s in every 11 s, heard as crackling (DELOS-apple#104). So an Apple TV asks for 10 ms (`AudioIOBuffer`;
 HDMI adds about 80 ms by itself), every device goes on to 10 and 20 ms while less than 95 % of the sound is asked for two seconds in
 a row (`AudioIOWatch`, `The output misses cycles`), and the ring keeps as much more as the block is longer.
+
+Below those 60 ms a stall would still leave the sound late, because playback and network run at the same speed. `AudioCatchUp`
+(DELOS for Android's rules and numbers) sits in front of the ring: when even the lowest backlog of 2 s is 10 ms or more above what
+the stream keeps (the output's block and 5 ms; a console stream its chosen start depth), it shortens packets by 2 to 5 ms with a
+crossfade between similar places, at most every 80 ms, until the backlog is back (80 ms in about 5 s; `Caught up … ms` in the
+`Audio` log). A stream without a backlog is never touched. If the sound then runs dry, the next wait is 8 times as long, and
+after the third time the stream keeps its backlog. The system renderer (surround) has its own clock and does not use it.
 
 Surround (Settings → Audio, `list_audio_config`: stereo, 5.1, 7.1 and Auto, as `PreferenceConfiguration` of DELOS for
 Android reads it, anything unknown is stereo) is asked of the host by `StreamPlan` in both the launch request
@@ -1597,7 +1656,9 @@ lasting delay). More than two underruns within one second raise the lead by 20 m
 raised to ...`). The renderer's own flush and output change notifications reset the clock so the lead fits the new
 output. The engine has a line of its own every ten seconds while it renders, `Engine audio 10 s: ...` (`EngineAudioHealth`): the
 channels, the packets that arrived, the ring's underruns, stale and full drops, what it holds, the sound of one render
-callback (`block-ms`) and the session's I/O buffer. The restarter's probe watches the clock instead of render callbacks; a failed or stalled renderer, or a media
+callback (`block-ms`) and the session's I/O buffer. The Mac has no session: the engine asks its output device for blocks of the
+same length (`MacAudioDevice.setBlock`, 5 ms; the device's own were 512 frames, 10.7 ms, on the owner's Mac), and `AudioIOWatch`
+makes them longer there too when the output misses cycles. The restarter's probe watches the clock instead of render callbacks; a failed or stalled renderer, or a media
 services reset, builds a new one, and after three rebuilds in a stream the engine plays it instead. The statistics
 overlay shows the audio layout with "spatial" when the system spatializes it (Android `StatsMetric.AUDIO`), and an
 audio delay: the sound queued ahead of the output (the engine's ring plus the I/O buffer, or the system renderer's
@@ -3423,7 +3484,7 @@ files inside the package directory, so each C target directory holds a relative 
 
 | Target | Symlink | Built files | Settings |
 |---|---|---|---|
-| `CDelosCommon` | `Sources/CDelosCommon/core` → `ThirdParty/delos-common-c` | `src/*.c`, the Unix files of `enet`, `nanors/rs.c` and `oblas_*`, as in the core's `CMakeLists.txt`; plus `DelosLog.c` | `HAS_SOCKLEN_T`, `__APPLE_USE_RFC_3542`; `LC_DEBUG` in debug, `NDEBUG` in release, as in Moonlight's `moonlight-common.xcodeproj`; OpenSSL from `OpenSSL-Package` |
+| `CDelosCommon` | `Sources/CDelosCommon/core` → `ThirdParty/delos-common-c` | `src/*.c`, the Unix files of `enet`, `nanors/rs.c` and `oblas_*`, as in the core's `CMakeLists.txt`; plus `DelosLog.c` | `HAS_SOCKLEN_T`, `__APPLE_USE_RFC_3542`; `NDEBUG`, or `LC_DEBUG` when `DELOS_CORE_CHECKS=1` is in the environment; `LC_INPUT_DIAGNOSTICS` in debug; `-O2`; OpenSSL from `OpenSSL-Package` |
 | `COpus` | `Sources/COpus/opus` → `ThirdParty/opus` | the lists of `opus_sources.mk`, `celt_sources.mk` and `silk_sources.mk` for a floating-point build | `config/config.h` replaces the generated configuration; NEON intrinsics are presumed on arm64 (`neon/` compiles the NEON files on arm64 only, because SwiftPM cannot select files by architecture) |
 
 `include/` of each target has the umbrella header of its Clang module. The only C written for DELOS is `DelosLog.c`:
