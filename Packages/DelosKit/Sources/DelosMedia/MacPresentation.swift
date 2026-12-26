@@ -3,32 +3,29 @@ import AppKit
 import QuartzCore
 import Synchronization
 
-/// How the Mac's pictures reach the display. `CAMetalDisplayLink` hands its drawable out two refreshes before the glass in full
-/// screen and four in a window; a drawable taken with `nextDrawable()` at a refresh is there a refresh or more sooner (measured,
-/// docs/ARCHITECTURE.md, "The Mac's shorter way to the glass").
-enum MacPresentation: Equatable {
+/// How the Mac's pictures reach the display. `CAMetalDisplayLink` is the way, in a window and in full screen. It hands its drawable
+/// out two refreshes before the glass in full screen and four in a window; a drawable taken with `nextDrawable()` at a refresh was
+/// there sooner, but the Mac's WindowServer hung during those measurements (docs/ARCHITECTURE.md, "The Mac's way to the glass"),
+/// so debug builds alone can try it.
+public enum MacPresentation: Equatable {
     /// ``MetalDisplayLinkTicker``.
     case displayLink
-    /// ``DrawableTicker``; `synced`: `displaySyncEnabled`.
-    case drawable(synced: Bool)
+    /// ``DrawableTicker``.
+    case drawable
 
-    /// `-mac_present` (debug builds): `link` keeps the display link, `unsynced` shows the pictures without waiting for the
-    /// display's refresh (for a window; full screen tears).
-    enum Asked: String { case link, unsynced }
-
-    static var asked: Asked? {
+    /// `-mac_present drawable` (debug builds) tries ``drawable``.
+    public static var asksForDrawables: Bool {
         #if DEBUG
-        UserDefaults.standard.string(forKey: "mac_present").flatMap(Asked.init)
+        UserDefaults.standard.string(forKey: "mac_present") == "drawable"
         #else
-        nil
+        false
         #endif
     }
 
-    /// Drawables with Lowest latency only. Not with DELOS Tide: it needs the display link's even grid and its longer lead
-    /// (``TideAnchorPacer``).
-    static func choose(pacing: FramePacing, frameGeneration: Bool, asked: Asked?) -> MacPresentation {
-        guard pacing == .lowestLatency, !frameGeneration, asked != .link else { return .displayLink }
-        return .drawable(synced: asked != .unsynced)
+    /// Drawables only when asked for, and with Lowest latency only. Not with DELOS Tide: it needs the display link's even grid and
+    /// its longer lead (``TideAnchorPacer``).
+    static func choose(pacing: FramePacing, frameGeneration: Bool, asksForDrawables: Bool) -> MacPresentation {
+        asksForDrawables && pacing == .lowestLatency && !frameGeneration ? .drawable : .displayLink
     }
 }
 
@@ -44,7 +41,6 @@ final class DrawableTicker: NSObject, RefreshTicking, @unchecked Sendable {
 
     private let handler: @Sendable (RefreshTick) -> Void
     private let nominal: Double
-    private let synced: Bool
     private let adaptive: Bool
     private let layer: CAMetalLayer
     private let thread = RefreshThread()
@@ -59,15 +55,14 @@ final class DrawableTicker: NSObject, RefreshTicking, @unchecked Sendable {
 
     /// Nil when the display is gone.
     @MainActor
-    init?(layer: CAMetalLayer, display: VideoDisplay, frameRate: Double, synced: Bool, handler: @escaping @Sendable (RefreshTick) -> Void) {
+    init?(layer: CAMetalLayer, display: VideoDisplay, frameRate: Double, handler: @escaping @Sendable (RefreshTick) -> Void) {
         let number = NSDeviceDescriptionKey("NSScreenNumber")
         guard let id = display.displayID,
               let screen = NSScreen.screens.first(where: { ($0.deviceDescription[number] as? NSNumber)?.uint32Value == id })
         else { return nil }
         self.layer = layer
         self.handler = handler
-        self.synced = synced
-        adaptive = synced && display.reportsVariableRefreshRate
+        adaptive = display.reportsVariableRefreshRate
         nominal = 1 / max(frameRate, 1)
         refresh = nominal
         super.init()
@@ -80,8 +75,7 @@ final class DrawableTicker: NSObject, RefreshTicking, @unchecked Sendable {
     func start() {
         thread.start { [self] runLoop in
             // A third drawable would queue behind the second: a refresh more
-            layer.maximumDrawableCount = synced ? 2 : 3
-            layer.displaySyncEnabled = synced
+            layer.maximumDrawableCount = 2
             link?.add(to: runLoop, forMode: .default)
             if adaptive { watchForOverdue(on: runLoop.getCFRunLoop()) }
             return { [self] in dropLink() }
