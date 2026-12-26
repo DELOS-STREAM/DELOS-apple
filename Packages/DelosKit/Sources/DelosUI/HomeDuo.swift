@@ -308,23 +308,24 @@ struct GameBadges {
     var hasTags: Bool { !genres.isEmpty || !themes.isEmpty }
 
     @MainActor @ViewBuilder var facts: some View {
-        if let running { InfoChip(icon: Symbols.running, label: L("home_chip_running_on", running)) }
+        if let running { InfoChip(icon: Symbols.running, label: L("home_chip_running_on", running)).modifier(DuoWhole()) }
         switch hdr {
-        case .hdr: NativeHDRChip()
-        case .sdr: InfoChip(icon: Symbols.sdr, label: "SDR")
-        case .unknown: InfoChip(icon: Symbols.hdrUnknown, label: L("metadata_hdr_unverified"))
+        case .hdr: NativeHDRChip().modifier(DuoWhole())
+        case .sdr: InfoChip(icon: Symbols.sdr, label: "SDR").modifier(DuoWhole())
+        case .unknown: InfoChip(icon: Symbols.hdrUnknown, label: L("metadata_hdr_unverified")).modifier(DuoWhole())
         case nil: EmptyView()
         }
         if let completion {
             InfoChip(icon: Symbols.completionTime, label: L("home_chip_hltb", TagLook.completionText(completion)))
+                .modifier(DuoWhole())
                 .modifier(DuoBadge())
         }
-        if virtualDisplay { InfoChip(icon: Symbols.screenShare, label: L("home_chip_virtual_display")) }
+        if virtualDisplay { InfoChip(icon: Symbols.screenShare, label: L("home_chip_virtual_display")).modifier(DuoWhole()) }
     }
 
     @MainActor @ViewBuilder var tags: some View {
-        if !genres.isEmpty { GenrePill(genres: genres, gameColors: gameColors) }
-        if !themes.isEmpty { ThemePill(themes: themes, gameColors: gameColors) }
+        if !genres.isEmpty { GenrePill(genres: genres, gameColors: gameColors).modifier(DuoWhole()) }
+        if !themes.isEmpty { ThemePill(themes: themes, gameColors: gameColors).modifier(DuoWhole()) }
     }
 }
 
@@ -411,12 +412,14 @@ struct HomeDuoInfo: View {
                     // Lines that break anew in another pose cross-fade on the way, no word travels
                     .fixedSize(horizontal: false, vertical: true)
                     .modifier(DuoReflow(shape: keeps ? nil : layout.shape, width: stage.px(keeps ? Duo.closedWidth : layout.width), lines: block.aboutLines))
+                    .geometryGroup()
                     .modifier(Place(y: y - layout.top))
             }
             if let y = block.ratings, let content {
                 HomeDuoRatings(content: content, ring: layout.shape == .tall ? HomeDuoLayout.ringTall : HomeDuoLayout.ringColumn,
                                descriptors: layout.shape == .tall)
                     .frame(width: stage.px(layout.width), alignment: .leading)
+                    .geometryGroup()
                     .modifier(Place(y: y - layout.top))
             }
         }
@@ -469,13 +472,28 @@ struct ChipLift: ViewModifier, Animatable {
     func body(content: Content) -> some View { content.offset(y: -lift * turn.scale) }
 }
 
-/// A strip of badges that bounced ([started] says since when it stands anew) goes back to its start with iPhone Duo's pose, not in one frame.
+/// A strip of badges that bounced goes back to its start with iPhone Duo's pose, not in one frame.
 struct DuoStripReturn: ViewModifier {
-    let started: Date
+    /// What the bounce runs by: another overflow moves the strip before it starts anew.
+    struct Run: Equatable {
+        let started: Date
+        let overflow: Double
+    }
+
+    let run: Run
     @Environment(\.duo) private var duo
 
     @ViewBuilder func body(content: Content) -> some View {
-        if duo == nil { content } else { content.animation(DuoDevice.shared.settling ? DuoMotion.current : nil, value: started) }
+        if duo == nil { content } else { content.animation(DuoDevice.shared.settling ? DuoMotion.current : nil, value: run) }
+    }
+}
+
+/// Moves as one on iPhone Duo: the badges close up in another pose, and a badge's icon and text would each take a way of their own.
+private struct DuoWhole: ViewModifier {
+    @Environment(\.duo) private var duo
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if duo == nil { content } else { content.geometryGroup() }
     }
 }
 
