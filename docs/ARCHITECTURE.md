@@ -119,8 +119,9 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   once: the first report, no layout, or an upright or a stream's layout in place of the held picture), `glide` (in by `DuoMotion.path(from:to:)`,
   which is none towards the outer display) or `hold` (the closed picture first, then the glide). With reduced motion the picture fades out, changes and
   fades in.
-  - **Elements travel** (`DuoTravel.swift`): Game info, the start screen, the PCs, pairing, the profile, the profile's making, the page around a code and
-    the device's details are scenes (`duoTravels(_:part:)`; the screen and its panel are one, `DuoTravelScene.shell`). A scene's new layout is there at
+  - **Elements travel** (`DuoTravel.swift`): Game info, the start screen, the PCs, pairing with a PC and a console, the profile, the profile's making, the
+    page around a code, the device's details, Artwork, every settings list, dialogs and the side menu are scenes (`duoTravels(_:part:)`; the screen and its
+    panel are one, `DuoTravelScene.shell`, a layer has its own). A scene's new layout is there at
     once, without an animation, and each element with an id (`duoTravel(_:)`) is drawn where it stood and moves to its new place with one clock
     (`DuoTravel`, the movement's curve), also from the page into the panel and back, and from a scrolled page: the page is scrolled for the new pose in the
     first frame (`OverviewDuoOpening`). The view that moves is the real one. The clock starts with the first frame shown and steps at most a thirtieth of a
@@ -130,16 +131,29 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
     the new one comes between 30 and 70 % (`DuoLeaving` draws the old one from the view as it was). A text's size changes on the way (`size`). An element that
     only one of the layouts has, or shows (`DuoCut`: the part of the window a scroll view is seen in), fades where it is: away before a travelling element
     comes over it, in once the last has passed.
-  - Of two elements whose paths cross the farther traveller is not seen while they meet (`DuoWays.crossing`). An element in an element is a part of it.
+  - Of two elements whose paths cross the farther traveller is not seen while they meet (`DuoWays.crossing`); two that both step back for a third one do so
+    for each other, too. `pair` names the element whose stepping back this one shares (a label its circle's), `yields` one that steps back for every other
+    (what is known about an image, for the image). An element in an element is a part of it.
+  - **The pin.** What places a scene (`duoPlaced`, `DuoColumn`, `DuoLayer`) glides, and says in `duoPlace` where the scene begins in the window in the new
+    layout. While something travels `DuoTravels` holds the scene there, so an element's way is its own alone. Therefore a scene fills its place, its content at
+    the top leading corner, and is one `geometryGroup()`: a view that is new has no old place to glide from, and would stand beside the rest by as much as
+    the parent has still to go. `DuoLeaving` lays the old looks out from `duoPlace`.
+  - **Scroll views** in a scene are rooms (`DuoRoom`). An element's place is known in the content, the content's in the scroll view, the scroll view's in the
+    window: in a scroll view's content nothing reports what moves around it (a screen that comes in). `scrollEdgeFade(…, room:)` tells what is seen
+    (`duoRoomWindow`) and opens its mask from the old part to the new one on the way (`DuoRoomGate`), and the items' dissolve is off, whose layers would cut
+    what comes from outside of its item. Such a scroll view needs `scrollClipDisabled`. Game info's page has a mask of its own (`DuoRoomEdge`).
+  - **An old look** is drawn from the content as the element's body had it last (`DuoOwner.picture`), kept as the movement starts. `duoTravel` therefore stands
+    on a view, never on the `content` of a view modifier, which draws nothing elsewhere. A removal's own fade in a scene would show the view at the new
+    layout's place: `duoFade(in:out:travels:)` ends it at once.
   - `.animation(_:body:)` and a transition's animation drive the place of what is in them too: in a scene they are nil while something travels
     (`DuoTravel.travelling`). Appearing by a pose is the scene's; what comes later (a game's details) fades by `duoEnters(_:)`.
   - A focus ring of its own layer follows the element's frame as drawn, which `onGeometryChange` reports on the way; the frame of an item for a scroll is the
     one it comes to rest in (`DuoTravelScene.rest(_:)`).
-  - The rest glides by its layout: the library, the shell's bars, dialogs, menus and toasts. A size measured on the way is set through `DuoMotion.glide` there;
+  - The rest glides by its layout: the library, the shell's bars, context menus and toasts. A size measured on the way is set through `DuoMotion.glide` there;
     without it the element jumps to its new size in one frame.
-  - A settings list belongs to one arrangement (`duoSwap()`): in the other the leaving one is hidden at once, because its rows already have the new sizes,
-    and the new one fades in, on its focused row (`SettingsListScroll`).
-  - Artwork's panel fades in at its place in the window (`duoPinned`), because its parent still moves.
+  - A settings list is another view in each arrangement (`duoSwap()`: with the help in the focused row or in the panel, or with the dock). The next one takes
+    the place at once, on its focused row (`SettingsListScroll`), and each row's icon, name, value, control and badges are elements of their own
+    (`SettingRow.element(_:)`), as are the plate, the tabs and the help. It starts with the rows that the display has room for (`PacedRows.seen`).
   - A list with an anchor brings its focused item to its line once the item is laid out and at rest (`FocusReveal.settle`), so every pose rests where a
     fresh start does.
 - **The focus** stays on its item through every change of the pose. An item that is drawn anew leaves and registers again; `FocusModel.unregister` waits
