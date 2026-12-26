@@ -699,25 +699,18 @@ final class VideoHostView: NSView {
         observers.append(center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.pointer.release() }
         })
-        // A window that fills its display can show pictures sooner (``MacPresentation``), from that display's own refreshes. Back
-        // before the window leaves full screen
-        let moves: [(Notification.Name, Bool?)] = [
-            (NSWindow.didEnterFullScreenNotification, true), (NSWindow.willExitFullScreenNotification, false),
-            (NSWindow.didChangeScreenNotification, nil),
-        ]
-        for (name, fullScreen) in moves {
-            observers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard let self, let window = self.window, let screen = window.screen else { return }
-                    _ = self.renderer.attached(to: Self.display(screen, fullScreen: fullScreen ?? window.styleMask.contains(.fullScreen)))
-                }
-            })
-        }
+        // The pictures follow the refreshes of the display the window is on (``DrawableTicker``)
+        observers.append(center.addObserver(forName: NSWindow.didChangeScreenNotification, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let screen = self.window?.screen else { return }
+                _ = self.renderer.attached(to: StreamDisplay.describe(screen))
+            }
+        })
         updateEligibility()
 
         // Keeps the screen at the planned refresh rate (``DisplayRefreshPlanner``): a ProMotion display slows down when
         // nothing asks for more; a mode switch the plan asks for is made for this app only
-        let display = Self.display(screen, fullScreen: window.styleMask.contains(.fullScreen))
+        let display = StreamDisplay.describe(screen)
         let plan = renderer.attached(to: display)
         StreamPerf.standard?.note(plan.perfText(on: display))
         StreamVideoLog.standard.plan(
@@ -734,12 +727,6 @@ final class VideoHostView: NSView {
         let info = DisplayInfo(pixelWidth: Int(size.width), pixelHeight: Int(size.height), maxFramesPerSecond: Int(plan.displayRefreshRate.rounded()), largeScreen: DeviceHardware.largeScreen)
         // Not inside the view update that added this view
         Task { @MainActor [onDisplay] in onDisplay(info) }
-    }
-
-    private static func display(_ screen: NSScreen, fullScreen: Bool) -> VideoDisplay {
-        var display = StreamDisplay.describe(screen)
-        display.fullScreen = fullScreen
-        return display
     }
 
     @objc private func refreshTick(_ link: CADisplayLink) {}

@@ -578,12 +578,12 @@ hold to a later refresh, so an early frame moves by at most a tenth of a frame a
 ### The Mac's shorter way to the glass
 
 `CAMetalDisplayLink` hands a drawable out two refreshes before the glass in full screen and four in a window on macOS 27, whatever
-`preferredFrameLatency` asks for. With Lowest latency, in full screen and without DELOS Tide the Mac therefore takes its refreshes
-from the screen's `CADisplayLink` and each one's drawable from `nextDrawable()`, two drawables in all (`MacPresentation`,
-`DrawableTicker`); selection, late latch and one picture per refresh stay `MetalPipeline`'s. An adaptive display in full screen
-follows the presents: the link then called back up to 10 ms apart and locked a 120 fps stream at about 110 refreshes a second (3 to
-4 frames a second skipped), so a refresh is asked for as soon as the callback is 0.5 ms overdue. `VideoHostView` attaches again
-when the window enters or leaves full screen or changes its screen.
+`preferredFrameLatency` asks for. With Lowest latency and without DELOS Tide the Mac therefore takes its refreshes from the
+screen's `CADisplayLink` and each one's drawable from `nextDrawable()`, two drawables in all (`MacPresentation`, `DrawableTicker`);
+selection, late latch and one picture per refresh stay `MetalPipeline`'s. An adaptive display in full screen follows the presents:
+the link then called back up to 10 ms apart and locked a 120 fps stream at about 110 refreshes a second (3 to 4 frames a second
+skipped), so a refresh is asked for as soon as the callback is 0.5 ms overdue. `VideoHostView` attaches again when the window
+changes its screen.
 
 Measured on 2026-12-26 with synthetic 1080p frames through `MetalRenderer` (a scratch program in a debug build, Mac mini M6, macOS
 27.2, 4K TV at 144 Hz adaptive), decoded to the glass, average / 95th percentile in ms, and frames missed (dropped or never shown)
@@ -595,13 +595,13 @@ in 12 s:
 | Full screen, 120 fps, something over the picture (2 runs) | 17.2 / 21.2, missed 0 | 7.3 / 9.0, missed 0 |
 | Full screen, 60 fps | 20.6 / 28.2 (9.7 in other runs), missed 0 | 4.8 / 9.9, missed 0 |
 | Full screen, 144 fps | 20.2 / 23.0, missed 8 | 8.1 / 12.3, missed 10 |
-| Window, 120 fps (4 runs) | 24.0 / 29.4, missed 66 to 258 | 17.9 / 26.2, missed 20 to 144 |
-| Window, 120 fps, without the display's sync (4 runs) | | 8.8 / 14.0, missed 61 to 156 |
+| Window, 120 fps (3 runs) | 24.9 / 28.4, missed 64, 31 and 95 | 17.1 / 23.2, missed 9, 2 and 13 |
+| Window, 60 fps (3 runs) | 35.1 / 43.7, missed 0 | 15.9 / 21.4, missed 0 |
 
-A window keeps the display link: 6 ms are less than a refresh, and the Mac was busy during those runs. `-mac_present` (debug
-builds) compares them by eye: `drawable` leaves the display link in a window too, `unsynced` does so without the display's sync
-(other projects saw kernel panics with that, mostly with PyroWave), `link` keeps it everywhere. The log says which one runs (`Mac
-presentation: ...`). Not verified: a real stream, a display with a fixed refresh rate, HDR.
+The rate held through full screen and back, a minimized window and 40 changes between both ways in a row. `-mac_present` (debug
+builds): `link` keeps the display link, to compare by eye; `unsynced` leaves the display's sync out as well, 7 to 9 ms in a window
+(other projects saw kernel panics with that, mostly with PyroWave; in full screen the display reported no picture as shown). The
+log says which one runs (`Mac presentation: ...`). Not verified: a real stream, a display with a fixed refresh rate, HDR.
 
 One display link at a time: `RefreshTickerSlot` starts the next ticker only after the one before invalidated its link on its own
 thread (`RefreshThread`, which now wakes for it instead of noticing up to 0.25 s later). Before, a Tide toggle or a new display

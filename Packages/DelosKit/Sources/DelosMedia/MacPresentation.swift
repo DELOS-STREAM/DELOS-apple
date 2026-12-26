@@ -4,17 +4,17 @@ import QuartzCore
 import Synchronization
 
 /// How the Mac's pictures reach the display. `CAMetalDisplayLink` hands its drawable out two refreshes before the glass in full
-/// screen and four in a window; a drawable taken with `nextDrawable()` at a refresh in full screen is on the glass at the next one
-/// (measured, docs/ARCHITECTURE.md, "The Mac's shorter way to the glass").
+/// screen and four in a window; a drawable taken with `nextDrawable()` at a refresh is there a refresh or more sooner (measured,
+/// docs/ARCHITECTURE.md, "The Mac's shorter way to the glass").
 enum MacPresentation: Equatable {
     /// ``MetalDisplayLinkTicker``.
     case displayLink
     /// ``DrawableTicker``; `synced`: `displaySyncEnabled`.
     case drawable(synced: Bool)
 
-    /// `-mac_present` (debug builds): `link` keeps the display link everywhere, `drawable` leaves it everywhere, and `unsynced`
-    /// does too, with a window's pictures shown without waiting for the display's refresh.
-    enum Asked: String { case link, drawable, unsynced }
+    /// `-mac_present` (debug builds): `link` keeps the display link, `unsynced` shows the pictures without waiting for the
+    /// display's refresh (for a window; full screen tears).
+    enum Asked: String { case link, unsynced }
 
     static var asked: Asked? {
         #if DEBUG
@@ -24,17 +24,11 @@ enum MacPresentation: Equatable {
         #endif
     }
 
-    /// Lowest latency only. Not with DELOS Tide: it needs the display link's even grid and its longer lead (``TideAnchorPacer``).
-    /// Not in a window: with the display's sync the gain there stayed under a refresh for 120 and 144 fps. Full screen always
-    /// keeps the sync.
-    static func choose(pacing: FramePacing, frameGeneration: Bool, fullScreen: Bool, asked: Asked?) -> MacPresentation {
+    /// Drawables with Lowest latency only. Not with DELOS Tide: it needs the display link's even grid and its longer lead
+    /// (``TideAnchorPacer``).
+    static func choose(pacing: FramePacing, frameGeneration: Bool, asked: Asked?) -> MacPresentation {
         guard pacing == .lowestLatency, !frameGeneration, asked != .link else { return .displayLink }
-        if fullScreen { return .drawable(synced: true) }
-        return switch asked {
-        case .drawable: .drawable(synced: true)
-        case .unsynced: .drawable(synced: false)
-        case .link, nil: .displayLink
-        }
+        return .drawable(synced: asked != .unsynced)
     }
 }
 
