@@ -139,10 +139,13 @@ struct StartDuoSide: View {
                 note(Symbols.desktopWindows, nil, L(pc.reachability == .online ? "home_empty_note" : "home_offline_devices_note"))
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(pc.name)
+                    // Whole where it fits: a rounding difference cut its last letter
+                    ViewThatFits(in: .horizontal) {
+                        Text(pc.name).fixedSize()
+                        Text(pc.name).lineLimit(1)
+                    }
                         .font(DelosFonts.unbounded(stage.tpx(40), .semibold))
                         .foregroundStyle(colors.text.color)
-                        .lineLimit(1)
                         .duoTravel("pc")
                         .frame(height: stage.px(DuoRailLayout.header))
                     if low {

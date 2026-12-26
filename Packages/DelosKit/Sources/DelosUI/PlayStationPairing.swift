@@ -215,10 +215,10 @@ struct PlayStationPairingScreen: View {
             case .none:
                 find(big: big)
             }
-            if model.busy { ProgressView().tint(colors.accent.color) }
+            if model.busy { ProgressView().tint(colors.accent.color).duoTravel("busy") }
             if let error = model.error {
                 Text(error).foregroundStyle(colors.text2.color).font(DelosFonts.figtree(stage.tpx(22)))
-                    .multilineTextAlignment(.center).frame(maxWidth: stage.px(1300))
+                    .multilineTextAlignment(.center).duoTravel("error", wraps: true, anchor: .top).frame(maxWidth: stage.px(1300))
             }
         }
     }
@@ -245,14 +245,15 @@ struct PlayStationPairingScreen: View {
                         }) { focused in
                             PillButton(label: L("ps_play_now"), icon: Symbols.playArrow, primary: true, focused: focused)
                         }
+                        .duoTravel("button-ps-play")
                     }
                     button("ps-done", L("ps_back_to_start"), icon: Symbols.checkCircle, onClose)
                 }
             }
-            if model.busy { ProgressView().tint(colors.accent.color) }
+            if model.busy { ProgressView().tint(colors.accent.color).duoTravel("busy") }
             if let error = model.error {
                 Text(error).foregroundStyle(colors.text2.color).font(DelosFonts.figtree(stage.tpx(22)))
-                    .multilineTextAlignment(.center).frame(maxWidth: stage.px(1300))
+                    .multilineTextAlignment(.center).duoTravel("error", wraps: true, anchor: .top).frame(maxWidth: stage.px(1300))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -284,7 +285,9 @@ struct PlayStationPairingScreen: View {
         PlayStationPairInternet.offered(platform: Self.webSignIn, ps5: model.selected?.ps5 == true, internetOn: PSNTokenStore.shared.isOn)
     }
     /// The pairing's three steps (Android `Steps`); [mini]: the compact line, the done and coming steps as discs only.
-    private var stepper: some View { steps() }
+    /// The compact line of them, the done and coming ones as discs alone.
+    private var miniSteps: some View { steps(mini: true).duoTravel("steps", look: "mini") }
+    private var stepper: some View { steps().duoTravel("steps") }
 
     private func steps(mini: Bool = false) -> some View {
         let current = model.step == .find ? 1 : model.step == .account ? 2 : 3
@@ -345,7 +348,7 @@ struct PlayStationPairingScreen: View {
             }
             if model.broadcastDenied {
                 Text(L("ps_broadcast_denied")).font(DelosFonts.figtree(stage.tpx(22)))
-                    .foregroundStyle(colors.text2.color).multilineTextAlignment(.center).frame(maxWidth: stage.px(1300))
+                    .foregroundStyle(colors.text2.color).multilineTextAlignment(.center).duoTravel("denied", wraps: true, anchor: .top).frame(maxWidth: stage.px(1300))
             }
         }
     }
@@ -370,7 +373,7 @@ struct PlayStationPairingScreen: View {
                         #else
                         Text(id).textSelection(.enabled)
                         #endif
-                    }.font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color)
+                    }.font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color).duoTravel("account")
                 }
                 // It gives way while the box is ticked: only a new sign-in gives the tokens
                 .transition(.opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.exit / 1000)))
@@ -387,6 +390,7 @@ struct PlayStationPairingScreen: View {
                                 note: L(model.internetTicked ? "ps_pair_internet_on" : "ps_pair_internet_off"),
                                 tag: L("ps_pair_internet_tag"), focused: focused)
                 }
+                .duoTravel("internet", wraps: true, anchor: .top)
                 // 60 px under the sign-in button (the column's 40 and 20 more): the option is not one of the buttons
                 .padding(.top, stage.px(20))
             }
@@ -428,7 +432,7 @@ struct PlayStationPairingScreen: View {
             case .today:
                 HStack(alignment: .center, spacing: stage.px(PinStepSize.todaySplit)) {
                     VStack(alignment: .leading, spacing: stage.px(PinStepSize.todayGap)) {
-                        steps()
+                        steps().duoTravel("steps")
                         pinEyebrow.padding(.top, stage.px(PinStepSize.eyebrowTop))
                         pinTitle
                         pinNote
@@ -444,10 +448,10 @@ struct PlayStationPairingScreen: View {
                     if fit.titleBesideSteps {
                         HStack(spacing: stage.px(PinStepSize.besideGap)) {
                             pinTitle.frame(maxWidth: .infinity, alignment: .leading)
-                            steps(mini: true)
+                            miniSteps
                         }
                     } else {
-                        steps(mini: true)
+                        miniSteps
                         pinEyebrow.padding(.top, stage.px(PinStepSize.eyebrowTop))
                         pinTitle
                     }
@@ -466,12 +470,12 @@ struct PlayStationPairingScreen: View {
                     ScrollViewReader { proxy in
                         ScrollView(.vertical, showsIndicators: false) {
                             VStack(alignment: .leading, spacing: stage.px(PinStepSize.scrollGap)) {
-                                if !fit.stepsAtEnd { steps(mini: true) }
+                                if !fit.stepsAtEnd { miniSteps }
                                 pinTitle
                                 pinBoxes(grid: fit.boxGrid).id("ps-pin-boxes")
                                 pinLine
                                 pinNote
-                                if fit.stepsAtEnd { steps(mini: true) }
+                                if fit.stepsAtEnd { miniSteps }
                                 pinEyebrow
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -524,22 +528,26 @@ struct PlayStationPairingScreen: View {
         Text(pinEyebrowText)
             .font(DelosFonts.figtree(stage.tpx(20), .bold)).tracking(stage.tpx(20) * 0.08).foregroundStyle(colors.accent2Text.color)
             .fixedSize(horizontal: false, vertical: true)
+            .duoTravel("pin-eyebrow", wraps: true)
     }
 
     private var pinTitle: some View {
         Text(L("ps_pin_title")).font(DelosFonts.unbounded(stage.tpx(pinTitleSize), .semibold)).tracking(-stage.tpx(pinTitleSize) * 0.01)
             .foregroundStyle(colors.text.color).fixedSize(horizontal: false, vertical: true)
+            .duoTravel("pin-title", wraps: true)
     }
 
     private var pinNote: some View {
         Text(L("ps_pin_note")).font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color)
             .fixedSize(horizontal: false, vertical: true)
+            .duoTravel("pin-note", wraps: true)
     }
 
     private var pinLine: some View {
         Text(pinLineText).font(DelosFonts.figtree(stage.tpx(22)))
             .foregroundStyle((model.error != nil ? colors.text : colors.text3).color)
             .fixedSize(horizontal: false, vertical: true)
+            .duoTravel("pin-line", wraps: true)
     }
 
     /// The eight PIN boxes in two groups of four (one row), or in 2 × 4 ([grid]); the next one to fill is outlined in the accent.
@@ -554,6 +562,7 @@ struct PlayStationPairingScreen: View {
                 .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(18)), tint: colors.surface2, role: .badge) }
                 .overlay(RoundedRectangle(cornerRadius: stage.px(18)).strokeBorder(
                     (next ? colors.accent : colors.line).color, lineWidth: stage.px(next ? 2 : 1)))
+                .duoTravel("pin-box-\(index)")
         }
         return Group {
             if grid {
@@ -599,6 +608,7 @@ struct PlayStationPairingScreen: View {
         .padding(stage.px(PinKey.pad))
         .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(36)), tint: colors.surface, role: .panel) }
         .overlay(RoundedRectangle(cornerRadius: stage.px(36)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+        .duoTravel("pin-pad", look: [Double(columns), fit.keyWidth, fit.keyHeight], anchor: .top)
     }
 
     private func pinKey(_ id: String, label: String, symbol: String? = nil, function: Bool = false, fit: PinFit,
@@ -623,6 +633,7 @@ struct PlayStationPairingScreen: View {
     }
     private func button(_ id: String, _ title: String, icon: String, primary: Bool = false, _ action: @escaping @MainActor @Sendable () -> Void) -> some View {
         FocusItem(id: id, model: focus, action: action) { focused in PillButton(label: title, icon: icon, primary: primary, focused: focused) }
+            .duoTravel("button-\(id)")
     }
     private func installInput() {
         actions.navigator.screenModal = focus

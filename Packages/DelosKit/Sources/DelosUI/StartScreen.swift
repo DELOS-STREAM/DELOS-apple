@@ -885,10 +885,11 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
             }
         case .scroll:
             // The start screen's whole column, as the centred column: the plain fade (Controls.kt:152; whole-screen scroll no)
-            FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false) {
+            FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false, room: pose == nil ? nil : CenterColumnLayout.room) {
                 blocks.padding(.vertical, stage.px(StartFit.ringRoom)).frame(maxWidth: .infinity)
             }
             .leavesFocusToItems()
+            .scrollClipDisabled(pose != nil)
             .padding(.horizontal, stage.px(stage.compact ? Compact.margin : 0))
             .contentAreaPadding()
             .entranceScope()
