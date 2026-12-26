@@ -192,6 +192,7 @@ private struct BadgeBounce: ViewModifier {
                 : 0
             content
                 .offset(x: -shift)
+                .modifier(DuoStripReturn(started: started))
                 // minWidth 0: without it the frame's minimum is the fixed-size badges' own width, so the strip grew to them,
                 // measured no overflow and ran to the screen's edge without its fade or its motion (owner's iPhone, Home
                 // variant B, 2026-12-16)

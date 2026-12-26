@@ -206,10 +206,15 @@ struct HomeDuoLayout: Equatable {
     /// How many lines [text] needs as a description, at most ``aboutMost``; only the column's place depends on it.
     @MainActor func aboutLines(_ text: String?) -> Int {
         guard shape == .column, let text else { return Self.aboutMost }
+        return min(Self.lines(text, width: width), Self.aboutMost)
+    }
+
+    /// The lines of a description [width] stage pixels wide.
+    @MainActor static func lines(_ text: String, width: Double) -> Int {
         let font = DelosFonts.figtreeFont(100)
         // A hair under the width, as the name (``HomeDuoTitle``)
-        let height = DelosFonts.height(text, font, width: width * 0.99 / Self.aboutSize * 100)
-        return min(Int((height / DelosFonts.height("A", font, width: 1000)).rounded()), Self.aboutMost)
+        let height = DelosFonts.height(text, font, width: width * 0.99 / aboutSize * 100)
+        return Int((height / DelosFonts.height("A", font, width: 1000)).rounded())
     }
 
     /// The quiet bars in place of [block] while the focus runs past games (``HeldInfo``), from ``top``.
@@ -306,6 +311,7 @@ struct GameBadges {
         }
         if let completion {
             InfoChip(icon: Symbols.completionTime, label: L("home_chip_hltb", TagLook.completionText(completion)))
+                .modifier(DuoBadge())
         }
         if virtualDisplay { InfoChip(icon: Symbols.screenShare, label: L("home_chip_virtual_display")) }
     }
@@ -354,7 +360,8 @@ struct HomeDuoInfo: View {
                     .transition(.titleLeave(travel: travel, distance: stage.px(Motion.infoSlide)))
             }
             .animation(InfoFade.animation, value: key)
-            .animation(reduced ? nil : geometrySpring, value: block.titleBox)
+            // Another pose moves the name with everything else, or at once
+            .animation(reduced ? nil : DuoDevice.shared.settling ? DuoMotion.current : geometrySpring, value: block.titleBox)
             .modifier(TitleCrossfade(shown: titleAway, here: false))
             .frame(minWidth: stage.px(min(HeldInfo.titleWidth, layout.width)), alignment: .leading)
             .heldBlocks(passing, HeldInfo.title.map { HeldBar(x: $0.x, y: block.title - layout.top + block.titleBox / 2, width: $0.width, height: $0.height, radius: $0.radius) },
@@ -375,14 +382,18 @@ struct HomeDuoInfo: View {
     }
 
     private func rest(_ block: HomeDuoLayout.Block, text: String?, content: OverviewContent?, badges: GameBadges) -> some View {
-        ZStack(alignment: .topLeading) {
-            InfoRow(playtime: playtime, height: StatLines.row, hasFacts: false, hasTags: false, above: true) { EmptyView() } tags: { EmptyView() }
-                .modifier(DuoReflow(shape: layout.shape, width: stage.px(layout.width)))
+        let stats = PlaytimeTexts(playtime)
+        // A description whose lines are the closed display's in the wider column too travels there; another one breaks its lines anew
+        let keeps = layout.shape != .tall && text.map { HomeDuoLayout.lines($0, width: Duo.closedWidth) <= HomeDuoLayout.aboutLines } ?? false
+        return ZStack(alignment: .topLeading) {
+            // What the narrower column has no room for comes and goes beside the streaming time, which stays
+            StatRow(texts: stats, fit: StatRow.fit(stats, width: layout.width, stage: stage), height: StatLines.row)
+                .geometryGroup()
                 .modifier(Place(y: block.stats - layout.top))
             if badges.hasFacts || badges.hasTags {
                 BadgeStrip(hasFacts: badges.hasFacts, hasTags: badges.hasTags, facts: { badges.facts }, tags: { badges.tags })
-                    .frame(height: stage.px(HomeDuoLayout.pills))
-                    .modifier(DuoReflow(shape: layout.shape, width: stage.px(layout.width)))
+                    .frame(width: stage.px(layout.width), height: stage.px(HomeDuoLayout.pills), alignment: .leading)
+                    .geometryGroup()
                     .modifier(Place(y: block.pills - layout.top))
             }
             if let y = block.about, let text {
@@ -391,9 +402,9 @@ struct HomeDuoInfo: View {
                     .lineSpacing(stage.px(HomeDuoLayout.aboutLine) - stage.tpx(HomeDuoLayout.aboutSize) * FactTile.line)
                     .foregroundStyle(colors.text.color)
                     .textShadow(color: .black.opacity(0.55), radius: stage.px(4), y: stage.px(2), themed: true)
-                    // Its lines break anew in another pose: the old and the new ones cross-fade on the way, no word travels
+                    // Lines that break anew in another pose cross-fade on the way, no word travels
                     .fixedSize(horizontal: false, vertical: true)
-                    .modifier(DuoReflow(shape: layout.shape, width: stage.px(layout.width), lines: block.aboutLines))
+                    .modifier(DuoReflow(shape: keeps ? nil : layout.shape, width: stage.px(keeps ? Duo.closedWidth : layout.width), lines: block.aboutLines))
                     .modifier(Place(y: y - layout.top))
             }
             if let y = block.ratings, let content {
@@ -413,9 +424,72 @@ struct HomeDuoInfo: View {
     }
 }
 
-/// What stands in other lines or with other parts in another pose: the old one fades out as the glide begins, the new one in on the way.
+/// The game's name in another pose of iPhone Duo: laid out at its new size at once and scaled there from the old one, its top leading corner on its
+/// way with the rest; a text whose font changes would jump to it, cut to the box that still grows. No change elsewhere ([size] nil).
+struct HomeDuoNameGlide: ViewModifier {
+    let size: Double?
+
+    /// For a name in other lines than before.
+    static var lines: AnyTransition { .duoFade(in: .easeOut(duration: 0.3).delay(0.22), out: .easeOut(duration: 0.18)) }
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let size {
+            content.transaction(value: size) { $0.animation = nil }
+                .modifier(NameScale(size: size, laid: size))
+                .geometryGroup()
+        } else {
+            content
+        }
+    }
+
+    private struct NameScale: ViewModifier, Animatable {
+        var size: Double
+        let laid: Double
+
+        nonisolated var animatableData: Double {
+            get { size }
+            set { size = newValue }
+        }
+
+        func body(content: Content) -> some View { content.scaleEffect(size / max(laid, 1), anchor: .topLeading) }
+    }
+}
+
+/// A placeholder title [lift]ed clear of its cover's chip (``CoverChipClear``), as far from the chip in the scaled row as at rest (``CoverTurn``).
+struct ChipLift: ViewModifier, Animatable {
+    var lift: Double
+    var turn: CoverTurn
+
+    nonisolated var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(lift, turn.animatableData) }
+        set { (lift, turn.animatableData) = (newValue.first, newValue.second) }
+    }
+
+    func body(content: Content) -> some View { content.offset(y: -lift * turn.scale) }
+}
+
+/// A strip of badges that bounced ([started] says since when it stands anew) goes back to its start with iPhone Duo's pose, not in one frame.
+struct DuoStripReturn: ViewModifier {
+    let started: Date
+    @Environment(\.duo) private var duo
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if duo == nil { content } else { content.animation(DuoDevice.shared.settling ? DuoMotion.current : nil, value: started) }
+    }
+}
+
+/// A badge that iPhone Duo's boxes say in one pose and the strip in another: gone before the others close up, there once they have made room.
+private struct DuoBadge: ViewModifier {
+    @Environment(\.duo) private var duo
+
+    func body(content: Content) -> some View {
+        content.transition(duo == nil ? .opacity : .duoFade(in: .easeOut(duration: 0.3).delay(0.3), out: .easeOut(duration: 0.12)))
+    }
+}
+
+/// What stands in other lines in another pose: the old one fades out as the glide begins, the new one in on the way. [shape] nil: it has the same ones.
 private struct DuoReflow: ViewModifier {
-    let shape: HomeDuoLayout.Shape
+    let shape: HomeDuoLayout.Shape?
     let width: CGFloat
     var lines: Int?
 

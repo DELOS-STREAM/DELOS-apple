@@ -5,6 +5,8 @@ import SwiftUI
 /// diagonal gradient of its two hues with two glows, its icon large and faint at the top right, and optionally its
 /// title at the bottom left. Used as a cover and as the game background.
 struct PlaceholderArt: View {
+    /// The title's size where the cover is one picture in every pose (iPhone Duo, ``CoverTitle/whole(_:wide:)``); nil: ``titleSize`` there too.
+    var whole: Double?
     let hue: Double
     let hue2: Double
     let icon: String
@@ -25,6 +27,7 @@ struct PlaceholderArt: View {
     /// (``CoverChipClear``); nil on every other cover.
     var chip: CoverChip?
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
     /// The title's text as laid out (points): at the bottom-leading corner, inside its inset and bottom.
     @State private var laidTitle: CGSize?
 
@@ -43,7 +46,7 @@ struct PlaceholderArt: View {
                     .frame(width: size.width, alignment: .trailing)
                     .offset(x: -stage.px(glyphRight), y: size.height * glyphTop)
                 if let title {
-                    let full = stage.tpx(titleSize)
+                    let full = stage.tpx(duo == nil || duo?.pose == .tent ? titleSize : whole ?? titleSize)
                     let fitted = titleFit
                         ? CoverTitle.fitSize(full, room: size.width - 2 * stage.px(titleInset), widest: PlaceholderTitle.widestWord(title, size: full))
                         : full
@@ -63,7 +66,7 @@ struct PlaceholderArt: View {
                         .padding(.horizontal, stage.px(titleInset))
                         .padding(.bottom, stage.px(titleBottom))
                         .frame(width: size.width, height: size.height, alignment: .bottomLeading)
-                        .offset(y: -lift)
+                        .modifier(ChipLift(lift: lift, turn: chip?.turn ?? CoverTurn()))
                         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: lift)
                 }
             }
@@ -97,6 +100,8 @@ struct CoverChip: Equatable {
     var size: CGSize
     var bottom: Double
     var shown: Bool
+    /// The chip keeps its size while iPhone Duo's row is scaled, and the title its distance from it.
+    var turn = CoverTurn()
 }
 
 /// A cover's placeholder title never runs under its "Game info" chip (2026-12-18; `Art.kt · CoverChipClear`, ported 1:1). Pure, measured

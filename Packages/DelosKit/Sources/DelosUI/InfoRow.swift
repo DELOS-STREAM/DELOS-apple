@@ -147,16 +147,31 @@ enum PlaytimeFit {
 /// The streaming-time block (`StatRow`): the small-caps eyebrow STREAMING TIME in the main color over the amount (big
 /// number, smaller unit), a thin divider, then LAST STREAMED over its day. Not focusable. Shown for an app never
 /// streamed too ("0 hours", "Never").
-private struct StatRow: View {
+struct StatRow: View {
     let texts: PlaytimeTexts
     let fit: PlaytimeFit
     let height: Double
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
+    static let gap = 22.0
+
+    /// The widest form of [texts] that fits [width] stage pixels, measured: a row that keeps its views when the width changes (iPhone Duo's poses),
+    /// where `ViewThatFits` swaps them.
+    @MainActor static func fit(_ texts: PlaytimeTexts, width: Double, stage: Stage) -> PlaytimeFit {
+        func measured(_ text: String, _ size: Double, _ weight: Double, tracking: Double = 0) -> Double {
+            let size = stage.tpx(size)
+            return Double(DelosFonts.width(text, DelosFonts.figtreeFont(size, weight: weight)) + size * tracking * CGFloat(text.count)) / stage.scale
+        }
+        let time = max(measured(texts.eyebrowTime, 14, 700, tracking: 0.16), measured(texts.full.number, 31, 700) + 8 + measured(texts.full.unit, 21, 600))
+        let last = max(measured(texts.eyebrowLast, 14, 700, tracking: 0.16), measured(texts.last, 24, 600))
+        // A hair more than measured: the digits' even width and the rounding to whole pixels
+        return (time + last) * 1.02 + 2 * gap + 2 <= width ? .full : time * 1.02 <= width ? .statOnly : .short
+    }
+
     var body: some View {
         let parts = fit == .short ? texts.short : texts.full
-        HStack(spacing: stage.px(22)) {
+        HStack(spacing: stage.px(Self.gap)) {
             VStack(alignment: .leading, spacing: 0) {
                 Eyebrow(text: texts.eyebrowTime, color: colors.accentText)
                 HStack(alignment: .firstTextBaseline, spacing: stage.px(8)) {
