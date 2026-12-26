@@ -66,6 +66,8 @@ struct PlaceholderArt: View {
                         .padding(.horizontal, stage.px(titleInset))
                         .padding(.bottom, stage.px(titleBottom))
                         .frame(width: size.width, height: size.height, alignment: .bottomLeading)
+                        // The lift's own animation is not the title's, whose size comes at once in another pose
+                        .transaction(value: size) { if duo != nil { $0.animation = nil } }
                         .modifier(ChipLift(lift: lift, turn: chip?.turn ?? CoverTurn()))
                         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: lift)
                 }

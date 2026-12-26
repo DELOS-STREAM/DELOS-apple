@@ -1076,8 +1076,6 @@ struct GameLibrary: View {
     @State private var rowBounce = 0.0
     /// How far the row still is from its size and place in iPhone Duo's new pose.
     @State private var rowGlide = DuoRowShift.rest
-    /// The width the row showed itself in before a change of the pose, stage pixels.
-    @State private var room = 0.0
     @State private var wrap: Task<Void, Never>?
     /// The cover the row goes round to; the focus follows once the row is there.
     @State private var wrapTarget: Int?
@@ -1156,9 +1154,9 @@ struct GameLibrary: View {
                     .anchoredRowContent(follow)
                     .focusDrivenScroll()
             }
-            // Open and bent the row has the same room, and its content its new length at once: animated, the last covers could not rest at the new end
-            .transaction(value: covers) { if duo != nil, room == stage.width - metrics.rowInset { $0.animation = nil } }
-            .onChange(of: stage.width - metrics.rowInset, initial: true) { _, now in room = now }
+            // In another pose the row's content has its new length at once: with one on its way the last covers could not rest at the new end.
+            // The row then has its new height on the stage at once too, which its glide makes up for
+            .transaction(value: covers) { if duo != nil { $0.animation = nil } }
             .environment(\.focusRun, follower.running)
             .entranceScope()
             .scrollClipDisabled()
@@ -1189,7 +1187,7 @@ struct GameLibrary: View {
                 spots.configure(now)
             }
             // iPhone Duo turned or half folded has covers of another size or gap: the focused one stays where the row holds it
-            .onChange(of: DuoCovers(covers: covers, duo: duo, room: stage.width - metrics.rowInset)) { old, now in
+            .onChange(of: DuoCovers(covers: covers, duo: duo, room: stage.width - metrics.rowInset, top: metrics.coverTop)) { old, now in
                 guard duo != nil, old.covers != now.covers else { return }
                 // With a new pose the row scrolls once its new end is known, below
                 if !DuoDevice.shared.settling { scroll(to: current) }
@@ -1197,7 +1195,7 @@ struct GameLibrary: View {
                 let shown = { (row: DuoCovers) in
                     row.covers.start + row.covers.itemStart(current) - row.covers.restPlace(current, of: apps.count, in: row.room)
                 }
-                rowGlide = DuoRowShift(scale: old.covers.height / now.covers.height, x: stage.px(shown(old) - shown(now)))
+                rowGlide = DuoRowShift(scale: old.covers.height / now.covers.height, x: stage.px(shown(old) - shown(now)), y: stage.px(old.top - now.top))
                 let turn = spots.rest()
                 withAnimation(motion) { rowGlide = .rest } completion: { spots.wake(turn) }
             }
@@ -1544,7 +1542,8 @@ private struct LibraryCovers: View, Equatable {
 private struct DuoRowShift: Equatable {
     var scale: Double
     var x: Double
-    static let rest = DuoRowShift(scale: 1, x: 0)
+    var y: Double
+    static let rest = DuoRowShift(scale: 1, x: 0, y: 0)
 }
 
 /// What keeps its own size in a cover of the scaled row (``DuoRowGlide``), against the row's scale: from [from] back to 1 with each turn of the pose.
@@ -1555,11 +1554,15 @@ struct CoverTurn: Equatable, Animatable {
     /// The turns as shown: the only part that animates.
     private var shown = 0.0
 
-    mutating func turn(from: Double) {
+    /// The row has its new size and is drawn at the old one: a change of its own, before the animated ``settle()``, for the one that brings the new
+    /// covers has no animation (``LibraryCovers``).
+    mutating func start(from: Double) {
         self.from = from
-        turns += 1
         shown = turns
+        turns += 1
     }
+
+    mutating func settle() { shown = turns }
 
     nonisolated var animatableData: Double {
         get { shown }
@@ -1569,8 +1572,8 @@ struct CoverTurn: Equatable, Animatable {
     var scale: Double { 1 + (from - 1) * min(max(turns - shown, 0), 1) }
 }
 
-/// A badge or a hint of a cover at its own size in the scaled row (``CoverTurn``).
-private struct ChipSize: ViewModifier, Animatable {
+/// Draws at the scale of [turn] (``CoverTurn``): a badge or a hint of a cover at its own size in the scaled row, a name on its way to its new size.
+struct ChipSize: ViewModifier, Animatable {
     var turn: CoverTurn
     let anchor: UnitPoint
     @Environment(\.duo) private var duo
@@ -1634,7 +1637,7 @@ private struct DuoRowGlide: ViewModifier {
         if duo == nil { content } else {
             // From the content's corner, not by a share of its size: in the first frame that is still the old one's
             content.scaleEffect(shift.scale, anchor: .topLeading)
-                .offset(x: shift.x + anchor.x * (1 - shift.scale), y: anchor.y * (1 - shift.scale))
+                .offset(x: shift.x + anchor.x * (1 - shift.scale), y: shift.y + anchor.y * (1 - shift.scale))
         }
     }
 }
@@ -1645,12 +1648,13 @@ private struct DuoCovers: Equatable {
     let covers: CoverGeometry
     let pose: DuoPose?
     let unfolded: Bool
-    /// The width the row shows itself in, stage pixels; asked by the row alone.
-    let room: Double
+    /// The width the row shows itself in and where its covers' top is, stage pixels; asked by the row alone.
+    let room: Double, top: Double
 
-    init(covers: CoverGeometry, duo: Duo?, room: Double = 0) {
+    init(covers: CoverGeometry, duo: Duo?, room: Double = 0, top: Double = 0) {
         self.covers = covers
         self.room = room
+        self.top = top
         pose = duo?.pose
         unfolded = duo?.unfolded ?? false
     }
@@ -2137,7 +2141,9 @@ struct GameTitle: View {
                 let box = CGSize(width: stage.px(min(metrics.logoWidth(stageWidth: stage.width), width)),
                                  height: stage.px(self.box ?? metrics.titleBox - 2 * metrics.logoPad))
                 // The chosen animated logo plays while anything may play: the focused game's logo is always on screen
-                LogoArt(logo: logo, animation: animation, box: box, playing: artMotion)
+                let fitted = self.box == nil ? box : HomeDuoTitle.fit(logo, box: box)
+                LogoArt(logo: logo, animation: animation, box: fitted, playing: artMotion)
+                    .modifier(HomeDuoNameGlide(size: self.box == nil ? nil : Double(fitted.height)))
                     .accessibilityElement()
                     .accessibilityLabel(app.title)
                     .modifier(TitleEntrance(key: key + "/logo", reduced: reduceMotion, travel: travel))
@@ -2364,7 +2370,8 @@ private struct Cover: View, Equatable {
         .edgeDissolveMirrored(room: EdgeDissolve.focusRoom) { face(focused: focused, copy: true) }
         .onChange(of: DuoCovers(covers: geometry, duo: duo)) { old, now in
             guard let motion = now.motion(from: old) else { return }
-            withAnimation(motion) { turn.turn(from: now.covers.height / old.covers.height) }
+            turn.start(from: now.covers.height / old.covers.height)
+            withAnimation(motion) { turn.settle() }
         }
         .modifier(SpotVisibility(visible: $visible))
         .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }

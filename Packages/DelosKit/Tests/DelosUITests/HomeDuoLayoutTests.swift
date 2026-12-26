@@ -66,6 +66,36 @@ import Testing
         }
     }
 
+    /// A badge in the scaled row starts at its old size, whatever turn it is, and ends at its own.
+    @Test func whatStandsInACoverKeepsItsSizeInTheScaledRow() {
+        var turn = CoverTurn()
+        #expect(turn.scale == 1)
+        for from in [1.25, 0.8] {
+            turn.start(from: from)
+            #expect(turn.scale == from)
+            let before = turn.animatableData
+            turn.settle()
+            #expect(turn.scale == 1)
+            var halfway = turn
+            halfway.animatableData = (before + turn.animatableData) / 2
+            #expect(abs(halfway.scale - (1 + from) / 2) < 1e-9)
+        }
+    }
+
+    /// While the row glides no cover dissolves where only its old place lies in the edge; the end of an earlier glide does not end the later one.
+    @Test func noCoverDissolvesWhileTheRowGlides() {
+        let (stage, l) = home(Self.duos[0]), spots = RowSpots()
+        spots.configure(RowSpots.Layout(places: CoverPlaces(start: stage.px(l.covers.start), pad: 0, covers: l.covers, scale: stage.scale), count: 16, reach: stage.px(60)))
+        spots.show(offset: 0, viewport: stage.px(stage.width - l.rowInset))
+        #expect(spots.spot(0).near)
+        let first = spots.rest(), second = spots.rest()
+        #expect(!spots.spot(0).near && spots.spot(0).visible)
+        spots.wake(first)
+        #expect(!spots.spot(0).near)
+        spots.wake(second)
+        #expect(spots.spot(0).near)
+    }
+
     /// The column's description has as many lines as it needs and the band has room for, the name getting what they leave.
     @Test func theColumnsDescriptionTakesTheFreeRoom() {
         let l = home(Self.duos[0]).layout, full = l.block(.full), short = l.block(.full, aboutLines: 2)

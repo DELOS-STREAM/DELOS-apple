@@ -258,6 +258,12 @@ enum HomeDuoTitle {
         return two > one ? (max(two, least), lines) : (max(one, least), [name])
     }
 
+    /// The size [logo] has in [box].
+    static func fit(_ logo: CGImage, box: CGSize) -> CGSize {
+        let width = CGFloat(logo.width), height = CGFloat(max(logo.height, 1)), scale = min(box.width / max(width, 1), box.height / height)
+        return CGSize(width: width * scale, height: height * scale)
+    }
+
     @MainActor static func fit(_ name: String, width: Double, box: Double) -> (size: Double, lines: [String]) {
         let font = DelosFonts.unboundedFont(100, weight: 700)
         // A hair under the width: the tracking and the rounding to whole pixels
@@ -424,10 +430,12 @@ struct HomeDuoInfo: View {
     }
 }
 
-/// The game's name in another pose of iPhone Duo: laid out at its new size at once and scaled there from the old one, its top leading corner on its
-/// way with the rest; a text whose font changes would jump to it, cut to the box that still grows. No change elsewhere ([size] nil).
+/// The game's name or logo in another pose of iPhone Duo: laid out at its new [size] (a font's or a height) at once and scaled there from the old
+/// one, its top leading corner on its way with the rest. A text whose font changes would jump to it, cut to the box that still grows, and an animated
+/// logo's layer would leave its still. No change elsewhere ([size] nil).
 struct HomeDuoNameGlide: ViewModifier {
     let size: Double?
+    @State private var turn = CoverTurn()
 
     /// For a name in other lines than before.
     static var lines: AnyTransition { .duoFade(in: .easeOut(duration: 0.3).delay(0.22), out: .easeOut(duration: 0.18)) }
@@ -435,23 +443,16 @@ struct HomeDuoNameGlide: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if let size {
             content.transaction(value: size) { $0.animation = nil }
-                .modifier(NameScale(size: size, laid: size))
+                .modifier(ChipSize(turn: turn, anchor: .topLeading))
                 .geometryGroup()
+                .onChange(of: size) { old, now in
+                    guard DuoDevice.shared.settling, let motion = DuoMotion.current else { return }
+                    turn.start(from: old / now)
+                    withAnimation(motion) { turn.settle() }
+                }
         } else {
             content
         }
-    }
-
-    private struct NameScale: ViewModifier, Animatable {
-        var size: Double
-        let laid: Double
-
-        nonisolated var animatableData: Double {
-            get { size }
-            set { size = newValue }
-        }
-
-        func body(content: Content) -> some View { content.scaleEffect(size / max(laid, 1), anchor: .topLeading) }
     }
 }
 
