@@ -10,11 +10,12 @@ struct PopoverPlacement: Equatable {
 
     /// The card of [page] with [content] above the tile at [anchorX], between the margins, as tall as its rows and help need
     /// up to [maxHeight] (the Screenshot button keeps clear of it too, ``screenshotButtonShows(_:others:)``).
-    static func of(page: MenuPage, content: StreamMenuContent, anchorX: Double, stage: Stage, maxHeight: Double) -> PopoverPlacement {
+    /// [centred]: it points at no tile and stands in the middle.
+    static func of(page: MenuPage, content: StreamMenuContent, anchorX: Double, stage: Stage, maxHeight: Double, centred: Bool = false) -> PopoverPlacement {
         typealias M = StreamMenuLayout
         let margin = M.popoverMargin(stage) + max(stage.safe.leading, stage.safe.trailing)
         let width = M.popoverWidth(page, stageWidth: stage.width, margin: margin)
-        let left = M.popoverLeft(anchorX: anchorX, width: width, stageWidth: stage.width, margin: margin)
+        let left = centred ? (stage.width - width) / 2 : M.popoverLeft(anchorX: anchorX, width: width, stageWidth: stage.width, margin: margin)
         let rows: Int, inset: Int
         switch content {
         case .rows(let list):
@@ -94,7 +95,8 @@ private struct StreamPopover: View {
         let content = controller.menuContent(page)
         // DELOS Pearl's rows that animate out stay drawn, outside the focus's reach (``StreamMenuContent/leftBehind``)
         let _ = menu.focus.setUnreachable(content.leftBehind)
-        let place = PopoverPlacement.of(page: page, content: content, anchorX: anchorX, stage: stage, maxHeight: room.map { Double($0.height) } ?? maxHeight)
+        let place = PopoverPlacement.of(page: page, content: content, anchorX: anchorX, stage: stage, maxHeight: room.map { Double($0.height) } ?? maxHeight,
+                                        centred: room != nil)
         let bottom = room.map { Double($0.maxY) } ?? bottom
         // Over its tile the card has no caret: it grows out of it
         let shape = StreamCardShape(caretX: stage.px(place.caretX), unit: stage.px(1), caret: room == nil)

@@ -91,8 +91,9 @@ struct GeranosLayout: Sendable {
     /// How far outside its edge a control still takes a finger.
     static let reach: Float = 1.5
 
-    /// [fold]: an upright fold of iPhone Duo's window, mm; no control stands in it.
-    init(width: Float, height: Float, settings: GeranosSettings, fold: ClosedRange<Float>? = nil) {
+    /// [fold]: an upright fold of iPhone Duo's window, mm; no control stands in it. [row]: the middle of what stands beside the row of the
+    /// rarely used buttons at the top, mm (the stream menu's button in the clamshell): they share it.
+    init(width: Float, height: Float, settings: GeranosSettings, fold: ClosedRange<Float>? = nil, row: Float? = nil) {
         self.width = width
         self.height = height
         self.settings = settings
@@ -103,6 +104,7 @@ struct GeranosLayout: Sendable {
         // The row of the rarely used buttons: in the middle, or left of the fold with 2 mm to it
         let middle = fold.map { $0.lowerBound - 17 * k } ?? width / 2
         scale = k
+        let top = floating ? row ?? 7 * k : 7 * k
         let clean = settings.kind == .clean
         var list: [GeranosControl] = []
         list.reserveCapacity(19)
@@ -120,10 +122,10 @@ struct GeranosLayout: Sendable {
         func rare(_ button: GeranosButton, _ x: Float, _ y: Float, toggle: Bool = false, extra: Bool) {
             list.append(GeranosControl(button: button, x: x, y: y, radius: Self.rare * k, toggle: toggle, extra: extra))
         }
-        rare(.back, middle - 11 * k, 7 * k, extra: clean)
-        rare(.guide, middle, 7 * k, extra: clean)
-        rare(.start, middle + 11 * k, 7 * k, extra: clean)
-        if settings.touchpad { rare(.touchpad, middle - 22 * k, 7 * k, extra: clean) }
+        rare(.back, middle - 11 * k, top, extra: clean)
+        rare(.guide, middle, top, extra: clean)
+        rare(.start, middle + 11 * k, top, extra: clean)
+        if settings.touchpad { rare(.touchpad, middle - 22 * k, top, extra: clean) }
         if floating {
             let main = settings.main
             arc(main, 21, 45, 6.5)
@@ -135,9 +137,9 @@ struct GeranosLayout: Sendable {
             }
             dpad(max(width - 64 * k, fold.map { $0.upperBound + 12.6 * k } ?? 0), height - 15 * k, 7.6 * k)
             let aside: Float = clean ? 11 * k : 0
-            if clean { rare(.more, width - 9 * k, 7 * k, extra: false) }
-            rare(.l3, width - 9 * k - aside, 7 * k, toggle: true, extra: clean)
-            rare(.r3, width - 20 * k - aside, 7 * k, extra: clean)
+            if clean { rare(.more, width - 9 * k, top, extra: false) }
+            rare(.l3, width - 9 * k - aside, top, toggle: true, extra: clean)
+            rare(.r3, width - 20 * k - aside, top, extra: clean)
             stickX = Self.home * k + 3
             stickY = height - Self.home * k - 3
             rightX = 0

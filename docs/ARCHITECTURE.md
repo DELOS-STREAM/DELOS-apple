@@ -148,13 +148,15 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   row. The controls' room has a touch view of its own, so its fingers never reach the picture. A fold releases held controls once.
 - **The stream menu** is the dock of every other device, one scrolling row (`StreamMenu`), in `StreamDuo.menu`: the window, in the book the half
   under the hand and in the clamshell the lower half, so no tile, page or hint is in the active fold. Its pages open over their tile as elsewhere; the
-  clamshell's half is too low for that, so there a page stands over the tiles, which fade, and under the statistics. On a narrow part the Screenshot
+  clamshell's half is too low for that, so there a page stands in the middle over the tiles, which fade, and under the statistics, and a hint of the
+  menu's tour takes the statistics' place, never the picture's. On a narrow part the Screenshot
   button stands under the game's name, beside the hints; in the clamshell it is round, the mirror of the menu's button.
 - **The clamshell's statistics** (`StreamDuoStrip`) are the overlay itself (`StreamStatsOverlay`: its readings, look and size), never on the picture. A strip
-  stands between the two round buttons under the fold: the pinned readings, for Compact alone, for Full with every other reading in three columns
-  over the tiles. With DELOS Geranos, a page or the full keyboard on that half Full is two lines, the second one running. It keeps 24 stage px from every
+  stands between the two round buttons under the fold: the pinned readings, for Compact alone, for Full with as many of the others as fit, the most
+  important first, in three columns over the tiles. With DELOS Geranos, a page or the full keyboard on that half Full is two lines, the second one running. It keeps 24 stage px from every
   control that shows (`GeranosControls.places`, the open drawer's too): it goes to the topmost row with room, Full gives way to Compact and Compact to
-  fewer readings; a size over 100 % gets its room from the last pinned reading. It glides between its places and, bending the device, from and to the
+  fewer readings; the gaps between the readings shrink before one leaves, and a size over 100 % gets its room from the last pinned reading. DELOS
+  Geranos' top row stands on the round button's middle there. It glides between its places and, bending the device, from and to the
   picture: on iPhone Duo one plate stands behind every form (`StatsPlatePlace`), and the old text leaves before the new one comes. Where controls take
   its row (`displaced`) it fades, because it would cross them.
 - **The picture and the pose.** The stream's drawable gets its new size one turn after the layer's frame (`MetalRenderer.resize`): a picture is presented at

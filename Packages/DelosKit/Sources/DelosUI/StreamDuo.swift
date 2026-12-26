@@ -226,7 +226,7 @@ struct StreamMenuButton: View {
     /// layout's left trigger). [mm]: millimetres per stage pixel.
     static func left(beside layout: GeranosLayout?, mm: Double) -> Double {
         guard let layout, mm > 0 else { return Duo.margin }
-        let air = 8.0
+        let air = FocusSpacing.air
         var x = Duo.margin
         // The controls near its row from the left on, each pushes it to its own right edge
         for control in layout.controls.sorted(by: { $0.x < $1.x }) {
@@ -237,8 +237,8 @@ struct StreamMenuButton: View {
         return x
     }
 
-    /// Its top edge under the fold.
-    static let top = 24.0
+    /// Its top edge under the fold, and its middle.
+    static let top = 24.0, middle = top + size / 2
 }
 
 #if os(iOS)

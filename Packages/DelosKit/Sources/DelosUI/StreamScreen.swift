@@ -702,7 +702,7 @@ struct StreamContent: View {
             }
             if let geranos = controller.geranos, controller.phase == .streaming {
                 GeranosCanvas(controls: geranos, palette: palette, besideCutout: controller.besideCutout && duo == nil,
-                              apart: duo?.canvas != nil, fold: duo?.foldX)
+                              apart: duo?.canvas != nil, fold: duo?.foldX, row: duo?.clamshell == true ? stage.px(StreamMenuButton.middle) : nil)
                     .streamPart(duo?.canvas, of: duo)
                     .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp && duo?.clamshell != true ? stage.px(StreamDockLayout.videoBlur) : 0)
                     // In the clamshell the menu and the keyboard take their place
@@ -920,12 +920,14 @@ struct StreamContent: View {
     /// the picture.
     @ViewBuilder private func menuButton(_ duo: StreamDuo) -> some View {
         let upright = duo.duo.pose == .closed || duo.duo.pose == .tall
-        // The menu's tour dims the whole half, a value's popup may reach up to the button
-        let covered = controller.picker != nil || controller.menuOpen && !controller.menu.isOpen && controller.firstUse.tourStep != nil
-        if statsArrived, duo.clamshell ? !covered : upright && !controller.menuOpen && (touchShown || !ControllerGlyphs.shared.hasGamepad) {
+        // The menu's tour dims the whole half and the button with it; a value's popup may reach up to it
+        let toured = duo.clamshell && controller.menuOpen && !controller.menu.isOpen && controller.firstUse.tourStep != nil
+        if statsArrived, duo.clamshell ? controller.picker == nil : upright && !controller.menuOpen && (touchShown || !ControllerGlyphs.shared.hasGamepad) {
             let rect = duo.clamshell ? duo.bottom : duo.duo.window
             StreamMenuButton { if controller.menuOpen { controller.tapOutside() } else { controller.openMenu() } }
                 .environment(\.glassOverMedia, true)
+                .opacity(toured ? 1 - HintSize.dim : 1)
+                .animation(.easeOut(duration: Motion.fade / 1000), value: toured)
                 .padding(.leading, stage.px(duo.clamshell ? buttonLeft : Duo.margin))
                 .padding(.top, stage.px(duo.clamshell ? StreamMenuButton.top : 44))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -944,7 +946,8 @@ struct StreamContent: View {
     private var buttonLeft: Double {
         guard controlsStand, let geranos = controller.geranos, let controls = duo?.controls else { return Duo.margin }
         let mm = PanelSize.current(displayScale: displayScale) ?? 25.4 / 160
-        let layout = GeranosLayout(width: Float(controls.width * mm), height: Float(controls.height * mm), settings: geranos.settings)
+        let layout = GeranosLayout(width: Float(controls.width * mm), height: Float(controls.height * mm), settings: geranos.settings,
+                                   row: Float(StreamMenuButton.middle * stage.scale * mm))
         return StreamMenuButton.left(beside: layout, mm: mm * stage.scale)
     }
 
@@ -954,7 +957,7 @@ struct StreamContent: View {
         let stage = duo.stage(in: duo.bottom)
         let controls = controlsStand ? (controller.geranos?.places ?? []).map {
             CGRect(x: $0.minX / stage.scale, y: $0.minY / stage.scale, width: $0.width / stage.scale, height: $0.height / stage.scale)
-        } : [StreamDuoStrip.cameraTaken(stage)]
+        } : controller.fullKeyboard.open && !controller.menuOpen ? [] : [StreamDuoStrip.cameraTaken(stage)]
         // Over the tiles, a focused one's ring and their pills counted
         let tiles = StreamMenu.tilesTop(stage, labelLines: dockLabelLines(stage), captionLines: duo.captionReserve(stage), settles: true)
         let end = tiles - (StreamDockLayout.ring - StreamDockLayout.tile) / 2 - StreamDuoStrip.air

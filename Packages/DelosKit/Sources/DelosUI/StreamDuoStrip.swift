@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// | Overlay | Without touch controls | With DELOS Geranos, a page or the keyboard |
 /// |---|---|---|
-/// | Full | the pinned readings in the strip, every other one in three columns under it | two lines: the pinned readings, the others running |
+/// | Full | the pinned readings in the strip, as many others as fit in three columns under it, the most important first | two lines: the pinned readings, the others running |
 /// | Compact | the pinned readings in one line | the same |
 ///
 /// Where the player's own controls leave less room Full gives way to Compact, and Compact to fewer readings. A larger size (``StatsSize``)

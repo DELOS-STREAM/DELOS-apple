@@ -80,13 +80,18 @@ import Testing
         for kind in GeranosKind.allCases {
             for touchpad in [false, true] {
                 let layout = GeranosLayout(width: Float(controls.width * mm), height: Float(controls.height * mm),
-                                           settings: GeranosSettings(kind: kind, touchpad: touchpad))
+                                           settings: GeranosSettings(kind: kind, touchpad: touchpad), row: Float(StreamMenuButton.middle * unit))
+                // One centre line with the drawer's button at the other end of the row
+                if kind == .clean { #expect(layout.controls.first { $0.button == .more }.map { abs(Double($0.y) - StreamMenuButton.middle * unit) < 0.01 } == true) }
                 let left = StreamMenuButton.left(beside: layout, mm: unit)
                 let middle = CGPoint(x: (left + StreamMenuButton.size / 2) * unit, y: (StreamMenuButton.top + StreamMenuButton.size / 2) * unit)
                 #expect(left >= Duo.margin && left + StreamMenuButton.size < controls.width / duo.duo.unit)
                 for control in layout.controls {
                     let distance = hypot(Double(control.x) - middle.x, Double(control.y) - middle.y)
-                    #expect(distance > Double(control.radius) + StreamMenuButton.size / 2 * unit, "\(kind) \(control.button)")
+                    #expect(distance > Double(control.radius) + (StreamMenuButton.size / 2 + StreamDuoStrip.air) * unit - 0.01, "\(kind) \(control.button)")
+                }
+                for (i, a) in layout.controls.enumerated() {
+                    for b in layout.controls[(i + 1)...] { #expect(hypot(a.x - b.x, a.y - b.y) > a.radius + b.radius, "\(kind) \(a.button) \(b.button)") }
                 }
             }
         }
@@ -118,7 +123,8 @@ import Testing
         let duo = duo(.clamshell), stage = duo.stage(in: duo.bottom), mm = 25.4 * 3 / 460 * duo.duo.unit
         var taken: [CGRect]
         if let settings, let controls = duo.controls {
-            let layout = GeranosLayout(width: Float(controls.width / duo.duo.unit * mm), height: Float(controls.height / duo.duo.unit * mm), settings: settings)
+            let layout = GeranosLayout(width: Float(controls.width / duo.duo.unit * mm), height: Float(controls.height / duo.duo.unit * mm), settings: settings,
+                                       row: Float(StreamMenuButton.middle * mm))
             taken = layout.controls.filter { extras || !$0.extra }.map {
                 CGRect(x: Double($0.x - $0.radius) / mm, y: Double($0.y - $0.radius) / mm, width: Double($0.radius) * 2 / mm, height: Double($0.radius) * 2 / mm)
             } + [StreamDuoStrip.button(left: StreamMenuButton.left(beside: layout, mm: mm))]

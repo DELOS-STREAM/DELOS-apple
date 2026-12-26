@@ -265,8 +265,8 @@ struct StreamMenu: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlayPreferenceValue(HintLiftKey.self) { lifts in
-            // The clamshell's half is too low for a hint over its tile: there it stands on the other one. In the book the menu has one half
-            // and the dim the whole window
+            // In the clamshell the hint has the statistics' place, over the tiles and between the round buttons. In the book the menu has one
+            // half and the dim the whole window
             let book = duo?.duo.pose == .book
             ZStack {
                 if clamshell || book, tourContent != nil {
@@ -277,7 +277,7 @@ struct StreamMenu: View {
                 FirstUseHintLayer(kind: .streamMenu, content: tourContent, place: clamshell ? .center() : .above, lifts: clamshell ? [:] : lifts,
                                   header: .edge, footer: .edge, dim: clamshell || book ? 0 : HintSize.dim,
                                   onChip: tourChip) { controller.firstUse.tourMove(.end, focus: focus) }
-                    .streamPart(clamshell ? duo.map { $0.duo.column.offsetBy(dx: 0, dy: -$0.menu.minY) } : nil, of: duo)
+                    .streamPart(clamshell ? tourRoom : nil, of: duo)
             }
         }
         .coordinateSpace(name: Self.space)
@@ -424,6 +424,15 @@ struct StreamMenu: View {
         guard clamshell else { return nil }
         let top = max(strip?.rect.maxY ?? 0, cameraRest.bottom) + FocusSpacing.air
         return CGRect(x: Duo.margin, y: top, width: stage.width - 2 * Duo.margin, height: stage.height - stage.safe.bottom - FocusSpacing.air - top)
+    }
+
+    /// The part of the clamshell's half a hint of the menu's tour has, points: its card keeps 24 stage px from the round buttons, the fold's side
+    /// and the lifted tile's ring, where a hint over a whole screen keeps larger distances.
+    private var tourRoom: CGRect {
+        let air = FocusSpacing.air
+        let x = Duo.margin + StreamMenuButton.size + air - HintSize.side, y = StreamMenuButton.top - ScreenInsets.gapTop
+        let bottom = top - (D.ring - D.tile) / 2 - air + ScreenInsets.gapBottom
+        return CGRect(x: stage.px(x), y: stage.px(y), width: stage.px(stage.width - 2 * x), height: stage.px(bottom - y))
     }
 
     private func shoot() {
