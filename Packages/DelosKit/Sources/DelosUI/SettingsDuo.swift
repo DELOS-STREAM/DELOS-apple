@@ -184,9 +184,13 @@ struct DuoSettingRow: View {
                 opened
                     .padding(.leading, stage.px(DuoSettings.textStart))
                     .padding(.bottom, stage.px(DuoSettings.rowBottom))
-                    .transition(.duoFade(in: .easeOut(duration: 0.24).delay(0.1), out: .easeOut(duration: 0.1)))
+                    // Once the plate, which is still on its way, stands around it; gone before the plate has left it
+                    .transition(.duoFade(in: .easeOut(duration: 0.2).delay(0.2), out: .easeOut(duration: 0.05)))
             }
         }
+        // What the row opens with moves with it and shows as far as the row is open
+        .clipShape(RowOpening())
+        .geometryGroup()
     }
 
     // MARK: The first line
@@ -205,19 +209,16 @@ struct DuoSettingRow: View {
                 SymbolView(symbol: Symbols.chevronRight, size: 30, color: focused ? colors.accent2Text : colors.text3)
             }
         case .choice, .slider, .info:
-            if opensControl { HStack(spacing: stage.px(12)) { texts.frame(maxWidth: .infinity, alignment: .leading); dot } } else { nameAndValue }
+            nameAndValue
         }
     }
 
-    /// The name with the value at the right, or under it where they do not fit beside each other.
-    @ViewBuilder private var nameAndValue: some View {
-        if let text = valueText {
-            DuoNameValue(gap: stage.px(DuoSettings.iconGap), lineGap: stage.px(4), room: closedRoom) {
-                texts
-                value(text)
-            }
-        } else {
-            texts.frame(maxWidth: .infinity, alignment: .leading)
+    /// The name with the value at the right, or under it where they do not fit beside each other. The name is one view in both, so it moves to its
+    /// other place as the row opens.
+    private var nameAndValue: some View {
+        DuoNameValue(gap: stage.px(DuoSettings.iconGap), lineGap: stage.px(4), room: closedRoom) {
+            texts
+            if opensControl { dot } else if let text = valueText { value(text) }
         }
     }
 
@@ -334,22 +335,29 @@ struct DuoSettingRow: View {
     }
 }
 
+/// All of a row's height, and past its sides and top, where a slider's glow and a focus lift reach.
+private struct RowOpening: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX - 200, y: rect.minY - 200, width: rect.width + 400, height: rect.height + 200))
+    }
+}
+
 /// A row's name and its value, the value at the trailing edge, or under the name where both have no room beside each other; [room]: at most so much
-/// counts as room.
+/// counts as room. The name alone has the whole width.
 struct DuoNameValue: Layout {
     let gap: CGFloat
     let lineGap: CGFloat
     var room: CGFloat? = nil
 
     private func beside(_ width: CGFloat, _ subviews: Subviews) -> Bool {
-        subviews[0].sizeThatFits(.unspecified).width + gap + subviews[1].sizeThatFits(.unspecified).width <= min(width, room ?? .infinity) + 0.5
+        subviews.count > 1 && subviews[0].sizeThatFits(.unspecified).width + gap + subviews[1].sizeThatFits(.unspecified).width <= min(width, room ?? .infinity) + 0.5
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }, width = proposal.width ?? ideal[0].width + gap + ideal[1].width
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }, width = proposal.width ?? ideal.reduce(-gap) { $0 + gap + $1.width }
         if beside(width, subviews) { return CGSize(width: width, height: max(ideal[0].height, ideal[1].height)) }
         let under = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
-        return CGSize(width: width, height: under[0] + lineGap + under[1])
+        return CGSize(width: width, height: under.reduce(-lineGap) { $0 + lineGap + $1 })
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -359,21 +367,194 @@ struct DuoNameValue: Layout {
         } else {
             let whole = ProposedViewSize(width: bounds.width, height: nil)
             subviews[0].place(at: bounds.origin, proposal: whole)
-            subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + subviews[0].sizeThatFits(whole).height + lineGap), proposal: whole)
+            if subviews.count > 1 {
+                subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + subviews[0].sizeThatFits(whole).height + lineGap), proposal: whole)
+            }
         }
     }
 }
 
-/// The rows of a list whose focused row opens (``EnvironmentValues/rowCarriesHelp``) make room together, on the curve of the plate that glides to it
-/// (``SettingsFocusPlate``). It alone follows the focus, not the list.
-struct DuoRowsGrow: ViewModifier {
+/// The rows of a list whose focused row opens (``EnvironmentValues/rowCarriesHelp``), and the plate behind that row. The plate is laid out with them
+/// (``DuoRowsLayout``), and so is the list's scroll (``SettingsListTravel``): with the focus the layout changes once, and the row that opens, the one
+/// that closes, those that make room and the plate all go to their new places in that one movement (``SettingsPlateGeometry/opening``). A glide of the
+/// plate's own cannot keep up: a row's anchor is where the row is in this frame, so it would begin anew in every frame and stand still, then fly past.
+struct DuoRows<Content: View>: View {
+    let rows: [SettingRow]
     let focus: FocusModel
-    @Environment(\.rowCarriesHelp) private var rowCarriesHelp
+    @ViewBuilder let content: Content
+    /// The row that had the focus last: without one the plate fades out there.
+    @State private var last: String?
+    @State private var step = Step()
+    @Environment(\.settingsListTravel) private var travel
+    @Environment(\.stage) private var stage
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.reducedMotion) private var reduced
 
-    func body(content: Content) -> some View {
-        content.animation(rowCarriesHelp && !reduced ? .timingCurve(0.3, 1, 0.42, 1, duration: SettingsPlateGeometry.duration) : nil,
-                          value: rowCarriesHelp ? focus.focused : nil)
+    /// What the focused row's height comes from: where one of these changes with a value, the row opens or closes that much with its plate.
+    private struct Lines: Equatable {
+        let id: String, help: String, note: String?, custom: String?, impact: Bool, enabled: Bool, fits: Bool
+
+        init(_ row: SettingRow) {
+            id = row.id
+            help = DuoHelp.text(of: row)
+            note = row.note
+            custom = row.customLine
+            impact = row.impact != nil
+            enabled = row.enabled
+            fits = row.gpuFit.map { $0.state == .fits } ?? true
+        }
+    }
+
+    /// The last move of the focus, known before the rows are laid out for it.
+    private final class Step {
+        var row: String?
+        /// The list goes with it: not on the first row (the list opens there) nor on the pointer's (``FocusModel/pointerMoved``).
+        var follows = false
+        /// ``SettingsListTravel/touches`` then: the player has scrolled since where they differ.
+        var touches = 0
+    }
+
+    var body: some View {
+        let row = (focus.focused as? String).flatMap { id in rows.contains { $0.id == id } ? id : nil }, on = row ?? last
+        let scroll = scroll(to: row), opening = reduced ? nil : SettingsPlateGeometry.opening
+        DuoRowsLayout(spacing: stage.px(SettingsLayout.rowGap(stage)), on: on, scroll: scroll) {
+            Color.clear.anchorPreference(key: SettingsRowAnchors.self, value: .bounds) {
+                [DuoRowsLayout.plate: SettingsRowAnchor(bounds: $0, entrance: nil, pressed: false)]
+            }
+            Color.clear.onGeometryChange(for: Double.self) { -$0.frame(in: .named(DuoRowsLayout.space)).minY } action: { travel?.land($0) }
+            content
+        }
+        .coordinateSpace(.named(DuoRowsLayout.space))
+        .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
+            if let on, let focused = anchors[on], let plate = anchors[DuoRowsLayout.plate] {
+                GeometryReader { DuoFocusPlate(frame: $0[plate.bounds], row: focused, shown: row != nil) }
+            }
+        }
+        .animation(opening, value: row)
+        .animation(opening, value: rows.first { $0.id == row }.map(Lines.init))
+        // At once, as the scroll view
+        .offset(y: scroll.distance)
+        .nativeScroll { travel?.scroll = $0 }
+        .onChange(of: row, initial: true) { if let row { last = row } }
+    }
+
+    private func scroll(to row: String?) -> DuoRowsLayout.Scroll {
+        guard let travel else { return .init() }
+        if let row, row != step.row {
+            step.follows = step.row != nil && !focus.pointerMoved
+            step.row = row
+            step.touches = travel.touches
+            travel.leads = step.follows
+        }
+        var scroll = DuoRowsLayout.Scroll(distance: travel.distance)
+        guard row != nil, step.follows, step.touches == travel.touches else { return scroll }
+        scroll.list = .init(offset: travel.offset, viewport: travel.viewport, room: stage.px(SettingsLayout.listRoom(stage.compact)),
+                            top: stage.px(SettingsRowsRoom.top), bottom: stage.px(SettingsRowsRoom.bottom), pixels: displayScale)
+        return scroll
+    }
+}
+
+/// A column of rows, after two views of its own: the focus plate, around the row [on] (``SettingsPlateGeometry/target(_:)``), and a mark that says how
+/// far up the rows were taken. Neither takes room.
+struct DuoRowsLayout: Layout {
+    /// The plate's place among the rows' anchors.
+    static let plate = ""
+    static let space = "duo-rows"
+
+    struct Scroll: Equatable {
+        /// The rows stand this much higher already (``SettingsListTravel/distance``).
+        var distance = 0.0
+        /// The list that goes with the focused row; nil: it stays where it is.
+        var list: List?
+
+        struct List: Equatable {
+            var offset: Double, viewport: Double
+            /// Free over and under the focused row, and the content's own room over and under all rows.
+            var room: Double, top: Double, bottom: Double
+            /// Pixels a point: the scroll view stops on whole ones.
+            var pixels: Double
+        }
+
+        /// How much higher the rows stand for a focused row from [rowTop] to [rowBottom] in a column [height] high.
+        func taken(rowTop: Double, rowBottom: Double, height: Double) -> Double {
+            guard let list, list.viewport > 0, let goal = SettingsScrollMotion.target(
+                rowTop: list.top + rowTop, rowBottom: list.top + rowBottom, current: list.offset, viewport: list.viewport,
+                maxOffset: max(list.top + height + list.bottom - list.viewport, 0), room: list.room, opens: true)
+            else { return distance }
+            return distance + ((goal - list.offset) * list.pixels).rounded() / list.pixels
+        }
+    }
+
+    let spacing: CGFloat
+    let on: String?
+    let scroll: Scroll
+
+    private func heights(_ width: CGFloat?, _ subviews: Subviews) -> [CGFloat] {
+        subviews.dropFirst(2).map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+    }
+
+    private func height(_ rows: [CGFloat]) -> CGFloat { rows.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0)) }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: proposal.width ?? 0, height: height(heights(proposal.width, subviews)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = subviews.dropFirst(2), heights = heights(bounds.width, subviews)
+        var tops: [CGFloat] = [], top = 0.0, focused = CGRect.zero
+        for (row, height) in zip(rows, heights) {
+            if let place = row[SettingsRowPlace.self], place.id == on {
+                focused = CGRect(x: place.indent, y: top, width: bounds.width - place.indent, height: height)
+            }
+            tops.append(top)
+            top += height + spacing
+        }
+        let first = bounds.minY - scroll.taken(rowTop: focused.minY, rowBottom: focused.maxY, height: height(heights))
+        for (row, top) in zip(rows, tops) {
+            row.place(at: CGPoint(x: bounds.minX, y: first + top), proposal: ProposedViewSize(width: bounds.width, height: nil))
+        }
+        let plate = SettingsPlateGeometry.target(focused).offsetBy(dx: bounds.minX, dy: first)
+        subviews[0].place(at: plate.origin, proposal: ProposedViewSize(plate.size))
+        subviews[1].place(at: CGPoint(x: bounds.minX, y: first), proposal: .zero)
+    }
+}
+
+/// Which row a view of ``DuoRowsLayout`` is, and how far its plate stands in from its leading edge (an attached row's connector).
+struct SettingsRowPlace: LayoutValueKey {
+    static let defaultValue: SettingsRowPlace? = nil
+    let id: String
+    let indent: CGFloat
+}
+
+extension View {
+    /// This view of ``SettingsRows`` is [row]. The outermost modifier: the layout sees nothing that lies deeper.
+    func rowPlace(_ row: SettingRow, _ stage: Stage) -> some View {
+        layoutValue(key: SettingsRowPlace.self, value: SettingsRowPlace(id: row.id, indent: row.attached ? stage.px(AttachedConnector.indent) : 0))
+    }
+}
+
+/// The focus plate where ``DuoRowsLayout`` has it in this frame: it is on its way there already, so nothing here may animate its place or its size.
+private struct DuoFocusPlate: View {
+    let frame: CGRect
+    let row: SettingsRowAnchor
+    let shown: Bool
+    /// The entrances of its rows that have ended (``EntrancePresentation/whenFinished(_:)``).
+    @State private var ended = 0
+    @Environment(\.reducedMotion) private var reduced
+
+    var body: some View {
+        let _ = ended
+        PlateSurface(size: frame.size, tint: row.tint)
+            // The row's press, on the row's own spring (``View/pressLook(_:)``)
+            .animation(.focusScale(pressed: row.pressed, reduced: reduced)) { $0.scaleEffect(SettingsPlateGeometry.pressScale(pressed: row.pressed)) }
+            .position(x: frame.midX, y: frame.midY)
+            .transaction { $0.animation = nil }
+            .opacity(shown ? 1 : 0)
+            .animation(SettingsPlateGeometry.fade(in: shown), value: shown)
+            .opacity(row.entrance?.active == true ? 0 : 1)
+            .onChange(of: row.entrance.map(ObjectIdentifier.init), initial: true) { row.entrance?.whenFinished { ended += 1 } }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

@@ -423,7 +423,7 @@ struct SettingsScreen: View {
         rowActions.step = steppedByTouch
         rowActions.moved = { id, frame in if id == popup?.id { DuoMotion.glide { popupFrame = frame } } }
         return ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap(stage))) {
+            SettingsRows(rows: rows, focus: focus) {
                 ForEach(Array(rows.prefix(built).enumerated()), id: \.element.id) { index, row in
                     if index == 0 || rows[index - 1].section != row.section {
                         SectionHeading(label: row.section, first: index == 0)
@@ -431,20 +431,14 @@ struct SettingsScreen: View {
                     SettingsListRow(row: row, index: index, focus: focus, actions: rowActions)
                         .equatable()
                         .id(row.id)
+                        .rowPlace(row, stage)
                 }
             }
-            .backgroundPreferenceValue(SettingsRowAnchors.self) { [tab = turn.shown] anchors in
-                GeometryReader { proxy in
-                    FocusedPlate(focus: focus, anchors: anchors, proxy: proxy)
-                        .id(tab)
-                }
-            }
-            .modifier(DuoRowsGrow(focus: focus))
             // Room for the focused row's scale and glow, which the scroll view would cut
             .padding(.horizontal, stage.px(18))
-            .padding(.top, stage.px(14))
+            .padding(.top, stage.px(SettingsRowsRoom.top))
             .onGeometryChange(for: Double.self) { [k = stage.scale] in $0.size.height / k } action: { if duo?.pose == .tall { listHeight = $0 } }
-            .padding(.bottom, stage.px(140))
+            .padding(.bottom, stage.px(SettingsRowsRoom.bottom))
             .focusDrivenScroll()
             .coordinateSpace(.named(SettingsListScroll.contentSpace))
             // A tab that is switched starts a new entrance (`rememberEntranceStagger(tab)`), its rows at their places' times
@@ -997,17 +991,6 @@ struct FocusedRow<Content: View>: View {
     }
 }
 
-/// The plate behind the focused row (``SettingsFocusPlate``), following the focus by itself.
-private struct FocusedPlate: View {
-    let focus: FocusModel
-    let anchors: [String: SettingsRowAnchor]
-    let proxy: GeometryProxy
-
-    var body: some View {
-        SettingsFocusPlate(anchor: (focus.focused as? String).flatMap { anchors[$0] }, in: proxy)
-    }
-}
-
 /// One row of the settings list: the focus item and its ``SettingRowView``. Equal while its row and place are: the screen's
 /// drawings leave it alone (``SettingsRowActions``); its focus redraws it by itself (``FocusItem``).
 struct SettingsListRow: View, Equatable {
@@ -1093,6 +1076,9 @@ struct SettingRowView: View {
         }
     }
 
+    /// How the row's parts move with the focus where the focused row opens: all of it in the list's one movement (``SettingsPlateGeometry/opening``).
+    private var opening: Animation? { reduceMotion ? nil : SettingsPlateGeometry.opening }
+
     var body: some View {
         if row.attached {
             // AttachedRow (SettingsScreen.kt:399-422): indented past the parent's icon, joined to it by a thin rounded connector
@@ -1111,13 +1097,13 @@ struct SettingRowView: View {
         rowContent(compact: compact)
         .erased()
         // The icon and the arrows change color as the plate glides (Motion.ROW_FOCUS, CSS ease)
-        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (reduceMotion ? Motion.fade : Motion.rowFocus) / 1000), value: focused)
+        .animation(rowCarriesHelp ? opening : .timingCurve(0.25, 0.1, 0.25, 1, duration: (reduceMotion ? Motion.fade : Motion.rowFocus) / 1000), value: focused)
         .padding(.horizontal, stage.cpx(RowValueFit.padding))
         .padding(.vertical, rowCarriesHelp ? 0 : stage.cpx(RowValueFit.verticalPadding) + stage.px(row.isBeta && stage.duoSide != nil ? 10 : 0))
         .frame(minHeight: rowCarriesHelp ? stage.px(DuoSettings.row) : rowMinHeight(compact: compact))
         // The impact chips come and go with another setting (PyroWave's chroma, Sharpen only's supersampling; M1, Rows.kt `chipsRoom`):
         // their line and the row's least height open and close on the geometry spring; reduced motion snaps them
-        .animation(reduceMotion ? nil : geometrySpring, value: row.impact != nil)
+        .animation(rowCarriesHelp ? opening : reduceMotion ? nil : geometrySpring, value: row.impact != nil)
         .background {
             SettingsRowPlate(focused: focused, hosted: hostedPlate, tint: danger ? StatusColors.danger : nil)
             // A risky setting: the custom row's tint and ring in red-orange, stronger (Rows.kt:308-325 `danger`), under the content and
@@ -1128,7 +1114,7 @@ struct SettingRowView: View {
         .focusLift(focused, scale: SettingsPlateGeometry.focusScale)
         .zIndex(focused ? 1 : 0)
         // The scale of a focused row: the prototype's spring over Motion.ROW_FOCUS
-        .animation(reduceMotion ? nil : Motion.spring(Motion.rowFocus), value: focused)
+        .animation(rowCarriesHelp ? opening : reduceMotion ? nil : Motion.spring(Motion.rowFocus), value: focused)
         .modifier(SettingsRowTarget(id: row.id, tint: danger ? StatusColors.danger : nil))
         .staggerEntrance(index: entrance)
         // VoiceOver reads the row as its name and its value, a switch as a switch; the reset button is an action
@@ -2233,6 +2219,7 @@ struct AttachedConnector: Shape {
     /// How far an attached row is indented, and where the stem runs (ATTACHED_INDENT, ATTACHED_STEM_X), stage pixels.
     static let indent = 76.0
     static let stemX = 44.0
+
     let rowGap: Double
     /// How far down the row's first line stands (stage px), where the row grows under it (iPhone Duo's focused row); nil: its middle.
     var line: Double? = nil
