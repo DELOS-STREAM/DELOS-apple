@@ -1,4 +1,5 @@
 #if os(macOS)
+import AVFAudio
 import CoreAudio
 import Foundation
 
@@ -54,6 +55,15 @@ enum MacAudioDevice {
         let streams = value(kAudioDevicePropertyStreams, of: device, AudioStreamID(0))
         if streams != 0 { frames += value(kAudioStreamPropertyLatency, of: streams, UInt32(0)) }
         return Double(frames) * 1000 / rate
+    }
+
+    /// Asks for [engine]'s blocks of [seconds] on its output device, for this app only (what `setPreferredIOBufferDuration` does on
+    /// iOS); a device that offers no such size keeps its own (512 frames, 10.7 ms, unless something set it).
+    static func setBlock(of engine: AVAudioEngine, seconds: Double) {
+        guard let unit = engine.outputNode.audioUnit else { return }
+        var frames = UInt32((engine.outputNode.outputFormat(forBus: 0).sampleRate * seconds).rounded())
+        guard frames > 0 else { return }
+        AudioUnitSetProperty(unit, kAudioDevicePropertyBufferFrameSize, kAudioUnitScope_Global, 0, &frames, UInt32(MemoryLayout<UInt32>.size))
     }
 
     /// [device]'s transport as its four letters ("bltn" built-in, "blue" Bluetooth, "hdmi", "usb "), for the log; never
