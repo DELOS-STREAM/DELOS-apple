@@ -27,12 +27,14 @@ struct StreamDuoStrip: Equatable {
     let pins: Int
     /// The zoom of the overlay's stage: the player's size, as far as it fits.
     let scale: Double
+    /// Between its edge and the readings, pixels of its own stage.
+    let padding: Double
     let grid: Grid?
 
     typealias M = StreamMenuLayout
     static let air = FocusSpacing.air, columns = 3
-    /// The strip's padding and the least gap between two pinned readings, pixels of its own stage.
-    static let padding = 24.0, pinGap = 16.0
+    /// The strip's padding and the gap between two pinned readings, pixels of its own stage: before a reading leaves they shrink to ``tight``.
+    static let loose = (padding: 24.0, gap: 16.0), tight = (padding: 14.0, gap: 9.0)
     private static let gridGap = 16.0
     /// How much wider than its readings the strip gets at most.
     private static let stretch = 1.25
@@ -43,6 +45,13 @@ struct StreamDuoStrip: Equatable {
     /// The menu's round button and the Screenshot button's, its mirror.
     static func button(left: Double = Duo.margin) -> CGRect {
         CGRect(x: left, y: StreamMenuButton.top, width: StreamMenuButton.size, height: StreamMenuButton.size)
+    }
+
+    /// The Screenshot button with its focus ring, for what stands beside it.
+    static func cameraTaken(_ stage: Stage) -> CGRect {
+        let box = camera(stage)
+        return CGRect(x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top)
+            .insetBy(dx: -StreamCamera.roundReach, dy: -StreamCamera.roundReach)
     }
 
     static func camera(_ stage: Stage) -> StageBox {
@@ -63,8 +72,9 @@ struct StreamDuoStrip: Equatable {
         let boxes = taken.map { $0.insetBy(dx: -Self.air, dy: -Self.air) }
         let tops = ([StreamMenuButton.top] + boxes.map(\.maxY)).filter { $0 >= StreamMenuButton.top }.sorted()
 
-        /// The widest free stretch of the row at [y], [height] high, in the upper part of the half; [width] and a little more of it.
-        func place(_ width: Double, _ height: Double, at y: Double) -> CGRect? {
+        /// The widest free stretch of the row at [y], [height] high, in the upper part of the half, if it holds [least]; of it as much as [width]
+        /// needs and a little more.
+        func place(_ width: Double, least: Double, _ height: Double, at y: Double) -> CGRect? {
             guard y + height <= stage.height / 2 else { return nil }
             var left = Duo.margin, best = 0.0...0.0
             for box in boxes.filter({ $0.minY < y + height && $0.maxY > y }).sorted(by: { $0.minX < $1.minX }) {
@@ -74,21 +84,26 @@ struct StreamDuoStrip: Equatable {
             let end = stage.width - Duo.margin
             if end - left > best.upperBound - best.lowerBound { best = left...end }
             let room = best.upperBound - best.lowerBound
-            guard room >= width else { return nil }
+            guard room >= least else { return nil }
             let own = min(room, width * Self.stretch)
             return CGRect(x: best.lowerBound + (room - own) / 2, y: y, width: own, height: height)
         }
 
         /// The topmost row with room for [counts] of the pinned readings counts before the size, and the size before their number.
-        func strip(lines: Int, _ counts: [Int], _ fits: (CGRect, Int, Double) -> Bool = { _, _, _ in true }) -> (CGRect, Int, Double)? {
+        func strip(lines: Int, _ counts: [Int], _ fits: (CGRect, Int, Double) -> Bool = { _, _, _ in true }) -> (CGRect, Int, Double, Double)? {
             for y in tops {
                 for scale in stride(from: wanted, through: least - 0.001, by: -0.06) {
                     let widths = pinWidths(scale), height = Self.height(lines: lines, scale: scale)
                     // One line has the middle of the buttons beside it
                     let y = lines == 1 && y == StreamMenuButton.top ? y - (height - StreamMenuButton.size) / 2 : y
                     for pins in counts {
-                        let width = (2 * Self.padding + widths.prefix(pins).reduce(0, +) + Self.pinGap * Double(pins - 1)) * scale
-                        if let rect = place(width, height, at: y), fits(rect, pins, scale) { return (rect, pins, scale) }
+                        func width(_ air: (padding: Double, gap: Double)) -> Double {
+                            (2 * air.padding + widths.prefix(pins).reduce(0, +) + air.gap * Double(pins - 1)) * scale
+                        }
+                        let loose = width(Self.loose), tight = width(Self.tight)
+                        guard let rect = place(loose, least: tight, height, at: y), fits(rect, pins, scale) else { continue }
+                        let share = min((rect.width - tight) / (loose - tight), 1)
+                        return (rect, pins, scale, Self.tight.padding + (Self.loose.padding - Self.tight.padding) * share)
                     }
                 }
             }
@@ -97,7 +112,7 @@ struct StreamDuoStrip: Equatable {
 
         let all = StatsMetric.pins.count, most = [all, all - 1]
         var grid: Grid?, lines = 1
-        var found: (CGRect, Int, Double)?
+        var found: (CGRect, Int, Double, Double)?
         if full, let below {
             for trimmed in [false, true] where found == nil {
                 found = strip(lines: 1, most) { rect, pins, scale in
@@ -111,17 +126,17 @@ struct StreamDuoStrip: Equatable {
             if found != nil { lines = 2 }
         }
         guard let found = found ?? strip(lines: 1, most) ?? strip(lines: 1, [2, 1]) else { return nil }
-        (rect, pins, scale) = found
+        (rect, pins, scale, padding) = found
         self.lines = lines
         self.grid = grid
     }
 
     /// The largest text up to the player's size whose lines hold [count] readings; [trimmed]: without the ones of least use.
     private static func grid(under strip: CGRect, stage: Stage, scale: Double, count: Int, trimmed: Bool, end: Double) -> Grid? {
-        let top = strip.maxY + gridGap, height = end - top
+        let top = max(strip.maxY + gridGap, cameraTaken(stage).maxY + air), height = end - top
         let rows = (count - (trimmed ? StatsMetric.leastOfUse.count : 0) + columns - 1) / columns
         for zoom in stride(from: scale, through: StreamDuo.statisticsZoom - 0.001, by: -0.06) {
-            let text = 16 * zoom, line = stage.textStagePx(text) * 1.32 + 1
+            let text = 16 * zoom, line = stage.textStagePx(text) * 1.3
             guard Double(rows) * line <= height else { continue }
             return Grid(rect: CGRect(x: Duo.margin, y: top, width: stage.width - 2 * Duo.margin, height: height), text: text,
                         line: min(height / Double(rows), line * 1.3), trimmed: trimmed)

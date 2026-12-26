@@ -562,8 +562,6 @@ struct StreamContent: View {
     @State private var statsCompact = false
     @State private var statsTicker = StatsTicker()
     @State private var statsArrived = false
-    /// iPhone Duo leaves the clamshell with the menu open: over the picture the statistics make way for it at once.
-    @State private var statsAway = false
     /// This stream's first-use hints were offered.
     @State private var hintsOffered = false
     /// The launch scene's clock and choreography; a new one for each attempt.
@@ -612,10 +610,7 @@ struct StreamContent: View {
             .onChange(of: duo, initial: true) { _, now in controller.divide(now) }
             // Full is rolled up only where the menu lies over the picture
             .onChange(of: clamshell) { _, now in
-                guard controller.menuOpen else { return }
-                statsMotion.roll(now, reduced: reducedMotion)
-                // Into the clamshell they come once the menu has made room
-                withAnimation(now ? .easeOut(duration: 0.2).delay(0.3) : .easeOut(duration: 0.12)) { statsAway = !now }
+                if controller.menuOpen { statsMotion.roll(now, reduced: reducedMotion) }
             }
             .onChange(of: menuStays) { _, now in
                 controller.firstUse.menuStands(now)
@@ -771,7 +766,6 @@ struct StreamContent: View {
                             .modifier(StatsStage(scale: statsScale, compact: statsCompact, strip: strip))
                             .streamPart(duo?.statistics(compact: statsCompact, position: settings.statsPosition), of: duo)
                             .animation(DuoMotion.animation(reduced: reducedMotion), value: strip)
-                            .opacity(statsAway ? 0 : 1)
                             // The fingers there are the controls'
                             .allowsHitTesting(!controlsStand)
                     }
@@ -833,8 +827,6 @@ struct StreamContent: View {
         .onChange(of: controller.menuOpen) { _, open in
             // Opening the menu completes the stream hint and hides Guide without completing it.
             guidePending = !open
-            // Over the picture they go with their own movement first (``StatsMotion``)
-            if let duo, !duo.clamshell, duo.duo.pose != .tent { withAnimation(open ? .linear(duration: 0).delay(1) : nil) { statsAway = open } }
             if open { controller.firstUse.menuOpened() } else { controller.firstUse.menuClosed() }
             // Full rolls up to its header while the menu is open (Android `StreamStatsPanel.roll`)
             statsMotion.roll(!open || clamshell, reduced: reducedMotion)
@@ -873,7 +865,10 @@ struct StreamContent: View {
         }
         // The overlay appears and goes with its animation while it is on, the stream has arrived and, with the menu open,
         // where it stays over the menu (Android `StreamStatsPanel.wanted`)
-        .onChange(of: statsWanted, initial: true) { _, wanted in statsMotion.present(wanted, reduced: reducedMotion) }
+        .onChange(of: StatsView(wanted: statsWanted, clamshell: clamshell), initial: true) { old, now in
+            // Into the clamshell with the menu open they come once it has made room
+            statsMotion.present(now.wanted, reduced: reducedMotion, fades: old.clamshell || now.clamshell, delay: now.clamshell && !old.clamshell ? 300 : 0)
+        }
         // Full and Compact; Compact's row starts from its beginning and makes its entrance (Android `StreamStatsPanel.setCompact`)
         .onChange(of: controller.statisticsOverlay, initial: true) { _, overlay in
             guard overlay.isShown else { return }
@@ -925,17 +920,18 @@ struct StreamContent: View {
     /// the picture.
     @ViewBuilder private func menuButton(_ duo: StreamDuo) -> some View {
         let upright = duo.duo.pose == .closed || duo.duo.pose == .tall
-        // The menu's tour dims the whole half
-        let toured = controller.menuOpen && !controller.menu.isOpen && controller.firstUse.tourStep != nil
-        if statsArrived, duo.clamshell ? !toured : upright && !controller.menuOpen && (touchShown || !ControllerGlyphs.shared.hasGamepad) {
+        // The menu's tour dims the whole half, a value's popup may reach up to the button
+        let covered = controller.picker != nil || controller.menuOpen && !controller.menu.isOpen && controller.firstUse.tourStep != nil
+        if statsArrived, duo.clamshell ? !covered : upright && !controller.menuOpen && (touchShown || !ControllerGlyphs.shared.hasGamepad) {
             let rect = duo.clamshell ? duo.bottom : duo.duo.window
             StreamMenuButton { if controller.menuOpen { controller.tapOutside() } else { controller.openMenu() } }
                 .environment(\.glassOverMedia, true)
                 .padding(.leading, stage.px(duo.clamshell ? buttonLeft : Duo.margin))
                 .padding(.top, stage.px(duo.clamshell ? StreamMenuButton.top : 44))
-                .animation(DuoMotion.animation(reduced: reducedMotion), value: buttonLeft)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .streamPart(rect, of: duo)
+                // Beside controls at the edge it stands elsewhere: it fades, a control lies in between
+                .id(duo.clamshell ? buttonLeft : Duo.margin)
                 .transition(.opacity.animation(.easeOut(duration: Motion.fade / 1000)))
         }
     }
@@ -955,12 +951,12 @@ struct StreamContent: View {
     /// Where the statistics stand on the clamshell's lower half; nil in every other pose.
     private var strip: StreamDuoStrip? {
         guard let duo, duo.clamshell, let statistics = controller.statistics else { return nil }
-        let stage = duo.stage(in: duo.bottom), camera = StreamDuoStrip.camera(stage)
+        let stage = duo.stage(in: duo.bottom)
         let controls = controlsStand ? (controller.geranos?.places ?? []).map {
             CGRect(x: $0.minX / stage.scale, y: $0.minY / stage.scale, width: $0.width / stage.scale, height: $0.height / stage.scale)
-        } : [CGRect(x: camera.left, y: camera.top, width: camera.right - camera.left, height: camera.bottom - camera.top)]
+        } : [StreamDuoStrip.cameraTaken(stage)]
         // Over the tiles, a focused one's ring and their pills counted
-        let tiles = StreamMenu.tilesTop(stage, labelLines: dockLabelLines(stage), captionLines: duo.captionLines(stage), settles: true)
+        let tiles = StreamMenu.tilesTop(stage, labelLines: dockLabelLines(stage), captionLines: duo.captionReserve(stage), settles: true)
         let end = tiles - (StreamDockLayout.ring - StreamDockLayout.tile) / 2 - StreamDuoStrip.air
         let below = controlsStand || controller.menu.isOpen || controller.fullKeyboard.open ? nil
             : (count: StreamDuoStrip.gridMetrics(pins: StatsMetric.pins.count, trimmed: false, statistics).count, end: end)
@@ -995,7 +991,10 @@ struct StreamContent: View {
     /// corner rolled up to its header, both where they touch no part of the menu (Android `fullStatsClearOfMenu`).
     private var statsStaysInMenu: Bool {
         // On iPhone Duo only the clamshell has a place for them beside the menu, and the menu's tour dims it
-        if let window, window.pose != .tent { return window.pose == .clamshell && (controller.firstUse.tourStep == nil || controller.menu.isOpen) }
+        if let window, window.pose != .tent {
+            // A value's popup may reach up to them
+            return window.pose == .clamshell && controller.picker == nil && (controller.firstUse.tourStep == nil || controller.menu.isOpen)
+        }
         let position = settings.statsPosition
         guard controller.statisticsOverlay == .compact else {
             return position == .topLeft && StreamMenuLayout.fullStatsClearOfMenu(
@@ -1129,6 +1128,12 @@ private struct StreamSurfacePlace: ViewModifier {
                    minHeight: place == nil ? nil : 0, maxHeight: place == nil ? nil : .infinity, alignment: .topLeading)
             .transaction { if place != nil { $0.animation = nil } }
     }
+}
+
+/// Whether the statistics are wanted, and where.
+private struct StatsView: Equatable {
+    let wanted: Bool
+    let clamshell: Bool
 }
 
 /// The way the statistics take to another place: with the same value they glide, else they fade out and in.

@@ -29,11 +29,11 @@ import Testing
         }
     }
 
-    private let languages = ["en", "cs", "es", "pt-BR", "fr", "de", "uk", "ja", "ko", "zh-Hans"]
+    static let languages = ["en", "cs", "es", "pt-BR", "fr", "de", "uk", "ja", "ko", "zh-Hans"]
     private let scales = [1.0, 1.2, 1.3]
 
     /// The catalog's strings: key → language → text.
-    private static let catalog: [String: [String: String]] = {
+    static let catalog: [String: [String: String]] = {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/DelosUI/Resources/Localizable.xcstrings")
         let json = try! JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
@@ -75,7 +75,7 @@ import Testing
     }
 
     @Test func neighbouringLabelsKeepTheirClearanceInEveryLanguageAndSize() {
-        for language in languages {
+        for language in Self.languages {
             for ts in scales {
                 for (name, items, ps, supersampling) in rows() {
                     let labels = labels(items, ps: ps, supersampling: supersampling, language)
@@ -130,7 +130,7 @@ import Testing
     /// between characters, without a hyphen.
     @Test func aBrokenLabelIsHyphenatedOnTwoLinesThatFitItsWidth() {
         var broken = 0
-        for language in languages {
+        for language in Self.languages {
             let locale = Locale(identifier: language)
             for ts in scales {
                 for (name, items, ps, supersampling) in rows() {

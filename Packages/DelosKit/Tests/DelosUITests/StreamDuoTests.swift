@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import DelosCore
 import DelosData
 import DelosInput
@@ -105,12 +106,14 @@ import Testing
 
     // MARK: The clamshell's statistics
 
-    private static let pinWidths: (Double) -> [Double] = { zoom in
-        CompactStatsFit.pinWidths(["FPS", "Ping", "Latence", "Ztráty"], size: max(16, 11 * Duo.pixelsPerPoint / zoom))
+    private static func pins(_ language: String = "cs", tide: Bool = false) -> (Double) -> [Double] {
+        let labels = ["FPS"] + ["stats_overlay_rtt", "stats_overlay_total_short", "stats_overlay_loss_short"].map { DockLabelsTests.catalog[$0]![language]! }
+        return { CompactStatsFit.pinWidths(labels, size: max(16, 11 * Duo.pixelsPerPoint / $0), tide: tide) }
     }
 
     /// The lower half's stage and what stands on it: the menu's button with the controls of [settings], else with the Screenshot button.
-    private static func strip(full: Bool, size: Double = 1, _ settings: GeranosSettings? = nil, extras: Bool = false, below: Bool = true)
+    private static func strip(full: Bool, size: Double = 1, _ settings: GeranosSettings? = nil, extras: Bool = false, below: Bool = true,
+                              pins: (Double) -> [Double] = pins())
         -> (StreamDuoStrip?, Stage, [CGRect]) {
         let duo = duo(.clamshell), stage = duo.stage(in: duo.bottom), mm = 25.4 * 3 / 460 * duo.duo.unit
         var taken: [CGRect]
@@ -120,11 +123,10 @@ import Testing
                 CGRect(x: Double($0.x - $0.radius) / mm, y: Double($0.y - $0.radius) / mm, width: Double($0.radius) * 2 / mm, height: Double($0.radius) * 2 / mm)
             } + [StreamDuoStrip.button(left: StreamMenuButton.left(beside: layout, mm: mm))]
         } else {
-            let camera = StreamDuoStrip.camera(stage)
-            taken = [StreamDuoStrip.button(), CGRect(x: camera.left, y: camera.top, width: camera.right - camera.left, height: camera.bottom - camera.top)]
+            taken = [StreamDuoStrip.button(), StreamDuoStrip.cameraTaken(stage)]
         }
         let tiles = StreamMenu.tilesTop(stage, labelLines: 2, captionLines: 2, settles: true)
-        return (StreamDuoStrip(full: full, size: size, stage: stage, taken: taken, pinWidths: pinWidths,
+        return (StreamDuoStrip(full: full, size: size, stage: stage, taken: taken, pinWidths: pins,
                                below: settings == nil && below ? (count: 23, end: tiles - 42) : nil), stage, taken)
     }
 
@@ -135,7 +137,7 @@ import Testing
         // The first line stays where it is
         #expect(full.rect == compact.rect && full.lines == 1 && full.pins == 4)
         let grid = try #require(full.grid)
-        #expect(!grid.trimmed && grid.rect.minY > full.rect.maxY && grid.line * 8 <= grid.rect.height + 0.01 && grid.text >= 16 * StreamDuo.statisticsZoom)
+        #expect(!grid.trimmed && grid.rect.minY > full.rect.maxY && grid.rect.minY >= StreamDuoStrip.cameraTaken(Self.strip(full: true).1).maxY + StreamDuoStrip.air && grid.line * 8 <= grid.rect.height + 0.01 && grid.text >= 16 * StreamDuo.statisticsZoom)
         #expect(page.lines == 2 && page.grid == nil && page.rect.minY == full.rect.minY)
     }
 
@@ -143,11 +145,51 @@ import Testing
     @Test func thePlayersSizeCounts() throws {
         for settings in [nil, GeranosSettings()] {
             let normal = try #require(Self.strip(full: false, settings).0), large = try #require(Self.strip(full: false, size: 1.2, settings).0)
-            #expect(large.scale > normal.scale * 1.15 && !large.displaced && large.pins == 3)
+            #expect(large.scale > normal.scale * 1.15 && !large.displaced && large.pins == 3 && normal.pins == 4)
             let full = try #require(Self.strip(full: true, size: 1.2, settings).0)
             #expect(full.scale > normal.scale && !full.displaced && full.grid?.trimmed != true && (full.grid != nil) == (settings == nil))
             // Under 100 % the text would be smaller than 11 points
             #expect(Self.strip(full: false, size: 0.8, settings).0 == normal)
+        }
+    }
+
+    /// At the size of 100 % Compact has its four readings in every language, with DELOS Tide's two frame rates and beside DELOS Geranos too.
+    @Test func compactKeepsItsReadingsInEveryLanguage() throws {
+        for language in DockLabelsTests.languages {
+            for tide in [false, true] {
+                for settings in [nil, GeranosSettings(), GeranosSettings(size: 1.3)] {
+                    let strip = try #require(Self.strip(full: false, settings, pins: Self.pins(language, tide: tide)).0)
+                    #expect(strip.pins == 4 && strip.lines == 1 && !strip.displaced, "\(language) \(tide) \(strip)")
+                    #expect(strip.padding >= StreamDuoStrip.tight.padding && strip.padding <= StreamDuoStrip.loose.padding)
+                }
+            }
+        }
+    }
+
+    /// The help under the tiles is whole in every language: the longest one fits the lines it has in every part of the window.
+    @Test func theHelpUnderTheTilesIsWhole() throws {
+        let catalog = DockLabelsTests.catalog
+        let keys = ["resume", "delos_keyboard_system", "delos_keyboard", "overlay", "brightness", "bitrate", "frame_generation", "touch_controls", "more",
+                    "disconnect", "quit_game"].map { "stream_help_" + $0 } + ["ps_menu_help_rest", "ps_menu_help_disconnect"]
+        let statuses = ["common_off", "stream_menu_upscaler_starting", "stream_menu_upscaler_stopping", "stream_menu_upscaler_on_mode",
+                        "stream_menu_upscaler_unavailable_status"]
+        for language in DockLabelsTests.languages {
+            func text(_ key: String) throws -> String {
+                try #require(catalog[key]?[language], "\(key) \(language)").replacing(/%\d\$@/, with: "Nacre 1.2").replacing("%%", with: "%")
+            }
+            let upscaler = try statuses.flatMap { status in
+                try ["stream_help_supersampling", "stream_help_delos_pearl"].map { StreamMenuText.helpLine(try text(status) + "\n\n" + (try text($0))) }
+            }
+            for help in try keys.map(text) + upscaler {
+                for pose in [DuoPose.closed, .open, .book, .clamshell, .tall, .tent] {
+                    let duo = Self.duo(pose), stage = duo.stage(in: duo.menu), size = StreamMenuLayout.captionSize
+                    let font = DelosFonts.figtreeFont(size, weight: 500), width = min(StreamMenuLayout.captionWidth, stage.width - 2 * Compact.margin)
+                    let setter = CTFramesetterCreateWithAttributedString(NSAttributedString(string: DockCaption.unitsKept(help), attributes: [.font: font]))
+                    let frame = CTFramesetterCreateFrame(setter, CFRange(), CGPath(rect: CGRect(x: 0, y: 0, width: width, height: 2000), transform: nil), nil)
+                    let lines = (CTFrameGetLines(frame) as NSArray).count
+                    #expect(lines <= duo.captionLines(stage), "\(language) \(pose) \(lines): \(help)")
+                }
+            }
         }
     }
 
@@ -181,7 +223,7 @@ import Testing
             let top = StreamMenuButton.top, right = Duo.margin + width + StreamDuoStrip.air
             return StreamDuoStrip(full: true, size: 1, stage: stage, taken: [
                 CGRect(x: right, y: 0, width: stage.width, height: stage.height), CGRect(x: 0, y: top + height + StreamDuoStrip.air, width: stage.width, height: stage.height),
-            ], pinWidths: Self.pinWidths)
+            ], pinWidths: Self.pins())
         }
         #expect(strip(width: 900, height: 140)?.lines == 2)
         #expect(strip(width: 900, height: 90).map { [$0.lines, $0.pins] } == [1, 4])

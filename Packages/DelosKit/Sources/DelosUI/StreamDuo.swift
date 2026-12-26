@@ -89,9 +89,12 @@ struct StreamDuo: Equatable {
     /// What the Screenshot's flash lies on: the video view, whose middle the picture is; in the clamshell the window.
     var shot: CGRect { clamshell ? duo.window : surface }
 
-    /// The lines the help under the tiles gets on the menu's [stage]: a narrow part of the window breaks it more often, and in the clamshell's
-    /// low one the readings need the room (the few helps of three lines there end over the home indicator).
-    func captionLines(_ stage: Stage) -> Int { clamshell ? 2 : stage.width < 900 ? 4 : StreamMenuLayout.captionLines }
+    /// The lines the help under the tiles has on the menu's [stage]: a narrow part of the window breaks it more often.
+    func captionLines(_ stage: Stage) -> Int { stage.width < 900 ? 4 : StreamMenuLayout.captionLines }
+
+    /// The lines the dock keeps clear of the home indicator's area. In the clamshell's low half the readings need the room: the third line of the
+    /// few longest helps stands in that area, over the indicator itself.
+    func captionReserve(_ stage: Stage) -> Int { clamshell ? 2 : captionLines(stage) }
 
     /// Where the statistics lie: in the clamshell on the lower half (``StreamDuoStrip``), else over the picture: Compact hangs from its top edge, Full stands in its corner, both on one side of the fold.
     func statistics(compact: Bool, position: StatsPosition) -> CGRect {

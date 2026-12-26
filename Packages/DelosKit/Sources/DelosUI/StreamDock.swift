@@ -140,14 +140,14 @@ struct StreamMenu: View {
 
     /// How far the dock rises so that its caption stays clear of the safe area (the home indicator).
     /// [labelLines]: the lines the tiles' labels take (``DockLabels/lines(_:playStation:stage:)``).
-    /// [captionLines]: what the caption takes (``StreamDuo/captionLines(_:)``). [settles]: a low stage's dock also comes down to where the
-    /// caption ends (iPhone Duo's clamshell).
+    /// [captionLines]: what the caption takes (``StreamDuo/captionReserve(_:)``). [settles]: a low stage's dock also comes down to where the
+    /// caption ends, close to the safe area (iPhone Duo's clamshell).
     static func lift(_ stage: Stage, labelLines: Int = 1, captionLines: Int = M.captionLines, settles: Bool = false) -> Double {
         let labelHeight = stage.textStagePx(D.labelSize) * M.labelLineHeight * Double(labelLines)
         // The caption's top edge below the tiles' top edge (below the label's lines, its gap and 8)
         let captionTop = D.tile + D.labelGap + labelHeight + M.captionGap + 8
         let bottom = stage.height - D.topFromBottom + captionTop + M.captionHeight(captionLines)
-        return max(settles ? -.infinity : 0, bottom - (stage.height - stage.safe.bottom - 16))
+        return max(settles ? -.infinity : 0, bottom - (stage.height - stage.safe.bottom - (settles ? 6 : 16)))
     }
 
     /// The tiles' top edge on the stage.
@@ -169,7 +169,7 @@ struct StreamMenu: View {
     /// The caption's top edge below the tiles' top edge (below the label's lines, its gap and 8).
     private var captionTop: Double { D.tile + D.labelGap + labelHeight + M.captionGap + 8 }
     private var captionLines: Int { duo?.captionLines(stage) ?? M.captionLines }
-    private var lift: Double { Self.lift(stage, labelLines: labelLines, captionLines: captionLines, settles: clamshell) }
+    private var lift: Double { Self.lift(stage, labelLines: labelLines, captionLines: duo?.captionReserve(stage) ?? M.captionLines, settles: clamshell) }
     private var top: Double { stage.height - D.topFromBottom - lift }
     private var clamshell: Bool { duo?.clamshell == true }
 

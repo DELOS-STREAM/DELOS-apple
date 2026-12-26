@@ -56,17 +56,17 @@ struct StreamStatsOverlay: View {
                 let panel = !compact && strip == nil
                 let text = ZStack {
                     if panel {
-                        fullPanel(now: now, readings: readings, labels: labels, shown: shown).transition(duo == nil ? .opacity : Self.swap)
+                        fullPanel(now: now, readings: readings, labels: labels, shown: shown).transition(swap)
                     } else {
                         ZStack {
                             compactPill(now: now, readings: readings, labels: labels, shown: shown)
                             if let strip, let grid = strip.grid {
                                 columns(grid, of: strip, readings: readings, labels: labels)
                                     .opacity(min(max(motion.readings.value(at: now), 0), 1))
-                                    .transition(Self.swap)
+                                    .transition(swap)
                             }
                         }
-                        .transition(duo == nil ? .opacity : Self.swap)
+                        .transition(swap)
                     }
                 }
                 if duo == nil {
@@ -82,7 +82,7 @@ struct StreamStatsOverlay: View {
                                     pillPlate(pillShape).opacity(panel ? 0 : 1)
                                 }
                                 .frame(width: rect.width, height: rect.height)
-                                .opacity(panel || strip != nil ? min(max(grown, 0), 1) : grown > 0 ? 1 : 0)
+                                .opacity(panel || motion.fades ? min(max(grown, 0), 1) : grown > 0 ? 1 : 0)
                                 .offset(x: rect.minX, y: rect.minY)
                             }
                             .allowsHitTesting(false)
@@ -94,8 +94,10 @@ struct StreamStatsOverlay: View {
         .environment(\.glassOverMedia, true)
     }
 
-    /// What only one form of the strip has: it leaves before the other form's comes, so two texts never lie on each other.
-    private static let swap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.14)), removal: .opacity.animation(.easeOut(duration: 0.14)))
+    /// What only one form has. On iPhone Duo, whose pose changes the form, it leaves before the other form's comes, so two texts never lie on
+    /// each other; elsewhere the forms change at once.
+    private var swap: AnyTransition { duo == nil ? .opacity : Self.duoSwap }
+    private static let duoSwap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.14)), removal: .opacity.animation(.easeOut(duration: 0.14)))
 
     // MARK: Shared
 
@@ -513,12 +515,12 @@ struct StreamStatsOverlay: View {
                         .fixedSize()
                 }
                 .allowsHitTesting(false)
-                .transition(Self.swap)
-                divider().transition(Self.swap)
+                .transition(swap)
+                divider().transition(swap)
             }
             HStack(spacing: strip == nil ? px(20) : 0) {
                 ForEach(Array(StatsMetric.pins.prefix(pins).enumerated()), id: \.element) { i, metric in
-                    if strip != nil, i > 0 { Spacer(minLength: px(StreamDuoStrip.pinGap)) }
+                    if strip != nil, i > 0 { Spacer(minLength: px(StreamDuoStrip.tight.gap)) }
                     datum(metric, pin: true, shortLabel: short?[i])
                 }
             }
@@ -554,12 +556,12 @@ struct StreamStatsOverlay: View {
                 }
             }
             .frame(height: fit.twoLines ? px(52) : nil)
-            if fit.twoLines { runningRow(height: 52).frame(maxWidth: .infinity).frame(height: px(52)).transition(Self.swap) }
+            if fit.twoLines { runningRow(height: 52).frame(maxWidth: .infinity).frame(height: px(52)).transition(swap) }
         }
         .padding(.top, fit.twoLines ? px(6) : 0).padding(.bottom, fit.twoLines ? px(4) : 0)
         .opacity(visible)
-        .offset(y: -(1 - min(motion.readings.value(at: now), 1)) * px(Motion.rise))
-        .padding(.horizontal, px(strip == nil ? 28 : StreamDuoStrip.padding))
+        .offset(y: motion.fades ? 0 : -(1 - min(motion.readings.value(at: now), 1)) * px(Motion.rise))
+        .padding(.horizontal, px(strip?.padding ?? 28))
         .frame(maxWidth: .infinity, minHeight: strip.map { own($0.rect.height) } ?? px(fit.height), alignment: .leading)
         .background { if duo == nil { pillPlate(shape).allowsHitTesting(false) } }
         .clipShape(shape)
@@ -567,8 +569,8 @@ struct StreamStatsOverlay: View {
         // Appearing, the notch slides down out of the top edge on the popover spring, held at its place (it never leaves the
         // edge), then its readings slide in after it and fade; going, the reverse (StatsOverlay.kt)
         // On the clamshell's lower half there is no edge to come out of: it fades in at its place
-        .offset(y: strip == nil ? -(1 - min(grown, 1)) * px(fit.height) : 0)
-        .opacity(strip == nil ? (grown > 0 ? 1 : 0) : min(max(grown, 0), 1))
+        .offset(y: motion.fades ? 0 : -(1 - min(grown, 1)) * px(fit.height))
+        .opacity(motion.fades ? min(max(grown, 0), 1) : grown > 0 ? 1 : 0)
         .padding(.leading, strip.map { own($0.rect.minX) } ?? px(M.statsEdgeInset + stage.safe.leading))
         .padding(.trailing, strip.map { px(stage.width) - own($0.rect.maxX) } ?? px(M.statsEdgeInset + stage.safe.trailing))
         .padding(.top, strip.map { own($0.rect.minY) } ?? px(stage.safe.top))
