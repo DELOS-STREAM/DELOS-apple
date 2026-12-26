@@ -111,6 +111,7 @@ struct PlayStationSettingsScreen: View {
                 content
             }
         }
+        .erased()
         .coordinateSpace(.named(Self.space))
         .screenModal(searchFocus ?? popup?.focus)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -134,6 +135,7 @@ struct PlayStationSettingsScreen: View {
             internetPlay = PSNTokenStore.shared.isOn
             psnSignedIn = PSNTokenStore.shared.isSignedIn
         }
+        .erased()
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of these settings are measured in the background
         .task(id: gpuForm.gpuSize) { await GpuFitRunner.shared.measure(gpuForm.gpuSize) }
         // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; PsSettingsScreen.kt:233-234)
