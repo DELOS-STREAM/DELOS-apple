@@ -9,6 +9,11 @@ let strict: [SwiftSetting] = [
     .treatAllWarnings(as: .error),
 ]
 
+/// The core's own checks (`LC_DEBUG`: assertions, and every frame waits for a parity packet and rebuilds a dropped one) cost
+/// latency, and the debug builds are the ones played on devices: they are an explicit choice, `DELOS_CORE_CHECKS=1` in the
+/// environment of `swift test` or `xcodebuild` (docs/BUILDING.md).
+let coreChecks: CSetting = Context.environment["DELOS_CORE_CHECKS"] == "1" ? .define("LC_DEBUG") : .define("NDEBUG")
+
 let package = Package(
     name: "DelosKit",
     defaultLocalization: "en",
@@ -59,10 +64,12 @@ let package = Package(
                 .headerSearchPath("core/nanors/deps/obl"),
                 .define("HAS_SOCKLEN_T"),
                 .define("__APPLE_USE_RFC_3542"),
-                .define("LC_DEBUG", .when(configuration: .debug)),
-                .define("NDEBUG", .when(configuration: .release)),
-                // The core is built warning-free by its own CMake flags; Apple's toolchain adds this check.
-                .unsafeFlags(["-Wno-shorten-64-to-32"]),
+                coreChecks,
+                // One log line a second about ENet's throttle while motion sensors are sent
+                .define("LC_INPUT_DIAGNOSTICS", .when(configuration: .debug)),
+                // The core is built warning-free by its own CMake flags; Apple's toolchain adds this check. Optimized in debug
+                // builds too, as DelosMedia below.
+                .unsafeFlags(["-Wno-shorten-64-to-32", "-O2"]),
             ]
         ),
         // libopus, floating-point build. `opus` is a symlink to the submodule ThirdParty/opus; the file list follows
@@ -103,8 +110,8 @@ let package = Package(
                 .headerSearchPath("opus/silk/fixed"),
                 .define("OPUS_BUILD"),
                 .define("HAVE_CONFIG_H"),
-                // Third-party code: Apple's 64-to-32 check, and the "compiling without optimization" note in debug.
-                .unsafeFlags(["-Wno-shorten-64-to-32", "-Wno-#pragma-messages"]),
+                // Third-party code: Apple's 64-to-32 check. Optimized in debug builds too: it decodes every audio packet.
+                .unsafeFlags(["-Wno-shorten-64-to-32", "-Wno-#pragma-messages", "-O2"]),
             ]
         ),
         .target(name: "DelosHost", dependencies: ["DelosCore"], swiftSettings: strict),
