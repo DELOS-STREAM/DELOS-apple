@@ -68,6 +68,10 @@ too deep works in the simulator and ends DELOS at launch on the device. Debug bu
 backtrace is such a body: cut it with `.erased()` (`Erased.swift`). `sh tools/stack-sweep.sh` opens every
 screen on half that stack; run it before a build goes to a device or to TestFlight.
 
+A backtrace with `DelosRoot.body` in it twice is another defect: a body asked UIKit for something that needs the interface's own answer
+(`UIWindow.safeAreaInsets` asks for the status bar), and SwiftUI ran every body again inside the first one. No `.erased()` helps there: a body
+reads what the layout reported (`AppScene.safeArea`), never the window's insets.
+
 ## Launch arguments of debug builds
 
 Debug builds read launch arguments for screenshots of each background, theme and palette: `-DelosBackground <kind>`
