@@ -214,7 +214,7 @@ struct StreamScreen: View {
                 return steps
             }
             #if DEBUG
-            if DemoHarness.on { return DemoStreamSteps(appID: appID, renderer: renderer) }
+            if DemoHarness.on { return DemoStreamSteps(appID: appID, renderer: renderer, width: options.streamWidth, height: options.streamHeight) }
             #endif
             return LiveStream(
                 hosts: hosts, hostID: hostID, appID: appID, settings: test?.settings ?? settings, renderer: renderer, test: test?.recorder

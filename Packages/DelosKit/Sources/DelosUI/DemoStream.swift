@@ -27,18 +27,20 @@ final class DemoStreamSteps: StreamSteps {
     /// A session that is never started: what is sent goes nowhere.
     let input: (any StreamInputSink)?
     let statisticsSource: StreamStatisticsSource?
-    let negotiatedVideo: NegotiatedVideo? = NegotiatedVideo(format: .h264, width: 1920, height: 1080)
+    let negotiatedVideo: NegotiatedVideo?
     private let continuation: AsyncStream<StreamEvent>.Continuation
     private let picture: DemoStreamPicture
     /// The sound as ``LiveStream`` sets it up with "Sound on this device" on, the default.
     private let audioSession = PlayStationAudioSession(soundOnDevice: true)
     private let sound = DemoStreamSound()
 
-    init(appID: Int, renderer: any VideoRenderer) {
+    /// [width] × [height]: the resolution the settings ask for.
+    init(appID: Int, renderer: any VideoRenderer, width: Int, height: Int) {
         appName = DemoHarness.apps.first { $0.id == appID }?.title ?? "Desktop"
         let session = StreamSession(), watchdog = WatchdogVideoRenderer(renderer: renderer)
         input = session
-        picture = DemoStreamPicture(renderer: renderer)
+        picture = DemoStreamPicture(renderer: renderer, width: width, height: height)
+        negotiatedVideo = NegotiatedVideo(format: .h264, width: width, height: height)
         statisticsSource = StreamStatisticsSource(video: picture.statistics, renderer: renderer, session: session, watchdog: watchdog)
         (events, continuation) = AsyncStream.makeStream()
     }
@@ -101,23 +103,27 @@ final class DemoStreamSteps: StreamSteps {
     }
 }
 
-/// A bar that moves over a grey 1080p picture, 60 decoded pictures a second into the stream's renderer from a thread of its own.
+/// A bar that moves over a grey picture, 60 decoded pictures a second into the stream's renderer from a thread of its own. A frame along its
+/// edges shows what is cut off, a circle whether it is stretched.
 private final class DemoStreamPicture: Sendable {
     private let renderer: any VideoRenderer
     private let output: VideoOutput
+    private let width: Int, height: Int
     private let running = Mutex(false)
     var statistics: VideoStatistics { output.statistics }
 
-    init(renderer: any VideoRenderer) {
+    init(renderer: any VideoRenderer, width: Int, height: Int) {
         self.renderer = renderer
+        self.width = width
+        self.height = height
         output = VideoOutput(renderer: renderer, supportedFormats: .h264)
     }
 
     func start() {
         running.withLock { $0 = true }
         let thread = Thread { [self] in
-            let pictures = (0..<30).compactMap { Self.make(step: $0, of: 30) }
-            guard !pictures.isEmpty, output.setup(format: .h264, width: 1920, height: 1080, frameRate: 60) else { return }
+            let pictures = (0..<30).compactMap { Self.make(step: $0, of: 30, width: width, height: height) }
+            guard !pictures.isEmpty, output.setup(format: .h264, width: width, height: height, frameRate: 60) else { return }
             var index = 0
             while running.withLock({ $0 }) {
                 _ = renderer.enqueue(decoded: pictures[index % pictures.count], sourceTime: Double(index) / 60, decodeSeconds: 0.002,
@@ -137,8 +143,7 @@ private final class DemoStreamPicture: Sendable {
         output.cleanup()
     }
 
-    private static func make(step: Int, of steps: Int) -> CVPixelBuffer? {
-        let width = 1920, height = 1080
+    private static func make(step: Int, of steps: Int, width: Int, height: Int) -> CVPixelBuffer? {
         let attributes = [kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:]] as [CFString: Any]
         var made: CVPixelBuffer?
         CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes as CFDictionary, &made)
@@ -148,10 +153,24 @@ private final class DemoStreamPicture: Sendable {
         guard let luma = CVPixelBufferGetBaseAddressOfPlane(picture, 0), let chroma = CVPixelBufferGetBaseAddressOfPlane(picture, 1) else { return nil }
         let bar = width * step / steps
         let gray = UserDefaults.standard.object(forKey: "DelosDemoStreamLuma") == nil ? 90 : UserDefaults.standard.integer(forKey: "DelosDemoStreamLuma")
+        let edge = max(height / 180, 2), radius = Double(height) * 0.3
         for row in 0..<height {
             let line = luma + row * CVPixelBufferGetBytesPerRowOfPlane(picture, 0)
             memset(line, Int32(gray), width)
-            memset(line + bar, 200, min(80, width - bar))
+            memset(line + bar, 200, min(width / 24, width - bar))
+            // The circle's two arcs in this row
+            let y = Double(row) - Double(height) / 2
+            if abs(y) < radius {
+                let outer = (radius * radius - y * y).squareRoot(), within = radius - Double(edge)
+                let inner = abs(y) < within ? (within * within - y * y).squareRoot() : 0
+                let arc = max(Int(outer - inner), 1)
+                memset(line + width / 2 - Int(outer), 150, min(arc, Int(outer) + 1))
+                memset(line + width / 2 + Int(inner), 150, arc)
+            }
+            if row < edge || row >= height - edge { memset(line, 235, width) } else {
+                memset(line, 235, edge)
+                memset(line + width - edge, 235, edge)
+            }
         }
         memset(chroma, 128, CVPixelBufferGetBytesPerRowOfPlane(picture, 1) * height / 2)
         return picture

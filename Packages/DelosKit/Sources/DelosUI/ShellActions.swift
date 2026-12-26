@@ -305,6 +305,14 @@ final class ShellActions {
     /// A PC DELOS cannot ask says so instead; a virtual display the settings want but the PC cannot make is said in a warning,
     /// and the stream goes to the PC's main display.
     func play(hostID: String, app: HostApp) {
+        #if DEBUG
+        // The demo PC has no address: its game is the simulated stream (``DemoStreamSteps``)
+        if DemoHarness.on, hostID == DemoHarness.hostID {
+            if let profile = profiles.current?.id { played.markStarted(profile: profile, hostID: hostID, appID: app.id) }
+            go { navigator.openStream(hostID: hostID, appID: app.id) }
+            return
+        }
+        #endif
         let host = hosts.host(hostID)
         guard GameStart.canReach(host) else {
             feedback?.play(.error)

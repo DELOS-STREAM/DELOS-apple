@@ -335,7 +335,7 @@ enum DemoHarness {
 
     /// `streammenu` over a stream: the stream menu opens (or closes) through the stream's own input path, as the Siri
     /// Remote's menu command does there, the same ``StreamController/openMenu()`` a controller's Home tap calls.
-    /// `startstream` over the library: the demo stream again (a game started there asks the PC first). True when [name] was one.
+    /// `startstream` over the library: the demo stream again, as a tap on a game starts it. True when [name] was one.
     @MainActor static func streamMenu(_ name: String, navigator: Navigator, router: ShellRouter) -> Bool {
         if let preview = router.actions.interfaceTest.streamMenu, navigator.current == .streamMenuPreview {
             switch name {
