@@ -237,10 +237,9 @@ public final class MetalRenderer: VideoRenderer {
         let tick: @Sendable (RefreshTick) -> Void = { [pipeline] in pipeline.tick($0) }
         #if os(macOS)
         let presentation = MacPresentation.choose(
-            pacing: pacing, frameGeneration: pipeline.frameGeneration.enabled, asked: MacPresentation.asked)
-        if case .drawable(let synced) = presentation, let link = DrawableTicker(
-            layer: layer, display: display, frameRate: frameRate, synced: synced, handler: tick) {
-            DiagLog.i("Video", "Mac presentation: drawables, display sync \(synced ? "on" : "off")")
+            pacing: pacing, frameGeneration: pipeline.frameGeneration.enabled, asksForDrawables: MacPresentation.asksForDrawables)
+        if presentation == .drawable, let link = DrawableTicker(layer: layer, display: display, frameRate: frameRate, handler: tick) {
+            DiagLog.i("Video", "Mac presentation: drawables")
             return link
         }
         DiagLog.i("Video", "Mac presentation: display link")
@@ -280,7 +279,6 @@ final class MetalDisplayLinkTicker: NSObject, CAMetalDisplayLinkDelegate, Refres
             #if os(macOS)
             // ``DrawableTicker`` may have run on this layer before
             layer.maximumDrawableCount = 3
-            layer.displaySyncEnabled = true
             #endif
             let link = CAMetalDisplayLink(metalLayer: layer)
             link.delegate = self

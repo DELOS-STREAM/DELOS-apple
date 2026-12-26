@@ -699,13 +699,15 @@ final class VideoHostView: NSView {
         observers.append(center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.pointer.release() }
         })
-        // The pictures follow the refreshes of the display the window is on (``DrawableTicker``)
-        observers.append(center.addObserver(forName: NSWindow.didChangeScreenNotification, object: window, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, let screen = self.window?.screen else { return }
-                _ = self.renderer.attached(to: StreamDisplay.describe(screen))
-            }
-        })
+        if MacPresentation.asksForDrawables {
+            // Those pictures follow the refreshes of one display, the one the window is on; the Metal display link follows its layer
+            observers.append(center.addObserver(forName: NSWindow.didChangeScreenNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let screen = self.window?.screen else { return }
+                    _ = self.renderer.attached(to: StreamDisplay.describe(screen))
+                }
+            })
+        }
         updateEligibility()
 
         // Keeps the screen at the planned refresh rate (``DisplayRefreshPlanner``): a ProMotion display slows down when

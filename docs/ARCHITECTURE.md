@@ -575,15 +575,24 @@ counterpart in the presentation before #173: its 0.9 rule is a continuous minimu
 hold to a later refresh, so an early frame moves by at most a tenth of a frame and the delay cannot build up
 (`LegacyBalancedTests`).
 
-### The Mac's shorter way to the glass
+### The Mac's way to the glass
 
-`CAMetalDisplayLink` hands a drawable out two refreshes before the glass in full screen and four in a window on macOS 27, whatever
-`preferredFrameLatency` asks for. With Lowest latency and without DELOS Tide the Mac therefore takes its refreshes from the
-screen's `CADisplayLink` and each one's drawable from `nextDrawable()`, two drawables in all (`MacPresentation`, `DrawableTicker`);
-selection, late latch and one picture per refresh stay `MetalPipeline`'s. An adaptive display in full screen follows the presents:
-the link then called back up to 10 ms apart and locked a 120 fps stream at about 110 refreshes a second (3 to 4 frames a second
-skipped), so a refresh is asked for as soon as the callback is 0.5 ms overdue. `VideoHostView` attaches again when the window
-changes its screen.
+The Mac takes its refreshes and drawables from `CAMetalDisplayLink`, in a window and in full screen, in every frame pacing mode. On
+macOS 27 the link hands a drawable out two refreshes before the glass in full screen and four in a window, whatever
+`preferredFrameLatency` asks for.
+
+**A shorter way, for trying only.** `-mac_present drawable` (debug builds) with Lowest latency and without DELOS Tide takes the
+refreshes from the screen's `CADisplayLink` and each one's drawable from `nextDrawable()`, two drawables in all, with the display's
+sync (`MacPresentation`, `DrawableTicker`); selection, late latch and one picture per refresh stay `MetalPipeline`'s. An adaptive
+display in full screen follows the presents: the link then called back up to 10 ms apart and locked a 120 fps stream at about 110
+refreshes a second (3 to 4 frames a second skipped), so a refresh is asked for as soon as the callback is 0.5 ms overdue. With the
+argument, `VideoHostView` attaches again when the window changes its screen.
+
+**It is not the default because the Mac's WindowServer hung during these measurements** (2026-12-26, about 01:58, macOS 27.2): the
+system's watchdog ended it, the new one did not come up, and the Mac restarted with a kernel panic ("userspace watchdog timeout").
+The cause is not proven. The measurements also ran pictures without the display's sync, the first suspect because other projects
+report kernel panics with it; that way was removed. The way with sync is not cleared either, and simulators ran at the
+same time. It stays behind the argument until the owner has tried it on his Mac. Save open work before trying it.
 
 Measured on 2026-12-26 with synthetic 1080p frames through `MetalRenderer` (a scratch program in a debug build, Mac mini M6, macOS
 27.2, 4K TV at 144 Hz adaptive), decoded to the glass, average / 95th percentile in ms, and frames missed (dropped or never shown)
@@ -598,10 +607,8 @@ in 12 s:
 | Window, 120 fps (3 runs) | 24.9 / 28.4, missed 64, 31 and 95 | 17.1 / 23.2, missed 9, 2 and 13 |
 | Window, 60 fps (3 runs) | 35.1 / 43.7, missed 0 | 15.9 / 21.4, missed 0 |
 
-The rate held through full screen and back, a minimized window and 40 changes between both ways in a row. `-mac_present` (debug
-builds): `link` keeps the display link, to compare by eye; `unsynced` leaves the display's sync out as well, 7 to 9 ms in a window
-(other projects saw kernel panics with that, mostly with PyroWave; in full screen the display reported no picture as shown). The
-log says which one runs (`Mac presentation: ...`). Not verified: a real stream, a display with a fixed refresh rate, HDR.
+The rate held through full screen and back, a minimized window and 40 changes between both ways in a row. The log says which way
+runs (`Mac presentation: ...`). Not verified: a real stream, a display with a fixed refresh rate, HDR.
 
 One display link at a time: `RefreshTickerSlot` starts the next ticker only after the one before invalidated its link on its own
 thread (`RefreshThread`, which now wakes for it instead of noticing up to 0.25 s later). Before, a Tide toggle or a new display

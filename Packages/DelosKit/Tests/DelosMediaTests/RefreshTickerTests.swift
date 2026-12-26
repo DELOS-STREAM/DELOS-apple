@@ -98,15 +98,14 @@ private final class FakeTicker: RefreshTicking, Sendable {
     }
 
     #if os(macOS)
-    @Test func theMacLeavesTheDisplayLinkForLowestLatencyOnly() {
-        func choose(_ pacing: FramePacing, tide: Bool = false, asked: MacPresentation.Asked? = nil) -> MacPresentation {
-            MacPresentation.choose(pacing: pacing, frameGeneration: tide, asked: asked)
+    @Test func theMacKeepsTheDisplayLinkUnlessDrawablesAreAskedFor() {
+        func choose(_ pacing: FramePacing, tide: Bool = false, asked: Bool) -> MacPresentation {
+            MacPresentation.choose(pacing: pacing, frameGeneration: tide, asksForDrawables: asked)
         }
-        #expect(choose(.lowestLatency) == .drawable(synced: true))
-        #expect(choose(.lowestLatency, tide: true) == .displayLink)
-        #expect(choose(.balanced) == .displayLink)
-        #expect(choose(.lowestLatency, asked: .link) == .displayLink)
-        #expect(choose(.lowestLatency, asked: .unsynced) == .drawable(synced: false))
+        for pacing in FramePacing.allCases { #expect(choose(pacing, asked: false) == .displayLink) }
+        #expect(choose(.lowestLatency, asked: true) == .drawable)
+        #expect(choose(.lowestLatency, tide: true, asked: true) == .displayLink)
+        #expect(choose(.balanced, asked: true) == .displayLink)
     }
     #endif
 }
