@@ -564,8 +564,9 @@ final class ShellActions {
     }
 
     /// Whether this device should be offered the device benchmark (Shell.kt:1337-1339 `deviceBenchmarkDue`): it has not run or
-    /// skipped this revision, and DELOS Pearl and DELOS Tide run here (Apple TV offers them, unlike Android's TV).
-    static var deviceBenchmarkDue: Bool { StreamDevice.current.upscaler && !GpuFitStore().deviceBenchmarkSeen }
+    /// skipped this revision. DELOS Pearl and DELOS Tide run on every Apple device (Apple TV offers them, unlike Android's TV), so the
+    /// device is not read: its safe area would draw the interface again inside the body that asks.
+    static var deviceBenchmarkDue: Bool { !GpuFitStore().deviceBenchmarkSeen }
 
     /// Settings → Display → Run the device benchmark again (`gpu_benchmark_run`, NativeSettings.kt:469-472).
     func openDeviceBenchmark() {
