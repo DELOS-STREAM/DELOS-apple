@@ -284,7 +284,7 @@ struct GameSettingsScreen: View {
         // Reached by the controller: the selected tab's rows only; the leaving tab's are drawn, never reached (``TabTurn``)
         let reachable = current == tab ? rows : model.rows(tab, compact: stage.compact)
         return ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap(stage))) {
+            SettingsRows(rows: rows, focus: focus) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     // Settings' section headings, over the first row of each section (GameSettingsScreen.kt:300-306)
                     if index == 0 || rows[index - 1].section != row.section {
@@ -304,19 +304,12 @@ struct GameSettingsScreen: View {
                     .id(row.id)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frame in DuoMotion.glide { rowFrames[row.id] = frame } }
                     .reportsRowFrame(row.id)
+                    .rowPlace(row, stage)
                 }
             }
-            .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
-                GeometryReader { proxy in
-                    let anchor = (focus.focused as? String).flatMap { anchors[$0] }
-                    SettingsFocusPlate(anchor: anchor, in: proxy)
-                        .id(current)
-                }
-            }
-            .modifier(DuoRowsGrow(focus: focus))
             .padding(.horizontal, stage.px(18))
-            .padding(.top, stage.px(stage.duo == nil ? GameSettingsLayout.innerTop(stage.compact) : 14))
-            .padding(.bottom, stage.px(140))
+            .padding(.top, stage.px(stage.duo == nil ? GameSettingsLayout.innerTop(stage.compact) : SettingsRowsRoom.top))
+            .padding(.bottom, stage.px(SettingsRowsRoom.bottom))
             .focusDrivenScroll()
             .coordinateSpace(.named(SettingsListScroll.contentSpace))
             // A tab that is switched starts a new entrance

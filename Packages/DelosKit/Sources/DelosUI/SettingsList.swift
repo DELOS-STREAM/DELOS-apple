@@ -130,6 +130,7 @@ struct SettingsListScroll: ViewModifier {
     @State private var state = ScrollState()
     @State private var frames = SettingsRowFrames()
     @State private var rowStack = RowStack()
+    @State private var travel = SettingsListTravel()
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.rowCarriesHelp) private var rowCarriesHelp
@@ -163,6 +164,7 @@ struct SettingsListScroll: ViewModifier {
                 SettingsScrollMetrics(offset: geometry.contentOffset.y + geometry.contentInsets.top, viewport: geometry.containerSize.height, content: geometry.contentSize.height)
             } action: { [state] old, now in
                 state.metrics = now
+                if rowCarriesHelp { travel.report(now) }
                 if let goal = state.goal, abs(goal - now.offset) < 1 { state.goal = nil }
                 // iPhone Duo: the list has got its height, or its rows
                 if duo != nil, state.follows, old.viewport != now.viewport || old.content != now.content, let id = focus.focused as? String, contains(id) {
@@ -174,8 +176,11 @@ struct SettingsListScroll: ViewModifier {
             .scrollClipDisabled()
             // The top and bottom edges fade only while rows continue behind them, so the first and the last row's plate are
             // never dimmed; the mask reaches to the sides for the plate's glow
-            .scrollEdgeFade(.vertical, FadeEdges(fade))
+            .scrollEdgeFade(.vertical, FadeEdges(fade), travel: rowCarriesHelp ? travel : nil)
             .environment(\.settingsRowFrames, frames)
+            .environment(\.settingsListTravel, rowCarriesHelp ? travel : nil)
+            // A row whose dissolve is switched on is not drawn for two or three frames: here rows move into the faded edge at every step
+            .environment(\.dissolveStays, rowCarriesHelp)
             // The list stacks as a whole (``RowStack``; Android `SettingRowList`)
             .environment(\.rowStack, rowStack)
             .onDisappear { focus.setUnreachable(nil) }
@@ -193,10 +198,17 @@ struct SettingsListScroll: ViewModifier {
                 state.moved = true
                 bringIntoView(id)
             }
+            // The rows' layout moved the scroll view: SwiftUI's position learns it, else a later jump to the one it last had would do nothing
+            .onChange(of: travel.distance) { position.scrollTo(y: travel.offset) }
             // The player scrolls (a finger, the trackpad, a wheel): a later focus is judged from where the list is then
-            .onScrollPhaseChange { [state] _, phase in if ScrollGlide.isPlayers(phase) { state.goal = nil; state.follows = false } }
+            .onScrollPhaseChange { [state] _, phase in if ScrollGlide.isPlayers(phase) { state.goal = nil; state.follows = false; travel.playerScrolls() } }
             .onChange(of: resetKey) { _, _ in
                 state.goal = nil
+                if rowCarriesHelp {
+                    // The new list goes to its focused row as one that appears
+                    state.moved = false
+                    travel.leads = false
+                }
                 glide.jump(to: 0)
             }
             .task(id: reveal) {
@@ -210,15 +222,15 @@ struct SettingsListScroll: ViewModifier {
 
     /// Keeps the focused row inside the list with room for the faded edges, only when it would leave it.
     private func bringIntoView(_ id: String) {
+        // Where the focused row opens, the rows' layout does it from the first move on (``DuoRows``)
+        if rowCarriesHelp, state.moved { return }
         let metrics = state.metrics
         guard let frame = frames.frames[id], metrics.viewport > 0 else { return }
         let scale = stage.scale
         let current = state.goal ?? metrics.offset
-        // An opened row taller than the room between the margins keeps its top
-        let room = SettingsLayout.listRoom(compact) * scale
         guard let next = SettingsScrollMotion.target(
             rowTop: frame.minY, rowBottom: frame.maxY, current: current, viewport: metrics.viewport, maxOffset: metrics.maxOffset,
-            before: room, after: rowCarriesHelp ? min(room, max(metrics.viewport - frame.height - room, 0)) : room)
+            room: SettingsLayout.listRoom(compact) * scale, opens: rowCarriesHelp)
         else { return }
         state.goal = next
         if reduced || (duo != nil && !state.moved) {

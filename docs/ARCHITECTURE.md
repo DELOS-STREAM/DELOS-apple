@@ -136,6 +136,16 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
 - **The settings' focus plate** (`SettingsFocusPlate`) lives outside its row, so it cannot inherit the row's entrance. `EntrancePresentation.whenFinished`
   tells it when to appear; observing `active` alone sometimes missed the end. On iPhone Duo the plate is a plain fill (`RowPlateFill`): Liquid Glass inside
   a list with dissolving edges can show its raw colours.
+- **The focused row that opens** (`rowCarriesHelp`: Settings, an app's settings, PlayStation settings; `DuoRows`). The plate, the row that opens, the
+  one that closes, the rows that make room and the list's scroll are one movement: 520 ms on `SettingsPlateGeometry.opening`, which never overshoots.
+  - The plate is laid out with the rows (`DuoRowsLayout`), so SwiftUI moves it as one more of them. It must not glide to a row's anchor: an anchor is
+    where the row is in this frame, so in a list whose rows move, a glide to it began anew in every frame, stood still and then flew past.
+  - The same layout works out the scroll and takes the rows that much further up. `SettingsListTravel` then moves the scroll view at once and the rows back
+    by as much, which is not seen, whenever it happens. An animation of the scroll's own started a few frames after the rows' in quick presses.
+  - A row's text moves with its row (`geometryGroup`), is cut at the row's height of the moment and fades in after 200 ms, when the plate stands around it.
+  - The press's spring moves its scale only (`PressLook`, `FocusLift`): around the whole row it opened a tapped row on its own 120 ms.
+  - The pointer's move and the player's own scroll leave the list where it is; the next move of the focus is judged from there.
+  - The rows keep their dissolve's layer (`dissolveStays`): a row whose effect was switched on was not drawn for two or three frames.
 - **Bars.** Closed, open and in the book the navigation, the clock and the screen's own actions (`duoRailActions`) are in the vertical `DuoRail`
   at the trailing edge, under the camera; in the other poses the ordinary top bar is back. The background is one rectangle on the trailing
   top corner (`Duo.backdrop`), and scrims inside `main` use `duoBleed()`. The side menu stands at the leading edge, in the clamshell above the fold (`Duo.menu`).
@@ -2579,7 +2589,7 @@ An Apple TV 4K (2nd generation) held the main thread for up to 233 ms at a step 
 each twice, and folded and measured every text on the main thread, again at every letter. The rules since then:
 
 - **The screen does not read the focus.** What shows the focused row reads it in a view of its own: `FocusedRow` around the help (as on
-  Android, docs/gui/PERFORMANCE.md there), `FocusedPlate`, `FocusBreathingTop`, `onFocusChange` for what only acts. A `FocusItem` asks for its
+  Android, docs/gui/PERFORMANCE.md there), the plate of `SettingsRows`, `FocusBreathingTop`, `onFocusChange` for what only acts. A `FocusItem` asks for its
   own flag on every platform. The hint bar follows the focus, so the root holds it in `OwnReads` and reads `Navigator.chrome` (what is open on
   the screen), never `screenHints`. A step draws the row that loses the focus, the row that gains it and the help.
 - **Rows are made once per change.** `SettingsRowSource` is everything they are made from, as one value; `SettingsRowCache` keeps each tab's
@@ -2674,8 +2684,8 @@ value and system-settings action, region-specific names and omission on unsuppor
 changing the app's language on physical devices are not verified.
 
 `SettingsSession` remembers the selected tab for this process only; it is neither a profile preference nor restored
-after relaunch. A debug launch tab overrides that session choice. The list draws one `SettingsFocusPlate` behind its
-rows, resolving row anchors in the scrolling content's coordinate space so scrolling carries the plate with the row.
+after relaunch. A debug launch tab overrides that session choice. `SettingsRows` draws one `SettingsFocusPlate` behind the list's
+rows (iPhone Duo's focused row opens and has a plate of its own, see [iPhone Duo](#iphone-duo)), resolving row anchors in the scrolling content's coordinate space so scrolling carries the plate with the row.
 `SettingsPlateGeometry` grows the target around its center by 1.02; focus changes glide over 520 ms with Android's
 Glide curve, while reduced motion snaps. Rows using the shared plate do not draw independent plates. A press of the
 focused row squeezes the plate with it (`RowGlideMotion.pressedScale` of Android): the row's anchor is taken at rest

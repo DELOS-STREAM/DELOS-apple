@@ -60,6 +60,49 @@ import Testing
     }
 
     /// The panel and the column end on one line beside the rail; under the fold the panel keeps off the hint bar as every screen.
+    /// A list 600 points high over rows 1000 high, 100 free over and under the focused row, that has gone 40 up already.
+    private func scroll(offset: Double) -> DuoRowsLayout.Scroll {
+        .init(distance: 40, list: .init(offset: offset, viewport: 600, room: 100, top: 10, bottom: 90, pixels: 3))
+    }
+
+    @Test func theRowsGoUpByWhatTheListScrollsForTheFocusedRow() {
+        #expect(scroll(offset: 0).taken(rowTop: 200, rowBottom: 300, height: 1000) == 40, "in view: the list stays")
+        #expect(scroll(offset: 0).taken(rowTop: 500, rowBottom: 600, height: 1000) == 40 + 110, "under the end")
+        #expect(scroll(offset: 300).taken(rowTop: 290, rowBottom: 390, height: 1000) == 40 - 100, "over the start")
+        #expect(scroll(offset: 0).taken(rowTop: 900, rowBottom: 1000, height: 1000) == 40 + 500, "the last row: the list's end")
+        // The row left closes with this move: the list is shorter than where it stands
+        #expect(scroll(offset: 500).taken(rowTop: 600, rowBottom: 700, height: 800) == 40 - 200)
+        // Whole pixels, where a scroll view stops
+        let taken = scroll(offset: 0).taken(rowTop: 500.1, rowBottom: 600.1, height: 1000) * 3
+        #expect(abs(taken - taken.rounded()) < 1e-6)
+    }
+
+    /// Opened 550 high, it leaves less than the free room at both ends: seen whole all the same.
+    @Test func anOpenedRowThatNearlyFillsTheListIsSeenWhole() {
+        #expect(scroll(offset: 0).taken(rowTop: 300, rowBottom: 850, height: 1000) == 40 + 260)
+    }
+
+    @Test func aListTheFocusDoesNotMoveStaysWhereItIs() {
+        #expect(DuoRowsLayout.Scroll(distance: 40).taken(rowTop: 900, rowBottom: 1000, height: 1000) == 40)
+    }
+
+    /// The scroll view and the rows' way always change by as much, so nothing is seen of it.
+    @Test func theScrollViewFollowsTheRowsUnseen() {
+        let travel = SettingsListTravel()
+        travel.leads = true
+        travel.report(.init(offset: 0, viewport: 600, content: 1100))
+        travel.land(110)
+        #expect(travel.offset == 110 && travel.distance == 110)
+        travel.report(.init(offset: 110, viewport: 600, content: 1100))
+        #expect(travel.distance == 110, "its own move is not told twice")
+        // The content got shorter and took the scroll view along
+        travel.report(.init(offset: 80, viewport: 600, content: 680))
+        #expect(travel.offset == 80 && travel.distance == 80)
+        travel.playerScrolls()
+        travel.report(.init(offset: 30, viewport: 600, content: 1100))
+        #expect(travel.offset == 30 && travel.distance == 80, "the player's scroll moves the list")
+    }
+
     @Test func thePanelEndsWhereTheColumnEnds() {
         for window in DuoTests.all {
             let duo = Duo(window)

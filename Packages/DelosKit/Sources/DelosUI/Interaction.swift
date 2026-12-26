@@ -53,11 +53,16 @@ extension View {
 private struct PressLook: ViewModifier {
     let pressed: Bool
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.rowCarriesHelp) private var opens
 
     func body(content: Content) -> some View {
-        content
-            .scaleEffect(pressed ? Motion.pressScale : 1)
-            .animation(.focusScale(pressed: pressed, reduced: reduced), value: pressed)
+        let spring = Animation.focusScale(pressed: pressed, reduced: reduced), scale = pressed ? Motion.pressScale : 1
+        if opens {
+            // The spring of the press for the press alone: the tap that focuses the row opens it too, in the list's own movement (``DuoRows``)
+            content.animation(spring) { $0.scaleEffect(scale) }
+        } else {
+            content.scaleEffect(scale).animation(spring, value: pressed)
+        }
     }
 }
 
@@ -66,11 +71,16 @@ private struct FocusLift: ViewModifier {
     let scale: Double
     @Environment(\.pressed) private var pressed
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.rowCarriesHelp) private var opens
 
     func body(content: Content) -> some View {
-        content
-            .scaleEffect(focusScale(focused: focused, pressed: pressed, focus: scale))
-            .animation(.focusScale(pressed: pressed, reduced: reduced), value: pressed)
+        let spring = Animation.focusScale(pressed: pressed, reduced: reduced)
+        if opens {
+            // As ``PressLook``: the lift grows with the row, the press alone takes it off
+            content.scaleEffect(focused ? scale : 1).animation(spring) { $0.scaleEffect(focused && pressed ? 1 / scale : 1) }
+        } else {
+            content.scaleEffect(focusScale(focused: focused, pressed: pressed, focus: scale)).animation(spring, value: pressed)
+        }
     }
 }
 

@@ -218,7 +218,7 @@ struct PlayStationSettingsScreen: View {
         // Reached by the controller: the selected tab's rows only; the leaving tab's are drawn, never reached (``TabTurn``)
         let reachable = turn.shown == tab ? rows : self.rows
         return ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap(stage))) {
+            SettingsRows(rows: rows, focus: focus) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     if index == 0 || rows[index - 1].section != row.section {
                         SectionHeading(label: row.section, first: index == 0)
@@ -235,20 +235,13 @@ struct PlayStationSettingsScreen: View {
                     .id(row.id)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frame in DuoMotion.glide { rowFrames[row.id] = frame } }
                     .reportsRowFrame(row.id)
+                    .rowPlace(row, stage)
                 }
             }
-            .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
-                GeometryReader { proxy in
-                    let anchor = (focus.focused as? String).flatMap { anchors[$0] }
-                    SettingsFocusPlate(anchor: anchor, in: proxy)
-                        .id(turn.shown)
-                }
-            }
-            .modifier(DuoRowsGrow(focus: focus))
             // Room for the focused row's scale and glow, which the scroll view would cut
             .padding(.horizontal, stage.px(18))
-            .padding(.top, stage.px(14))
-            .padding(.bottom, stage.px(140))
+            .padding(.top, stage.px(SettingsRowsRoom.top))
+            .padding(.bottom, stage.px(SettingsRowsRoom.bottom))
             .focusDrivenScroll()
             .coordinateSpace(.named(SettingsListScroll.contentSpace))
             // A tab that is switched starts a new entrance
