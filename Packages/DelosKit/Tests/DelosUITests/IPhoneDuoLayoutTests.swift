@@ -185,6 +185,17 @@ import Testing
         #expect(Self.all.allSatisfy { Duo(Self.held($0)).side == nil || $0.pose == .clamshell })
     }
 
+    /// Only the layouts without a rail have a side of their own, and what iPhone Duo's stage says takes no room in every other device's: a larger
+    /// stage left Home on an iPad 10 points too low.
+    @Test func theContentsSideIsIPhoneDuosAlone() {
+        #expect(Self.all.map { Duo($0) }.map { $0.stage(in: $0.main).duoSide != nil } == [false, false, false, true, true])
+        let tent = Duo(DuoWindow(size: CGSize(width: 678, height: 466)))
+        #expect(tent.stage(in: tent.main).duoSide == nil)
+        #expect(Stage(size: CGSize(width: 1210, height: 834)).duoSide == nil)
+        // The stage without the two flags: they lie in its padding
+        #expect(MemoryLayout<Stage>.stride == 104)
+    }
+
     @Test func everyPoseHasTheSameStagePixelAndNoTextUnder11Points() {
         let stages = Self.all.map { Duo($0) }.map { $0.stage(in: $0.main) }
         #expect(Set(stages.map(\.scale)).count == 1)

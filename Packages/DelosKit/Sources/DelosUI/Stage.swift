@@ -120,9 +120,12 @@ public struct Stage: Equatable, Sendable {
     public private(set) var duo: DuoInsets?
     /// No hint bar stands on this stage: the half above the fold of iPhone Duo's clamshell, whose hint bar is below it.
     public internal(set) var footerless = false
+    /// iPhone Duo's upright or bent inner display (``duoSide``). A flag, not the value: a stored `Double?` made every device's stage larger, and with
+    /// it Home on an iPad launched upright kept the 10 pt top inset of its turn to landscape (iPadOS 27.2 simulator).
+    var hasDuoSide = false
     /// The content's side on iPhone Duo's upright and bent inner display, the header's own; nil elsewhere. Where a focused element ends, its ring
     /// included.
-    public internal(set) var duoSide: Double?
+    public var duoSide: Double? { hasDuoSide ? StatusBarLayout.edge(safe: 0) : nil }
 
     /// The smallest text size on this platform where it is one size on every stage: ``tvMinimumText`` on tvOS; elsewhere nil, the
     /// stage's own (``smallestText(scale:)``).
