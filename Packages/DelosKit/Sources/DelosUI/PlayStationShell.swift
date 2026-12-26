@@ -31,7 +31,8 @@ import SwiftUI
         store = PlayStationPreview.store()
         // Screenshots of the internet play line: -DelosInternetPlay on|off
         if let play = UserDefaults.standard.string(forKey: "DelosInternetPlay") { internetPlay = play == "on" }
-        active = PlayStationPreview.page != nil
+        // A console's settings open from the PlayStation tab alone: the demo's shortcut to them shows its world too
+        active = PlayStationPreview.page != nil || UserDefaults.standard.string(forKey: "DelosScreen") == "pssettings"
         // Screenshots of a swipe held part way: -DelosWorldSwipe 0.4
         if UserDefaults.standard.object(forKey: "DelosWorldSwipe") != nil { swipe = UserDefaults.standard.double(forKey: "DelosWorldSwipe") }
         #else

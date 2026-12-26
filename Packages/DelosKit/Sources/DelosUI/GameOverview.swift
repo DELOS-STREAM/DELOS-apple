@@ -408,7 +408,7 @@ struct GameOverview: View {
         let start = layout.side + stage.safe.leading, duo = layout.duo != nil
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                if duo { duoFirstPage(content) } else { header(content) }
+                if duo { duoFirstPage(content).erased() } else { header(content) }
                 // A compact header's ratings and stats open the page (the glance strip)
                 if layout.compact, !duo, session.belowFold {
                     glance(content)
@@ -610,6 +610,7 @@ struct GameOverview: View {
                             .modifier(Rise(index: 4, delay: OverviewMotion.headerDelay, shown: session.shown))
                     }
                 }
+                .erased()
                 .padding(.top, stage.px(4))
                 .frame(width: fit.compact ? stage.px(fit.column) : nil, alignment: .leading)
                 .frame(maxWidth: fit.compact ? nil : .infinity, alignment: .leading)
@@ -625,12 +626,14 @@ struct GameOverview: View {
                         BandTrailer(session: session, media: content.media, index: trailer, band: band)
                     }
                 }
+                .erased()
                 .padding(.top, stage.px(OverviewSize.bandGap))
                 .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
                 // It stands on the first page: it fades out as the page sinks, never left whole until the overview goes
                 .modifier(PageLeave(shown: session.shown))
             }
           }
+          .erased()
           .padding(.top, stage.px(stage.contentArea().top))
           .padding(.bottom, stage.px(fit.band != nil ? OverviewSize.cueRoom : 0))
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -667,6 +670,7 @@ struct GameOverview: View {
         }
         // A tablet's first page grows to hold its band
         .frame(minHeight: firstPage, maxHeight: fit.band != nil ? nil : firstPage)
+        .erased()
     }
 
     /// Play and App settings: they breathe apart around the focused one (OverviewGaps.BUTTONS, resting at the focus air). [widths]: how wide
