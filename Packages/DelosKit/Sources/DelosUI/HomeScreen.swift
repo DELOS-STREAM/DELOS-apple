@@ -950,6 +950,27 @@ enum LibraryWrap {
         return moves
     }
 
+    /// What a Left (-1) or Right (1) does in the row (`RowWrap.kt:13 · RowWrap.Step`).
+    enum Step {
+        /// The row's own focus step.
+        case pass
+        /// Nothing moves: a trip round still runs.
+        case stay
+        /// Nothing moves: a held direction has come to the end of the row.
+        case end
+        /// Round to the other end.
+        case round
+    }
+
+    /// Once per press: a trip round the row runs alone ([running]), a direction still held then runs on from the other end, and a run that
+    /// reaches an end stops there, as going round takes a new press (owner, 2026-12-25; `RowWrap.kt:28 · onKey`). [repeats]: the direction
+    /// is held and this is not its press; the focus is on cover [index] of a row that ends at [last].
+    static func step(_ direction: Int, repeats: Bool, running: Bool, index: Int, last: Int) -> Step {
+        if running { return .stay }
+        guard last > 0, index == (direction < 0 ? 0 : last) else { return .pass }
+        return repeats ? .end : .round
+    }
+
     /// Whether the focus going from cover [from] to cover [to] is a wrap round the row.
     static func isWrap(from: Int?, to: Int, count: Int) -> Bool {
         guard let from, count > 2 else { return false }
@@ -1088,7 +1109,7 @@ struct GameLibrary: View {
         let last = actions.lastPlayed(hostID: hostID)
         let start = metrics.rowStart(safeLeading: stage.safe.leading)
         let end = metrics.rowEnd
-        let _ = focus.carry = { goRound(from: $0, to: $1) }
+        let _ = focus.carry = { carry($0, $1) }
         ZStack(alignment: .topLeading) {
             GameInfo(hostID: hostID, app: shown, pcName: host?.name ?? "", running: running == shown.id,
                      virtualDisplay: VirtualDisplayChip.shows(app: shown, support: host?.virtualDisplay),
@@ -1186,7 +1207,7 @@ struct GameLibrary: View {
             .onMoveCommand { direction in
                 guard let focusedIndex else { return }
                 for (move, target) in LibraryWrap.moves(index: focusedIndex, ids: apps.map { AnyHashable(Self.id($0)) })
-                    where move.matches(direction) && !goRound(from: AnyHashable(Self.id(apps[focusedIndex])), to: target) {
+                    where move.matches(direction) && carry(AnyHashable(Self.id(apps[focusedIndex])), move) == nil {
                     focus.focus(target)
                 }
             }
@@ -1306,21 +1327,31 @@ struct GameLibrary: View {
         rowBounce = 0
     }
 
-    /// The row follows a focus step to cover [index], from wherever a trip round it has come to.
+    /// The row follows a focus step to cover [index], from wherever a trip round it has come to. Once the trip has arrived the overshoot
+    /// settles by itself while the row goes on, as on Android: a held direction takes its next step in the middle of it.
     private func endWrap(at index: Int) {
-        cancelWrap()
+        if wrapTarget != nil { cancelWrap() }
         if reduceMotion { scroll(to: index) } else { follow.anchor(at: place(index), unit: stage.scale, reduced: false) }
     }
 
-    /// A step past an end of the row (`GameLibrary`'s key handler of Android): the row glides round first and the focus moves when it is
-    /// there, so quick presses never leave the focus on a cover off the screen (#97); further presses meanwhile wait with it. False with
-    /// reduced motion and for a move that is not the row's: the focus moves at once.
-    private func goRound(from item: AnyHashable, to target: AnyHashable) -> Bool {
-        let ids = apps.map { AnyHashable(Self.id($0)) }
-        guard !reduceMotion, let source = ids.firstIndex(of: item), let index = ids.firstIndex(of: target),
-              LibraryWrap.isWrap(from: source, to: index, count: ids.count) else { return false }
-        if wrapTarget != index { glide(to: index, from: source) }
-        return true
+    /// Left or Right on the cover [item] (`GameLibrary`'s key handler of Android, ``FocusModel/carry``). Past an end of the row the row
+    /// glides round first and the focus moves when it is there, so quick presses never leave the focus on a cover off the screen (#97);
+    /// nothing else moves it meanwhile (``LibraryWrap/step(_:repeats:running:index:last:)``). Nil: the focus moves at once, by the row's own
+    /// step, or round it with reduced motion or two games.
+    private func carry(_ item: AnyHashable, _ direction: FocusDirection) -> Bool? {
+        guard direction == .left || direction == .right, let index = apps.firstIndex(where: { AnyHashable(Self.id($0)) == item }) else { return nil }
+        let last = apps.count - 1, target = direction == .left ? last : 0
+        switch LibraryWrap.step(direction == .left ? -1 : 1, repeats: HoldPace.shared.repeats, running: wrapTarget != nil, index: index, last: last) {
+        case .pass: return nil
+        case .stay: return false
+        case .end:
+            HoldPace.shared.end()
+            return false
+        case .round:
+            guard !reduceMotion, LibraryWrap.isWrap(from: index, to: target, count: apps.count) else { return nil }
+            glide(to: target, from: index)
+            return true
+        }
     }
 
     /// Far away the row fades out, jumps near the other end and fades in; then it glides there without slowing down, the focus moves to
@@ -1354,6 +1385,8 @@ struct GameLibrary: View {
             withAnimation(.easeOut(duration: 0.09)) { rowBounce = overshoot }
             try? await Task.sleep(for: .milliseconds(90))
             guard !Task.isCancelled else { return }
+            // The trip is over also when the library was sorted anew meanwhile and the focus kept its place in it
+            wrapTarget = nil
             withAnimation(.spring(response: 0.34, dampingFraction: 0.36)) { rowBounce = 0 }
         }
     }

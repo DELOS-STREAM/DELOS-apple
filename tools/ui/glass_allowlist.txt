@@ -133,4 +133,4 @@ SettingsDuo.swift | .background(RoundedRectangle(cornerRadius: stage.px(24)).fil
 SettingsDuo.swift | .background(shape.fill((option.current ? | a choice inside the glass panel
 SettingsDuo.swift | .background(shape.fill((source.custom ? | where the value comes from, inside the glass panel
 SettingsDuo.swift | shape.fill((on ? colors.accent.opacity(0.2) | a drawn screen shape inside the glass panel
-SettingsMotion.swift | RoundedRectangle(cornerRadius: stage.px(24)).fill(GlassDetail.plate(colors.surface2, role: .panel, scrim: nil).color) | the focus plate's backing while iPhone Duo builds its glass anew
+SettingsMotion.swift | shape.fill(GlassDetail.plate(colors.surface2, role: .panel, scrim: nil).color) | the settings rows' focus plate on iPhone Duo: glass showed raw colours inside the dissolving list

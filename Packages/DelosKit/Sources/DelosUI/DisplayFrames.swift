@@ -4,18 +4,8 @@ import AppKit
 import UIKit
 #endif
 
-extension CAFrameRateRange {
-    /// The interface's frame rate: 60 fps locked (owner, 2026-12-21: "target pro celé GUI je 60fps locked"; 144 Hz is not
-    /// realistic for the interface), on whole refreshes as the ambient motion (``AmbientSchedule/period(fps:refresh:)``): 60 on a
-    /// 60, 120 or 240 Hz display, 48 on 144 Hz, where 60 would alternate 2 and 3 refreshes (DELOS-apple#102).
-    @MainActor static var gui: CAFrameRateRange {
-        let rate = Float(1 / AmbientSchedule.period(fps: AmbientSchedule.rate, refresh: AmbientSchedule.displayRefresh))
-        return CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
-    }
-}
-
-/// The display's frames as an async sequence, at the interface's rate (``CAFrameRateRange/gui``; `CADisplayLink`), for a loop that
-/// advances an animation by itself: one step per frame shown, never a timer that drifts against the display and drops
+/// The display's frames as an async sequence, at the effects' rate (``CAFrameRateRange/effect(fps:)``; `CADisplayLink`), for a loop that
+/// advances the welcome film or builds a list by itself: one step per frame shown, never a timer that drifts against the display and drops
 /// or doubles frames. Nil where there is no display link (a Mac window without a screen yet).
 @MainActor
 final class DisplayFrames: NSObject {
@@ -32,7 +22,7 @@ final class DisplayFrames: NSObject {
         #else
         let link = CADisplayLink(target: self, selector: #selector(frame(_:)))
         #endif
-        link.preferredFrameRateRange = .gui
+        link.preferredFrameRateRange = .effect()
         let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         // It comes a moment later: by then the next sequence may have begun, whose link is not this one's to stop
         turn += 1

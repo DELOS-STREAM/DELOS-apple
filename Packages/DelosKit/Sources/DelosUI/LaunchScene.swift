@@ -14,6 +14,8 @@ import SwiftUI
 final class LaunchDirector {
     /// The scene is up (it ends when its exit is done, or the stream stops).
     private(set) var isActive = true
+    /// The scene opens over the picture.
+    private(set) var opens = false
     /// The connection line told now.
     private(set) var line: String?
     @ObservationIgnored private(set) var timeline: LaunchTimeline
@@ -47,7 +49,10 @@ final class LaunchDirector {
     private func tick() {
         let previous = timeline.phase
         timeline.update(at: Self.now())
-        if case .opening = timeline.phase, case .finishing = previous { onOpening?() }
+        if case .opening = timeline.phase, case .finishing = previous {
+            opens = true
+            onOpening?()
+        }
         if let seconds = timeline.arrivalSeconds(since: previous) { renderer?.startArrival(duration: seconds) }
         if line != timeline.currentLine { line = timeline.currentLine }
         if !timeline.isActive { stop() }
@@ -146,7 +151,8 @@ struct LaunchLoader: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            TimelineView(.animation(paused: !director.isActive)) { _ in
+            // The tunnel is an effect while it waits; its opening is a transition, at the display's own rate
+            TimelineView(.animation(minimumInterval: director.opens ? nil : AmbientSchedule.interval, paused: !director.isActive)) { _ in
                 let now = LaunchDirector.now()
                 LaunchScene(
                     card: card, line: director.line, progress: director.timeline.progress(at: now),
@@ -162,7 +168,7 @@ struct LaunchLoader: View {
             if let onCancel {
                 // A persistent pill, not one that a first tap reveals: the loader lasts seconds on a LAN, so a tap to reveal Cancel
                 // and another to press it would come too late. It fades with the information, as long as it can be pressed.
-                TimelineView(.animation(paused: !director.isActive)) { _ in
+                TimelineView(.animation(minimumInterval: director.opens ? nil : AmbientSchedule.interval, paused: !director.isActive)) { _ in
                     let alpha = LaunchLook.infoAlpha(opening: director.timeline.opening(at: LaunchDirector.now()))
                     LaunchCancelPill(height: pillHeight, action: onCancel)
                         .opacity(alpha)

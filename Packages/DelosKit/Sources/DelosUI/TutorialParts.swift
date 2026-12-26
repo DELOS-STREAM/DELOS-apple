@@ -282,7 +282,7 @@ private struct TutorialStageCard<Content: View>: View {
             // Liquid Glass under an ancestor clip cannot sample its backdrop.
             GlassShape(shape, tint: colors.surface.opacity(0.55), role: .panel)
             let breathes = LightLook.loops(reduced: reduced)
-            TimelineView(.animation(paused: !breathes)) { timeline in
+            TimelineView(.animation(minimumInterval: AmbientSchedule.interval, paused: !breathes)) { timeline in
                 let period = StreamDockLayout.breathe * 2 / 1000
                 let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period * 2) / period
                 let breathe = breathes ? (1 - cos(min(phase, 2 - phase) * .pi)) / 2 : 0.5
@@ -436,7 +436,7 @@ private struct TutorialPulsingGlyph: View {
 
     var body: some View {
         let breathes = LightLook.loops(reduced: reduced)
-        TimelineView(.animation(paused: !breathes)) { timeline in
+        TimelineView(.animation(minimumInterval: AmbientSchedule.interval, paused: !breathes)) { timeline in
             let ms = timeline.date.timeIntervalSinceReferenceDate * 1000 - offset
             let press = breathes ? ms.truncatingRemainder(dividingBy: 1400) / 1400 : 1
             let down = press < 0.1 ? press / 0.1 : press < 0.3 ? 1 - (press - 0.1) / 0.2 : 0
@@ -732,7 +732,7 @@ struct TutorialGhostFinger: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         } else {
-            TimelineView(.animation) { timeline in
+            TimelineView(.animation(minimumInterval: AmbientSchedule.interval)) { timeline in
                 let cycle = Double(path.cycleMs) / 1000
                 let state = path.at(timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle) / cycle)
                 Canvas { context, size in

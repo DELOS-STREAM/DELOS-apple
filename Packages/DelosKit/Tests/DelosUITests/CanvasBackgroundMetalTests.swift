@@ -128,6 +128,38 @@ import Testing
         #expect(far < 0.002 && mean < 1, "\(kind) dark \(dark): \(far * 100) % of the values differ by more than 4 levels, \(mean) on average, \(apart.max() ?? 0) at most")
     }
 
+    /// Nebula and Bokeh are drawn at half the width and height and scaled up linearly, as Core Animation does it
+    /// (``AmbientMetalBackground/canvasShare``): the same picture as at the whole size. The
+    /// thin rims of Bokeh's circles differ most: 11 of 255 levels here, 7 at 1920 x 1080, 5 at 2752 x 1548; Nebula 1 to 2.
+    @Test(arguments: [BackgroundKind.nebula, .bokeh], [true, false])
+    func halfTheSizeLooksTheSame(_ kind: BackgroundKind, dark: Bool) throws {
+        let start = Date(timeIntervalSinceReferenceDate: 0), date = start.addingTimeInterval(37)
+        let inputs = AmbientMetalBackground(colors: DelosColors(palette: .delos, dark: dark), style: BackgroundStyle(kind), gameColors: nil,
+                                            pending: false, heroActive: false, slow: false, start: start, tints: BackdropTintClock())
+        #expect(inputs.canvasShare == 2)
+        func drawn(share: Double) throws -> (bytes: [UInt8], width: Int, height: Int) {
+            let (name, uniforms) = try #require(AmbientRenderer.uniforms(inputs, size: Self.size, scale: Self.scale / share, date: date))
+            let target = try render(name, uniforms, share: share)
+            var bytes = [UInt8](repeating: 0, count: target.width * target.height * 4)
+            target.getBytes(&bytes, bytesPerRow: target.width * 4, from: MTLRegionMake2D(0, 0, target.width, target.height), mipmapLevel: 0)
+            return (bytes, target.width, target.height)
+        }
+        let whole = try drawn(share: 1), half = try drawn(share: inputs.canvasShare)
+        var most = 0.0
+        for y in 0..<whole.height {
+            let v = min(max((Double(y) + 0.5) / 2 - 0.5, 0), Double(half.height - 1)), y0 = Int(v), y1 = min(y0 + 1, half.height - 1), fy = v - Double(y0)
+            for x in 0..<whole.width {
+                let u = min(max((Double(x) + 0.5) / 2 - 0.5, 0), Double(half.width - 1)), x0 = Int(u), x1 = min(x0 + 1, half.width - 1), fx = u - Double(x0)
+                for c in 0..<3 {
+                    func at(_ x: Int, _ y: Int) -> Double { Double(half.bytes[(y * half.width + x) * 4 + c]) }
+                    let value = (at(x0, y0) * (1 - fx) + at(x1, y0) * fx) * (1 - fy) + (at(x0, y1) * (1 - fx) + at(x1, y1) * fx) * fy
+                    most = max(most, abs(value - Double(whole.bytes[(y * whole.width + x) * 4 + c])))
+                }
+            }
+        }
+        #expect(most <= (kind == .bokeh ? 12 : 2), "\(kind) dark \(dark): \(most) levels at most")
+    }
+
     /// The most a Metal draw takes without a buffer of its own.
     @Test func theUniformsFitASetBytes() throws {
         for kind in BackgroundKind.allCases where kind != .still {

@@ -203,7 +203,7 @@ struct SidePCDot: View {
         .task(id: "\(state) \(reducedMotion)") {
             beat = false
             guard LightLook.loops(reduced: reducedMotion), state == .streaming || state == .connecting else { return }
-            withAnimation(.easeInOut(duration: state == .streaming ? 0.8 : 0.5).repeatForever(autoreverses: true)) { beat = true }
+            withAnimation(.easeInOut(duration: state == .streaming ? 0.8 : 0.5).repeatForever(autoreverses: true).atEffectPace()) { beat = true }
         }
     }
 }

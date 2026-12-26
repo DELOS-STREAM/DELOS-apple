@@ -76,7 +76,7 @@ private struct HeldBars: View {
         .opacity(HeldLook.alpha * (low ? HeldLook.low : 1))
         .onAppear {
             guard !still else { return }
-            withAnimation(.linear(duration: HeldLook.breath / 1000).repeatForever(autoreverses: true)) { low = true }
+            withAnimation(.linear(duration: HeldLook.breath / 1000).repeatForever(autoreverses: true).atEffectPace()) { low = true }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

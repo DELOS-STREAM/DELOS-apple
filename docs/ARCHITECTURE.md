@@ -213,7 +213,7 @@ Android (after 500 ms, every 50 ms), of which `HoldPace` lets one through every 
 `ui/HoldPace.kt`: twenty covers a second are more than anybody reads); a press of its own is never dropped, and a held Left or
 Right on a slider gets every repeat (`View.sliderHold(_:)`). The handler gets the number of the repeat among all of them
 (`Navigator.commandRepeat`), which the settings use to speed up a slider, as fast as before, and to stop a held Up at the first
-row. While a direction repeats `HoldPace.holding` is true, and Home waits for the release ([The library row](#the-library-row)).
+row. While a direction repeats `HoldPace.holding` is true, and Home waits for the release or the end of the row ([The library row](#the-library-row)).
 `FocusItem` wraps a view for both engines. It registers its frame when the frame changes and refreshes its action, cue,
 menu and `moves` at every drawing (`FocusModel.refresh`), so A runs what the item shows now (a settings switch flips the
 value it shows, a row switched on by another one takes A). A modifier around a `FocusItem` must not come and go with the
@@ -2369,6 +2369,11 @@ therefore runs outside SwiftUI, looking exactly as before:
 | The game background's tilt (still hero) | `HeroTiltLayer`: a layer with the render and a Core Animation keyframe animation of `HeroTiltEffect`'s matrix, 40 samples a second, in phase with the shared clock | Same matrix (`HeroTiltLayer.transform`); compared at the same phase: no visible difference |
 | The online pulse (start screen's PC, the focused cover) | `PulseOutline`: a shape layer with keyframes of the same SwiftUI shape at 160 phases per 2.4 s, in phase with the shared clock | Same shapes, easing and opacity |
 
+Every background is drawn at the screen's full pixel size, less only where its GPU time passes a quarter of a frame (`AmbientResolution`,
+down to half). Nebula and Bokeh are always drawn at half the width and height and scaled up linearly (`AmbientMetalBackground.canvasShare`,
+Android `SMALL_CANVAS`): their shaders cost about three times the others', and at half the size nobody can tell them apart
+(`CanvasBackgroundMetalTests.halfTheSizeLooksTheSame`).
+
 The background never waits for the GPU: `CAMetalLayer.nextDrawable()` holds the main thread while all three drawables are on their
 way, so a tick with two drawings under way is left out (`AmbientQueue`).
 
@@ -2379,6 +2384,28 @@ over the whole backdrop, so it asks for `ShellBackdrop(inEffect: true)`, which d
 (1.7.2 did not: its welcome was the placeholder). With Contour and the shaders, the tilt and the pulse moved, the main thread in the
 library at rest went from 0 % to 76 % idle on that Mac. Aurora followed after a tester's Apple TV 4K (2nd generation) was 77 % busy
 in the library at rest (DELOS-apple#93); in the Apple TV simulator that went from 11 % to 2 %.
+
+### The effects' frame rate
+
+Owner, 2026-12-25 (Android `ui/EffectPace.kt`): what the player moves (rows, focus, menus, screens, drags) and every transition that belongs
+to it runs at the display's own rate, 120 Hz on ProMotion. What loops for decoration draws at most about 60 times a second, always in whole
+steps of the display's frames (`AmbientSchedule.period`): 60 of 60, 120 and 240 Hz, 48 of 144. Android draws 72 of 144; the Mac keeps 48,
+because it missed frames at 144 Hz (DELOS-apple#102). A display of 60 Hz, Apple TV's too, draws as before. Each driver has its own limit:
+
+| Driver | Limit | Effects |
+|---|---|---|
+| Core Animation, in the render server | `preferredFrameRateRange = .effect()` on the animation and on its group | The game background's tilt (`HeroTiltLayer`), the online and focus pulse (`PulseOutline`), the Game info hint's bob (`LayerBob`) |
+| `CADisplayLink` | the same range on the link | Animated backgrounds (`AmbientMetal`, 30 under a game background), animated covers and game backgrounds, the welcome film |
+| `TimelineView` | `.ambient()` | The battery, spinners, the stream menu's breathing ring, badges that do not fit, the PlayStation background (30) |
+| `TimelineView` with a clock of its own | `.animation(minimumInterval: AmbientSchedule.interval)` | The tutorial's breathing card, glyph and ghost finger, the running device benchmark, the Ambient mode preview, the portal's rings and the launch tunnel; these two go to the display's rate for their burst and opening |
+| A SwiftUI animation that repeats for ever | `.atEffectPace()` | The highlight round Play, the held bars' breathing, the PC's dot in the side menu, the dot of a running check |
+
+- `atEffectPace()` asks the same animation only for the times of whole steps; between them SwiftUI gets an unchanged value.
+- A Core Animation rate is a wish: while something else moves at 120 Hz, the render server may draw the effect in those frames too.
+- Not limited: the light that crosses a focused cover, the change from one game background to the next, texts that scroll because they do not
+  fit, toasts, the screenshot's wave, the tutorial's sparks. They belong to a movement or run once. On Android, limiting the first two made
+  the library's steps worse.
+- Do not put more effects on common frames for the interface's sake: on Android that cost frames while the row moved.
 
 ### The still background
 
@@ -3306,8 +3333,11 @@ stood still, and a fast tapper's presses alternated between a glide and a hop (t
 centred on the focused item) and the settings lists all use the lists' pace (`SettingsScrollMotion`: 600 to 950 ms by
 distance, braking a fast retarget close by), on Apple TV too (Android's TV keeps a 200 ms step for its slow boxes). A touch
 that drags the scroll view stops the glide. The wrap round the row is a timed run of the same glide (`GlideRun`), and the focus moves only when the
-row has arrived, as on Android: quick presses never leave the focus on a cover off the screen, and a step on the way takes
-over from where the row is (#97). The filter sheet's sections keep their SwiftUI animations. A focus step redraws only the two items whose focus changed (`FocusModel.isFocused`, one observable flag per
+row has arrived, as on Android: quick presses never leave the focus on a cover off the screen (#97). One press goes round once
+(`LibraryWrap.step`, Android `RowWrap.kt`): while the row is on its way Left and Right do nothing, a direction still held then runs on
+from the other end, and a run that reaches an end stops there until a new press, where `HoldPace.end` lets the game's title and background
+catch up at once though the button is still down. On Apple TV the focus engine makes the steps inside the row by itself, so there a press
+back on the way still ends the trip, and the row follows the focus. The filter sheet's sections keep their SwiftUI animations. A focus step redraws only the two items whose focus changed (`FocusModel.isFocused`, one observable flag per
 item; a view that reads `focused` itself is redrawn at every step), the covers are an equatable view of their own
 (`LibraryCovers`), so the library's redraws at each step do not rebuild them, and the root reads the game background in
 `ShellBackdrop`, so a new focused game's background redraws the backdrop alone.
