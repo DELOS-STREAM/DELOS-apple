@@ -868,7 +868,7 @@ extension StreamDevice {
         // overscan): Android counts a display cutout only
         let cutout = window?.traitCollection.userInterfaceIdiom != .phone ? nil : window.flatMap { window -> StreamResolution? in
             let px = { (points: CGFloat) in Int((points * scale).rounded()) }
-            let insets = window.safeAreaInsets, landscape = window.bounds.width > window.bounds.height
+            let insets = AppScene.safeArea, landscape = window.bounds.width > window.bounds.height
             return CameraCutout.freeSize(
                 width: px(window.bounds.width), height: px(window.bounds.height), left: px(insets.left),
                 top: landscape ? 0 : px(insets.top), right: px(insets.right), bottom: 0)
