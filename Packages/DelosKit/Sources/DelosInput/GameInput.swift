@@ -240,6 +240,10 @@ public final class GameInput {
         escapeHoldDuration = escapeHold
     }
 
+    #if DEBUG
+    private var inputTimes = InputTimes()
+    #endif
+
     /// While true (the stream menu is open) no input reaches the host; a Home or Start press in progress is forgotten
     /// (Guide is released with the rest).
     public var paused = false {
@@ -563,7 +567,17 @@ public final class GameInput {
         announce(pad)
         gamepad.valueChangedHandler = { [weak self] gamepad, _ in
             let snapshot = Self.snapshot(gamepad)
-            MainActor.assumeIsolated { self?.send(snapshot, from: id) }
+            #if DEBUG
+            let event = gamepad.lastEventTimestamp
+            #endif
+            MainActor.assumeIsolated {
+                self?.send(snapshot, from: id)
+                #if DEBUG
+                if let line = self?.inputTimes.add(event: event, now: ProcessInfo.processInfo.systemUptime) {
+                    DiagLog.d("InputPerf", line)
+                }
+                #endif
+            }
         }
         for (index, touchpad) in pad.touchpads.enumerated() {
             touchpad.valueChangedHandler = { [weak self] _, x, y in
