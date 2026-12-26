@@ -121,7 +121,8 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   fades in.
   - A size measured on the way is set through `DuoMotion.glide`; without it the element jumps to its new size in one frame.
   - A settings list belongs to one arrangement (`duoSwap()`): in the other the leaving one is hidden at once, because its rows already have the new sizes,
-    and the new one fades in, on its focused row (`SettingsListScroll`). A page of circles keeps its views while `Duo.circleRows(_:)` stays the same, else it is drawn anew (`duoReflow`).
+    and the new one fades in, on its focused row (`SettingsListScroll`). A page of circles keeps its views while `Duo.circleRows(_:)` stays the same,
+    else it is drawn anew (`duoReflow`).
   - A page that cannot glide is swapped (`OverviewDuoStill`): a scrolled Game info that unfolds, and the upright one that bends or straightens. The old page
     stays as a picture of the window (`DuoPicture`) and fades out while the new one, laid out at once, fades in.
   - A panel that comes in on the way is held at its place in the window (`duoPinned`), because it is otherwise placed in a parent that still moves.
