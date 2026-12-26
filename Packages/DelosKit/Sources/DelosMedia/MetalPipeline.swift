@@ -322,6 +322,8 @@ final class MetalPipeline: @unchecked Sendable {
         var tick: RefreshTick
         var latest: Double
         var refresh: StreamPerf.Refresh
+        /// Lowest latency catching up: the frames that waited already. The refresh draws the newest of them when no other comes.
+        var held = 0
     }
 
     /// Hands the decoder's callbacks to the pipeline: the decoder is made in `init` before `self` can be captured.
@@ -630,7 +632,7 @@ final class MetalPipeline: @unchecked Sendable {
         let now = decodedAt ?? clock()
         return state.withLock { s in
             guard let parked = s.parked else { return false }
-            return decodedAt != nil || s.queue.waiting > 0 || now > parked.latest
+            return decodedAt != nil || s.queue.waiting > parked.held || now > parked.latest
         }
     }
 
@@ -639,8 +641,9 @@ final class MetalPipeline: @unchecked Sendable {
     private func resumeLocked(now: Double, decoded: Bool) -> ParkedRefresh? {
         let resumed = state.withLock { s -> (ParkedRefresh?, (refresh: StreamPerf.Refresh, released: ParkedRefresh)?) in
             guard let parked = s.parked else { return (nil, nil) }
-            guard now <= parked.latest else { return (nil, s.expireParked()) }
-            guard decoded || s.queue.waiting > 0 else { return (nil, nil) }
+            let over = now > parked.latest
+            if over, parked.held == 0 || s.queue.waiting == 0 { return (nil, s.expireParked()) }
+            guard decoded || over || s.queue.waiting > parked.held else { return (nil, nil) }
             s.parked = nil
             return (parked, nil)
         }
@@ -772,14 +775,18 @@ final class MetalPipeline: @unchecked Sendable {
         let (expired, latest, parked) = state.withLock {
             s -> ((refresh: StreamPerf.Refresh, released: ParkedRefresh)?, Double, Bool) in
             let expired = s.expireParked()
-            let latest = s.latestDrawing(for: tick, now: now)
+            var latest = s.latestDrawing(for: tick, now: now)
             refresh.margin = s.queue.phaseMargin
             refresh.window = latest - now
-            guard s.presentation.canDraw, s.arrival == nil, s.queue.waitsForFrame(before: latest), !s.showsGeneratedStep(at: tick)
+            guard s.presentation.canDraw, s.arrival == nil,
+                  s.queue.waitsForFrame(before: latest, catchUp: tick.onOutput && !s.frameGeneration.enabled),
+                  !s.showsGeneratedStep(at: tick)
             else {
                 return (expired, latest, false)
             }
-            s.parked = ParkedRefresh(tick: tick, latest: latest, refresh: refresh)
+            let held = s.queue.waiting
+            if held > 0 { latest = max(now, latest - FrameQueue<NumberedFrame>.heldMargin) }
+            s.parked = ParkedRefresh(tick: tick, latest: latest, refresh: refresh, held: held)
             return (expired, latest, true)
         }
         if let expired { perf?.tick(expired.refresh) }

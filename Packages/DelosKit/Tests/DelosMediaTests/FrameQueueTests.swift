@@ -69,23 +69,31 @@ enum QueueReplay {
     /// frame that arrives before then, and ends without a picture when none does.
     static func run(
         arrivals: [Double], pacing: FramePacing, fps: Int, display: VirtualDisplay, capacity: Int = 4, lead: Double = 1,
-        lost: Set<Int> = [], sources: [Double]? = nil, window: Double = 0, legacy: Bool = false, stranded: StrandedLatch? = nil
+        lost: Set<Int> = [], sources: [Double]? = nil, window: Double = 0, legacy: Bool = false, stranded: StrandedLatch? = nil,
+        catchUp: Bool = true
     ) -> QueueRun {
         var queue = FrameQueue<Int>(pacing: pacing, fps: fps, capacity: capacity, legacy: legacy)
         var run = QueueRun()
         let end = (arrivals.last ?? 0) + 0.1
         let ticks = display.refreshes(in: (arrivals.first ?? 0)...end)
         var next = 0
-        var parked: (presentation: Double, callback: Double, latest: Double)?
+        var parked: (presentation: Double, callback: Double, latest: Double, held: Bool)?
         func take(at presentation: Double, latest: Double) {
             if let taken = queue.take(at: presentation, refresh: display.refresh, latest: latest) {
                 run.shown.append((taken.frame, taken.due, presentation))
             }
         }
+        /// Lowest latency catching up: no newer frame came before `time`, so the one that waited is drawn.
+        func endHeld(before time: Double) {
+            guard let waiting = parked, waiting.held, time > waiting.latest else { return }
+            take(at: waiting.presentation, latest: waiting.latest)
+            parked = nil
+        }
         for (index, tick) in ticks.enumerated() where !lost.contains(index) {
             let callback = tick - lead * display.refresh
             // Frames that arrived before this refresh's callback; the first one resumes a waiting refresh
             while next < arrivals.count, arrivals[next] <= callback {
+                endHeld(before: arrivals[next])
                 queue.push(next, arrival: arrivals[next], source: sources?[next])
                 if let waiting = parked {
                     if let stranded, arrivals[next] <= waiting.callback + stranded.hold {
@@ -101,6 +109,7 @@ enum QueueReplay {
                 }
                 next += 1
             }
+            endHeld(before: callback)
             if let waiting = parked {
                 if stranded != nil {
                     // The waiting refresh still holds its drawable: the link skips this callback
@@ -111,8 +120,9 @@ enum QueueReplay {
                 parked = nil
             }
             let latest = callback + window
-            if queue.waitsForFrame(before: latest) {
-                parked = (tick, callback, latest)
+            if queue.waitsForFrame(before: latest, catchUp: catchUp) {
+                let held = queue.waiting > 0
+                parked = (tick, callback, held ? latest - FrameQueue<Int>.heldMargin : latest, held)
             } else {
                 take(at: tick, latest: latest)
             }
@@ -191,22 +201,28 @@ enum QueueReplay {
     }
 
     @Test func phaseLockWaitsOnlyForAFrameDueBeforeTheLatestDrawing() {
-        let queue = steadyPhaseLock(frames: 240)
+        var queue = steadyPhaseLock(frames: 240)
         // Frame 240 is due 4 ms after its host time
         let due = 240 * refresh + 0.004
-        #expect(queue.waitsForFrame(before: due + 1e-6))
-        #expect(!queue.waitsForFrame(before: due - 0.0001))
+        let waits1 = queue.waitsForFrame(before: due + 1e-6)
+        #expect(waits1)
+        let waits2 = queue.waitsForFrame(before: due - 0.0001)
+        #expect(!waits2)
         // The other modes never wait, except Balanced's late latch while no frame waits
         var smoothest = FrameQueue<Int>(pacing: .smoothness, fps: 120)
         smoothest.push(0, arrival: 1, source: 1)
         _ = smoothest.take(at: 2, refresh: refresh)
-        #expect(!smoothest.waitsForFrame(before: 3))
+        let waits3 = smoothest.waitsForFrame(before: 3)
+        #expect(!waits3)
         var balanced = FrameQueue<Int>(pacing: .balanced, fps: 120)
-        #expect(balanced.waitsForFrame(before: 3))
+        let waits4 = balanced.waitsForFrame(before: 3)
+        #expect(waits4)
         balanced.push(0, arrival: 1, source: 1)
-        #expect(!balanced.waitsForFrame(before: 3))
-        let legacy = FrameQueue<Int>(pacing: .balanced, fps: 120, legacy: true)
-        #expect(!legacy.waitsForFrame(before: 3))
+        let waits5 = balanced.waitsForFrame(before: 3)
+        #expect(!waits5)
+        var legacy = FrameQueue<Int>(pacing: .balanced, fps: 120, legacy: true)
+        let waits6 = legacy.waitsForFrame(before: 3)
+        #expect(!waits6)
     }
 
     @Test func phaseLockDropsTheFramesOfARefreshTheDisplayLinkSkipped() {
@@ -281,16 +297,53 @@ enum QueueReplay {
     @Test func lowestLatencyLatchesTheNewestFrameLate() {
         var queue = FrameQueue<Int>(pacing: .lowestLatency, fps: 120)
         // No frame waits at the callback: the refresh keeps its drawable for the next frame
-        #expect(queue.waitsForFrame(before: 1.002))
+        let waits7 = queue.waitsForFrame(before: 1.002)
+        #expect(waits7)
         // Two frames before the latest drawing time: the newest is shown at once, the older one dropped
         #expect(queue.push(0, arrival: 1.0005) == 1.0005)
         queue.push(1, arrival: 1.001)
-        #expect(!queue.waitsForFrame(before: 1.002))
+        let waits8 = queue.waitsForFrame(before: 1.002)
+        #expect(!waits8)
         #expect(queue.take(at: 1 + 2 * refresh, refresh: refresh, latest: 1.002)?.frame == 1)
         #expect(queue.counters.dropped == 1)
         // A frame decoded after that refresh's latest drawing time is shown at the next refresh
         queue.push(2, arrival: 1.003)
         #expect(queue.take(at: 1 + 3 * refresh, refresh: refresh, latest: 1.002 + refresh)?.frame == 2)
+    }
+
+    /// Pushes frame `i` 2 ms after callback `i - 1`, behind the frame that callback drew, and asks at callback `i`.
+    private func behindQueue(refreshes: Int, fps: Int = 120) -> (queue: FrameQueue<Int>, held: [Int]) {
+        var queue = FrameQueue<Int>(pacing: .lowestLatency, fps: fps)
+        var held: [Int] = []
+        queue.push(0, arrival: 0.99)
+        for refresh in 0..<refreshes {
+            let callback = 1 + Double(refresh) * self.refresh, latest = callback + 0.007
+            if queue.waitsForFrame(before: latest) {
+                held.append(refresh)
+                queue.push(refresh + 1, arrival: callback + 0.002)
+                _ = queue.take(at: callback + 2 * self.refresh, refresh: self.refresh, latest: latest)
+            } else {
+                _ = queue.take(at: callback + 2 * self.refresh, refresh: self.refresh, latest: latest)
+                queue.push(refresh + 1, arrival: callback + 0.002)
+            }
+        }
+        return (queue, held)
+    }
+
+    @Test func lowestLatencyCatchesUpWithOneDrop() {
+        // Every callback finds the frame that came just after the last one: a refresh late, for good
+        let limit = FrameQueue<Int>.followedLimit
+        let (queue, held) = behindQueue(refreshes: limit + 2)
+        // The first refresh tells the queue the display's rate
+        #expect(held == [limit + 1])
+        #expect(queue.counters.dropped == 1)
+        #expect(queue.waiting == 0)
+    }
+
+    @Test func lowestLatencyDoesNotCatchUpWithAStreamFasterThanTheDisplay() {
+        let (queue, held) = behindQueue(refreshes: 200, fps: 240)
+        #expect(held.isEmpty)
+        #expect(queue.counters.dropped == 0)
     }
 
     @Test func warpDoesNotAddAScheduledBufferToASteadyStream() {
