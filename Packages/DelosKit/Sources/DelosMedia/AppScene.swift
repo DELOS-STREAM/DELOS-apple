@@ -21,6 +21,11 @@ import UIKit
         guard let scene = current else { return nil }
         return scene.keyWindow ?? scene.windows.first
     }
+
+    /// The safe area of the app's window on this device, as its layout last reported it. What a view's body reads comes from here:
+    /// `UIWindow.safeAreaInsets` asks the root view for its status bar, which runs the whole interface's bodies again inside the one that
+    /// asked, and the stack of a device's main thread has no room for both.
+    public static var safeArea = UIEdgeInsets.zero
 }
 #endif
 
