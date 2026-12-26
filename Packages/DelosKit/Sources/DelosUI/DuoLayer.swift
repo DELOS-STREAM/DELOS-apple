@@ -87,7 +87,10 @@ extension DuoMotion {
 
 extension AnyTransition {
     /// A fade by its own times. Where a pose comes at once (closing, reduced motion's change in the dark) it is there and gone at once too.
-    static func duoFade(in arriving: Animation, out leaving: Animation) -> AnyTransition { AnyTransition(DuoFade(arriving: arriving, leaving: leaving)) }
+    /// [travels]: in a scene, where an old look of its own fades while the elements travel (``DuoLeaving``): then it is gone at once.
+    static func duoFade(in arriving: Animation, out leaving: Animation, travels: Bool = false) -> AnyTransition {
+        AnyTransition(DuoFade(arriving: arriving, leaving: leaving, travels: travels))
+    }
 }
 
 extension AnyTransition {
@@ -116,51 +119,30 @@ struct KeepsWidth: ViewModifier {
 }
 
 extension DuoMotion {
-    /// A panel leaves before what takes its place comes.
-    static let sideOut = Animation.easeOut(duration: 0.14)
     /// The pose has changed at once: nothing that comes or goes with it may take its time.
     @MainActor static var still: Bool { DuoDevice.shared.settling && current == nil }
 }
 
 extension View {
-    /// Stands at [rect] of the window (points) while what it is laid out in glides: a view that comes in on the way is placed in the final layout,
-    /// whose own place is still moving.
-    func duoPinned(_ rect: CGRect) -> some View {
-        self.visualEffect { effect, proxy in
-            let now = proxy.frame(in: .global)
-            return effect.offset(x: rect.minX - now.minX, y: rect.minY - now.minY)
-        }
-    }
-}
-
-extension View {
-    /// A settings list, and what stands under it, in the arrangement of one pose. In the other pose the leaving one is hidden at once, for its rows take
-    /// the new one's sizes and would lie over each other, and the new one fades in.
+    /// A settings list, and what stands under it, in the arrangement of one pose. In the other pose the next one takes its place at once and what is in
+    /// both travels (``DuoTravelScene``).
     func duoSwap() -> some View { modifier(DuoSwap()) }
 }
 
 private struct DuoSwap: ViewModifier {
     @Environment(\.duo) private var duo
-    /// The arrangement it was made for (``Duo/listAlone``).
-    @State private var alone: Bool?
 
-    func body(content: Content) -> some View {
-        let gone = alone != nil && alone != duo?.listAlone
-        content.opacity(gone ? 0 : 1)
-            .transaction(value: gone) { $0.animation = nil }
-            // Not as it appears: the first frame of the app does not know the device yet
-            .onChange(of: duo?.listAlone, initial: true) { _, now in if alone == nil { alone = now } }
-            .transition(duo == nil ? .opacity : .duoFade(in: .easeOut(duration: 0.25), out: .linear(duration: 0.05)))
-    }
+    func body(content: Content) -> some View { content.transition(duo == nil ? .opacity : .identity) }
 }
 
 private struct DuoFade: Transition {
     let arriving: Animation
     let leaving: Animation
+    let travels: Bool
 
     func body(content: Content, phase: TransitionPhase) -> some View {
         content.opacity(phase.isIdentity ? 1 : 0)
-            .animation(DuoMotion.still ? nil : phase == .didDisappear ? leaving : arriving, value: phase.isIdentity)
+            .animation(DuoMotion.still || travels && DuoTravel.shared.travelling ? nil : phase == .didDisappear ? leaving : arriving, value: phase.isIdentity)
     }
 }
 
