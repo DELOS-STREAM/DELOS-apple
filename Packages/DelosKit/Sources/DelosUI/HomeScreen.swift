@@ -1528,6 +1528,12 @@ private struct ChipSize: ViewModifier, Animatable {
     var from: Double
     var turns: Double
     var anchor = UnitPoint.center
+    @Environment(\.duo) private var duo
+
+    init(from: Double, turns: Double) {
+        self.from = from
+        self.turns = turns
+    }
 
     nonisolated var animatableData: Double {
         get { turns }
@@ -1540,8 +1546,11 @@ private struct ChipSize: ViewModifier, Animatable {
         return size
     }
 
-    func body(content: Content) -> some View {
-        content.scaleEffect(from + (1 - from) * (1 - (turns.rounded(.up) - turns)), anchor: anchor)
+    @ViewBuilder func body(content: Content) -> some View {
+        // Elsewhere no effect at all: also one of 1 puts the text on other pixels
+        if duo == nil { content } else {
+            content.scaleEffect(from + (1 - from) * (1 - (turns.rounded(.up) - turns)), anchor: anchor)
+        }
     }
 }
 
