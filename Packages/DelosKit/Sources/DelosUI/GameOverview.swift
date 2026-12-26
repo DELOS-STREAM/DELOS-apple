@@ -372,6 +372,7 @@ struct GameOverview: View {
             }
             .duoTravels(scene)
         }
+        .erased()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .environment(\.overviewLayout, fit)
         // Centred over the cue it points at, its caret down at it; its text says "below" (owner, 2026-12-18: anchored, it moves off
@@ -407,7 +408,7 @@ struct GameOverview: View {
         let start = layout.side + stage.safe.leading, duo = layout.duo != nil
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                if duo { duoFirstPage(content) } else { header(content) }
+                if duo { duoFirstPage(content).erased() } else { header(content) }
                 // A compact header's ratings and stats open the page (the glance strip)
                 if layout.compact, !duo, session.belowFold {
                     glance(content)
@@ -424,6 +425,7 @@ struct GameOverview: View {
                     // other section, Screenshots and videos included (owner, 2026-12-19)
                     ForEach(duo ? duoSections(content, side: side) : OverviewContent.pageSections(content.sections, banded: layout.band != nil), id: \.self) { section in
                         sectionView(section, content: content)
+                            .erased()
                             .padding(.top, stage.px(OverviewDuoSize.section(layout.duo)))
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
                                 session.sectionFrames[section.rawValue] = $0
@@ -439,6 +441,7 @@ struct GameOverview: View {
                         .modifier(PageLeave(shown: session.shown))
                 }
             }
+            .erased()
             .padding(.leading, stage.px(start))
             .padding(.trailing, stage.px(layout.side + stage.safe.trailing))
             // The last line scrolls up into the content area, clear of the hint bar (80 px more than the area's
@@ -447,6 +450,7 @@ struct GameOverview: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             // Touch shows its focus too: a first tap only focuses (focus-first), and the ring says so
             .overviewRingHost(session.ring, hidden: session.viewer != nil || !session.shown)
+            .erased()
             // iPhone Duo: the page's rise and sink are its content's. The scroll view itself jumped the whole way in one frame as the page
             // closed (iOS 27.2, 40 frames a second of a recording)
             .animation(travelling ? nil : session.shown ? OverviewMotion.settle : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageSink / 1000)) {
@@ -457,6 +461,7 @@ struct GameOverview: View {
         // The page's mask alone cuts it: on the way to another layout of iPhone Duo its parts may be outside the page (``DuoRoomEdge``)
         .scrollClipDisabled(duo)
         .scrollPosition(Binding(get: { session.position }, set: { session.position = $0 }))
+        .erased()
         .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { globalTop = $0 }
         .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, now in
             session.scroll = now
@@ -494,8 +499,10 @@ struct GameOverview: View {
                 }
             }
         }
+        .erased()
         .onChange(of: session.focus.focused) { _, now in focused(now, content: content) }
         .environment(\.focusReveal, nil)
+        .erased()
     }
 
     /// The page's elements as they travel on iPhone Duo, and where in the window they are seen: under the header, over the hints.
@@ -615,6 +622,7 @@ struct GameOverview: View {
                             .modifier(Rise(index: 4, delay: OverviewMotion.headerDelay, shown: session.shown))
                     }
                 }
+                .erased()
                 .padding(.top, stage.px(4))
                 .frame(width: fit.compact ? stage.px(fit.column) : nil, alignment: .leading)
                 .frame(maxWidth: fit.compact ? nil : .infinity, alignment: .leading)
@@ -630,12 +638,14 @@ struct GameOverview: View {
                         BandTrailer(session: session, media: content.media, index: trailer, band: band)
                     }
                 }
+                .erased()
                 .padding(.top, stage.px(OverviewSize.bandGap))
                 .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
                 // It stands on the first page: it fades out as the page sinks, never left whole until the overview goes
                 .modifier(PageLeave(shown: session.shown))
             }
           }
+          .erased()
           .padding(.top, stage.px(stage.contentArea().top))
           .padding(.bottom, stage.px(fit.band != nil ? OverviewSize.cueRoom : 0))
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -672,6 +682,7 @@ struct GameOverview: View {
         }
         // A tablet's first page grows to hold its band
         .frame(minHeight: firstPage, maxHeight: fit.band != nil ? nil : firstPage)
+        .erased()
     }
 
     /// Play and App settings: they breathe apart around the focused one (OverviewGaps.BUTTONS, resting at the focus air). [widths]: how wide

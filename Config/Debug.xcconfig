@@ -7,3 +7,10 @@ SWIFT_OPTIMIZATION_LEVEL = -Onone
 ONLY_ACTIVE_ARCH = YES
 DEBUG_INFORMATION_FORMAT = dwarf
 ENABLE_TESTABILITY = YES
+
+// A simulator gives the main thread 8 MB of stack, a device 1 MB: with the device's size a view body nested too deep ends DELOS in the
+// simulator too, not on the player's iPhone first. The size belongs to the main executable, so its code is not in a debug library.
+ENABLE_DEBUG_DYLIB[sdk=iphonesimulator*] = NO
+ENABLE_DEBUG_DYLIB[sdk=appletvsimulator*] = NO
+OTHER_LDFLAGS[sdk=iphonesimulator*] = $(inherited) -Wl,-stack_size,0x100000
+OTHER_LDFLAGS[sdk=appletvsimulator*] = $(inherited) -Wl,-stack_size,0x100000
