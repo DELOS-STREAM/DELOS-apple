@@ -94,7 +94,14 @@ struct DuoTabs<ID: Hashable>: View {
     var body: some View {
         let font = DelosFonts.figtreeFont(stage.tpx(DuoSettings.valueSize), weight: 600)
         let label = tabs.first { $0.id == selected }.map { Double(DelosFonts.width($0.label, font)) / stage.scale + ($0.badge > 0 ? 40 : 0) } ?? 0
-        let widths = DuoSettings.tabs(width: width, count: tabs.count, label: label.rounded(.up) + 1)
+        // On the way to another layout of iPhone Duo the row is as wide as it is at that moment
+        DuoSized(rest: CGSize(width: stage.px(width), height: stage.px(DuoSettings.tabsHeight))) { size in
+            row(DuoSettings.tabs(width: size.width / stage.scale, count: tabs.count, label: label.rounded(.up) + 1))
+        }
+        .duoTravel("tabs")
+    }
+
+    private func row(_ widths: (selected: Double, other: Double)) -> some View {
         SelectionPillHost(selected: AnyHashable(selected)) {
             HStack(spacing: stage.px(DuoSettings.tabGap)) {
                 ForEach(tabs) { tab in
@@ -173,6 +180,7 @@ struct DuoSettingRow: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: stage.px(DuoSettings.iconGap)) {
                 SymbolView(symbol: row.icon, size: 34, color: focused ? colors.accent2Text : colors.accent2Text.opacity(0.62), filled: focused)
+                    .duoTravel(row.element("icon"))
                     .frame(width: stage.px(DuoSettings.icon))
                 line
             }
@@ -185,11 +193,11 @@ struct DuoSettingRow: View {
                     .padding(.leading, stage.px(DuoSettings.textStart))
                     .padding(.bottom, stage.px(DuoSettings.rowBottom))
                     // Once the plate, which is still on its way, stands around it; gone before the plate has left it
-                    .transition(.duoFade(in: .easeOut(duration: 0.2).delay(0.2), out: .easeOut(duration: 0.05)))
+                    .transition(.duoFade(in: .easeOut(duration: 0.2).delay(0.2), out: .easeOut(duration: 0.05), travels: true))
             }
         }
         // What the row opens with moves with it and shows as far as the row is open
-        .clipShape(RowOpening())
+        .modifier(CutByRow())
         .geometryGroup()
     }
 
@@ -201,12 +209,12 @@ struct DuoSettingRow: View {
             HStack(spacing: stage.px(DuoSettings.iconGap)) {
                 texts.frame(maxWidth: .infinity, alignment: .leading)
                 dot
-                SettingSwitch(on: on).touchStep(onStep)
+                SettingSwitch(on: on).touchStep(onStep).duoTravel(row.element("value"))
             }
         case .action, .text, .appSettings:
             HStack(spacing: stage.px(12)) {
                 nameAndValue
-                SymbolView(symbol: Symbols.chevronRight, size: 30, color: focused ? colors.accent2Text : colors.text3)
+                SymbolView(symbol: Symbols.chevronRight, size: 30, color: focused ? colors.accent2Text : colors.text3).duoTravel(row.element("open"))
             }
         case .choice, .slider, .info:
             nameAndValue
@@ -235,16 +243,19 @@ struct DuoSettingRow: View {
     private func value(_ text: String) -> some View {
         HStack(spacing: stage.px(12)) {
             dot
-            if let swatch = row.swatch { Circle().fill(swatch.color).frame(width: stage.px(24), height: stage.px(24)) }
-            Text(text)
-                .font(DelosFonts.figtree(stage.tpx(DuoSettings.valueSize)))
-                .foregroundStyle(colors.text2.color)
-                .lineLimit(2)
+            HStack(spacing: stage.px(12)) {
+                if let swatch = row.swatch { Circle().fill(swatch.color).frame(width: stage.px(24), height: stage.px(24)) }
+                Text(text)
+                    .font(DelosFonts.figtree(stage.tpx(DuoSettings.valueSize)))
+                    .foregroundStyle(colors.text2.color)
+                    .lineLimit(2)
+            }
+            .duoTravel(row.element("value"), size: DuoSettings.valueSize, wraps: true, anchor: .topTrailing)
         }
     }
 
     @ViewBuilder private var dot: some View {
-        if let note = row.gpuFit, StreamSettingsForm.showsGpuFitDot(row.id) { ToneDot(tone: note.state.tone) }
+        if let note = row.gpuFit, StreamSettingsForm.showsGpuFitDot(row.id) { ToneDot(tone: note.state.tone).duoTravel(row.element("tone")) }
     }
 
     /// The value as the row shows it at rest; nil for a switch and for an action that says nothing.
@@ -261,24 +272,26 @@ struct DuoSettingRow: View {
                 .foregroundStyle(colors.text.color)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-            if let subtitle = row.productSubtitle { small(subtitle) }
+                .duoTravel(row.element("name"), size: DuoSettings.nameSize, wraps: true)
+            if let subtitle = row.productSubtitle { small(subtitle, "subtitle") }
             if row.isBeta || row.customLine != nil {
                 HStack(spacing: stage.px(10)) {
-                    if row.isBeta { BetaBadge() }
-                    if row.customLine != nil { CustomBadge() }
+                    if row.isBeta { BetaBadge().duoTravel(row.element("beta")) }
+                    if row.customLine != nil { CustomBadge().duoTravel(row.element("custom")) }
                 }
                 .padding(.top, stage.px(2))
             }
-            if let line = row.customLine ?? row.note { small(line) }
+            if let line = row.customLine ?? row.note { small(line, "note") }
         }
     }
 
-    private func small(_ text: String) -> some View {
+    private func small(_ text: String, _ part: String) -> some View {
         Text(text)
             .font(DelosFonts.figtree(stage.tpx(21)))
             .foregroundStyle(colors.text3.color)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
+            .duoTravel(row.element(part), wraps: true)
     }
 
     // MARK: Under it, with the focus
@@ -294,18 +307,19 @@ struct DuoSettingRow: View {
                         .foregroundStyle(colors.text2.color)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .duoTravel(row.element("help"), wraps: true)
                 }
-                if !row.enabled { small(L("settings_screen_unavailable")) }
+                if !row.enabled { small(L("settings_screen_unavailable"), "unavailable") }
                 // Why DELOS Pearl or DELOS Tide is grey must be readable on the closed device too
-                if let note = row.gpuFit, note.state != .fits { GpuFitHelp(note: note) }
-                if let impact = row.impact { ImpactChips(impact: impact, focused: true).modifier(Greyed(on: !row.enabled)) }
+                if let note = row.gpuFit, note.state != .fits { GpuFitHelp(note: note).duoTravel(row.element("fit")) }
+                if let impact = row.impact { ImpactChips(impact: impact, focused: true).duoTravel(row.element("chips")).modifier(Greyed(on: !row.enabled)) }
                 }
                 // Gone before the control under it moves up
-                .transition(.duoFade(in: .easeOut(duration: 0.24).delay(0.1), out: .easeOut(duration: 0.1)))
+                .transition(.duoFade(in: .easeOut(duration: 0.24).delay(0.1), out: .easeOut(duration: 0.1), travels: true))
             }
             // The value moves with its pill as the picture unfolds
             control.geometryGroup().modifier(Greyed(on: !row.enabled))
-            if row.customLine != nil, let onReset { RowResetButton(focused: row.enabled, onReset: onReset) }
+            if row.customLine != nil, let onReset { RowResetButton(focused: row.enabled, onReset: onReset).duoTravel(row.element("reset")) }
         }
     }
 
@@ -314,8 +328,8 @@ struct DuoSettingRow: View {
     @ViewBuilder private var control: some View {
         switch row.value {
         case let .choice(label, options, selected):
-            SelectorPill(focused: true) {
-                ChoiceValue(index: selected ?? 0, count: options.count, arrows: colors.accent2Text, onStep: onStep, spread: true) {
+            SelectorPill(focused: true, element: row.element("pill")) {
+                ChoiceValue(index: selected ?? 0, count: options.count, arrows: colors.accent2Text, onStep: onStep, spread: true, element: row.element("value")) {
                     HStack(spacing: stage.px(12)) {
                         if let swatch = row.swatch { Circle().fill(swatch.color).frame(width: stage.px(24), height: stage.px(24)) }
                         MarqueeLabel(text: label, active: true)
@@ -325,9 +339,9 @@ struct DuoSettingRow: View {
                 }
             }
         case let .slider(value, range, step, divisor, unit):
-            SelectorPill(focused: true) {
+            SelectorPill(focused: true, element: row.element("pill")) {
                 SettingSlider(value: value, range: range, step: step, divisor: divisor, unit: unit, minText: row.sliderMinText, zones: row.sliderZones,
-                              focused: true, fill: true, onChange: onSlide)
+                              focused: true, fill: true, element: row.element("value"), onChange: onSlide)
             }
         default:
             EmptyView()
@@ -335,10 +349,16 @@ struct DuoSettingRow: View {
     }
 }
 
+private struct CutByRow: ViewModifier {
+    func body(content: Content) -> some View { content.clipShape(RowOpening(open: DuoTravel.shared.travelling)) }
+}
+
 /// All of a row's height, and past its sides and top, where a slider's glow and a focus lift reach.
 private struct RowOpening: Shape {
+    /// Its parts travel between two layouts, in from outside of it.
+    let open: Bool
     func path(in rect: CGRect) -> Path {
-        Path(CGRect(x: rect.minX - 200, y: rect.minY - 200, width: rect.width + 400, height: rect.height + 200))
+        Path(open ? rect.insetBy(dx: -4000, dy: -4000) : CGRect(x: rect.minX - 200, y: rect.minY - 200, width: rect.width + 400, height: rect.height + 200))
     }
 }
 
@@ -753,6 +773,28 @@ extension AppearanceForm {
     }
 }
 
+extension View {
+    /// The glass under a settings list's help dock. The help travels from the dock of iPhone Duo's upright inner display into the panel under the fold.
+    func duoHelpDock() -> some View { modifier(DuoHelpDock()).duoTravel("help", look: "dock", surface: true) }
+}
+
+private struct DuoHelpDock: ViewModifier {
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: stage.px(28))
+        content
+            .duoInk()
+            .background {
+                DuoSurface {
+                    GlassShape(shape, tint: colors.surface, role: .panel)
+                        .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                }
+            }
+    }
+}
+
 /// Stands unseen in a settings screen and passes its focused row's [help] to the panel. Under the open search the screen is ``EnvironmentValues/covered``
 /// and passes nothing; it passes its help again when the search closes, although that help has not changed.
 struct DuoHelpSource: View {
@@ -847,10 +889,14 @@ private struct DuoHelpCard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .clipShape(shape)
+        .duoInk()
         .background {
-            GlassShape(shape, tint: colors.surface, role: .panel)
-                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            DuoSurface {
+                GlassShape(shape, tint: colors.surface, role: .panel)
+                    .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            }
         }
+        .duoTravel("help", look: [stage.width, low ? 1 : 0], surface: true)
     }
 
     /// The heights the sizes' drawing may have, stage pixels: it gets smaller before the panel scrolls (L12).

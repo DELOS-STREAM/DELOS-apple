@@ -119,7 +119,7 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
         let edges = SettingsHeaderLayout.edges(stage)
         let titleHeight = max(height - DuoSettings.tabsGap - DuoSettings.tabsHeight, DuoSettings.titleLine)
         return VStack(alignment: .leading, spacing: stage.px(DuoSettings.tabsGap)) {
-            title().frame(maxWidth: .infinity, minHeight: stage.px(titleHeight), maxHeight: stage.px(titleHeight), alignment: .leading)
+            title().duoTravel("title", size: SettingsHeaderLayout.titleSize(stage)).frame(maxWidth: .infinity, minHeight: stage.px(titleHeight), maxHeight: stage.px(titleHeight), alignment: .leading)
             DuoTabs(tabs: tabs, selected: selected, width: stage.width - edges.left - edges.right, onSelect: onSelect)
         }
         .padding(.leading, stage.px(edges.left))
@@ -159,10 +159,12 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
                                  afterLit: focus.isFocused(AnyHashable(buttonID)), axis: .horizontal, sign: -1)
             }
             title()
+                .duoTravel(untitled ? nil : "title", size: SettingsHeaderLayout.titleSize(stage))
                 .frame(width: stage.px(titleRoom), alignment: .leading)
                 .opacity(untitled ? 0 : 1)
                 .offset(x: stage.px(edges.left))
             button()
+                .duoTravel("header-button")
                 .offset(x: stage.px(stage.width - end - size))
         }
         .frame(maxWidth: .infinity, alignment: .leading)

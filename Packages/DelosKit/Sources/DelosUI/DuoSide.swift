@@ -12,15 +12,9 @@ struct DuoSide: View {
             panel
                 .environment(\.stage, duo.stage(in: side))
                 .duoPlaced(side, in: duo)
-                .modifier(DuoSideMotion(travels: travels))
-        }
-    }
-
-    /// The panel's parts and its screen's travel between iPhone Duo's layouts (``DuoTravelScene/shell``); a settings list keeps its own motion.
-    private var travels: Bool {
-        switch entry.screen {
-        case .settings, .appSettings, .playStationSettings, .debugInfo: false
-        default: true
+                // The panel's parts and its screen's travel between iPhone Duo's layouts (``DuoTravelScene/shell``)
+                .duoTravels(.shell, part: "side")
+                .transition(.duoEnters(DuoMotion.side))
         }
     }
 
@@ -43,18 +37,6 @@ struct DuoSide: View {
         case .tutorial: TutorialDuoSide()
         case .boot: Color.clear
         default: DuoSideRest()
-        }
-    }
-}
-
-private struct DuoSideMotion: ViewModifier {
-    let travels: Bool
-
-    func body(content: Content) -> some View {
-        if travels {
-            content.duoTravels(.shell, part: "side").transition(.duoEnters(DuoMotion.side))
-        } else {
-            content.transition(.duoFade(in: DuoMotion.side, out: .easeOut(duration: Motion.exit / 1000)))
         }
     }
 }

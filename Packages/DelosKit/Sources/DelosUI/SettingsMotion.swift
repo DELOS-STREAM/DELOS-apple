@@ -123,10 +123,13 @@ struct PlateSurface: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        RowPlateFill()
-            .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
-            .background { PlateGlow(size: size, tint: tint) }
-            .frame(width: size.width, height: size.height)
+        DuoSized(rest: size) { size in
+            RowPlateFill()
+                .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
+                .background { PlateGlow(size: size, tint: tint) }
+                .frame(width: size.width, height: size.height)
+        }
+        .duoTravel("plate")
     }
 }
 
@@ -146,6 +149,10 @@ struct SettingsRows<Content: View>: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
+        list.duoRoom(SettingsListScroll.room)
+    }
+
+    @ViewBuilder private var list: some View {
         if rowCarriesHelp {
             DuoRows(rows: rows, focus: focus) { content }
         } else {
@@ -458,7 +465,7 @@ private struct SelectionPillBody: View {
     @Environment(\.reducedMotion) private var reduced
 
     /// While iPhone Duo's picture unfolds or turns the pill lies on its tab and moves with it.
-    private var riding: CGRect? { duo == rested || !visible ? nil : target }
+    private var riding: CGRect? { duo == rested && !DuoTravel.shared.travelling || !visible ? nil : target }
 
     var body: some View {
         Capsule()
