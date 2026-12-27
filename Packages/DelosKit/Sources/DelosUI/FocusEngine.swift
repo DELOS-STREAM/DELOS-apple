@@ -675,12 +675,19 @@ struct FocusScroll<Content: View>: View {
                     guard abs(new - old) > 1 else { return }
                     let reveal = reveal
                     if anchor == nil, DuoDevice.shared.settling, let middle = reveal.middle {
-                        return glide.jump(to: min(max(middle.item - new / 2, 0), max(middle.content - new, 0)))
+                        return glide.turn(to: min(max(middle.item - new / 2, 0), max(middle.content - new, 0)))
                     }
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(60))
                         reveal.viewportResized()
                     }
+                }
+                // The scroll view goes no further than its last layout allowed: once a narrower one allows more, the item comes to the middle
+                .onScrollGeometryChange(for: GlideGeometry.self) { GlideGeometry($0, axis: axis) } action: { old, now in
+                    guard anchor == nil, DuoDevice.shared.settling, now.maxOffset > old.maxOffset + 1, let middle = reveal.middle else { return }
+                    let room = middle.content - now.maxOffset
+                    let target = min(max(middle.item - room / 2, 0), now.maxOffset)
+                    if abs(target - now.offset) > 1 { glide.turn(to: target) }
                 }
                 .onChange(of: anchor, initial: true) { _, now in reveal.anchor = now }
                 .onAppear {
