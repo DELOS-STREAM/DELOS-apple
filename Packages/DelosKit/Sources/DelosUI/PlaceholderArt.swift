@@ -7,6 +7,8 @@ import SwiftUI
 struct PlaceholderArt: View {
     /// The title's size where the cover is one picture in every pose (iPhone Duo, ``CoverTitle/whole(_:wide:)``); nil: ``titleSize`` there too.
     var whole: Double?
+    /// The glyph's share of its size and place there, for a cover whose glyph is as large at every size elsewhere (the tutorial's).
+    var wholeGlyph = 1.0
     let hue: Double
     let hue2: Double
     let icon: String
@@ -33,7 +35,7 @@ struct PlaceholderArt: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let size = proxy.size
+            let size = proxy.size, onePicture = duo != nil && duo?.pose != .tent, share = onePicture ? wholeGlyph : 1
             ZStack(alignment: .topLeading) {
                 // linear-gradient(165deg, hsl(hue 58% 24%), hsl(hue2 50% 10%))
                 Rectangle().fill(Self.cssLinear(165, size: size, [hsl(hue, 58, 24).color, hsl(hue2, 50, 10).color]))
@@ -41,12 +43,12 @@ struct PlaceholderArt: View {
                                                 [.init(color: hsl(hue, 85, 48, 0.9).color, location: 0), .init(color: hsl(hue, 85, 48, 0).color, location: 0.58)]))
                 Rectangle().fill(Self.cssRadial(UnitPoint(x: 0.74, y: 0.22), size: size,
                                                 [.init(color: hsl(hue2, 90, 66, 0.95).color, location: 0), .init(color: hsl(hue2, 90, 66, 0).color, location: 0.42)]))
-                SymbolView(symbol: icon, size: glyphSize, color: RGBA(red: 1, green: 1, blue: 1, alpha: glyphAlpha), filled: true)
+                SymbolView(symbol: icon, size: glyphSize * share, color: RGBA(red: 1, green: 1, blue: 1, alpha: glyphAlpha), filled: true)
                     .fixedSize()
                     .frame(width: size.width, alignment: .trailing)
-                    .offset(x: -stage.px(glyphRight), y: size.height * glyphTop)
+                    .offset(x: -stage.px(glyphRight * share), y: size.height * glyphTop)
                 if let title {
-                    let full = stage.tpx(duo == nil || duo?.pose == .tent ? titleSize : whole ?? titleSize)
+                    let full = stage.tpx(onePicture ? whole ?? titleSize : titleSize)
                     let fitted = titleFit
                         ? CoverTitle.fitSize(full, room: size.width - 2 * stage.px(titleInset), widest: PlaceholderTitle.widestWord(title, size: full))
                         : full

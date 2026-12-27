@@ -227,21 +227,24 @@ struct TutorialLessonPage<Content: View>: View {
 
     private func words(pill: Bool) -> some View {
         VStack(alignment: .leading, spacing: stage.px(stage.compact ? 16 : 24)) {
-            TutorialKicker(text: kicker).tutorialStagger(entrance, 0)
+            TutorialKicker(text: kicker).duoTravel("kicker", wraps: true).tutorialStagger(entrance, 0)
             Text(title)
                 .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 50 : 68), .bold))
                 .foregroundStyle(colors.text.color)
                 .fixedSize(horizontal: false, vertical: true)
+                .duoTravel("title", size: stage.compact ? 50 : 68, wraps: true)
                 .tutorialStagger(entrance, 70)
             GlyphTextView(text: text, size: stage.compact ? 28 : 31, color: colors.text2, lineHeight: 1.45)
+                .duoTravel("text", size: stage.compact ? 28 : 31, wraps: true)
                 .tutorialStagger(entrance, 140)
             if pill {
                 TutorialTryPill(glyphs: glyphs, action: action, step: step, success: success)
+                    .duoTravel("try", wraps: true)
                     .padding(.top, stage.px(18))
                     .tutorialStagger(entrance, 220)
             }
             // Its room is kept from the start, so the page never moves when Continue appears (L1: the text stays in the content area)
-            TutorialContinueLine(shown: continueShown && !success)
+            TutorialContinueLine(shown: continueShown && !success).duoTravel("continue")
         }
     }
 
@@ -303,10 +306,42 @@ private struct TutorialStageCard<Content: View>: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.duoScene) private var scene
+    @Environment(\.duoPlace) private var place
+
+    /// Its surface among what travels between iPhone Duo's layouts; what stands on it steps back with it.
+    static var element: String { "stage" }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: stage.px(44), style: .continuous)
         ZStack {
+            DuoSurface { surface }.duoTravel(Self.element)
+            if clipsContent {
+                GeometryReader { proxy in
+                    content().frame(width: proxy.size.width, height: proxy.size.height).clipShape(edge(proxy))
+                }
+            } else {
+                // The Game info card sits over the covers; their row already clips itself.
+                content().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .animation(.easeOut(duration: 0.4), value: success)
+    }
+
+    /// Its content ends where the surface does, also on the way.
+    private func edge(_ proxy: GeometryProxy) -> StageEdge {
+        let rest = proxy.frame(in: .named(DuoRoom.space)), now = place.flatMap { scene?.drawn(Self.element, rest: rest, place: $0).rect } ?? rest
+        return StageEdge(rect: now.offsetBy(dx: -rest.minX, dy: -rest.minY), corner: stage.px(44))
+    }
+
+    private struct StageEdge: Shape {
+        let rect: CGRect
+        let corner: CGFloat
+        nonisolated func path(in _: CGRect) -> Path { Path(roundedRect: rect, cornerRadius: corner, style: .continuous) }
+    }
+
+    private var surface: some View {
+        let shape = RoundedRectangle(cornerRadius: stage.px(44), style: .continuous)
+        return ZStack {
             // Liquid Glass under an ancestor clip cannot sample its backdrop.
             GlassShape(shape, tint: colors.surface.opacity(0.55), role: .panel)
             let breathes = LightLook.loops(reduced: reduced)
@@ -328,15 +363,8 @@ private struct TutorialStageCard<Content: View>: View {
             }
             .clipShape(shape)
             .allowsHitTesting(false)
-            if clipsContent {
-                content().frame(maxWidth: .infinity, maxHeight: .infinity).clipShape(shape)
-            } else {
-                // The Game info card sits over the covers; their row already clips itself.
-                content().frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
         }
         .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-        .animation(.easeOut(duration: 0.4), value: success)
     }
 }
 
@@ -523,6 +551,7 @@ struct TutorialProgress: View {
                     .frame(width: stage.px(i == index ? 56 : 14), height: stage.px(8))
             }
         }
+        .duoTravel("progress")
         .accessibilityHidden(true)
     }
 }
@@ -530,6 +559,8 @@ struct TutorialProgress: View {
 /// A big choice card of "How do you play?" (`TutorialChoiceCard`): a large icon, the title and one line; the usual focus.
 /// [scale] shrinks the card, its corner, padding and icon to fit a short stage (``TutorialInputFit``); its text keeps its size.
 struct TutorialChoiceCard: View {
+    /// Its name among what travels between iPhone Duo's layouts: the surface, the icon, the badge and the texts go by themselves, together.
+    let element: String
     let title: String
     let note: String
     let icon: String
@@ -564,19 +595,28 @@ struct TutorialChoiceCard: View {
         let padding = stage.px(TutorialInputFit.cardPadding * scale)
         let shape = RoundedRectangle(cornerRadius: stage.px(TutorialInputFit.cardCorner * scale), style: .continuous)
         ZStack(alignment: .topLeading) {
-            // Never clipped: Liquid Glass under a clip renders as a flat grey plate, the backdrop unseen
-            GlassShape(shape, tint: colors.surface, role: .panel)
-            if focused {
-                RadialGradient(colors: [colors.accent.opacity(0.16).color, .clear], center: UnitPoint(x: 0.25, y: 0.3),
-                               startRadius: 0, endRadius: stage.px(stage.compact ? 540 : 400 * scale))
-                    .clipShape(shape)
+            DuoSurface {
+                ZStack {
+                    // Never clipped: Liquid Glass under a clip renders as a flat grey plate, the backdrop unseen
+                    GlassShape(shape, tint: colors.surface, role: .panel)
+                    if focused {
+                        RadialGradient(colors: [colors.accent.opacity(0.16).color, .clear], center: UnitPoint(x: 0.25, y: 0.3),
+                                       startRadius: 0, endRadius: stage.px(stage.compact ? 540 : 400 * scale))
+                            .clipShape(shape)
+                    }
+                }
+                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                .overlay(shape.inset(by: -stage.px(6)).stroke(colors.accent.color, lineWidth: stage.px(4)).opacity(focused ? 1 : 0))
             }
+            .duoTravel(element)
             if let stack {
                 SymbolView(symbol: icon, size: TutorialInputFit.stackIcon * scale, color: focused ? colors.accentText : colors.text2, filled: focused)
                     .frame(width: stage.px(stack.icon.right - stack.icon.left), height: stage.px(stack.icon.bottom - stack.icon.top))
+                    .duoTravel("\(element)-icon", size: TutorialInputFit.stackIcon * scale, pair: element, anchor: .center)
                     .offset(x: stage.px(stack.icon.left), y: stage.px(stack.icon.top))
             } else {
                 SymbolView(symbol: icon, size: TutorialInputFit.cardIcon * scale * iconShare, color: focused ? colors.accentText : colors.text2, filled: focused)
+                    .duoTravel("\(element)-icon", size: TutorialInputFit.cardIcon * scale * iconShare, pair: element, anchor: .center)
                     .padding(padding)
             }
             if let badge {
@@ -588,6 +628,7 @@ struct TutorialChoiceCard: View {
                 .padding(.vertical, stage.px(8))
                 .background(Capsule().fill(tutorialGreen.opacity(0.14).color))
                 .fixedSize()
+                .duoTravel("\(element)-badge", pair: element)
                 if let at = stack?.badge {
                     // Where the stacked card's layout put it: on the title's line, or in the top right corner
                     chip.offset(x: stage.px(at.left), y: stage.px(at.top))
@@ -596,42 +637,38 @@ struct TutorialChoiceCard: View {
                 }
             }
             if let stack {
-                VStack(alignment: .leading, spacing: stage.px(TutorialInputFit.textGap)) {
-                    Text(title).font(DelosFonts.unbounded(stage.tpx(Self.titleSize(stage)), .bold)).foregroundStyle(colors.text.color)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !brief {
-                        Text(note)
-                            .font(DelosFonts.figtree(stage.tpx(27)))
-                            .foregroundStyle(colors.text2.color)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+                texts
                 .frame(width: stage.px(stack.text.right - stack.text.left), alignment: .leading)
                 .offset(x: stage.px(stack.text.left), y: stage.px(stack.text.top))
             } else {
-            VStack(alignment: .leading, spacing: stage.px(TutorialInputFit.textGap)) {
-                Text(title).font(DelosFonts.unbounded(stage.tpx(Self.titleSize(stage)), .bold)).foregroundStyle(colors.text.color)
-                if !brief {
-                    Text(note)
-                        .font(DelosFonts.figtree(stage.tpx(27)))
-                        .foregroundStyle(colors.text2.color)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(padding)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                texts
+                    .padding(padding)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
         }
         .frame(width: stage.px(stack?.width ?? TutorialInputFit.cardWidth * scale),
                height: stage.px(stack?.height ?? TutorialInputFit.cardHeight * scale))
-        .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-        .overlay(shape.inset(by: -stage.px(6)).stroke(colors.accent.color, lineWidth: stage.px(4)).opacity(focused ? 1 : 0))
         // Where the page draws this card's focus glow (``TutorialCardGlows``), inside the lift so the glow grows with it
         .anchorPreference(key: TutorialCardGlows.Key.self, value: .bounds) {
-            [TutorialCardGlows.Card(bounds: $0, corner: TutorialInputFit.cardCorner * scale, focused: focused)]
+            [TutorialCardGlows.Card(element: element, bounds: $0, corner: TutorialInputFit.cardCorner * scale, focused: focused)]
         }
         .scaleEffect(focused ? 1.05 : 1)
         .animation(Motion.spring(Motion.focus), value: focused)
+    }
+
+    private var texts: some View {
+        VStack(alignment: .leading, spacing: stage.px(TutorialInputFit.textGap)) {
+            Text(title).font(DelosFonts.unbounded(stage.tpx(Self.titleSize(stage)), .bold)).foregroundStyle(colors.text.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .duoTravel("\(element)-title", size: Self.titleSize(stage), wraps: true, pair: element)
+            if !brief {
+                Text(note)
+                    .font(DelosFonts.figtree(stage.tpx(27)))
+                    .foregroundStyle(colors.text2.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .duoTravel("\(element)-note", wraps: true, pair: element)
+            }
+        }
     }
 }
 
@@ -642,6 +679,7 @@ struct TutorialChoiceCard: View {
 /// the glass never sees it, and the cards stay dark as on Android: the ring, a faint pool and the icon.
 struct TutorialCardGlows: View {
     struct Card: Equatable {
+        let element: String
         let bounds: Anchor<CGRect>
         let corner: Double
         let focused: Bool
@@ -655,6 +693,8 @@ struct TutorialCardGlows: View {
     let cards: [Card]
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.duoScene) private var scene
+    @Environment(\.duoPlace) private var place
 
     var body: some View {
         if !LightLook.on { glows }
@@ -662,7 +702,13 @@ struct TutorialCardGlows: View {
 
     private var glows: some View {
         GeometryReader { proxy in
-            let frames = cards.map { (rect: proxy[$0.bounds], corner: stage.px($0.corner)) }
+            // On iPhone Duo's way to another layout the glow and the cut around the cards go with the cards
+            let origin = proxy.frame(in: .named(DuoRoom.space)).origin
+            let drawn = cards.map { card in
+                let rest = proxy[card.bounds].offsetBy(dx: origin.x, dy: origin.y)
+                return place.flatMap { scene?.drawn(card.element, rest: rest, place: $0) } ?? (rect: rest, opacity: 1)
+            }
+            let frames = zip(cards, drawn).map { (rect: $1.rect.offsetBy(dx: -origin.x, dy: -origin.y), corner: stage.px($0.corner)) }
             ForEach(Array(cards.enumerated()), id: \.offset) { i, card in
                 RoundedRectangle(cornerRadius: frames[i].corner, style: .continuous)
                     .fill(colors.glow.color)
@@ -671,22 +717,24 @@ struct TutorialCardGlows: View {
                     .position(x: frames[i].rect.midX, y: frames[i].rect.midY)
                     .opacity(card.focused ? 1 : 0)
                     .animation(Motion.spring(Motion.focus), value: card.focused)
+                    .opacity(drawn[i].opacity)
             }
-            .clipShape(OutsideShape(cards: frames, reach: stage.px(120)), style: FillStyle(eoFill: true))
+            // A card that steps back for another one on the way cuts nothing out of that one's glow
+            .clipShape(OutsideShape(cards: frames.indices.filter { drawn[$0].opacity > 0.05 }.map { frames[$0] }, reach: stage.px(120)))
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
 
-/// Everything [reach] round the cards but the cards themselves, for an even-odd clip: what lies outside every card.
+/// Everything [reach] round the cards but the cards themselves: what lies outside every card, also where two of them meet.
 private struct OutsideShape: Shape {
     let cards: [(rect: CGRect, corner: CGFloat)]
     let reach: CGFloat
 
     func path(in rect: CGRect) -> Path {
         var path = Path(rect.insetBy(dx: -reach, dy: -reach))
-        for card in cards { path.addPath(Path(roundedRect: card.rect, cornerRadius: card.corner, style: .continuous)) }
+        for card in cards { path = path.subtracting(Path(roundedRect: card.rect, cornerRadius: card.corner, style: .continuous)) }
         return path
     }
 }
@@ -854,6 +902,7 @@ struct TutorialChip: View {
         .padding(.vertical, stage.px(14))
         .background(GlassShape(Capsule(), tint: colors.surface2, role: .badge))
         .overlay(Capsule().strokeBorder(tint.opacity(0.5).color, lineWidth: stage.px(1)))
+        .duoTravel("chip-\(icon)", pair: "stage")
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 }
@@ -972,11 +1021,12 @@ struct TutorialEndPage: View {
                 // C: the check in the kicker's row
                 HStack(spacing: stage.px(EndSize.smallRowGap)) {
                     check(EndSize.checkSmall)
-                    TutorialKicker(text: kicker, color: tutorialGreen).tutorialStagger(entrance, 400)
+                    TutorialKicker(text: kicker, color: tutorialGreen).duoTravel("kicker", wraps: true, anchor: .top).tutorialStagger(entrance, 400)
                 }
             } else {
                 check(fit.check)
                 TutorialKicker(text: kicker, color: tutorialGreen)
+                    .duoTravel("kicker", wraps: true, anchor: .top)
                     .padding(.top, stage.px(EndSize.kickerGap * f))
                     .tutorialStagger(entrance, 400)
             }
@@ -984,17 +1034,19 @@ struct TutorialEndPage: View {
                 .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 60 : 84), .bold))
                 .foregroundStyle(colors.text.color)
                 .multilineTextAlignment(.center)
+                .duoTravel("title", size: stage.compact ? 60 : 84, wraps: true, anchor: .top)
                 .padding(.top, stage.px(EndSize.titleGap * f))
                 .tutorialStagger(entrance, 480, rise: 40)
             Text(note)
                 .font(DelosFonts.figtree(stage.tpx(30)))
                 .foregroundStyle(colors.text2.color)
                 .multilineTextAlignment(.center)
+                .duoTravel("note", wraps: true, anchor: .top)
                 .frame(maxWidth: stage.px(noteWidth))
                 .padding(.top, stage.px(EndSize.noteGap * f))
                 .tutorialStagger(entrance, 560)
             FocusItem(id: Self.doneID, model: focus, action: onDone) { focused in
-                TutorialStartButton(label: buttonLabel, icon: buttonIcon, focused: focused, room: room)
+                TutorialStartButton(label: buttonLabel, icon: buttonIcon, focused: focused, room: room).duoTravel("done", anchor: .center)
             }
             .padding(.top, stage.px(small ? EndSize.buttonGapSmall : max(EndSize.buttonGapMin, EndSize.buttonGap * f)))
             .tutorialStagger(entrance, 680, rise: 30)
@@ -1013,6 +1065,7 @@ struct TutorialEndPage: View {
         SuccessCheck(entrance: entrance)
             .frame(width: stage.px(2 * diameter), height: stage.px(2 * diameter))
             .frame(width: stage.px(diameter), height: stage.px(diameter))
+            .duoTravel("check", size: diameter, anchor: .center)
     }
 }
 

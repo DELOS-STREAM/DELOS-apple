@@ -68,6 +68,15 @@ import Testing
         #expect(DuoTrip(from: nil, way: 0).place(now).offset == .zero)
     }
 
+    /// A focused card draws its parts larger: their places have that in them, what is laid out in the card has not.
+    @Test func aPartOfAnEnlargedCardStartsAsLargeAsItWas() {
+        let was = CGRect(x: 0, y: 0, width: 210, height: 105), rest = CGRect(x: 100, y: 0, width: 105, height: 52.5)
+        let trip = DuoTrip(from: was, way: 0, zoom: 1.05)
+        let size = trip.size(CGSize(width: 100, height: 50))
+        #expect(abs(size.width - 200) < 0.001 && abs(size.height - 100) < 0.001 && trip.place(rest).offset.width == -100)
+        #expect(DuoTrip(from: was, way: 1, zoom: 1.05).size(CGSize(width: 100, height: 50)) == CGSize(width: 100, height: 50))
+    }
+
     /// Two that both step back for a third one do not lie over each other while it is gone.
     @Test func twoThatStepBackKeepClearOfEachOther() throws {
         let old = ["rest": at(0, 200), "first": at(0, 100), "second": at(0, 0)]

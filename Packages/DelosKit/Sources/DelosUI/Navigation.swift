@@ -77,6 +77,9 @@ public enum Screen: Hashable, Sendable {
         }
     }
 
+    /// What a stream lays over its picture, shown without one: on iPhone Duo it has the whole window, as a stream.
+    var showsStreamPart: Bool { self == .oscPreview || self == .streamMenuPreview }
+
     var isTutorial: Bool {
         if case .tutorial = self { return true }
         return false

@@ -63,6 +63,11 @@ public struct DuoWindow: Equatable, Sendable {
         return size.width >= size.height ? .open : .tall
     }
 
+    /// The same display was turned on its side or back.
+    public func turned(from old: DuoWindow) -> Bool {
+        pose.outer == old.pose.outer && (size.width > size.height) != (old.size.width > old.size.height)
+    }
+
     /// The window is iPhone Duo's: a phone's, and larger than any other iPhone's (``OrientationRule/largestPhoneSide``). Known from
     /// the first layout on, before the hinge has said anything.
     public static func isDuo(phone: Bool, size: CGSize) -> Bool {
@@ -132,6 +137,8 @@ struct DuoUnfold {
     @ObservationIgnored private var reported: DuoWindow?
     @ObservationIgnored private var pending: DuoWindow?
     @ObservationIgnored private var flush: Task<Void, Never>?
+    /// A stream is in front.
+    @ObservationIgnored var stream = false
     /// When the pose changed last.
     @ObservationIgnored private(set) var changed: ContinuousClock.Instant?
 
@@ -146,6 +153,10 @@ struct DuoUnfold {
         DuoMotion.current = nil
     }
 
+    /// The display was turned, and all of the interface has its new layout at once: on the outer display, and in a stream. DELOS's own screens on the
+    /// inner one turn as they are, and what is on them travels then (``DuoTravel``).
+    func turnsWhole(to now: DuoWindow) -> Bool { window.map { now.turned(from: $0) && (now.pose.outer || stream) } ?? false }
+
     func clear() {
         pending = nil
         reported = nil
@@ -158,8 +169,9 @@ struct DuoUnfold {
         guard now != reported else { return }
         reported = now
         DiagLog.i("Duo", "\(now.pose) \(Int(now.size.width)) x \(Int(now.size.height)), fold \(now.fold.map { "at \(Int($0.rect.midX)), \(Int($0.rect.midY)) \($0.active ? "active" : "flat")" } ?? "none"), camera \(Int(now.cameraBottom)), \(now.unfolded ? "unfolded" : "held")")
-        // Another display's layout counts at once: the old one would stand in the new window for a frame
-        guard let window, window.pose.outer == now.pose.outer else {
+        // Another display's layout counts at once: the old one would stand in the new window for a frame. So does what turns
+        // whole: UIKit commits the turned window with this layout pass, and what a later turn of the run loop lays out comes after it
+        guard let window, window.pose.outer == now.pose.outer, !turnsWhole(to: now) else {
             pending = nil
             changed = .now
             return self.window = now
@@ -449,8 +461,30 @@ struct DuoProbe: UIViewRepresentable {
             now.cameraBottom = reservedRegions(kind: .occlusion, options: .includeInactive)
                 .filter { $0.frame.maxX > bounds.midX }.map { Double($0.frame.maxY) }.max() ?? 0
             now.unfolded = unfold.step(now)
+            if DuoDevice.shared.turnsWhole(to: now) { turnsWhole() }
             DuoDevice.shared.report(now)
             waitForRest(held: !now.unfolded && !now.pose.outer)
+        }
+
+        /// The display turns: UIKit turns the whole interface as one picture, and inside its animation it would also move every view that is laid
+        /// out meanwhile, each its own way from the old layout to the new one. Until this turn of the run loop ends nothing in the interface is
+        /// animated by UIKit, and what is already on its way is in its place.
+        private func turnsWhole() {
+            guard UIView.areAnimationsEnabled, let host = sequence(first: self as UIView, next: \.superview).first(where: { $0.next is UIViewController }) else { return }
+            for layer in host.layer.sublayers ?? [] { Self.rest(layer) }
+            UIView.setAnimationsEnabled(false)
+            let end = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.exit.rawValue, false, Self.beforeCommit) { _, _ in
+                MainActor.assumeIsolated { UIView.setAnimationsEnabled(true) }
+            }
+            CFRunLoopAddObserver(CFRunLoopGetMain(), end, .commonModes)
+        }
+
+        /// Core Animation commits at 2 000 000, after SwiftUI's update.
+        private static let beforeCommit = 1_999_999
+
+        private static func rest(_ layer: CALayer) {
+            for key in layer.animationKeys() ?? [] where ["position", "bounds", "transform", "opacity"].contains(where: key.hasPrefix) { layer.removeAnimation(forKey: key) }
+            for part in layer.sublayers ?? [] { rest(part) }
         }
 
         @objc private func restAgain() {

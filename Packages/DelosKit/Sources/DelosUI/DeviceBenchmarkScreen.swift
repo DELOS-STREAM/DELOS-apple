@@ -93,7 +93,7 @@ struct DeviceBenchmarkScreen: View {
                     // stay at the top, the titles start at one line and the buttons end at one line, so nothing jumps; nothing is
                     // clipped while they glide
                     VStack(spacing: 0) {
-                        DeviceBenchmarkSlideDots(slide: slide, onSlide: show)
+                        DeviceBenchmarkSlideDots(slide: slide, onSlide: show).duoTravel("dots", anchor: .center)
                         // The two slides lie side by side and `slidePosition` (in slides: 0 the result, 1 the device) places them.
                         // Touch drags it with the finger like the start screen's PC | PlayStation swipe (owner, 2026-12-16; Android
                         // DeviceBenchmarkScreen.kt `DonePage`), rubber-banded past the ends, and a let-go swipe settles by
@@ -123,6 +123,8 @@ struct DeviceBenchmarkScreen: View {
                                                 onPage: turnPage,
                                                 onControls: { controls = $0 },
                                                 onAgain: { runKey += 1 })
+                                                // Another table in another width
+                                                .duoTravel("result", look: stage.width)
                                         }
                                     }
                                     // The buttons stand on the slide's bottom edge: the slide reaches past it, so nothing bounded by
@@ -156,6 +158,7 @@ struct DeviceBenchmarkScreen: View {
             PageHintBar(hints: ShellHints.adapt(hints, to: ControllerGlyphs.shared.kind, remote: ControllerGlyphs.shared.remote),
                         note: note) { _ in back() }
         }
+        .duoTravels(.shell)
         #if os(iOS)
         // The whole screen drags the result's slides (owner, 2026-12-16: not only the slide boxes; the empty background too, by
         // its content shape); while measuring or on the Cannot page only the children see the touch
@@ -524,19 +527,22 @@ private struct DeviceBenchmarkRunning: View {
                 LogoMark(size: 240 * scale).scaleEffect(breathe)
             }
             .frame(width: stage.px(BenchmarkRunning.orbit * scale), height: stage.px(BenchmarkRunning.orbit * scale))
+            .duoTravel("orbit", size: scale, anchor: .center)
             Text(L("device_benchmark_title").uppercased(with: .current))
                 .font(DelosFonts.figtree(stage.tpx(26), .semibold))
                 .tracking(stage.tpx(26) * 0.32)
                 .foregroundStyle(colors.accentText.color)
+                .duoTravel("title", wraps: true, anchor: .top)
                 .padding(.top, stage.px(gaps[0]))
             HStack(spacing: stage.px(16)) {
                 ToneDot(tone: .busy)
                 Text(label)
                     .font(DelosFonts.figtree(stage.tpx(32), .medium))
                     .foregroundStyle(colors.text.color)
-                    .lineLimit(1)
+                    .fixedSize()
             }
             .frame(minHeight: stage.px(BenchmarkRunning.stepRow))
+            .duoTravel("step", anchor: .top)
             .padding(.top, stage.px(gaps[1]))
             // A progress track: a flat fill, not glass (docs/ARCHITECTURE.md, "Glass")
             Capsule().fill(colors.surface3.color)
@@ -546,6 +552,7 @@ private struct DeviceBenchmarkRunning: View {
                         .frame(width: stage.px(640 * done))
                 }
                 .frame(width: stage.px(640), height: stage.px(BenchmarkRunning.bar))
+                .duoTravel("bar")
                 .padding(.top, stage.px(gaps[2]))
             HStack {
                 Text(L("device_benchmark_percent", Int((done * 100).rounded())))
@@ -555,6 +562,7 @@ private struct DeviceBenchmarkRunning: View {
             .font(DelosFonts.figtree(stage.tpx(22)))
             .foregroundStyle(colors.text3.color)
             .frame(width: stage.px(640))
+            .duoTravel("percent")
             .padding(.top, stage.px(gaps[3]))
         }
     }
@@ -654,7 +662,7 @@ private struct DeviceBenchmarkCannot: View {
 
     private func page(logo: Double?) -> some View {
         VStack(spacing: 0) {
-            if let logo { LogoMark(size: logo).opacity(0.7) }
+            if let logo { LogoMark(size: logo).opacity(0.7).duoTravel("orbit", size: logo, anchor: .center) }
             texts(gapAbove: logo != nil, measuring: false)
         }
         .multilineTextAlignment(.center)
@@ -668,13 +676,15 @@ private struct DeviceBenchmarkCannot: View {
                 .tracking(-stage.tpx(56) * 0.01)
                 .foregroundStyle(colors.text.color)
                 .accessibilityAddTraits(.isHeader)
+                .duoTravel(measuring ? nil : "title", wraps: true, anchor: .top)
                 .padding(.top, stage.px(gapAbove ? DeviceBenchmarkCannotFit.logoGap : 0))
                 .staggerEntrance(index: 0, base: 0, step: step)
             Text(L("device_benchmark_cannot_note"))
                 .font(DelosFonts.figtree(stage.tpx(26)))
                 .foregroundStyle(colors.text2.color)
                 .lineSpacing(stage.tpx(26) * 0.4)
-                .frame(maxWidth: stage.px(1000))
+                .duoTravel(measuring ? nil : "note", wraps: true, anchor: .top)
+                .frame(maxWidth: stage.px(min(1000, stage.width - stage.safe.leading - stage.safe.trailing - 2 * stage.compactMargin)))
                 .padding(.top, stage.px(14))
                 .staggerEntrance(index: 1, base: 0, step: step)
             Group {
@@ -682,7 +692,7 @@ private struct DeviceBenchmarkCannot: View {
                     PillButton(label: L("device_benchmark_continue"), icon: Symbols.arrowForward, primary: true, focused: false)
                 } else {
                     FocusItem(id: DeviceBenchmarkScreen.continueID, model: focus, action: onContinue) { focused in
-                        PillButton(label: L("device_benchmark_continue"), icon: Symbols.arrowForward, primary: true, focused: focused)
+                        PillButton(label: L("device_benchmark_continue"), icon: Symbols.arrowForward, primary: true, focused: focused).duoTravel("done", anchor: .center)
                     }
                 }
             }

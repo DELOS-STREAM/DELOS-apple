@@ -54,7 +54,7 @@ struct HintBar: View {
             if let i = fit.note { noteView(withLabel: variants[i]).fixedSize() }
             HStack(spacing: stage.px(gap)) {
                 ForEach(Array(hints.enumerated()), id: \.offset) { i, hint in
-                    if let detail = fit.details[i] { cell(hint, detail).fixedSize() }
+                    if let detail = fit.details[i] { cell(hint, detail).fixedSize().duoTravel("hint-\(i)-\(hint.label)", look: detail) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)

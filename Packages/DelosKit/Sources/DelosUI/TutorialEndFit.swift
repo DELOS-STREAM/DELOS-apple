@@ -132,13 +132,18 @@ enum LessonSize {
     /// The game frame (16:9), at least 220 high.
     static let game = SceneNeed(width: 800, height: 450, minScale: 220.0 / 450)
 
-    /// What [lesson]'s element needs on its lit stage (TutorialScreen.kt `sceneNeed`).
-    static func need(_ lesson: LessonId) -> SceneNeed? {
+    /// What [lesson]'s element needs on its lit stage (TutorialScreen.kt `sceneNeed`). [narrow]: iPhone Duo's column, where the three covers of a
+    /// lesson about one game would be cut at both sides.
+    static func need(_ lesson: LessonId, narrow: Bool = false) -> SceneNeed? {
         switch lesson {
         // The small iPhone Duo takes the size of its stage (``PoseLessonPlace``)
-        case .open, .book, .clamshell: nil
-        case .move, .back, .info: covers
-        case .stream, .leave: game
+        case .open, .book, .clamshell: return nil
+        case .back where narrow, .info where narrow:
+            var need = covers
+            need.width = (3 * HomeCompact.tile + 2 * HomeCompact.coverGap) * TutorialCovers.row
+            return need
+        case .move, .back, .info: return covers
+        case .stream, .leave: return game
         }
     }
 }

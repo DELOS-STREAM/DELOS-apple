@@ -35,7 +35,8 @@ struct DuoSide: View {
         case .reportCode: PhoneKeyDuoSide(key: false)
         case .deviceDetails, .deviceBenchmark: DeviceDuoSide()
         case .tutorial: TutorialDuoSide()
-        case .boot: Color.clear
+        // They have the whole window
+        case .boot, .oscPreview, .streamMenuPreview: Color.clear
         default: DuoSideRest()
         }
     }

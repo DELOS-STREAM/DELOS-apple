@@ -153,6 +153,8 @@ struct TutorialScreen: View {
                 .transition(.pageSlide(forward: { [flow] in flow.forward }, reduced: reduced))
             hints
         }
+        // On iPhone Duo what is on the page travels to its place in the next pose; the film glides by itself
+        .duoTravels(.shell, on: flow.page != .intro)
         .animation(reduced ? .easeOut(duration: Motion.fade / 1000) : .timingCurve(0.16, 1, 0.3, 1, duration: 0.72), value: flow.index)
         .animation(reduced ? .easeOut(duration: Motion.fade / 1000) : .timingCurve(0.16, 1, 0.3, 1, duration: 0.72), value: flow.input)
         .onAppear {
@@ -239,13 +241,14 @@ struct TutorialScreen: View {
     /// iPhone Duo is held as this page's lesson asks for.
     private var poseHeld: Bool { flow.lessonId?.pose.map { duo?.holds($0) == true } ?? false }
 
-    /// The lessons and the present one, for iPhone Duo's panel; none during the intro, at the end, and on the pages of its own lessons, which have
-    /// both halves of the display. Those are not in the list: it has the numbers of the kickers.
+    /// The lessons and the present one, for iPhone Duo's panel: at the end all of them are behind the player, so no half of the display is empty
+    /// (D14); none during the film, which has the whole display, and on the pages of iPhone Duo's own lessons, which have both halves. Those are not
+    /// in the list: it has the numbers of the kickers.
     private var course: DuoTutorialModel.Course {
-        guard flow.learning, flow.lessonId?.pose == nil else { return .init() }
+        guard flow.learning || flow.page == .end, flow.lessonId?.pose == nil else { return .init() }
         let lessons = TutorialPlan.lessons(flow.input, flow.device).filter { $0.pose == nil }
         return .init(lessons: lessons.map { .init(group: L($0.group), title: L(TutorialPlan.lesson($0, flow.input, flow.device).title)) },
-                     current: flow.lessonId.flatMap { lessons.firstIndex(of: $0) })
+                     current: flow.page == .end ? lessons.count : flow.lessonId.flatMap { lessons.firstIndex(of: $0) })
     }
 
     // MARK: Flow
@@ -532,14 +535,14 @@ struct TutorialScreen: View {
         return TutorialLessonPage(
             kicker: L("tutorial_step", L(lesson.group), number.n, number.of), title: L(text.title), text: body, action: action(shown),
             glyphs: shown.glyphs, step: stepLabel(state.step), success: state.success, position: index, count: count,
-            scene: LessonSize.need(lesson), sceneHasGlass: lesson == .info, continueShown: state.continueShown,
+            scene: LessonSize.need(lesson, narrow: duo != nil), sceneHasGlass: lesson == .info, continueShown: state.continueShown,
             fitActions: text.steps.enumerated().map { (glyphs: $1.glyphs, action: action($1), step: stepLabel($0)) },
             pose: lesson.pose != nil, onTryPill: { flow.tryPill = $0 }
         ) {
             ZStack {
                 TutorialLessonScene(lesson: lesson, goal: shown.goal, input: flow.input, state: state, focus: focus, complete: { complete() },
                                     openStream: { openStream() }, wrong: { wrong() }, openMenu: { openMenu(); complete() })
-                if let ghost, !state.success { TutorialGhostFinger(path: ghost) }
+                if let ghost, !state.success { DuoSurface { TutorialGhostFinger(path: ghost) }.duoTravel("ghost", pair: "stage") }
             }
         }
     }
@@ -691,17 +694,20 @@ private struct TutorialInputPage: View {
         case .short(_, let scale, let top): TutorialInputFit.Fit(card: scale, block: 1, top: top)
         case .stack(let s, _): s.fit
         }
+        let anchor: UnitPoint = stage.compact ? .topLeading : .top
         VStack(alignment: stage.compact ? .leading : .center, spacing: 0) {
-            TutorialKicker(text: L("tutorial_input_kicker")).tutorialStagger(entrance, 0)
+            TutorialKicker(text: L("tutorial_input_kicker")).duoTravel("kicker", wraps: true, anchor: anchor).tutorialStagger(entrance, 0)
             Text(L("tutorial_input"))
                 .font(DelosFonts.unbounded(stage.tpx(headingSize), .bold))
                 .foregroundStyle(colors.text.color)
+                .duoTravel("title", size: headingSize, wraps: true, anchor: anchor)
                 .padding(.top, stage.px(TutorialInputFit.gapTitle))
                 .tutorialStagger(entrance, 80, rise: 40)
             Text(L("tutorial_input_note"))
                 .font(DelosFonts.figtree(stage.tpx(30)))
                 .foregroundStyle(colors.text2.color)
                 .multilineTextAlignment(stage.compact ? .leading : .center)
+                .duoTravel("note", wraps: true, anchor: anchor)
                 .frame(maxWidth: stage.px(1100), alignment: stage.compact ? .leading : .center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, stage.px(TutorialInputFit.gapNote))
@@ -729,7 +735,7 @@ private struct TutorialInputPage: View {
     @ViewBuilder private func cardViews(_ choices: [Card], scale: Double, stack: [TutorialInputFit.StackCard]?, iconShare: Double, brief: Bool) -> some View {
         ForEach(Array(choices.enumerated()), id: \.offset) { i, card in
             FocusItem(id: TutorialScreen.cardID(card.input), model: focus, action: { onPick(card.input) }) { focused in
-                TutorialChoiceCard(title: card.title, note: card.note, icon: card.icon, badge: card.badge, focused: focused, scale: scale,
+                TutorialChoiceCard(element: TutorialScreen.cardID(card.input), title: card.title, note: card.note, icon: card.icon, badge: card.badge, focused: focused, scale: scale,
                                    stack: stack?[i], iconShare: iconShare, brief: brief)
             }
             .tutorialStagger(entrance, 260 + 100 * Double(i), rise: 60)

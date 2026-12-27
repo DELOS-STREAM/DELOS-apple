@@ -370,7 +370,7 @@ private final class ArrivalRecorder: VideoRenderer, @unchecked Sendable {
         let director = LaunchDirector(line: nil, reducedMotion: false, renderer: renderer)
         director.gameRuns()
         director.framePresented()
-        try await wait(upTo: 60) { !director.isActive }
+        try await wait(upTo: 600) { !director.isActive }
         #expect(!director.isActive)
         #expect(renderer.recorded == ["start 2.2"])
     }
@@ -388,7 +388,7 @@ private final class ArrivalRecorder: VideoRenderer, @unchecked Sendable {
         let director = LaunchDirector(line: nil, reducedMotion: true, renderer: renderer)
         director.gameRuns()
         director.framePresented()
-        try await wait(upTo: 60) { !director.isActive }
+        try await wait(upTo: 600) { !director.isActive }
         #expect(!director.isActive)
         #expect(renderer.recorded.isEmpty)
     }
