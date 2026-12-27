@@ -305,6 +305,24 @@ import Testing
 
 /// The pose's movement ends with the screen it began on.
 @MainActor @Suite(.serialized) struct DuoMotionEndTests {
+    /// Closed and tent, and a stream on the inner display, have their new layout in the turn's first frame; a report that waits for the next turn of the
+    /// run loop came after it.
+    @Test func whatTurnsWholeIsLaidOutInTheSameUpdate() {
+        let device = DuoDevice(), closed = DuoTests.closed, tent = DuoWindow(size: CGSize(width: 678, height: 466))
+        device.report(closed)
+        #expect(device.turnsWhole(to: tent))
+        device.report(tent)
+        #expect(device.window == tent)
+        let open = DuoWindow(size: CGSize(width: 951, height: 669)), tall = DuoWindow(size: CGSize(width: 669, height: 951))
+        #expect(!device.turnsWhole(to: open), "another display")
+        device.report(open)
+        #expect(!device.turnsWhole(to: tall))
+        device.report(tall)
+        #expect(device.window == open, "DELOS's own screens travel after the turn")
+        device.stream = true
+        #expect(device.turnsWhole(to: tall))
+    }
+
     @Test func aNewScreenEntersAsAlwaysRightAfterTheDeviceOpened() {
         DuoDevice.shared.report(DuoTests.closed)
         DuoDevice.shared.report(DuoTests.all[1])

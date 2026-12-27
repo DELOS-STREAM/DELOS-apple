@@ -208,10 +208,12 @@ public final class MetalRenderer: VideoRenderer {
         if size.width > 0, size.height > 0 {
             if Self.keepsShape, layer.drawableSize.width > 0, layer.drawableSize != size {
                 layer.contentsGravity = width == bounds.width ? .center : .resizeAspect
-                // A picture is presented at once, the layer's frame with the layout: a picture in the new size must not come before its frame
-                Task { @MainActor [layer] in
+                // A picture is presented at once, the layer's frame with the layout: a picture in the new size must not come before its frame. The main
+                // queue may be served before the layout is committed, so this waits for the commit itself (Core Animation's, at 2 000 000)
+                let committed = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.exit.rawValue, false, 2_000_001) { [layer] _, _ in
                     layer.drawableSize = CGSize(width: (layer.bounds.width * layer.contentsScale).rounded(), height: (layer.bounds.height * layer.contentsScale).rounded())
                 }
+                CFRunLoopAddObserver(CFRunLoopGetMain(), committed, .commonModes)
             } else {
                 if layer.drawableSize.width > 0, layer.drawableSize != size { layer.contentsGravity = .resize }
                 layer.drawableSize = size

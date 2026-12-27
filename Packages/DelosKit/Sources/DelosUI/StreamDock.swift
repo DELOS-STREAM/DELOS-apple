@@ -481,7 +481,8 @@ struct StreamMenu: View {
             DockCaption(text: caption, popOpen: popOpen || !live || focus.focused == AnyHashable(StreamScreenshot.focusID), t: t, exitT: exitT)
                 .frame(width: stage.px(captionWidth), height: stage.px(M.captionHeight(captionLines)), alignment: .top)
                 // With another width its lines break anew
-                .modifier(DuoReturns(to: captionWidth))
+                // The clamshell's rises closer to the tiles: on the way it would cross their names
+                .modifier(DuoReturns(to: [captionWidth, clamshell ? 1 : 0]))
                 .offset(x: stage.px((stage.width - captionWidth) / 2), y: stage.px(captionTop))
         }
         .frame(width: stage.px(stage.width), alignment: .topLeading)

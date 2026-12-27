@@ -614,6 +614,8 @@ struct StreamContent: View {
             }
             .onChange(of: clamshell && freeLayoutShown, initial: true) { _, now in controller.geranosStandsIn(now) }
             .onChange(of: duo, initial: true) { _, now in controller.divide(now) }
+            .onAppear { DuoDevice.shared.stream = true }
+            .onDisappear { DuoDevice.shared.stream = false }
             // Full is rolled up only where the menu lies over the picture
             .onChange(of: clamshell) { _, now in
                 if controller.menuOpen { statsMotion.roll(now, reduced: reducedMotion) }
@@ -675,7 +677,7 @@ struct StreamContent: View {
                     )
                     // Beside a camera cutout the picture keeps out of the safe area at the sides (#166); the black lies under it
                     .ignoresSafeArea(edges: duo != nil ? [] : controller.besideCutout ? .vertical : .all)
-                    .modifier(StreamSurfacePlace(duo: duo))
+                    .modifier(StreamSurfacePlace(duo: duo, grows: !controller.ambient.enabled))
                     .erased()
                     .opacity(pictureOpacity(cover))
                     // The stream behind the menu is blurred (it follows the gradient behind the tiles)
@@ -1205,6 +1207,8 @@ struct VideoCoversBackdrop: PreferenceKey {
 /// new place with everything around it (``PictureWay``).
 private struct StreamSurfacePlace: ViewModifier {
     let duo: StreamDuo?
+    /// ``PictureWay/grows``.
+    let grows: Bool
     @Environment(\.reducedMotion) private var reducedMotion
     /// The pose before this one: known until the change has been drawn.
     @State private var last: DuoPose?
@@ -1222,7 +1226,7 @@ private struct StreamSurfacePlace: ViewModifier {
             .frame(minWidth: place == nil ? nil : 0, maxWidth: place == nil ? nil : .infinity,
                    minHeight: place == nil ? nil : 0, maxHeight: place == nil ? nil : .infinity, alignment: .topLeading)
             .transaction { if place != nil { $0.animation = nil } }
-            .modifier(PictureWay(rest: duo?.picture ?? .zero, shown: duo?.picture ?? .zero)
+            .modifier(PictureWay(rest: duo?.picture ?? .zero, shown: duo?.picture ?? .zero, grows: grows)
                 .animation(Self.upright(last) && Self.upright(pose) && !reducedMotion ? DuoMotion.turn.animation : nil))
             .onChange(of: pose, initial: true) { _, now in last = now }
     }
@@ -1232,6 +1236,9 @@ private struct StreamSurfacePlace: ViewModifier {
 struct PictureWay: GeometryEffect {
     var rest: CGRect
     var shown: CGRect
+    /// The picture's size follows too. Not with Ambient mode: there the last picture keeps the size it has until the next one comes
+    /// (`MetalRenderer.resize`), and scaled with the view it would be smaller than both.
+    var grows = true
 
     var animatableData: CGRect.AnimatableData {
         get { shown.animatableData }
@@ -1240,6 +1247,7 @@ struct PictureWay: GeometryEffect {
 
     func effectValue(size: CGSize) -> ProjectionTransform {
         guard rest != shown, rest.width > 0, shown.width > 0 else { return ProjectionTransform() }
+        guard grows else { return ProjectionTransform(CGAffineTransform(translationX: shown.midX - rest.midX, y: shown.midY - rest.midY)) }
         let scale = shown.width / rest.width
         return ProjectionTransform(CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: shown.minX - rest.minX * scale, ty: shown.minY - rest.minY * scale))
     }
@@ -1264,7 +1272,8 @@ private struct StatsSpot: Hashable {
     let place: StatsPlace?
 
     /// On iPhone Duo they come once the picture has all but arrived and the touch controls that had the place have gone.
-    static var change: AnyTransition { .duoFade(in: .easeOut(duration: 0.25).delay(Motion.fade / 1000), out: DuoMotion.sideOut) }
+    /// The old ones are gone before the picture, which leaves the clamshell at once, comes under them.
+    static var change: AnyTransition { .duoFade(in: .easeOut(duration: 0.25).delay(Motion.fade / 1000), out: .easeOut(duration: 0.07)) }
     /// Elsewhere once the old place is empty (`StatsPlacing` of DELOS for Android).
     static var beside: AnyTransition {
         .asymmetric(insertion: .opacity.animation(.easeOut(duration: Motion.fade / 1000).delay(Motion.infoOut / 1000)),
