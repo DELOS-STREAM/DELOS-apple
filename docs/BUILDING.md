@@ -175,7 +175,7 @@ ad-hoc signature has no team and the hardened runtime would not load the app's o
 
 ## Releases: TestFlight and the Mac disk image
 
-Only the owner's Mac releases (the owner signs every release, as on Android). One command each:
+Only the owner's Mac releases; since 2026-12-27 the lead agent runs the Mac release there itself. One command each:
 
 | What | Command | Result |
 |---|---|---|
