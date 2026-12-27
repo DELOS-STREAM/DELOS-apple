@@ -25,6 +25,9 @@ final class TutorialFlow {
     var tryPill = true
     /// Each page gets its own token: a delayed step of a page left meanwhile does nothing.
     private(set) var token = 0
+    /// iPhone Duo's pose lesson: whether taking the pose counts now. Not while the device still has it from before on a page the player came back to;
+    /// nil: the page is new.
+    @ObservationIgnored private var poseCounts: Bool?
 
     init(run: TutorialRun, device: TutorialDevice, input: TutorialInput) {
         self.run = run
@@ -57,16 +60,32 @@ final class TutorialFlow {
         renew()
     }
 
+    /// iPhone Duo's display in use, which decides its lessons: as they begin, for they do not change while they run.
+    func meet(_ display: DuoDisplay?) {
+        if page == .intro || page == .input { device.duo = display }
+    }
+
+    /// The device has the pose of this page's lesson or not ([held]): after how many ms the lesson is done if it stays so; nil: not by this. A pose
+    /// taken now counts once the page has come to rest in it, one from before after the time to read the page. On a page the player came back to it
+    /// must be taken anew.
+    func pose(held: Bool, taken: Int) -> Int? {
+        let new = poseCounts == nil
+        if new { poseCounts = !held || forward } else if !held { poseCounts = true }
+        guard held, poseCounts == true else { return nil }
+        return new ? TutorialPlan.poseReadMs : taken
+    }
+
     private func renew() {
         token += 1
+        poseCounts = nil
         lesson = LessonState(menu: lessonId == .back)
         tryPill = true
     }
 }
 
 /// The tutorial (owner, 2026-12-16; prototype `build/tutorial-remaster-proto`, variant A; Android `TutorialScreen.kt`): "How do you
-/// play?" with only the inputs the device has, five short lessons for the input chosen (move and pick, go back, Game info and options,
-/// the stream menu, disconnect or quit), each waiting for the real input with Continue after 6 s or two wrong presses, and the end page;
+/// play?" with only the inputs the device has, iPhone Duo's lessons about its poses, five short lessons for the input chosen
+/// (move and pick, go back, Game info and options, the stream menu, disconnect or quit), each waiting for the real input with Continue after 6 s or two wrong presses, and the end page;
 /// the rest is taught by one-time hints where it is first met. Every page has a way out (``TutorialPlan/wayOut(_:)``); Back only goes
 /// back, except on the page that teaches it.
 struct TutorialScreen: View {
@@ -110,7 +129,11 @@ struct TutorialScreen: View {
         }
         #endif
         let flow = TutorialFlow(run: run, device: device, input: input)
+        flow.meet(DuoDevice.shared.window.map { Duo($0).display })
         #if DEBUG
+        // iPhone Duo's own pages on any device and in any pose
+        if let lesson = LessonId.allCases.first(where: { $0.pose != nil && "lesson_" + $0.name == defaults.string(forKey: "DelosTutorialPage") }),
+           !TutorialPlan.lessons(input, flow.device).contains(lesson) { flow.meet(.outer) }
         if let key = defaults.string(forKey: "DelosTutorialPage"), let at = flow.pages.firstIndex(where: { $0.previewKey == key }) { flow.go(at) }
         #endif
         _flow = State(initialValue: flow)
@@ -158,7 +181,11 @@ struct TutorialScreen: View {
             arrive()
         }
         .onChange(of: flow.input) { _, _ in arrive() }
-        .onChange(of: course, initial: true) { _, now in DuoTutorialModel.shared.course = now }
+        .onChange(of: duo?.display, initial: true) { _, display in flow.meet(display) }
+        .onChange(of: course, initial: true) { _, now in
+            let model = DuoTutorialModel.shared
+            withAnimation(model.course.lessons.isEmpty == now.lessons.isEmpty ? nil : Motion.fastOutSlowIn(520)) { model.course = now }
+        }
         .onChange(of: flow.page) { _, page in
             guard page == .end else { return }
             TutorialStore.markSeen()
@@ -171,6 +198,14 @@ struct TutorialScreen: View {
             guard flow.lesson.success else { return }
             try? await Task.sleep(for: .milliseconds(1600))
             if !Task.isCancelled { advance() }
+        }
+        // iPhone Duo's lessons are done by the device's pose
+        .task(id: TaskKey(token: flow.token, step: flow.lesson.step, flag: poseHeld)) {
+            guard let pose = flow.lessonId?.pose else { return }
+            let movement = pose == .open ? DuoMotion.unfold : DuoMotion.turn
+            guard let ms = flow.pose(held: poseHeld, taken: Int(movement.seconds * 1000)) else { return }
+            try? await Task.sleep(for: .milliseconds(ms))
+            if !Task.isCancelled { complete() }
         }
         // Rule 1, no dead end: Continue after 6 s without the right input (a step that A itself does never needs it)
         .task(id: TaskKey(token: flow.token, step: flow.lesson.step, flag: false)) {
@@ -201,10 +236,14 @@ struct TutorialScreen: View {
         let flag: Bool
     }
 
-    /// The lessons and the present one, for iPhone Duo's panel; none during the intro and at the end.
+    /// iPhone Duo is held as this page's lesson asks for.
+    private var poseHeld: Bool { flow.lessonId?.pose.map { duo?.holds($0) == true } ?? false }
+
+    /// The lessons and the present one, for iPhone Duo's panel; none during the intro, at the end, and on the pages of its own lessons, which have
+    /// both halves of the display. Those are not in the list: it has the numbers of the kickers.
     private var course: DuoTutorialModel.Course {
-        guard flow.learning else { return .init() }
-        let lessons = TutorialPlan.lessons(flow.input, flow.device)
+        guard flow.learning, flow.lessonId?.pose == nil else { return .init() }
+        let lessons = TutorialPlan.lessons(flow.input, flow.device).filter { $0.pose == nil }
         return .init(lessons: lessons.map { .init(group: L($0.group), title: L(TutorialPlan.lesson($0, flow.input, flow.device).title)) },
                      current: flow.lessonId.flatMap { lessons.firstIndex(of: $0) })
     }
@@ -317,7 +356,7 @@ struct TutorialScreen: View {
                     if flow.token == token { openMenu() }
                 }
             case .leave: place(tutorialDisconnectID)
-            case .stream: break
+            case .stream, .open, .book, .clamshell: break
             }
         case .end: place(TutorialEndPage.doneID)
         case .intro: break
@@ -489,12 +528,13 @@ struct TutorialScreen: View {
         func action(_ step: LessonStep) -> String { (chordLabel ?? step.arg).map { L(step.action, $0) } ?? L(step.action) }
         func stepLabel(_ i: Int) -> String? { text.steps.count > 1 ? "\(i + 1) / \(text.steps.count)" : nil }
         let ghost: GhostPath? = flow.input == .touch ? Self.ghost(shown.goal) : nil
+        let number = TutorialPlan.number(lesson, in: TutorialPlan.lessons(flow.input, flow.device))
         return TutorialLessonPage(
-            kicker: L("tutorial_step", L(lesson.group), index + 1, count), title: L(text.title), text: body, action: action(shown),
+            kicker: L("tutorial_step", L(lesson.group), number.n, number.of), title: L(text.title), text: body, action: action(shown),
             glyphs: shown.glyphs, step: stepLabel(state.step), success: state.success, position: index, count: count,
             scene: LessonSize.need(lesson), sceneHasGlass: lesson == .info, continueShown: state.continueShown,
             fitActions: text.steps.enumerated().map { (glyphs: $1.glyphs, action: action($1), step: stepLabel($0)) },
-            onTryPill: { flow.tryPill = $0 }
+            pose: lesson.pose != nil, onTryPill: { flow.tryPill = $0 }
         ) {
             ZStack {
                 TutorialLessonScene(lesson: lesson, goal: shown.goal, input: flow.input, state: state, focus: focus, complete: { complete() },
@@ -512,13 +552,14 @@ struct TutorialScreen: View {
         case .info: .pullUp
         case .options: .hold
         case .streamMenu: .swipeUpBottom
-        case .closeMenu, .disconnect: nil
+        case .closeMenu, .disconnect, .pose: nil
         }
     }
 
     // MARK: Hints
 
-    private static func shortHint(_ goal: StepGoal) -> String {
+    /// [title]: the lesson's, which is short enough for a pose.
+    private static func shortHint(_ goal: StepGoal, title: String) -> String {
         switch goal {
         case .focusMove: "tutorial_short_move"
         case .select: "tutorial_short_start"
@@ -527,6 +568,7 @@ struct TutorialScreen: View {
         case .options: "tutorial_short_options"
         case .streamMenu: "tutorial_short_stream"
         case .disconnect: "tutorial_short_select"
+        case .pose: title
         }
     }
 
@@ -576,7 +618,7 @@ struct TutorialScreen: View {
         guard kind != .touch, let step = flow.step, let chord = step.glyphs.first, let first = chord.first else { return nil }
         let chordLabel = flow.control.flatMap { $0.chord.isEmpty ? nil : StreamMenuButtonsText.label($0.chord) }
         let label = (chordLabel ?? step.arg).map { L(step.action, $0) } ?? L(step.action)
-        return Hint(button: chord.count > 1 ? .key(.streamMenu) : first, label: label, shortLabel: L(Self.shortHint(step.goal)),
+        return Hint(button: chord.count > 1 ? .key(.streamMenu) : first, label: label, shortLabel: L(Self.shortHint(step.goal, title: flow.text?.title ?? "")),
                     keep: flow.tryPill ? .redundant : .essential)
     }
 

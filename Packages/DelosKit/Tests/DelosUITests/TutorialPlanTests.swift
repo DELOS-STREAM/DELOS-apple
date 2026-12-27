@@ -16,6 +16,9 @@ import Testing
     private let iPad = TutorialDevice(touchscreen: true, keyboard: false, deviceBack: false)
     private let mac = TutorialDevice(touchscreen: false, keyboard: true, keyboardConnected: true, deviceBack: false)
 
+    /// The lessons of every device; iPhone Duo's own come before them (``DuoLessonTests``).
+    private let everywhere: [LessonId] = [.move, .back, .info, .stream, .leave]
+
     private func lessons(_ input: TutorialInput, _ device: TutorialDevice) -> [LessonId] {
         TutorialPlan.pages(input, device, run: .first).compactMap(\.lesson)
     }
@@ -41,17 +44,17 @@ import Testing
     @Test func everyInputOfEveryProfileGetsTheFiveLessonsItCanComplete() {
         for device in [odin, phoneXbox, phoneDualSense, desktop, deck, iPad, mac] {
             for input in TutorialPlan.inputCards(device) {
-                #expect(lessons(input, device) == LessonId.allCases, "\(device) \(input)")
+                #expect(lessons(input, device) == everywhere, "\(device) \(input)")
             }
         }
-        #expect(lessons(.remote, tv) == LessonId.allCases)
-        #expect(lessons(.controller, tv) == LessonId.allCases)
+        #expect(lessons(.remote, tv) == everywhere)
+        #expect(lessons(.controller, tv) == everywhere)
     }
 
     @Test func aPadOnATVWithoutStreamMenuButtonsGetsNoStreamLesson() {
-        #expect(lessons(.controller, tvNoChord) == LessonId.allCases.filter { $0 != .stream })
+        #expect(lessons(.controller, tvNoChord) == everywhere.filter { $0 != .stream })
         // The remote's Back still opens the menu
-        #expect(lessons(.remote, tvNoChord) == LessonId.allCases)
+        #expect(lessons(.remote, tvNoChord) == everywhere)
     }
 
     @Test func aReplayAndAReturningPlayerStartOnTheIntroTheFirstRunOnTheInputs() {
@@ -119,7 +122,7 @@ import Testing
     }
 
     @Test func touchLessonsUseGesturesNeverPadButtons() {
-        for id in LessonId.allCases {
+        for id in everywhere {
             for step in TutorialPlan.lesson(id, .touch, odin).steps {
                 #expect(step.glyphs.joined().allSatisfy { if case .pad = $0 { false } else { true } }, "\(id) \(step.glyphs)")
             }
@@ -129,7 +132,7 @@ import Testing
     @Test func aRemoteNeverAsksForAKeyItLacks() {
         // OK (A), Back (B), the arrows and a held OK: nothing else
         let allowed: Set<HintButton> = [.pad(.south), .pad(.east), .dpadHorizontal, .dpadDown]
-        for id in LessonId.allCases {
+        for id in everywhere {
             for step in TutorialPlan.lesson(id, .remote, tv).steps {
                 #expect(step.glyphs.joined().allSatisfy(allowed.contains), "\(id) \(step.glyphs)")
             }

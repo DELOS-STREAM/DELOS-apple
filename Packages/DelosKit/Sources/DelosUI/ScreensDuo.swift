@@ -510,6 +510,8 @@ struct TutorialDuoSide: View {
                     }
                 }
             }
+            // It comes after iPhone Duo's own lessons, whose stage stood here
+            .transition(.opacity)
         }
     }
 

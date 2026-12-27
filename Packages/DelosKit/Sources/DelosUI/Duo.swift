@@ -260,6 +260,11 @@ public struct Duo: Equatable, Sendable {
         }
     }
 
+    var display: DuoDisplay { pose.outer ? .outer : .inner }
+
+    /// The device is held in [goal], as the tutorial asks for it (``LessonId/pose``): opened is every pose of the unfolded inner display.
+    func holds(_ goal: DuoPose) -> Bool { goal == .open ? unfolded : pose == goal }
+
     /// The stage of [rect] of the window at the constant unit. In ``main`` and ``side`` beside the rail it has a Duo screen's insets; elsewhere it
     /// is an ordinary compact stage with DELOS's bars.
     public func stage(in rect: CGRect) -> Stage {

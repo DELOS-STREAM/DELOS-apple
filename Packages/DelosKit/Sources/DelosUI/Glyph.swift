@@ -23,7 +23,7 @@ enum KeyCap: Hashable, Sendable {
         case .adjust, .dpadHorizontal: .arrows
         case .dpadDown: .arrowDown
         case .key(let cap): cap
-        case .pad, .tap, .click, .secondaryClick, .pair, .icon: nil
+        case .pad, .tap, .click, .secondaryClick, .pair, .icon, .pose: nil
         }
     }
 
@@ -67,6 +67,8 @@ enum HintButton: Hashable, Sendable {
     case dpadDown, dpadHorizontal
     /// A symbol on a disc (Android `Glyph.Icon`): the device's Back arrow, a finger's gesture.
     case icon(String)
+    /// A pose of iPhone Duo on a disc: the outline of its drawing (``DuoPoseMark``).
+    case pose(DuoPose)
 }
 
 /// A hint of the hint bar (`Hint` of DELOS for Android's `shell/ui/Bars.kt`). `shortLabel` is the label a cramped (compact)
@@ -289,7 +291,20 @@ struct GlyphButton: View {
         case .tap: SymbolView(symbol: Symbols.touchApp, size: GlyphLook.icon * GlyphLook.tapScale * k, color: ink, filled: true)
         case .adjust: SymbolView(symbol: Symbols.swapHoriz, size: GlyphLook.icon * GlyphLook.adjustScale * k, color: ink, filled: true)
         case .icon(let symbol): SymbolView(symbol: symbol, size: GlyphLook.icon * k, color: ink, filled: true)
+        case .pose(let pose): DuoPoseGlyph(pose: pose).stroke(ink.color, style: StrokeStyle(lineWidth: stage.px(2.6 * k), lineJoin: .round))
         case .pad, .key, .click, .secondaryClick, .pair, .dpadDown, .dpadHorizontal: EmptyView()
         }
+    }
+}
+
+/// The outline of ``DuoPoseMark`` at the size of a disc's mark, whose line is drawn in the disc's own width.
+private struct DuoPoseGlyph: Shape {
+    let pose: DuoPose
+
+    func path(in rect: CGRect) -> Path {
+        let mark = DuoMark(pose), end = pose.outer ? 0.0 : 1, outline = mark.frame(end).outline, center = mark.center(end)
+        // Its longest side takes 24 of the disc's 38
+        let k = min(rect.width, rect.height) * 24 / 38 / 156
+        return Path(outline).applying(CGAffineTransform(translationX: rect.midX, y: rect.midY).scaledBy(x: k, y: k).translatedBy(x: -center.x, y: -center.y))
     }
 }

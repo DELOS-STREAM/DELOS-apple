@@ -87,14 +87,42 @@ struct TutorialLessonPage<Content: View>: View {
     var continueShown = false
     /// Every step's glyphs, action and step label: the try pill of each is measured, so the page never moves between steps.
     var fitActions: [(glyphs: [[HintButton]], action: String, step: String?)] = []
+    /// A lesson about iPhone Duo's poses: the page uses both halves of the display (``PoseLessonPlace``).
+    var pose = false
     /// Whether the try pill shows (else the hint bar names the action).
     var onTryPill: (Bool) -> Void = { _ in }
     @ViewBuilder let content: () -> Content
     @State private var entrance = 0.0
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
+        if pose { posePage } else { page }
+    }
+
+    /// One arrangement of the same views for every pose, so the small phone goes on with its movement as the device takes the next one.
+    private var posePage: some View {
+        let place = PoseLessonPlace(stage: stage, duo: duo) { textHeight($0, pill: $1) }
+        return ZStack(alignment: .topLeading) {
+            lit(LessonFit(layout: place.pill ? .today : .c))
+                .frame(width: stage.px(place.lit.width), height: stage.px(place.lit.height))
+                .offset(x: stage.px(place.lit.minX), y: stage.px(place.lit.minY))
+            VStack(alignment: .leading, spacing: 0) {
+                if place.centred { Spacer(minLength: 0) }
+                words(pill: place.pill)
+                Spacer(minLength: 0)
+                TutorialProgress(index: position, count: count).tutorialStagger(entrance, 300, rise: 0)
+            }
+            .frame(width: stage.px(place.words.width), height: stage.px(place.words.height), alignment: .leading)
+            .offset(x: stage.px(place.words.minX), y: stage.px(place.words.minY))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .modifier(TutorialEntrance(value: $entrance))
+        .onChange(of: place.pill, initial: true) { _, pill in onTryPill(pill) }
+    }
+
+    @ViewBuilder private var page: some View {
         // The content area (L1–L2): no status bar above, the page's own hint bar below
         let area = stage.contentArea(.edge, .pageHintBar)
         let margin = stage.compact ? stage.compactMargin : 0
