@@ -34,6 +34,9 @@ struct OnScreenControlsPreview: View {
     @Environment(Toasts.self) private var toasts: Toasts?
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
+    @Environment(\.duo) private var window
+    /// iPhone Duo's window divided as a stream does it: the controls stand where they will be.
+    private var duo: StreamDuo? { window.map { StreamDuo($0, aspect: 16.0 / 9, touch: true) } }
     #if os(iOS)
     @State private var haptics = OscPressHaptics()
     #endif
@@ -45,18 +48,22 @@ struct OnScreenControlsPreview: View {
                 center: .center, startRadius: 0, endRadius: stage.px(1600))
             .ignoresSafeArea()
             if let controls {
-                OnScreenControlsCanvas(controls: controls, palette: palette)
-                    .ignoresSafeArea()
+                OnScreenControlsCanvas(controls: controls, palette: palette, fold: duo?.foldX)
+                    .ignoresSafeArea(edges: duo?.canvas == nil ? .all : [])
+                    .streamPart(duo?.canvas, of: duo)
                 #if os(iOS)
                 OscTouchSurface(controls: controls)
-                    .ignoresSafeArea()
+                    .ignoresSafeArea(edges: duo?.canvas == nil ? .all : [])
+                    .streamPart(duo?.canvas, of: duo)
                 #endif
             }
             if let geranos {
-                GeranosCanvas(controls: geranos, palette: palette)
+                GeranosCanvas(controls: geranos, palette: palette, apart: duo?.canvas != nil, fold: duo?.foldX)
+                    .streamPart(duo?.canvas, of: duo)
                 #if os(iOS)
                 GeranosTouchSurface(controls: geranos)
-                    .ignoresSafeArea()
+                    .ignoresSafeArea(edges: duo?.canvas == nil ? .all : [])
+                    .streamPart(duo?.canvas, of: duo)
                 #endif
             }
             VStack {

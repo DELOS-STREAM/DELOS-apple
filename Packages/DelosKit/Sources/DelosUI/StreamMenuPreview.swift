@@ -66,6 +66,9 @@ struct StreamMenuPreview: View {
     let model: StreamMenuPreviewModel
     let navigator: Navigator
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var window
+    /// The menu stands in iPhone Duo's window where a stream has it.
+    private var duo: StreamDuo? { window.map { StreamDuo($0, aspect: 16.0 / 9, touch: false) } }
     @Environment(\.glassFlat) private var flat
     @State private var start = Date.now
     @State private var tints = BackdropTintClock()
@@ -85,7 +88,9 @@ struct StreamMenuPreview: View {
                 .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (model.open ? StreamDockLayout.gradientIn : StreamDockLayout.gradientOut) / 1000),
                            value: model.open)
             if mounted {
-                StreamMenu(focus: focus, controller: model.controller, open: model.open)
+                StreamMenu(focus: focus, controller: model.controller, open: model.open, duo: duo)
+                    .streamPart(duo?.menu, of: duo)
+                    .environment(\.streamDuo, duo)
                     .overVideoColors()
                     .environment(\.glassOverMedia, true)
             }

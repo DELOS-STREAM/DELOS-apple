@@ -128,7 +128,7 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   which is none towards the outer display) or `hold` (the closed picture first, then the glide). With reduced motion the picture fades out, changes and
   fades in.
   - **Elements travel** (`DuoTravel.swift`): Game info, the start screen, the PCs, pairing with a PC and a console, the profile, the profile's making, the
-    page around a code, the device's details, Artwork, every settings list, dialogs and the side menu are scenes (`duoTravels(_:part:)`; the screen and its
+    page around a code, the device's details, Artwork, every settings list, the device benchmark, the tutorial but its film, dialogs and the side menu are scenes (`duoTravels(_:part:)`; the screen and its
     panel are one, `DuoTravelScene.shell`, a layer has its own). A scene's new layout is there at
     once, without an animation, and each element with an id (`duoTravel(_:)`) is drawn where it stood and moves to its new place with one clock
     (`DuoTravel`, the movement's curve), also from the page into the panel and back, and from a scrolled page: the page is scrolled for the new pose in the
@@ -155,6 +155,9 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
     layout's place: `duoFade(in:out:travels:)` ends it at once.
   - `.animation(_:body:)` and a transition's animation drive the place of what is in them too: in a scene they are nil while something travels
     (`DuoTravel.travelling`). Appearing by a pose is the scene's; what comes later (a game's details) fades by `duoEnters(_:)`.
+  - What is drawn larger by something around it (a focused card's lift) has that in its place (`DuoStand.zoom`). What follows an element without being
+    a part of it asks where that is now (`DuoTravelScene.drawn(_:rest:place:)`): the glow around the tutorial's cards, the edge its lit stage cuts at.
+    An element that neither layout shows is not drawn on the way: the part it lies outside of comes past there.
   - A focus ring of its own layer follows the element's frame as drawn, which `onGeometryChange` reports on the way; the frame of an item for a scroll is the
     one it comes to rest in (`DuoTravelScene.rest(_:)`).
   - The rest glides by its layout: the library, the shell's bars, context menus and toasts. A size measured on the way is set through `DuoMotion.glide` there;
@@ -195,7 +198,9 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
     the fold; the words and the boxes do not move.
   - Closed, the room above the row goes to the description (up to six lines, as many as the text needs) and the title (`HomeDuoLayout.block`).
   - A chip on a narrow cover shows its icon alone where its words do not fit (`HomeDuoChips`); in another pose the two cross-fade (`DuoChipFade`).
-- **The panels.** `DuoSide` picks the panel of the screen in front.
+- **The panels.** `DuoSide` picks the panel of the screen in front. No half is empty in the book and the clamshell (design system, D14): the
+  tutorial's end keeps its lessons there, all of them checked. What a stream lays over its picture and is shown without one (the preview of the on-screen
+  controls, the interface test's stream menu: `Screen.showsStreamPart`) has the whole window, divided as in a stream.
 - **The stream** has the whole window and divides it itself (`StreamDuo`): closed and tall, the whole picture with the controls below it; open, book
   and tent, the picture over the window; clamshell, the picture above and DELOS Geranos below, or without touch controls the menu's
   row. The controls' room has a touch view of its own, so its fingers never reach the picture. A fold releases held controls once.
@@ -217,15 +222,23 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   controls and beside an active fold, Full in two lines, and lets every finger through. The controls never move for it (design system, L19).
   The strip glides between its places in one pose. In another pose, and where controls take its row (`displaced`), the statistics fade out at the
   old place, plate and text as one, and in at the new one once the picture has all but arrived and the controls have gone (`StatsSpot`).
-- **The picture and the pose.** The stream's drawable gets its new size one turn after the layer's frame (`MetalRenderer.resize`): a picture is presented at
+- **The picture and the pose.** The stream's drawable gets its new size after the layer's frame is committed (`MetalRenderer.resize`): a picture is presented at
   once and the frame with the layout, so a new one would stand in the old frame, small or stretched. Between tall and the clamshell the finished view is
   moved from the old place to the new one (`PictureWay`), never resized on the way. There and closed the renderer's layer is the picture's own
   rectangle on whole pixels (`VideoSurface.picture`), not the video view, so the last picture fills the new place until the next one comes; with
-  Ambient mode, which draws around the picture, it is the whole view. The menu's focused tile stays in the middle of the
+  Ambient mode, which draws around the picture, it is the whole view. There the view only moves and its picture takes the new size with the next
+  frame: scaled on the way, the last picture would be smaller than both. The menu's focused tile stays in the middle of the
   row: the row scrolls with the picture's own movement (`FocusReveal.middle`, `ScrollGlide.turn`). The game's name with the hints, the help under the tiles
   where its width changes, a value's popup and the tour's hint are gone at once and come back in their place (`DuoReturns`). Where a pose comes at once
   (`DuoMotion.cuts`: the outer display turns, reduced motion) no view of the stream animates its own way, so the system turns one picture.
-- **Text keyboard** (`DuoKeyboard`): in `main` closed and open, two halves clear of the fold in the book, the lower half in the clamshell.
+- **The display is turned** (closed and tent, and in a stream open and tall: `DuoDevice.turnsWhole(to:)`). The new layout is made in the layout pass of
+  the turned window itself: a turn of the run loop later UIKit has committed the first frame, with the picture in the new place and the menu in
+  the old one. Until that turn ends UIKit's animations are off (`DuoProbe`), for inside its turn it would move every view from the old
+  layout to the new one, each its own way. The drawable's new size waits for the commit (a run loop observer after Core Animation's); the main queue
+  may be served before it. DELOS's own screens on the inner display turn as they are, and travel once turned.
+- **Text keyboard** (`DuoKeyboard`): in `main` closed and open, two halves clear of the fold in the book, the lower half in the clamshell. As the device
+  opens, iOS takes its keyboard from one display to the other and reports none for a moment: a dialog that is being typed in keeps the button hidden that
+  steps out for the keyboard.
 - **Orientation.** Portrait is allowed on iPhone Duo's displays only (`OrientationRule`, asked again after every fold). `UIRequiresFullScreen` is set for
   iPad alone: on iPhone it left the app in a narrow band of the opened device.
 - **The display.** `UIScreen.main` kept the outer display's size while the app was on the inner one (iOS 27.2

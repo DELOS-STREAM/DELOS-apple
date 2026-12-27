@@ -167,8 +167,9 @@ struct DialogLayer: View {
             }
             .staggerEntrance(index: spec.fields.count + 2, base: Motion.menuDelay)
             // While the keyboard is up on a compact stage the alternative steps out: the room above the keyboard is the field's
-            // (iPhone landscape: the SteamGridDB key field was cut to a sliver under the title); it is back when typing ends
-            if let alternative = spec.alternative, !low, keyboardTop == nil || !stage.compact {
+            // (iPhone landscape: the SteamGridDB key field was cut to a sliver under the title); it is back when typing ends. As iPhone Duo
+            // opens the keyboard goes to the other display and is not up for a moment
+            if let alternative = spec.alternative, !low, keyboardTop == nil && !(duo != nil && beingTyped) || !stage.compact {
                 alternativeItem(alternative)
                     .staggerEntrance(index: spec.fields.count + 3, base: Motion.menuDelay)
             }

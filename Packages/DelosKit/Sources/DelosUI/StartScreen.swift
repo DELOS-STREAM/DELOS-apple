@@ -1224,7 +1224,7 @@ public struct DelosRoot: View {
                         #endif
                         screen(entry)
                             .erased()
-                            .duoColumn(shellInFront ? duo : nil, whole: showsLibrary)
+                            .duoColumn(shellInFront ? duo : nil, whole: showsLibrary || navigator.current.showsStreamPart)
                             .opacity(duoFaded ? 0 : 1)
                             // Its content area follows what its own bar can show (L1), the same for as long as it is open
                             .modifier(ScreenBarReach(reach: entry.screen.barReach(canGoBack: navigator.canGoBack)))
