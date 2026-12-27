@@ -45,7 +45,7 @@ struct TutorialLessonScene: View {
         case .move, .back, .info:
             TutorialCovers(lesson: lesson, goal: goal, input: input, state: state, focus: focus, complete: complete, openMenu: openMenu)
         case .stream:
-            TutorialGameScreen(label: state.stream || state.success ? "" : L("tutorial_game")) {
+            DuoSurface { TutorialGameScreen(label: state.stream || state.success ? "" : L("tutorial_game")) {
                 ZStack {
                     if state.stream || state.success {
                         TutorialDock(focus: nil) { _ in }
@@ -53,7 +53,8 @@ struct TutorialLessonScene: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
-            }
+            } }
+            .duoTravel("game", pair: "stage")
             // A swipe up from the bottom band of the frame, as the stream's own (`bottomSwipe`: up more than sideways, from the bottom
             // 28 %, past 12 % of the frame)
             .modifier(TutorialDrag(enabled: input == .touch, minimumDistance: 10, ended: { drag in
@@ -64,7 +65,7 @@ struct TutorialLessonScene: View {
             }))
             .animation(Motion.out(560), value: state.stream || state.success)
         case .leave:
-            TutorialGameScreen(label: "") {
+            DuoSurface { TutorialGameScreen(label: "") {
                 ZStack {
                     TutorialDock(focus: focus) { item in
                         state.picked = item
@@ -87,7 +88,8 @@ struct TutorialLessonScene: View {
                         .padding(.top, stage.px(34))
                     }
                 }
-            }
+            } }
+            .duoTravel("game", pair: "stage")
             .animation(Motion.out(Motion.fade), value: state.picked)
         }
     }
@@ -142,7 +144,8 @@ struct TutorialCovers: View {
                     .padding(.leading, scrolling ? stage.px(70) : 0)
                 }
                 .frame(maxWidth: .infinity)
-                .clipped()
+                .duoBand("covers", trailing: .none)
+                .clipShape(RowEdge(open: DuoTravel.shared.travelling))
             .contentShape(Rectangle())
             // A finger scrolling the row moves on as a step to another cover does
             .modifier(TutorialDrag(enabled: scrolling && input == .touch, minimumDistance: 10, simultaneous: true, changed: { d in
@@ -154,7 +157,7 @@ struct TutorialCovers: View {
             .animation(Motion.out(Motion.focus), value: selected)
             // Game info: the overview's opening lines rise over the row, then go again for the next step
             if state.info {
-                TutorialInfoCard().transition(.move(edge: .bottom).combined(with: .opacity))
+                TutorialInfoCard().duoTravel("info-card", pair: "stage", anchor: .center).transition(.move(edge: .bottom).combined(with: .opacity))
             }
             if state.launching {
                 TutorialChip(icon: Symbols.playArrow, text: L("tutorial_starting"), tint: colors.accentText)
@@ -209,6 +212,7 @@ struct TutorialCovers: View {
                 // The "Game info" chip sits on the focused cover's lower edge, as on Home: the title is not drawn under it
                 if focused && infoChip {
                     GameInfoHint(kind: ControllerGlyphs.shared.kind, onOpen: { openInfo() })
+                        .duoKeepsSize()
                         .padding(.bottom, stage.px(22 * scale / Self.row))
                 }
             }
@@ -220,6 +224,7 @@ struct TutorialCovers: View {
             .scaleEffect((focused ? HomeCompact.focusScale : 1) * (state.launching && i == selected ? 1.08 : 1))
             .offset(y: i == selected && goal == .info ? pull : 0)
             .animation(Motion.spring(Motion.focus), value: focused)
+            .duoTravel(Self.id(i), size: scale, pair: "stage")
         }
         .focusingOnFirstTap()
         #if os(tvOS)
@@ -242,6 +247,12 @@ struct TutorialCovers: View {
         .onScrollWheelDown { openInfo() }
         #endif
     }
+}
+
+/// The cover row's own edges; [open]: its covers travel between two of iPhone Duo's layouts, and the lit stage alone cuts them.
+private struct RowEdge: Shape {
+    let open: Bool
+    nonisolated func path(in rect: CGRect) -> Path { Path(open ? rect.insetBy(dx: -4000, dy: -4000) : rect) }
 }
 
 /// The game's menu of the tutorial, as the library has it (`ContextMenu` of the tutorial): Start, Artwork, Settings, Hide.
@@ -415,7 +426,7 @@ extension PlaceholderArt {
     /// between words (Android `TutorialScreen.kt · TutorialCover`); [title] false leaves it out (the Game info chip is there).
     init(tutorialCover hue: Double, scale: Double, title: Bool = true) {
         let fit = CoverTitle.of(scale)
-        self.init(hue: hue, hue2: hue + 40, icon: Symbols.sportsEsports, title: title ? L("tutorial_game") : nil,
+        self.init(whole: CoverTitle.whole(scale, wide: false), wholeGlyph: scale, hue: hue, hue2: hue + 40, icon: Symbols.sportsEsports, title: title ? L("tutorial_game") : nil,
                   titleSize: fit.size, titleInset: fit.inset, titleBottom: fit.bottom, titleFit: fit.fit)
     }
 }
