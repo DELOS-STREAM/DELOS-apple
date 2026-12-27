@@ -93,6 +93,6 @@ DELOS_REPORTS_URL =
 // DELOS for Mac's in-app update (Sparkle, docs/ARCHITECTURE.md "In-app update (Mac)"): the public half of the EdDSA key that
 // signs every update (Info.plist SUPublicEDKey). Not a secret; the private half stays in the owner's login keychain
 // (docs/BUILDING.md, "Mac update key"). Empty: the build never checks for or installs an update.
-DELOS_SPARKLE_PUBLIC_KEY =
+DELOS_SPARKLE_PUBLIC_KEY = 4uwOYqJfi+oQdepsRQbKFX+gwhMVBVX/5J4eOtjAMT0=
 
 #include? "Local.xcconfig"
