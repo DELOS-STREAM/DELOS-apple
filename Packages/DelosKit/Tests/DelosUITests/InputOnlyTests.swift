@@ -91,13 +91,25 @@ import Testing
         await controller.leave(quit: false)
     }
 
-    @Test func theLoaderEndsWithTheConnectionWithoutAPicture() async {
-        let director = LaunchDirector(line: nil, reducedMotion: false, inputOnly: true)
-        #expect(director.timeline.reducedMotion, "the calm opening")
-        let began = LaunchDirector.now()
-        director.gameRuns()
-        for _ in 0..<400 where director.isActive { try? await Task.sleep(for: .milliseconds(5)) }
-        #expect(!director.isActive && LaunchDirector.now() - began < LaunchLook.frameWaitSeconds)
+    @Test func theLoaderEndsWithTheConnectionWithoutAPicture() {
+        func phase(inputOnly: Bool) -> LaunchTimeline.Phase {
+            let director = LaunchDirector(line: nil, reducedMotion: false, inputOnly: inputOnly)
+            director.stop()
+            var timeline = director.timeline
+            let now = LaunchDirector.now()
+            timeline.gameRuns(at: now)
+            timeline.update(at: now)
+            #expect(timeline.reducedMotion == inputOnly, "the calm opening")
+            return timeline.phase
+        }
+        guard case .finishing = phase(inputOnly: true) else {
+            Issue.record("it must not wait for a picture")
+            return
+        }
+        guard case .awaitingFrame = phase(inputOnly: false) else {
+            Issue.record("any other stream waits for its picture")
+            return
+        }
     }
 
     // MARK: The message
