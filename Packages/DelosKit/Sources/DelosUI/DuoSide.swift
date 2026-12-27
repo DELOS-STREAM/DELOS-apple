@@ -12,7 +12,9 @@ struct DuoSide: View {
             panel
                 .environment(\.stage, duo.stage(in: side))
                 .duoPlaced(side, in: duo)
-                .transition(.duoFade(in: DuoMotion.side, out: .easeOut(duration: Motion.exit / 1000)))
+                // The panel's parts and its screen's travel between iPhone Duo's layouts (``DuoTravelScene/shell``)
+                .duoTravels(.shell, part: "side")
+                .transition(.duoEnters(DuoMotion.side))
         }
     }
 
@@ -41,5 +43,5 @@ struct DuoSide: View {
 
 /// The panel of a screen that has nothing more to show: DELOS's mark, resting on the background.
 struct DuoSideRest: View {
-    var body: some View { LogoMark().frame(maxWidth: .infinity, maxHeight: .infinity) }
+    var body: some View { LogoMark().duoTravel("mark").frame(maxWidth: .infinity, maxHeight: .infinity) }
 }

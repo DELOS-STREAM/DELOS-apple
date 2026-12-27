@@ -26,6 +26,8 @@ final class PacedRows {
     static let first = 4
     /// The rows added in each frame after it: about 3.5 ms each to make and lay out on an iPad Pro, one keeps a 120 Hz frame.
     static let perFrame = 1
+    /// The rows after the focused one that iPhone Duo's display has room for.
+    static let seen = 8
 
     /// The list being built and how many of its rows are; ``Int/max`` once all are (rows that come later, a switch turned on
     /// that shows more rows, are made at once).
@@ -34,6 +36,8 @@ final class PacedRows {
     @ObservationIgnored private let display = DisplayFrames()
     /// Which ``grow(_:total:)`` is the last one: a cancelled one ends after the next has begun.
     @ObservationIgnored private var turn = 0
+    /// How many rows the list that is drawn now began with.
+    @ObservationIgnored private var start = PacedRows.first
 
     /// How many of the [total] rows of the list [key] are built now: at least the first ``first`` and the rows through the
     /// focused one at [through], asked for only while rows are missing: the finished list does not follow the focus.
@@ -41,8 +45,12 @@ final class PacedRows {
         #if os(macOS)
         return total
         #else
-        let now = self.key == key ? count : Self.first
-        return now >= total ? total : min(total, max(now, (through() ?? -1) + 1))
+        if self.key == key, count >= total { return total }
+        // iPhone Duo's other arrangement of a list: as many as may be seen of it come with the ones they were
+        let turns = self.key != key && DuoMotion.rebuilds
+        let now = min(total, max(self.key == key ? count : Self.first, (through() ?? -1) + 1 + (turns ? Self.seen : 0)))
+        start = turns ? now : Self.first
+        return now
         #endif
     }
 
@@ -50,10 +58,10 @@ final class PacedRows {
     func grow(_ key: AnyHashable, total: Int) async {
         #if !os(macOS)
         self.key = key
-        count = Self.first
+        count = start
         turn += 1
         let mine = turn
-        guard total > Self.first, let frames = display.frames() else {
+        guard total > count, let frames = display.frames() else {
             count = .max
             return
         }
@@ -79,7 +87,7 @@ final class PacedRows {
     /// place: that one is being built already.
     func leave() {
         lists = max(lists - 1, 0)
-        if lists == 0 { key = nil }
+        if lists == 0, !DuoMotion.rebuilds { key = nil }
     }
 }
 
@@ -118,6 +126,8 @@ private struct ReportsRowFrame: ViewModifier {
 
 struct SettingsListScroll: ViewModifier {
     nonisolated static let contentSpace = "settings-list-content"
+    /// The list among what travels between iPhone Duo's layouts (``DuoRoom``).
+    static let room = "list"
 
     let focus: FocusModel
     let contains: (String) -> Bool
@@ -176,11 +186,11 @@ struct SettingsListScroll: ViewModifier {
             .scrollClipDisabled()
             // The top and bottom edges fade only while rows continue behind them, so the first and the last row's plate are
             // never dimmed; the mask reaches to the sides for the plate's glow
-            .scrollEdgeFade(.vertical, FadeEdges(fade), travel: rowCarriesHelp ? travel : nil)
+            .scrollEdgeFade(.vertical, FadeEdges(fade), travel: rowCarriesHelp ? travel : nil, room: duo == nil ? nil : Self.room)
             .environment(\.settingsRowFrames, frames)
             .environment(\.settingsListTravel, rowCarriesHelp ? travel : nil)
             // A row whose dissolve is switched on is not drawn for two or three frames: here rows move into the faded edge at every step
-            .environment(\.dissolveStays, rowCarriesHelp)
+            .environment(\.dissolveStays, rowCarriesHelp && !DuoTravel.shared.travelling)
             // The list stacks as a whole (``RowStack``; Android `SettingRowList`)
             .environment(\.rowStack, rowStack)
             .onDisappear { focus.setUnreachable(nil) }

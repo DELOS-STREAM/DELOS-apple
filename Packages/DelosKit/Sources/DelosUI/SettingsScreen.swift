@@ -323,14 +323,7 @@ struct SettingsScreen: View {
                     .tabSwipe(turn: turn, selected: tab, place: Self.place, count: SettingsTab.availableCases.count, onStep: swipeTab)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
-                    .background {
-                        FocusedRow(rows: helped, focus: focus) { [tab = turn.shown, form, appearanceForm, link = linkGuidance] row in
-                            DuoHelpSource(
-                                help: .settings(row, tab: tab, form: form, appearance: appearanceForm, link: link),
-                                pick: { index in if let row { pick(row.id, index) } },
-                                reset: { if let row, let fresh = DuoHelp.standard(row, form: form, appearance: appearanceForm) { restore(row, to: fresh.value) } })
-                        }
-                    }
+                    .background { helpSource(helped) }
                     .duoSwap()
             } else if compact {
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together;
@@ -369,6 +362,7 @@ struct SettingsScreen: View {
                 .tabSwipe(turn: turn, selected: tab, place: Self.place, count: SettingsTab.availableCases.count, onStep: swipeTab)
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
+                .background { if tall { helpSource(helped) } }
                 .duoSwap()
                 }
             } else {
@@ -395,6 +389,17 @@ struct SettingsScreen: View {
                     onPick: { index in pick(row.id, index) }, onClose: closePopup)
             }
         }
+        .duoTravels(.shell)
+    }
+
+    /// Tells iPhone Duo's panel the focused row's help among [rows]; also while there is only the dock, so the panel has it in its first frame.
+    private func helpSource(_ rows: [SettingRow]) -> some View {
+        FocusedRow(rows: rows, focus: focus) { [tab = turn.shown, form, appearanceForm, link = linkGuidance] row in
+            DuoHelpSource(
+                help: .settings(row, tab: tab, form: form, appearance: appearanceForm, link: link),
+                pick: { index in if let row { pick(row.id, index) } },
+                reset: { if let row, let fresh = DuoHelp.standard(row, form: form, appearance: appearanceForm) { restore(row, to: fresh.value) } })
+        }
     }
 
     /// Where Down from the header's circle goes: the row focused last on this tab, else its first row ([rows]: the tab's).
@@ -411,11 +416,14 @@ struct SettingsScreen: View {
     nonisolated static let space = "settings"
 
 
+    /// The list as it is built (``PacedRows``): each arrangement of iPhone Duo's is another one.
+    private var listKey: AnyHashable { AnyHashable([AnyHashable(turn.shown), AnyHashable(duo?.listAlone)]) }
+
     /// The list of [rows] (the drawn tab's, ``TabTurn/shown``); the controller reaches only [reachable], the selected tab's rows:
     /// the leaving tab's are drawn, never reached (``TabTurn``).
     private func list(_ rows: [SettingRow], reachable: [SettingRow]) -> some View {
         // The first rows now, the rest over the next frames (``PacedRows``)
-        let built = paced.built(AnyHashable(turn.shown), total: rows.count) { rows.firstIndex { focus.focused == AnyHashable($0.id) } }
+        let built = paced.built(listKey, total: rows.count) { rows.firstIndex { focus.focused == AnyHashable($0.id) } }
         // The rows call this drawing's handlers
         rowActions.activate = activate
         rowActions.tap = tapped
@@ -450,9 +458,9 @@ struct SettingsScreen: View {
             focus: focus, contains: { id in reachable.contains { $0.id == id } }, resetKey: AnyHashable(turn.shown),
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact, reveal: $reveal)
-        .task(id: turn.shown) {
+        .task(id: listKey) {
             InterfaceTestSignals.note(.list, value: Double(rows.count), extra: Double(Self.place(turn.shown)))
-            await paced.grow(AnyHashable(turn.shown), total: rows.count)
+            await paced.grow(listKey, total: rows.count)
         }
         .onAppear { paced.enter() }
         .onDisappear { paced.leave() }
@@ -919,6 +927,7 @@ struct SectionHeading: View {
             .font(DelosFonts.figtree(stage.tpx(16), .semibold))
             .tracking(stage.tpx(16) * 0.08)
             .foregroundStyle(colors.text3.color)
+            .duoTravel("section-\(label)")
             .frame(height: lineHeight.map { stage.tpx($0) })
             .padding(.leading, stage.px(26))
             .padding(.top, stage.px(topPadding + (first ? 0 : air)))
@@ -1083,9 +1092,12 @@ struct SettingRowView: View {
         if row.attached {
             // AttachedRow (SettingsScreen.kt:399-422): indented past the parent's icon, joined to it by a thin rounded connector
             HStack(spacing: 0) {
-                AttachedConnector(rowGap: SettingsLayout.rowGap(stage), line: rowCarriesHelp ? DuoSettings.row / 2 : nil)
-                    .stroke(colors.text3.opacity(0.55).color, style: StrokeStyle(lineWidth: stage.px(2.5), lineCap: .round))
-                    .frame(width: stage.px(AttachedConnector.indent))
+                DuoSurface {
+                    AttachedConnector(rowGap: SettingsLayout.rowGap(stage), line: rowCarriesHelp ? DuoSettings.row / 2 : nil)
+                        .stroke(colors.text3.opacity(0.55).color, style: StrokeStyle(lineWidth: stage.px(2.5), lineCap: .round))
+                }
+                .duoTravel(row.element("join"))
+                .frame(width: stage.px(AttachedConnector.indent))
                 plate(compact: true)
             }
         } else {
@@ -1108,7 +1120,7 @@ struct SettingRowView: View {
             SettingsRowPlate(focused: focused, hosted: hostedPlate, tint: danger ? StatusColors.danger : nil)
             // A risky setting: the custom row's tint and ring in red-orange, stronger (Rows.kt:308-325 `danger`), under the content and
             // over the glide plate
-            if danger { DangerRowTint() }
+            if danger { DuoSurface { DangerRowTint() }.duoTravel(row.element("tint")) }
         }
         .erased()
         .focusLift(focused, scale: SettingsPlateGeometry.focusScale)
@@ -1139,6 +1151,7 @@ struct SettingRowView: View {
     private func lineContent(compact: Bool) -> some View {
         HStack(spacing: stage.cpx(RowValueFit.gap)) {
             SymbolView(symbol: row.icon, size: 34, color: focused ? colors.accent2Text : colors.accent2Text.opacity(0.62), filled: focused)
+                .duoTravel(row.element("icon"))
                 .frame(width: stage.cpx(compact ? RowValueFit.iconCompact : RowValueFit.icon), alignment: .leading)
                 // Stacked, the icon's ink keeps the row's inset from the left edge as the pill does from the right (Rows.kt `iconShift`)
                 .offset(x: narrow && (rowStack?.stacked ?? needsStack) ? -stage.px(RowValueFit.iconInk) : 0)
@@ -1156,6 +1169,7 @@ struct SettingRowView: View {
                             valueLine(value).fixedSize().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { valueWidth = $0 }
                         }
                         .hidden()
+                        .environment(\.duoScene, nil)
                     }
                     .onChange(of: needsStack, initial: true) { _, now in rowStack?.report(row.id, need: now) }
                     .onDisappear { rowStack?.leave(row.id) }
@@ -1206,9 +1220,9 @@ struct SettingRowView: View {
     /// it keeps its colour) and a custom row's reset.
     private func valueLine(_ content: some View) -> some View {
         HStack(spacing: stage.cpx(RowValueFit.gap)) {
-            if let note = row.gpuFit, StreamSettingsForm.showsGpuFitDot(row.id) { ToneDot(tone: note.state.tone) }
+            if let note = row.gpuFit, StreamSettingsForm.showsGpuFitDot(row.id) { ToneDot(tone: note.state.tone).duoTravel(row.element("tone")) }
             if row.customLine != nil, let onReset {
-                RowResetButton(focused: focused && row.enabled, onReset: onReset)
+                RowResetButton(focused: focused && row.enabled, onReset: onReset).duoTravel(row.element("reset"))
             }
             content.modifier(Greyed(on: !row.enabled))
         }
@@ -1218,8 +1232,8 @@ struct SettingRowView: View {
     @ViewBuilder private var pillValue: some View {
         switch row.value {
         case .choice(let label, let options, let selected):
-            SelectorPill(focused: focused) {
-                ChoiceValue(index: selected ?? 0, count: options.count, arrows: focused ? colors.accent2Text : colors.text3, onStep: onStep, spread: true) {
+            SelectorPill(focused: focused, element: stage.duo == nil ? nil : row.element("pill")) {
+                ChoiceValue(index: selected ?? 0, count: options.count, arrows: focused ? colors.accent2Text : colors.text3, onStep: onStep, spread: true, element: row.element("value")) {
                     HStack(spacing: stage.px(12)) {
                         if let swatch = row.swatch {
                             Circle().fill(swatch.color).frame(width: stage.px(26), height: stage.px(26))
@@ -1231,9 +1245,9 @@ struct SettingRowView: View {
                 }
             }
         case let .slider(value, range, step, divisor, unit):
-            SelectorPill(focused: focused) {
+            SelectorPill(focused: focused, element: stage.duo == nil ? nil : row.element("pill")) {
                 SettingSlider(value: value, range: range, step: step, divisor: divisor, unit: unit, minText: row.sliderMinText, zones: row.sliderZones,
-                              focused: focused, fill: true, onChange: onSlide)
+                              focused: focused, fill: true, element: row.element("value"), onChange: onSlide)
             }
         default:
             value.fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity, alignment: .leading)
@@ -1249,7 +1263,7 @@ struct SettingRowView: View {
     private var chips: some View {
         VStack(spacing: 0) {
             if let impact = row.impact {
-                ImpactChips(impact: impact, focused: focused).padding(.bottom, stage.px(2))
+                ImpactChips(impact: impact, focused: focused).duoTravel(row.element("chips")).padding(.bottom, stage.px(2))
                     .transition(.asymmetric(
                         insertion: .opacity.animation(Motion.out(Motion.insetRowIn).delay((reduceMotion ? 0 : Motion.insetRowDelay) / 1000)),
                         removal: .opacity.animation(LayerHost.easeIn(Motion.insetRowOut))))
@@ -1262,22 +1276,24 @@ struct SettingRowView: View {
     private var notes: some View {
         VStack(alignment: .leading, spacing: stage.px(4)) {
             if row.isBeta {
-                BetaBadge().padding(.top, stage.px(2))
+                BetaBadge().duoTravel(row.element("beta")).padding(.top, stage.px(2))
             }
             if let line = row.customLine {
                 HStack(spacing: stage.px(10)) {
-                    CustomBadge()
+                    CustomBadge().duoTravel(row.element("custom"))
                     Text(line)
                         .font(DelosFonts.figtree(stage.tpx(21)))
                         .lineSpacing(stage.tpx(21) * 0.35)
                         .foregroundStyle(colors.text3.color)
                         .lineLimit(1)
+                        .duoTravel(row.element("note"), wraps: true)
                 }
             } else if let note = row.note {
                 Text(note)
                     .font(DelosFonts.figtree(stage.tpx(21)))
                     .lineSpacing(stage.tpx(21) * 0.35)
                     .foregroundStyle(colors.text3.color)
+                    .duoTravel(row.element("note"), wraps: true)
             }
         }
         .modifier(Greyed(on: !row.enabled))
@@ -1299,6 +1315,7 @@ struct SettingRowView: View {
         }
             .font(DelosFonts.figtree(stage.tpx(28), .semibold))
             .foregroundStyle(colors.text.color)
+            .duoTravel(row.element("name"), size: 28, wraps: true)
             .modifier(Greyed(on: !row.enabled))
     }
 
@@ -1308,6 +1325,7 @@ struct SettingRowView: View {
             Text(subtitle)
                 .font(DelosFonts.figtree(stage.tpx(21)))
                 .foregroundStyle(colors.text3.color)
+                .duoTravel(row.element("subtitle"), wraps: true)
                 .modifier(Greyed(on: !row.enabled))
         }
     }
@@ -1318,10 +1336,12 @@ struct SettingRowView: View {
             MarqueeLabel(text: row.label, active: focused)
                 .font(DelosFonts.figtree(stage.tpx(28), .semibold))
                 .foregroundStyle(colors.text.color)
+                .duoTravel(row.element("name"), size: 28, wraps: true)
             if let subtitle = row.productSubtitle {
                 Text(subtitle)
                     .font(DelosFonts.figtree(stage.tpx(21)))
                     .foregroundStyle(colors.text3.color)
+                    .duoTravel(row.element("subtitle"), wraps: true)
             }
         }
         .modifier(Greyed(on: !row.enabled))
@@ -1337,8 +1357,9 @@ struct SettingRowView: View {
         case .toggle(let on):
             SettingSwitch(on: on)
                 .touchStep(onStep)
+                .duoTravel(row.element("value"))
         case .choice(let label, let options, let selected):
-            ChoiceValue(index: selected ?? 0, count: options.count, arrows: arrows, onStep: onStep) {
+            ChoiceValue(index: selected ?? 0, count: options.count, arrows: arrows, onStep: onStep, element: row.element("value")) {
                 // The dot stays beside the value, as on Android
                 HStack(spacing: stage.px(12)) {
                     if let swatch = row.swatch {
@@ -1355,7 +1376,7 @@ struct SettingRowView: View {
             }
             .erased()
         case let .slider(value, range, step, divisor, unit):
-            SettingSlider(value: value, range: range, step: step, divisor: divisor, unit: unit, minText: row.sliderMinText, zones: row.sliderZones, focused: focused, onChange: onSlide)
+            SettingSlider(value: value, range: range, step: step, divisor: divisor, unit: unit, minText: row.sliderMinText, zones: row.sliderZones, focused: focused, element: row.element("value"), onChange: onSlide)
                 .erased()
         case .action(let label):
             labelled(label, arrows: arrows)
@@ -1367,6 +1388,7 @@ struct SettingRowView: View {
             Text(text)
                 .font(DelosFonts.figtree(stage.tpx(25)))
                 .foregroundStyle(colors.text2.color)
+                .duoTravel(row.element("value"), size: 25, wraps: true, anchor: .topTrailing)
         }
     }
 
@@ -1377,9 +1399,10 @@ struct SettingRowView: View {
                 MarqueeLabel(text: label, active: focused)
                     .font(DelosFonts.figtree(stage.tpx(25)))
                     .foregroundStyle(colors.text2.color)
+                    .duoTravel(row.element("value"), size: 25, wraps: true, anchor: .topTrailing)
                     .frame(maxWidth: stage.px(stage.compact ? 180 : 220), alignment: .trailing)
             }
-            SymbolView(symbol: Symbols.chevronRight, size: 30, color: arrows)
+            SymbolView(symbol: Symbols.chevronRight, size: 30, color: arrows).duoTravel(row.element("open"))
         }
     }
 }
@@ -1403,6 +1426,9 @@ extension SettingValue {
 }
 
 extension SettingRow {
+    /// The name of this row's [part] among what travels between iPhone Duo's layouts: every part goes to its own new place.
+    func element(_ part: String) -> String { "\(part)-\(id)" }
+
     /// Rows with the Beta badge under their name (`isBetaSetting`): DELOS Tide, the upscaler and DELOS Geranos.
     var isBeta: Bool { ["list_frame_generation", "checkbox_sgsr", "checkbox_geranos"].contains(id) }
 
@@ -1526,6 +1552,8 @@ struct SettingSlider: View {
     var zones: [SliderZone] = []
     let focused: Bool
     var fill = false
+    /// The number's name among what travels between iPhone Duo's layouts; the track travels beside it.
+    var element: String?
     let onChange: (Int) -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -1540,23 +1568,28 @@ struct SettingSlider: View {
         HStack(spacing: stage.px(RowValueFit.valueGap)) {
             if fill {
                 GeometryReader { geometry in
-                    trackView(number, track: geometry.size.width / stage.px(1))
+                    travellingTrack(number, geometry.size)
                 }
                 .frame(height: stage.px(48))
                 .padding(.leading, stage.px(RowValueFit.pillTrackInset))
             } else {
-                trackView(number, track: RowValueFit.sliderTrack * stage.compactScale)
+                travellingTrack(number, CGSize(width: stage.px(RowValueFit.sliderTrack * stage.compactScale), height: stage.px(48)))
             }
             Text(label(number))
                 .font(DelosFonts.figtree(stage.tpx(25)))
                 .foregroundStyle((zones.first(where: { number <= $0.limit })?.color ?? (fill ? colors.text : colors.text2)).color)
                 .lineLimit(1)
+                .duoTravel(element, size: DuoSettings.valueSize, wraps: true, anchor: .topTrailing)
                 .frame(width: stage.px(stage.compact ? RowValueFit.sliderNumberTight : RowValueFit.sliderNumber), alignment: .trailing)
         }
     }
 
     /// The track's scale: linear, or logarithmic for a wide range (``SliderSpec/fraction(_:)``).
     private var spec: SliderSpec { SliderSpec(value: value, min: range.lowerBound, max: range.upperBound, step: step, unit: unit) }
+
+    private func travellingTrack(_ number: Int, _ size: CGSize) -> some View {
+        DuoSized(rest: size) { trackView(number, track: $0.width / stage.scale) }.duoTravel(element.map { "\($0)-track" })
+    }
 
     /// The track [track] stage px wide: its fill or zones, the milestones and the knob, with its touch.
     private func trackView(_ number: Int, track: Double) -> some View {
@@ -1816,10 +1849,7 @@ internal struct CompactHelpDock: View {
         // maximum); the top edge never moves while the focus walks the rows
         .frame(maxHeight: cap.map { min(HelpDockLayout.fitHeight(tallest, stage: stage, padY: padY) ?? .infinity, stage.px($0)) } ?? HelpDockLayout.fitHeight(tallest, stage: stage))
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background {
-            GlassShape(RoundedRectangle(cornerRadius: stage.px(28)), tint: colors.surface, role: .panel)
-                .overlay(RoundedRectangle(cornerRadius: stage.px(28)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-        }
+        .duoHelpDock()
     }
 }
 

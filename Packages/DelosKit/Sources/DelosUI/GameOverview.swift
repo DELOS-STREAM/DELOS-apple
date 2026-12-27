@@ -305,7 +305,8 @@ struct GameOverview: View {
     /// its scrim (``HintLift``); scrolling down is what it teaches. Whether the cue is on the page.
     @State private var firstUse = FirstUseHintState(.gameInfo)
     @State var cueShown = false
-    @State private var veil = OverviewDuoVeilState()
+    /// What travels between iPhone Duo's layouts: the page and the panel are one scene.
+    @State private var scene = DuoTravelScene()
 
     /// The page's stage: the screen's; on iPhone Duo that of ``Duo/column``, while this screen has the whole of ``Duo/main``.
     var stage: Stage {
@@ -332,6 +333,7 @@ struct GameOverview: View {
     }
 
     private var kind: InputKind { ControllerGlyphs.shared.kind }
+    private var travelling: Bool { DuoTravel.shared.travelling }
 
     var body: some View {
         let content = session.details.map {
@@ -343,34 +345,32 @@ struct GameOverview: View {
         let side = OverviewDuoMeasure.plan(content, duo: duo, memo: session.duoMemo)
         ZStack(alignment: .topLeading) {
             OverviewBackdrop(session: session).duoBackdrop()
-            // The unfolded iPhone Duo's panel, beside or under the page. It keeps its place in the window while the page glides
-            if let duo, let rect = duo.side {
-                OverviewDuoSide(session: session, content: content, plan: side, actions: actions, onJump: onJump)
-                    .environment(\.stage, duo.stage(in: rect))
-                    .frame(width: rect.width, height: rect.height)
-                    .duoPinned(rect)
-                    // Fading out it keeps its own pose's layout
-                    .environment(\.duo, duo)
-                    .duoPlaced(rect, in: duo)
-                    .transition(.duoFade(in: DuoMotion.side, out: DuoMotion.sideOut))
-            }
-            // Its own view: the flight's start and the swap of covers do not evaluate the page again
-            OverviewFlightLayer(session: session)
-                // Never wider than the screen, as the wide first cover's picture is: iPhone Duo's panel hangs on the trailing edge
-                .frame(minWidth: duo == nil ? nil : 0, maxWidth: .infinity, minHeight: duo == nil ? nil : 0, maxHeight: .infinity, alignment: .topLeading)
-            // The page rises with the flight (the settle spring) and sinks back as it closes (`page.animate`), transforms
-            // only; its parts fade in and out on their own (``Rise``), the title flies and the cover lands
-            // Its surfaces are tinted, not glass: the backdrop under them is blurred already (``glassFlat``)
-            page(content, side: side)
-                .environment(\.glassFlat, true)
-                .animation(session.shown ? OverviewMotion.settle
-                           : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageSink / 1000)) {
-                    $0.offset(y: session.shown || reduced || duo != nil ? 0 : stage.px(OverviewMotion.pageRise))
+            ZStack(alignment: .topLeading) {
+                // The unfolded iPhone Duo's panel, beside or under the page
+                if let duo, let rect = duo.side {
+                    OverviewDuoSide(session: session, content: content, plan: side, actions: actions, onJump: onJump)
+                        .environment(\.stage, duo.stage(in: rect))
+                        .duoPlaced(rect, in: duo)
+                        .transition(.identity)
                 }
-                .modifier(OverviewDuoVeil(veil: veil))
-                .environment(\.stage, stage)
-                .frame(width: duo?.column.width, height: duo?.column.height)
-            if duo != nil { OverviewDuoStill(session: session, veil: veil) }
+                // Its own view: the flight's start and the swap of covers do not evaluate the page again
+                OverviewFlightLayer(session: session)
+                    // Never wider than the screen, as the wide first cover's picture is: iPhone Duo's panel hangs on the trailing edge
+                    .frame(minWidth: duo == nil ? nil : 0, maxWidth: .infinity, minHeight: duo == nil ? nil : 0, maxHeight: .infinity, alignment: .topLeading)
+                // The page rises with the flight (the settle spring) and sinks back as it closes (`page.animate`), transforms
+                // only; its parts fade in and out on their own (``Rise``), the title flies and the cover lands
+                // Its surfaces are tinted, not glass: the backdrop under them is blurred already (``glassFlat``)
+                page(content, side: side)
+                    .environment(\.glassFlat, true)
+                    // What an animation drives glides by it to a new place too: on the way to another layout of iPhone Duo nothing does but its elements
+                    .animation(travelling ? nil : session.shown ? OverviewMotion.settle
+                               : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageSink / 1000)) {
+                        $0.offset(y: session.shown || reduced || duo != nil ? 0 : stage.px(OverviewMotion.pageRise))
+                    }
+                    .environment(\.stage, stage)
+                    .frame(width: duo?.column.width, height: duo?.column.height)
+            }
+            .duoTravels(scene)
         }
         .erased()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -382,7 +382,7 @@ struct GameOverview: View {
         .onChange(of: cueVisible) { _, visible in if !visible { firstUse.finish() } }
         // The header cover's slot as laid out now: the flight lands there, also when the details changed the layout meanwhile
         .onChange(of: OverviewMotion.headerSlot(stage, fit), initial: true) { _, slot in session.headerSlot = slot }
-        .modifier(OverviewDuoOpening(session: session, side: side) { focused($0, content: content) })
+        .modifier(OverviewDuoOpening(session: session, side: side) { focused($0, content: content, animated: false) })
         .task(id: session.shown) {
             session.buttonsVisible = false
             guard session.shown else { return }
@@ -426,7 +426,6 @@ struct GameOverview: View {
                     ForEach(duo ? duoSections(content, side: side) : OverviewContent.pageSections(content.sections, banded: layout.band != nil), id: \.self) { section in
                         sectionView(section, content: content)
                             .erased()
-                            .modifier(DuoFinalText(width: pageWidth))
                             .padding(.top, stage.px(OverviewDuoSize.section(layout.duo)))
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
                                 session.sectionFrames[section.rawValue] = $0
@@ -434,13 +433,10 @@ struct GameOverview: View {
                             // On iPhone Duo's panel it is no part of the page: back from there it is where the page lays it out then
                             .onDisappear { if duo { session.sectionFrames[section.rawValue] = nil } }
                             // GameOverview.kt:326–333: sections fade only after the flight lands.
-                            // On iPhone Duo one that goes to the panel gives its place to the next at once
-                            .transition(.asymmetric(insertion: duo ? .duoFade(in: Motion.fastOutSlowIn(Motion.fade), out: Motion.fastOutSlowIn(Motion.fade))
-                                                        : .opacity.animation(Motion.fastOutSlowIn(Motion.fade)),
-                                                    removal: duo ? .identity : .opacity.animation(Motion.fastOutSlowIn(Motion.fade))))
+                            .transition(duo ? .duoEnters(Motion.fastOutSlowIn(Motion.fade)) : .opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
                             .modifier(PageLeave(shown: session.shown))
                     }
-                    credit.padding(.top, stage.px(80))
+                    credit.duoTravel("credit").padding(.top, stage.px(80))
                         .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
                         .modifier(PageLeave(shown: session.shown))
                 }
@@ -457,13 +453,13 @@ struct GameOverview: View {
             .erased()
             // iPhone Duo: the page's rise and sink are its content's. The scroll view itself jumped the whole way in one frame as the page
             // closed (iOS 27.2, 40 frames a second of a recording)
-            .animation(session.shown ? OverviewMotion.settle : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageSink / 1000)) {
+            .animation(travelling ? nil : session.shown ? OverviewMotion.settle : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageSink / 1000)) {
                 $0.offset(y: session.shown || reduced || self.duo == nil ? 0 : stage.px(OverviewMotion.pageRise))
             }
-            // iPhone Duo unfolds with the page scrolled: it is laid out anew at once and what is read stays (``OverviewDuoOpening``), the page
-            // glides as a whole. Sections gliding inside it ran against the scroll. The same where the page changes unseen (``OverviewDuoStill``)
-            .transaction(value: self.duo) { if session.scroll > 1 || veil.swaps(to: self.duo, scroll: session.scroll) { $0.animation = nil } }
+            .duoRoom(Self.room, cut, window: self.duo?.column.origin)
         }
+        // The page's mask alone cuts it: on the way to another layout of iPhone Duo its parts may be outside the page (``DuoRoomEdge``)
+        .scrollClipDisabled(duo)
         .scrollPosition(Binding(get: { session.position }, set: { session.position = $0 }))
         .erased()
         .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { globalTop = $0 }
@@ -487,16 +483,20 @@ struct GameOverview: View {
         // The page fades out under the status bar and at the bottom (`.a-view`'s mask): clear to the zoomed bar's lowest visible
         // pixel, solid from the content area's top, so scrolled content never shows behind the bar at any interface size
         // (GameOverview.kt `pageFade`)
-        .mask {
-            GeometryReader { proxy in
-                let h = max(proxy.size.height, 1)
-                let clearTop = ScreenInsets.headerContent(.statusBar, safeTop: stage.safe.top)
-                let solidTop = stage.contentArea(.statusBar, .hintBar).top
-                LinearGradient(stops: [
-                    .init(color: .clear, location: 0), .init(color: .clear, location: stage.px(clearTop) / h),
-                    .init(color: .black, location: stage.px(solidTop) / h), .init(color: .black, location: 1 - stage.px(fadeBottom.solid) / h),
-                    .init(color: .clear, location: 1 - stage.px(fadeBottom.clear) / h),
-                ], startPoint: .top, endPoint: .bottom)
+        .mask(alignment: .topLeading) {
+            if let duo = self.duo, let cut {
+                DuoRoomEdge(name: Self.room, cut: cut, origin: duo.column.origin)
+            } else {
+                GeometryReader { proxy in
+                    let h = max(proxy.size.height, 1)
+                    let clearTop = ScreenInsets.headerContent(.statusBar, safeTop: stage.safe.top)
+                    let solidTop = stage.contentArea(.statusBar, .hintBar).top
+                    LinearGradient(stops: [
+                        .init(color: .clear, location: 0), .init(color: .clear, location: stage.px(clearTop) / h),
+                        .init(color: .black, location: stage.px(solidTop) / h), .init(color: .black, location: 1 - stage.px(fadeBottom.solid) / h),
+                        .init(color: .clear, location: 1 - stage.px(fadeBottom.clear) / h),
+                    ], startPoint: .top, endPoint: .bottom)
+                }
             }
         }
         .erased()
@@ -505,8 +505,19 @@ struct GameOverview: View {
         .erased()
     }
 
+    /// The page's elements as they travel on iPhone Duo, and where in the window they are seen: under the header, over the hints.
+    private static let room = "page"
+    private var cut: DuoCut? {
+        duo.map { duo in
+            let clear = ScreenInsets.headerContent(.statusBar, safeTop: stage.safe.top), top = stage.contentArea(.statusBar, .hintBar).top, fade = fadeBottom
+            let area = duo.column
+            return DuoCut(rect: CGRect(x: area.minX, y: area.minY + stage.px(clear), width: area.width, height: area.height - stage.px(clear + fade.clear)),
+                          top: stage.px(top - clear), bottom: stage.px(fade.solid - fade.clear))
+        }
+    }
+
     /// The focus moved: scroll the focused section to its line and count the streaming numbers when their section appears.
-    private func focused(_ id: AnyHashable?, content: OverviewContent?) {
+    private func focused(_ id: AnyHashable?, content: OverviewContent?, animated: Bool = true) {
         // An item of iPhone Duo's panel: the page stays where it is
         guard let id = id as? String, content != nil, session.duoMemo.plan?.holds(id) != true else { return }
         let section = sectionOf(id)
@@ -517,8 +528,9 @@ struct GameOverview: View {
             }
         }
         let k = max(stage.scale, 0.01)
-        let frame = session.focus.registeredFrames[AnyHashable(id)]
-        if kind == .touch, layout.unfolded, let frame { return show(frame) }
+        // An item that travels to its place on iPhone Duo counts where it comes to rest
+        let frame = scene.rest(id) ?? session.focus.registeredFrames[AnyHashable(id)]
+        if kind == .touch, layout.unfolded, let frame { return show(frame, animated: animated) }
         guard kind != .pointer, kind != .touch else { return }
         let target: Double
         if let section, inBand(section), let frame {
@@ -538,17 +550,17 @@ struct GameOverview: View {
             target = 0
         }
         let scroll = { session.position.scrollTo(y: stage.px(target)) }
-        if reduced { scroll() } else { withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.62)) { scroll() } }
+        if reduced || !animated { scroll() } else { withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.62)) { scroll() } }
     }
 
     /// A tap on iPhone Duo's unfolded page: what it touched and its ring come out of the page's fade, no further than that.
-    private func show(_ frame: CGRect) {
+    private func show(_ frame: CGRect, animated: Bool) {
         let ring = stage.px(OverviewDuoSize.indent), area = stage.contentArea(.statusBar, .hintBar)
         let below = frame.maxY + ring - (globalTop + stage.px(stage.height - area.bottom))
         let above = frame.minY - ring - (globalTop + stage.px(area.top))
         guard below > 1, above > 0 else { return }
         let target = session.scroll + min(below, above)
-        withAnimation(reduced ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.62)) { session.position.scrollTo(y: target) }
+        withAnimation(reduced || !animated ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.62)) { session.position.scrollTo(y: target) }
     }
 
     /// The page's viewport top in global points.
@@ -681,11 +693,13 @@ struct GameOverview: View {
                            active: session.buttonsVisible && session.shown && session.viewer == nil, ringNamespace: buttonRing, width: widths?.play) {
                 actions.activate(hostID: session.hostID, app: session.app, focus: libraryFocus)
             }
+            .duoTravel(OverviewNavigation.play)
             OverviewButton(id: OverviewNavigation.settings, focus: session.focus, icon: Symbols.settings, label: L("home_menu_settings"), primary: false,
                            active: session.buttonsVisible && session.shown && session.viewer == nil, ringNamespace: buttonRing,
                            round: round, width: widths?.settings) {
                 go { actions.navigator.push(.appSettings(hostID: session.hostID, appID: session.app.id), focus: GameSettingsScreen.firstFocus()) }
             }
+            .duoTravel(OverviewNavigation.settings, look: round)
         }
         .modifier(Rise(index: 3, delay: OverviewMotion.headerDelay, shown: session.shown))
     }
@@ -710,14 +724,17 @@ struct GameOverview: View {
         return WrapLayout(spacing: stage.px(OverviewSpacing.tagGap)) {
             ForEach(Array(genreTags.enumerated()), id: \.element.id) { index, genre in
                 OverviewTag(icon: TagLook.genreIcon(genre.id), label: TagLook.genreName(genre), genre: true)
+                    .duoTravel("genre-\(genre.id)")
                     .modifier(ChipPop(active: active, delay: tagStart + Double(index) * OverviewMotion.headerStagger))
             }
             ForEach(Array(themeTags.enumerated()), id: \.element.id) { index, theme in
                 OverviewTag(icon: TagLook.themeIcon(theme.id), label: TagLook.themeName(theme))
+                    .duoTravel("theme-\(theme.id)")
                     .modifier(ChipPop(active: active, delay: tagStart + Double(genreTags.count + index) * OverviewMotion.headerStagger))
             }
             if let completion {
                 InfoChip(icon: Symbols.completionTime, label: L("home_chip_hltb", TagLook.completionText(completion)))
+                    .duoTravel("tag-length")
                     .modifier(ChipPop(active: active, delay: tagStart + Double(genreTags.count + themeTags.count) * OverviewMotion.headerStagger))
             }
             Group {
@@ -728,6 +745,7 @@ struct GameOverview: View {
                 case nil: EmptyView()
                 }
             }
+            .duoTravel("tag-hdr")
             .modifier(ChipPop(active: active, delay: tagStart + Double(genreTags.count + themeTags.count) * OverviewMotion.headerStagger))
         }
     }
@@ -747,6 +765,7 @@ struct GameOverview: View {
         } else {
             Text(session.detailsSettled ? L("overview_unavailable") : L("overview_loading"))
                 .font(DelosFonts.figtree(stage.tpx(23))).foregroundStyle(headerColors.text3.color)
+                .duoTravel("ratings-none")
         }
     }
 
@@ -843,6 +862,7 @@ struct GameOverview: View {
                 }
             }
             }
+            .duoTravel("head-\(section.rawValue)", size: 30)
             .padding(.leading, indent)
             switch section {
             case .glance: EmptyView()
@@ -871,16 +891,18 @@ struct GameOverview: View {
         let stacked = layout.band != nil || layout.compact && OverviewSize.aboutStacked(sectionWidth)
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(OverviewSize.aboutGap)))
             : AnyLayout(HStackLayout(alignment: .top, spacing: stage.px(OverviewSize.aboutGap)))
+        let textSize = self.layout.duo == .rail ? OverviewDuoSize.summary : 28, lines = sectionWidth / textSize
         return layout {
             VStack(alignment: .leading, spacing: 0) {
                 // The summary and the opened storyline are one text: the focus ring takes both in (owner, 2026-12-14: it framed
                 // the summary alone; GameOverview.kt AboutSection)
                 if content.details.summary != nil {
                     OverviewFocusable(id: OverviewNavigation.summary, focus: session.focus, corner: 18, pad: OverviewSpacing.summaryPad, scale: 1) {
-                        reflowed(aboutText(content))
+                        aboutText(content)
                     } action: {}
+                    .duoTravel(OverviewNavigation.summary, look: lines, size: textSize)
                 } else {
-                    reflowed(aboutText(content))
+                    aboutText(content).duoTravel(OverviewNavigation.summary, look: lines, size: textSize)
                 }
                 if content.details.storyline != nil {
                     OverviewFocusable(id: OverviewNavigation.story, focus: session.focus, corner: 26, pad: 0, scale: OverviewSpacing.storyScale) {
@@ -896,6 +918,7 @@ struct GameOverview: View {
                     } action: {
                         withAnimation(reduced ? .easeOut(duration: 0.28) : .timingCurve(0.16, 1, 0.3, 1, duration: 0.6)) { session.storyOpen.toggle() }
                     }
+                    .duoTravel(OverviewNavigation.story)
                     .padding(.top, stage.px(OverviewSpacing.storyGap))
                 }
             }
@@ -910,15 +933,6 @@ struct GameOverview: View {
                 } action: {}
             }
         }
-    }
-
-    /// A text whose lines are others once iPhone Duo's picture has unfolded: the wider ones would run under the rail at first, so they come in clear
-    /// of it.
-    private func reflowed(_ text: some View) -> some View {
-        text
-            .modifier(KeepsWidth(width: layout.duo == .rail ? stage.px(sectionWidth) : nil))
-            .id(layout.duo == .rail ? sectionWidth : 0)
-            .transition(.duoFade(in: layout.duo == .rail ? DuoMotion.clear : .linear(duration: 0.01), out: .easeOut(duration: 0.12)))
     }
 
     /// The summary and, opened, the storyline under it.
@@ -997,8 +1011,10 @@ struct GameOverview: View {
             }
             .padding(.horizontal, stage.px(40))
             .padding(.vertical, stage.px(36))
-            .background(OverviewCard())
+            .duoInk()
+            .background { DuoSurface { OverviewCard() } }
         } action: {}
+        .duoTravel(OverviewNavigation.streaming, look: sectionWidth, surface: true)
     }
 
     private func eyebrow(_ text: String, accent: Bool) -> some View {
@@ -1026,6 +1042,7 @@ struct GameOverview: View {
                 } action: {
                     openURL(link.url)
                 }
+                .duoTravel(OverviewNavigation.link(index))
             }
         }
     }
@@ -1065,6 +1082,7 @@ struct GameOverview: View {
                     } action: {
                         if let app = game.app { onJump(app) } else { actions.toasts.show(L("overview_not_in_library", game.name), icon: Symbols.info) }
                     }
+                    .duoTravel(OverviewNavigation.similar(index), look: 0)
                     .id("ov-similar-\(index)")
                 }
             }
@@ -1124,11 +1142,7 @@ struct OverviewDetails: View {
     var body: some View {
         let candidate = metadata.data(for: session.app)?.candidate
         OverviewFocusable(id: OverviewNavigation.details, focus: session.focus, corner: 34, pad: 8, scale: 1) {
-            LazyVGrid(columns: columns == 2
-                        ? [GridItem(.flexible(), spacing: stage.px(gap), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)]
-                        : [GridItem(.flexible(), alignment: .topLeading)],
-                      alignment: .leading, spacing: stage.px(30)) {
-                ForEach(groups, id: \.kind) { group in
+            grid { group in
                     VStack(alignment: .leading, spacing: stage.px(12)) {
                         Text(OverviewContent.title(group.kind).uppercased()).font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.tpx(15) * 0.16)
                             .foregroundStyle(colors.text3.color)
@@ -1147,12 +1161,36 @@ struct OverviewDetails: View {
                             }
                         }
                     }
-                }
             }
             .padding(.horizontal, stage.px(OverviewSize.cardPad))
             .padding(.vertical, stage.px(36))
-            .background(OverviewCard())
+            .duoInk()
+            .background { DuoSurface { OverviewCard() } }
         } action: {}
+        .duoTravel(OverviewNavigation.details, look: [AnyHashable(stage.width), columns, gap, groups.map(\.kind)], surface: true)
+    }
+
+    /// The groups in their columns.
+    @ViewBuilder private func grid(@ViewBuilder _ cell: @escaping (OverviewContent.DetailGroup) -> some View) -> some View {
+        if duo == nil {
+            LazyVGrid(columns: columns == 2
+                        ? [GridItem(.flexible(), spacing: stage.px(gap), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)]
+                        : [GridItem(.flexible(), alignment: .topLeading)],
+                      alignment: .leading, spacing: stage.px(30)) {
+                ForEach(groups, id: \.kind, content: cell)
+            }
+        } else {
+            // A lazy grid is empty while the card travels outside the page's new bounds
+            VStack(alignment: .leading, spacing: stage.px(30)) {
+                ForEach(Array(stride(from: 0, to: groups.count, by: columns)), id: \.self) { row in
+                    HStack(alignment: .top, spacing: stage.px(gap)) {
+                        ForEach(row..<row + columns, id: \.self) { at in
+                            Group { if at < groups.count { cell(groups[at]) } else { Color.clear.frame(height: 0) } }.frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func icon(_ kind: OverviewContent.DetailGroup.Kind, _ value: String, candidate: MetadataCandidate?) -> String? {
@@ -1212,12 +1250,15 @@ struct OverviewFocusable<Content: View>: View {
     let scale: Double
     @ViewBuilder let content: () -> Content
     let action: @MainActor () -> Void
-    @Environment(\.reducedMotion) private var reduced
-    @Environment(\.pressed) private var pressed
+    @Environment(\.duoLeaves) private var leaves
 
     var body: some View {
-        FocusItem(id: id, model: focus, action: action, tap: { wasFocused in if wasFocused { action() } }) { focused in
-            OverviewFocusLook(focused: focused, corner: corner, pad: pad, scale: scale, content: content)
+        if leaves == nil {
+            FocusItem(id: id, model: focus, action: action, tap: { wasFocused in if wasFocused { action() } }) { focused in
+                OverviewFocusLook(focused: focused, corner: corner, pad: pad, scale: scale, content: content)
+            }
+        } else {
+            content()
         }
     }
 }
@@ -1266,31 +1307,34 @@ struct OverviewButton: View {
 
     var body: some View {
         FocusItem(id: id, model: focus, action: action, tap: { wasFocused in if wasFocused { action() } }) { focused in
-            HStack(spacing: stage.px(14)) {
-                SymbolView(symbol: icon, size: 32, color: primary ? colors.onAccent : colors.text, filled: primary)
-                if !round {
-                    Text(label).font(DelosFonts.figtree(stage.tpx(26), .bold)).foregroundStyle((primary ? colors.onAccent : colors.text).color).lineLimit(1)
+            DuoSurface {
+                HStack(spacing: stage.px(14)) {
+                    SymbolView(symbol: icon, size: 32, color: primary ? colors.onAccent : colors.text, filled: primary)
+                    if !round {
+                        Text(label).font(DelosFonts.figtree(stage.tpx(26), .bold)).foregroundStyle((primary ? colors.onAccent : colors.text).color).lineLimit(1)
+                    }
                 }
-            }
-            .padding(.horizontal, round || width != nil ? 0 : stage.px(54))
-            .frame(width: round ? stage.px(OverviewSize.roundSettings) : width.map { stage.px($0) }, height: stage.px(OverviewSpacing.buttonHeight))
-            .modifier(RoundButtonLabel(round: round, label: label))
-            .background {
-                if primary { Capsule().fill(colors.accent.color) }
-                else { GlassShape(Capsule(), tint: colors.surface).overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
-            }
-            .overlay {
-                // The ring only once the pill itself has risen in (``Rise`` index 3), never ahead of it
-                if focused && active {
-                    // A 4 px band 2–6 px outside the pill, the pill's own capsule
-                    Capsule().strokeBorder(colors.accent.color, lineWidth: stage.px(4)).padding(-stage.px(OverviewSpacing.buttonRingOut))
-                        .softShadow(color: colors.glow.color, radius: stage.px(primary && reduced ? 22 : 15))
-                        .matchedGeometryEffect(id: "overview-button-ring", in: ringNamespace)
-                        .animation(.timingCurve(0.3, 1.22, 0.42, 1, duration: 0.56), value: focused)
-                    if primary && scenePhase == .active && !covered && !reduced && ControllerGlyphs.shared.kind != .touch { PlayPerimeterSweep() }
+                .padding(.horizontal, round || width != nil ? 0 : stage.px(54))
+                .frame(maxWidth: round || width != nil ? .infinity : nil, minHeight: stage.px(OverviewSpacing.buttonHeight), maxHeight: stage.px(OverviewSpacing.buttonHeight))
+                .modifier(RoundButtonLabel(round: round, label: label))
+                .background {
+                    if primary { Capsule().fill(colors.accent.color) }
+                    else { GlassShape(Capsule(), tint: colors.surface).overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
                 }
+                .overlay {
+                    // The ring only once the pill itself has risen in (``Rise`` index 3), never ahead of it
+                    if focused && active {
+                        // A 4 px band 2–6 px outside the pill, the pill's own capsule
+                        Capsule().strokeBorder(colors.accent.color, lineWidth: stage.px(4)).padding(-stage.px(OverviewSpacing.buttonRingOut))
+                            .softShadow(color: colors.glow.color, radius: stage.px(primary && reduced ? 22 : 15))
+                            .matchedGeometryEffect(id: "overview-button-ring", in: ringNamespace)
+                            .animation(.timingCurve(0.3, 1.22, 0.42, 1, duration: 0.56), value: focused)
+                        if primary && scenePhase == .active && !covered && !reduced && ControllerGlyphs.shared.kind != .touch { PlayPerimeterSweep() }
+                    }
+                }
+                .animation(.easeOut(duration: 0.24), value: active)
             }
-            .animation(.easeOut(duration: 0.24), value: active)
+            .frame(width: round ? stage.px(OverviewSize.roundSettings) : width.map { stage.px($0) })
             .modifier(OverviewPillTransform(focused: focused))
             // Its growth and ring are drawn here, not by focusLook: the breathing row takes its look from here (GameOverview.kt)
             .breathingItem(OverviewSpacing.buttonLook, lit: focused)
@@ -1434,17 +1478,20 @@ struct OverviewCover: View {
     @Environment(\.stage) private var stage
     /// Its size: the header's fit (``OverviewHeaderFit``; 340 × 510, scaled on a compact layout).
     @Environment(\.overviewLayout) private var layout
+    @Environment(\.duoTrip) private var trip
 
     var body: some View {
         let pull = session.pull / stage.scale
+        let rest = CGSize(width: stage.px(layout.cover), height: stage.px(layout.coverHeight)), size = trip?.size(rest) ?? rest
         // The picture in memory at once; its animation plays once the flight has landed (nothing decodes during the motion)
         CardArt(hostID: session.hostID, app: session.app, still: session.coverStill, plays: session.landed)
             .id(GameArt.key(session.hostID, session.app.id))
-            .frame(width: stage.px(layout.cover), height: stage.px(layout.coverHeight))
+            .frame(width: size.width, height: size.height)
             .clipShape(RoundedRectangle(cornerRadius: stage.px(30), style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: stage.px(30), style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: stage.px(1)))
             .softShadow(color: .black.opacity(0.7), radius: stage.px(60), y: stage.px(50))
             .scaleEffect(OverviewMotion.pullScale(pull))
+            .frame(width: rest.width, height: rest.height, alignment: .topLeading)
             .opacity(session.landed ? 1 : 0)
             .accessibilityHidden(true)
     }
@@ -1467,6 +1514,7 @@ struct CardArt: View {
     @State private var animating = false
     /// Some of it is on screen (its scroll view's).
     @State private var visible = false
+    @Environment(\.duo) private var duo
 
     /// [onScreen]: a card outside any scroll view (the tablet start card), which no scroll visibility reports, is on screen.
     init(hostID: String, app: HostApp, still: CGImage? = nil, plays: Bool = true, onScreen: Bool = false) {
@@ -1481,7 +1529,8 @@ struct CardArt: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                if let image {
+                // Drawn anew on the way between iPhone Duo's layouts it has the picture in memory from the first frame
+                if let image = image ?? (duo == nil ? nil : art.cachedCard(hostID: hostID, app: app, wide: false)) {
                     Image(decorative: image, scale: 1).resizable().scaledToFill()
                         .opacity(animating ? 0 : 1)
                         .overlay {
@@ -1536,8 +1585,13 @@ struct SimilarCover: View {
 
     /// 1.3 times the prototype's 200 × 300 cover with its 20 px corners (owner's decision); scaled with the stage on a compact layout.
     static let width = 260.0, height = 390.0, corner = 26.0
+    @Environment(\.duoTrip) private var trip
 
     var body: some View {
+        let rest = CGSize(width: stage.px(size.map { Double($0.width) } ?? Self.width * layout.pictureScale(stage)),
+                          height: stage.px(size.map { Double($0.height) } ?? Self.height * layout.pictureScale(stage)))
+        // Beside a name it is a part of a card, which does not travel as a picture
+        let now = label ? trip?.size(rest) ?? rest : rest
         ZStack(alignment: .topLeading) {
             if let app = game.app {
                 CardArt(hostID: hostID, app: app)
@@ -1565,9 +1619,9 @@ struct SimilarCover: View {
                 .padding(stage.px(15))
             }
         }
-        .frame(width: stage.px(size.map { Double($0.width) } ?? Self.width * layout.pictureScale(stage)),
-               height: stage.px(size.map { Double($0.height) } ?? Self.height * layout.pictureScale(stage)))
+        .frame(width: now.width, height: now.height)
         .clipShape(RoundedRectangle(cornerRadius: stage.px(corner), style: .continuous))
+        .frame(width: rest.width, height: rest.height, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(size != nil && game.app != nil ? "\(game.name), \(L("overview_in_library"))" : game.name)
     }
@@ -1588,6 +1642,7 @@ struct OverviewTitle: View {
     @Environment(\.artMotion) private var artMotion
     @State private var logo: CGImage?
     @State private var animation: AnimatedSource?
+    @Environment(\.duo) private var duo
 
     init(session: OverviewSession, logo: CGImage?, box: CGSize = CGSize(width: OverviewMotion.logoWidth, height: OverviewMotion.logoHeight),
          size: Double = 68, width: Double = 1150) {
@@ -1604,6 +1659,7 @@ struct OverviewTitle: View {
                 let box = CGSize(width: stage.px(box.width), height: stage.px(box.height))
                 // The animated logo plays once the flight has landed
                 LogoArt(logo: logo, animation: animation, box: box, playing: artMotion && session.landed)
+                    .modifier(DuoLogo(logo: duo == nil ? nil : logo, box: box))
                     .frame(width: box.width, height: box.height, alignment: .leading)
                     .accessibilityElement()
                     .accessibilityLabel(session.app.title)
@@ -1615,6 +1671,8 @@ struct OverviewTitle: View {
                     .textShadow(color: .black.opacity(0.4), radius: stage.px(14), y: stage.px(6), themed: true)
                     .frame(maxWidth: stage.px(width), alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .duoTravel("title", look: duo == nil ? nil : DelosFonts.breaks(session.app.title, DelosFonts.unboundedFont(stage.tpx(size), weight: 700), width: stage.px(box.width)),
+                               size: size)
             }
         }
         .modifier(TitleCrossfade(shown: session.shown, here: true))
@@ -1622,6 +1680,22 @@ struct OverviewTitle: View {
             if logo == nil { logo = await art.logo(hostID: session.hostID, app: session.app) }
             if logo != nil { animation = await art.animation(hostID: session.hostID, app: session.app, kind: .logo) }
         }
+    }
+}
+
+/// The logo travels between iPhone Duo's layouts as the picture it is, without the empty part of its box. Nil: no element.
+private struct DuoLogo: ViewModifier {
+    let logo: CGImage?
+    let box: CGSize
+
+    func body(content: Content) -> some View {
+        let drawn = logo.map { logo in
+            let fit = min(box.width / Double(logo.width), box.height / Double(logo.height))
+            return CGSize(width: Double(logo.width) * fit, height: Double(logo.height) * fit)
+        }
+        content
+            .frame(width: drawn?.width, height: drawn?.height)
+            .duoTravel(logo == nil ? nil : "title", look: "logo", size: Double(drawn?.height ?? 1))
     }
 }
 
@@ -1749,6 +1823,7 @@ private struct OverviewCarousel: View {
                         session.viewerFromBand = false
                         session.viewer = index
                     }
+                    .duoTravel(OverviewNavigation.media(index))
                     .id("ov-media-\(index)")
                 }
             }
@@ -1815,20 +1890,21 @@ struct HeaderRatings: View {
             rating(content.critics, label: L("overview_critics"), color: colors.accent, delay: 0, sub: OverviewHeaderMeasure.criticsSub(content))
             rating(content.players, label: L("overview_players"), color: colors.accent2, delay: OverviewMotion.ratingStagger,
                    sub: OverviewHeaderMeasure.playersSub(content))
-            AgeBadge(rating: content.ageRatings.first)
+            AgeBadge(rating: content.ageRatings.first, element: "age")
                 .modifier(ChipPop(active: active, delay: OverviewMotion.ratingStagger * 2))
         }
     }
 
     private func rating(_ rating: OverviewContent.Rating, label: String, color: RGBA, delay: Double, sub: String) -> some View {
         HStack(spacing: stage.px(18)) {
-            RatingRing(value: rating.value, size: 104, color: color, active: active, delay: delay)
+            RatingRing(value: rating.value, size: 104, color: color, active: active, delay: delay).duoTravel("ring-\(label)", size: 104)
             VStack(alignment: .leading, spacing: stage.px(4)) {
                 Text(label).font(DelosFonts.figtree(stage.tpx(24), .bold)).foregroundStyle(colors.text.color)
                     .lineLimit(1).truncationMode(.tail)
                 Text(sub).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(colors.text3.color)
                     .lineLimit(1).truncationMode(.tail)
             }
+            .duoTravel("rating-\(label)", look: 1)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -1978,31 +2054,37 @@ struct MediaThumb: View {
     @Environment(\.overviewLayout) private var layout
     @State private var still: CGImage?
     /// 520 × 292, scaled with the stage on a compact layout (L7); the gaps keep their size.
-    private var width: Double { size.map { Double($0.width) } ?? OverviewSpacing.mediaWidth * layout.pictureScale(stage) }
-    private var height: Double { size.map { Double($0.height) } ?? 292 * layout.pictureScale(stage) }
+    private var rest: CGSize { size ?? CGSize(width: OverviewSpacing.mediaWidth * layout.pictureScale(stage), height: 292 * layout.pictureScale(stage)) }
+    @Environment(\.duoTrip) private var trip
     /// The picture's rim for the carousel's parallax; a gallery's picture has none.
     private var overscan: Double { size == nil ? OverviewMotion.mediaOverscan : 1 }
     @State private var stillFailed = false
 
-    private var making: Bool { item.steam?.still != nil && still == nil && !stillFailed }
+    private var making: Bool { item.steam?.still != nil && picture == nil && !stillFailed }
+    /// The still; drawn anew on the way between iPhone Duo's layouts it is there from the first frame, from memory.
+    private var picture: CGImage? { still ?? (duo == nil ? nil : item.steam?.still.flatMap { still in [tall, !tall].lazy.compactMap { OverviewImageMemory.image(Self.key(still, tall: $0)) }.first }) }
+    @Environment(\.duo) private var duo
+    private static func key(_ url: URL, tall: Bool) -> String { "\(url.absoluteString)#\(tall ? 900 : 600)" }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(22), style: .continuous)
+        let rest = CGSize(width: stage.px(rest.width), height: stage.px(rest.height)), size = trip?.size(rest) ?? rest
         ZStack(alignment: .bottomLeading) {
             Group {
-                if let still {
+                if let picture {
                     ZStack {
                         Rectangle().fill(colors.surface2.color)
-                        Image(decorative: still, scale: 1).resizable().scaledToFill()
+                        Image(decorative: picture, scale: 1).resizable().scaledToFill()
                     }
                     .transition(.opacity)
                 } else if making {
                     Rectangle().fill(colors.surface2.color)
                 } else {
-                    RemoteImage(url: OverviewImageSizes.thumb(item, tall: tall), maxPixels: tall ? 900 : 600)
+                    RemoteImage(url: OverviewImageSizes.thumb(item, tall: tall), maxPixels: tall ? 900 : 600,
+                                other: (OverviewImageSizes.thumb(item, tall: !tall), tall ? 600 : 900))
                 }
             }
-            .frame(width: stage.px(width * overscan), height: stage.px(height * overscan))
+            .frame(width: size.width * overscan, height: size.height * overscan)
             .visualEffect { content, proxy in
                 // The carousel's visible bounds in the picture's own coordinates (`bounds(of:)` is local, not the scroll
                 // view's): the picture's centre minus theirs is its distance from the carousel's middle. Mixing it with the
@@ -2011,9 +2093,9 @@ struct MediaThumb: View {
                 guard !LightLook.on, let visible = proxy.bounds(of: .scrollView(axis: .horizontal)) else { return content.offset(x: 0) }
                 return content.offset(x: OverviewMotion.parallaxShift(distance: proxy.size.width / 2 - visible.midX, width: proxy.size.width))
             }
-            .frame(width: stage.px(width), height: stage.px(height))
+            .frame(width: size.width, height: size.height)
             .clipped()
-            .animation(.easeOut(duration: 0.3), value: still.map(ObjectIdentifier.init))
+            .animation(.easeOut(duration: 0.3), value: picture.map(ObjectIdentifier.init))
             if item.kind == .video, !bare {
                 Group {
                     if making {
@@ -2032,22 +2114,23 @@ struct MediaThumb: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // A gallery's low tile has room for the play mark alone
-                if let name = item.name, size == nil || height >= 160 {
+                if let name = item.name, self.size == nil || self.rest.height >= 160 {
                     MarqueeLabel(text: name, active: focused, bounce: true)
                         .font(DelosFonts.figtree(stage.tpx(19), .bold)).foregroundStyle(.white)
                         .textShadow(color: .black.opacity(0.7), radius: stage.px(5)).padding(.horizontal, stage.px(16)).padding(.bottom, stage.px(14))
                 }
             }
         }
-        .frame(width: stage.px(width), height: stage.px(height))
+        .frame(width: size.width, height: size.height)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Color.white.opacity(0.1), lineWidth: stage.px(1)))
+        .frame(width: rest.width, height: rest.height, alignment: .topLeading)
         .task(id: item.steam?.still) {
             still = nil
             stillFailed = false
             guard let url = item.steam?.still else { return }
             let pixels = tall ? 900 : 600
-            let key = "\(url.absoluteString)#\(pixels)"
+            let key = Self.key(url, tall: tall)
             if let cached = OverviewImageMemory.image(key) { still = cached; return }
             guard let data = await metadata.images.data(url), !Task.isCancelled else {
                 if !Task.isCancelled { stillFailed = true }

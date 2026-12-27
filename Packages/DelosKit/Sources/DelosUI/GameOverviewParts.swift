@@ -29,6 +29,8 @@ final class OverviewRing {
     /// A glide is running: the host's timeline draws every frame until it is over.
     private(set) var gliding = false
     private(set) var alpha = 0.0
+    /// How much of the focused element is seen while it travels between iPhone Duo's layouts.
+    private(set) var share = 1.0
     @ObservationIgnored private var holder: AnyHashable?
     @ObservationIgnored private var glides = 0
     @ObservationIgnored var reduced = false
@@ -63,7 +65,8 @@ final class OverviewRing {
             gliding = false
         }
         target = next
-        withAnimation(.easeOut(duration: 0.2)) { alpha = 1 }
+        // An element of iPhone Duo that comes here from another part of the screen brings its ring
+        withAnimation(DuoTravel.shared.travelling ? nil : .easeOut(duration: 0.2)) { alpha = 1 }
     }
 
     /// The focused element moved (its row scrolled): the ring stays on it, the glide runs on.
@@ -71,6 +74,10 @@ final class OverviewRing {
         guard holder == key, next.frame != .zero, next != target else { return }
         if target == nil || alpha == 0 { focus(key, next); return }
         target = next
+    }
+
+    func fades(_ key: AnyHashable, to share: Double) {
+        if holder == key { self.share = share }
     }
 
     func blur(_ key: AnyHashable) {
@@ -100,6 +107,7 @@ private struct OverviewRingTarget: ViewModifier {
     let scale: Double
     @Environment(\.overviewRing) private var ring
     @Environment(\.stage) private var stage
+    @Environment(\.duoTrip) private var trip
     @State private var key = UUID()
     @State private var frame = CGRect.zero
 
@@ -112,13 +120,19 @@ private struct OverviewRingTarget: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: { now in
-                frame = now
-                if focused { ring?.moved(key, target(now)) }
+            // As large as the element is while it travels between two layouts of iPhone Duo
+            .background {
+                DuoSurface {
+                    Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: { now in
+                        frame = now
+                        if focused { ring?.moved(key, target(now)) }
+                    }
+                }
             }
             .onChange(of: focused, initial: true) { _, now in
                 if now { ring?.focus(key, target(frame)) } else { ring?.blur(key) }
             }
+            .onChange(of: focused ? trip?.opacity ?? 1 : nil, initial: true) { _, now in if let now { ring?.fades(key, to: now) } }
             .onDisappear { ring?.blur(key) }
     }
 }
@@ -160,7 +174,7 @@ private struct OverviewRingHost: ViewModifier {
                         }
                     }
                     .softShadow(color: colors.glow.color, radius: stage.px(15))
-                    .opacity(ring.alpha)
+                    .opacity(ring.alpha * ring.share)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 }
@@ -309,7 +323,7 @@ struct ChipPop: ViewModifier {
     @Environment(\.reducedMotion) private var reduced
 
     func body(content: Content) -> some View {
-        content.animation(reduced ? nil : OverviewMotion.chipSpring.delay(delay / 1000)) {
+        content.animation(reduced || DuoTravel.shared.travelling ? nil : OverviewMotion.chipSpring.delay(delay / 1000)) {
             $0.scaleEffect(active || reduced ? 1 : OverviewMotion.chipFrom)
         }
     }
@@ -368,6 +382,8 @@ struct AgeBadge: View {
     let rating: GameDetails.AgeRating?
     /// The badge alone, its texts read out.
     var bare = false
+    /// The badge and its texts as elements that travel between iPhone Duo's layouts, by this name.
+    var element: String?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -389,6 +405,7 @@ struct AgeBadge: View {
                 .padding(.horizontal, stage.px(8))
                 .frame(minWidth: stage.px(54), minHeight: stage.px(54))
                 .background(RoundedRectangle(cornerRadius: stage.px(rating?.organization == "PEGI" || rating == nil ? 12 : 6)).fill(badgeColor))
+                .duoTravel(element)
             if !bare {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(rating.map { "\($0.organization) \($0.rating)" } ?? L("overview_not_rated"))
@@ -401,6 +418,7 @@ struct AgeBadge: View {
                         .lineLimit(2).truncationMode(.tail)
                 }
                 .frame(maxWidth: stage.px(520), alignment: .leading)
+                .duoTravel(element.map { "\($0)-text" })
             }
         }
         .modifier(RoundButtonLabel(round: bare, label: rating.map { "\($0.organization) \($0.rating)" } ?? L("overview_not_rated")))
@@ -545,17 +563,25 @@ struct RemoteImage: View {
     let maxPixels: Int
     var placeholder: URL?
     var placeholderPixels = 640
+    /// The same picture in another size, which another layout of iPhone Duo shows: taken from memory, never loaded.
+    var other: (url: URL?, pixels: Int)?
     @Environment(GameMetadataModel.self) private var metadata
     @Environment(\.delosColors) private var colors
     @State private var image: CGImage?
     @State private var fallback: CGImage?
+    @Environment(\.duo) private var duo
+
+    private var known: CGImage? {
+        [(url, maxPixels), (other?.url, other?.pixels ?? 0)].lazy.compactMap { url, pixels in url.flatMap { OverviewImageMemory.image(key($0, pixels)) } }.first
+    }
 
     private func key(_ url: URL, _ pixels: Int) -> String { "\(url.absoluteString)#\(pixels)" }
 
     var body: some View {
         ZStack {
             Rectangle().fill(colors.surface2.color)
-            if let shown = image ?? fallback {
+            // What travels between iPhone Duo's layouts is drawn anew on the way: what is in memory is there from its first frame
+            if let shown = image ?? fallback ?? (duo == nil ? nil : known) {
                 Image(decorative: shown, scale: 1).resizable().scaledToFill().transition(.opacity)
             }
         }

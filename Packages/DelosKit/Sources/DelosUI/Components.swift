@@ -69,11 +69,13 @@ struct Heading: View {
                 .tracking(-stage.tpx(size) * 0.01)
                 .foregroundStyle(colors.text.color)
                 .accessibilityAddTraits(.isHeader)
+                .duoTravel("heading", wraps: true, anchor: .top)
             if let sub {
                 Text(sub)
                     .font(DelosFonts.figtree(stage.tpx(26)))
                     .foregroundStyle(colors.text2.color)
                     .lineSpacing(stage.tpx(26) * 0.4)
+                    .duoTravel("heading-sub", wraps: true, anchor: .top)
                     .frame(maxWidth: stage.px(stage.compact ? stage.width - (stage.duo == nil ? 144 : stage.safe.trailing + 2 * Duo.margin) : 1000))
             }
         }
@@ -90,6 +92,8 @@ struct Heading: View {
 struct CircleItem: View {
     let icon: String
     let label: String
+    /// Its name among what travels between iPhone Duo's layouts where its [label] may be another one's too (two PCs of one name).
+    var element: String?
     var meta: String?
     /// A dot before the status line (an online PC's green).
     var metaDot: RGBA?
@@ -118,6 +122,9 @@ struct CircleItem: View {
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.pressed) private var pressed
     @Environment(\.glideRing) private var glide
+    @Environment(\.duoLeaves) private var leaves
+
+    private var name: String { element ?? label }
 
     var body: some View {
         let k = scale ?? 1
@@ -130,6 +137,7 @@ struct CircleItem: View {
                 // The focused circle's label slides right for the grown ring's air, in step with the circle's growth (the focus
                 // duration with the ease-out, never the spring's overshoot; reduced motion: at once); only its label moves
                 CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: true, lit: lit)
+                    .duoTravel("label-\(name)", wraps: true, pair: "circle-\(name)")
                     .labelSlide(focused, distance: CircleRowLayout.labelSlide, axis: .horizontal)
             }
             .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: CirclePress(focused: focused, pressed: pressed))
@@ -139,11 +147,11 @@ struct CircleItem: View {
             // The focused circle's ring stays off its own label: the label rests its reach and 16 px under the circle and the focused
             // one slides down by ``CircleRowLayout/labelSlide`` to the focus air (Android Controls.kt `CircleItem`, L11)
             let item = max(width ?? CircleRowLayout.itemWidth, side)
-            let label = CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit,
+            let text = CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit,
                                        width: spill > 0 && CircleItemText.cuts([label], width: item, stage, size: labelSize) ? item + spill : item, size: labelSize)
             VStack(spacing: stage.px(labelGap ?? CircleRowLayout.labelGap(side))) {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
-                label.labelSlide(focused, distance: CircleRowLayout.labelSlide)
+                text.duoTravel("label-\(name)", wraps: true, pair: "circle-\(name)", anchor: .top).labelSlide(focused, distance: CircleRowLayout.labelSlide)
             }
             .frame(width: stage.px(item))
             .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: CirclePress(focused: focused, pressed: pressed))
@@ -160,14 +168,17 @@ struct CircleItem: View {
             } else {
                 // `glass(colors.surface2)` on Android: the surface token over a blurred background; here Liquid Glass with the one
                 // light glass tint (owner, 2026-12-19: the token at its whole alpha covered the circles)
-                GlassShape(Circle(), tint: colors.surface2)
-                    .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                DuoSurface {
+                    GlassShape(Circle(), tint: colors.surface2)
+                        .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                }
                 SymbolView(symbol: icon, size: iconSize, color: colors.text, filled: focused)
             }
         }
         .frame(width: stage.px(side), height: stage.px(side))
         .background {
-            if glide == nil {
+            // Its old look on iPhone Duo's way to another layout is a picture without the row's ring
+            if glide == nil || leaves != nil {
                 // Ring: 5 px wide, 5 px outside the circle, the gap in the background color
                 ZStack {
                     Circle().strokeBorder(colors.bg.color, lineWidth: stage.px(5)).padding(-stage.px(5))
@@ -179,8 +190,10 @@ struct CircleItem: View {
         .background { if pulse, !LightLook.on { PulseRing(side: side) } }
         // The glow of a round element, `FocusGlow(26, 70, -16)`: centered on the circle, not moved down
         .background {
-            GlowDisc(radius: stage.px(side / 2), spread: -stage.px(16), blur: stage.px(70), color: colors.glow)
-                .opacity(focused ? 1 : 0)
+            DuoSized(rest: CGSize(width: stage.px(side), height: stage.px(side))) { size in
+                GlowDisc(radius: size.width / 2, spread: -stage.px(16), blur: stage.px(70), color: colors.glow)
+            }
+            .opacity(focused ? 1 : 0)
         }
         .animation(.focusRing(focused: focused), value: focused)
         .overlay(alignment: .topLeading) { if selected { checkBadge(side: side, scale: badgeScale) } }
@@ -188,7 +201,9 @@ struct CircleItem: View {
         .zIndex(focused ? 1 : 0)
         // One ring glides between the circles of a row (`GlideRingHost`); a lone circle draws its own. The target is the
         // circle's layout box: a view outside the scale, as a geometry reading inside it would include the growth
-        .background { Color.clear.frame(width: stage.px(side), height: stage.px(side)).glideTarget(focused: focused) }
+        .background { DuoSurface { Color.clear.glideTarget(focused: focused) } }
+        // An avatar grows with its circle, an icon by its own size
+        .duoTravel("circle-\(name)", size: avatar == nil ? iconSize : side, anchor: .center)
     }
 
     /// `.circle::before`: a 52 px circle in the secondary color with a check, centered on the circle's edge at the top
@@ -201,6 +216,7 @@ struct CircleItem: View {
             SymbolView(symbol: Symbols.check, size: 26 * scale, color: colors.onAccent2)
         }
         .frame(width: stage.px(badge), height: stage.px(badge))
+        .duoKeepsSize(avatar != nil)
         .offset(x: stage.px(side - edge - badge / 2), y: stage.px(edge - badge / 2))
         .transition(reduceMotion ? .opacity : .scale(scale: Motion.popFromPill).combined(with: .opacity))
     }
@@ -365,18 +381,26 @@ private struct CirclePress: Equatable {
 /// fills it, its number at the end.
 struct SelectorPill<Content: View>: View {
     let focused: Bool
+    /// The pill's name among what travels between iPhone Duo's layouts; its content travels by itself.
+    var element: String?
     @ViewBuilder let content: () -> Content
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
-        HStack(spacing: stage.px(RowValueFit.valueGap)) { content() }
+        let row = HStack(spacing: stage.px(RowValueFit.valueGap)) { content() }
             .padding(.horizontal, stage.px(RowValueFit.pillPadding))
             .frame(maxWidth: .infinity)
             .frame(height: stage.px(RowValueFit.pillHeight))
-            .background(Capsule().fill(colors.text.opacity(focused ? RowValueFit.pillFillFocused : RowValueFit.pillFill).color))
-            .overlay(Capsule().strokeBorder((focused ? colors.accent2.opacity(RowValueFit.pillEdgeFocused) : colors.line).color, lineWidth: stage.px(1)))
+        if let element {
+            row.background { DuoSurface { fill.overlay(edge) }.duoTravel(element) }
+        } else {
+            row.background(fill).overlay(edge)
+        }
     }
+
+    private var fill: some View { Capsule().fill(colors.text.opacity(focused ? RowValueFit.pillFillFocused : RowValueFit.pillFill).color) }
+    private var edge: some View { Capsule().strokeBorder((focused ? colors.accent2.opacity(RowValueFit.pillEdgeFocused) : colors.line).color, lineWidth: stage.px(1)) }
 }
 
 /// The value of a choice between its two chevrons (`valueSlide` and `chevronBump` of DELOS for Android): when the
@@ -393,6 +417,8 @@ struct ChoiceValue<Value: View>: View {
     /// In a stacked row's ``SelectorPill``: the arrows at the pill's ends and the value centred between them (Android Rows.kt `RowValueView`,
     /// `pill`); else the arrows hug the value.
     var spread = false
+    /// The value's name among what travels between iPhone Duo's layouts; its arrows travel beside it.
+    var element: String?
     @ViewBuilder let value: () -> Value
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
@@ -413,7 +439,7 @@ struct ChoiceValue<Value: View>: View {
         HStack(spacing: stage.px(RowValueFit.valueGap)) {
             chevron(Symbols.chevronLeft, side: -1)
             if spread { Spacer(minLength: 0) }
-            value().modifier(ValueSlide(steps: steps, slide: slide))
+            value().duoTravel(element, size: DuoSettings.valueSize, wraps: true, anchor: .center).modifier(ValueSlide(steps: steps, slide: slide))
             if spread { Spacer(minLength: 0) }
             chevron(Symbols.chevronRight, side: 1)
                 .offset(x: spread ? 0 : stage.px(9))
@@ -427,7 +453,7 @@ struct ChoiceValue<Value: View>: View {
     private func chevron(_ symbol: String, side: Int) -> some View {
         let nudge = reduceMotion || direction != side ? 0 : Double(side) * stage.px(Motion.chevronBumpDistance)
         let arrow = SymbolView(symbol: symbol, size: 30, color: arrows).modifier(ChevronBump(steps: steps, nudge: nudge))
-        return tappable(arrow, side: side)
+        return tappable(arrow, side: side).duoTravel(element.map { "\($0)-arrow\(side)" })
     }
 
     /// The arrow takes its own tap with a hit area of about 44 points around the symbol (it does not change the layout).

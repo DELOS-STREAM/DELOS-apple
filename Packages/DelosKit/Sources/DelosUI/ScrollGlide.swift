@@ -234,7 +234,7 @@ final class ScrollGlide: NSObject {
     func turn(to target: Double) {
         guard DuoMotion.rebuilds else { return jump(to: target) }
         if let timed, abs(timed.to - target) < 1 { return }
-        run(to: target, duration: DuoMotion.turnTime, curve: DuoMotion.turnCurve, limit: target)
+        run(to: target, duration: DuoMotion.turn.seconds, curve: DuoMotion.turn.curve, limit: target)
     }
 
     /// Puts the scroll view at [target] at once.

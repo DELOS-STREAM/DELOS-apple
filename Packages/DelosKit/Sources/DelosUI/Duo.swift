@@ -74,7 +74,7 @@ public struct DuoWindow: Equatable, Sendable {
 enum DuoChange: Equatable {
     /// The layout is there at once.
     case set(Duo?)
-    /// It comes in by the movement between the two (``DuoMotion/animation(from:to:reduced:)``).
+    /// It comes in by the movement between the two (``DuoMotion/path(from:to:)``).
     case glide(Duo)
     /// The closed picture stands on the open display first ([first] when it is not the one shown), then it unfolds.
     case hold(first: Duo?)
@@ -286,10 +286,9 @@ public struct DuoInsets: Equatable, Sendable {
 /// the moving half and sharpens it with the hinge, so nothing of DELOS moves then and DELOS adds no blur. When the device is open the picture
 /// unfolds (``DuoUnfold``).
 public enum DuoMotion {
-    static let turnTime = 0.4, turnCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.3, y: 0), endControlPoint: UnitPoint(x: 0.1, y: 1))
-    public static let turn = Animation.timingCurve(turnCurve, duration: turnTime)
+    static let turn = DuoPath(curve: .bezier(startControlPoint: UnitPoint(x: 0.3, y: 0), endControlPoint: UnitPoint(x: 0.1, y: 1)), seconds: 0.4)
     /// The closed picture unfolds over the inner display.
-    public static let unfold = Animation.timingCurve(0.42, 0.02, 0.16, 1, duration: 0.88)
+    static let unfold = DuoPath(curve: .bezier(startControlPoint: UnitPoint(x: 0.42, y: 0.02), endControlPoint: UnitPoint(x: 0.16, y: 1)), seconds: 0.88)
     /// It stands this long on the open display first, while iOS's own blur clears.
     static let hold = Duration.milliseconds(320)
     /// The change of the pose that runs now or ran last, for what glides by a state of its own (the library's row).
@@ -298,14 +297,11 @@ public enum DuoMotion {
     @MainActor static var side: Animation { current == nil ? .easeOut(duration: 0.2) : .easeOut(duration: 0.42).delay(0.5) }
 
     /// Nil where nothing may glide: between the two displays.
-    public static func animation(from old: Duo, to now: Duo, reduced: Bool) -> Animation? {
+    static func path(from old: Duo, to now: Duo) -> DuoPath? {
         if now.pose.outer || !now.unfolded { return nil }
         // Upright the layout is there from the start, so bending it is a turn
-        if !old.unfolded, now.rail != nil { return reduced ? animation(reduced: true) : unfold }
-        return animation(reduced: reduced)
+        return !old.unfolded && now.rail != nil ? unfold : turn
     }
-
-    static func animation(reduced: Bool) -> Animation { reduced ? .easeOut(duration: Motion.fade / 1000) : turn }
 }
 
 extension EnvironmentValues {
@@ -317,7 +313,8 @@ extension View {
     /// Puts the view at [rect] of the window, measured from its trailing edge: that edge stays in the hand when the device opens, so the change
     /// of the window moves nothing.
     func duoPlaced(_ rect: CGRect, in duo: Duo, alignment: Alignment = .topLeading) -> some View {
-        frame(width: max(rect.width, 0), height: max(rect.height, 0), alignment: alignment)
+        environment(\.duoPlace, rect.origin)
+            .frame(width: max(rect.width, 0), height: max(rect.height, 0), alignment: alignment)
             .padding(.trailing, duo.window.width - rect.maxX)
             .padding(.top, rect.minY)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -362,6 +359,7 @@ private struct DuoColumn: ViewModifier {
                 own.barReach = stage.barReach
                 return own
             } } ?? stage)
+            .environment(\.duoPlace, area?.origin)
             .frame(width: area?.width, height: area?.height)
             .padding(.trailing, duo.flatMap { duo in area.map { duo.main.maxX - $0.maxX } } ?? 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: area == nil ? .center : .topTrailing)

@@ -355,17 +355,15 @@ private struct ArtworkContent: View, Equatable {
                 ArtworkDuoSide(model: model, hostID: hostID, app: app, focus: focus, onSelect: { select($0, sound: .select) })
                     .environment(\.stage, duo.stage(in: side))
                     .frame(width: side.width, height: side.height)
-                    // It stands in the window while the column it is laid out in glides to its half
-                    .duoPinned(side)
-                    // Fading out it keeps its own pose's layout
-                    .environment(\.duo, duo)
                     .offset(x: side.minX - duo.column.minX, y: side.minY - duo.column.minY)
-                    .transition(.duoFade(in: DuoMotion.side, out: DuoMotion.sideOut))
+                    .transition(.identity)
             }
             if duo != nil { ArtworkRestingTile(model: model, focus: focus) }
             if stage.duo != nil { duoParts } else if stage.compact { compactParts } else { standardParts }
             ArtworkHintSync(model: model, focus: focus, navigator: navigator)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .duoTravels(.shell)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .modifier(SheetModalFocus(model: model))
         .modifier(ArtworkArtMotion(model: model))
@@ -431,10 +429,10 @@ private struct ArtworkContent: View, Equatable {
                 left: left, right: right, centred: false, onPlace: { tabsX = $0.x },
                 place: { ArtworkLayout.placeTabs(stage, rowWidth: $0, left: left, right: right) }, anchored: true) { select($0, sound: .select) }
                 .frame(height: stage.px(ArtworkLayout.tabsHeight))
+                .duoTravel("tabs")
                 .tvFocusSection()
                 .background(alignment: .topLeading) { TabLabelWidths(tabs: tabs, widths: $tabLabelWidths) }
-            gameChip(compact: true)
-                .frame(width: stage.px(max(tabsX + ShoulderLabel.outset - 24 - margin, 0)))
+            compactChip(width: stage.px(max(tabsX + ShoulderLabel.outset - 24 - margin, 0)))
                 .offset(x: stage.px(margin))
         }
         .frame(height: stage.px(ArtworkLayout.tabsHeight))
@@ -442,6 +440,7 @@ private struct ArtworkContent: View, Equatable {
         .offset(y: stage.px(top))
         compactToolbar(contentWidth: contentWidth - pillInset)
             .frame(width: stage.px(contentWidth - pillInset), height: stage.px(ArtworkLayout.toolbarHeight))
+            .duoTravel("toolbar")
             .offset(x: stage.px(margin), y: stage.px(toolbarY))
         // The scrolling viewport starts GRID_INSET under the toolbar (ArtworkScreen.kt:627-629)
         ArtworkGridView(
@@ -456,8 +455,7 @@ private struct ArtworkContent: View, Equatable {
             ArtworkInfoStrip(model: model, focus: focus, height: infoHeight)
                 .frame(width: stage.px(contentWidth), height: stage.px(infoHeight))
                 .offset(x: stage.px(margin), y: stage.px(infoY))
-                // The clamshell's panel leaves its place first
-                .transition(duo == nil ? .opacity : .duoFade(in: .easeOut(duration: 0.25).delay(0.16), out: .easeOut(duration: 0.12)))
+                .transition(duo == nil ? .opacity : .identity)
         }
         // The sheet lies over the toolbar's row: its own count and Done stand in for it (ArtworkScreen.kt:697-703)
         ArtworkSheetLayer(model: model, left: margin, right: margin, top: toolbarY, onReset: resetFilters, onClose: closeSheet)
@@ -472,16 +470,20 @@ private struct ArtworkContent: View, Equatable {
         let left = layout.left, right = stage.width - left - layout.width
         let tab = model.tab, sized = { ArtworkDuoLayout.grid(tab, width: $0, viewport: layout.viewport) }
         let (grid, inset) = duo?.unfolded == true ? ArtworkDuoLayout.ringed(width: layout.width, sized) : (sized(layout.width), 0)
-        gameChip(compact: true)
-            .frame(width: stage.px(layout.width))
+        compactChip(width: stage.px(layout.width))
             .offset(x: stage.px(left), y: stage.px(layout.chip))
         let tabs = ArtworkTab.allCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) }
+        let collapse = layout.collapses(tabs, labelWidths: tabLabelWidths, stage: stage)
         TabRow(tabs: tabs, selected: selected, focus: focus, focusID: ArtworkScreen.tabID,
-               collapse: layout.collapses(tabs, labelWidths: tabLabelWidths, stage: stage), left: left, right: left + layout.width, centred: false,
+               collapse: collapse, left: left, right: left + layout.width, centred: false,
                place: { ArtworkDuoLayout.placeTabs(rowWidth: $0, left: left, width: layout.width) }, anchored: true) { select($0, sound: .select) }
-            .frame(height: stage.px(ArtworkLayout.tabsHeight))
+            .frame(width: stage.px(stage.width), height: stage.px(ArtworkLayout.tabsHeight))
             .background(alignment: .topLeading) { TabLabelWidths(tabs: tabs, widths: $tabLabelWidths) }
-            .offset(y: stage.px(layout.tabs))
+            // The row is in the middle of the content, from where it travels
+            .offset(x: -stage.px(left))
+            .frame(width: stage.px(layout.width), alignment: .leading)
+            .duoTravel("tabs", look: collapse, anchor: .top)
+            .offset(x: stage.px(left), y: stage.px(layout.tabs))
         if let images = model.images {
             ArtworkFilterStrip(
                 tab: model.tab, filters: model.filters, images: images.count, total: model.total, refreshing: model.refreshing,
@@ -489,6 +491,7 @@ private struct ArtworkContent: View, Equatable {
                 onReset: resetFilters, scrolls: true)
                 // The line begins at the tiles' edge: its scroll view keeps 12 px for a focused chip
                 .frame(width: stage.px(layout.width + 24), height: stage.px(ArtworkDuoLayout.stripHeight), alignment: .leading)
+                .duoTravel("strip")
                 .offset(x: stage.px(left - 12), y: stage.px(layout.strip))
         }
         ArtworkGridView(
@@ -502,10 +505,15 @@ private struct ArtworkContent: View, Equatable {
             ArtworkInfoStrip(model: model, focus: focus)
                 .frame(width: stage.px(layout.width), height: stage.px(ArtworkLayout.infoHeight))
                 .offset(x: stage.px(left), y: stage.px(layout.info))
-                .transition(.duoFade(in: .easeOut(duration: Motion.exit / 1000), out: .easeOut(duration: Motion.exit / 1000)))
+                .transition(.identity)
         }
         ArtworkSheetLayer(model: model, left: left, right: right, top: layout.chip, onReset: resetFilters, onClose: closeSheet)
         ArtworkRailActions(model: model, enabled: actions.artwork.enabled, onSearch: search, onFilter: openSheet)
+    }
+
+    /// The game's chip [width] points wide, on iPhone Duo's way to another layout as wide as it is at that moment.
+    private func compactChip(width: CGFloat) -> some View {
+        DuoSized(rest: CGSize(width: width, height: stage.px(ArtworkGameChip.height))) { gameChip(compact: true).frame(width: $0.width) }.duoTravel("chip")
     }
 
     private func gameChip(compact: Bool) -> some View {
@@ -804,6 +812,7 @@ private struct ArtworkSheetLayer: View {
                 focus: model.sheetFocus, onChange: { model.filtersByTab[model.tab] = $0 }, onReset: onReset, onClose: onClose,
                 optionsMax: optionsMax)
                 .frame(width: stage.px(stage.width - left - right))
+                .duoTravel("sheet", wraps: true, anchor: .topTrailing)
                 .offset(x: stage.px(left), y: stage.px(top))
                 .transition(popTransition)
         }
@@ -875,7 +884,7 @@ private struct ArtworkGridView: View {
                     // The top and bottom edges fade where tiles go on behind them
                     // Many tiles may be longer than a GPU texture: each tile dissolves on its own (``EdgeDissolve``)
                     FocusScroll(axis: .vertical, fades: FadeEdges(start: FadeEdge(solid: edges?.fadeTop ?? 30), end: FadeEdge(solid: edges?.fadeBottom ?? 70)),
-                                dissolvesWhole: false, anchor: edges?.before) {
+                                dissolvesWhole: false, anchor: edges?.before, room: duo == nil ? nil : "grid") {
                         VStack(alignment: .leading, spacing: stage.px(layout.gapY)) {
                             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                                 HStack(spacing: stage.px(layout.gapX)) {
@@ -896,7 +905,7 @@ private struct ArtworkGridView: View {
                     }
                     .leavesFocusToItems()
                     .scrollClipDisabled()
-                    .environment(\.dissolveStays, duo != nil)
+                    .environment(\.dissolveStays, duo != nil && !DuoTravel.shared.travelling)
                 }
                 if let empty {
                     NoImages(
@@ -922,6 +931,7 @@ private struct ArtworkGridView: View {
                 loading: applying == (image?.id ?? ArtworkStore.noImage), image: image, hostID: hostID, app: app)
                 .equatable()
         }
+        .duoTravel(id, size: layout.tileWidth)
         .staggerEntrance(index: place < Motion.staggerCap ? place : nil)
     }
 }
@@ -1010,6 +1020,7 @@ private struct ArtworkGameChip: View {
     let imageCount: Int?
     /// The compact stage's chip (ArtworkScreen.kt:815-846): no year and id, and the count only while the whole name fits beside it.
     var compact = false
+    static let height = 64.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     /// The chip's width and its name's and count's natural widths (stage px), for the compact chip's count.
@@ -1040,7 +1051,7 @@ private struct ArtworkGameChip: View {
         }
         .padding(.leading, stage.px(14))
         .padding(.trailing, stage.px(22))
-        .frame(height: stage.px(64))
+        .frame(height: stage.px(Self.height))
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { widths.chip = $0 / stage.px(1) }
         .background {
@@ -1125,6 +1136,7 @@ private struct NoImages: View {
             }
         }
         .multilineTextAlignment(.center)
+        .duoTravel("message", wraps: true, anchor: .top)
         .padding(.top, stage.px(40))
         .padding(.leading, stage.px(left))
         .padding(.trailing, stage.px(right))
@@ -1145,6 +1157,7 @@ private struct NoImages: View {
         Text(tab.empty)
             .font(DelosFonts.figtree(stage.tpx(22)))
             .foregroundStyle(colors.text3.color)
+            .duoTravel("message", wraps: true)
             .frame(height: stage.px(tile.height))
             .padding(.leading, stage.px(left + tile.width + 48))
             .padding(.trailing, stage.px(right))
@@ -1175,6 +1188,7 @@ private struct ArtworkMessage: View {
             }
         }
         .multilineTextAlignment(.center)
+        .duoTravel("message", wraps: true, anchor: .top)
         .padding(.top, stage.px(80))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -1273,6 +1287,8 @@ struct ArtworkTileView: View, Equatable {
         .overlay(shape.strokeBorder(inUse ? colors.accent.color : colors.line.color, lineWidth: stage.px(inUse ? 3 : 1)))
         .focusLook(focused, scale: ArtworkGrid.focusScale, ring: 4, glowBlur: 50, glowY: 18, corner: 20)
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+        // Another layout of iPhone Duo makes the tile anew: with the picture it had
+        .onAppear { if duo != nil, picture == nil { picture = image.map(art.cachedThumbnail) ?? (tab == .logo ? nil : art.cachedBoxArt(hostID: hostID, appID: app.id)) } }
         .task(id: "\(visible)#\(art.artwork.version)") { await load() }
         // The picture says nothing to VoiceOver: the tile reads as the info strip's title and its badges
         .accessibilityElement(children: .ignore)
@@ -1463,9 +1479,11 @@ private struct ArtworkInfoStrip: View {
         .padding(.horizontal, stage.px(30))
         .padding(.vertical, stage.px(ArtworkInfoLayout.padding))
         .frame(maxWidth: .infinity, minHeight: stage.px(height), alignment: .leading)
+        .duoInk()
         .background {
-            GlassShape(shape, tint: colors.surface, role: .panel).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            DuoSurface { GlassShape(shape, tint: colors.surface, role: .panel).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
         }
+        .duoTravel("info", look: stage.width, surface: true, yields: true)
     }
 
     private func factRow(_ facts: [(label: String, value: String)], count: Int) -> some View {

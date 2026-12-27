@@ -98,7 +98,7 @@ struct PlayStationStartContent: View {
         return StartColumn(title: title, sides: [StartScreen.pcSide(hosts.startOrder, defaultPC: defaultPC), side]) { plan in
             StartHeading(title: title, sub: side.sub, statusRoom: plan.fit.statusRoom) {
                 // Internet play's state at a glance under the heading (owner, 2026-12-12), while a PS5 is paired
-                if let on = side.internetPlay { PlayStationInternetLine(on: on).staggerEntrance(index: 1) }
+                if let on = side.internetPlay { PlayStationInternetLine(on: on).duoTravel("internet-play", wraps: true, anchor: .top).staggerEntrance(index: 1) }
             }
         } circles: { plan in
             CircleRow(beside: plan.beside, duoGap: plan.duoGap) {
@@ -107,7 +107,7 @@ struct PlayStationStartContent: View {
                         (launcher ?? PendingPlayStationLauncher(toasts: actions.toasts)).start(console: console)
                     }) { focused in
                         // The model comes from the console's target, never a fixed one (#180)
-                        CircleItem(icon: PlayStationConsoleIcon.glyph(console), label: side.items[index].label, meta: side.items[index].meta,
+                        CircleItem(icon: PlayStationConsoleIcon.glyph(console), label: side.items[index].label, element: "\(console.id)", meta: side.items[index].meta,
                                    selected: false, width: plan.item(in: side.items.count), labelGap: CircleRowLayout.labelGap(plan.fit.side),
                                    beside: plan.fit.beside, scale: plan.scale, focused: focused)
                     }

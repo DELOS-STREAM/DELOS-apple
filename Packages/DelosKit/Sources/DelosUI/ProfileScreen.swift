@@ -19,26 +19,29 @@ struct ProfileScreen: View {
     @Environment(\.duo) private var duo
 
     var body: some View {
-        if stage.duo != nil {
-            // iPhone Duo beside its rail: the avatar as large as the two rows of actions leave it, one structure closed and unfolded, so it glides
-            if let side = duoAvatar {
-                content(avatar: side, beside: false).compactVariant(stage, pad: duoPad)
+        Group {
+            if stage.duo != nil {
+                // iPhone Duo beside its rail: the avatar as large as the two rows of actions leave it
+                if let side = duoAvatar {
+                    content(avatar: side, beside: false).compactVariant(stage, pad: duoPad)
+                } else {
+                    CenterColumn(gap: 54) { content(avatar: 96, beside: true) }
+                }
+            } else if stage.compact {
+                // Smaller before scrolling (L12; Android ProfileScreen.kt, owner 2026-12-18): the full avatar, the avatar at 120 px, then
+                // the avatar beside the name; the column scrolls only when none of them fits
+                // Each variant is measured with the content area's padding against the whole window; the scrolling column is the last
+                ViewThatFits(in: .vertical) {
+                    content(avatar: duo?.pose == .tall ? 320 : 240 * stage.compactScale, beside: false).compactVariant(stage)
+                    content(avatar: min(120, 240 * stage.compactScale), beside: false).compactVariant(stage)
+                    content(avatar: 96, beside: true).compactVariant(stage)
+                    CenterColumn(gap: 54) { content(avatar: 96, beside: true) }
+                }
             } else {
-                CenterColumn(gap: 54) { content(avatar: 96, beside: true) }
+                CenterColumn(gap: 54) { content(avatar: 240, beside: false) }
             }
-        } else if stage.compact {
-            // Smaller before scrolling (L12; Android ProfileScreen.kt, owner 2026-12-18): the full avatar, the avatar at 120 px, then
-            // the avatar beside the name; the column scrolls only when none of them fits
-            // Each variant is measured with the content area's padding against the whole window; the scrolling column is the last
-            ViewThatFits(in: .vertical) {
-                content(avatar: duo?.pose == .tall ? 320 : 240 * stage.compactScale, beside: false).compactVariant(stage)
-                content(avatar: min(120, 240 * stage.compactScale), beside: false).compactVariant(stage)
-                content(avatar: 96, beside: true).compactVariant(stage)
-                CenterColumn(gap: 54) { content(avatar: 96, beside: true) }
-            }
-        } else {
-            CenterColumn(gap: 54) { content(avatar: 240, beside: false) }
         }
+        .duoTravels(.shell)
     }
 
     /// Unfolded the content area has the full gaps already.
@@ -57,7 +60,7 @@ struct ProfileScreen: View {
     /// The two rows of circles and the gap between them; a circle's distance to its label grows with it.
     private var circlesAlone: Double { (1 + CircleRowLayout.focusScale) * (small?.side ?? 0) + max(CircleRowLayout.duoRowGap, over) }
     /// The two rows of circles without the circles and the gap between them: the same closed and unfolded, so the avatar's size is right in the
-    /// first frame of the glide.
+    /// first frame.
     @State private var labelsHeight = 0.0
 
     @ViewBuilder private func content(avatar side: Double, beside: Bool) -> some View {
@@ -67,7 +70,7 @@ struct ProfileScreen: View {
             // The tent: a circle is narrower than its place, so the outer places reach into the margin
             circles.padding(.horizontal, duo?.pose == .tent ? -stage.px(18) : 0)
                 .onGeometryChange(for: Double.self) { $0.size.height / k } action: { height in
-                    if duo != nil { DuoMotion.glide { labelsHeight = height - circlesAlone } }
+                    if duo != nil { labelsHeight = height - circlesAlone }
                 }
         }
         // The tent: centred between the top bar's ends, not in the window, whose camera side takes room from both
@@ -86,6 +89,7 @@ struct ProfileScreen: View {
                         .offset(y: stage.px(30))
                 }
             }
+            .duoTravel("avatar", size: side)
         let texts = VStack(alignment: beside ? .leading : .center, spacing: stage.px(18 * stage.compactScale)) {
             Text(profile.name)
                 .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 48 : 64)))
@@ -96,13 +100,14 @@ struct ProfileScreen: View {
                 .foregroundStyle(colors.text2.color)
                 .multilineTextAlignment(beside ? .leading : .center)
         }
+        .duoTravel("profile", wraps: true, anchor: beside ? .topLeading : .top)
         if beside {
             HStack(spacing: stage.px(28)) { avatar; texts }
         } else {
             let k = stage.scale
             VStack(spacing: stage.px(18 * stage.compactScale)) {
                 avatar
-                texts.onGeometryChange(for: Double.self) { $0.size.height / k } action: { height in if duo != nil { DuoMotion.glide { textsHeight = height } } }
+                texts.onGeometryChange(for: Double.self) { $0.size.height / k } action: { height in if duo != nil { textsHeight = height } }
             }
         }
     }

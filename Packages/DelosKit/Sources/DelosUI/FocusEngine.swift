@@ -626,6 +626,14 @@ extension EnvironmentValues {
     @Entry var focusReveal: FocusReveal?
 }
 
+private struct ScrollRoom: ViewModifier {
+    let name: String?
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let name { content.duoRoom(name) } else { content }
+    }
+}
+
 /// A scroll view whose focused item stays in view: the item is centered, so the next one always peeks in at the edge
 /// (Android's focus margin). The scroll is one continuous glide on the spring of the focus-driven lists (``ScrollGlide``,
 /// `FocusScroller` of DELOS for Android): every move of the focus retargets it and it keeps its speed, so a held arrow
@@ -647,6 +655,8 @@ struct FocusScroll<Content: View>: View {
     /// Where the focused item's start rests, stage pixels from the viewport's start (the home row's anchor, Android
     /// `AnchorBringIntoView`); nil centres it.
     var anchor: Double?
+    /// Its name among what travels between iPhone Duo's layouts (``DuoRoom``).
+    var room: String?
     @ViewBuilder let content: () -> Content
     @State private var reveal = FocusReveal()
     @State private var glide = ScrollGlide()
@@ -664,10 +674,11 @@ struct FocusScroll<Content: View>: View {
                     // dissolves by that fade too
                     .edgeDissolveItem(across: dissolvesWhole && around?.axis != axis ? around : nil, room: EdgeDissolve.focusRoom)
                     .edgeDissolveItem(room: dissolvesWhole ? EdgeDissolve.focusRoom : 0, whole: dissolvesWhole)
+                    .modifier(ScrollRoom(name: room))
                     .focusDrivenScroll()
             }
                 .scrollGlide(glide, axis: axis, position: $position)
-                .scrollEdgeFade(axis, fades, bleed: bleed, outset: outset, dissolve: dissolve)
+                .scrollEdgeFade(axis, fades, bleed: bleed, outset: outset, dissolve: dissolve, room: room)
                 .environment(\.focusReveal, reveal)
                 // A shorter or longer viewport (the keyboard came up under a dialog's card) brings the focused item into view
                 // again, once its own frame has followed the move: centred in the new room, never left in an edge fade

@@ -22,7 +22,7 @@ extension GameOverview {
         let chip = stats == nil ? completion : nil
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: stage.px(S.coverGap(fit.duo))) {
-                OverviewCover(session: session)
+                OverviewCover(session: session).duoTravel("cover")
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         // Unfolded the facts, which say the same, are in sight
@@ -33,22 +33,17 @@ extension GameOverview {
                                 .lineLimit(fit.duo == .clamshell ? 1 : 2)
                                 .padding(.bottom, stage.px(12))
                                 .modifier(Rise(index: 0, delay: OverviewMotion.headerDelay, shown: session.shown))
-                                .transition(.duoFade(in: .easeOut(duration: Motion.exit / 1000), out: .easeOut(duration: Motion.exit / 1000)))
+                                .duoTravel("eyebrow", look: fit.column)
+                                .transition(.duoEnters(.easeOut(duration: Motion.exit / 1000)))
                         }
                         OverviewTitle(session: session, logo: art.cachedLogo(hostID: session.hostID, app: session.app),
                                       box: CGSize(width: fit.column, height: S.logo(fit.duo)), size: title, width: .infinity)
                             .lineLimit(fit.duo == .clamshell ? 2 : nil)
                     }
-                    .modifier(DuoFinalText(width: fit.column))
                     Spacer(minLength: stage.px(16))
                     // They keep to the foot of the cover while it grows
                     tags(data, popping: true, limit: tagLimit(data, completion: chip), completion: chip)
                         .modifier(Rise(index: 1, delay: OverviewMotion.headerDelay, shown: session.shown))
-                        .modifier(DuoFinalText(width: fit.column))
-                        // Other tags in other rows: the ones before fade, instead of crossing each other
-                        .modifier(KeepsWidth(width: stage.px(fit.column)))
-                        .id(fit.column)
-                        .transition(.duoFade(in: rail ? DuoMotion.side : Self.unseen, out: .easeOut(duration: 0.12)))
                     if !under {
                         buttons(round: false, widths: beside.map { ($0.play, $0.settings) }).padding(.top, stage.px(S.row(fit)))
                     }
@@ -72,19 +67,13 @@ extension GameOverview {
                 if tall { duoStreamed(texts, seconds: data?.completionSeconds) }
             }
                 .environment(\.delosColors, headerColors)
-                .modifier(DuoFinalText(width: pageWidth))
                 .modifier(Rise(index: 4, delay: OverviewMotion.headerDelay, shown: session.shown))
                 .padding(.top, stage.px(S.statRow(fit)))
             ratings(content)
-                // In another row of theirs the old ones fade too
-                .modifier(KeepsWidth(width: stage.px(pageWidth)))
-                .id(content.map { OverviewDuoMeasure.ratingRow($0, width: pageWidth, stage: stage) })
-                .transition(.duoFade(in: rail ? DuoMotion.clear : Self.unseen, out: .easeOut(duration: 0.12)))
-                .modifier(DuoFinalText(width: pageWidth))
                 .modifier(Rise(index: 2, delay: OverviewMotion.headerDelay, shown: session.shown))
                 .padding(.top, stage.px(S.ratingRow(fit)))
             if let content, content.details.summary != nil || content.details.storyline != nil {
-                sectionFrame(.about) { sectionView(.about, content: content).modifier(DuoFinalText(width: pageWidth)) }
+                sectionFrame(.about) { sectionView(.about, content: content) }
                     // Game info's first-use hint points at About's heading: there is no cue on this page
                     .onAppear { cueShown = true }
                     .onDisappear { cueShown = false }
@@ -96,7 +85,7 @@ extension GameOverview {
             if let content, session.duoMemo.factsFirst, session.belowFold {
                 factsCard(content)
                     .padding(.top, stage.px(S.row(fit)))
-                    .transition(.duoFade(in: Motion.fastOutSlowIn(Motion.fade), out: Motion.fastOutSlowIn(Motion.fade)))
+                    .transition(.duoEnters(Motion.fastOutSlowIn(Motion.fade)))
                     .modifier(PageLeave(shown: session.shown))
             }
         }
@@ -104,9 +93,6 @@ extension GameOverview {
         // Unfolded what follows is right under it
         .frame(maxWidth: .infinity, minHeight: rail && duo?.side == nil ? stage.px(stage.height - S.section(.rail)) : nil, alignment: .topLeading)
     }
-
-    /// Upright and in the clamshell the whole page comes in at once (``OverviewDuoStill``): nothing of it has a time of its own.
-    private static let unseen = Animation.linear(duration: 0.01)
 
     /// The share of the game's length that is streamed, and the PC it runs on.
     @ViewBuilder private func duoStreamed(_ texts: PlaytimeTexts, seconds: Int64?) -> some View {
@@ -119,8 +105,9 @@ extension GameOverview {
                         FillBar(value: share, active: session.ratingsOn)
                         Text(share.formatted(.percent)).font(DelosFonts.figtree(stage.tpx(21), .semibold)).monospacedDigit().foregroundStyle(headerColors.text2.color)
                     }
+                    .duoTravel("stat-share")
                 }
-                if let runningOn { Text(L("overview_running_on", runningOn)).font(DelosFonts.figtree(stage.tpx(21))).foregroundStyle(headerColors.text3.color) }
+                if let runningOn { Text(L("overview_running_on", runningOn)).font(DelosFonts.figtree(stage.tpx(21))).foregroundStyle(headerColors.text3.color).duoTravel("stat-pc") }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -170,7 +157,6 @@ extension GameOverview {
         if !content.facts.isEmpty {
             factsCard(content)
                 .padding(.horizontal, stage.px(layout.indent))
-                .modifier(DuoFinalText(width: pageWidth))
                 // Upright they end About, as every other device's do
                 .padding(.top, stage.px(layout.duo == .tall ? OverviewSize.aboutGap : OverviewDuoSize.section(layout.duo)))
                 // With the gap above it, as the sections' frames are
@@ -178,15 +164,16 @@ extension GameOverview {
                     session.sectionFrames[OverviewNavigation.facts] = $0
                 }
                 .onDisappear { session.sectionFrames[OverviewNavigation.facts] = nil }
-                .transition(.asymmetric(insertion: .duoFade(in: Motion.fastOutSlowIn(Motion.fade), out: Motion.fastOutSlowIn(Motion.fade)), removal: .identity))
+                .transition(.duoEnters(Motion.fastOutSlowIn(Motion.fade)))
                 .modifier(PageLeave(shown: session.shown))
         }
     }
 
     private func factsCard(_ content: OverviewContent) -> some View {
         OverviewFocusable(id: OverviewNavigation.facts, focus: session.focus, corner: 34, pad: 8, scale: 1) {
-            FactsCard(content: content).background(OverviewCard())
+            FactsCard(content: content).duoInk().background { DuoSurface { OverviewCard() } }
         } action: {}
+        .duoTravel(OverviewNavigation.facts, look: pageWidth, surface: true)
     }
 }
 
@@ -217,15 +204,12 @@ private struct OverviewDuoStats: View {
                 Text(texts.full.unit).font(DelosFonts.figtree(stage.tpx(21), .semibold)).foregroundStyle(colors.text2.color)
             }
         }
-        if divided { divider(colors.accent.opacity(0.7)) }
-        column(texts.eyebrowLast) { value(texts.last) }
+        .duoTravel("stat-time")
+        if divided { divider(colors.accent.opacity(0.7)).duoTravel("stat-line-1") }
+        column(texts.eyebrowLast) { value(texts.last) }.duoTravel("stat-last")
         if let completion {
-            Group {
-                if divided { divider(colors.text3.opacity(0.4)) }
-                column(look.name) { value(TagLook.completionText(completion)) }
-            }
-            // The unfolded page has room for it: it comes once it is clear of the rail
-            .transition(.asymmetric(insertion: .duoFade(in: DuoMotion.side, out: DuoMotion.side), removal: .identity))
+            if divided { divider(colors.text3.opacity(0.4)).duoTravel("stat-line-2") }
+            column(look.name) { value(TagLook.completionText(completion)) }.duoTravel("stat-length", look: look.name)
         }
     }
 
@@ -275,7 +259,7 @@ struct OverviewDuoRatings: View {
             rating(content.critics, label: L("overview_critics"), color: colors.accent, delay: 0, sub: OverviewHeaderMeasure.criticsSub(content), lines: lines, note: note)
             rating(content.players, label: L("overview_players"), color: colors.accent2, delay: OverviewMotion.ratingStagger,
                    sub: OverviewHeaderMeasure.playersSub(content), lines: lines, note: note)
-            AgeBadge(rating: content.ageRatings.first, bare: bare)
+            AgeBadge(rating: content.ageRatings.first, bare: bare, element: "age")
                 .modifier(ChipPop(active: active, delay: OverviewMotion.ratingStagger * 2))
         }
     }
@@ -283,7 +267,7 @@ struct OverviewDuoRatings: View {
     /// [lines]: 1, the texts as wide as they are; 2, the note wraps in the room beside the ring, [note] wide.
     private func rating(_ rating: OverviewContent.Rating, label: String, color: RGBA, delay: Double, sub: String, lines: Int, note: Double) -> some View {
         HStack(spacing: stage.px(14)) {
-            RatingRing(value: rating.value, size: 84, color: color, active: active, delay: delay)
+            RatingRing(value: rating.value, size: 84, color: color, active: active, delay: delay).duoTravel("ring-\(label)", size: 84)
             VStack(alignment: .leading, spacing: stage.px(3)) {
                 Text(label).font(DelosFonts.figtree(stage.tpx(23), .bold)).foregroundStyle(colors.text.color).lineLimit(1)
                 // Unfolded no line ends with the dot between its parts
@@ -291,40 +275,7 @@ struct OverviewDuoRatings: View {
             }
             .fixedSize(horizontal: lines == 1, vertical: true)
             .frame(width: lines == 1 ? nil : stage.px(note), alignment: .leading)
-        }
-    }
-}
-
-/// Texts have their final width ([width], stage pixels) at once while the picture unfolds, so no line wraps anew on the way: only their place
-/// glides. No change on any other device.
-struct DuoFinalText: ViewModifier {
-    let width: Double
-    @Environment(\.duo) private var duo
-    @Environment(\.stage) private var stage
-
-    /// The same views on every device, so the first report of a window builds nothing anew.
-    func body(content: Content) -> some View {
-        FinalWidth(width: duo == nil ? nil : stage.px(width)) { content }
-            // The words of the new lines are there at once too, instead of flying to them one by one
-            .transformEnvironment(\.contentTransition) { if duo != nil { $0 = .identity } }
-    }
-
-    /// A frame whose width SwiftUI does not animate: a layout without animatable data has the new one from the first frame on. Nil: the
-    /// content is laid out as without it.
-    private struct FinalWidth: Layout {
-        let width: CGFloat?
-
-        private func offered(_ proposal: ProposedViewSize) -> ProposedViewSize {
-            ProposedViewSize(width: width ?? proposal.width, height: proposal.height)
-        }
-
-        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-            let size = subviews.first?.sizeThatFits(offered(proposal)) ?? .zero
-            return CGSize(width: width ?? size.width, height: size.height)
-        }
-
-        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-            subviews.first?.place(at: bounds.origin, proposal: offered(proposal))
+            .duoTravel("rating-\(label)", look: lines)
         }
     }
 }
@@ -348,14 +299,14 @@ struct OverviewDuoSide: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if let content, let plan, !plan.frames.isEmpty {
-                panel(content, plan).transition(.opacity)
+                panel(content, plan).transition(.duoEnters(Motion.fastOutSlowIn(Motion.fade)))
             } else {
                 unknown.transition(.opacity)
             }
         }
         .animation(Motion.fastOutSlowIn(Motion.fade), value: plan?.frames.isEmpty ?? true)
         // The button hints come and go under it
-        .animation(DuoMotion.animation(reduced: reduced), value: plan)
+        .animation(DuoTravel.shared.travelling ? nil : reduced ? .easeOut(duration: Motion.fade / 1000) : DuoMotion.turn.animation, value: plan)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overviewRingHost(session.sideRing, hidden: session.viewer != nil || !session.shown)
         // The backdrop under it is blurred already (``GameOverview``)
@@ -370,9 +321,10 @@ struct OverviewDuoSide: View {
     private var unknown: some View {
         typealias P = HomeDuoPanelLayout
         return VStack(spacing: stage.px(P.gap)) {
-            HomeDuoArt(hostID: session.hostID, app: session.app)
+            HomeDuoArt(hostID: session.hostID, app: session.app).duoTravel("art")
             HomeDuoCards(hostID: session.hostID, app: session.app, playtime: actions.playtime(hostID: session.hostID, appID: session.app.id))
                 .frame(height: stage.px(P.cards))
+                .duoTravel("cards")
         }
         .padding(.horizontal, stage.px(OverviewDuoSize.side(stage)))
         .padding(.top, stage.px(stage.duo == nil ? OverviewDuoSize.lowerTop : P.top))
@@ -383,16 +335,19 @@ struct OverviewDuoSide: View {
     @ViewBuilder private func panel(_ content: OverviewContent, _ plan: OverviewDuoPlan) -> some View {
         if let frame = plan.facts {
             OverviewFocusable(id: OverviewNavigation.facts, focus: session.focus, corner: 34, pad: 8, scale: 1) {
-                FactsCard(content: content, columns: plan.factColumns, pad: plan.factPad).frame(height: stage.px(frame.height)).background(OverviewCard())
+                FactsCard(content: content, columns: plan.factColumns, pad: plan.factPad).duoInk().frame(height: stage.px(frame.height))
+                    .background { DuoSurface { OverviewCard() } }
             } action: {}
+            .duoTravel(OverviewNavigation.facts, look: frame.width, surface: true)
             .placed(frame, stage)
             .modifier(rise(0))
         }
         if let frame = OverviewDuoPlan.heading(over: plan.media) {
-            heading(L("overview_section_media"), Symbols.overviewMedia, count: content.media.count).placed(frame, stage).modifier(rise(1))
+            heading(L("overview_section_media"), Symbols.overviewMedia, count: content.media.count).duoTravel("head-media", size: 28).placed(frame, stage).modifier(rise(1))
         }
         ForEach(Array(plan.media.enumerated()), id: \.offset) { index, frame in
             tile(content.media, index, frame, more: index == plan.media.count - 1 ? content.media.count - plan.media.count : 0)
+                .duoTravel(OverviewNavigation.media(index))
                 .placed(frame, stage)
                 .modifier(rise(1 + min(index, 3)))
         }
@@ -402,10 +357,11 @@ struct OverviewDuoSide: View {
                 .modifier(rise(3))
         }
         if let frame = OverviewDuoPlan.heading(over: plan.similar) {
-            heading(L("overview_section_similar"), Symbols.overviewSimilar).placed(frame, stage).modifier(rise(4))
+            heading(L("overview_section_similar"), Symbols.overviewSimilar).duoTravel("head-similar", size: 28).placed(frame, stage).modifier(rise(4))
         }
         ForEach(Array(plan.similar.enumerated()), id: \.offset) { index, frame in
             similar(content.similar[index], index, frame, card: plan.cards)
+                .duoTravel(OverviewNavigation.similar(index), look: plan.cards ? frame.width : 0)
                 .placed(frame, stage)
                 .modifier(rise(4 + min(index, 3)))
         }
@@ -482,87 +438,6 @@ private extension View {
     }
 }
 
-extension DuoMotion {
-    /// What has a new width on the unfolded page comes back when the column has left the rail behind it.
-    static let clear = Animation.easeOut(duration: 0.3).delay(0.2)
-}
-
-/// What of the page is shown while it is laid out anew at once (``OverviewDuoStill``).
-@MainActor @Observable final class OverviewDuoVeilState {
-    fileprivate(set) var veiled = false
-    /// The pose the page was last drawn in.
-    @ObservationIgnored var shown: Duo?
-
-    /// Whether [now] lays the page out so anew that nothing of it glides: a scrolled page that unfolds, whose new width passes the rail on the way,
-    /// and the upright page and the clamshell's, whose rows cross each other.
-    func swaps(to now: Duo?, scroll: Double) -> Bool {
-        guard let old = shown, let now, old != now, old.window == now.window, DuoMotion.current != nil else { return false }
-        if old.rail != nil { return now.rail != nil && !old.unfolded && now.unfolded && scroll > 1 }
-        return old.pose != now.pose && now.rail == nil && old.pose != .tent && now.pose != .tent
-    }
-}
-
-/// The page is hidden for the moment of a swap.
-struct OverviewDuoVeil: ViewModifier {
-    let veil: OverviewDuoVeilState
-
-    func body(content: Content) -> some View { content.opacity(veil.veiled ? 0 : 1) }
-}
-
-/// A page that is laid out anew at once: the picture of the old one stands where it was and fades out as the glide begins, then the new one comes
-/// in, clear of the rail.
-struct OverviewDuoStill: View {
-    let session: OverviewSession
-    let veil: OverviewDuoVeilState
-    @Environment(\.duo) private var duo
-    @State private var camera = DuoCamera()
-    @State private var picture: DuoPicture?
-    @State private var fades = false
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            DuoCameraView(camera: camera).frame(width: 1, height: 1)
-            if let picture {
-                DuoPictureView(picture: picture)
-                    .frame(width: picture.rect.width, height: picture.rect.height)
-                    .duoPinned(picture.rect)
-                    .opacity(fades ? 0 : 1)
-                    .id(picture.id)
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .onAppear { veil.shown = duo }
-        .onChange(of: duo) { _, now in
-            let old = veil.shown, swaps = veil.swaps(to: now, scroll: session.scroll)
-            veil.shown = now
-            guard swaps, session.viewer == nil, let old, let picture = camera.picture(of: Self.page(old)) else { return veil.veiled = false }
-            var still = Transaction()
-            still.disablesAnimations = true
-            withTransaction(still) {
-                (veil.veiled, self.picture, fades) = (true, picture, false)
-            }
-            Task { @MainActor in
-                // Once the picture is on the screen
-                try? await Task.sleep(for: .milliseconds(20))
-                withAnimation(.easeOut(duration: 0.18)) { fades = true }
-                withAnimation(now?.rail == nil ? .easeOut(duration: 0.25).delay(0.14) : DuoMotion.clear) { veil.veiled = false }
-                try? await Task.sleep(for: .milliseconds(400))
-                if self.picture?.id == picture.id { self.picture = nil }
-            }
-        }
-    }
-
-    /// What the page showed of itself, points of the window: under the header, over the hints, beside the rail.
-    private static func page(_ duo: Duo) -> CGRect {
-        let stage = duo.stage(in: duo.column), top = stage.px(ScreenInsets.headerContent(.statusBar, safeTop: stage.safe.top))
-        let bottom = stage.duo == nil ? (stage.footerless ? 0 : ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom))
-            : OverviewDuoSize.pageFade(stage, unfolded: duo.unfolded, hints: true).clear
-        let width = duo.column.width - stage.px(stage.safe.trailing)
-        return CGRect(x: duo.column.minX, y: duo.column.minY + top, width: width, height: duo.column.height - top - stage.px(bottom))
-    }
-}
-
 /// Keeps the page and the focus right while iPhone Duo unfolds, bends, turns and closes with Game info on: Up and Down stay in the half the
 /// focus is in (over the clamshell's fold they cross it at the end of either), Left from the panel returns to the item of the page it came
 /// from, a page that is scrolled stays at what is read, and an item that is nowhere any more gives the focus to its nearest relative.
@@ -575,7 +450,7 @@ struct OverviewDuoOpening: ViewModifier {
     @State private var place = Place()
 
     /// What is read on the page, kept over a change of the pose. The system reports one opening in several steps, so it is noted at the first
-    /// and holds until the parts have come to rest.
+    /// and holds until the new layout is there.
     @MainActor private final class Place {
         var duo: Duo?
         /// The scroll, where the content began, the sections' frames and those that were not on the page before it was laid out anew.
@@ -586,7 +461,7 @@ struct OverviewDuoOpening: ViewModifier {
         /// The panel's items and the blocks that are not on the page, as last drawn.
         var ids: Set<String> = []
         var away: Set<String> = []
-        /// ``OverviewDuoOpening/settle`` of the last drawing: a pose may change again before the parts have come to rest.
+        /// ``OverviewDuoOpening/settle`` of the last drawing: a pose may change again before the new layout is there.
         var settle: (AnyHashable?) -> Void = { _ in }
 
         /// Asked while the page is drawn: once it is laid out the frames are the new ones.
@@ -632,10 +507,10 @@ struct OverviewDuoOpening: ViewModifier {
     /// The restoring focus group of the page's items beside the panel.
     private static let group = "overview-page"
 
-    /// Longer than the longest motion of a pose, in frames.
-    private static let steps = 75
+    /// The frames in which the new layout reports all its places. They end before the elements have moved noticeably (``DuoTravel``).
+    private static let steps = 2
 
-    /// What was read before the change stays at its place under the page's top while the parts glide to theirs.
+    /// What was read before the change stays at its place under the page's top. The page is scrolled there at once and its elements travel.
     private func keep() {
         let place = place, running = place.steps > 0
         place.steps = Self.steps
@@ -647,9 +522,9 @@ struct OverviewDuoOpening: ViewModifier {
                 place.steps -= 1
                 try? await Task.sleep(for: .milliseconds(16))
                 adjust()
+                if session.viewer == nil { place.settle(session.focus.focused) }
             }
             (place.steps, place.before, place.reveal) = (0, nil, nil)
-            if session.phase == .open, session.viewer == nil { place.settle(session.focus.focused) }
         }
     }
 

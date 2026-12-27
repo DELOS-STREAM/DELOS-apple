@@ -402,6 +402,7 @@ struct DebugInfoScreen: View {
             Text(L("debug_title"))
                 .font(DelosFonts.unbounded(stage.tpx(46)))
                 .foregroundStyle(colors.text.color)
+                .duoTravel("title")
                 .offset(x: stage.px(SettingsHeaderLayout.edges(stage).left), y: stage.px(top))
             if beside {
                 // The details beside the list where the dock leaves fewer than three whole rows; the rows on two lines, without
@@ -441,6 +442,8 @@ struct DebugInfoScreen: View {
                 .padding(.bottom, stage.px(bottom))
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .duoTravels(.shell)
     }
 
     /// What iPhone Duo's panel says: the focused row's whole value, its description and its details, in the place of the dock.
@@ -501,6 +504,7 @@ struct DebugInfoScreen: View {
             .padding(.bottom, stage.px(140))
             .focusDrivenScroll()
             .coordinateSpace(.named(SettingsListScroll.contentSpace))
+            .duoRoom(SettingsListScroll.room)
             .entranceScope()
         }
         .settingsListScroll(
@@ -534,6 +538,7 @@ private struct DebugSectionHeading: View {
             .font(DelosFonts.figtree(stage.tpx(16), .semibold))
             .tracking(stage.tpx(16) * 0.08)
             .foregroundStyle(colors.text3.color)
+            .duoTravel("section-\(label)")
             .padding(.leading, stage.px(26))
             .padding(.top, stage.px(10 + (duo?.unfolded == true ? 8 : 0)))
             .padding(.bottom, stage.px(2 + (duo?.unfolded == true ? 8 : 0)))
@@ -591,10 +596,14 @@ private struct DebugDetails: View {
         // The dock: ONE height per list (its longest help, up to its caller's maximum; Android `HelpDock`)
         .frame(maxHeight: compact ? HelpDockLayout.fitHeight(tallest, stage: stage) : nil)
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        .duoInk()
         .background {
-            GlassShape(RoundedRectangle(cornerRadius: stage.px(compact ? 28 : 34)), tint: colors.surface, role: .panel)
-                .overlay(RoundedRectangle(cornerRadius: stage.px(compact ? 28 : 34)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            DuoSurface {
+                GlassShape(RoundedRectangle(cornerRadius: stage.px(compact ? 28 : 34)), tint: colors.surface, role: .panel)
+                    .overlay(RoundedRectangle(cornerRadius: stage.px(compact ? 28 : 34)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            }
         }
+        .duoTravel("help", look: stage.width, surface: true)
         .frame(maxHeight: compact ? nil : .infinity, alignment: .top)
     }
 

@@ -203,6 +203,7 @@ struct PlayStationSettingsScreen: View {
             // The content under the header turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
             .tabSwipe(turn: turn, selected: tab, place: { $0 }, count: tabs.count) { select(tab + $0) }
             .offset(x: stage.px(left), y: stage.px(top))
+            .background { if tall { DuoHelpSource(help: duoHelp, pick: { index in if let focused { pick(focused, index) } }) } }
             .duoSwap()
             }
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
@@ -211,6 +212,8 @@ struct PlayStationSettingsScreen: View {
                     onPick: { index in pick(row, index) }, onClose: closePopup)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .duoTravels(.shell)
     }
     private var list: some View {
         // Worked out once per body; a heading opens each section (PsSettingsScreen.kt:160-166). The list is Settings' own

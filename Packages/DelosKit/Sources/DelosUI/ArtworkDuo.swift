@@ -161,13 +161,16 @@ struct ArtworkDuoSide: View {
                 FocusItem(id: Self.slotID(tab), model: focus, action: { onSelect(tab) }) { focused in
                     ArtworkSlot(tab: tab, choice: on ? described : nil, size: frame.size, on: on, focused: focused, hostID: hostID, app: app)
                 }
+                .duoTravel(Self.slotID(tab))
                 .offset(x: stage.px(frame.minX), y: stage.px(frame.minY))
             }
             // The tiles share the height
             card(described, facts, rows: rows, width: board.card.width,
                  tile: min((board.card.height - 2 * Self.cardPad - Self.titleRow) / Double(max(low ? rows : 2, 1)) - FactTile.gap, Self.tile * 2.5))
                 .frame(width: stage.px(board.card.width), height: stage.px(board.card.height), alignment: .topLeading)
-                .background(OverviewCard())
+                .duoInk()
+                .background { DuoSurface { OverviewCard() } }
+                .duoTravel("info", look: [board.card.width, stage.width], surface: true, yields: true)
                 .offset(x: stage.px(board.card.minX), y: stage.px(board.card.minY))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

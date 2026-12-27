@@ -118,7 +118,8 @@ private struct StaggerEntrance: ViewModifier {
     @State private var presentation = EntrancePresentation()
 
     /// Whether an element appearing now takes part in the entrance.
-    private var enters: Bool { index != nil && window?.isOpen != false }
+    /// A layer (it has no window) made anew for iPhone Duo's other pose is the same one.
+    private var enters: Bool { index != nil && (window?.isOpen ?? !DuoMotion.rebuilds) }
 
     func body(content: Content) -> some View {
         // Hidden from the first frame while it will take part: no flash of the finished element before its turn. An

@@ -448,22 +448,6 @@ enum OverviewDuoMeasure {
         return play <= half && settings <= half ? (half, half, start) : settings > half ? (room - settings, settings, start) : (play, room - play, start)
     }
 
-    /// Which of ``OverviewDuoRatings``' rows fits [width]; the same one in two poses glides, another one fades in.
-    static func ratingRow(_ content: OverviewContent, width: Double, stage: Stage) -> Int {
-        func wide(_ text: String, _ size: Double, _ weight: Int = 400) -> Double {
-            Double(DelosFonts.width(text, DelosFonts.figtreeFont(stage.tpx(size), weight: CGFloat(weight)))) / stage.scale
-        }
-        let rings = 2 * (84.0 + 14) + max(wide(L("overview_critics"), 23, 700), wide(OverviewHeaderMeasure.criticsSub(content), 20))
-            + max(wide(L("overview_players"), 23, 700), wide(OverviewHeaderMeasure.playersSub(content), 20))
-        let rating = content.ageRatings.first
-        let badge = max(16 + Double(DelosFonts.width(rating?.rating ?? "—", DelosFonts.unboundedFont(stage.tpx(22), weight: 700))) / stage.scale, 54)
-        let notes = rating.map { max(wide("\($0.organization) \($0.rating)", 24), wide($0.descriptors.joined(separator: ", "), 17)) }
-            ?? max(wide(L("overview_not_rated"), 24), wide(L("overview_no_age_rating"), 17))
-        if rings + badge + 12 + min(notes, 520) + 60 <= width { return 0 }
-        if rings + badge + 60 <= width { return 1 }
-        return 2 * (84 + 14 + 200) + badge + 60 <= width ? 2 : 3
-    }
-
     /// The stat row's name of HowLongToBeat and the gap between its parts.
     struct Stats: Equatable {
         var name: String

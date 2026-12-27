@@ -84,7 +84,7 @@ struct DevicesScreen: View {
                         action: { actions.layers.openContextMenu(of: focus) }
                     ) { focused in
                         CircleItem(
-                            icon: Symbols.desktopWindows, label: host.name,
+                            icon: Symbols.desktopWindows, label: host.name, element: host.id,
                             meta: DevicesLogic.status(host, active: active),
                             metaDot: host.reachability == .online ? .onlineGreen : nil,
                             selected: active, width: circles?.item, scale: scale, focused: focused)
@@ -96,9 +96,8 @@ struct DevicesScreen: View {
                 }
                 .staggerEntrance(index: min(paired.count + 1, Motion.staggerCap))
             }
-            .id(duo?.circleRows(paired.count + 1))
-            .transition(.duoReflow)
         }
+        .duoTravels(.shell)
         .onAppear { hosts.startDiscovery() }
         .onDisappear { hosts.stopDiscovery() }
         .task { await hosts.refreshPaired() }

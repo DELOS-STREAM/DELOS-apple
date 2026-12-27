@@ -316,11 +316,13 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
                     .foregroundStyle(colors.text.color)
                     // Its lines are measured whole; the code gives way (iPhone Duo)
                     .fixedSize(horizontal: false, vertical: duo != nil)
+                    .duoTravel("heading", wraps: true, anchor: .top)
                 // Over the fold it has room where no status stands under the steps
                 if !low || codeBeside && Status.self == EmptyView.self {
                     Text(note)
                         .font(DelosFonts.figtree(stage.tpx(24)))
                         .foregroundStyle(colors.text2.color)
+                        .duoTravel("heading-sub", wraps: true, anchor: .top)
                         .frame(maxWidth: stage.px(upright ? min(room, Duo.closedWidth) : 1100))
                 }
             }
@@ -337,26 +339,27 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
             if plan.inline {
                 HStack(spacing: stage.px(duo == nil ? PhoneKeyLayout.inlineGap : PhoneKeyLayout.duoGap)) {
                     statusLines
-                    button
+                    button.duoTravel("button")
                 }
                 .transition(last)
             } else {
                 statusLines.transition(last)
                 // The pill keeps its focus gap (``PhoneKeyLayout/gap``) where the gaps above it tighten
-                button.padding(.top, stage.px(PhoneKeyLayout.gap - plan.gap)).transition(last)
+                button.duoTravel("button").padding(.top, stage.px(PhoneKeyLayout.gap - plan.gap)).transition(last)
             }
         }
+        .duoTravels(.shell)
         .onChange(of: active ? url : nil, initial: true) { _, now in DuoPhoneKeyCode.shared.url = now }
         .onDisappear { DuoPhoneKeyCode.shared.url = nil }
     }
 
-    /// The status and the button stand beside each other or one under the other: unfolding iPhone Duo they never cross.
-    private var last: AnyTransition { duo == nil ? .opacity : .duoReflow }
+    /// On iPhone Duo they travel between the two arrangements.
+    private var last: AnyTransition { duo == nil ? .opacity : .identity }
 
     /// The [status], nothing at all for a page without one: a measured empty view still takes a place, and a gap, in the column.
     @ViewBuilder private var statusLines: some View {
         if Status.self != EmptyView.self {
-            status.onGeometryChange(for: Double.self, of: heightOf) { statusHeight = $0 }
+            status.onGeometryChange(for: Double.self, of: heightOf) { statusHeight = $0 }.duoTravel("status", wraps: true)
         }
     }
 
@@ -375,7 +378,7 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
 
     @ViewBuilder private func cards(qr: Double, stacked: Bool) -> some View {
         let sizes = stepsCard(qr: codeBeside ? -PhoneKeyLayout.duoGap : qr)
-        if !codeBeside { PhoneKeyQRCard(url: url, active: active, size: qr).transition(.duoReflow) }
+        if !codeBeside { PhoneKeyQRCard(url: url, active: active, size: qr).duoTravel("qr").transition(.identity) }
         let card = RoundedRectangle(cornerRadius: stage.px(32), style: .continuous)
         VStack(alignment: .leading, spacing: stage.px(PhoneKeyLayout.stepGap)) { steps }
             .fixedSize(horizontal: false, vertical: true)
@@ -385,10 +388,14 @@ struct QrPage<Steps: View, Status: View, Button: View>: View {
             // At least as tall as the QR card beside it, taller where its steps need it (a longer translation, a larger interface)
             .frame(width: stage.px(sizes.width), alignment: .leading)
             .frame(minHeight: stacked || codeBeside ? nil : stage.px(qr))
+            .duoInk()
             .background {
-                GlassShape(card, tint: colors.surface, role: .panel)
-                    .overlay(card.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                DuoSurface {
+                    GlassShape(card, tint: colors.surface, role: .panel)
+                        .overlay(card.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                }
             }
+            .duoTravel("steps", look: sizes.width, surface: true)
     }
 }
 
@@ -402,20 +409,22 @@ struct PhoneKeyQRCard: View {
 
     var body: some View {
         let code = url.flatMap(PhoneKeyQR.init)
-        Canvas { context, size in
-            guard let code else { return }
-            let cell = max(floor(min(size.width, size.height) / Double(code.width)), 1)
-            let inset = floor((min(size.width, size.height) - Double(code.width) * cell) / 2)
-            var path = Path()
-            for y in 0..<code.height { for x in 0..<code.width where code[x, y] {
-                path.addRect(CGRect(x: inset + Double(x) * cell, y: inset + Double(y) * cell, width: cell, height: cell))
-            } }
-            context.fill(path, with: .color(.black))
+        DuoSized(rest: CGSize(width: stage.px(size), height: stage.px(size))) { side in
+            Canvas { context, size in
+                guard let code else { return }
+                let cell = max(floor(min(size.width, size.height) / Double(code.width)), 1)
+                let inset = floor((min(size.width, size.height) - Double(code.width) * cell) / 2)
+                var path = Path()
+                for y in 0..<code.height { for x in 0..<code.width where code[x, y] {
+                    path.addRect(CGRect(x: inset + Double(x) * cell, y: inset + Double(y) * cell, width: cell, height: cell))
+                } }
+                context.fill(path, with: .color(.black))
+            }
+            .padding(stage.px(26))
+            .frame(width: side.width, height: side.height)
+            .background(Color(red: 0xF4 / 255, green: 0xF1 / 255, blue: 0xEA / 255))
+            .clipShape(RoundedRectangle(cornerRadius: stage.px(32), style: .continuous))
         }
-        .padding(stage.px(26))
-        .frame(width: stage.px(size), height: stage.px(size))
-        .background(Color(red: 0xF4 / 255, green: 0xF1 / 255, blue: 0xEA / 255))
-        .clipShape(RoundedRectangle(cornerRadius: stage.px(32), style: .continuous))
         .opacity(active ? 1 : 0.25)
         .accessibilityHidden(true)
     }

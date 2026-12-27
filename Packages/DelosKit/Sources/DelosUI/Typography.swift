@@ -68,6 +68,14 @@ public enum DelosFonts {
         return ceil(size.height)
     }
 
+    /// Where the lines of [text] in [font] end when it is wrapped to [width], points.
+    static func breaks(_ text: String, _ font: CTFont, width: CGFloat) -> [Int] {
+        let string = NSAttributedString(string: text, attributes: [.font: font]), typesetter = CTTypesetterCreateWithAttributedString(string)
+        var ends = [0]
+        while let at = ends.last, at < string.length { ends.append(at + max(CTTypesetterSuggestLineBreak(typesetter, at, Double(width)), 1)) }
+        return ends
+    }
+
     static func symbol(_ size: CGFloat, filled: Bool) -> Font {
         .custom(filled ? "Phosphor-Fill" : "Phosphor", fixedSize: size)
     }

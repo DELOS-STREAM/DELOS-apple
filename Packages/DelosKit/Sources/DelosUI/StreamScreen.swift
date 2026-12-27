@@ -767,7 +767,7 @@ struct StreamContent: View {
                             .environment(\.streamDuo, duo)
                             .id(StatsPlace(pose: window?.pose, displaced: strip?.displaced == true, rect: reducedMotion ? strip?.rect : nil))
                             .transition(duo == nil ? .opacity : StatsPlace.change)
-                            .animation(DuoMotion.animation(reduced: reducedMotion), value: strip)
+                            .animation(reducedMotion ? .easeOut(duration: Motion.fade / 1000) : DuoMotion.turn.animation, value: strip)
                             // The fingers there are the controls'
                             .allowsHitTesting(!controlsStand)
                     }
@@ -1131,7 +1131,7 @@ private struct StreamSurfacePlace: ViewModifier {
                    minHeight: place == nil ? nil : 0, maxHeight: place == nil ? nil : .infinity, alignment: .topLeading)
             .transaction { if place != nil { $0.animation = nil } }
             .modifier(PictureWay(rest: duo?.picture ?? .zero, shown: duo?.picture ?? .zero)
-                .animation(Self.upright(last) && Self.upright(pose) && !reducedMotion ? DuoMotion.turn : nil))
+                .animation(Self.upright(last) && Self.upright(pose) && !reducedMotion ? DuoMotion.turn.animation : nil))
             .onChange(of: pose, initial: true) { _, now in last = now }
     }
 }

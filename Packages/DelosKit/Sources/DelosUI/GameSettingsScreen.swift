@@ -92,86 +92,92 @@ struct GameSettingsScreen: View {
         ZStack(alignment: .topLeading) {
             GameBanner(hostID: hostID, app: app, blur: heroBlur)
                 .modifier(DuoBannerEdge())
-            // The eyebrow and the app's name (it keeps at least ``GameSettingsLayout/titleMin`` where the tabs need the room), the
-            // tabs with their custom counts and Reset all as a circle, its accent badge the count of custom settings
-            SettingsHeader(
-                tabs: GameSettingsModel.tabs.enumerated().map { index, tab in TabSpec(id: tab, icon: tab.icon, label: tab.label, badge: counts[index]) },
-                selected: tab, focus: focus, focusID: { "game-tab-\($0)" }, height: GameSettingsLayout.headHeight(stage),
-                titleKeeps: GameSettingsLayout.titleMin, buttonID: Self.resetAllID,
-                // Choosing a tab moves the focus silently into its rows, as in Settings (Android `selectTab`)
-                onSelect: { next in select(next, sound: .select, intoRows: true) },
-                title: { title }, button: { resetCircle(count: count, size: SettingsLayout.searchSize(stage)) })
-                .offset(y: stage.px(headTop))
-            // The content under the header row turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
+            // The banner glides with the screen; what stands on it travels to its places in another layout of iPhone Duo
             ZStack(alignment: .topLeading) {
-                if duo?.listAlone == true {
-                    // iPhone Duo and its tent: the list alone, as in Settings; unfolded, its help and where a value comes from stand in the panel
-                    list(rows, current: current)
-                        .environment(\.rowCarriesHelp, true)
-                        .padding(.leading, stage.px(edges.left - DuoSettings.listReach(stage)))
-                        .padding(.trailing, stage.px(edges.right - DuoSettings.listReach(stage)))
-                        .padding(.bottom, stage.px(bottom))
-                        .background { DuoHelpSource(help: duoHelp(focusedRow, tab: current, counts: counts), pick: { index in if let focusedRow { pick(focusedRow.id, index) } }) }
+                // The eyebrow and the app's name (it keeps at least ``GameSettingsLayout/titleMin`` where the tabs need the room), the
+                // tabs with their custom counts and Reset all as a circle, its accent badge the count of custom settings
+                SettingsHeader(
+                    tabs: GameSettingsModel.tabs.enumerated().map { index, tab in TabSpec(id: tab, icon: tab.icon, label: tab.label, badge: counts[index]) },
+                    selected: tab, focus: focus, focusID: { "game-tab-\($0)" }, height: GameSettingsLayout.headHeight(stage),
+                    titleKeeps: GameSettingsLayout.titleMin, buttonID: Self.resetAllID,
+                    // Choosing a tab moves the focus silently into its rows, as in Settings (Android `selectTab`)
+                    onSelect: { next in select(next, sound: .select, intoRows: true) },
+                    title: { title }, button: { resetCircle(count: count, size: SettingsLayout.searchSize(stage)) })
+                    .offset(y: stage.px(headTop))
+                // The content under the header row turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
+                ZStack(alignment: .topLeading) {
+                    if duo?.listAlone == true {
+                        // iPhone Duo and its tent: the list alone, as in Settings; unfolded, its help and where a value comes from stand in the panel
+                        list(rows, current: current)
+                            .environment(\.rowCarriesHelp, true)
+                            .padding(.leading, stage.px(edges.left - DuoSettings.listReach(stage)))
+                            .padding(.trailing, stage.px(edges.right - DuoSettings.listReach(stage)))
+                            .padding(.bottom, stage.px(bottom))
+                            .background { DuoHelpSource(help: duoHelp(focusedRow, tab: current, counts: counts), pick: { index in if let focusedRow { pick(focusedRow.id, index) } }) }
+                            .duoSwap()
+                    } else if besideList {
+                        // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
+                        let panelWidth = SettingsFit.panelWidth(stage)
+                        list(rows, current: current)
+                            .environment(\.rowValueUnder, true)
+                            .frame(width: stage.px(stage.width - 2 * margin - panelWidth - SettingsFit.panelGap + 18))
+                            .padding(.leading, stage.px(margin - 18))
+                            .tvFocusSection(alignment: .leading)
+                            .padding(.bottom, stage.px(bottom))
+                        panel
+                            .frame(width: stage.px(panelWidth))
+                            .padding(.trailing, stage.px(margin))
+                            .padding(.bottom, stage.px(bottom))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    } else if compact {
+                        let reach = tall ? DuoSettings.listReach(stage) : 18
+                        list(rows, current: current)
+                            .frame(width: stage.px(stage.width - 2 * (margin - reach)))
+                            .padding(.leading, stage.px(margin - reach))
+                            .tvFocusSection(alignment: .leading)
+                            // The dock has one height per list (its longest help): the list ends listGap over its top (GameSettingsScreen.kt `listBox`)
+                            .padding(.bottom, stage.px(bottom + (tall ? DuoSettings.dockGap : HelpDockLayout.listGap)) + (dockShown > 0 ? dockShown : stage.px(dockHeight)))
+                            .duoSwap()
+                        panel
+                            .frame(maxHeight: stage.px(tall ? DuoSettings.gameDock : dockHeight), alignment: .bottom)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockShown = $0 }
+                            .padding(.horizontal, stage.px(margin))
+                            .padding(.bottom, stage.px(bottom))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                            .background { if tall { DuoHelpSource(help: duoHelp(focusedRow, tab: current, counts: counts), pick: { index in if let focusedRow { pick(focusedRow.id, index) } }) } }
                         .duoSwap()
-                } else if besideList {
-                    // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
-                    let panelWidth = SettingsFit.panelWidth(stage)
-                    list(rows, current: current)
-                        .environment(\.rowValueUnder, true)
-                        .frame(width: stage.px(stage.width - 2 * margin - panelWidth - SettingsFit.panelGap + 18))
-                        .padding(.leading, stage.px(margin - 18))
-                        .tvFocusSection(alignment: .leading)
-                        .padding(.bottom, stage.px(bottom))
-                    panel
-                        .frame(width: stage.px(panelWidth))
-                        .padding(.trailing, stage.px(margin))
-                        .padding(.bottom, stage.px(bottom))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                } else if compact {
-                    let reach = tall ? DuoSettings.listReach(stage) : 18
-                    list(rows, current: current)
-                        .frame(width: stage.px(stage.width - 2 * (margin - reach)))
-                        .padding(.leading, stage.px(margin - reach))
-                        .tvFocusSection(alignment: .leading)
-                        // The dock has one height per list (its longest help): the list ends listGap over its top (GameSettingsScreen.kt `listBox`)
-                        .padding(.bottom, stage.px(bottom + (tall ? DuoSettings.dockGap : HelpDockLayout.listGap)) + (dockShown > 0 ? dockShown : stage.px(dockHeight)))
-                        .duoSwap()
-                    panel
-                        .frame(maxHeight: stage.px(tall ? DuoSettings.gameDock : dockHeight), alignment: .bottom)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockShown = $0 }
-                        .padding(.horizontal, stage.px(margin))
-                        .padding(.bottom, stage.px(bottom))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .duoSwap()
-                } else {
-                    // The list spans from 132 to 38 short of the panel, which starts where the global settings' panel does
-                    list(rows, current: current)
-                        .frame(width: stage.px(GameSettingsLayout.listWidth(stage)))
-                        .padding(.leading, stage.px(GameSettingsLayout.listX + stage.safe.leading))
-                        // tvOS: the list's focus section spans the stage, under the help too, so Down from any tab lands on its
-                        // nearest row (as in Settings)
-                        .tvFocusSection(alignment: .leading)
-                        .padding(.bottom, stage.px(bottom))
-                    panel
-                        .frame(width: stage.px(SettingsFit.widePanel(stage)))
-                        .padding(.trailing, stage.px(right))
-                        .padding(.top, stage.px(GameSettingsLayout.panelTop(stage) - listTop))
-                        .padding(.bottom, stage.px(bottom))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    } else {
+                        // The list spans from 132 to 38 short of the panel, which starts where the global settings' panel does
+                        list(rows, current: current)
+                            .frame(width: stage.px(GameSettingsLayout.listWidth(stage)))
+                            .padding(.leading, stage.px(GameSettingsLayout.listX + stage.safe.leading))
+                            // tvOS: the list's focus section spans the stage, under the help too, so Down from any tab lands on its
+                            // nearest row (as in Settings)
+                            .tvFocusSection(alignment: .leading)
+                            .padding(.bottom, stage.px(bottom))
+                        panel
+                            .frame(width: stage.px(SettingsFit.widePanel(stage)))
+                            .padding(.trailing, stage.px(right))
+                            .padding(.top, stage.px(GameSettingsLayout.panelTop(stage) - listTop))
+                            .padding(.bottom, stage.px(bottom))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    }
+                }
+                .erased()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .tabSwipe(turn: turn, selected: tab, place: { GameSettingsModel.tabs.firstIndex(of: $0) ?? 0 }, count: GameSettingsModel.tabs.count) {
+                    select(GameSettingsModel.step(tab, by: $0), sound: .tab)
+                }
+                .padding(.top, stage.px(listTop))
+                if let popup, let row = rows.first(where: { $0.id == popup.id }) {
+                    RowPopover(
+                        row: row, kind: popup.kind, focus: popup.focus, anchor: rowFrames[row.id] ?? .zero, slider: popup.slider,
+                        onPick: { index in pick(row.id, index) },
+                        onReset: model.isCustom(row.id) ? { @MainActor in resetFromPopup(row.id) } : nil, onClose: { closePopup() })
                 }
             }
-            .erased()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .tabSwipe(turn: turn, selected: tab, place: { GameSettingsModel.tabs.firstIndex(of: $0) ?? 0 }, count: GameSettingsModel.tabs.count) {
-                select(GameSettingsModel.step(tab, by: $0), sound: .tab)
-            }
-            .padding(.top, stage.px(listTop))
-            if let popup, let row = rows.first(where: { $0.id == popup.id }) {
-                RowPopover(
-                    row: row, kind: popup.kind, focus: popup.focus, anchor: rowFrames[row.id] ?? .zero, slider: popup.slider,
-                    onPick: { index in pick(row.id, index) },
-                    onReset: model.isCustom(row.id) ? { @MainActor in resetFromPopup(row.id) } : nil, onClose: { closePopup() })
-            }
+            .duoTravels(.shell)
         }
         .erased()
         .coordinateSpace(.named(Self.space))
@@ -545,10 +551,7 @@ private struct GameSettingsPanel: View {
         // ONE height per list (Android `HelpDock`): the longest help of [rows], up to the dock's height; the list above follows its top
         .frame(maxHeight: HelpDockLayout.fitHeight(tallest, stage: stage, padY: padY))
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background {
-            GlassShape(RoundedRectangle(cornerRadius: stage.px(28)), tint: colors.surface, role: .panel)
-                .overlay(RoundedRectangle(cornerRadius: stage.px(28)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-        }
+        .duoHelpDock()
     }
 
     /// The autosave note, under the help.

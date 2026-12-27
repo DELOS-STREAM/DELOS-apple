@@ -60,7 +60,8 @@ struct CreateProfileScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(alignment: .topLeading) { probes.hidden().accessibilityHidden(true).allowsHitTesting(false) }
+        .background(alignment: .topLeading) { probes.hidden().accessibilityHidden(true).allowsHitTesting(false).environment(\.duoScene, nil) }
+        .duoTravels(.shell)
         .onChange(of: avatar, initial: true) { _, now in DuoProfileDraft.shared.show(now) { index in pick(index) } }
         .onChange(of: focus.focused) { _, now in
             if let id = now as? String, id.hasPrefix("avatar-"), let index = Int(id.dropFirst(7)) { lastAvatar = index }
@@ -132,20 +133,24 @@ struct CreateProfileScreen: View {
     private func nameButton(_ width: Double, moves: [FocusDirection: AnyHashable]) -> some View {
         let wide = stage.duo == nil ? width : stage.width - stage.safe.trailing - 2 * Duo.margin
         return FocusItem(id: Self.changeNameID, model: focus, moves: moves, action: askName) { focused in
-            namePill(wide)
-                .overlay(alignment: .trailing) { SymbolView(symbol: Symbols.edit, size: 32, color: focused ? colors.accentText : colors.text2).padding(.trailing, stage.px(32)) }
-                .focusLook(focused, scale: 1.03, ring: 5, glowBlur: 30, glowY: 8)
+            DuoSized(rest: CGSize(width: stage.px(wide), height: stage.px(ValuePill.height))) { size in
+                namePill(size.width / stage.scale)
+                    .overlay(alignment: .trailing) { SymbolView(symbol: Symbols.edit, size: 32, color: focused ? colors.accentText : colors.text2).padding(.trailing, stage.px(32)) }
+                    .focusLook(focused, scale: 1.03, ring: 5, glowBlur: 30, glowY: 8)
+            }
+            .duoTravel("name")
         }
         .accessibilityLabel(L("firstrun_create_change_name"))
         .accessibilityValue(name)
     }
 
     private func changeButton(focused: Bool) -> some View {
-        PillButton(label: L("firstrun_create_change_name"), icon: Symbols.edit, focused: focused)
+        PillButton(label: L("firstrun_create_change_name"), icon: Symbols.edit, focused: focused).duoTravel("rename")
     }
 
     private func createButton(focused: Bool) -> some View {
         PillButton(label: editing ? L("firstrun_create_save") : L("firstrun_create_create"), icon: Symbols.check, primary: true, focused: focused)
+            .duoTravel("create")
     }
 
     /// The name as it is (not an input) and the button that opens the dialog; D-pad: avatars, Change name, Create / Save.
@@ -195,6 +200,7 @@ struct CreateProfileScreen: View {
             AvatarBadge(avatar: .of(avatar), size: side, iconSize: side / 2).id(avatar).transition(.opacity)
         }
         .animation(.easeInOut(duration: Motion.fade / 1000), value: avatar)
+        .duoTravel("avatar", size: side)
     }
 
     /// Today's layout (``CreateProfileFit/Layout/today``): the avatars in rows of eight (a compact stage four, its column scrolling),
@@ -264,9 +270,9 @@ struct CreateProfileScreen: View {
                 .staggerEntrance(index: 0)
                 .padding(.bottom, stage.px(fit.headGap - fit.gap))
             if unfolded {
-                picture.transition(.duoReflow)
+                picture.transition(.identity)
             } else {
-                avatars(fit).transition(.duoReflow)
+                avatars(fit).transition(.identity)
             }
             if fit.layout == .rowLine {
                 actionRow(pill: fit.pill, up: back)
@@ -374,6 +380,7 @@ struct CreateProfileScreen: View {
         let inset = (max(cell, side) - side) / 2
         return LogoRow(start: c.logoStart(safeLeft: stage.safe.leading, side: side, inset: inset),
                        end: c.clockEnd(safeRight: stage.safe.trailing, overhang: c.reach(side) - inset), row: row)
+            .duoBand("avatars", trailing: FadeEdge(solid: stage.px(RowFade.endSolid), clear: stage.px(RowFade.endClear)))
     }
 
     private func wrap(_ i: Int) -> [FocusDirection: AnyHashable] {
@@ -434,6 +441,7 @@ struct ValuePill: View {
     let icon: String
     let placeholder: String
     var width = 520.0
+    static let height = 84.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -453,7 +461,7 @@ struct ValuePill: View {
             }
         }
         .padding(.horizontal, stage.px(28))
-        .frame(width: stage.px(width), height: stage.px(84), alignment: .leading)
+        .frame(width: stage.px(width), height: stage.px(Self.height), alignment: .leading)
         .background {
             GlassShape(Capsule(), tint: colors.surface2)
                 .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))

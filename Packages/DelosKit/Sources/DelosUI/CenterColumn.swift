@@ -18,6 +18,9 @@ enum CenterColumnLayout {
         stage.duo == nil ? (side(stage), side(stage)) : SettingsHeaderLayout.edges(stage)
     }
 
+    /// The scrolling column among what travels between iPhone Duo's layouts (``DuoRoom``).
+    static let room = "column"
+
     /// The column's gap in stage pixels: [gap] times the compact scale, at least [min].
     static func gap(_ gap: Double, min: Double, _ stage: Stage) -> Double { max(gap * stage.compactScale, min) }
 }
@@ -58,13 +61,15 @@ struct CircleColumn<Content: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: Double.self) { $0.size.height / k } action: { height in
                         guard duo.unfolded, height > room + 0.5, self.factor > Self.least else { return }
-                        DuoMotion.glide { self.factor = max(self.factor - 0.1, Self.least) }
+                        self.factor = max(self.factor - 0.1, Self.least)
                     }
                     .frame(maxHeight: duo.unfolded && factor > Self.least ? stage.px(room) : nil)
-                FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false) {
+                FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false, room: CenterColumnLayout.room) {
                     column(factor, duo).padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
                 }
                 .leavesFocusToItems()
+                // Its mask cuts it, wider while its items travel in from outside
+                .scrollClipDisabled()
             }
             .padding(.leading, stage.px(CenterColumnLayout.sides(stage).left))
             .padding(.trailing, stage.px(CenterColumnLayout.sides(stage).right))
@@ -95,6 +100,7 @@ struct CenterColumn<Content: View>: View {
     let gap: Double
     var minGap = 0.0
     @ViewBuilder let content: () -> Content
+    @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
 
     var body: some View {
@@ -105,10 +111,11 @@ struct CenterColumn<Content: View>: View {
             ViewThatFits(in: .vertical) {
                 column
                 // The content area's column: the plain fade (Controls.kt:152, `dissolve = false`; whole-screen scroll no)
-                FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false) {
+                FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false, room: duo == nil ? nil : CenterColumnLayout.room) {
                     column.padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
                 }
                 .leavesFocusToItems()
+                .scrollClipDisabled(duo != nil)
             }
             .padding(.leading, stage.px(CenterColumnLayout.sides(stage).left))
             .padding(.trailing, stage.px(CenterColumnLayout.sides(stage).right))
