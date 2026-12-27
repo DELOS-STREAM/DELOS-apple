@@ -190,8 +190,8 @@ public final class MetalRenderer: VideoRenderer {
     }
 
     /// iPhone Duo: until the next picture comes, the last one keeps its shape on a surface that changed with the pose, and on one as wide as before
-    /// (the upright device bends) its size too: the picture is in the middle of both. Elsewhere it fills the surface, as it always has (a window
-    /// dragged by its edge).
+    /// (the upright device bends, Ambient mode's bars around the picture) its size too. Elsewhere it fills the surface, as it always has (a
+    /// window dragged by its edge).
     @MainActor public static var keepsShape = false
 
     @MainActor public func resize(to bounds: CGRect, scale: CGFloat) {

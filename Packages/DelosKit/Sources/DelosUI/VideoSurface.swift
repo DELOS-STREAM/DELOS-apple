@@ -38,6 +38,9 @@ struct VideoSurface {
     var onPictureInPicture: @MainActor (PictureInPictureEvent) -> Void = { _ in }
     /// The view is a part of the window (iPhone Duo): a zoomed picture stays in it.
     var clips = false
+    /// The picture's own place in the view (iPhone Duo's upright poses), points: the layer is no larger, so the last picture fills its new place
+    /// at once when the pose moves it. Nil: the layer is the whole view.
+    var picture: CGRect?
 }
 
 #if canImport(UIKit)
@@ -62,6 +65,7 @@ extension VideoSurface: UIViewRepresentable {
 
     @MainActor private func update(_ view: VideoHostView) {
         view.clipsToBounds = clips
+        view.picture = picture
         view.onDisplay = onDisplay
         view.onTouches = onTouches
         view.onPenHover = onPenHover
@@ -125,6 +129,9 @@ final class VideoHostView: UIView {
     var onPenHover: @MainActor (CGPoint?, Double, Double?, Double?, StreamController.TouchArea, TimeInterval) -> Void = { _, _, _, _, _, _ in }
     var onPointer: @MainActor (CGPoint, StreamController.TouchArea) -> Void = { _, _ in }
     var onLayout: @MainActor (StreamController.TouchArea) -> Void = { _ in }
+    var picture: CGRect? {
+        didSet { if picture != oldValue { setNeedsLayout() } }
+    }
     /// The picture's zoom and pan, in pixels (``VideoZoom``): the renderer's layer is drawn through it.
     var zoom = VideoZoom() {
         didSet { if zoom != oldValue { applyZoom() } }
@@ -281,7 +288,12 @@ final class VideoHostView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        renderer.resize(to: bounds, scale: window?.windowScene?.screen.nativeScale ?? contentScaleFactor)
+        let scale = pixelScale
+        // On whole pixels: the picture is drawn pixel for pixel
+        let place = picture.map { CGRect(x: $0.minX * scale, y: $0.minY * scale, width: $0.width * scale, height: $0.height * scale).integral }
+        renderer.resize(to: place.map { CGRect(x: $0.minX / scale, y: $0.minY / scale, width: $0.width / scale, height: $0.height / scale) } ?? bounds,
+                        scale: scale)
+        if DuoMotion.cuts { stopTravelling() }
         applyZoom()
         #if os(iOS)
         // Fully External Display Mode moves the window to another scene, which lays the view out again
@@ -290,6 +302,14 @@ final class VideoHostView: UIView {
         // Not inside the layout pass: the stream measures its touches against the new size
         let area = touchArea
         Task { @MainActor [onLayout] in onLayout(area) }
+    }
+
+    /// While iPhone Duo's outer display turns UIKit moves this view and its containers to their new frames by themselves; what SwiftUI draws over it
+    /// is in its place at once, and the picture must be too.
+    private func stopTravelling() {
+        for view in sequence(first: self as UIView, next: \.superview).prefix(while: { !($0.next is UIViewController) }) {
+            for key in view.layer.animationKeys() ?? [] where key.hasPrefix("position") || key.hasPrefix("bounds") { view.layer.removeAnimation(forKey: key) }
+        }
     }
 
     private var pixelScale: CGFloat { window?.windowScene?.screen.nativeScale ?? contentScaleFactor }
