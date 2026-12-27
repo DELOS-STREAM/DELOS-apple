@@ -195,6 +195,13 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
     the fold; the words and the boxes do not move.
   - Closed, the room above the row goes to the description (up to six lines, as many as the text needs) and the title (`HomeDuoLayout.block`).
   - A chip on a narrow cover shows its icon alone where its words do not fit (`HomeDuoChips`); in another pose the two cross-fade (`DuoChipFade`).
+- **The welcome film** (`WelcomeIntro`, `WelcomeLayout.swift`). The ring stands in the middle of the whole display (`Duo.filmCenter`) in every pose, over
+  the fold too, as nothing is to be read or touched yet; dust, curtain and wave start there and stay there. Behind the wave's front
+  (`IntroTimeline.settle`) the ring glides to its place and the words rise under it. The end uses both halves of the inner display
+  (`Duo.welcome`): open flat and in the book the brand on the leading half and the poses with Continue on the trailing one, upright and in the clamshell
+  above and below the fold. Flat and bent are one layout, so bending moves nothing; turning and opening glide. The outer display keeps the one centred
+  column. `WelcomePlaces` is the geometry of every device's welcome, and Continue is the same focus item (`begin`) in all of them. The lit pose starts with
+  the one the device is in and changes every 1.8 s; with reduced motion it stays and nothing glides.
 - **The panels.** `DuoSide` picks the panel of the screen in front.
 - **The stream** has the whole window and divides it itself (`StreamDuo`): closed and tall, the whole picture with the controls below it; open, book
   and tent, the picture over the window; clamshell, the picture above and DELOS Geranos below, or without touch controls the menu's

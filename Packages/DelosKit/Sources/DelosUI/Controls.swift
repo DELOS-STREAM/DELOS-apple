@@ -12,6 +12,8 @@ struct PillButton: View {
     var glyph: GlyphRole? = nil
     /// The smaller pill (`compact`, Controls.kt:203-223): 64 px high, a 30 px icon and 24 px text.
     var compact = false
+    /// A button as wide as the block it stands under, focused or not: its growth is part of it. Nil: as wide as its label.
+    var width: Double?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
@@ -27,7 +29,7 @@ struct PillButton: View {
                 .lineLimit(1)
         }
         .padding(.horizontal, stage.px(glyph == nil && !compact ? 40 : 28))
-        .frame(height: stage.px(compact ? 64 : 76))
+        .frame(width: width.map { stage.px(focused ? $0 / FocusSpacing.pillScale : $0) }, height: stage.px(compact ? 64 : 76))
         .background {
             if primary {
                 Capsule().fill(colors.accent.color)

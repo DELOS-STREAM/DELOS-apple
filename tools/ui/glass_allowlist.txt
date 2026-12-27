@@ -5,6 +5,7 @@
 ArtworkScreen.swift | opacity: 0x73 / 255 | scrim under the filter sheet
 ArtworkScreen.swift | .background(Color(.sRGB, red: 5 / 255, green: 10 / 255, blue: 20 / 255, opacity: 0.6)) | veil over a loading tile
 ButtonCaptureLayer.swift | colors.scrim.color.ignoresSafeArea() | scrim behind the card
+DuoPoseMark.swift | context.fill(path, with: .color(part.ink.color(colors) | the shapes of a drawing, no surface
 GameOverviewViewer.swift | .background(Color.black.opacity(from == nil ? 1 : z)) | the viewer's letterbox, fading with its flight to the tile
 Layers.swift | colors.scrim.color) | the layers' scrim
 GameOverviewDuo.swift | Color.black.opacity(0.5) | veil over the last picture under how many more there are

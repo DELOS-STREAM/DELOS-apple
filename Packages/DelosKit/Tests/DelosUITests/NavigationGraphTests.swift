@@ -83,6 +83,19 @@ import Testing
         }
     }
 
+    /// In every pose of iPhone Duo what begins and what skips are both reached and stand apart.
+    @Test func theWelcomeOnIPhoneDuo() async {
+        for window in DuoTests.all {
+            let duo = Duo(window), device = TestDevice(name: "iPhone Duo \(duo.pose)", size: window.size, safe: window.safe)
+            report(await audit(Case(name: "boot", initial: "begin", minItems: 2), on: device, build: { _ in FocusModel(initial: "begin") }) { _, focus in
+                WelcomeIntro(focus: focus, appearance: Appearance(), playback: IntroPlayback(), onBegin: {}, onSkip: {})
+                    .duoColumn(duo, whole: false)
+                    .environment(\.duo, duo)
+                    .environment(\.reducedMotion, true)
+            })
+        }
+    }
+
     @Test(arguments: TestDevice.all) func theStartScreenWithNoOneOneAndManyPCs(_ d: TestDevice) async {
         let many = (1...4).map { (id: "PC-\($0)", name: "Gaming PC \($0)", online: $0 % 2 == 1) }
         let sets: [(String, [(id: String, name: String, online: Bool)])] = [("none", []), ("one", [(ShellFixture.hostID, "Meiton-PC", true)]), ("many", many)]

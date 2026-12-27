@@ -138,7 +138,7 @@ import Testing
             #expect(duo.window.contains(duo.layer) && duo.window.contains(duo.menu))
             if duo.rail != nil { #expect(duo.layer == held.main && duo.stage(in: duo.layer) == held.stage(in: held.main), "\(duo.pose)") }
             guard let fold = duo.fold else { continue }
-            #expect(!duo.layer.insetBy(dx: Duo.margin * duo.unit, dy: 0).intersects(fold) && !duo.filmRoom.intersects(fold), "\(duo.pose)")
+            #expect(!duo.layer.insetBy(dx: Duo.margin * duo.unit, dy: 0).intersects(fold), "\(duo.pose)")
             for point in [CGPoint(x: 100, y: 100), CGPoint(x: duo.window.maxX - 100, y: duo.window.maxY - 100)] {
                 let anchor = CGRect(origin: point, size: CGSize(width: 10, height: 10)), room = duo.menuRoom(anchor: anchor)
                 #expect(room.contains(anchor) && !room.insetBy(dx: duo.rail == nil ? 0 : ContextMenuLayout.duoMargin * duo.unit, dy: 0).intersects(fold), "\(duo.pose)")

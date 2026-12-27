@@ -96,6 +96,8 @@ enum IntroTimeline {
     static let ring = 3800.0, shock = 6850.0, moon = 7100.0, halo = 7350.0
     static let kicker = 7750.0, wordmark = 7950.0, tagline = 8750.0, prompt = 9350.0, end = 10600.0
     static let waveDuration = 3600.0
+    /// On iPhone Duo the ring glides from the display's middle to its place: behind the wave's front, just before the words that rise under it.
+    static let settle = 7500.0, settleDuration = 900.0
     /// How long the film waits for the first heard sample before frames drive it instead.
     static let soundStartTimeout = 1500.0
 
