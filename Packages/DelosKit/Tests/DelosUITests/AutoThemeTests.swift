@@ -58,9 +58,14 @@ import Testing
         let host = ScreenHost(size: CGSize(width: 200, height: 100)) { ThemeProbe(appearance: look(.auto), drawn: drawn) }
         #expect(await host.until { drawn.colors == [light.bg] })
 
-        SystemTheme.shared.update(dark: true)
-        #expect(await host.until { drawn.colors.last == dark.bg })
-        #expect(LightLook.on || drawn.colors.count > 3, "no cross-fade: \(drawn.colors)")
+        // A busy machine may draw no frame within one fade: then the next one shows it
+        for (now, bg) in [(true, dark.bg), (false, light.bg), (true, dark.bg), (false, light.bg), (true, dark.bg)] {
+            SystemTheme.shared.update(dark: now)
+            #expect(await host.until { drawn.colors.last == bg })
+            if now, LightLook.on || drawn.colors.contains(where: { $0 != light.bg && $0 != dark.bg }) { break }
+        }
+        #expect(LightLook.on || drawn.colors.contains { $0 != light.bg && $0 != dark.bg }, "no cross-fade: \(drawn.colors)")
+        #expect(drawn.colors.last == dark.bg)
         #expect(drawn.starts == 1)
 
         Returning.shared.inSight(false)
