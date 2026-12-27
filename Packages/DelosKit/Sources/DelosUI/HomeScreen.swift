@@ -355,6 +355,7 @@ struct HomeScreen: View {
             HomeHintObserver(overview: overview, viewer: overview ?? duoLink.pictures, label: offeredNow ? LibraryFilter.hintLabel(filters) : nil,
                              sheetOpen: sheetOpen, navigator: navigator, focus: focus)
         }
+        .erased()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .screenModal(sheetOpen ? sheetFocus : overview?.focus ?? duoLink.pictures?.focus)
         // iPhone Duo: the library's filter is in the rail
@@ -397,6 +398,7 @@ struct HomeScreen: View {
             }
             openOverview(app, instant: true)
         }
+        .erased()
         // The whole library's information, so the filter and its genre list are complete (the focused game is asked for by the row)
         .task(id: "\(hostID)#\(metadata.enabled)#\(listed.map(\.id))") {
             guard metadata.enabled else { return }
@@ -2335,6 +2337,7 @@ private struct Cover: View, Equatable {
             }
             .animation(Motion.fastOutSlowIn(400), value: shown.map(ObjectIdentifier.init))
             .modifier(CoverSwipeArt(appID: app.id))
+            .erased()
             if art.artwork.isBusy(hostID: hostID, appID: app.id) {
                 RingSpinner(size: 32)
                     .frame(width: stage.px(56), height: stage.px(56))
@@ -2387,6 +2390,7 @@ private struct Cover: View, Equatable {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.5), value: hint)
         }
+        .erased()
         .frame(width: size.width, height: size.height)
         .clipShape(shape)
         // The online pulse of the start screen, around the selected game (`focusPulse`), inside the scaled layer
@@ -2397,6 +2401,7 @@ private struct Cover: View, Equatable {
                    anchor: wide ? .trailing : .center, sweep: true,
                    glowSpread: -18, gap: CoverGeometry.ringGap)
         .offset(y: stage.px(cueLift))
+        .erased()
     }
 
     /// Opens the game's overview (the Game info chip).
