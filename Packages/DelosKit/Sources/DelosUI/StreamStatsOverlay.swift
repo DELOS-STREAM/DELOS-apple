@@ -30,6 +30,8 @@ struct StreamStatsOverlay: View {
     var ticker = StatsTicker()
     /// Where they stand on the lower half of iPhone Duo's clamshell; nil over the picture.
     var strip: StreamDuoStrip?
+    /// Where they stand beside the controls of DELOS Geranos ([compact] is then the place's form); nil at their own place.
+    var place: StatsPlace?
     /// They are wanted at this place. What iPhone Duo's change of pose leaves behind of statistics that were not on screen must not come up with the
     /// ones at the new place, whose [motion] it shares.
     var wanted = true
@@ -55,7 +57,7 @@ struct StreamStatsOverlay: View {
         TimelineView(.animation(paused: !motion.running)) { timeline in
             // Settled, the values are final at any time; running, every frame takes the timeline's
             let now = motion.running ? statsClock(timeline.date) : statsClock()
-            if motion.visible(at: now), wanted || !motion.shown {
+            if motion.visible(at: now), wanted || !motion.shown, place?.none != true {
                 if compact || strip != nil {
                     ZStack {
                         compactPill(now: now, readings: readings, labels: labels, shown: shown)
@@ -202,11 +204,12 @@ struct StreamStatsOverlay: View {
         .background { fullPlate }
         .clipShape(shape)
         .opacity(min(max(motion.pill.value(at: now), 0), 1))
-        .padding(.leading, stage.px(edge + stage.safe.leading))
-        .padding(.trailing, stage.px(edge + stage.safe.trailing))
-        .padding(.top, position.top ? stage.px(edge + stage.safe.top) : 0)
-        .padding(.bottom, position.top ? 0 : stage.px(edge + stage.safe.bottom))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Self.alignment(position))
+        // In a bottom corner it stands on its place's lower edge: ``StatsPlace/fullHeight(_:)`` may be a little more than it needs
+        .padding(.leading, stage.px(place?.box.left ?? edge + stage.safe.leading))
+        .padding(.trailing, place == nil ? stage.px(edge + stage.safe.trailing) : 0)
+        .padding(.top, position.top ? stage.px(place?.box.top ?? edge + stage.safe.top) : 0)
+        .padding(.bottom, position.top ? 0 : stage.px(place.map { stage.height - $0.box.bottom } ?? edge + stage.safe.bottom))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: place == nil ? Self.alignment(position) : position.top ? .topLeading : .bottomLeading)
         .allowsHitTesting(false)
     }
 
@@ -402,16 +405,18 @@ struct StreamStatsOverlay: View {
     /// on each side.
     private var compactFit: CompactStatsFit {
         if let strip { return CompactStatsFit(twoLines: strip.lines == 2, shortPins: true) }
+        if let place { return place.fit }
         return CompactStatsFit.fit(notchWidth: stage.width - 2 * M.statsEdgeInset - stage.safe.leading - stage.safe.trailing,
                             sign: L("stats_overlay_sign"), labels: StatsMetric.pins.map { L(Self.labelKey($0)) },
                             short: CompactStatsFit.shortLabels)
     }
 
     /// CompactNotchShape (StatsOverlay.kt): square where it meets the top edge, fully round below; two lines keep their bottom corners at the
-    /// fit's radius. The clamshell's strip meets no edge.
+    /// fit's radius. The clamshell's strip and a place away from the top edge meet no edge.
+    private var hangs: Bool { strip == nil && place?.hangs != false }
     private var pillShape: UnevenRoundedRectangle {
         let round = strip.flatMap { $0.lines == 1 ? stage.px($0.rect.height / $0.scale / 2) : nil } ?? stage.px(compactFit.radius)
-        let top = strip == nil ? 0 : round
+        let top = hangs ? 0 : round
         return UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: round, bottomTrailingRadius: round, topTrailingRadius: top)
     }
 
@@ -429,13 +434,13 @@ struct StreamStatsOverlay: View {
                 stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 0.42)],
                 startPoint: .leading, endPoint: .trailing))
             // No outline where the notch meets the top edge
-            shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)).mask { Rectangle().padding(.top, strip == nil ? stage.px(1) : 0) }
+            shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)).mask { Rectangle().padding(.top, hangs ? stage.px(1) : 0) }
         }
     }
 
     private func compactPill(now: Double, readings: [String], labels: [String], shown: Set<StatsMetric>) -> some View {
         let px = { (value: Double) in stage.px(value) }
-        let strip = strip
+        let strip = strip, place = place, hangs = hangs
         let fit = compactFit
         let short = fit.shortPins ? CompactStatsFit.shortLabels : nil
         // Of the clamshell's half, whose stage is not zoomed
@@ -477,8 +482,8 @@ struct StreamStatsOverlay: View {
         func divider() -> some View { Rectangle().fill(colors.line.color).frame(width: px(1), height: px(28)) }
 
         // A part of iPhone Duo's window is narrower than any other stage: fewer pinned readings alone, the rest runs with the others
-        let pins = strip?.pins ?? (duo != nil && stage.width < 900 ? 3 : 4)
-        let bare = strip != nil || pins < 4
+        let pins = place?.pins ?? strip?.pins ?? (duo != nil && stage.width < 900 ? 3 : 4)
+        let bare = place.map { !$0.sign } ?? (strip != nil || pins < 4)
         let signAndPins = Group {
             if !bare {
                 HStack(spacing: px(10)) {
@@ -495,7 +500,7 @@ struct StreamStatsOverlay: View {
                 .allowsHitTesting(false)
                 divider()
             }
-            HStack(spacing: strip == nil ? px(20) : 0) {
+            HStack(spacing: strip == nil ? px(place?.gap ?? 20) : 0) {
                 ForEach(Array(StatsMetric.pins.prefix(pins).enumerated()), id: \.element) { i, metric in
                     if strip != nil, i > 0 { Spacer(minLength: px(StreamDuoStrip.tight.gap)) }
                     datum(metric, pin: true, shortLabel: short?[i])
@@ -523,11 +528,12 @@ struct StreamStatsOverlay: View {
         }
         // Where the running row would keep less than CompactStatsFit.minRun, two lines (audit P1 #24, owner 2026-12-15): 6 above, the
         // sign and the pins on a 52 px line, the running row on the next 52 px line, 4 below (prototype stats-notch B)
+        let alone = place?.sign == false && !fit.twoLines
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: px(20)) {
                 signAndPins
-                // The clamshell's one line is the pinned readings alone
-                if !fit.twoLines, strip == nil {
+                // The clamshell's one line is the pinned readings alone, and so is a place without room for the sign
+                if !fit.twoLines, strip == nil, place?.sign != false {
                     divider()
                     runningRow(height: M.statsCompactHeight)
                 }
@@ -538,18 +544,18 @@ struct StreamStatsOverlay: View {
         .padding(.top, fit.twoLines ? px(6) : 0).padding(.bottom, fit.twoLines ? px(4) : 0)
         .opacity(visible)
         .offset(y: motion.fades ? 0 : -(1 - min(motion.readings.value(at: now), 1)) * px(Motion.rise))
-        .padding(.horizontal, px(strip?.padding ?? 28))
-        .frame(maxWidth: .infinity, minHeight: strip.map { own($0.rect.height) } ?? px(fit.height), alignment: .leading)
+        .padding(.horizontal, alone ? 0 : px(place?.padding ?? strip?.padding ?? 28))
+        .frame(maxWidth: .infinity, minHeight: strip.map { own($0.rect.height) } ?? px(fit.height), alignment: alone ? .center : .leading)
         .background { pillPlate(shape).allowsHitTesting(false) }
         .clipShape(shape)
         // Appearing, the notch slides down out of the top edge on the popover spring, held at its place (it never leaves the
         // edge), then its readings slide in after it and fade; going, the reverse (StatsOverlay.kt)
-        // On the clamshell's lower half there is no edge to come out of: it fades in at its place
-        .offset(y: motion.fades ? 0 : -(1 - min(grown, 1)) * px(fit.height))
-        .opacity(motion.fades ? min(max(grown, 0), 1) : grown > 0 ? 1 : 0)
-        .padding(.leading, strip.map { own($0.rect.minX) } ?? px(M.statsEdgeInset + stage.safe.leading))
-        .padding(.trailing, strip.map { px(stage.width) - own($0.rect.maxX) } ?? px(M.statsEdgeInset + stage.safe.trailing))
-        .padding(.top, strip.map { own($0.rect.minY) } ?? px(stage.safe.top))
+        // On the clamshell's lower half and away from the top edge there is no edge to come out of: it fades in at its place
+        .offset(y: motion.fades || !hangs ? 0 : -(1 - min(grown, 1)) * px(fit.height))
+        .opacity(motion.fades || !hangs ? min(max(grown, 0), 1) : grown > 0 ? 1 : 0)
+        .padding(.leading, strip.map { own($0.rect.minX) } ?? px(place?.box.left ?? M.statsEdgeInset + stage.safe.leading))
+        .padding(.trailing, strip.map { px(stage.width) - own($0.rect.maxX) } ?? px(place.map { stage.width - $0.box.right } ?? M.statsEdgeInset + stage.safe.trailing))
+        .padding(.top, strip.map { own($0.rect.minY) } ?? px(place?.box.top ?? stage.safe.top))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 

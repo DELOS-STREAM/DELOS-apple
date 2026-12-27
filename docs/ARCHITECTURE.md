@@ -216,7 +216,7 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   On the open display and in the book DELOS Geranos lies on the picture (`StreamDuo.controlsOnPicture`): there the same strip stands between its
   controls and beside an active fold, Full in two lines, and lets every finger through. The controls never move for it (design system, L19).
   The strip glides between its places in one pose. In another pose, and where controls take its row (`displaced`), the statistics fade out at the
-  old place, plate and text as one, and in at the new one once the picture has all but arrived and the controls have gone (`StatsPlace`).
+  old place, plate and text as one, and in at the new one once the picture has all but arrived and the controls have gone (`StatsSpot`).
 - **The picture and the pose.** The stream's drawable gets its new size one turn after the layer's frame (`MetalRenderer.resize`): a picture is presented at
   once and the frame with the layout, so a new one would stand in the old frame, small or stretched. Between tall and the clamshell the finished view is
   moved from the old place to the new one (`PictureWay`), never resized on the way. There and closed the renderer's layer is the picture's own
@@ -1901,6 +1901,20 @@ pill says Off, On or Compact (`StatisticsOverlay`). `StreamStatsOverlay` is DELO
   that grows before the part of the row in view (or a pinned one) moves the row on by as much in the same frame
   (`StatsShift` takes the offset once the row is measured), so nothing in view jumps. One that was not measured shows "—", never 0,
   and one the stream cannot have is left out (`statsApplicable`). The drawn FPS, the 1 % low, the round trip and the loss take the status colours (`StatisticsHealth`).
+
+While DELOS Geranos shows on an iPhone or iPad, the statistics keep 24 stage px to every control that shows, the sticks at rest and the open
+drawer included (`StatsPlace.of`, design system L19, `docs/gui/GERANOS.md` of DELOS for Android); the controls never move for them. iPhone Duo
+has `StreamDuoStrip` for it. Where their own place is not free:
+
+| Statistics | What they do, in this order |
+|---|---|
+| Compact | The topmost free row in the upper half that holds three or four pinned readings, at the top edge still as the notch, lower down as a plate that is round on every side. The sign and the running row stay where they fit; then the gaps shrink, the labels get short and readings leave (at least one stays) |
+| Full | The nearest free place in its corner's half of the screen, else the compact form with the running row as its second line, on that side where the row has room |
+
+The text and the player's size stay. A change of place is a fade-through (`StatsSpot.beside`), so the statistics cross no control; with reduced
+motion it is at once. A finger on them belongs to DELOS Geranos, so the running row cannot be swiped meanwhile. What stays over the open stream
+menu, which covers the controls, has its own place there. The free layout changes nothing. `StatsPlaceTests` checks every layout, size and corner
+on the iPhones and iPads.
 
 `StatsMotion` is Android's `StatsPresence` and `StatsRoll` on one clock: the overlay appears once the launch scene has
 handed over to the picture and goes with the overlay (Compact grows out of its centre on the popover spring, its readings

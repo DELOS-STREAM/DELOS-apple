@@ -120,7 +120,7 @@ extension StreamMenuLayout {
 }
 
 /// A box on the stage, stage pixels (Android `StageBox`).
-struct StageBox: Equatable, Sendable {
+struct StageBox: Hashable, Sendable {
     var left: Double
     var top: Double
     var right: Double
@@ -170,18 +170,22 @@ struct CompactStatsFit: Equatable, Sendable {
         text.unicodeScalars.reduce(0) { $0 + ($1.value >= 0x1100 ? 1 : 0.6) + spacing } * size
     }
 
-    /// The sign (24 px Overlay icon, 10, its 15 px word) and the four pins (16 px label, 8, the 24 px reading; 20 apart).
+    /// The sign (24 px Overlay icon, 10, its 15 px word) with the divider after it, 20 on both sides.
+    static func signWidth(_ sign: String) -> Double { 24 + 10 + monoWidth(sign, 15, spacing: 0.07) + 20 + 1 + 20 }
+
+    /// What the running row adds to one line at least: the divider before it, 20 on both sides, and ``minRun``.
+    static let run = 20 + 1 + 20 + minRun
+
+    /// The sign and the four pins, 20 apart.
     private static func pinLine(_ sign: String, _ labels: [String]) -> Double {
-        let signWidth = 24 + 10 + monoWidth(sign, 15, spacing: 0.07)
-        let pins = pinWidths(labels).reduce(0, +) + 20 * Double(labels.count - 1)
-        return 2 * 28 + signWidth + 20 + 1 + 20 + pins
+        2 * 28 + signWidth(sign) + pinWidths(labels).reduce(0, +) + 20 * Double(labels.count - 1)
     }
 
     /// The layout of a notch [notchWidth] stage px wide (the stage less ``StreamMenuLayout/statsEdgeInset`` and the safe inset on
     /// each side) for the sign's word [sign] and the pins' long [labels] and [short] labels (``StatsMetric/pins`` order).
     static func fit(notchWidth: Double, sign: String, labels: [String], short: [String]) -> CompactStatsFit {
         let line = pinLine(sign, labels)
-        if line + 20 + 1 + 20 + minRun <= notchWidth { return .strip }
+        if line + run <= notchWidth { return .strip }
         return CompactStatsFit(twoLines: true, shortPins: line > notchWidth && pinLine(sign, short) < line)
     }
 

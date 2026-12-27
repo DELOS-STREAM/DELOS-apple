@@ -766,21 +766,12 @@ struct StreamContent: View {
                     // In the menu's own layer, over its blurred backdrop: what stays over the open menu (Full in the top-left
                     // corner rolled up to its header, Compact at the top where it touches no part of the menu) is sharp there
                     // and never hands over between windows (Android `StreamStatsPanel.menuOpening`)
-                    if let statistics = controller.statistics, strip != nil || duo?.clamshell != true && !controlsOnPicture {
-                        StreamStatsOverlay(statistics: statistics, compact: statsCompact, position: settings.statsPosition, sentFPS: sentFPS,
-                                           motion: statsMotion, ticker: statsTicker, strip: strip, wanted: duo == nil || statsWanted)
-                            .modifier(PlayStationStatsColors(on: controller.menuVariant == .playStation))
-                            // Drawn on its own stage zoomed by its size (Android `StreamStatsPanel.Hosted`, `StageMetrics.zoomed`)
-                            .modifier(StatsStage(scale: statsScale, compact: statsCompact, strip: strip))
-                            .streamPart(controlsOnPicture ? duo?.duo.window : duo?.statistics(compact: statsCompact, position: settings.statsPosition), of: duo)
-                            // What fades out at its old place keeps the layout of that place
-                            .environment(\.streamDuo, duo)
-                            .id(StatsPlace(pose: window?.pose, onPicture: controlsOnPicture, displaced: strip?.displaced == true, rect: reducedMotion ? strip?.rect : nil))
-                            .transition(duo == nil ? .opacity : StatsPlace.change)
-                            .animation(reducedMotion ? .easeOut(duration: Motion.fade / 1000) : DuoMotion.turn.animation, value: strip)
-                            // The fingers there are the controls'
-                            .allowsHitTesting(!controlsStand && !controlsOnPicture)
+                    ZStack {
+                        if let statistics = controller.statistics, strip != nil || duo?.clamshell != true && !controlsOnPicture {
+                            statisticsLayer(statistics, duo)
+                        }
                     }
+                    .erased()
                     #if os(iOS)
                     if let duo { menuButton(duo) }
                     #endif
@@ -841,7 +832,8 @@ struct StreamContent: View {
             guidePending = !open
             if open { controller.firstUse.menuOpened() } else { controller.firstUse.menuClosed() }
             // Full rolls up to its header while the menu is open (Android `StreamStatsPanel.roll`)
-            statsMotion.roll(!open || clamshell, reduced: reducedMotion)
+            // Back from the menu Full first leaves its own place, where DELOS Geranos shows again: it unrolls in the next one
+            statsMotion.roll(!open || clamshell, reduced: reducedMotion, delay: !open && duo == nil && controller.touchControlsOn ? Motion.infoOut + 100 : 0)
             if open {
                 unmount?.cancel()
                 dockShown = true
@@ -980,6 +972,40 @@ struct StreamContent: View {
     }
 
     #endif
+
+    /// The statistics where they stand now.
+    private func statisticsLayer(_ statistics: StreamStatistics, _ duo: StreamDuo?) -> some View {
+        let strip = strip, place = statsPlace(statistics)
+        return StreamStatsOverlay(statistics: statistics, compact: place.map { !$0.full } ?? statsCompact, position: settings.statsPosition, sentFPS: sentFPS,
+                                  motion: statsMotion, ticker: statsTicker, strip: strip, place: place, wanted: duo == nil || statsWanted)
+            .modifier(PlayStationStatsColors(on: controller.menuVariant == .playStation))
+            // Drawn on its own stage zoomed by its size (Android `StreamStatsPanel.Hosted`, `StageMetrics.zoomed`)
+            .modifier(StatsStage(scale: statsScale, compact: statsCompact, strip: strip))
+            .streamPart(controlsOnPicture ? duo?.duo.window : duo?.statistics(compact: statsCompact, position: settings.statsPosition), of: duo)
+            // What fades out at its old place keeps the layout of that place
+            .environment(\.streamDuo, duo)
+            .id(StatsSpot(pose: window?.pose, onPicture: controlsOnPicture, displaced: strip?.displaced == true, rect: reducedMotion ? strip?.rect : nil,
+                          place: reducedMotion ? nil : place))
+            .transition(duo == nil ? StatsSpot.beside : StatsSpot.change)
+            .animation(reducedMotion ? .easeOut(duration: Motion.fade / 1000) : DuoMotion.turn.animation, value: strip)
+            // The fingers there are the controls'
+            .allowsHitTesting(!controlsStand && !controlsOnPicture && place == nil)
+    }
+
+    /// Where the statistics stand beside the controls of DELOS Geranos on ordinary iPhones and iPads, which never move for them (design system,
+    /// L19); nil at their own place. The open menu lies over the controls: what stays over it has its own place there.
+    private func statsPlace(_ statistics: StreamStatistics) -> StatsPlace? {
+        guard duo == nil, controller.geranos?.visible == true, !(controller.menuOpen && statsStaysInMenu) else { return nil }
+        let scale = statsScale, own = stage.zoomed(by: scale)
+        return StatsPlace.of(
+            compact: statsCompact, position: settings.statsPosition, stage: own, air: StatsPlace.air / scale,
+            taken: controlPlaces(nil).map {
+                StageBox(left: $0.minX / own.scale, top: $0.minY / own.scale, right: $0.maxX / own.scale, bottom: $0.maxY / own.scale)
+            },
+            fullHeight: StatsPlace.fullHeight(Set(StatsMetric.allCases.filter { statsApplicable($0, statistics, encrypted: statistics.encryption != nil) })),
+            words: StatsPlace.Words(sign: L("stats_overlay_sign"), long: StatsMetric.pins.map { StreamStatsOverlay.name($0) },
+                                    short: CompactStatsFit.shortLabels, tide: statistics.gameFPS != nil && statistics.renderingFPS != nil))
+    }
 
     private var geranosAway: Bool { clamshell && (controller.menuOpen || controller.fullKeyboard.open) }
     /// The clamshell's touch controls are up: the menu, its pages and the full keyboard take their place.
@@ -1225,18 +1251,25 @@ private struct StatsView: Equatable {
     let clamshell: Bool
 }
 
-/// Where the statistics stand on iPhone Duo: with the same value they glide, else they fade out at the old place and then in at the new one, plate and
-/// text as one. Their forms have nothing in common to glide, and on the clamshell's lower half a touch control may lie in between.
-private struct StatsPlace: Hashable {
+/// Where the statistics stand: with the same value they glide on iPhone Duo, else they fade out at the old place and then in at the new one, plate and
+/// text as one. Their forms have nothing in common to glide, and a touch control may lie in between.
+private struct StatsSpot: Hashable {
     let pose: DuoPose?
     /// Between DELOS Geranos' controls on the picture (``StreamDuo/controlsOnPicture``).
     let onPicture: Bool
     let displaced: Bool
     /// With reduced motion nothing glides.
     let rect: CGRect?
+    /// Beside DELOS Geranos on every other device; with reduced motion the change is at once.
+    let place: StatsPlace?
 
-    /// They come once the picture has all but arrived and the touch controls that had the place have gone.
+    /// On iPhone Duo they come once the picture has all but arrived and the touch controls that had the place have gone.
     static var change: AnyTransition { .duoFade(in: .easeOut(duration: 0.25).delay(Motion.fade / 1000), out: DuoMotion.sideOut) }
+    /// Elsewhere once the old place is empty (`StatsPlacing` of DELOS for Android).
+    static var beside: AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.easeOut(duration: Motion.fade / 1000).delay(Motion.infoOut / 1000)),
+                    removal: .opacity.animation(.easeOut(duration: Motion.infoOut / 1000)))
+    }
 }
 
 /// The statistics' own stage: the one they stand on, zoomed by their size; in a part of iPhone Duo's window no wider than it.

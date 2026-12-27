@@ -85,15 +85,15 @@ final class StatsMotion {
     /// Whether Full's body is drawn at [now]: wanted, or still rolling up.
     func bodyDrawn(at now: Double) -> Bool { unrolled || box.value(at: now) != 0 }
 
-    /// Menu closes ([show]) or opens (Android `StatsRoll.to`).
-    func roll(_ show: Bool, reduced: Bool, now: Double = statsClock()) {
+    /// Menu closes ([show]) or opens (Android `StatsRoll.to`), [delay] ms later.
+    func roll(_ show: Bool, reduced: Bool, delay: Double = 0, now: Double = statsClock()) {
         guard show != unrolled else { return }
         unrolled = show
         let target = show ? 1.0 : 0
-        box.animate(to: target, now: now, delay: show ? 0 : Motion.rollStep, duration: Motion.popIn, easing: Motion.easeSpring, reduced: reduced)
+        box.animate(to: target, now: now, delay: delay + (show ? 0 : Motion.rollStep), duration: Motion.popIn, easing: Motion.easeSpring, reduced: reduced)
         for i in bands.indices {
             let order = Double(show ? i : Self.bands - 1 - i)
-            bands[i].animate(to: target, now: now, delay: (show ? Motion.rollStep : 0) + order * Motion.staggerRow,
+            bands[i].animate(to: target, now: now, delay: delay + (show ? Motion.rollStep : 0) + order * Motion.staggerRow,
                              duration: Motion.rowIn, easing: Motion.easeSpring, reduced: reduced)
         }
         run(until: ([box] + bands).map(\.end).max() ?? now, now: now)
