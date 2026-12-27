@@ -213,8 +213,8 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   while Full's text grows only as far as the readings' names have room. The menu's round button has the half's top left corner.
   While DELOS Geranos shows it stands on the middle of Geranos' top row, and with the gamepad layout right of LT (`StreamDuoStrip.button(beside:row:)`):
   the controls keep the layout they have on every screen, and the button glides back to the corner when the menu or the keyboard takes their place (L19).
-  On the open display and in the book DELOS Geranos lies on the picture (`StreamDuo.controlsOnPicture`): there the same strip stands between its
-  controls and beside an active fold, Full in two lines, and lets every finger through. The controls never move for it (design system, L19).
+  On the open display and in the book DELOS Geranos, while it shows (`GeranosControls.shownPlaces`), lies on the picture
+  (`StreamDuo.controlsOnPicture`): there the same strip stands between its controls and beside an active fold, Full in two lines, and lets every finger through. The controls never move for it (design system, L19).
   The strip glides between its places in one pose. In another pose, and where controls take its row (`displaced`), the statistics fade out at the
   old place, plate and text as one, and in at the new one once the picture has all but arrived and the controls have gone (`StatsSpot`).
 - **The picture and the pose.** The stream's drawable gets its new size one turn after the layer's frame (`MetalRenderer.resize`): a picture is presented at

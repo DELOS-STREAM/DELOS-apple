@@ -36,6 +36,8 @@ final class GeranosControls {
     /// Where the controls that show stand, points of the view, the sticks at rest too: what else lies on their part of the window keeps clear
     /// of them (``StreamDuoStrip``).
     private(set) var places: [CGRect] = []
+    /// ``places`` while the controls show: switched off, or with a controller, they are laid out but take no room.
+    var shownPlaces: [CGRect] { visible ? places : [] }
     /// Where the view stands in the window, points.
     private(set) var origin = CGPoint.zero
     /// The middle of their row at the top, points of the view: what else stands in that row shares it.

@@ -1012,7 +1012,7 @@ struct StreamContent: View {
     private var controlsStand: Bool { clamshell && touchShown && !controller.menuOpen && !controller.fullKeyboard.open }
 
     /// DELOS Geranos lies on iPhone Duo's picture: its controls stay where they are and the statistics stand between them (design system, L19).
-    private var controlsOnPicture: Bool { duo?.controlsOnPicture == true && controller.geranos?.places.isEmpty == false }
+    private var controlsOnPicture: Bool { duo?.controlsOnPicture == true && controller.geranos?.shownPlaces.isEmpty == false }
 
     /// Where the statistics stand on the clamshell's lower half, and between DELOS Geranos' controls on the picture; nil everywhere else.
     private var strip: StreamDuoStrip? {
@@ -1022,7 +1022,7 @@ struct StreamContent: View {
         }
         if controlsOnPicture {
             let stage = duo.stage(in: duo.duo.window)
-            return StreamDuoStrip(full: !statsCompact, size: statsScale, stage: stage, taken: duo.taken(controller.geranos?.places ?? [], stage: stage), centred: true,
+            return StreamDuoStrip(full: !statsCompact, size: statsScale, stage: stage, taken: duo.taken(controller.geranos?.shownPlaces ?? [], stage: stage), centred: true,
                                   pinWidths: pinWidths(stage))
         }
         guard duo.clamshell else { return nil }
