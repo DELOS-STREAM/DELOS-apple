@@ -3,7 +3,7 @@ import Testing
 @testable import DelosUI
 
 /// Home's row in iPhone Duo's book pose (``CoverRow``): wherever it rests, no cover lies on the active fold.
-@MainActor @Suite struct CoverRowTests {
+@Suite struct CoverRowTests {
     struct Book {
         let row: CoverRow
         let layout: HomeDuoLayout
@@ -51,11 +51,12 @@ import Testing
                 for rest in 0..<count {
                     let offset = book.row.restPlace(rest)
                     #expect(offset >= 0 && offset <= book.row.end)
-                    for index in 0..<count {
-                        let cover = span(index, book, at: offset, focused: true), air = HomeDuoLayout.foldAir - 0.01
-                        #expect(cover.upperBound <= book.fold.lowerBound - air || cover.lowerBound >= book.fold.upperBound + air,
-                                "\(book.name): \(index) at rest \(rest): \(cover)")
+                    let air = HomeDuoLayout.foldAir - 0.01
+                    let across = (0..<count).filter { index in
+                        let cover = span(index, book, at: offset, focused: true)
+                        return cover.upperBound > book.fold.lowerBound - air && cover.lowerBound < book.fold.upperBound + air
                     }
+                    #expect(across.isEmpty, "\(book.name): \(across) at rest \(rest)")
                 }
             }
         }
@@ -140,7 +141,7 @@ import Testing
     }
 
     /// The covers are told their places by the frame: in view with the scroll, where the row will rest for their menus, and at once in a new pose.
-    @Test func theSpotsFollowTheRow() throws {
+    @MainActor @Test func theSpotsFollowTheRow() throws {
         let book = try #require(Self.books(16).first { $0.name.contains("100 %") }), row = book.row, spots = RowSpots(), scale = 0.5
         let places = CoverPlaces(start: row.covers.start * scale, pad: 0, covers: row.covers, scale: scale)
         spots.configure(RowSpots.Layout(places: places, row: row, reach: 40))

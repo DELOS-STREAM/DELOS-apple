@@ -1213,15 +1213,16 @@ struct GameLibrary: View {
                                   content: geometry.contentSize.width, end: GlideGeometry(geometry, axis: .horizontal).maxOffset)
             } action: { old, now in
                 spots.show(offset: now.offset, viewport: now.viewport)
-                // Another pose, or the display's inset came or went, which moves the row by itself; a changed library leaves it where it is
+                // Another pose, or the display's inset came or went, which moves the row by itself
                 guard duo != nil, old.end != now.end else { return }
                 guard DuoDevice.shared.settling || old.content == now.content else {
-                    // but never with a cover on the active fold
-                    let rest = stage.px(row.settled(now.offset / stage.scale))
-                    if covers.fold != nil, !follow.glide.isGliding, abs(rest - now.offset) > 0.5 {
-                        spots.head(for: rest)
-                        follow.glide.glide(to: rest, unit: stage.scale)
-                    }
+                    // A changed library leaves it where it is, but not short of the focused cover, which the old end did not let it reach, and never
+                    // with a cover on the active fold
+                    let rest = stage.px(row.settled(min(spots.heading ?? now.offset, stage.px(row.end)) / stage.scale))
+                    guard !follow.glide.isGliding, abs(rest - now.offset) > 0.5 else { return }
+                    spots.head(for: rest)
+                    // Once the glide knows the new end too
+                    Task { follow.glide.glide(to: rest, unit: stage.scale) }
                     return
                 }
                 scroll(to: current)
@@ -1781,7 +1782,7 @@ final class RowSpots {
     private var shifted = false
     private var turns = 0
     /// Where the row is on its way to rest (points); nil while the player scrolls it.
-    private var heading: Double?
+    private(set) var heading: Double?
 
     /// The row goes to [place] (points), or is the player's.
     func head(for place: Double?) {
