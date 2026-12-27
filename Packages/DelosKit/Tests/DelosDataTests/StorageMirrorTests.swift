@@ -43,7 +43,8 @@ import Testing
             let profile = try #require(profiles.create(name: "Player \(index)", avatar: index))
             profiles.setDefaultPC("HOST0")
             var appearance = Appearance()
-            appearance.dark = false
+            appearance.theme = .light
+            appearance.theme = .auto
             appearance.interfaceSize = 120
             AppearanceStore(suiteName: suite.name).save(appearance, profile: profile.id)
             var stream = StreamSettings()
@@ -75,7 +76,7 @@ import Testing
         #expect(profilesAgain.current == current)
         #expect(profilesAgain.startup.defaultPC == "HOST0")
         #expect(AppearanceStore(suiteName: suite.name).load(profile: current.id).interfaceSize == 120)
-        #expect(!AppearanceStore(suiteName: suite.name).load(profile: current.id).dark)
+        #expect(AppearanceStore(suiteName: suite.name).load(profile: current.id).theme == .auto)
         #expect(StreamSettingsStore(suiteName: suite.name).load(profile: current.id).fps == 90)
         #expect(PlaytimeStore(suiteName: suite.name).playtime(profile: current.id, hostID: "HOST1", appID: 1003).totalSeconds == 3603)
         #expect(PlayedGames(suiteName: suite.name).times(profile: current.id, hostID: "HOST1").count == 5)

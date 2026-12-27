@@ -1138,7 +1138,7 @@ public struct DelosRoot: View {
         var appearance = profiles.current.map { AppearanceStore().load(profile: $0.id) } ?? Appearance()
         var settingsTab: SettingsTab?
         #if DEBUG
-        // Screenshots (docs/BUILDING.md): -DelosBackground <kind>, -DelosTheme light, -DelosPalette <name>,
+        // Screenshots (docs/BUILDING.md): -DelosBackground <kind>, -DelosTheme <auto|light|dark>, -DelosPalette <name>,
         // -DelosScale <percent>, -DelosClock <system|h12|h24>, -DelosEdgeBlur <off|soft|strong> (frame-time comparisons),
         // and -DelosSettings <tab> opens Settings on that tab,
         // focused on its first row or on -DelosFocus <row id>
@@ -1146,7 +1146,7 @@ public struct DelosRoot: View {
         if let kind = defaults.string(forKey: "DelosBackground").flatMap(BackgroundKind.init(rawValue:)) {
             appearance.background = kind
         }
-        if defaults.string(forKey: "DelosTheme") == "light" { appearance.dark = false }
+        if let theme = defaults.string(forKey: "DelosTheme").flatMap(ThemeChoice.init(rawValue:)) { appearance.theme = theme }
         if let blur = defaults.string(forKey: "DelosEdgeBlur").flatMap(EdgeBlur.init(rawValue:)) { appearance.edgeBlur = blur }
         if let palette = defaults.string(forKey: "DelosPalette").flatMap(PaletteName.init(rawValue:)) {
             appearance.palette = palette
@@ -1184,7 +1184,7 @@ public struct DelosRoot: View {
     /// The colors over the stream's video: the chosen palette's dark ones in either theme (`Colors.kt · overVideoColors`).
     private var overVideoPalette: DelosColors {
         var look = appearance
-        look.dark = true
+        look.theme = .dark
         return DelosColors(look).overVideo
     }
 
@@ -1494,7 +1494,7 @@ public struct DelosRoot: View {
             resetFocus(in: focusScope)
         }
         #endif
-        .environment(\.delosColors, colors)
+        .themeColors(appearance, playStation: playStation.showsPlayStation)
         .environment(\.delosOverVideoColors, showsPlayStationDial ? DelosColors.playStation.overVideo : overVideoPalette)
         .environment(playStation)
         .environment(statusBarEdges)
@@ -1523,7 +1523,7 @@ public struct DelosRoot: View {
             router.reducedMotion = now
         }
         .erased()
-        .preferredColorScheme(colors.dark ? .dark : .light)
+        .windowTheme(colors, streaming: streamOnScreen)
         .onChange(of: profiles.current?.id) { _, id in
             appearance = id.map { appearances.load(profile: $0) } ?? Appearance()
         }

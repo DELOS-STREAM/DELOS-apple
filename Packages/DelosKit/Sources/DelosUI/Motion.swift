@@ -23,6 +23,8 @@ enum Motion {
     }
 
     static let exit = 240.0
+    /// Every color token when the theme changes (``ThemeFade``; Colors.kt `animateDelosColors`).
+    static let theme = 600.0
     /// A scrim fading in (`Motion.SCRIM`).
     static let scrim = 420.0
     /// Focus: the spring of a scale, a ring, a lifted element (`Motion.FOCUS`).

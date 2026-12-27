@@ -737,7 +737,7 @@ extension StreamSettingsForm {
 extension AppearanceForm {
     func explanations(_ id: String) -> [String?]? {
         switch id {
-        case Self.theme: Self.themes.map { L($0 ? "settings_native_help_theme_dark" : "settings_native_help_theme_light") }
+        case Self.theme: Self.themes.map { Self.help($0) }
         case Self.palette: PaletteName.allCases.map { L("settings_native_help_palette_\($0.rawValue)") }
         case Self.background: BackgroundKind.allCases.map { Self.help($0) }
         case Self.clock: ClockFormat.allCases.map { Self.help($0) }

@@ -36,8 +36,15 @@ struct AmbientMetalBackground {
 
     /// Whether a still picture of [other] is this one's.
     func looksLike(_ other: AmbientMetalBackground) -> Bool {
-        colors == other.colors && style == other.style && gameColors == other.gameColors && pending == other.pending
+        sameColors(other) && style == other.style && gameColors == other.gameColors && pending == other.pending
             && heroActive == other.heroActive && still == other.still
+    }
+
+    /// Whether the background's own colors are [other]'s: it reads the hues and light or dark, not the tokens, which change at every frame of
+    /// the theme's cross-fade (``ThemeFade``).
+    func sameColors(_ other: AmbientMetalBackground) -> Bool {
+        let a = colors, b = other.colors
+        return a.dark == b.dark && a.baseHue == b.baseHue && a.accentHue == b.accentHue && a.accent2Hue == b.accent2Hue && a.accent3Hue == b.accent3Hue
     }
 
     /// How many times smaller than the screen the still background's pattern is; nil: it has none (``AmbientPattern/share(_:dark:)``).
@@ -154,8 +161,14 @@ final class AmbientRenderer: NSObject {
             if changed { stillDrawn = false }
             if inputs.canvasShare != oldValue?.canvasShare { applyResolution() }
             link?.isPaused = idle
+            let recolored = oldValue.map { !inputs.sameColors($0) } ?? true
+            if let oldValue, recolored {
+                inStep = CACurrentMediaTime() + Motion.theme / 1000
+                if ThemeFade.runs, inputs.colors.dark != oldValue.colors.dark { fadeIn() }
+            }
+            if recolored, inBackground { return redrawStill() }
             // A change (another game, the theme) shows at once, not at the next tick
-            if inputs.colors != oldValue?.colors || inputs.style != oldValue?.style || (inputs.still && changed) { draw() }
+            if recolored || inputs.style != oldValue?.style || (inputs.still && changed) { draw() }
         }
     }
 
@@ -169,6 +182,8 @@ final class AmbientRenderer: NSObject {
     /// The share of the screen's resolution the background is drawn at (``AmbientResolution``).
     private var resolution = AmbientResolution()
     private var queued = AmbientQueue()
+    /// Until when a drawing reaches the screen with the rest of the interface (``draw()``).
+    private var inStep = 0.0
     /// The still background's pattern in code colours, a texture for each part, kept until its kind, theme or size changes.
     private var pattern: (key: AmbientPattern.Key, textures: [MTLTexture])?
     /// How often a pattern was drawn: a change of colours draws none.
@@ -176,6 +191,25 @@ final class AmbientRenderer: NSObject {
     /// The layer shows the inputs' still picture; until it does (the GPU was busy, no size yet) the link asks again.
     private var stillDrawn = false
     var idle: Bool { inputs.map { $0.paused || ($0.still && stillDrawn) } ?? false }
+
+    /// Light or dark, the picture is another one from the first frame: it fades in over the backdrop's own color, which is on its way with the
+    /// tokens (``ThemeFade``), instead of turning the whole screen bright under texts that are still the dark theme's.
+    private func fadeIn() {
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.duration = Motion.theme / 1000
+        fade.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1)
+        layer.add(fade, forKey: "theme")
+    }
+
+    /// Nothing may be drawn there: a theme that changes in the background is drawn on the way back (``Returning/shows(_:in:covered:)``).
+    private var inBackground: Bool {
+        #if os(macOS)
+        false
+        #else
+        UIApplication.shared.applicationState == .background
+        #endif
+    }
 
     override init() {
         super.init()
@@ -254,7 +288,11 @@ final class AmbientRenderer: NSObject {
         if let first = textures.first { encoder.setFragmentTextures([first, textures.last], range: 0..<2) }
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
-        buffer.present(drawable)
+        // A drawable overtakes the interface's own commit. When the theme changes that showed one frame of the new background under the old
+        // interface, a bright flash: the system holds that commit back until it covers the screen for its own change of mode
+        let together = now < inStep
+        if layer.presentsWithTransaction != together { layer.presentsWithTransaction = together }
+        if !together { buffer.present(drawable) }
         // The GPU time of each frame steers the background's resolution (``AmbientResolution``)
         let budget = AmbientResolution.budget(refresh: AmbientSchedule.displayRefresh)
         buffer.addCompletedHandler { [weak self] done in
@@ -271,6 +309,10 @@ final class AmbientRenderer: NSObject {
             }
         }
         buffer.commit()
+        if together {
+            buffer.waitUntilScheduled()
+            drawable.present()
+        }
         stillDrawn = true
         link?.isPaused = idle
     }

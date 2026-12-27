@@ -317,6 +317,9 @@ enum SettingsSearch {
         // Remove letterboxing: the words a film-like cutscene's bars go by
         case SettingKey.ambientRemoveLetterbox.rawValue:
             "ambilight letterbox pillarbox black bars crop cinematic cutscene widescreen 21:9 4:3"
+        // Theme: the row's own texts hold only the chosen theme's help (SettingsSearchAliases.kt:33)
+        case AppearanceForm.theme:
+            "auto automatic system dark light night mode " + L("settings_native_help_theme_auto")
         // Edge blur (SettingsSearchAliases.kt:40)
         case AppearanceForm.edgeBlur:
             "edge fade dissolve scroll blur"

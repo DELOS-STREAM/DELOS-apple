@@ -134,7 +134,7 @@ struct Backdrop: View {
     private func layer(_ p: BackgroundParams, kind: BackgroundKind, unit: Double, size: CGSize, baseAlpha: Double) -> some View {
         switch BackgroundStyle(kind) {
         case .still:
-            base(p).opacity(baseAlpha)
+            base(p).opacity(baseAlpha).animation(ThemeFade.runs ? Motion.fastOutSlowIn(Motion.theme) : nil, value: p.dark)
         case .canvas:
             Canvas { context, _ in
                 context.scaleBy(x: unit, y: unit)

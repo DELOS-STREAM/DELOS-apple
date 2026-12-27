@@ -81,12 +81,27 @@ struct AppearanceForm: Equatable {
 
     // MARK: The values of each row
 
-    /// Dark, light (`dark` of the appearance).
-    static let themes = [true, false]
+    /// Auto, light, dark (owner, 2026-12-27; `ThemeChoice.offered`): every Apple device has a system mode to follow, Apple TV too.
+    static let themes = ThemeChoice.allCases
     /// Full, reduced (`reducedMotion` of the appearance).
     static let motions = [false, true]
 
-    static func themeLabel(dark: Bool) -> String { L(dark ? "settings_native_theme_dark" : "settings_native_theme_light") }
+    static func label(_ theme: ThemeChoice) -> String {
+        switch theme {
+        case .auto: L("settings_native_theme_auto")
+        case .light: L("settings_native_theme_light")
+        case .dark: L("settings_native_theme_dark")
+        }
+    }
+
+    /// What a theme does (`NativeSettingsHelp.choice`, "ui_dark").
+    static func help(_ theme: ThemeChoice) -> String {
+        switch theme {
+        case .auto: L("settings_native_help_theme_auto")
+        case .light: L("settings_native_help_theme_light")
+        case .dark: L("settings_native_help_theme_dark")
+        }
+    }
 
     /// Off, Soft, Strong: words only, never the pixels (owner; `EdgeBlur.label`, AppearanceStore.kt:67).
     static func label(_ blur: EdgeBlur) -> String {
@@ -178,13 +193,13 @@ struct AppearanceForm: Equatable {
     private var interface: String { L("settings_native_section_interface") }
 
     private var themeRow: SettingRow {
-        let label = Self.themeLabel(dark: appearance.dark)
+        let label = Self.label(appearance.theme)
         return SettingRow(
             id: Self.theme, tab: .appearance, section: interface, icon: Symbols.darkMode, label: L("settings_native_theme_title"),
-            value: .choice(label: label, options: Self.themes.map(Self.themeLabel), selected: Self.themes.firstIndex(of: appearance.dark)),
+            value: .choice(label: label, options: Self.themes.map(Self.label), selected: Self.themes.firstIndex(of: appearance.theme)),
             help: Self.details(
                 value: label,
-                explanation: L(appearance.dark ? "settings_native_help_theme_dark" : "settings_native_help_theme_light"),
+                explanation: Self.help(appearance.theme),
                 about: L("settings_native_theme_description")))
     }
 
@@ -330,7 +345,7 @@ struct AppearanceForm: Equatable {
     mutating func step(_ id: String, by direction: Int) -> Bool {
         let before = appearance
         switch id {
-        case Self.theme: appearance.dark = Self.next(appearance.dark, in: Self.themes, direction)
+        case Self.theme: appearance.theme = Self.next(appearance.theme, in: Self.themes, direction)
         case Self.materialYou where offersMaterialYou: appearance.materialYou.toggle()
         case Self.palette: appearance.palette = Self.next(appearance.palette, in: PaletteName.allCases, direction)
         case Self.matchColors: appearance.matchGameColors.toggle()
@@ -354,7 +369,7 @@ struct AppearanceForm: Equatable {
     /// A value picked from a choice row's list.
     mutating func pick(_ id: String, option index: Int) {
         switch id {
-        case Self.theme: if Self.themes.indices.contains(index) { appearance.dark = Self.themes[index] }
+        case Self.theme: if Self.themes.indices.contains(index) { appearance.theme = Self.themes[index] }
         case Self.palette: if PaletteName.allCases.indices.contains(index) { appearance.palette = PaletteName.allCases[index] }
         case Self.clock: if ClockFormat.allCases.indices.contains(index) { appearance.clock = ClockFormat.allCases[index] }
         case Self.background: if BackgroundKind.allCases.indices.contains(index) { appearance.background = BackgroundKind.allCases[index] }

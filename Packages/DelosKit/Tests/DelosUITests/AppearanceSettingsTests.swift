@@ -54,7 +54,7 @@ import Testing
     @Test func theChoicesListEveryOptionWithAndroidsLabels() throws {
         let rows = AppearanceForm(appearance: Appearance()).rows(.appearance)
         guard case let .choice(theme, themes, selectedTheme) = rows[0].value else { Issue.record("theme"); return }
-        #expect(theme == "Dark" && themes == ["Dark", "Light"] && selectedTheme == 0)
+        #expect(theme == "Dark" && themes == ["Auto", "Light", "Dark"] && selectedTheme == 2)
         guard case let .choice(palette, palettes, selectedPalette) = rows[1].value else { Issue.record("palette"); return }
         #expect(palette == "DELOS" && selectedPalette == 0)
         #expect(palettes == ["DELOS", "Cinder", "Peony", "Nebula", "Twilight", "Cobalt", "Glacier", "Seafoam"])
@@ -170,9 +170,11 @@ import Testing
         var form = AppearanceForm(appearance: Appearance())
         let changed = form.step("ui_dark", by: 1)
         #expect(changed)
-        #expect(!form.appearance.dark)
+        #expect(form.appearance.theme == .auto)
         form.step("ui_dark", by: 1)
-        #expect(form.appearance.dark)
+        #expect(form.appearance.theme == .light)
+        form.step("ui_dark", by: 1)
+        #expect(form.appearance.theme == .dark)
         form.step("ui_palette", by: -1)
         #expect(form.appearance.palette == .mint)
         form.step("ui_palette", by: 1)
@@ -198,7 +200,7 @@ import Testing
         form.pick("ui_reduced_motion", option: 1)
         #expect(form.appearance.palette == .iris)
         #expect(form.appearance.background == .still)
-        #expect(!form.appearance.dark && form.appearance.reducedMotion)
+        #expect(form.appearance.theme == .light && form.appearance.reducedMotion)
         let before = form.appearance
         form.pick("ui_palette", option: 8)
         form.pick("ui_background", option: -1)
@@ -219,7 +221,7 @@ import Testing
         store.save(form.appearance, profile: "a")
         let loaded = store.load(profile: "a")
         #expect(loaded == form.appearance)
-        #expect(loaded.palette == .rose && loaded.background == .bokeh && !loaded.dark && loaded.reducedMotion)
+        #expect(loaded.palette == .rose && loaded.background == .bokeh && loaded.theme == .auto && loaded.reducedMotion)
         #expect(!loaded.sounds && !loaded.haptics)
         #expect(store.load(profile: "b") == Appearance())
     }

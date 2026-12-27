@@ -2487,7 +2487,7 @@ a row (`CircleRow`) share one ring that glides to the focused one over 560 ms (`
 ## Readable colours
 
 Text reads in every palette, both themes, with Material You's hues and in the PlayStation theme (WCAG AA, 4.5:1; Android
-`docs/DESIGN_SYSTEM.md`, "Readable colours", C1 to C3). `ReadableColorsTests` checks all of them.
+`docs/DESIGN_SYSTEM.md`, "Readable colours", C1 to C4). `ReadableColorsTests` checks all of them.
 
 | What | Where |
 |---|---|
@@ -2496,6 +2496,21 @@ Text reads in every palette, both themes, with Material You's hues and in the Pl
 | Over the video always the dark variant of the player's palette (a console's stream: the PlayStation theme), with the system's dark glass; a new overlay takes it with one modifier | `View.overVideoColors()`, `\.delosOverVideoColors`, set by the root |
 | The app's own screens follow the theme, also over a stream's end: the loader, the exit scene, the result (`onScrim`) | `StreamScreen.swift` |
 | Home's info row and Game info's header in the light theme: the greys and the accent text move towards the text colour as far as the game background under them needs, without a dark shadow | `Legibility.header`, `textShadow(themed:)` |
+
+### The theme and the system's mode
+
+The theme is Auto, Light or Dark (Android `docs/DESIGN_SYSTEM.md`, C4; owner, 2026-12-27) on iPhone, iPad, Apple TV and the Mac: each of them has
+a dark / light mode the player can change. Dark is the default. `AutoThemeTests` and `AppearanceTests` check it.
+
+| What | Where |
+|---|---|
+| Stored: `dark` as before Auto, and `followSystem` beside it. Under Auto `dark` keeps the last fixed theme, which a version without Auto shows | `Appearance.theme` |
+| Which theme shows is decided in one place; nothing else reads `Appearance.dark` or the system's mode | `Appearance.showsDark`, read by `DelosColors(_:)` |
+| The system's mode is read above the window: the traits of the app's `UIWindowScene` (`registerForTraitChanges`), on the Mac `NSApplication.effectiveAppearance`. An external display's scene is left out | `SystemTheme` |
+| DELOS's own light or dark scheme is set on the window. Not with `preferredColorScheme`: on iOS 27 it overrides the traits of the whole scene, which then keep DELOS's theme and never report a change of the system | `View.windowTheme(_:streaming:)` |
+| A change in sight cross-fades every color token in 600 ms, whether the player, the profile or the system made it; the DELOS background fades in with it. At once in the light look and between the PC and the PlayStation side | `ThemeFade`, `AmbientRenderer.fadeIn` |
+| The background's Metal layer is drawn within the interface's commit while the theme changes (`presentsWithTransaction`): a drawable shown by itself comes a frame before the rest, a bright flash | `AmbientRenderer.draw` |
+| A change out of sight is there with the first frame, without the fade. When DELOS leaves, the system takes its picture in both modes and shows the one of its mode on the way back; nothing may use the GPU there, so the theme that was not in sight is a cover of its background color, which fades out after three frames. Never over a stream | `Returning` |
 
 ## The light look
 
@@ -2510,6 +2525,7 @@ one place; `-DelosLook light` or `full` forces either look in a debug build.
 | Glass, materials | Liquid Glass | Plates (`GlassPlate`), the compact statistics too |
 | Blur of the video behind the stream menu, of the screen under a dialog, the side menu or the portal, and of what enters or leaves | yes | none (`softBlur`): the scrims and the plates carry the texts; the portal's scrim is 94 % |
 | Focus glows, drop shadows | blurred | none (`softShadow`, `GlowDisc`, `PlateGlow`): ring, scale and plate show the focus |
+| A change of the theme or the palette | cross-fades in 600 ms | at once (`ThemeFade.runs`) |
 | Shadows under texts | blurred | sharp (`textShadow`), none under a dark text of the light theme |
 | The DELOS background, the PlayStation one | moves | the chosen background as one still picture, drawn once and only recoloured for another game or palette ([Backgrounds](#the-still-background)); the PlayStation one without its dust |
 | Home's description and right column (tablet layout) | fade through with the focus | wait until the row has glided (`SettledDetails`, 260 ms), take the game in the same views, a frame each, and fade in; the rings are filled at once |
@@ -2778,8 +2794,8 @@ choice next to the whole rates (`StreamSettings.customFrameRateChosen`) that lau
 | L1, R1 | The previous or next tab (the tabs are never focused, as on Android) |
 | Tap | The first tap focuses the row, so the panel shows its help; a tap on the focused row changes it (`RowTouch.of`): a switch flips, a choice opens its options and a slider its popover (below); a row that opens something (a screen, a dialog, the system Settings) opens on the first tap. A switch and the arrows of a choice take their own taps (the row is focused too, the value changes at once). An unavailable row plays the error cue. A tab is tapped to select it |
 
-**Appearance** (`AppearanceForm`, the native rows of Android's `nativeSettings`): the Appearance tab has Theme (Dark,
-Light), Color palette (all eight; the value shows a dot of the palette's main hue, `hsl(accent, 90, 60)`, and the panel
+**Appearance** (`AppearanceForm`, the native rows of Android's `nativeSettings`): the Appearance tab has Theme (Auto,
+Light, Dark; [The theme and the system's mode](#the-theme-and-the-systems-mode)), Color palette (all eight; the value shows a dot of the palette's main hue, `hsl(accent, 90, 60)`, and the panel
 the main, secondary and accent colors as 120 × 72 swatches), Clock (System, 12-hour, 24-hour), DELOS background (all
 eleven; in the light look its help says that it stands still), Interface scale (Automatic, or 80 to 120 % in steps of 5;
 the arrows hold at both ends) and Animations (Full, Reduced); Interface sounds sits in the Audio tab and Interface haptics in the Controls tab, all under the Interface section (Interface haptics, and its side
@@ -3952,9 +3968,13 @@ verified: any device, and with it the presentation times and the figures themsel
 - Readable colours and the smallest text (2026-12-24): before and after in an iPhone 18 Pro Max and an iPad Pro 11-inch simulator, and with
   `-DelosStage` in both windows of iPhone Duo: the stream menu over a white picture in German and Ukrainian, the statistics, Home, Game info,
   Settings, App settings, Artwork, the start screen and the side menu in the light theme.
+- The Auto theme (2026-12-28): the system's mode switched while DELOS was in sight and while it was away, recorded and read frame by frame in an
+  iPhone 18 Pro Max, an iPad Pro 11-inch and an Apple TV 4K simulator (iOS and tvOS 27.2); no frame showed the wrong theme.
 
 ### Not verified
 
+- The Auto theme on a device, on systems before iOS and tvOS 27, with a real change of the Mac's mode, and coming back to a stream in Picture in
+  Picture after a change; the frame rate of the cross-fade was not measured.
 - Readable colours over a real stream and on Apple TV and the Mac: only the unit tests and the simulators above.
 - The library filter and the compact home on a device, a controller and tvOS: the screens were looked at on an iPhone
   simulator with a debug-only fake PC (never committed) in `-DelosStage` windows, driven by launch arguments; Y, X, B and

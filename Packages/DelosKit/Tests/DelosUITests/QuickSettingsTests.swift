@@ -33,7 +33,7 @@ import Testing
             Issue.record("theme is not a choice")
             return
         }
-        #expect(theme == L("shell_side_theme_light") && themes.count == 2 && themeIndex == 1)
+        #expect(theme == L("settings_native_theme_light") && themes.count == 3 && themeIndex == 1)
         guard case let .choice(background, backgrounds, backgroundIndex) = value(AppearanceForm.background) else {
             Issue.record("background is not a choice")
             return
@@ -46,8 +46,8 @@ import Testing
 
     @Test func steppingChangesOnlyTheRowsSetting() throws {
         let start = Appearance()
-        let light = try #require(QuickSettings.step(AppearanceForm.theme, by: 1, from: start))
-        #expect(!light.dark && light.background == start.background && light.sounds == start.sounds)
+        let light = try #require(QuickSettings.step(AppearanceForm.theme, by: -1, from: start))
+        #expect(light.theme == .light && light.background == start.background && light.sounds == start.sounds)
         let quiet = try #require(QuickSettings.step(AppearanceForm.sounds, by: 1, from: start))
         #expect(!quiet.sounds && quiet.dark)
         let still = try #require(QuickSettings.step(AppearanceForm.haptics, by: -1, from: start))

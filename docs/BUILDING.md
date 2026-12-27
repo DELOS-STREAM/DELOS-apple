@@ -76,7 +76,7 @@ reads what the layout reported (`AppScene.safeArea`), never the window's insets.
 
 Debug builds read launch arguments for screenshots of each background, theme and palette: `-DelosBackground <kind>`
 (`aurora`, `tide`, `silk`, `contour`, `nebula`, `plasma`, `lava`, `caustics`, `bokeh`, `orbit` or `still`),
-`-DelosTheme light`, `-DelosPalette <name>` (`delos`, `ember`, `rose`, `orchid`, `dusk`, `iris`, `graphite` or `mint`),
+`-DelosTheme <auto|light|dark>`, `-DelosPalette <name>` (`delos`, `ember`, `rose`, `orchid`, `dusk`, `iris`, `graphite` or `mint`),
 `-DelosScale <percent>` (the interface scale, 80 to 120), `-DelosBarZoom <factor>` (the status and hint bars' zoom, 0.8 to 1.6, default 1.15; debug builds), `-DelosClock <format>` (`system`, `h12` or `h24`),
 `-DelosBattery <percent>` (a battery for the status bar, which a simulator lacks; `c` after the number: charging, such
 as `40c`) and, once a profile exists, `-DelosSettings <tab>` (`stream`, `audio`, `controls` or `appearance`), which

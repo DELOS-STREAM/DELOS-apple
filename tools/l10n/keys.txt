@@ -430,8 +430,6 @@ shell_side_offline
 shell_side_pc_streaming
 shell_side_pc_connecting
 shell_side_theme
-shell_side_theme_dark
-shell_side_theme_light
 shell_side_background
 shell_side_sounds
 shell_side_haptics
@@ -500,9 +498,11 @@ settings_tab_appearance
 settings_tab_appearance_description
 settings_native_section_interface
 settings_native_theme_title
+settings_native_theme_auto
 settings_native_theme_dark
 settings_native_theme_light
 settings_native_theme_description
+settings_native_help_theme_auto
 settings_native_help_theme_dark
 settings_native_help_theme_light
 settings_native_palette_title

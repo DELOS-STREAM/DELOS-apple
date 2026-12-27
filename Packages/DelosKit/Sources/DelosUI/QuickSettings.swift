@@ -18,9 +18,9 @@ enum QuickSettings {
         let theme = SettingRow(
             id: AppearanceForm.theme, tab: .appearance, section: "", icon: Symbols.darkMode, label: L("shell_side_theme"),
             value: .choice(
-                label: L(appearance.dark ? "shell_side_theme_dark" : "shell_side_theme_light"),
-                options: AppearanceForm.themes.map { L($0 ? "shell_side_theme_dark" : "shell_side_theme_light") },
-                selected: AppearanceForm.themes.firstIndex(of: appearance.dark)),
+                label: AppearanceForm.label(appearance.theme),
+                options: AppearanceForm.themes.map(AppearanceForm.label),
+                selected: AppearanceForm.themes.firstIndex(of: appearance.theme)),
             help: "")
         let materialYou = SettingRow(
             id: AppearanceForm.materialYou, tab: .appearance, section: "", icon: Symbols.systemColors, label: L("shell_side_material_you"),

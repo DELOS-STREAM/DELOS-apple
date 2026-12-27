@@ -32,10 +32,20 @@ public enum EdgeBlur: String, CaseIterable, Codable, Sendable {
     }
 }
 
+/// Settings → Appearance → Theme, in the row's order (owner, 2026-12-27; `ThemeChoice`, AppearanceStore.kt). ``auto`` follows the system's
+/// dark / light mode (`SystemTheme` in DelosUI).
+public enum ThemeChoice: String, CaseIterable, Sendable {
+    case auto, light, dark
+}
+
 /// Settings → Appearance. The defaults are the first-run look of DELOS for Android (owner, 2026-11-16): DELOS palette,
 /// dark theme, Contour background, game colors and game backgrounds on (blur 5, opacity 80 %), interface scale Automatic.
 public struct Appearance: Codable, Equatable, Sendable {
+    /// The dark theme rather than the light one. Under Auto it keeps the last of the two: that is what a version without Auto shows. Which
+    /// theme shows is `showsDark` in DelosUI.
     public var dark = true
+    /// The theme is Auto (Android's `ui_theme`).
+    public var followSystem = false
     /// The interface takes its colors from the system instead of the palette (`ui_material_you`): on the Mac the accent
     /// color of System Settings → Appearance. iPhone, iPad and Apple TV have no system color to follow.
     public var materialYou = false
@@ -63,6 +73,15 @@ public struct Appearance: Codable, Equatable, Sendable {
 
     public init() {}
 
+    /// The chosen theme.
+    public var theme: ThemeChoice {
+        get { followSystem ? .auto : dark ? .dark : .light }
+        set {
+            followSystem = newValue == .auto
+            if !followSystem { dark = newValue == .dark }
+        }
+    }
+
     /// The stage's size factor of ``interfaceSize`` (`StageSizing.size` in DelosUI).
     public var stageSize: Double { InterfaceSize.factor(interfaceSize) }
 
@@ -73,6 +92,7 @@ public struct Appearance: Codable, Equatable, Sendable {
         let d = Appearance()
         func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T { (try? c.decodeIfPresent(T.self, forKey: key)) ?? fallback }
         dark = value(.dark, d.dark)
+        followSystem = value(.followSystem, d.followSystem)
         materialYou = value(.materialYou, d.materialYou)
         palette = value(.palette, d.palette)
         clock = value(.clock, d.clock)

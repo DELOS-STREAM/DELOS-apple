@@ -29,6 +29,31 @@ import Testing
         #expect(saved.contains("interfaceSize"))
     }
 
+    /// AutoThemeTest.kt `everyChoiceIsReadBack` and `autoLeavesTheLastFixedThemeForVersionsWithoutIt`.
+    @Test func everyThemeIsReadBackAndAutoKeepsTheLastFixedOne() throws {
+        let suite = "delos.tests.\(UUID().uuidString)"
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let store = AppearanceStore(suiteName: suite)
+        var a = Appearance()
+        #expect(a.theme == .dark)
+        for fixed in [ThemeChoice.light, .dark] {
+            a.theme = fixed
+            store.save(a, profile: "a")
+            #expect(store.load(profile: "a").theme == fixed)
+            a.theme = .auto
+            store.save(a, profile: "a")
+            #expect(store.load(profile: "a").theme == .auto)
+            #expect(store.load(profile: "a").dark == (fixed == .dark))
+        }
+    }
+
+    /// A profile saved before Auto existed keeps its theme, and so does one with a value this version does not know.
+    @Test func aProfileWithoutAutoKeepsItsTheme() throws {
+        for (json, theme) in [(#"{"dark":true}"#, ThemeChoice.dark), (#"{"dark":false}"#, .light), (#"{"dark":false,"followSystem":"sepia"}"#, .light), ("{}", .dark)] {
+            #expect(try JSONDecoder().decode(Appearance.self, from: Data(json.utf8)).theme == theme)
+        }
+    }
+
     @Test func settersClampToTheRanges() {
         var a = Appearance()
         a.heroOpacity = 140

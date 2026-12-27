@@ -113,31 +113,31 @@ public struct DelosColors: Equatable, Sendable {
     public let accentHue: Double
     public let accent2Hue: Double
     public let accent3Hue: Double
-    public let bg: RGBA
-    public let bg2: RGBA
-    public let surface: RGBA
-    public let surface2: RGBA
-    public let surface3: RGBA
-    public let line: RGBA
-    public let text: RGBA
-    public private(set) var text2: RGBA
+    public internal(set) var bg: RGBA
+    public internal(set) var bg2: RGBA
+    public internal(set) var surface: RGBA
+    public internal(set) var surface2: RGBA
+    public internal(set) var surface3: RGBA
+    public internal(set) var line: RGBA
+    public internal(set) var text: RGBA
+    public internal(set) var text2: RGBA
     /// Variable: text over a game background takes a more legible one (``Legibility``).
     public var text3: RGBA
-    public let accent: RGBA
-    public let accent2: RGBA
-    public let accent3: RGBA
+    public internal(set) var accent: RGBA
+    public internal(set) var accent2: RGBA
+    public internal(set) var accent3: RGBA
     /// ``accent``, ``accent2`` and ``accent3`` as the color of a text or an icon on the theme's surfaces; the tokens themselves are
     /// fills and lines (``makeLegible()``).
-    public private(set) var accentText: RGBA
-    public private(set) var accent2Text: RGBA
-    public private(set) var accent3Text: RGBA
+    public internal(set) var accentText: RGBA
+    public internal(set) var accent2Text: RGBA
+    public internal(set) var accent3Text: RGBA
     /// What sits on an ``accent`` fill and on an ``accent3`` fill (``Legibility/inkOn(_:ink:hue:)``).
-    public private(set) var onAccent: RGBA
+    public internal(set) var onAccent: RGBA
     /// A mark (a tick, a switch's knob) on an ``accent2`` fill or on the gradient from ``accent`` to it (``Legibility/markOn(_:ink:hue:)``).
-    public private(set) var onAccent2: RGBA
-    public private(set) var onAccent3: RGBA
-    public let glow: RGBA
-    public let scrim: RGBA
+    public internal(set) var onAccent2: RGBA
+    public internal(set) var onAccent3: RGBA
+    public internal(set) var glow: RGBA
+    public internal(set) var scrim: RGBA
     /// The saturation of the backgrounds (the palette's), percent: what ``inPalette(_:)`` scales by.
     public let baseSat: Double
 
@@ -275,10 +275,10 @@ public struct DelosColors: Equatable, Sendable {
         return colors
     }
 
-    /// The colors [appearance] chooses, with the system's color where it follows it.
+    /// The colors [appearance] chooses, with the system's color and the system's dark / light mode where it follows them.
     @MainActor public init(_ appearance: Appearance) {
         self.init(
-            palette: Palette(appearance.palette), dark: appearance.dark,
+            palette: Palette(appearance.palette), dark: appearance.showsDark,
             materialYou: appearance.materialYou && SystemAccent.supported, systemHue: SystemAccent.hue)
     }
 

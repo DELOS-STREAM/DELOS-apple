@@ -506,7 +506,7 @@ final class InterfaceTest {
             + " low_power=\(word(ProcessInfo.processInfo.isLowPowerModeEnabled)) heat=\(InterfaceTestLog.heat(ProcessInfo.processInfo.thermalState.rawValue))")
         let glass = if #available(iOS 26, tvOS 26, macOS 26, *), !LightLook.on { "liquid" } else { "plate" }
         log.line("look background=\(look.background.rawValue) game_background=\(word(look.heroBackground)) blur=\(look.heroBlur) opacity=\(look.heroOpacity)%"
-            + " edge_blur=\(look.edgeBlur.rawValue) glass=\(glass) light_look=\(word(LightLook.on)) plain_covers=\(word(PlainCovers.on)) reduced_motion=\(word(reducedMotion)) theme=\(look.dark ? "dark" : "light")"
+            + " edge_blur=\(look.edgeBlur.rawValue) glass=\(glass) light_look=\(word(LightLook.on)) plain_covers=\(word(PlainCovers.on)) reduced_motion=\(word(reducedMotion)) theme=\(look.showsDark ? "dark" : "light")"
             + " video_renderer=\(RendererChoice.read().rawValue)")
         log.line("library apps=\(library(actions).count) pcs=\(actions.hosts.paired.count) profiles=\(actions.profiles.profiles.all.count)"
             + " covers=\(word(actions.artwork.enabled)) metadata=\(word(actions.metadata.enabled))")
