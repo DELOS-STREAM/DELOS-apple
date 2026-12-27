@@ -176,6 +176,10 @@ struct StreamDuo: Equatable {
     /// or the controls'.
     func messageHalves(touch: Bool) -> (first: CGRect, second: CGRect)? { duo.pose == .book && !touch ? halves : nil }
 
+    /// The book's stream menu has the right half alone (``menu``), so what an input-only stream's message has on the left one stays beside it; everywhere
+    /// else the message makes way for the open menu.
+    var messageStaysBesideMenu: Bool { duo.pose == .book }
+
     /// Where an input-only stream's message stands (``InputOnlyMessage``): where the picture would, clear of the camera and of the touch controls
     /// under it, and whole on one side of an active fold; with touch controls over the window ([touch]) on the side with fewer of them. Without them
     /// it is spread in the book (``messageHalves(touch:)``).

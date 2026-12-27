@@ -176,4 +176,18 @@ import Testing
             #expect((stream.messageHalves(touch: false) != nil) == (duo.pose == .book) && stream.messageHalves(touch: true) == nil)
         }
     }
+
+    /// Beside the open stream menu the message stays only where the menu leaves its half alone, with touch controls and without, at the same place.
+    @Test func theMessageStaysBesideTheBooksMenu() {
+        for window in DuoTests.all {
+            let duo = Duo(window)
+            for touch in [false, true] {
+                let stream = StreamDuo(duo, aspect: 16.0 / 9, touch: touch, camera: 0)
+                #expect(stream.messageStaysBesideMenu == (duo.pose == .book), "\(duo.pose)")
+                guard stream.messageStaysBesideMenu else { continue }
+                let room = stream.messageHalves(touch: touch)?.first ?? stream.message(touch: touch)
+                #expect(room == stream.half(left: true) && !room.intersects(stream.menu), "\(touch)")
+            }
+        }
+    }
 }

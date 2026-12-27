@@ -1889,7 +1889,8 @@ their UUID in either case, never by the name. The host sends one black picture a
   stage px clear (`InputOnlyFit`, design system L19), and goes while they leave no room or while the stream menu is open. It takes no touch
   and no focus. On iPhone Duo it stands where the picture would (`StreamDuo.message(touch:)`). In the book without touch controls both halves have
   a part of it (`StreamDuo.messageHalves(touch:)`): left what this is, right what the fingers do and how the stream menu opens. With the
-  controls it is whole on the left half; in the clamshell the lower half has the menu's tiles or the controls.
+  controls it is whole on the left half. The open menu has the right half alone, so the left one keeps its message
+  (`StreamDuo.messageStaysBesideMenu`); in the clamshell the lower half has the menu's tiles or the controls.
 - **Stream menu:** Resume, Keyboard, Touch (iPhone and iPad), More and Disconnect. Quit app would ask the host to end the app that runs on
   the PC, whoever started it; Disconnect ends this device's input only. More has no Zoom and no Visuals, there is no Screenshot button, and
   the menu's tour waits for a stream with all tiles. An open page fades the name and the hints out where it covers them, on every stage.

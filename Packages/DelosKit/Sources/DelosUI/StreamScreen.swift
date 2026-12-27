@@ -924,24 +924,28 @@ struct StreamContent: View {
 
     /// The message of an input-only stream: from the loader's end on, away while the stream menu is open.
     @ViewBuilder private func inputOnlyMessage(_ duo: StreamDuo?) -> some View {
-        if let duo, let halves = duo.messageHalves(touch: touchShown) {
-            inputOnlyMessage(.title, duo, room: halves.first)
-            inputOnlyMessage(.guide, duo, room: halves.second)
+        if let duo, duo.messageStaysBesideMenu {
+            // One view with and without touch controls, which may be switched in the menu beside it
+            let halves = duo.messageHalves(touch: touchShown)
+            inputOnlyMessage(halves == nil ? .whole : .title, duo, room: halves?.first ?? duo.message(touch: touchShown), stays: true)
+            if let halves { inputOnlyMessage(.guide, duo, room: halves.second) }
         } else {
             inputOnlyMessage(.whole, duo, room: duo?.message(touch: touchShown))
         }
     }
 
-    private func inputOnlyMessage(_ part: InputOnlyMessage.Part, _ duo: StreamDuo?, room: CGRect?) -> some View {
+    /// [stays]: also while the stream menu is open.
+    private func inputOnlyMessage(_ part: InputOnlyMessage.Part, _ duo: StreamDuo?, room: CGRect?, stays: Bool = false) -> some View {
         let stage = duo.flatMap { duo in room.map { duo.stage(in: $0) } } ?? stage
         return InputOnlyMessage(
-            shown: controller.phase == .streaming && statsArrived && !controller.menuOpen, part: part,
+            shown: controller.phase == .streaming && statsArrived && (stays || !controller.menuOpen), part: part,
             controls: controlPlaces(duo).map { box in
                 let box = box.offsetBy(dx: -(room?.minX ?? 0), dy: -(room?.minY ?? 0))
                 return HintBox(left: box.minX / stage.scale, top: box.minY / stage.scale, right: box.maxX / stage.scale, bottom: box.maxY / stage.scale)
             },
             // The clamshell's menu stands there already
-            menuHint: menuStays ? nil : FirstUseHintTexts.stream(currentTutorialInput(), tutorialDevice(settings)))
+            menuHint: menuStays ? nil : FirstUseHintTexts.stream(currentTutorialInput(), tutorialDevice(settings)),
+            menuOpen: controller.menuOpen)
             .ignoresSafeArea()
             .streamPart(room, of: duo)
             .overVideoColors()

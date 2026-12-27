@@ -45,7 +45,7 @@ enum InputOnlyFit {
 
 /// What an input-only stream shows in place of the picture: what this is and how the stream menu opens ([menuHint], the first stream's hint
 /// for the input in hand). In iPhone Duo's book its [part]s stand on both sides of the fold. It stands between the on-screen [controls] and goes while they leave no room for it, or while it is not [shown]
-/// (the stream menu is open). It takes no touch and no focus.
+/// (the stream menu is open, but for the book's left half). It takes no touch and no focus.
 struct InputOnlyMessage: View {
     enum Part {
         /// What this is, and how the menu opens.
@@ -59,7 +59,10 @@ struct InputOnlyMessage: View {
     /// The controls that show, stage px of this view's stage.
     var controls: [HintBox] = []
     let menuHint: HintContent?
+    /// The stream menu is open beside the message: how it opens fades, its room stays, so nothing moves.
+    var menuOpen = false
     @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
         let content = stage.contentArea(.edge, .edge)
@@ -68,12 +71,15 @@ struct InputOnlyMessage: View {
         ZStack {
             if shown {
                 InputOnlyLayout(boxes: InputOnlyFit.boxes(area, controls: controls), scale: stage.px(1)) {
-                    InputOnlyText(part: part, menuHint: menuHint).entranceScope()
+                    InputOnlyText(part: part, menuHint: menuHint, menuOpen: menuOpen).entranceScope()
                 }
+                // Touch controls switched in the open menu: the message glides to the room they leave
+                .animation(reduced ? .easeOut(duration: Motion.fade / 1000) : DuoMotion.turn.animation, value: controls)
                 // The elements enter one after the other; the light look has no staggered entrance, there the message fades in whole
                 .transition(.asymmetric(
                     insertion: LightLook.on ? .opacity.animation(Motion.out(Motion.fade)) : .identity,
-                    removal: .opacity.animation(.easeIn(duration: Motion.exit / 1000))))
+                    // The menu's heading comes where the guide was
+                    removal: .opacity.animation(part == .guide ? DuoMotion.sideOut : .easeIn(duration: Motion.exit / 1000))))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -104,6 +110,7 @@ private struct InputOnlyLayout: Layout {
 private struct InputOnlyText: View {
     let part: InputOnlyMessage.Part
     let menuHint: HintContent?
+    let menuOpen: Bool
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
 
@@ -144,6 +151,8 @@ private struct InputOnlyText: View {
                     GlyphTextView(text: menuHint.text, size: 21, color: colors.text2, alignment: .center)
                 }
                 .staggerEntrance(index: place(first + 2))
+                .opacity(menuOpen ? 0 : 1)
+                .animation(.easeOut(duration: Motion.fade / 1000), value: menuOpen)
             }
         }
     }
