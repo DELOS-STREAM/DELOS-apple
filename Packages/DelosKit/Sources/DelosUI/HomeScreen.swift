@@ -341,6 +341,15 @@ struct HomeScreen: View {
             .duoColumn(duo?.fold != nil && visible.isEmpty ? duo : nil, whole: false)
             // The screen under the sheet blurs like under every layer
             .modifier(LayerBackdropBlur(active: sheetOpen))
+            if let duo, duo.fold != nil, let side = duo.side, visible.isEmpty {
+                // and on the other the player's time and stream settings, without a paired PC how to pair one
+                Group { if content == .noPC { PairDuoSide() } else { ProfileDuoSide(actions: actions) } }
+                    .staggerEntrance(index: 1, base: Motion.menuDelay)
+                    .environment(\.stage, duo.stage(in: side))
+                    .duoPlaced(side, in: duo)
+                    .modifier(LayerBackdropBlur(active: sheetOpen))
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
+            }
             sheet(listed: listed)
                 // On iPhone Duo like every dialog: it stays where the closed device has it, never in the fold
                 .duoLayer()
