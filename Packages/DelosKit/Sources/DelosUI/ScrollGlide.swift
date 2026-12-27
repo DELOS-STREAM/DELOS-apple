@@ -244,6 +244,11 @@ final class ScrollGlide: NSObject {
         apply(target)
     }
 
+    /// Puts the platform scroll view at [target], where the SwiftUI position is already, after a change of its content or insets moved it.
+    func reach(_ target: Double) {
+        if link == nil { native?.glideOffset += target - geometry.offset }
+    }
+
     func stop() {
         if link != nil, let native {
             // A layered glide puts the platform scroll view where its layer is; the SwiftUI position learns where the glide left

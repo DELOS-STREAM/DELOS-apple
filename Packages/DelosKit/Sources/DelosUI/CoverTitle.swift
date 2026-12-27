@@ -17,6 +17,10 @@ struct CoverTitle: Equatable {
                    inset: (wide ? 44 : 26) * scale, bottom: (wide ? 40 : 26) * scale, fit: scale < 1)
     }
 
+    /// The title's size on iPhone Duo's cover at [scale]: the closed display's (``of(_:wide:)`` at 0.55) grown with the cover, whose row is scaled as a
+    /// whole from one pose to another.
+    static func whole(_ scale: Double, wide: Bool) -> Double { scale * (wide ? 78 : 49) }
+
     /// The size of a fit title: [size] shrunk, down to ``minFit`` of it, until its longest word, [widest] wide at [size], fits
     /// [room] (the cover's width minus both insets, same units as [widest]). 3 % of the room stay free: the word laid out at the
     /// smaller size is a pixel or two wider than the measurement scaled down.

@@ -1742,6 +1742,7 @@ public struct DelosRoot: View {
         self.kishiNotice = kishiNotice
         #endif
         navigator.cancelRepeats = { [weak input] in input?.cancelRepeats() }
+        navigator.screenChanged = { DuoDevice.shared.screenChanged() }
     }
 
     /// iPhone Duo's rail with the values of [bar].

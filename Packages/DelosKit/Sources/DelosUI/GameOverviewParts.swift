@@ -605,6 +605,8 @@ struct GameInfoHint: View {
     var layered = false
     /// The game whose cover the hint is in: a finger swiping that cover up fills the touch chevrons as it goes.
     var appID: Int?
+    /// The chip has the room for its words; the glyph stands alone without them (iPhone Duo's narrow covers).
+    var words = true
     @Environment(\.overviewLauncher) private var launcher
     @Environment(\.delosColors) private var colors
     /// The pill is dark in every theme.
@@ -627,12 +629,14 @@ struct GameInfoHint: View {
         let tappable = kind == .touch || kind == .pointer
         HStack(spacing: stage.px(10)) {
             glyph
-            Text(L(kind == .touch ? "overview_swipe_up_game_info" : "overview_game_info"))
-                .font(DelosFonts.figtree(stage.tpx(20), .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
+            if words {
+                Text(L(kind == .touch ? "overview_swipe_up_game_info" : "overview_game_info"))
+                    .font(DelosFonts.figtree(stage.tpx(20), .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+            }
         }
-        .padding(.leading, stage.px(14))
+        .padding(.leading, stage.px(words ? 14 : 18))
         .padding(.trailing, stage.px(18))
         .frame(height: stage.px(48))
         .background {

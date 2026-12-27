@@ -292,7 +292,7 @@ public enum DuoMotion {
     public static let unfold = Animation.timingCurve(0.42, 0.02, 0.16, 1, duration: 0.88)
     /// It stands this long on the open display first, while iOS's own blur clears.
     static let hold = Duration.milliseconds(320)
-    /// The change of the pose that runs now or ran last, for what glides by a state of its own (the library's first cover and its row).
+    /// The change of the pose that runs now or ran last, for what glides by a state of its own (the library's row).
     @MainActor static var current: Animation?
     /// ``Duo/side`` fades in while the column nears its place.
     @MainActor static var side: Animation { current == nil ? .easeOut(duration: 0.2) : .easeOut(duration: 0.42).delay(0.5) }

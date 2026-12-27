@@ -113,8 +113,16 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   window), `column` where a screen stands (unfolded the leading half, in the clamshell the half above the fold), `side` its panel (between the fold and
   the rail, or below the fold). `DelosRoot` gives a screen its column (`duoColumn`), the library the whole of `main`, and is the only place that turns a
   pose into a layout. One stage scale in every pose; the interface scale does not count, its row is hidden.
-- **Motion.** What glides must know its size of the moment: a view that appears on the way (the row's edge mirror) would come in its final size
-  (`CoverGlide`). Text gets its final width at once and cross-fades. `side` and the library's boxes fade in at the end (`DuoMotion.side`).
+- **Motion.** The library's row is scaled as a whole (`DuoRowGlide`) about the cover it holds, and `DuoGapGlide` brings the covers beside it from their old
+  distance, all in the pose's one animation. The row's content has its new length at once, so the last cover rests at the new end from the first frame.
+  What does not grow with a cover (badges, the hint, the ring, a placeholder title's distance from the hint) is scaled against the row (`CoverTurn`): the
+  turn starts in a change of its own, without an animation, and settles in the next, because the change that brings the new covers has none. No cover
+  dissolves at the row's edges meanwhile (`RowSpots.rest`), for its place there is not where it is drawn.
+  The game's name or logo is laid out at its new size at once and scaled there from the old one (`HomeDuoNameGlide`). The streaming time and the badges keep
+  their views, so they travel; only what the narrower column has no room for comes and goes. A description whose lines fit the closed display's width in the
+  wide column too keeps them and travels; a longer one breaks its lines anew and cross-fades, with the lines it came in with (`KeepsLines`). `side` and the
+  library's boxes fade in at the end (`DuoMotion.side`). `DuoDevice.settling` lasts 1.5 s from a change of the pose; another screen ends it, which only the
+  navigator that is shown reports (`Navigator.screenChanged`).
 - **From one layout to another.** `DuoChange.plan` alone decides what a report of the window does, and `DelosRoot` does it: `set` (the layout is there at
   once: the first report, no layout, or an upright or a stream's layout in place of the held picture), `glide` (in by `DuoMotion.animation(from:to:reduced:)`,
   which is none towards the outer display) or `hold` (the closed picture first, then the glide). With reduced motion the picture fades out, changes and
@@ -150,8 +158,15 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   at the trailing edge, under the camera; in the other poses the ordinary top bar is back. The background is one rectangle on the trailing
   top corner (`Duo.backdrop`), and scrims inside `main` use `duoBleed()`. The side menu stands at the leading edge, in the clamshell above the fold (`Duo.menu`).
 - **The library** (`HomeDuoLayout`): closed a column; unfolded a dashboard, the words over the fold's leading side, `HomeDuoBoxes` (picture, how long, when it
-  came out) over the other, one row under both whose second cover starts at the boxes; upright and in the clamshell one layout, words above the fold and
-  covers below. Up from a cover leads to the picture, from there to the rail.
+  came out) over the other, one row under both; upright and in the clamshell one layout, words above the fold and covers below. Up from a cover leads to the
+  picture, from there to the rail.
+  - Every cover keeps its ratio in every pose, the wide first one 988:450 and the others 2:3 (`CoverGeometry`). The width decides the row's height: closed and
+    upright the wide cover with its ring is as wide as the content, open it ends before the fold, flat and bent alike. A library without descriptions has a
+    higher row (420) while the display is flat.
+  - Flat the fold does not exist for the row. Partly open the gap after the first cover is wider (`CoverGeometry.firstExtra`), so the second one starts past
+    the fold; the words and the boxes do not move.
+  - Closed, the room above the row goes to the description (up to six lines, as many as the text needs) and the title (`HomeDuoLayout.block`).
+  - A chip on a narrow cover shows its icon alone where its words do not fit (`HomeDuoChips`); in another pose the two cross-fade (`DuoChipFade`).
 - **The panels.** `DuoSide` picks the panel of the screen in front.
 - **The stream** has the whole window and divides it itself (`StreamDuo`): closed and tall, the whole picture with the controls below it; open, book
   and tent, the picture over the window; clamshell, the picture above and DELOS Geranos below, or without touch controls the menu's

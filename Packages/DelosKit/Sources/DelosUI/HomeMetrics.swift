@@ -7,13 +7,11 @@ import Foundation
 struct CoverGeometry: Equatable {
     let scale: Double
     let start: Double
-    /// The first cover's width where it is not three covers and two gaps (iPhone Duo, ``HomeDuoLayout``).
-    var wideWidth: Double?
     /// The covers have room for the Game info hint also on a compact stage.
     var roomy = false
     /// The other covers rest this much nearer to the edge than the first one, whose focus grows to the left alone (iPhone Duo).
     var restShift = 0.0
-    /// More room after the first cover than between the others: iPhone Duo's fold lies there.
+    /// More room after the first cover than between the others: partly open, iPhone Duo's fold lies there.
     var firstExtra = 0.0
 
     static let prototypeTile = 300.0, prototypeHeight = 450.0, prototypeGap = 44.0, prototypeCorner = 26.0
@@ -27,7 +25,7 @@ struct CoverGeometry: Equatable {
     /// Between two covers: the prototype's 44 scaled, but at least the focus spacing rule's room for a focused cover
     /// (``HomeCompact/coverGap(_:)``: 45.6 at scale 1). The wide first cover keeps the prototype's 44 inside it.
     var gap: Double { HomeCompact.coverGap(scale) }
-    var wide: Double { wideWidth ?? 3 * tile + 2 * Self.prototypeGap * scale }
+    var wide: Double { 3 * tile + 2 * Self.prototypeGap * scale }
     var corner: Double { Self.prototypeCorner * scale }
 
     /// The room after the last cover (`CoverGeometry.endPadding`): the focused wide first cover grows only to the left, so
@@ -45,6 +43,12 @@ struct CoverGeometry: Equatable {
 
     /// How far the row is scrolled when cover [index] rests at its start, stage pixels.
     func restPlace(_ index: Int) -> Double { itemStart(index) + (index == 0 ? 0 : restShift) }
+
+    /// ``restPlace(_:)`` in a row of [count] covers [room] wide, which scrolls no further than its end.
+    func restPlace(_ index: Int, of count: Int, in room: Double) -> Double {
+        let content = start + itemStart(count - 1) + (count == 1 ? wide : tile) + endPadding(start: start)
+        return min(restPlace(index), max(content - room, 0))
+    }
 
     static let standard = CoverGeometry(scale: 1, start: 150)
 }
@@ -88,7 +92,7 @@ struct HomeMetrics: Equatable {
     /// The standard layouts' room above and below the covers, and the compact one's.
     static let standardRowPad = 40.0, compactRowPad = 48.0
 
-    /// [duo]: iPhone Duo's layout, whose covers are larger where the library has nothing to show above them ([rich] false).
+    /// [duo]: iPhone Duo's layout, whose covers are larger flat open where the library has nothing to show above them ([rich] false).
     init(stage: Stage, duo pose: Duo? = nil, rich: Bool = true) {
         compact = stage.compact
         duo = HomeDuoLayout(stage: stage, duo: pose, rich: rich)

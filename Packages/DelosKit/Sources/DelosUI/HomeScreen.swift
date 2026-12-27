@@ -1150,10 +1150,13 @@ struct GameLibrary: View {
                     .equatable()
                     // Another pose of iPhone Duo: the covers have their new places at once, and the row as a whole glides there from its old size
                     .transaction(value: covers) { if duo != nil { $0.animation = nil } }
-                    .modifier(DuoRowGlide(shift: rowGlide, anchor: CGPoint(x: place(current) + stage.px(start + (current == 0 ? 0 : -covers.restShift)), y: stage.px(metrics.rowPad))))
+                    .modifier(DuoRowGlide(shift: rowGlide, anchor: CGPoint(x: stage.px(start + covers.itemStart(current)), y: stage.px(metrics.rowPad))))
                     .anchoredRowContent(follow)
                     .focusDrivenScroll()
             }
+            // In another pose the row's content has its new length at once: with one on its way the last covers could not rest at the new end.
+            // The row then has its new height on the stage at once too, which its glide makes up for
+            .transaction(value: covers) { if duo != nil { $0.animation = nil } }
             .environment(\.focusRun, follower.running)
             .entranceScope()
             .scrollClipDisabled()
@@ -1183,18 +1186,30 @@ struct GameLibrary: View {
                 reach: stage.px(max(metrics.fadeStart, metrics.fadeSolid) + EdgeDissolve.focusRoom + RowSpots.slack)), initial: true) { _, now in
                 spots.configure(now)
             }
-            // iPhone Duo turned or half folded has covers of another size: the focused one stays at the row's start
-            .onChange(of: DuoCovers(covers: covers, duo: duo)) { old, now in
+            // iPhone Duo turned or half folded has covers of another size or gap: the focused one stays where the row holds it
+            .onChange(of: DuoCovers(covers: covers, duo: duo, room: stage.width - metrics.rowInset, top: metrics.coverTop)) { old, now in
                 guard duo != nil, old.covers != now.covers else { return }
-                scroll(to: current)
+                // With a new pose the row scrolls once its new end is known, below
+                if !DuoDevice.shared.settling { scroll(to: current) }
                 guard let motion = now.motion(from: old) else { return rowGlide = .rest }
-                let rest = { (covers: CoverGeometry) in covers.start - (current == 0 ? 0 : covers.restShift) }
-                rowGlide = DuoRowShift(scale: old.covers.height / now.covers.height, x: stage.px(rest(old.covers) - rest(now.covers)))
-                withAnimation(motion) { rowGlide = .rest }
+                let shown = { (row: DuoCovers) in
+                    row.covers.start + row.covers.itemStart(current) - row.covers.restPlace(current, of: apps.count, in: row.room)
+                }
+                rowGlide = DuoRowShift(scale: old.covers.height / now.covers.height, x: stage.px(shown(old) - shown(now)), y: stage.px(old.top - now.top))
+                let turn = spots.rest()
+                withAnimation(motion) { rowGlide = .rest } completion: { spots.wake(turn) }
             }
             .onScrollGeometryChange(for: RowSpots.Geometry.self) { geometry in
-                RowSpots.Geometry(offset: geometry.contentOffset.x, viewport: geometry.containerSize.width)
-            } action: { _, now in spots.show(offset: now.offset, viewport: now.viewport) }
+                RowSpots.Geometry(offset: geometry.contentOffset.x, viewport: geometry.containerSize.width,
+                                  content: geometry.contentSize.width, end: GlideGeometry(geometry, axis: .horizontal).maxOffset)
+            } action: { old, now in
+                spots.show(offset: now.offset, viewport: now.viewport)
+                // Another pose, or the display's inset came or went, which moves the row by itself; a changed library leaves it where it is
+                guard duo != nil, old.end != now.end, DuoDevice.shared.settling || old.content == now.content else { return }
+                scroll(to: current)
+                // The same place as before is no scroll for SwiftUI, also where another end has moved the row from it
+                Task { follow.glide.reach(place(current)) }
+            }
             // The ends fade where covers go on behind them, so the first and the last cover's ring and glow stay whole; the
             // mask reaches far above and below the row for the focused cover's glow and ring
             .scrollEdgeFade(.horizontal, FadeEdges(
@@ -1312,7 +1327,12 @@ struct GameLibrary: View {
         }
     }
 
-    private func place(_ index: Int) -> Double { stage.px(metrics.covers.restPlace(index)) }
+    /// How far the row is scrolled when cover [index] rests. On iPhone Duo never past the row's end: closed, the scroll view counts the display's
+    /// inset under the rail to its content and would go further.
+    private func place(_ index: Int) -> Double {
+        let metrics = metrics, covers = metrics.covers
+        return stage.px(duo == nil ? covers.restPlace(index) : covers.restPlace(index, of: apps.count, in: stage.width - metrics.rowInset))
+    }
 
     /// Puts cover [index] at the row's start at once; a glide stops.
     private func scroll(to index: Int) {
@@ -1484,6 +1504,7 @@ private struct LibraryCovers: View, Equatable {
                 .environment(\.dissolveMirrored, true)
                 // Left to right, as Android's lazy row composes them
                 .staggerEntrance(index: min(index, Motion.staggerCap))
+                .modifier(DuoGapGlide(index: index, focused: focusedIndex, covers: covers))
                 .modifier(CoverDescent(app: app, distance: abs(index - focusedIndex), descent: descent))
             }
         }
@@ -1521,37 +1542,87 @@ private struct LibraryCovers: View, Equatable {
 private struct DuoRowShift: Equatable {
     var scale: Double
     var x: Double
-    static let rest = DuoRowShift(scale: 1, x: 0)
+    var y: Double
+    static let rest = DuoRowShift(scale: 1, x: 0, y: 0)
 }
 
-/// The scale of a badge or hint in a cover of the scaled row: from [from] to its own size with each turn of the pose. The turns are counted, for a
-/// scale that is 1 before and after would not animate at all.
-private struct ChipSize: ViewModifier, Animatable {
-    var from: Double
-    var turns: Double
-    var anchor = UnitPoint.center
-    @Environment(\.duo) private var duo
+/// What keeps its own size in a cover of the scaled row (``DuoRowGlide``), against the row's scale: from [from] back to 1 with each turn of the pose.
+/// The turns are counted, for a scale that is 1 before and after would not animate at all.
+struct CoverTurn: Equatable, Animatable {
+    private var from = 1.0
+    private var turns = 0.0
+    /// The turns as shown: the only part that animates.
+    private var shown = 0.0
 
-    init(from: Double, turns: Double) {
+    /// The row has its new size and is drawn at the old one: a change of its own, before the animated ``settle()``, for the one that brings the new
+    /// covers has no animation (``LibraryCovers``).
+    mutating func start(from: Double) {
         self.from = from
-        self.turns = turns
+        shown = turns
+        turns += 1
     }
+
+    mutating func settle() { shown = turns }
 
     nonisolated var animatableData: Double {
-        get { turns }
-        set { turns = newValue }
+        get { shown }
+        set { shown = newValue }
     }
 
-    func at(_ anchor: UnitPoint) -> ChipSize {
-        var size = self
-        size.anchor = anchor
-        return size
+    var scale: Double { 1 + (from - 1) * min(max(turns - shown, 0), 1) }
+}
+
+/// Draws at the scale of [turn] (``CoverTurn``): a badge or a hint of a cover at its own size in the scaled row, a name on its way to its new size.
+struct ChipSize: ViewModifier, Animatable {
+    var turn: CoverTurn
+    let anchor: UnitPoint
+    @Environment(\.duo) private var duo
+
+    nonisolated var animatableData: Double {
+        get { turn.animatableData }
+        set { turn.animatableData = newValue }
     }
 
     @ViewBuilder func body(content: Content) -> some View {
         // Elsewhere no effect at all: also one of 1 puts the text on other pixels
-        if duo == nil { content } else {
-            content.scaleEffect(from + (1 - from) * (1 - (turns.rounded(.up) - turns)), anchor: anchor)
+        if duo == nil { content } else { content.scaleEffect(turn.scale, anchor: anchor) }
+    }
+}
+
+/// The focus look of a cover of the row, whose ring keeps its width in the scaled row (``CoverTurn``).
+private struct CoverLook: ViewModifier, Animatable {
+    let focused: Bool
+    let corner: Double
+    /// The wide first cover grows to the left only.
+    let wide: Bool
+    var turn: CoverTurn
+
+    nonisolated var animatableData: Double {
+        get { turn.animatableData }
+        set { turn.animatableData = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.focusLook(focused, scale: CoverGeometry.focusScale, ring: CoverGeometry.ring * turn.scale, glowBlur: 80, glowY: 30, corner: corner,
+                          anchor: wide ? .trailing : .center, sweep: true, glowSpread: -18, gap: CoverGeometry.ringGap * turn.scale)
+    }
+}
+
+/// A chip in a cover of iPhone Duo's row, with its [words] or as the icon alone (``HomeDuoChips``): in another pose the one fades into the other,
+/// with the pose's own animation. Its place is the cover's at once, as everything else in the row (``DuoRowGlide``).
+private struct DuoChipFade<Chip: View>: View {
+    let words: Bool
+    let alignment: Alignment
+    @ViewBuilder let chip: (Bool) -> Chip
+    @Environment(\.duo) private var duo
+
+    var body: some View {
+        if duo == nil { chip(words) } else {
+            ZStack(alignment: alignment) {
+                if words { chip(true).fixedSize().transition(.opacity) } else { chip(false).transition(.opacity) }
+            }
+            .animation(DuoMotion.current, value: words)
+            .geometryGroup()
         }
     }
 }
@@ -1566,7 +1637,7 @@ private struct DuoRowGlide: ViewModifier {
         if duo == nil { content } else {
             // From the content's corner, not by a share of its size: in the first frame that is still the old one's
             content.scaleEffect(shift.scale, anchor: .topLeading)
-                .offset(x: shift.x + anchor.x * (1 - shift.scale), y: anchor.y * (1 - shift.scale))
+                .offset(x: shift.x + anchor.x * (1 - shift.scale), y: shift.y + anchor.y * (1 - shift.scale))
         }
     }
 }
@@ -1577,9 +1648,13 @@ private struct DuoCovers: Equatable {
     let covers: CoverGeometry
     let pose: DuoPose?
     let unfolded: Bool
+    /// The width the row shows itself in and where its covers' top is, stage pixels; asked by the row alone.
+    let room: Double, top: Double
 
-    init(covers: CoverGeometry, duo: Duo?) {
+    init(covers: CoverGeometry, duo: Duo?, room: Double = 0, top: Double = 0) {
         self.covers = covers
+        self.room = room
+        self.top = top
         pose = duo?.pose
         unfolded = duo?.unfolded ?? false
     }
@@ -1587,19 +1662,28 @@ private struct DuoCovers: Equatable {
     @MainActor func motion(from old: DuoCovers) -> Animation? { pose == old.pose && unfolded == old.unfolded ? nil : DuoMotion.current }
 }
 
-/// The size a cover has in this frame while iPhone Duo unfolds: the cover and its mirror in the row's edge are both drawn from it, so one that
-/// appears on the way has the size of the moment.
-private struct CoverGlide<Content: View>: View, Animatable {
-    var width: CGFloat
-    var height: CGFloat
-    @ViewBuilder let content: (CGSize) -> Content
+/// Between two of iPhone Duo's poses the row is scaled as a whole (``DuoRowGlide``), but its gaps are not in the covers' ratio, and partly open
+/// the first one reaches over the fold: cover [index] starts as far from cover [focused], which the row holds, as it stood and glides to its place.
+private struct DuoGapGlide: ViewModifier {
+    let index: Int
+    let focused: Int
+    let covers: CoverGeometry
+    @Environment(\.duo) private var duo
+    @Environment(\.stage) private var stage
+    /// Stage pixels still to go.
+    @State private var left = 0.0
 
-    nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(width, height) }
-        set { (width, height) = (newValue.first, newValue.second) }
+    @ViewBuilder func body(content: Content) -> some View {
+        if duo == nil { content } else {
+            content.offset(x: stage.px(left))
+                .onChange(of: DuoCovers(covers: covers, duo: duo)) { old, now in
+                    guard let motion = now.motion(from: old) else { return left = 0 }
+                    let away = { (covers: CoverGeometry) in covers.itemStart(index) - covers.itemStart(focused) }
+                    left = away(old.covers) * now.covers.height / old.covers.height - away(now.covers)
+                    withAnimation(motion) { left = 0 }
+                }
+        }
     }
-
-    var body: some View { content(CGSize(width: width, height: height)) }
 }
 
 /// Where the covers of Home's row lie in its content (points): after the leading room [start], at each one's start in the row,
@@ -1633,6 +1717,9 @@ final class RowSpots {
     struct Geometry: Equatable {
         let offset: Double
         let viewport: Double
+        let content: Double
+        /// How far the row scrolls.
+        let end: Double
     }
 
     /// Stage pixels added to the faded strips and the focus room for a cover to count as near an edge.
@@ -1643,6 +1730,25 @@ final class RowSpots {
     private var near: Set<Int> = []
     private var offset = 0.0
     private var viewport = 0.0
+    /// The row glides to another of iPhone Duo's poses (``DuoRowGlide``), where no cover is where its place and the offset say: only the row's own
+    /// fade shows at its edges.
+    private var resting = false
+    private var turns = 0
+
+    /// No cover dissolves until ``wake(_:)`` gets the number this returns.
+    func rest() -> Int {
+        turns += 1
+        resting = true
+        showAll()
+        return turns
+    }
+
+    /// The glide [turn] has ended; an earlier one than the last changes nothing.
+    func wake(_ turn: Int) {
+        guard turn == turns else { return }
+        resting = false
+        showAll()
+    }
 
     /// Cover [index]'s spot.
     func spot(_ index: Int) -> ScrollSpot {
@@ -1688,6 +1794,7 @@ final class RowSpots {
     }
 
     private func isNear(_ index: Int, _ layout: Layout) -> Bool {
+        guard !resting else { return false }
         let place = layout.places.place(index)
         let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
         return (to > -layout.reach && from < layout.reach) || (to > viewport - layout.reach && from < viewport + layout.reach)
@@ -2034,7 +2141,9 @@ struct GameTitle: View {
                 let box = CGSize(width: stage.px(min(metrics.logoWidth(stageWidth: stage.width), width)),
                                  height: stage.px(self.box ?? metrics.titleBox - 2 * metrics.logoPad))
                 // The chosen animated logo plays while anything may play: the focused game's logo is always on screen
-                LogoArt(logo: logo, animation: animation, box: box, playing: artMotion)
+                let fitted = self.box == nil ? box : HomeDuoTitle.fit(logo, box: box)
+                LogoArt(logo: logo, animation: animation, box: fitted, playing: artMotion)
+                    .modifier(HomeDuoNameGlide(size: self.box == nil ? nil : Double(fitted.height)))
                     .accessibilityElement()
                     .accessibilityLabel(app.title)
                     .modifier(TitleEntrance(key: key + "/logo", reduced: reduceMotion, travel: travel))
@@ -2043,7 +2152,7 @@ struct GameTitle: View {
                 let fit = box.map { HomeDuoTitle.fit(app.title, width: width, box: $0) }
                 let size = fit?.size ?? HomeLayout.titleSize(app.title, compact: metrics.compact)
                 let placeholder = GameArt(hostID: hostID, app: app)
-                VStack(alignment: .leading, spacing: stage.tpx(size) * (HomeDuoTitle.line - 1.24)) {
+                let name = VStack(alignment: .leading, spacing: stage.tpx(size) * (HomeDuoTitle.line - 1.24)) {
                     ForEach(Array((fit?.lines ?? [app.title]).enumerated()), id: \.offset) { _, line in
                         Text(line)
                             .font(DelosFonts.unbounded(stage.tpx(size), .bold))
@@ -2051,11 +2160,16 @@ struct GameTitle: View {
                             .lineLimit(1)
                     }
                 }
-                    .accessibilityElement(children: .combine)
-                    .foregroundStyle(LinearGradient(
-                        stops: [.init(color: colors.text.color, location: 0.25),
-                                .init(color: hsl(art.heroHue(key) ?? placeholder.hue2, 70, 58).color, location: 1)],
-                        startPoint: .top, endPoint: .bottom))
+                .accessibilityElement(children: .combine)
+                .foregroundStyle(LinearGradient(
+                    stops: [.init(color: colors.text.color, location: 0.25),
+                            .init(color: hsl(art.heroHue(key) ?? placeholder.hue2, 70, 58).color, location: 1)],
+                    startPoint: .top, endPoint: .bottom))
+                .modifier(HomeDuoNameGlide(size: fit == nil ? nil : size))
+                ZStack(alignment: .leading) {
+                    // In other lines on iPhone Duo the two cross-fade: two branches, so the leaving one keeps its own
+                    if fit?.lines.count ?? 1 == 1 { name.transition(HomeDuoNameGlide.lines) } else { name.transition(HomeDuoNameGlide.lines) }
+                }
                     // Beside the info row (B+) and in a box only as tall as the title needs (U2) the title's ink is centred on the box;
                     // beside, the title is at most a logo's width
                     .padding(.trailing, metrics.beside || fit != nil ? 0 : stage.px(metrics.compact ? HomeCompact.side : HomeLayout.side))
@@ -2176,6 +2290,7 @@ extension PlaceholderArt {
         let art = GameArt(hostID: hostID, app: app)
         let title = CoverTitle.of(s, wide: wide)
         self.init(
+            whole: CoverTitle.whole(s, wide: wide),
             hue: art.hue, hue2: art.hue2, icon: art.icon,
             glyphSize: (wide ? 420 : 320) * s, glyphRight: (wide ? 40 : -36) * s, glyphTop: wide ? 0.04 : 0.24,
             title: app.title, titleSize: title.size, titleInset: title.inset, titleBottom: title.bottom, titleFit: title.fit, chip: chip)
@@ -2220,10 +2335,8 @@ private struct Cover: View, Equatable {
     @State private var cueLift = 0.0
     /// The focused cover's Game info chip as laid out (points), which its placeholder title clears (``CoverChipClear``).
     @State private var chipSize = CGSize.zero
-    /// The first cover's size on iPhone Duo (points), which glides when the device unfolds; nil: its place's.
-    @State private var glided: CGSize?
-    /// The row is scaled as a whole while iPhone Duo unfolds (``DuoRowGlide``); the badge and the hint keep their own size in it.
-    @State private var chips = ChipSize(from: 1, turns: 0)
+    /// The row is scaled as a whole while iPhone Duo unfolds (``DuoRowGlide``); the badges, the hint and the ring keep their own size in it.
+    @State private var turn = CoverTurn()
     @Environment(\.duo) private var duo
 
     /// What the row gives the cover; its art, state and environment redraw it by themselves.
@@ -2245,26 +2358,20 @@ private struct Cover: View, Equatable {
     private var hint: Bool { focused && !focusRun && (!stage.compact || geometry.roomy || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app) }
 
     var body: some View {
-        let target = CGSize(width: stage.px(wide ? geometry.wide : geometry.tile), height: stage.px(geometry.height))
-        Group {
-            if wide, geometry.roomy {
-                // The first cover alone changes its shape with iPhone Duo's pose: it grows from the size it has
-                CoverGlide(width: (glided ?? target).width, height: (glided ?? target).height) { drawn($0) }
-                    .onChange(of: DuoCovers(covers: geometry, duo: duo), initial: true) { old, now in
-                        // Out of sight it has its new shape at once, or the covers after it would not stand where the row rests
-                        let motion = visible ? now.motion(from: old) : nil
-                        // The row is scaled as a whole (``DuoRowGlide``): only the shape changes here
-                        if motion != nil { glided = CGSize(width: stage.px(old.covers.wide * now.covers.height / old.covers.height), height: target.height) }
-                        withAnimation(motion) { glided = target }
-                    }
-            } else {
-                drawn(target)
-            }
+        // Home's first-use hint lifts the focused cover above its scrim (HomeScreen.kt `hintLift`): the copy is made from this cover's
+        // own values (its decoded art, its animation's state), so it shows the same picture in its first frame
+        HintLift(.home, enabled: focused, id: app.id, aim: { HomeHintAim.aim($0, wide: wide) }) {
+            face(focused: focused, copy: false)
+        } copy: {
+            HintLiftFocus { face(focused: $0, copy: true) }
         }
+        // In the row's faded edges a mirror made from this cover's own values dissolves in its place (``View/edgeDissolveMirrored(room:mirror:)``):
+        // the live cover, whose focus look animates, is never drawn inside the dissolve's effect layer
+        .edgeDissolveMirrored(room: EdgeDissolve.focusRoom) { face(focused: focused, copy: true) }
         .onChange(of: DuoCovers(covers: geometry, duo: duo)) { old, now in
             guard let motion = now.motion(from: old) else { return }
-            chips.from = now.covers.height / old.covers.height
-            withAnimation(motion) { chips.turns += 1 }
+            turn.start(from: now.covers.height / old.covers.height)
+            withAnimation(motion) { turn.settle() }
         }
         .modifier(SpotVisibility(visible: $visible))
         .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
@@ -2287,25 +2394,12 @@ private struct Cover: View, Equatable {
         .accessibilityActions { if hint { Button(L("overview_game_info"), action: openInfo) } }
     }
 
-    /// The cover [size] large (points) with what is made from its own values.
-    private func drawn(_ size: CGSize) -> some View {
-        // Home's first-use hint lifts the focused cover above its scrim (HomeScreen.kt `hintLift`): the copy is made from this cover's
-        // own values (its decoded art, its animation's state), so it shows the same picture in its first frame
-        HintLift(.home, enabled: focused, id: app.id, aim: { HomeHintAim.aim($0, wide: wide) }) {
-            face(focused: focused, copy: false, size: size)
-        } copy: {
-            HintLiftFocus { face(focused: $0, copy: true, size: size) }
-        }
-        // In the row's faded edges a mirror made from this cover's own values dissolves in its place (``View/edgeDissolveMirrored(room:mirror:)``):
-        // the live cover, whose focus look animates, is never drawn inside the dissolve's effect layer
-        .edgeDissolveMirrored(room: EdgeDissolve.focusRoom) { face(focused: focused, copy: true, size: size) }
-    }
-
     /// The cover as drawn, its focus look included; [copy]: the lifted copy over the hint's scrim, which shows the still under its own
     /// player of the animation and writes nothing back.
-    private func face(focused: Bool, copy: Bool, size: CGSize) -> some View {
+    private func face(focused: Bool, copy: Bool) -> some View {
         let _ = BodyCount.note(copy ? "cover-copy" : "cover")
         let width = wide ? geometry.wide : geometry.tile
+        let size = CGSize(width: stage.px(width), height: stage.px(geometry.height))
         let tone = CoverTone.of(focused: focused, menuOpen: menuOpen)
         let shape = RoundedRectangle(cornerRadius: stage.px(geometry.corner))
         let hint = focused && !focusRun && (!stage.compact || geometry.roomy || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app)
@@ -2332,7 +2426,7 @@ private struct Cover: View, Equatable {
                         .transition(.opacity)
                 } else {
                     PlaceholderArt(cover: app, hostID: hostID, wide: wide, scale: geometry.scale,
-                                   chip: CoverChip(size: chipSize, bottom: Self.chipBottom, shown: hint))
+                                   chip: CoverChip(size: chipSize, bottom: Self.chipBottom, shown: hint, turn: turn))
                 }
             }
             .animation(Motion.fastOutSlowIn(400), value: shown.map(ObjectIdentifier.init))
@@ -2356,20 +2450,25 @@ private struct Cover: View, Equatable {
                             .accessibilityLabel(mark.label)
                     }
                 }
+                .modifier(ChipSize(turn: turn, anchor: .topTrailing))
                 .padding(stage.px(18))
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
             if let badge {
-                HStack(spacing: stage.px(8)) {
-                    SymbolView(symbol: badge.icon, size: 22, color: RGBA(red: 1, green: 1, blue: 1), filled: true)
-                    Text(badge.label)
-                        .font(DelosFonts.figtree(stage.tpx(18), .semibold))
-                        .foregroundStyle(.white)
+                DuoChipFade(words: !geometry.roomy || HomeDuoChips.fits(badge: badge.label, width: width, stage: stage), alignment: .topLeading) { words in
+                    HStack(spacing: stage.px(8)) {
+                        SymbolView(symbol: badge.icon, size: 22, color: RGBA(red: 1, green: 1, blue: 1), filled: true)
+                        if words {
+                            Text(badge.label)
+                                .font(DelosFonts.figtree(stage.tpx(18), .semibold))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .padding(.horizontal, stage.px(14))
+                    .padding(.vertical, stage.px(6))
+                    .background(GlassShape(Capsule(), tint: .overArt(0.55), role: .badge, share: 1))
                 }
-                .padding(.horizontal, stage.px(14))
-                .padding(.vertical, stage.px(6))
-                .background(GlassShape(Capsule(), tint: .overArt(0.55), role: .badge, share: 1))
-                .modifier(chips.at(.topLeading))
+                .modifier(ChipSize(turn: turn, anchor: .topLeading))
                 .padding(stage.px(18))
             }
             ZStack(alignment: .bottom) {
@@ -2380,11 +2479,14 @@ private struct Cover: View, Equatable {
                         .frame(height: stage.px(geometry.height * 0.36))
                         .allowsHitTesting(false)
                         .transition(.opacity)
-                    GameInfoHint(kind: geometry.roomy ? HomeDuoHint.kind(ControllerGlyphs.shared.kind, width: width, stage: stage) : ControllerGlyphs.shared.kind, onOpen: openInfo, active: visible && artMotion, layered: !copy, appID: app.id)
-                        .onGeometryChange(for: CGSize.self) { $0.size } action: { chipSize = $0 }
-                        .modifier(chips.at(.bottom))
-                        .padding(.bottom, stage.px(Self.chipBottom))
-                        .transition(.opacity.combined(with: .offset(y: stage.px(8))))
+                    let chip = geometry.roomy ? HomeDuoChips.hint(ControllerGlyphs.shared.kind, width: width, stage: stage) : (kind: ControllerGlyphs.shared.kind, words: true)
+                    DuoChipFade(words: chip.words, alignment: .bottom) { words in
+                        GameInfoHint(kind: chip.kind, onOpen: openInfo, active: visible && artMotion, layered: !copy, appID: app.id, words: words)
+                            .onGeometryChange(for: CGSize.self) { $0.size } action: { chipSize = $0 }
+                    }
+                    .modifier(ChipSize(turn: turn, anchor: .bottom))
+                    .padding(.bottom, stage.px(Self.chipBottom))
+                    .transition(.opacity.combined(with: .offset(y: stage.px(8))))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -2397,9 +2499,7 @@ private struct Cover: View, Equatable {
         .background { if focused, !LightLook.on { FocusPulse(corner: geometry.corner, copy: copy) } }
         // Android's TILE_FOCUS_SCALE; the wide first cover grows only to the left, so it never covers its neighbour. The
         // ring is `FocusRing(5, 5)` with the gap in the background color, the glow `FocusGlow(30, 80, -18)`
-        .focusLook(focused, scale: CoverGeometry.focusScale, ring: CoverGeometry.ring, glowBlur: 80, glowY: 30, corner: geometry.corner,
-                   anchor: wide ? .trailing : .center, sweep: true,
-                   glowSpread: -18, gap: CoverGeometry.ringGap)
+        .modifier(CoverLook(focused: focused, corner: geometry.corner, wide: wide, turn: turn))
         .offset(y: stage.px(cueLift))
         .erased()
     }

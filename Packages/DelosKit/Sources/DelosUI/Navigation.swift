@@ -153,9 +153,12 @@ public final class Navigator {
         // Only the top screen's focus may move on by itself (``FocusModel/parked``)
         didSet {
             for (index, entry) in stack.enumerated() { entry.focus.parked = index != stack.count - 1 }
-            if oldValue.last?.focus !== stack.last?.focus { DuoDevice.shared.screenChanged() }
+            if oldValue.last?.focus !== stack.last?.focus { screenChanged?() }
         }
     }
+    /// Another screen is shown now. Set by the root that shows this navigator: SwiftUI makes the root's value anew whenever the app's body runs, with
+    /// a navigator nobody shows.
+    @ObservationIgnored var screenChanged: (@MainActor () -> Void)?
     /// The focus of a sheet or a list of values the screen shown has open (the library filter, the Artwork filter, Settings'
     /// search and pickers): while it is set the focus engine of tvOS keeps every other item, the top navigation's too, from
     /// taking the system focus (``ShellRouter/modalFocus``). Cleared when the screen changes.
