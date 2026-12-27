@@ -91,7 +91,7 @@ xcrun simctl launch <UDID> io.github.meitoncz.delos.debug -DelosBackground nebul
 `-DelosDemo YES` (debug builds only, compiled out of Release) is the demo harness: a fake paired PC "Meiton-PC" with 16 games (one
 running) and a second, offline PC, generated covers, backgrounds and logos from a fake SteamGridDB, fake game metadata (genre,
 theme, HDR, length), and its own profile "Player", all in a separate defaults suite and a temporary directory: no network, no
-client identity, none of the app's own data. `-DelosScreen <name>` then opens `start` (default), `home`, `devices`, `profile`,
+client identity, none of the app's own data. `-DelosScreen <name>` then opens `start` (default), `home`, `homeoffline`, `homenopc`, `devices`, `profile`,
 `pair`, `create`, `artwork`, `appsettings`, `phonekey`, `reportcode`, `reportcode:log` or `settings:<tab>`;
 `-DelosDemoApps <n>` sets the number of games (0: an empty library);
 `-DelosDemoInput controller|touch|keyboard` sets the kind of input the hints and the back arrow start with (`controller` also

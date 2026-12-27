@@ -121,7 +121,9 @@ enum DemoHarness {
                 hosts.demoInstall(id: hostID, name: "Meiton-PC", online: true, apps: apps, running: running)
             }
         }
-        hosts.demoInstall(id: "demo-pc-2", name: "Living room PC", online: false, apps: [], running: 0)
+        hosts.demoInstall(id: "demo-pc-2", name: "Living room PC", online: false,
+                          // Never loaded, so its library says that the PC is offline
+                          apps: UserDefaults.standard.string(forKey: "DelosScreen") == "homeoffline" ? nil : [], running: 0)
         profiles.setDefaultPC(hostID)
         seedPlayed(profile: profiles.current?.id)
     }
@@ -178,6 +180,8 @@ enum DemoHarness {
         case "home": navigator.openHome(hostID: hostID)
         // Home of the offline PC (its message; Android `preview_screen home --es preview_state offline`)
         case "homeoffline": navigator.openHome(hostID: "demo-pc-2")
+        // Home without a paired PC
+        case "homenopc": navigator.openHome(hostID: "")
         // The interface test's stream menu, without a stream (commands streammenu, streampage)
         case "streampreview":
             navigator.openHome(hostID: hostID)
