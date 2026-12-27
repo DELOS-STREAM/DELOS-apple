@@ -95,6 +95,7 @@ struct StartScreen: View {
             } else {
                 pages
                 modeSwitch
+                StartVersion()
             }
             if let profile, pairing == nil {
                 FocusItem(
@@ -630,6 +631,36 @@ private struct StartLift: ViewModifier {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentAreaPadding()
+    }
+}
+
+/// The version in the welcome's info pill (owner, 2026-12-27; `DeviceScreens.kt · StartVersion`), on both sides of the start screen: over the
+/// button hints, flush with their right end, in the gap the content area keeps free above them (``ScreenInsets/cornerPillLift``). On iPhone Duo
+/// it belongs to the whole window, not to the screen's column. Display only.
+private struct StartVersion: View {
+    var body: some View {
+        Pill().duoFilmMain().duoFilm().allowsHitTesting(false)
+    }
+
+    private struct Pill: View {
+        @Environment(\.stage) private var stage
+        @Environment(\.duo) private var duo
+
+        var body: some View {
+            let rail = stage.duo != nil, touch = ControllerGlyphs.shared.kind == .touch
+            // Beside the rail a finger has no hints: the pill takes their line. The closed display has no gap over them: with hints it stands at
+            // the start of their line
+            let start = rail && !touch && duo?.unfolded != true, onLine = rail && (touch || start)
+            InfoChip(icon: Symbols.version, label: AboutSetting.version)
+                .staggerEntrance(index: 0)
+                .frame(height: onLine ? stage.px(DuoRailLayout.button) : nil)
+                .padding(.leading, stage.px(Duo.margin))
+                .padding(.trailing, stage.px(rail ? Duo.margin + (touch ? stage.railWidth : 0) : Compact.side * BarZoom.factor + stage.safe.trailing))
+                .padding(.bottom, stage.px(onLine ? DuoRailLayout.bottom : rail
+                    ? DuoRailLayout.bottom + (DuoRailLayout.button + 56) / 2 + ScreenInsets.cornerPillLift
+                    : ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom) + ScreenInsets.cornerPillLift))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: start ? .bottomLeading : .bottomTrailing)
+        }
     }
 }
 

@@ -62,6 +62,9 @@ enum ScreenInsets {
     static let hintBarInset = 18.0
     /// How far a page's own hint bar stands above the bottom edge (its padding), before ``BarZoom`` zooms it.
     static let pageHintLift = 24.0
+    /// How far a quiet info pill in the bottom corner (the start screen's version) stands above the hint glyphs: with its height it stays
+    /// within ``gapBottom``, so it never meets the content (Android `CORNER_PILL_LIFT`).
+    static let cornerPillLift = 12.0
 
     /// The header's lower edge from the top of the stage: the cutout and the status bar zoomed by ``BarZoom``.
     static func header(_ header: ScreenHeader, safeTop: Double) -> Double {
