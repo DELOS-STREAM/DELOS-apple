@@ -130,6 +130,8 @@ struct RowPopover: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
+    @Environment(\.duo) private var window
+    @Environment(\.streamDuo) private var stream
     /// iPhone Duo: the side of the control it was opened on.
     @State private var hung: CaretSide?
     @State private var appeared = false
@@ -155,7 +157,10 @@ struct RowPopover: View {
             let top = typing ? stage.safe.top + RowPopoverLayout.sideMargin : area.top
             let bottom = typing ? RowPopoverLayout.sideMargin : area.bottom
             let side = RowPopoverLayout.sideMargin + max(stage.safe.leading, stage.safe.trailing)
-            let layout = layout(row: rowRect, size: size, top: top, bottom: bottom, side: side)
+            let room = size.height - top - bottom
+            // The value's field and no more, where the number pad leaves no other room (iPhone Duo's clamshell)
+            let brief = window != nil && kind == .slider && RowPopoverLayout.fieldAlone(typing: typing, room: room)
+            let layout = layout(row: rowRect, size: size, top: top, bottom: bottom, side: side, field: brief ? room : nil)
             let place = layout.placement
             let caret = stage.px(RowPopoverLayout.caretHeight)
             let vertical = place.vertical
@@ -181,7 +186,7 @@ struct RowPopover: View {
                     .duoBleed()
                 ZStack(alignment: .topLeading) {
                     PopoverGlass(shape: shape, blurred: true)
-                    content(listHeight: layout.list, width: place.card.width, height: place.card.height)
+                    content(listHeight: layout.list, field: brief ? RowPopoverLayout.fieldPad(room: room) : nil)
                         .padding(caretEdge, caret)
                 }
                 .frame(width: stage.px(place.card.width) + (vertical == nil ? caret : 0), height: stage.px(place.card.height) + (upright ? caret : 0), alignment: .topLeading)
@@ -191,6 +196,8 @@ struct RowPopover: View {
                 .scaleEffect(appeared || reducedMotion ? 1 : 0.86, anchor: tip)
                 .opacity(appeared ? 1 : 0)
                 .animation(Motion.spring(Motion.popIn), value: appeared)
+                // Over a stream its row is in another place only once the page stands in the new pose
+                .modifier(DuoReturns(to: stream?.duo.pose))
                 .offset(x: stage.px(place.card.minX) - (place.flipped || vertical != nil ? 0 : caret), y: stage.px(place.card.minY) - (vertical == .top ? caret : 0))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -211,7 +218,8 @@ struct RowPopover: View {
         #endif
     }
 
-    private func layout(row rowRect: CGRect, size: CGSize, top: Double, bottom: Double, side: Double) -> (placement: RowPopoverPlacement, list: Double) {
+    /// [field]: the room for the slider's field alone.
+    private func layout(row rowRect: CGRect, size: CGSize, top: Double, bottom: Double, side: Double, field: Double?) -> (placement: RowPopoverPlacement, list: Double) {
         switch kind {
         case .options:
             let count: Int
@@ -222,8 +230,13 @@ struct RowPopover: View {
             }
             return RowPopoverLayout.options(row: rowRect, count: count, stage: size, top: top, bottom: bottom, side: side)
         case .slider:
-            if stage.duo != nil { return (duo(row: rowRect, height: RowPopoverLayout.sliderHeight, size: size, top: top, bottom: bottom), 0) }
-            return (RowPopoverLayout.slider(row: rowRect, stage: size, top: top, bottom: bottom, side: side), 0)
+            let height = field.map { RowPopoverLayout.fieldHeight + 2 * RowPopoverLayout.fieldPad(room: $0) } ?? RowPopoverLayout.sliderHeight
+            var place = stage.duo != nil ? duo(row: rowRect, height: height, size: size, top: top, bottom: bottom)
+                : RowPopoverLayout.slider(row: rowRect, height: height, stage: size, top: top, bottom: bottom, side: side)
+            // The number pad covers the row it would point at, and its rounded top reaches higher than the system says: right under the fold, whose
+            // own room is air enough
+            if field != nil { (place.vertical, place.card.origin.y) = (CaretSide.none, stage.safe.top) }
+            return (place, 0)
         }
     }
 
@@ -233,7 +246,7 @@ struct RowPopover: View {
                                     top: top, bottom: size.height - bottom, reset: self.row.customLine != nil, hung: hung)
     }
 
-    @ViewBuilder private func content(listHeight: Double, width: Double, height: Double) -> some View {
+    @ViewBuilder private func content(listHeight: Double, field: Double?) -> some View {
         switch kind {
         case .options:
             if case let .choice(_, options, selected) = row.value {
@@ -242,7 +255,7 @@ struct RowPopover: View {
                     onReset: onReset)
             }
         case .slider:
-            if let slider { SliderPopupContent(title: row.label, model: slider, onClose: onClose) }
+            if let slider { SliderPopupContent(title: row.label, model: slider, fieldPad: field, onClose: onClose) }
         }
     }
 }
@@ -338,6 +351,8 @@ private struct OptionsList: View {
 private struct SliderPopupContent: View {
     let title: String
     let model: SliderPopupModel
+    /// The field alone, this far from the card's edges.
+    var fieldPad: Double?
     let onClose: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -347,21 +362,26 @@ private struct SliderPopupContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: stage.px(L.sliderGap)) {
-            Text(title)
-                .font(DelosFonts.figtree(stage.tpx(24), .semibold))
-                .foregroundStyle(colors.text3.color)
-                .lineLimit(1)
-                .frame(height: stage.px(L.sliderTitle), alignment: .center)
+            if fieldPad == nil {
+                Text(title)
+                    .font(DelosFonts.figtree(stage.tpx(24), .semibold))
+                    .foregroundStyle(colors.text3.color)
+                    .lineLimit(1)
+                    .frame(height: stage.px(L.sliderTitle), alignment: .center)
+            }
             ValueField(model: model)
                 .frame(height: stage.px(L.fieldHeight))
-            HStack(spacing: stage.px(L.controlGap)) {
-                HoldStepButton(model: model, direction: -1)
-                SliderTrackView(model: model)
-                HoldStepButton(model: model, direction: 1)
+            if fieldPad == nil {
+                HStack(spacing: stage.px(L.controlGap)) {
+                    HoldStepButton(model: model, direction: -1)
+                    SliderTrackView(model: model)
+                    HoldStepButton(model: model, direction: 1)
+                }
+                .frame(height: stage.px(L.touch))
             }
-            .frame(height: stage.px(L.touch))
         }
-        .padding(stage.px(L.sliderPad))
+        .padding(.vertical, stage.px(fieldPad ?? L.sliderPad))
+        .padding(.horizontal, stage.px(L.sliderPad))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onDisappear { model.commit() }
         .sliderHold(true)

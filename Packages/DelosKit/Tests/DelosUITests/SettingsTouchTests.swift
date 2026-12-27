@@ -343,4 +343,17 @@ private func near(_ a: Double, _ b: Double, _ tolerance: Double = 0.001) -> Bool
         #expect(near(G.sliderHeight, 2 * G.sliderPad + G.sliderTitle + G.sliderGap + G.fieldHeight + G.sliderGap + G.touch))
         #expect(near(G.sliderHeight, 300) && near(G.sliderWidth, 1040))
     }
+
+    /// Over the number pad a card without room for all its parts is the number's field alone, whole and inside the room.
+    @Test func aNumberIsTypedInWhatRoomThereIs() {
+        #expect(!G.fieldAlone(typing: false, room: 100) && !G.fieldAlone(typing: true, room: G.sliderHeight) && G.fieldAlone(typing: true, room: 100))
+        for room in [G.fieldHeight, 100, 200, 299] {
+            let height = G.fieldHeight + 2 * G.fieldPad(room: room)
+            #expect(height >= G.fieldHeight && height <= room + 0.001)
+            let p = G.slider(row: CGRect(x: 150, y: 700, width: 700, height: 92), height: height, stage: CGSize(width: 1075, height: room + 2 * G.sideMargin),
+                             top: G.sideMargin, bottom: G.sideMargin)
+            #expect(near(p.card.minY + p.card.height / 2, room / 2 + G.sideMargin) || p.card.maxY <= room + G.sideMargin + 0.001)
+            #expect(p.card.minY >= G.sideMargin - 0.001)
+        }
+    }
 }

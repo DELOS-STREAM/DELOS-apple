@@ -245,6 +245,10 @@ enum RowPopoverLayout {
     static let sliderWidth = 1040.0
     static let sliderPad = 28.0, sliderTitle = 36.0, sliderGap = 12.0, touch = 96.0, fieldHeight = 88.0, controlGap = 20.0
     static let numberSize = 52.0, unitSize = 32.0, knob = 30.0
+    /// iPhone Duo's clamshell has hardly more than the number's field over the number pad: the card is then the field alone ([typing]: the pad is up;
+    /// [room]: the height for the card).
+    static func fieldAlone(typing: Bool, room: Double) -> Bool { typing && room < sliderHeight }
+    static func fieldPad(room: Double) -> Double { Swift.min(Swift.max((room - fieldHeight) / 2, 0), (touch - fieldHeight) / 2) }
     static let sliderHeight = 2 * sliderPad + sliderTitle + sliderGap + fieldHeight + sliderGap + touch
 
     /// The caret is the shared ``CardCaret``.
@@ -279,9 +283,9 @@ enum RowPopoverLayout {
     }
 
     /// The card of the slider popover.
-    static func slider(row: CGRect, stage: CGSize, top: Double? = nil, bottom: Double? = nil, side: Double = sideMargin) -> RowPopoverPlacement {
+    static func slider(row: CGRect, height: Double = sliderHeight, stage: CGSize, top: Double? = nil, bottom: Double? = nil, side: Double = sideMargin) -> RowPopoverPlacement {
         let area = ContextMenuLayout.area(stageHeight: stage.height)
-        return place(row: row, width: sliderWidth, height: sliderHeight, stage: stage, top: top ?? area.top, bottom: bottom ?? area.bottom, side: side)
+        return place(row: row, width: sliderWidth, height: height, stage: stage, top: top ?? area.top, bottom: bottom ?? area.bottom, side: side)
     }
 
     /// iPhone Duo's popover: as wide as the content between [left] and [right] (the rail stays free), hanging on the control of the open row [row]
