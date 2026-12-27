@@ -2865,6 +2865,18 @@ Home to the app. The Back lesson, the Options lesson and Touch's Hold lesson ope
 lessons show the stream menu's real tiles (`DockTile`). The Windows Back lesson changes the profile's real Back for Game Bar and Task
 View setting.
 
+iPhone Duo has three lessons of its own before the others (`LessonId.open`, `book`, `clamshell`): open it, bend it like a book, stand it on a table.
+`TutorialFlow.meet` notes the display in use until the lessons begin; where the inner one is open already the first is left out, and the set does not
+change after that. Their kicker counts them alone. A lesson is done by the pose of the layout (`Duo.holds`), never by an angle: a pose taken on the page
+once the page has come to rest in it, one the device has already after 2.6 s, and on a page the player came back to only once it is taken anew
+(`TutorialFlow.pose`). `PoseLessonPlace` puts the words and the lit stage on the two halves of the display, one over the other where there is one half;
+it is one arrangement of the same views, so the drawing goes on while the page changes with the device.
+
+The drawing is `DuoPoseMark`, which the welcome film has too: one rounded outline of eight points for every pose, so one turns into the next, with a few
+shapes on its faces. `DuoPoseMarkLoop` plays the movement in the render server from sampled paths (`DuoMarkSamples`); every path of a movement has the
+same curves, and where the front leaf stands on its edge the two drawings around that moment follow each other without a frame between. A
+`DuoMarkClock` in the lesson's state keeps the time, and when the lesson is done the movement goes on to the pose with the speed it had.
+
 Differences from Android, each from a limit of the platform:
 
 | Android | Apple | Why |

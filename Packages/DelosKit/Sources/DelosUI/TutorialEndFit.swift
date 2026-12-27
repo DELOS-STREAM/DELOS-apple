@@ -133,8 +133,10 @@ enum LessonSize {
     static let game = SceneNeed(width: 800, height: 450, minScale: 220.0 / 450)
 
     /// What [lesson]'s element needs on its lit stage (TutorialScreen.kt `sceneNeed`).
-    static func need(_ lesson: LessonId) -> SceneNeed {
+    static func need(_ lesson: LessonId) -> SceneNeed? {
         switch lesson {
+        // The small iPhone Duo takes the size of its stage (``PoseLessonPlace``)
+        case .open, .book, .clamshell: nil
         case .move, .back, .info: covers
         case .stream, .leave: game
         }
@@ -187,4 +189,61 @@ func standardLessonFit(width: Double, height: Double, textAt: (Double, Bool) -> 
         }
     }
     return compactChain()
+}
+
+/// Where a lesson about iPhone Duo's poses stands (docs/DESIGN_SYSTEM.md of DELOS for Android, D6, D14), stage px of its column: its words, with the
+/// progress at their end, and the lit stage. Open wide and in the book the words have the leading half and the stage the other one, in the clamshell
+/// the stage is under the fold; where there is one display alone the stage is under the words, or beside them where that display is wide.
+struct PoseLessonPlace: Equatable {
+    /// On the closed display the words start on the line of the camera, which only the kicker comes near.
+    static let closedTop = 96.0
+    /// The least height of the lit stage under the words; the try pill goes where it leaves less.
+    static let least = 300.0
+
+    let words: CGRect, lit: CGRect
+    /// The words are in the middle of their half; else at its top, over the stage.
+    let centred: Bool
+    /// Whether the try pill shows.
+    let pill: Bool
+
+    /// [text]: the words' height at a width, with or without the try pill.
+    init(stage: Stage, duo: Duo?, text: (Double, Bool) -> Double) {
+        let area = stage.contentArea(.edge, .pageHintBar), margin = stage.compactMargin
+        let left = margin + stage.safe.leading, right = stage.width - margin - stage.safe.trailing, bottom = stage.height - area.bottom
+        /// The progress and the gap over it.
+        let dots = LessonSize.gap + TutorialProgress.height
+        if let duo, let side = duo.side {
+            /// A place in the window on the column's stage.
+            func x(_ point: Double) -> Double { (point - duo.column.minX) / duo.unit }
+            func y(_ point: Double) -> Double { (point - duo.column.minY) / duo.unit }
+            centred = true
+            if let lower = duo.lower {
+                words = CGRect(x: left, y: area.top, width: right - left, height: bottom - area.top)
+                let top = y(lower.minY) + margin
+                lit = CGRect(x: left, y: top, width: right - left, height: y(lower.maxY) - duo.stage(in: lower).contentArea(.edge, .hintBar).bottom - top)
+            } else {
+                // No camera on this half: the content area starts under the display's edge
+                let top = ScreenInsets.gapTop
+                words = CGRect(x: left, y: top, width: right - left, height: bottom - top)
+                // The panel's own margin lies in the fold
+                let start = x(side.minX) + Duo.margin + margin
+                lit = CGRect(x: start, y: top, width: x(duo.window.maxX) - margin - start, height: bottom - top)
+            }
+            pill = text(words.width, true) + dots <= words.height
+        } else if stage.width > stage.height {
+            centred = true
+            let half = (right - left - LessonSize.sideBetween) / 2
+            words = CGRect(x: left, y: area.top, width: half, height: bottom - area.top)
+            lit = CGRect(x: left + half + LessonSize.sideBetween, y: area.top, width: half, height: bottom - area.top)
+            pill = text(half, true) + dots <= words.height
+        } else {
+            centred = false
+            let top = duo?.pose == .closed ? Self.closedTop : area.top, width = right - left
+            let full = bottom - top - text(width, true) - LessonSize.gap - dots, showsPill = full >= Self.least
+            let room = max(showsPill ? full : bottom - top - text(width, false) - LessonSize.gap - dots, 0)
+            words = CGRect(x: left, y: top, width: width, height: bottom - top)
+            lit = CGRect(x: left, y: bottom - dots - room, width: width, height: room)
+            pill = showsPill
+        }
+    }
 }

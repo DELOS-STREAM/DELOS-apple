@@ -1,7 +1,7 @@
 import DelosInput
 import Foundation
 
-// The tutorial remaster (owner, 2026-12-16; prototype `build/tutorial-remaster-proto`, variant A; Android `TutorialPlan.kt`): five short
+// The tutorial remaster (owner, 2026-12-16; prototype `build/tutorial-remaster-proto`, variant A; Android `TutorialPlan.kt`): short
 // lessons chosen by the input in hand, every page with a way out, the rest taught by one-time hints where it is first met (``HintKind``).
 // Everything here is pure: which inputs a device offers, which lessons an input gets, what each lesson asks for and says, and where Back
 // goes. The screen (``TutorialScreen``) draws it and wires the real input.
@@ -35,14 +35,32 @@ struct TutorialDevice: Sendable, Hashable {
     var deviceBack = true
     var windowsBack = false
     var menuButtons: Set<ShortcutButton> = [.select, .start]
+    /// iPhone Duo's display in use as the lessons begin; nil on every other device.
+    var duo: DuoDisplay?
 }
 
-/// The five lessons, in their order, and the group their kicker names (`TutorialPlan.kt:48`).
+/// iPhone Duo's two displays.
+enum DuoDisplay: Sendable, Hashable { case outer, inner }
+
+/// The lessons, in their order, and the group their kicker names (`TutorialPlan.kt:48`): iPhone Duo's three about its poses (owner, 2026-12-27,
+/// DELOS-apple#82; prototype `build/duo-tutorial-proto`; Android has none), then every device's five.
 enum LessonId: Sendable, Hashable, CaseIterable {
+    case open, book, clamshell
     case move, back, info, stream, leave
+
+    /// The pose of iPhone Duo the lesson asks for.
+    var pose: DuoPose? {
+        switch self {
+        case .open: .open
+        case .book: .book
+        case .clamshell: .clamshell
+        case .move, .back, .info, .stream, .leave: nil
+        }
+    }
 
     var group: String {
         switch self {
+        case .open, .book, .clamshell: "tutorial_chapter_duo"
         case .move, .back, .info: "tutorial_chapter_navigate"
         case .stream, .leave: "tutorial_chapter_play"
         }
@@ -51,6 +69,9 @@ enum LessonId: Sendable, Hashable, CaseIterable {
     /// The page's name for the debug launch argument (`-DelosTutorialPage lesson_move`).
     var name: String {
         switch self {
+        case .open: "open"
+        case .book: "book"
+        case .clamshell: "clamshell"
         case .move: "move"
         case .back: "back"
         case .info: "info"
@@ -62,8 +83,8 @@ enum LessonId: Sendable, Hashable, CaseIterable {
 
 /// What a step completes on (`TutorialPlan.kt:60`): [focusMove] another cover focused; [select] the focused cover started; [closeMenu]
 /// the open menu closed; [info] Game info opened; [options] the game's options opened; [streamMenu] the stream menu opened;
-/// [disconnect] Disconnect chosen.
-enum StepGoal: Sendable, Hashable { case focusMove, select, closeMenu, info, options, streamMenu, disconnect }
+/// [disconnect] Disconnect chosen; [pose] iPhone Duo held so (``Duo/holds(_:)``).
+enum StepGoal: Sendable, Hashable { case focusMove, select, closeMenu, info, options, streamMenu, disconnect, pose(DuoPose) }
 
 /// One thing to do on a lesson page (`TutorialPlan.kt:67`): its [goal], the glyphs of the controls that do it ([glyphs]: alternatives,
 /// each a chord of one or more glyphs), and what the try pill says ([action], formatted with [arg] when set). A step whose control is A
@@ -160,6 +181,9 @@ enum TutorialPlan {
     static let continueAfterMs = 6000
     static let continueAfterWrong = 2
 
+    /// How long the page of a pose the device already has stays before it is done: time to read it.
+    static let poseReadMs = 2600
+
     /// How long Y (or F) is held to skip the whole tutorial, the stream's hold.
     static let skipHoldMs = tutorialHoldMs
 
@@ -176,9 +200,23 @@ enum TutorialPlan {
         return cards.contains(used) ? used : cards[0]
     }
 
-    /// The lessons [input] gets on [device]: all five, the stream menu only where the input can open it.
+    /// The lessons [input] gets on [device]: iPhone Duo's first, on that device alone and without opening it where it is open; then all five, the
+    /// stream menu only where the input can open it.
     static func lessons(_ input: TutorialInput, _ device: TutorialDevice) -> [LessonId] {
-        LessonId.allCases.filter { $0 != .stream || streamControl(input, device) != nil }
+        LessonId.allCases.filter {
+            switch $0 {
+            case .open: device.duo == .outer
+            case .book, .clamshell: device.duo != nil
+            case .stream: streamControl(input, device) != nil
+            case .move, .back, .info, .leave: true
+            }
+        }
+    }
+
+    /// What [lesson]'s kicker counts: iPhone Duo's lessons and the others each by themselves.
+    static func number(_ lesson: LessonId, in lessons: [LessonId]) -> (n: Int, of: Int) {
+        let own = lessons.filter { ($0.pose == nil) == (lesson.pose == nil) }
+        return ((own.firstIndex(of: lesson) ?? 0) + 1, own.count)
     }
 
     /// The pages: the intro on a replay and for a returning player (1.7.0's full experience, owner 2026-12-15; the first run saw it
@@ -257,6 +295,10 @@ enum TutorialPlan {
             }
         }
         switch id {
+        case .open, .book, .clamshell:
+            let key = "tutorial_duo_\(id.name)", pose = id.pose!
+            return LessonText(title: key + "_title", body: key + "_body",
+                              steps: [LessonStep(goal: .pose(pose), glyphs: [[.pose(pose)]], action: key + "_try")])
         case .move:
             let move: HintButton = input == .touch ? swipe : input == .keyboard ? .key(.arrows) : .dpadHorizontal
             let select: [[HintButton]] = switch input {

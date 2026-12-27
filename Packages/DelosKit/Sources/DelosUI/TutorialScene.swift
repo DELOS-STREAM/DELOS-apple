@@ -20,6 +20,8 @@ final class LessonState {
     var launching = false
     var stream = false
     var picked: BarItem?
+    /// The small iPhone Duo's movement: a page that is laid out anew for another pose goes on with it.
+    @ObservationIgnored let phone = DuoMarkClock()
     /// A row of the Back lesson's menu was chosen: the menu closes, and that is a wrong press, not the lesson.
     @ObservationIgnored var pickedRow = false
 
@@ -42,6 +44,8 @@ struct TutorialLessonScene: View {
 
     var body: some View {
         switch lesson {
+        case .open, .book, .clamshell:
+            if let pose = lesson.pose { TutorialDuoPhone(pose: pose, done: state.success, clock: state.phone) }
         case .move, .back, .info:
             TutorialCovers(lesson: lesson, goal: goal, input: input, state: state, focus: focus, complete: complete, openMenu: openMenu)
         case .stream:
@@ -91,6 +95,28 @@ struct TutorialLessonScene: View {
             .animation(Motion.out(Motion.fade), value: state.picked)
         }
     }
+}
+
+/// The small iPhone Duo in the middle of its lit stage, showing the movement the player is asked for (``DuoPoseMarkLoop``): as large as the whole
+/// movement has room for.
+private struct TutorialDuoPhone: View {
+    let pose: DuoPose
+    let done: Bool
+    let clock: DuoMarkClock
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        GeometryReader { proxy in
+            let extent = DuoMark(pose).extent, margin = 2 * stage.px(Self.margin)
+            let scale = max(min((proxy.size.width - margin) / extent.width, (proxy.size.height - margin) / extent.height), 0)
+            DuoPoseMarkLoop(pose, done: done, clock: clock)
+                .frame(width: DuoMark.box.width * scale, height: DuoMark.box.height * scale)
+                .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+        }
+    }
+
+    /// Around it to the stage's edges, stage px.
+    static let margin = 48.0
 }
 
 /// Covers at Home's look (placeholder art, the real focus ring, glow and scale), wired to the lesson's step (`CoverRow`): another
