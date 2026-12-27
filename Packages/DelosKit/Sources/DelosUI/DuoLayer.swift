@@ -44,12 +44,6 @@ extension Duo {
         return CGRect(x: side, y: area.top, width: stage.width - stage.safe.trailing - 2 * side, height: stage.height - area.top - area.bottom)
     }
 
-    /// The part of the welcome film's words: the middle of the whole picture, with an active fold the middle of one half.
-    var filmRoom: CGRect {
-        guard let fold else { return main }
-        return lower == nil ? CGRect(x: fold.maxX, y: 0, width: window.maxX - fold.maxX, height: main.height) : column
-    }
-
     /// Where the first-use hint stands: the screen's column; on the upright inner display the half of the element it points at ([anchor], points of
     /// the window), without one the upper one.
     func hintRoom(anchor: CGRect?) -> CGRect {
@@ -191,20 +185,6 @@ extension View {
     /// What lies over iPhone Duo's interface stands whole in [area] of the window, ``Duo/layer`` by default, with its stage. No change on any other
     /// device.
     func duoLayer(_ area: @escaping (Duo) -> CGRect = \.layer) -> some View { modifier(DuoLayer(area: area)) }
-}
-
-extension View {
-    /// Inside ``duoFilm()``: this part stands in ``Duo/filmRoom``.
-    func duoFilmRoom() -> some View { modifier(DuoFilmRoom()) }
-}
-
-private struct DuoFilmRoom: ViewModifier {
-    @Environment(\.duo) private var duo
-
-    func body(content: Content) -> some View {
-        let room = duo?.filmRoom ?? .zero, window = duo?.window ?? .zero
-        content.padding(EdgeInsets(top: room.minY, leading: room.minX, bottom: window.maxY - room.maxY, trailing: window.maxX - room.maxX))
-    }
 }
 
 /// The same views on every device and in every pose, so a dialog keeps its fields when the device opens.

@@ -33,12 +33,14 @@ struct WelcomeIntro: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var shell
     private var stage: Stage { shell.withoutRail }
+    @Environment(\.duo) private var duo
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
     @Environment(Navigator.self) private var navigator
     @State private var playhead = 0.0
     @State private var finished = false
-    @State private var center = CGPoint.zero
+    /// The ring's middle as laid out; on iPhone Duo the film has its own (``Duo/filmCenter``).
+    @State private var laidOut = CGPoint.zero
     /// The scene is in front (`scenePhase == .active`), kept in state: the film's loop runs in a task that holds the view as it
     /// was when the task began, so it would read the launch's `.inactive` for ever and keep the film on black.
     @State private var inFront = false
@@ -46,7 +48,12 @@ struct WelcomeIntro: View {
     private static let letters = Array("DELOS") // l10n-ignore: product wordmark
     private var time: Double { reduced ? IntroTimeline.end : playhead }
     private var ready: Bool { time >= IntroTimeline.prompt }
-    private var logoSide: Double { stage.px(240 * (stage.compact ? 0.8 : 1)) }
+    private var halves: Duo.Halves? { duo?.welcome }
+    private var compact: Bool { halves != nil || stage.compact }
+    private static let ring = 240.0
+    private var logoSide: Double { stage.px(Self.ring * (halves == nil && stage.compact ? 0.8 : 1)) }
+    /// The middle of the dust, the curtain and the wave: it stays while the ring glides to its place.
+    private var center: CGPoint { duo?.filmCenter ?? laidOut }
 
     var body: some View {
         film.environment(\.stage, stage)
@@ -76,16 +83,13 @@ struct WelcomeIntro: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.bottom, stage.px(30))
-                    .duoFilmRoom()
+                content(proxy.size)
                 // The version, in the info pill of Home's chips, in the bottom right corner 48 px inside the safe area; it rises in with
                 // the prompt (owner, 2026-12-15; WelcomeIntro.kt:177)
                 InfoChip(icon: Symbols.version, label: AboutSetting.version)
                     .modifier(IntroRise(time: time, start: IntroTimeline.prompt, rise: stage.px(14)))
                     .padding(.trailing, stage.px(48 + stage.safe.trailing))
-                    .padding(.bottom, stage.px(48 + stage.safe.bottom))
+                    .padding(.bottom, stage.px(48 + (duo.map { $0.stage(in: $0.window) } ?? stage).safe.bottom))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .duoFilmMain()
                     .allowsHitTesting(false)
@@ -110,19 +114,61 @@ struct WelcomeIntro: View {
         .duoFilm()
     }
 
-    private var content: some View {
-        VStack(spacing: 0) {
-            Color.clear
-                .frame(width: logoSide, height: logoSide)
-                .overlay {
-                    Canvas { context, size in drawLogo(&context, size: size) }
-                        .frame(width: logoSide * 1.6, height: logoSide * 1.6)
-                        .accessibilityHidden(true)
+    private func content(_ size: CGSize) -> some View {
+        var room = duo?.main ?? CGRect(origin: .zero, size: size)
+        room.size.height -= stage.px(30)
+        let settled = IntroTimeline.progress(time, IntroTimeline.settle, IntroTimeline.settleDuration)
+        return WelcomeLayout(places: WelcomePlaces(
+            halves: halves, room: room, film: duo?.filmCenter, settled: settled, ring: logoSide,
+            beginGap: stage.px(halves != nil ? 40 : compact ? 44 : 80), skipGap: stage.px(28), margin: stage.px(48))) {
+            brand.welcomePart(.brand)
+            if let halves {
+                WelcomePoses(time: time, ready: ready, stacked: halves.stacked)
+                    // On its way to the other arrangement it would cross the brand
+                    .modifier(DuoReturns(to: halves.stacked))
+                    .transition(.duoFade(in: DuoMotion.side, out: DuoMotion.sideOut))
+                    .welcomePart(.poses)
+            }
+            FocusItem(id: "begin", model: focus, clickCue: nil, action: begin) { focused in
+                // One item in every layout, so the focus stays on it when the pose changes
+                VStack(spacing: stage.px(36)) {
+                    if halves != nil {
+                        PillButton(label: L("tutorial_continue"), icon: Symbols.checkCircle, primary: true, focused: focused, width: WelcomePoses.width)
+                            .modifier(IntroRise(time: time, start: IntroTimeline.prompt, rise: stage.px(24)))
+                            .transition(.duoFade(in: DuoMotion.side, out: DuoMotion.sideOut))
+                    }
+                    hint
+                        .modifier(IntroRise(time: time, start: IntroTimeline.prompt + (halves == nil ? 0 : 100), rise: stage.px(14)))
+                        .opacity(time > IntroTimeline.prompt + 600 ? 0.82 + 0.18 * cos((time - IntroTimeline.prompt) / 1400 * 2 * .pi) : 1)
                 }
+            }
+            .welcomePart(.begin)
+            if let onSkip {
+                FocusItem(id: "skip", model: focus, action: { if ready { finish(onSkip) } }) { focused in
+                    PillButton(label: L("firstrun_boot_skip"), icon: Symbols.fastForward, focused: focused)
+                }
+                .modifier(IntroRise(time: time, start: IntroTimeline.prompt + 200, rise: stage.px(10)))
+                .allowsHitTesting(ready)
+                .welcomePart(.skip)
+            }
+        }
+        .accessibilityElement(children: ready ? .contain : .ignore)
+        .accessibilityAction(named: L("firstrun_boot_begin")) { begin() }
+    }
+
+    /// The ring and the words that rise under it.
+    private var brand: some View {
+        VStack(spacing: 0) {
+            // Drawn at its full size and scaled, so it grows with the glide between iPhone Duo's displays
+            Canvas { context, size in drawLogo(&context, size: size) }
+                .frame(width: stage.px(Self.ring) * 1.6, height: stage.px(Self.ring) * 1.6)
+                .accessibilityHidden(true)
+                .scaleEffect(logoSide / stage.px(Self.ring))
+                .frame(width: logoSide, height: logoSide)
                 .onGeometryChange(for: CGPoint.self) { geometry in
                     let rect = geometry.frame(in: .named("welcome-film"))
                     return CGPoint(x: rect.midX, y: rect.midY)
-                } action: { center = $0 }
+                } action: { laidOut = $0 }
             Text(L("tutorial_welcome").uppercased())
                 .font(DelosFonts.figtree(stage.tpx(26), .semibold))
                 .tracking(stage.tpx(26) * 0.32)
@@ -133,62 +179,77 @@ struct WelcomeIntro: View {
                 ForEach(0..<Self.letters.count, id: \.self) { i in
                     let start = IntroTimeline.wordmark + Double(i) * 90
                     Text(verbatim: String(Self.letters[i]))
-                        .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 104 : 150)))
-                        .tracking(stage.tpx(stage.compact ? 104 : 150) * 0.24)
+                        .font(DelosFonts.unbounded(stage.tpx(compact ? 104 : 150)))
+                        .tracking(stage.tpx(compact ? 104 : 150) * 0.24)
                         .foregroundStyle(colors.text.color)
                         .opacity(IntroTimeline.progress(time, start, 620))
                         .offset(y: stage.px(60) * (1 - IntroTimeline.progress(time, start, 620)))
                         .scaleEffect(0.7 + 0.3 * IntroTimeline.spring(time, start, 620))
                 }
             }
-            .padding(.leading, stage.px((stage.compact ? 104 : 150) * 0.24))
+            .padding(.leading, stage.px((compact ? 104 : 150) * 0.24))
             Text(L("firstrun_boot_tagline"))
-                .font(DelosFonts.figtree(stage.tpx(stage.compact ? 32 : 40)))
+                .font(DelosFonts.figtree(stage.tpx(compact ? 32 : 40)))
                 .foregroundStyle(colors.text2.color)
                 .multilineTextAlignment(.center)
                 .padding(.top, stage.px(10))
                 .modifier(IntroRise(time: time, start: IntroTimeline.tagline, rise: stage.px(18)))
-            FocusItem(id: "begin", model: focus, clickCue: nil, action: begin) { _ in
-            HStack(spacing: stage.px(14)) {
-                let kind = ControllerGlyphs.shared.kind
-                switch WelcomePrompt.of(tv: TutorialHardware.tv, touchscreen: TutorialHardware.touchscreen, kind: kind) {
-                case .both:
+        }
+    }
+
+    /// How to begin with the input in hand.
+    @ViewBuilder private var hint: some View {
+        let kind = ControllerGlyphs.shared.kind
+        Group {
+            switch WelcomePrompt.of(tv: TutorialHardware.tv, touchscreen: TutorialHardware.touchscreen, kind: kind) {
+            case .both where halves != nil:
+                // Under Continue a few words are enough
+                HStack(spacing: stage.px(14)) {
                     GlyphButton(button: .pad(.south), size: 46)
-                    Text(L("tutorial_press_a"))
-                    GlyphButton(button: .tap, size: 46)
-                    Text(L("tutorial_tap_screen"))
-                case .tap:
+                    Text(L("welcome_or_tap"))
+                }
+                .transition(.duoFade(in: DuoMotion.side, out: DuoMotion.sideOut))
+            case .both:
+                // Two lines where one is too long (German on iPhone Duo's outer display)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: stage.px(14)) { pressHint; tapHint }.fixedSize()
+                    VStack(spacing: stage.px(8)) { pressHint; tapHint }
+                }
+                .transition(.duoFade(in: DuoMotion.side, out: DuoMotion.sideOut))
+            case .tap:
+                HStack(spacing: stage.px(14)) {
                     GlyphButton(button: .tap, size: 46)
                     Text(L("welcome_tap_begin"))
-                case .press:
-                    // "Press [OK] to begin": the glyph where the language puts its key; the remote's key, Return or the click as the
-                    // input is (WelcomeIntro.kt)
-                    let parts = L("welcome_press_begin", "\u{0}").components(separatedBy: "\u{0}")
-                    let before = parts.first?.trimmingCharacters(in: .whitespaces) ?? ""
-                    let after = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespaces) : ""
+                }
+            case .press:
+                // "Press [OK] to begin": the glyph where the language puts its key; the remote's key, Return or the click as the
+                // input is (WelcomeIntro.kt)
+                let parts = L("welcome_press_begin", "\u{0}").components(separatedBy: "\u{0}")
+                let before = parts.first?.trimmingCharacters(in: .whitespaces) ?? ""
+                let after = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespaces) : ""
+                HStack(spacing: stage.px(14)) {
                     if !before.isEmpty { Text(before) }
                     GlyphButton(button: WelcomePrompt.pressButton(kind), size: 46)
                     if !after.isEmpty { Text(after) }
                 }
             }
-            .font(DelosFonts.figtree(stage.tpx(28), .medium))
-            .foregroundStyle(colors.text2.color)
-            .padding(.top, stage.px(stage.compact ? 44 : 80))
-            .modifier(IntroRise(time: time, start: IntroTimeline.prompt, rise: stage.px(14)))
-            .opacity(time > IntroTimeline.prompt + 600 ? 0.82 + 0.18 * cos((time - IntroTimeline.prompt) / 1400 * 2 * .pi) : 1)
-            }
-            if let onSkip {
-                FocusItem(id: "skip", model: focus, action: { if ready { finish(onSkip) } }) { focused in
-                    PillButton(label: L("firstrun_boot_skip"), icon: Symbols.fastForward, focused: focused)
-                }
-                .padding(.top, stage.px(28))
-                .modifier(IntroRise(time: time, start: IntroTimeline.prompt + 200, rise: stage.px(10)))
-                .allowsHitTesting(ready)
-            }
         }
-        .padding(.horizontal, stage.px(48))
-        .accessibilityElement(children: ready ? .contain : .ignore)
-        .accessibilityAction(named: L("firstrun_boot_begin")) { begin() }
+        .font(DelosFonts.figtree(stage.tpx(28), .medium))
+        .foregroundStyle(colors.text2.color)
+    }
+
+    private var pressHint: some View {
+        HStack(spacing: stage.px(14)) {
+            GlyphButton(button: .pad(.south), size: 46)
+            Text(L("tutorial_press_a"))
+        }
+    }
+
+    private var tapHint: some View {
+        HStack(spacing: stage.px(14)) {
+            GlyphButton(button: .tap, size: 46)
+            Text(L("tutorial_tap_screen"))
+        }
     }
 
     private func begin() { if ready { finish(onBegin) } }
@@ -238,7 +299,7 @@ struct WelcomeIntro: View {
     }
 
     private func drawLogo(_ context: inout GraphicsContext, size: CGSize) {
-        let u = logoSide / 40, stroke = 3 * u, radius = 18.5 * u
+        let u = stage.px(Self.ring) / 40, stroke = 3 * u, radius = 18.5 * u
         let c = CGPoint(x: size.width / 2, y: size.height / 2), bump = IntroTimeline.bump(time)
         let solid = min(max((time - IntroTimeline.ring - 450) / 2100, 0), 1)
         let alpha = IntroTimeline.progress(time, IntroTimeline.ring + 450, 1200)
@@ -256,6 +317,53 @@ struct WelcomeIntro: View {
         let halo = IntroTimeline.spring(time, IntroTimeline.halo, 520), dot = IntroTimeline.spring(time, IntroTimeline.moon, 420)
         if halo > 0 { context.fill(disc(9 * u * halo), with: .color(colors.accent2.color.opacity(0.35 * min(halo, 1)))) }
         if dot > 0 { context.fill(disc(5.5 * u * dot), with: .color(colors.accent2.color)) }
+    }
+}
+
+/// The free half of the unfolded iPhone Duo at the film's end: DELOS bends with the device, and its four poses. The one the device is in is lit first,
+/// then each in turn; with reduced motion it stays lit.
+struct WelcomePoses: View {
+    let time: Double
+    let ready: Bool
+    let stacked: Bool
+    @Environment(\.duo) private var duo
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reduced
+    @State private var lit: DuoPose?
+
+    /// The block's width beside the brand and the button's in both arrangements; the block's under the brand. Stage pixels.
+    static let width = 660.0, stackedWidth = 1060.0, headingSize = 44.0
+    static let turn = Duration.milliseconds(1800)
+    static func width(stacked: Bool) -> Double { stacked ? stackedWidth : width }
+
+    private var now: DuoPose { duo?.pose.drawn ?? .open }
+
+    var body: some View {
+        let width = Self.width(stacked: stacked)
+        VStack(alignment: .leading, spacing: stage.px(28)) {
+            Text(L("duo_poses_title"))
+                .font(DelosFonts.unbounded(stage.tpx(Self.headingSize), .bold))
+                .foregroundStyle(colors.text.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .modifier(IntroRise(time: time, start: IntroTimeline.prompt - 260, rise: stage.px(24)))
+            DuoPoseGrid(lit: reduced ? now : lit ?? now, width: width, beside: stacked)
+                .modifier(IntroRise(time: time, start: IntroTimeline.prompt - 160, rise: stage.px(24)))
+        }
+        .frame(width: stage.px(width), alignment: .leading)
+        .task(id: Turn(pose: now, runs: ready && !reduced)) { await turn() }
+    }
+
+    private struct Turn: Equatable { let pose: DuoPose, runs: Bool }
+
+    private func turn() async {
+        lit = now
+        guard ready, !reduced, var at = DuoPose.shown.firstIndex(of: now) else { return }
+        while (try? await Task.sleep(for: Self.turn)) != nil {
+            at = (at + 1) % DuoPose.shown.count
+            withAnimation(.easeOut(duration: 0.4)) { lit = DuoPose.shown[at] }
+        }
     }
 }
 
