@@ -91,10 +91,11 @@ struct GeranosLayout: Sendable {
     /// How far outside its edge a control still takes a finger.
     static let reach: Float = 1.5
 
-    /// [fold]: an upright fold of iPhone Duo's window, mm; no control stands in it. [corner]: the square with the round thing in the top left
-    /// corner and its air, mm (the stream menu's button in the clamshell): the rarely used buttons at the top share its middle, and the gamepad's
-    /// left trigger stands beside it.
-    init(width: Float, height: Float, settings: GeranosSettings, fold: ClosedRange<Float>? = nil, corner: CGRect? = nil) {
+    /// The middle of the row at the top, the rarely used buttons'.
+    var top: Float { 7 * scale }
+
+    /// [fold]: an upright fold of iPhone Duo's window, mm; no control stands in it. Nothing else moves a control (design system, L19).
+    init(width: Float, height: Float, settings: GeranosSettings, fold: ClosedRange<Float>? = nil) {
         self.width = width
         self.height = height
         self.settings = settings
@@ -105,7 +106,7 @@ struct GeranosLayout: Sendable {
         // The row of the rarely used buttons: in the middle, or left of the fold with 2 mm to it
         let middle = fold.map { $0.lowerBound - 17 * k } ?? width / 2
         scale = k
-        let top = floating ? corner.map { Float($0.midY) } ?? 7 * k : 7 * k
+        let top = 7 * k
         let clean = settings.kind == .clean
         var list: [GeranosControl] = []
         list.reserveCapacity(19)
@@ -150,14 +151,7 @@ struct GeranosLayout: Sendable {
             for (button, dx, dy) in [(GeranosButton.a, Float(0), Float(1)), (.b, 1, 0), (.x, -1, 0), (.y, 0, -1)] {
                 list.append(GeranosControl(button: button, x: cx + dx * step, y: cy + dy * step, radius: 5 * k, slide: true))
             }
-            // The lower two of the shoulder buttons in one line, clear of the corner's round thing too
-            var lower = 20 * k, trigger = 12 * k
-            if let corner {
-                let reach = Float(corner.width) / 2 + 5 * k, aside = 12 * k - Float(corner.midX)
-                lower = max(lower, Float(corner.midY) + max(reach * reach - aside * aside, 0).squareRoot())
-                trigger = max(trigger, Float(corner.maxX) + 5 * k)
-            }
-            for (button, x, y) in [(GeranosButton.rb, width - 12 * k, lower), (.rt, width - 12 * k, 8 * k), (.lb, 12 * k, lower), (.lt, trigger, 8 * k)] {
+            for (button, x, y) in [(GeranosButton.rb, width - 12 * k, 20 * k), (.rt, width - 12 * k, 8 * k), (.lb, 12 * k, 20 * k), (.lt, 12 * k, 8 * k)] {
                 list.append(GeranosControl(button: button, x: x, y: y, radius: 5 * k))
             }
             dpad(47 * k, height - 13 * k, 7 * k)

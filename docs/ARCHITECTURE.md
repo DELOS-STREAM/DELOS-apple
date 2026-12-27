@@ -210,8 +210,9 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   important first, in three columns over the tiles. With DELOS Geranos, a page or the full keyboard on that half Full is two lines, the second one running. It keeps 24 stage px from every
   control that shows (`GeranosControls.places`, the open drawer's too): it goes to the topmost row with room, Full gives way to Compact and Compact to
   fewer readings; the gaps between the readings shrink before one leaves, and a size over 100 % gets its room from the last pinned reading,
-  while Full's text grows only as far as the readings' names have room. The menu's round button always has the half's top left corner
-  (`StreamMenuButton.corner`): DELOS Geranos' top row stands on its middle, and the gamepad layout's left trigger moves right to stand beside it.
+  while Full's text grows only as far as the readings' names have room. The menu's round button has the half's top left corner.
+  While DELOS Geranos shows it stands on the middle of Geranos' top row, and with the gamepad layout right of LT (`StreamDuoStrip.button(beside:row:)`):
+  the controls keep the layout they have on every screen, and the button glides back to the corner when the menu or the keyboard takes their place (L19).
   On the open display and in the book DELOS Geranos lies on the picture (`StreamDuo.controlsOnPicture`): there the same strip stands between its
   controls and beside an active fold, Full in two lines, and lets every finger through. The controls never move for it (design system, L19).
   The strip glides between its places in one pose. In another pose, and where controls take its row (`displaced`), the statistics fade out at the

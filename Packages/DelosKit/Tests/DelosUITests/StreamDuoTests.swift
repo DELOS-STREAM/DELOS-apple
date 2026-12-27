@@ -74,16 +74,25 @@ import Testing
         }
     }
 
-    /// The menu's button keeps the corner, and every control of every layout is whole and clear of it.
+    /// Every control of every layout stands in the clamshell as on any other screen of that size, and the menu's button gives way: in the corner or right
+    /// of what has it, on the middle of the controls' top row and clear of all of them (design system, L19).
     @Test func theMenusButtonIsClearOfGeranos() throws {
         let duo = Self.duo(.clamshell), controls = try #require(duo.controls), mm = 25.4 * 3 / 460, unit = mm * duo.duo.unit
         for kind in GeranosKind.allCases {
             for (touchpad, size) in [(false, Float(0.8)), (false, 1), (true, 1), (true, 1.3)] {
                 let layout = GeranosLayout(width: Float(controls.width * mm), height: Float(controls.height * mm),
-                                           settings: GeranosSettings(kind: kind, size: size, touchpad: touchpad), corner: StreamMenuButton.corner(unit: unit))
-                let middle = CGPoint(x: StreamDuoStrip.button.midX * unit, y: StreamDuoStrip.button.midY * unit)
-                // One centre line with the drawer's button at the other end of the row
-                if kind == .clean { #expect(layout.controls.first { $0.button == .more }.map { abs(Double($0.y) - middle.y) < 0.01 } == true) }
+                                           settings: GeranosSettings(kind: kind, size: size, touchpad: touchpad))
+                let boxes = layout.controls.map {
+                    CGRect(x: Double($0.x - $0.radius) / unit, y: Double($0.y - $0.radius) / unit, width: Double($0.radius) * 2 / unit, height: Double($0.radius) * 2 / unit)
+                }
+                let button = StreamDuoStrip.button(beside: boxes, row: Double(layout.top) / unit)
+                let middle = CGPoint(x: button.midX * unit, y: button.midY * unit)
+                #expect((button.minX == Duo.margin) == (kind != .gamepad) && button.minY > 0 && button.maxX < duo.stage(in: duo.bottom).width / 3, "\(kind) \(size) \(button)")
+                if kind == .gamepad, let lt = layout.controls.first(where: { $0.button == .lt }) {
+                    #expect(lt.x == 12 * layout.scale && lt.y == 8 * layout.scale)
+                }
+                // One centre line with the rarely used buttons of the row
+                #expect(layout.controls.first { $0.button == .guide }.map { abs(Double($0.y) - middle.y) < 0.01 } == true)
                 for control in layout.controls {
                     #expect(control.x - control.radius > 0 && control.x + control.radius < layout.width && control.y - control.radius > 0, "\(kind) \(size) \(control.button)")
                     let distance = hypot(Double(control.x) - middle.x, Double(control.y) - middle.y)
@@ -120,18 +129,19 @@ import Testing
                               pins: (Double) -> [Double] = pins(), language: String = "cs")
         -> (StreamDuoStrip?, Stage, [CGRect]) {
         let duo = duo(.clamshell), stage = duo.stage(in: duo.bottom), mm = 25.4 * 3 / 460 * duo.duo.unit
-        var taken: [CGRect]
+        var taken: [CGRect], button = StreamDuoStrip.button
         if let settings, let controls = duo.controls {
-            let layout = GeranosLayout(width: Float(controls.width / duo.duo.unit * mm), height: Float(controls.height / duo.duo.unit * mm), settings: settings,
-                                       corner: StreamMenuButton.corner(unit: mm))
-            taken = layout.controls.filter { extras || !$0.extra }.map {
+            let layout = GeranosLayout(width: Float(controls.width / duo.duo.unit * mm), height: Float(controls.height / duo.duo.unit * mm), settings: settings)
+            let every = layout.controls.filter { extras || !$0.extra }.map {
                 CGRect(x: Double($0.x - $0.radius) / mm, y: Double($0.y - $0.radius) / mm, width: Double($0.radius) * 2 / mm, height: Double($0.radius) * 2 / mm)
-            } + [StreamDuoStrip.button]
+            }
+            button = StreamDuoStrip.button(beside: every, row: Double(layout.top) / mm)
+            taken = every + [button]
         } else {
             taken = [StreamDuoStrip.button, StreamDuoStrip.cameraTaken(stage)]
         }
         let tiles = StreamMenu.tilesTop(stage, labelLines: 2, captionLines: 2, settles: true)
-        return (StreamDuoStrip(full: full, size: size, stage: stage, taken: taken, pinWidths: pins,
+        return (StreamDuoStrip(full: full, size: size, stage: stage, taken: taken, button: button, pinWidths: pins,
                                below: settings == nil && below ? (end: tiles - 42, metrics: { StreamDuoStrip.gridMetrics(pins: $0, trimmed: $1, Self.readings) }) : nil,
                                name: { name($0, language) }), stage, taken)
     }
@@ -239,7 +249,7 @@ import Testing
                         for zoom in [0.8, 1, 1.2] {
                             let (strip, stage, taken) = Self.strip(full: full, size: zoom, GeranosSettings(kind: kind, size: size), extras: extras)
                             let place = try #require(strip, "\(kind) \(size)")
-                            #expect(place.rect.minY >= StreamMenuButton.top - 5 && place.rect.maxY < stage.height && place.grid == nil)
+                            #expect(place.rect.minY >= 0 && place.rect.maxY < stage.height && place.grid == nil)
                             #expect(place.rect.minX >= Duo.margin - 0.01 && place.rect.maxX <= stage.width - Duo.margin + 0.01)
                             let near = place.rect.insetBy(dx: 0.01 - StreamDuoStrip.air, dy: 0.01 - StreamDuoStrip.air)
                             #expect(!taken.contains { $0.intersects(near) }, "\(kind) \(size) \(place)")

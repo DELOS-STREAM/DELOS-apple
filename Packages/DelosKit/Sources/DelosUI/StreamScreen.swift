@@ -705,7 +705,7 @@ struct StreamContent: View {
             }
             if let geranos = controller.geranos, controller.phase == .streaming {
                 GeranosCanvas(controls: geranos, palette: palette, besideCutout: controller.besideCutout && duo == nil,
-                              apart: duo?.canvas != nil, fold: duo?.foldX, corner: duo?.clamshell == true ? StreamMenuButton.corner(unit: stage.scale) : nil)
+                              apart: duo?.canvas != nil, fold: duo?.foldX)
                     .streamPart(duo?.canvas, of: duo)
                     .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp && duo?.clamshell != true ? stage.px(StreamDockLayout.videoBlur) : 0)
                     // In the clamshell the menu and the keyboard take their place, and leave it before they come back
@@ -918,21 +918,23 @@ struct StreamContent: View {
     }
 
     #if os(iOS)
-    /// iPhone Duo's button for the stream menu: always in the corner of the clamshell's lower half, where it closes the menu too, upright in the band above
-    /// the picture.
+    /// iPhone Duo's button for the stream menu: at the top left of the clamshell's lower half (``menuButtonPlace(_:)``), where it closes the menu too,
+    /// upright in the band above the picture.
     @ViewBuilder private func menuButton(_ duo: StreamDuo) -> some View {
         let upright = duo.duo.pose == .closed || duo.duo.pose == .tall
         // The menu's tour dims the whole half and the button with it; a value's popup may reach up to it
         let toured = duo.clamshell && controller.menuOpen && !controller.menu.isOpen && controller.firstUse.tourStep != nil
         if statsArrived, duo.clamshell ? controller.picker == nil : upright && !controller.menuOpen && (touchShown || !ControllerGlyphs.shared.hasGamepad) {
             let rect = duo.clamshell ? duo.bottom : duo.duo.window
+            let place = duo.clamshell ? menuButtonPlace(duo.stage(in: duo.bottom)) : StreamDuoStrip.button.offsetBy(dx: 0, dy: 44 - StreamMenuButton.top)
             StreamMenuButton { if controller.menuOpen { controller.tapOutside() } else { controller.openMenu() } }
                 .environment(\.glassOverMedia, true)
                 .opacity(toured ? 1 - HintSize.dim : 1)
                 .animation(.easeOut(duration: Motion.fade / 1000), value: toured)
-                .padding(.leading, stage.px(Duo.margin))
-                .padding(.top, stage.px(duo.clamshell ? StreamMenuButton.top : 44))
+                .padding(.leading, stage.px(place.minX))
+                .padding(.top, stage.px(place.minY))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .animation(reducedMotion ? nil : DuoMotion.turn.animation, value: place)
                 .streamPart(rect, of: duo)
                 .transition(.opacity.animation(.easeOut(duration: Motion.fade / 1000)))
         }
@@ -960,16 +962,28 @@ struct StreamContent: View {
         }
         guard duo.clamshell else { return nil }
         let stage = duo.stage(in: duo.bottom)
-        let controls = controlsStand ? (controller.geranos?.places ?? []).map {
-            CGRect(x: $0.minX / stage.scale, y: $0.minY / stage.scale, width: $0.width / stage.scale, height: $0.height / stage.scale)
-        } : controller.fullKeyboard.open && !controller.menuOpen ? [] : [StreamDuoStrip.cameraTaken(stage)]
+        let button = menuButtonPlace(stage)
+        let controls = controlsStand ? geranosPlaces(stage) : controller.fullKeyboard.open && !controller.menuOpen ? [] : [StreamDuoStrip.cameraTaken(stage)]
         // Over the tiles, a focused one's ring and their pills counted
         let tiles = StreamMenu.tilesTop(stage, labelLines: dockLabelLines(stage), captionLines: duo.captionReserve(stage), settles: true)
         let end = tiles - (StreamDockLayout.ring - StreamDockLayout.tile) / 2 - StreamDuoStrip.air
         let below = controlsStand || controller.menu.isOpen || controller.fullKeyboard.open ? nil
             : (end: end, metrics: { StreamDuoStrip.gridMetrics(pins: $0, trimmed: $1, statistics) })
-        return StreamDuoStrip(full: !statsCompact, size: statsScale, stage: stage, taken: [StreamDuoStrip.button] + controls,
+        return StreamDuoStrip(full: !statsCompact, size: statsScale, stage: stage, taken: [button] + controls, button: button,
                               pinWidths: pinWidths(stage), below: below)
+    }
+
+    /// DELOS Geranos' controls on the clamshell's lower half, pixels of its [stage].
+    private func geranosPlaces(_ stage: Stage) -> [CGRect] {
+        (controller.geranos?.places ?? []).map {
+            CGRect(x: $0.minX / stage.scale, y: $0.minY / stage.scale, width: $0.width / stage.scale, height: $0.height / stage.scale)
+        }
+    }
+
+    /// Where the menu's button stands on the clamshell's lower half: in its corner, beside DELOS Geranos' controls where they have it.
+    private func menuButtonPlace(_ stage: Stage) -> CGRect {
+        guard controlsStand, let geranos = controller.geranos, !geranos.places.isEmpty else { return StreamDuoStrip.button }
+        return StreamDuoStrip.button(beside: geranosPlaces(stage), row: geranos.top / stage.scale)
     }
 
     static let sinkID = "stream-sink"

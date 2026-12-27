@@ -221,7 +221,8 @@ private struct StreamPart: ViewModifier {
     }
 }
 
-/// The small button of the stream menu: at the top left of the clamshell's lower half, in the band above the picture upright.
+/// The small button of the stream menu: at the top left of the clamshell's lower half (``StreamDuoStrip/button(beside:row:)``), in the band above the
+/// picture upright.
 struct StreamMenuButton: View {
     let action: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
@@ -239,12 +240,6 @@ struct StreamMenuButton: View {
         }
         .pressButton()
         .accessibilityLabel(L("settings_native_section_stream_menu"))
-    }
-
-    /// Its place in the clamshell's lower half with the air around it, [unit] a stage pixel.
-    static func corner(unit: Double) -> CGRect {
-        let air = FocusSpacing.air, side = (size + 2 * air) * unit
-        return CGRect(x: (Duo.margin - air) * unit, y: (top - air) * unit, width: side, height: side)
     }
 
     /// Its top edge under the fold.

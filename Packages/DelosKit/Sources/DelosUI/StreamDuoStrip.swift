@@ -43,11 +43,21 @@ struct StreamDuoStrip: Equatable {
     private static let stretch = 1.25
 
     /// The strip does not stand beside the menu's button: touch controls have that place. To there it cannot glide.
-    var displaced: Bool { rect.minY > StreamMenuButton.top }
+    let displaced: Bool
 
-    /// The menu's round button and the Screenshot button's, its mirror.
+    /// The menu's round button in the corner, the mirror of the Screenshot button.
     static var button: CGRect {
         CGRect(x: Duo.margin, y: StreamMenuButton.top, width: StreamMenuButton.size, height: StreamMenuButton.size)
+    }
+
+    /// The menu's button beside the touch controls [taken]: on the middle of their top [row], in the corner, or right of the ones that have it. They
+    /// never move for it (design system, L19).
+    static func button(beside taken: [CGRect], row: Double) -> CGRect {
+        var place = button.offsetBy(dx: 0, dy: row - button.midY)
+        for box in taken.sorted(by: { $0.minX < $1.minX }) where box.insetBy(dx: 0.01 - air, dy: 0.01 - air).intersects(place) {
+            place.origin.x = box.maxX + air
+        }
+        return place
     }
 
     /// The Screenshot button with its focus ring, for what stands beside it.
@@ -68,14 +78,15 @@ struct StreamDuoStrip: Equatable {
     }
 
     /// [full]: Full, else Compact. [size]: the player's (``StatsSize/scale(_:)``). [taken]: the buttons and the touch controls that show.
+    /// [button]: the menu's, whose row the strip shares where there is room.
     /// [pinWidths]: each pinned reading's width at a zoom, pixels of that zoom's stage. [below]: where the room for Full's other readings ends, and
     /// which ones there are for a number of pinned ones without the ones of least use or with them; nil where something else stands there.
     /// [centred]: in the stage's middle where there is room. [name]: a reading's label. Nil: no reading has room.
-    init?(full: Bool, size: Double, stage: Stage, taken: [CGRect], centred: Bool = false, pinWidths: (Double) -> [Double],
+    init?(full: Bool, size: Double, stage: Stage, taken: [CGRect], button: CGRect = StreamDuoStrip.button, centred: Bool = false, pinWidths: (Double) -> [Double],
           below: (end: Double, metrics: (_ pins: Int, _ trimmed: Bool) -> [StatsMetric])? = nil, name: (StatsMetric) -> String = StreamStatsOverlay.name) {
         let least = StreamDuo.statisticsZoom, wanted = max(size, 1) * least
         let boxes = taken.map { $0.insetBy(dx: -Self.air, dy: -Self.air) }
-        let tops = ([StreamMenuButton.top] + boxes.map(\.maxY)).filter { $0 >= StreamMenuButton.top }.sorted()
+        let tops = ([button.minY] + boxes.map(\.maxY)).filter { $0 >= button.minY }.sorted()
 
         /// The widest free stretch of the row at [y], [height] high, in the upper part of the half, if it holds [least]; of it as much as [width]
         /// needs and a little more.
@@ -103,7 +114,7 @@ struct StreamDuoStrip: Equatable {
                 for scale in stride(from: wanted, through: least - 0.001, by: -0.06) {
                     let widths = pinWidths(scale), height = Self.height(lines: lines, scale: scale)
                     // One line has the middle of the buttons beside it
-                    let y = lines == 1 && y == StreamMenuButton.top ? y - (height - StreamMenuButton.size) / 2 : y
+                    let y = lines == 1 && y == button.minY ? y - (height - button.height) / 2 : y
                     for pins in counts {
                         func width(_ air: (padding: Double, gap: Double)) -> Double {
                             (2 * air.padding + widths.prefix(pins).reduce(0, +) + air.gap * Double(pins - 1)) * scale
@@ -135,6 +146,7 @@ struct StreamDuoStrip: Equatable {
         }
         guard let found = found ?? strip(lines: 1, most) ?? strip(lines: 1, [2, 1]) else { return nil }
         (rect, pins, scale, padding) = found
+        displaced = rect.minY > button.minY
         self.lines = lines
         self.grid = grid
     }
