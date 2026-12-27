@@ -253,6 +253,41 @@ import Testing
         #expect(full.lines == 2 && !full.displaced && compact.lines == 1 && compact.pins == 4 && !compact.displaced)
     }
 
+    /// On the open display and in the book DELOS Geranos keeps the layout of its research, and the statistics stand between its controls and beside an
+    /// active fold (design system, L19).
+    @Test func theStatisticsStandBetweenGeranosControls() throws {
+        for pose in [DuoPose.open, .book] {
+            let duo = Self.duo(pose), window = duo.duo.window, mm = 25.4 * 3 / 460
+            let stage = duo.stage(in: window)
+            #expect(duo.controlsOnPicture)
+            for kind in GeranosKind.allCases {
+                for (touchpad, size) in [(false, Float(1)), (true, 1), (true, 1.3)] {
+                    let layout = GeranosLayout(width: Float(window.width * mm), height: Float(window.height * mm),
+                                               settings: GeranosSettings(kind: kind, size: size, touchpad: touchpad),
+                                               fold: duo.foldX.map { Float($0.lowerBound * mm)...Float($0.upperBound * mm) })
+                    let places = layout.controls.map {
+                        CGRect(x: Double($0.x - $0.radius) / mm, y: Double($0.y - $0.radius) / mm, width: Double($0.radius) * 2 / mm, height: Double($0.radius) * 2 / mm)
+                    }
+                    // The drawer's controls are hidden at rest
+                    let taken = duo.taken(places, stage: stage)
+                    let resting = duo.taken(zip(layout.controls, places).filter { !$0.0.extra }.map(\.1), stage: stage)
+                    if pose == .open, kind == .clean, size == 1 {
+                        let strip = try #require(StreamDuoStrip(full: false, size: 1, stage: stage, taken: resting, centred: true, pinWidths: Self.pins()))
+                        #expect(abs(strip.rect.midX - stage.width / 2) < 0.01 && strip.pins == 4)
+                    }
+                    for full in [false, true] {
+                        let strip = try #require(StreamDuoStrip(full: full, size: 1, stage: stage, taken: taken, centred: true, pinWidths: Self.pins()), "\(pose) \(kind) \(size)")
+                        #expect(strip.pins >= 3 && strip.grid == nil, "\(pose) \(kind) \(size) \(full): \(strip.pins)")
+                        for box in taken {
+                            #expect(!strip.rect.insetBy(dx: -StreamDuoStrip.air + 0.01, dy: -StreamDuoStrip.air + 8).intersects(box), "\(pose) \(kind) \(size) \(full)")
+                        }
+                    }
+                }
+            }
+        }
+        #expect(!Self.duo(.closed).controlsOnPicture && !Self.duo(.clamshell).controlsOnPicture)
+    }
+
     /// Full gives way to Compact, Compact to fewer readings, and without room for one there is nothing.
     @Test func theStripGivesWay() {
         let duo = Self.duo(.clamshell), stage = duo.stage(in: duo.bottom)

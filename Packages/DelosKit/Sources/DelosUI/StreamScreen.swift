@@ -745,7 +745,7 @@ struct StreamContent: View {
                     }
                     if dockShown || menuStays {
                         StreamMenu(focus: focus, controller: controller, open: controller.menuOpen || menuStays, statsBox: statsMenuBox, duo: duo,
-                                   strip: controller.statisticsOverlay.isShown ? strip : nil, stays: menuStays)
+                                   strip: clamshell && controller.statisticsOverlay.isShown ? strip : nil, stays: menuStays)
                             .environment(\.glassOverMedia, true)
                             .streamPart(duo?.menu, of: duo)
                             // The keyboard stands on the same half
@@ -756,20 +756,20 @@ struct StreamContent: View {
                     // In the menu's own layer, over its blurred backdrop: what stays over the open menu (Full in the top-left
                     // corner rolled up to its header, Compact at the top where it touches no part of the menu) is sharp there
                     // and never hands over between windows (Android `StreamStatsPanel.menuOpening`)
-                    if let statistics = controller.statistics, strip != nil || duo?.clamshell != true {
+                    if let statistics = controller.statistics, strip != nil || duo?.clamshell != true && !controlsOnPicture {
                         StreamStatsOverlay(statistics: statistics, compact: statsCompact, position: settings.statsPosition, sentFPS: sentFPS,
                                            motion: statsMotion, ticker: statsTicker, strip: strip, wanted: duo == nil || statsWanted)
                             .modifier(PlayStationStatsColors(on: controller.menuVariant == .playStation))
                             // Drawn on its own stage zoomed by its size (Android `StreamStatsPanel.Hosted`, `StageMetrics.zoomed`)
                             .modifier(StatsStage(scale: statsScale, compact: statsCompact, strip: strip))
-                            .streamPart(duo?.statistics(compact: statsCompact, position: settings.statsPosition), of: duo)
+                            .streamPart(controlsOnPicture ? duo?.duo.window : duo?.statistics(compact: statsCompact, position: settings.statsPosition), of: duo)
                             // What fades out at its old place keeps the layout of that place
                             .environment(\.streamDuo, duo)
-                            .id(StatsPlace(pose: window?.pose, displaced: strip?.displaced == true, rect: reducedMotion ? strip?.rect : nil))
+                            .id(StatsPlace(pose: window?.pose, onPicture: controlsOnPicture, displaced: strip?.displaced == true, rect: reducedMotion ? strip?.rect : nil))
                             .transition(duo == nil ? .opacity : StatsPlace.change)
                             .animation(reducedMotion ? .easeOut(duration: Motion.fade / 1000) : DuoMotion.turn.animation, value: strip)
                             // The fingers there are the controls'
-                            .allowsHitTesting(!controlsStand)
+                            .allowsHitTesting(!controlsStand && !controlsOnPicture)
                     }
                     #if os(iOS)
                     if let duo { menuButton(duo) }
@@ -944,9 +944,21 @@ struct StreamContent: View {
     /// The clamshell's touch controls are up: the menu, its pages and the full keyboard take their place.
     private var controlsStand: Bool { clamshell && touchShown && !controller.menuOpen && !controller.fullKeyboard.open }
 
-    /// Where the statistics stand on the clamshell's lower half; nil in every other pose.
+    /// DELOS Geranos lies on iPhone Duo's picture: its controls stay where they are and the statistics stand between them (design system, L19).
+    private var controlsOnPicture: Bool { duo?.controlsOnPicture == true && controller.geranos?.places.isEmpty == false }
+
+    /// Where the statistics stand on the clamshell's lower half, and between DELOS Geranos' controls on the picture; nil everywhere else.
     private var strip: StreamDuoStrip? {
-        guard let duo, duo.clamshell, let statistics = controller.statistics else { return nil }
+        guard let duo, let statistics = controller.statistics else { return nil }
+        func pinWidths(_ stage: Stage) -> (Double) -> [Double] {
+            { CompactStatsFit.pinWidths(CompactStatsFit.shortLabels, size: stage.textStagePx(16 * $0) / $0, tide: statistics.gameFPS != nil) }
+        }
+        if controlsOnPicture {
+            let stage = duo.stage(in: duo.duo.window)
+            return StreamDuoStrip(full: !statsCompact, size: statsScale, stage: stage, taken: duo.taken(controller.geranos?.places ?? [], stage: stage), centred: true,
+                                  pinWidths: pinWidths(stage))
+        }
+        guard duo.clamshell else { return nil }
         let stage = duo.stage(in: duo.bottom)
         let controls = controlsStand ? (controller.geranos?.places ?? []).map {
             CGRect(x: $0.minX / stage.scale, y: $0.minY / stage.scale, width: $0.width / stage.scale, height: $0.height / stage.scale)
@@ -956,9 +968,8 @@ struct StreamContent: View {
         let end = tiles - (StreamDockLayout.ring - StreamDockLayout.tile) / 2 - StreamDuoStrip.air
         let below = controlsStand || controller.menu.isOpen || controller.fullKeyboard.open ? nil
             : (end: end, metrics: { StreamDuoStrip.gridMetrics(pins: $0, trimmed: $1, statistics) })
-        return StreamDuoStrip(full: !statsCompact, size: statsScale, stage: stage, taken: [StreamDuoStrip.button] + controls, pinWidths: {
-            CompactStatsFit.pinWidths(CompactStatsFit.shortLabels, size: stage.textStagePx(16 * $0) / $0, tide: statistics.gameFPS != nil)
-        }, below: below)
+        return StreamDuoStrip(full: !statsCompact, size: statsScale, stage: stage, taken: [StreamDuoStrip.button] + controls,
+                              pinWidths: pinWidths(stage), below: below)
     }
 
     static let sinkID = "stream-sink"
@@ -1163,6 +1174,8 @@ private struct StatsView: Equatable {
 /// text as one. Their forms have nothing in common to glide, and on the clamshell's lower half a touch control may lie in between.
 private struct StatsPlace: Hashable {
     let pose: DuoPose?
+    /// Between DELOS Geranos' controls on the picture (``StreamDuo/controlsOnPicture``).
+    let onPicture: Bool
     let displaced: Bool
     /// With reduced motion nothing glides.
     let rect: CGRect?

@@ -72,6 +72,16 @@ struct StreamDuo: Equatable {
     /// Where the touch controls are drawn: ``controls``, or on the video view that keeps beside the camera; nil: over the whole window.
     var canvas: CGRect? { controls ?? (duo.pose == .tent && surface != duo.window ? surface : nil) }
 
+    /// The touch controls lie on the picture: the display is open wide or half folded like a book.
+    var controlsOnPicture: Bool { duo.pose == .open || duo.pose == .book }
+
+    /// What the statistics keep clear of there, pixels of the window's [stage]: the touch controls at [places], points, and an active fold.
+    func taken(_ places: [CGRect], stage: Stage) -> [CGRect] {
+        (places + (duo.fold.map { [$0] } ?? [])).map {
+            CGRect(x: $0.minX / stage.scale, y: $0.minY / stage.scale, width: $0.width / stage.scale, height: $0.height / stage.scale)
+        }
+    }
+
     /// The fingers of the touch controls: ``controls`` down to the window's edge, where the stream menu's swipe starts.
     var touches: CGRect? {
         controls.map { CGRect(x: $0.minX, y: $0.minY, width: $0.width, height: duo.window.height - $0.minY) }

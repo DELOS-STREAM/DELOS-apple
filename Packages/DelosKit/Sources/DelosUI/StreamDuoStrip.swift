@@ -2,12 +2,15 @@ import DelosMedia
 import SwiftUI
 
 /// Where the statistics stand on the lower half of iPhone Duo's clamshell, stage pixels of that half: a strip between the two round buttons
-/// under the fold, and under it, over the menu's tiles, the rest of Full. They are never on the picture.
+/// under the fold, and under it, over the menu's tiles, the rest of Full. There they are never on the picture.
 ///
 /// | Overlay | Without touch controls | With DELOS Geranos, a page or the keyboard |
 /// |---|---|---|
 /// | Full | the pinned readings in the strip, as many others as fit in three columns under it, the most important first | two lines: the pinned readings, the others running |
 /// | Compact | the pinned readings in one line | the same |
+///
+/// On the open display and in the book DELOS Geranos lies on the picture; there the strip stands between its controls in the same way (Full in two
+/// lines), and the controls never move for it (design system, L19).
 ///
 /// Where the player's own controls leave less room Full gives way to Compact, and Compact to fewer readings. A larger size (``StatsSize``)
 /// gets its room from the last pinned reading, which Full then has among the others, their text no larger than their names have room for.
@@ -67,8 +70,8 @@ struct StreamDuoStrip: Equatable {
     /// [full]: Full, else Compact. [size]: the player's (``StatsSize/scale(_:)``). [taken]: the buttons and the touch controls that show.
     /// [pinWidths]: each pinned reading's width at a zoom, pixels of that zoom's stage. [below]: where the room for Full's other readings ends, and
     /// which ones there are for a number of pinned ones without the ones of least use or with them; nil where something else stands there.
-    /// [name]: a reading's label. Nil: no reading has room.
-    init?(full: Bool, size: Double, stage: Stage, taken: [CGRect], pinWidths: (Double) -> [Double],
+    /// [centred]: in the stage's middle where there is room. [name]: a reading's label. Nil: no reading has room.
+    init?(full: Bool, size: Double, stage: Stage, taken: [CGRect], centred: Bool = false, pinWidths: (Double) -> [Double],
           below: (end: Double, metrics: (_ pins: Int, _ trimmed: Bool) -> [StatsMetric])? = nil, name: (StatsMetric) -> String = StreamStatsOverlay.name) {
         let least = StreamDuo.statisticsZoom, wanted = max(size, 1) * least
         let boxes = taken.map { $0.insetBy(dx: -Self.air, dy: -Self.air) }
@@ -88,7 +91,10 @@ struct StreamDuoStrip: Equatable {
             let room = best.upperBound - best.lowerBound
             guard room >= least else { return nil }
             let own = min(room, width * Self.stretch)
-            return CGRect(x: best.lowerBound + (room - own) / 2, y: y, width: own, height: height)
+            // On the picture in its middle where that is free, else in the middle of the free stretch
+            let middle = (stage.width - own) / 2
+            let x = centred && middle >= best.lowerBound && middle + own <= best.upperBound ? middle : best.lowerBound + (room - own) / 2
+            return CGRect(x: x, y: y, width: own, height: height)
         }
 
         /// The topmost row with room for [counts] of the pinned readings counts before the size, and the size before their number.
