@@ -20,6 +20,15 @@ enum SettingsPlateGeometry {
     /// plate around it is this much bigger than the row ([target]: 1 % on every side).
     static let focusScale = 1.02
 
+    /// The one movement of iPhone Duo's lists, whose focused row opens: the plate, the rows that open, close and make room, and the list's scroll.
+    /// Every one of them starts in the same frame and goes the same share of its way in every frame, so none of them may have a curve of its own.
+    static let opening = Animation.timingCurve(0.3, 1, 0.42, 1, duration: duration)
+
+    /// RowGlide.focus: the ring fades in over 120 ms; blur waits 70 ms for the next row, then fades over Motion.FADE (CSS ease).
+    static func fade(in shown: Bool) -> Animation {
+        shown ? .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.12) : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000).delay(0.07)
+    }
+
     static func target(_ row: CGRect) -> CGRect {
         guard row.width > 0, row.height > 0 else { return .zero }
         return row.insetBy(dx: -row.width * 0.01, dy: -row.height * 0.01)
@@ -67,8 +76,8 @@ struct SettingsRowTarget: ViewModifier {
                 .anchorPreference(key: SettingsRowAnchors.self, value: .bounds) {
                     [id: SettingsRowAnchor(bounds: $0, entrance: entrance, pressed: pressed, tint: tint)]
                 }
-                .scaleEffect(pressed ? 1 / Motion.pressScale : 1)
-                .animation(.focusScale(pressed: pressed, reduced: reduced), value: pressed)
+                // Of the press alone: a tap that also opens the row (iPhone Duo) must not open it on the press's spring
+                .animation(.focusScale(pressed: pressed, reduced: reduced)) { $0.scaleEffect(pressed ? 1 / Motion.pressScale : 1) }
         }
     }
 }
@@ -106,6 +115,57 @@ private struct RowPlateFill: View {
     }
 }
 
+/// The focus plate as drawn: its glass, the ring and the glow, [size] points large.
+struct PlateSurface: View {
+    let size: CGSize
+    let tint: RGBA?
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        RowPlateFill()
+            .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
+            .background { PlateGlow(size: size, tint: tint) }
+            .frame(width: size.width, height: size.height)
+    }
+}
+
+/// Over the first row and under the last one in a settings list's content, stage pixels: room for the plate and its glow, and for the last row to come
+/// up from the faded edge.
+enum SettingsRowsRoom {
+    static let top = 14.0, bottom = 140.0
+}
+
+/// The rows of a settings list with the plate behind the focused one, which follows the focus by itself: a gliding plate
+/// (``SettingsFocusPlate``), or, where the focused row opens, one that is laid out with the rows (``DuoRows``).
+struct SettingsRows<Content: View>: View {
+    let rows: [SettingRow]
+    let focus: FocusModel
+    @ViewBuilder let content: Content
+    @Environment(\.rowCarriesHelp) private var rowCarriesHelp
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        if rowCarriesHelp {
+            DuoRows(rows: rows, focus: focus) { content }
+        } else {
+            VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap(stage))) { content }
+                .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
+                    GeometryReader { proxy in GlidingPlate(focus: focus, anchors: anchors, proxy: proxy) }
+                }
+        }
+    }
+
+    /// Only this follows the focus, not the rows.
+    private struct GlidingPlate: View {
+        let focus: FocusModel
+        let anchors: [String: SettingsRowAnchor]
+        let proxy: GeometryProxy
+
+        var body: some View { SettingsFocusPlate(anchor: (focus.focused as? String).flatMap { anchors[$0] }, in: proxy) }
+    }
+}
+
 /// Lives in the scrolling content's coordinate system: scrolling carries the plate with its target row.
 struct SettingsFocusPlate: View {
     let target: CGRect?
@@ -137,10 +197,7 @@ struct SettingsFocusPlate: View {
         let follows = duo != rested, _ = ended
         Group {
             if let frame = target ?? previous {
-                RowPlateFill()
-                    .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
-                    .background { PlateGlow(size: frame.size, tint: tint) }
-                    .frame(width: frame.width, height: frame.height)
+                PlateSurface(size: frame.size, tint: tint)
                     // The row's press, on the row's own spring (``View/pressLook(_:)``): plate, ring and row squeeze as one
                     .scaleEffect(SettingsPlateGeometry.pressScale(pressed: pressed))
                     .animation(.focusScale(pressed: pressed, reduced: reduced), value: pressed)
@@ -148,12 +205,7 @@ struct SettingsFocusPlate: View {
                     // RowGlide.kt and Motion.kt: ROW_FOCUS / Glide, not the per-item focus spring.
                     .animation(reduced || follows ? nil : .timingCurve(0.3, 1.22, 0.42, 1, duration: SettingsPlateGeometry.duration), value: target)
                     .opacity(target == nil ? 0 : 1)
-                    // RowGlide.focus: the ring fades in over 120 ms; blur waits 70 ms for the next row, then fades over Motion.FADE (CSS ease)
-                    .animation(
-                        target == nil
-                            ? .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000).delay(0.07)
-                            : .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.12),
-                        value: target != nil)
+                    .animation(SettingsPlateGeometry.fade(in: target != nil), value: target != nil)
             }
         }
         .opacity(entrance?.active == true ? 0 : 1)
@@ -327,6 +379,13 @@ enum SettingsScrollMotion {
         }
         next = min(max(next, 0), maxOffset)
         return abs(next - current) < 0.5 ? nil : next
+    }
+
+    /// ``target(rowTop:rowBottom:current:viewport:maxOffset:before:after:)`` with the same [room] at both ends; a row that [opens] and is taller than
+    /// what lies between them gives up the room under it.
+    static func target(rowTop: Double, rowBottom: Double, current: Double, viewport: Double, maxOffset: Double, room: Double, opens: Bool) -> Double? {
+        target(rowTop: rowTop, rowBottom: rowBottom, current: current, viewport: viewport, maxOffset: maxOffset, before: room,
+               after: opens ? min(room, max(viewport - (rowBottom - rowTop) - room, 0)) : room)
     }
 
     /// The spring for a scroll of [distance] stage pixels.

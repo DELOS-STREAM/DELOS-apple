@@ -333,6 +333,12 @@ extension NSScrollView {
         CATransaction.commit()
     }
 
+    /// Moves the content by [way] points down its vertical axis, at once.
+    func scroll(down way: Double) {
+        contentView.scroll(to: NSPoint(x: contentView.bounds.origin.x, y: contentView.bounds.origin.y + way))
+        reflectScrolledClipView(contentView)
+    }
+
     /// The horizontal offset of the clip view's bounds, which is where the content shows from.
     var glideOffset: Double {
         get { contentView.bounds.origin.x }
@@ -378,6 +384,9 @@ extension UIScrollView {
         CATransaction.commit()
     }
 
+    /// Moves the content by [way] points down its vertical axis, at once.
+    func scroll(down way: Double) { contentOffset.y += way }
+
     /// The horizontal content offset.
     var glideOffset: Double {
         get { contentOffset.x }
@@ -417,7 +426,12 @@ private struct NativeScrollProbe: UIViewRepresentable {
 extension View {
     /// Inside a horizontal scroll view's content: [glide] moves the platform scroll view under it directly (``ScrollGlide/native``).
     func nativeScroll(_ glide: ScrollGlide) -> some View {
-        background(NativeScrollProbe { [weak glide] in glide?.native = $0 }.allowsHitTesting(false).accessibilityHidden(true))
+        nativeScroll { [weak glide] in glide?.native = $0 }
+    }
+
+    /// Inside a scroll view's content: tells the platform scroll view it lies in, nil once it has left the window.
+    func nativeScroll(found: @escaping (PlatformScrollView?) -> Void) -> some View {
+        background(NativeScrollProbe(found: found).allowsHitTesting(false).accessibilityHidden(true))
     }
 }
 

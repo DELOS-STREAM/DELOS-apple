@@ -189,6 +189,8 @@ private struct ScrollEdgeFade: ViewModifier {
     /// A layered glide of this scroll view (``ScrollGlide/layered``): while it runs the fade follows where it shows the content,
     /// which SwiftUI's scroll geometry does not see.
     let shift: GlideShift?
+    /// The scroll view jumps with its focus and its content follows (``SettingsListTravel``): so does the fade.
+    let travel: SettingsListTravel?
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     @State private var hidden = Hidden()
@@ -222,6 +224,8 @@ private struct ScrollEdgeFade: ViewModifier {
                     if case .linked = growth, jumps, !reducedMotion {
                         // A jump (a programmatic one, a wrap round the row) eases there; a glide is followed as it goes
                         withAnimation(FadeGrowth.jumpAnimation) { hidden = now }
+                    } else if travel?.leads == true {
+                        withAnimation(SettingsPlateGeometry.opening) { hidden = now }
                     } else {
                         // The fade follows the scroll as it is, never on an animation of its own
                         var still = Transaction()
@@ -274,9 +278,9 @@ extension View {
     /// each by ``View/edgeDissolveItem(room:)``) unless [dissolve] is false: a whole-screen scroll (inside elements yes,
     /// whole-screen scroll no).
     func scrollEdgeFade(_ axis: Axis, _ fades: FadeEdges, growth: FadeGrowth? = nil, bleed: Double = 0, outset: Double = 400,
-                        dissolve: Bool = true, shift: GlideShift? = nil) -> some View
+                        dissolve: Bool = true, shift: GlideShift? = nil, travel: SettingsListTravel? = nil) -> some View
     {
         modifier(ScrollEdgeFade(axis: axis, fades: fades, growth: growth ?? .standard(axis), bleed: bleed, outset: outset,
-                                dissolve: dissolve, shift: shift))
+                                dissolve: dissolve, shift: shift, travel: travel))
     }
 }
