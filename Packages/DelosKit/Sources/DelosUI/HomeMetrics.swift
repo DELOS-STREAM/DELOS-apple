@@ -11,8 +11,8 @@ struct CoverGeometry: Equatable {
     var roomy = false
     /// The other covers rest this much nearer to the edge than the first one, whose focus grows to the left alone (iPhone Duo).
     var restShift = 0.0
-    /// More room after the first cover than between the others: partly open, iPhone Duo's fold lies there.
-    var firstExtra = 0.0
+    /// Partly open, iPhone Duo's fold: from here to there of the row's viewport no cover lies at rest, the room of its focus counted (``CoverRow``).
+    var fold: ClosedRange<Double>?
 
     static let prototypeTile = 300.0, prototypeHeight = 450.0, prototypeGap = 44.0, prototypeCorner = 26.0
     static let focusScale = 1.055
@@ -36,19 +36,13 @@ struct CoverGeometry: Equatable {
         start - wide * (Self.focusScale - 1) + tile * (Self.focusScale - 1) / 2
     }
 
-    /// Where cover [index] starts in the row, stage pixels from the first one.
+    /// Where cover [index] starts in the row's content, stage pixels from the first one.
     func itemStart(_ index: Int) -> Double {
-        index == 0 ? 0 : wide + firstExtra + gap + Double(index - 1) * (tile + gap)
+        index == 0 ? 0 : wide + gap + Double(index - 1) * (tile + gap)
     }
 
     /// How far the row is scrolled when cover [index] rests at its start, stage pixels.
     func restPlace(_ index: Int) -> Double { itemStart(index) + (index == 0 ? 0 : restShift) }
-
-    /// ``restPlace(_:)`` in a row of [count] covers [room] wide, which scrolls no further than its end.
-    func restPlace(_ index: Int, of count: Int, in room: Double) -> Double {
-        let content = start + itemStart(count - 1) + (count == 1 ? wide : tile) + endPadding(start: start)
-        return min(restPlace(index), max(content - room, 0))
-    }
 
     static let standard = CoverGeometry(scale: 1, start: 150)
 }

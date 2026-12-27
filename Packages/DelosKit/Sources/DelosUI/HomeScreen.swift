@@ -1114,12 +1114,12 @@ struct GameLibrary: View {
         let shown = apps.first { $0.id == follower.shown } ?? focused
         let rested = apps.first { $0.id == follower.rested } ?? focused
         let metrics = metrics
-        let covers = metrics.covers
+        let covers = metrics.covers, row = row(metrics)
         let host = hosts.host(hostID)
         let running = host.flatMap { $0.runningAppID == 0 ? nil : $0.runningAppID }
         let last = actions.lastPlayed(hostID: hostID)
         let start = metrics.rowStart(safeLeading: stage.safe.leading)
-        let end = metrics.rowEnd
+        let end = duo == nil ? metrics.rowEnd : row.trailing
         let _ = focus.carry = { carry($0, $1) }
         ZStack(alignment: .topLeading) {
             GameInfo(hostID: hostID, app: shown, pcName: host?.name ?? "", running: running == shown.id,
@@ -1154,12 +1154,12 @@ struct GameLibrary: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LibraryCovers(
                     hostID: hostID, apps: apps, focus: focus, actions: actions, running: running, last: last, menuOpen: menuOpen,
-                    covers: covers, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad), descent: descent,
+                    row: row, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad), descent: descent,
                     focusedIndex: current, spots: spots, picture: metrics.duo?.boxes != nil && metadata.details(for: shown).map { !OverviewContent.media($0).isEmpty } ?? false)
                     .equatable()
                     // Another pose of iPhone Duo: the covers have their new places at once, and the row as a whole glides there from its old size
                     .transaction(value: covers) { if duo != nil { $0.animation = nil } }
-                    .modifier(DuoRowGlide(shift: rowGlide, anchor: CGPoint(x: stage.px(start + covers.itemStart(current)), y: stage.px(metrics.rowPad))))
+                    .modifier(DuoRowGlide(shift: rowGlide, anchor: CGPoint(x: stage.px(start + covers.itemStart(current) + row.shift(current, at: row.restPlace(current))), y: stage.px(metrics.rowPad))))
                     .anchoredRowContent(follow)
                     .focusDrivenScroll()
             }
@@ -1179,6 +1179,7 @@ struct GameLibrary: View {
             // The anchored row (AnchorRow.swift, Android RowAnchor): the focus steps glide on the library filter's spring and a
             // long-pressed cover opens its menu where it will rest
             .anchoredRow(follow, position: position)
+            .modifier(DuoRowRest(row: row, spots: spots))
             // An open overview's flight back lands where its cover is now (``OverviewLauncher/restMoved``)
             .onAppear {
                 let launcher = launcher
@@ -1191,19 +1192,18 @@ struct GameLibrary: View {
             // The row's places and the reach of its edges for the spots, and where it shows its content when SwiftUI scrolls it
             .onChange(of: RowSpots.Layout(
                 places: CoverPlaces(start: stage.px(start), pad: stage.px(metrics.rowPad), covers: covers, scale: stage.scale),
-                count: apps.count,
+                row: row,
                 reach: stage.px(max(metrics.fadeStart, metrics.fadeSolid) + EdgeDissolve.focusRoom + RowSpots.slack)), initial: true) { _, now in
                 spots.configure(now)
             }
             // iPhone Duo turned or half folded has covers of another size or gap: the focused one stays where the row holds it
-            .onChange(of: DuoCovers(covers: covers, duo: duo, room: stage.width - metrics.rowInset, top: metrics.coverTop)) { old, now in
+            .onChange(of: DuoCovers(row: row, duo: duo, top: metrics.coverTop)) { old, now in
                 guard duo != nil, old.covers != now.covers else { return }
+                spots.head(for: place(current))
                 // With a new pose the row scrolls once its new end is known, below
                 if !DuoDevice.shared.settling { scroll(to: current) }
                 guard let motion = now.motion(from: old) else { return rowGlide = .rest }
-                let shown = { (row: DuoCovers) in
-                    row.covers.start + row.covers.itemStart(current) - row.covers.restPlace(current, of: apps.count, in: row.room)
-                }
+                let shown = { (covers: DuoCovers) in covers.row.shown(current, focused: current) }
                 rowGlide = DuoRowShift(scale: old.covers.height / now.covers.height, x: stage.px(shown(old) - shown(now)), y: stage.px(old.top - now.top))
                 let turn = spots.rest()
                 withAnimation(motion) { rowGlide = .rest } completion: { spots.wake(turn) }
@@ -1214,7 +1214,16 @@ struct GameLibrary: View {
             } action: { old, now in
                 spots.show(offset: now.offset, viewport: now.viewport)
                 // Another pose, or the display's inset came or went, which moves the row by itself; a changed library leaves it where it is
-                guard duo != nil, old.end != now.end, DuoDevice.shared.settling || old.content == now.content else { return }
+                guard duo != nil, old.end != now.end else { return }
+                guard DuoDevice.shared.settling || old.content == now.content else {
+                    // but never with a cover on the active fold
+                    let rest = stage.px(row.settled(now.offset / stage.scale))
+                    if covers.fold != nil, !follow.glide.isGliding, abs(rest - now.offset) > 0.5 {
+                        spots.head(for: rest)
+                        follow.glide.glide(to: rest, unit: stage.scale)
+                    }
+                    return
+                }
                 scroll(to: current)
                 // The same place as before is no scroll for SwiftUI, also where another end has moved the row from it
                 Task { follow.glide.reach(place(current)) }
@@ -1339,15 +1348,18 @@ struct GameLibrary: View {
     /// How far the row is scrolled when cover [index] rests. On iPhone Duo never past the row's end: closed, the scroll view counts the display's
     /// inset under the rail to its content and would go further.
     private func place(_ index: Int) -> Double {
-        let metrics = metrics, covers = metrics.covers
-        return stage.px(duo == nil ? covers.restPlace(index) : covers.restPlace(index, of: apps.count, in: stage.width - metrics.rowInset))
+        let metrics = metrics
+        return stage.px(duo == nil ? metrics.covers.restPlace(index) : row(metrics).restPlace(index))
     }
+
+    private func row(_ metrics: HomeMetrics) -> CoverRow { CoverRow(covers: metrics.covers, count: apps.count, room: stage.width - metrics.rowInset) }
 
     /// Puts cover [index] at the row's start at once; a glide stops.
     private func scroll(to index: Int) {
         follow.glide.stop()
         var transaction = Transaction()
         transaction.disablesAnimations = true
+        spots.head(for: place(index))
         withTransaction(transaction) { position.scrollTo(x: place(index)) }
     }
 
@@ -1362,6 +1374,7 @@ struct GameLibrary: View {
     /// settles by itself while the row goes on, as on Android: a held direction takes its next step in the middle of it.
     private func endWrap(at index: Int) {
         if wrapTarget != nil { cancelWrap() }
+        spots.head(for: place(index))
         if reduceMotion { scroll(to: index) } else { follow.anchor(at: place(index), unit: stage.scale, reduced: false) }
     }
 
@@ -1403,6 +1416,7 @@ struct GameLibrary: View {
             }
             let covers = metrics.covers
             let distance = abs(covers.itemStart(target) - covers.itemStart(source))
+            spots.head(for: place(target))
             follow.glide.run(to: place(target), duration: 0.36, curve: LibraryWrap.curve)
             while follow.glide.isGliding {
                 try? await Task.sleep(for: .milliseconds(8))
@@ -1451,7 +1465,8 @@ private struct LibraryCovers: View, Equatable {
     let running: Int?
     let last: Int?
     let menuOpen: Bool
-    let covers: CoverGeometry
+    let row: CoverRow
+    private var covers: CoverGeometry { row.covers }
     /// The room before the first cover, after the last one and above and below them, points.
     let start: CGFloat
     let end: CGFloat
@@ -1469,7 +1484,7 @@ private struct LibraryCovers: View, Equatable {
 
     nonisolated static func == (a: LibraryCovers, b: LibraryCovers) -> Bool {
         a.hostID == b.hostID && a.apps == b.apps && a.focus === b.focus && a.actions === b.actions && a.running == b.running
-            && a.last == b.last && a.menuOpen == b.menuOpen && a.covers == b.covers && a.start == b.start && a.end == b.end
+            && a.last == b.last && a.menuOpen == b.menuOpen && a.row == b.row && a.start == b.start && a.end == b.end
             && a.pad == b.pad && a.descent == b.descent
             // The focused index matters only to the covers' lift while an overview is there: each cover's focus follows its
             // own item, and the focused cover is drawn by its own focus (``slot``), so a focus step does not run this body
@@ -1505,7 +1520,6 @@ private struct LibraryCovers: View, Equatable {
                 .focusingOnFirstTap()
                 // Its place in the row's content, from the row's own layout: no geometry reader per cover (``focusPlace``), and
                 // where the row shows it (``ScrollSpot``), from which it dissolves at the edges and knows whether it is in view
-                .padding(.trailing, index == 0 ? stage.px(covers.firstExtra) : 0)
                 .environment(\.focusPlace, place(index))
                 .environment(\.scrollSpot, spots.spot(index))
                 // The cover dissolves in the row's faded edges through a mirror of its own (``Cover``), so its focus look never
@@ -1513,7 +1527,7 @@ private struct LibraryCovers: View, Equatable {
                 .environment(\.dissolveMirrored, true)
                 // Left to right, as Android's lazy row composes them
                 .staggerEntrance(index: min(index, Motion.staggerCap))
-                .modifier(DuoGapGlide(index: index, focused: focusedIndex, covers: covers))
+                .modifier(DuoGapGlide(index: index, focused: focusedIndex, row: row, spot: spots.spot(index)))
                 .modifier(CoverDescent(app: app, distance: abs(index - focusedIndex), descent: descent))
             }
         }
@@ -1654,29 +1668,34 @@ private struct DuoRowGlide: ViewModifier {
 /// The covers' geometry with iPhone Duo's pose: it glides with a change of the pose, by the same animation as everything else, and changes at once when
 /// the library changed (its games, a filter).
 private struct DuoCovers: Equatable {
-    let covers: CoverGeometry
+    let row: CoverRow
+    var covers: CoverGeometry { row.covers }
     let pose: DuoPose?
     let unfolded: Bool
-    /// The width the row shows itself in and where its covers' top is, stage pixels; asked by the row alone.
-    let room: Double, top: Double
+    /// Where the covers' top is, stage pixels; asked by the row alone.
+    let top: Double
 
-    init(covers: CoverGeometry, duo: Duo?, room: Double = 0, top: Double = 0) {
-        self.covers = covers
-        self.room = room
+    init(row: CoverRow, duo: Duo?, top: Double = 0) {
+        self.row = row
         self.top = top
         pose = duo?.pose
         unfolded = duo?.unfolded ?? false
     }
 
+    /// For one cover, which has no row.
+    init(covers: CoverGeometry, duo: Duo?) { self.init(row: CoverRow(covers: covers, count: 1, room: 0), duo: duo) }
+
     @MainActor func motion(from old: DuoCovers) -> Animation? { pose == old.pose && unfolded == old.unfolded ? nil : DuoMotion.current }
 }
 
-/// Between two of iPhone Duo's poses the row is scaled as a whole (``DuoRowGlide``), but its gaps are not in the covers' ratio, and partly open
-/// the first one reaches over the fold: cover [index] starts as far from cover [focused], which the row holds, as it stood and glides to its place.
+/// Where iPhone Duo's row shows cover [index]: partly open, past the fold (``CoverRow``). Between two poses the row is scaled as a whole
+/// (``DuoRowGlide``), but its gaps are not in the covers' ratio, and partly open one reaches over the fold: the cover starts as far from cover
+/// [focused], which the row holds, as it stood and glides to its place.
 private struct DuoGapGlide: ViewModifier {
     let index: Int
     let focused: Int
-    let covers: CoverGeometry
+    let row: CoverRow
+    let spot: ScrollSpot
     @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
     /// Stage pixels still to go.
@@ -1684,13 +1703,28 @@ private struct DuoGapGlide: ViewModifier {
 
     @ViewBuilder func body(content: Content) -> some View {
         if duo == nil { content } else {
-            content.offset(x: stage.px(left))
-                .onChange(of: DuoCovers(covers: covers, duo: duo)) { old, now in
+            content.offset(x: spot.shift).offset(x: stage.px(left))
+                .onChange(of: DuoCovers(row: row, duo: duo)) { old, now in
                     guard let motion = now.motion(from: old) else { return left = 0 }
-                    let away = { (covers: CoverGeometry) in covers.itemStart(index) - covers.itemStart(focused) }
-                    left = away(old.covers) * now.covers.height / old.covers.height - away(now.covers)
+                    let away = { (row: CoverRow) in row.shown(index, focused: focused) - row.shown(focused, focused: focused) }
+                    left = away(old.row) * now.covers.height / old.covers.height - away(now.row)
                     withAnimation(motion) { left = 0 }
                 }
+        }
+    }
+}
+
+/// iPhone Duo's row comes to rest clear of an active fold (``CoverRowRest``), and a player's scroll takes it from the cover it was on its way to.
+private struct DuoRowRest: ViewModifier {
+    let row: CoverRow
+    let spots: RowSpots
+    @Environment(\.duo) private var duo
+    @Environment(\.stage) private var stage
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if duo == nil { content } else {
+            content.scrollTargetBehavior(CoverRowRest(row: row, unit: stage.scale))
+                .onScrollPhaseChange { _, phase in if ScrollGlide.isPlayers(phase) { spots.head(for: nil) } }
         }
     }
 }
@@ -1716,10 +1750,11 @@ struct CoverPlaces: Equatable {
 /// updates a few covers, not 64 (#102).
 @MainActor
 final class RowSpots {
-    /// The row's places, cover count and how far from each edge a cover counts as near it (points).
+    /// The row's places, the row and how far from each edge a cover counts as near it (points).
     struct Layout: Equatable {
         let places: CoverPlaces
-        let count: Int
+        let row: CoverRow
+        var count: Int { row.count }
         let reach: Double
     }
 
@@ -1742,7 +1777,17 @@ final class RowSpots {
     /// The row glides to another of iPhone Duo's poses (``DuoRowGlide``), where no cover is where its place and the offset say: only the row's own
     /// fade shows at its edges.
     private var resting = false
+    /// The covers are told of a fold.
+    private var shifted = false
     private var turns = 0
+    /// Where the row is on its way to rest (points); nil while the player scrolls it.
+    private var heading: Double?
+
+    /// The row goes to [place] (points), or is the player's.
+    func head(for place: Double?) {
+        heading = place
+        showAll()
+    }
 
     /// No cover dissolves until ``wake(_:)`` gets the number this returns.
     func rest() -> Int {
@@ -1778,6 +1823,7 @@ final class RowSpots {
         if let viewport { self.viewport = viewport }
         if resized { return showAll() }
         guard let layout else { return }
+        shift(layout)
         var now = Set<Int>()
         for index in 0..<min(layout.count, spots.count) where isNear(index, layout) { now.insert(index) }
         for index in now.union(near) { write(index, layout, near: now.contains(index)) }
@@ -1786,6 +1832,7 @@ final class RowSpots {
 
     private func showAll() {
         guard let layout else { return }
+        shift(layout)
         near = []
         for index in 0..<min(layout.count, spots.count) {
             let isNear = isNear(index, layout)
@@ -1794,8 +1841,26 @@ final class RowSpots {
         }
     }
 
+    /// Tells every cover how far the fold moves it on. One out of view has its place at the next rest at once, so only those in view follow the row
+    /// frame by frame. While the row glides to another pose it is where it will rest, for its offset is still the old one's.
+    private func shift(_ layout: Layout) {
+        guard layout.places.covers.fold != nil || shifted else { return }
+        shifted = layout.places.covers.fold != nil
+        let scale = layout.places.scale, rest = heading ?? layout.row.settled(offset / scale) * scale
+        let now = layout.row.shifts(at: (resting ? rest : offset) / scale), then = layout.row.shifts(at: rest / scale)
+        for index in 0..<min(layout.count, spots.count) {
+            let place = layout.places.place(index), shift = now(index) * scale, last = then(index) * scale
+            let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
+            let away = !resting && (to + max(shift, last) < -layout.reach || from + min(shift, last) > viewport + layout.reach)
+            spots[index].show(shift: away ? last : shift, restShift: last)
+        }
+    }
+
+    /// Cover [index] in the content as the row shows it.
+    private func shown(_ index: Int, _ layout: Layout) -> CGRect { layout.places.place(index).offsetBy(dx: spots[index].shift, dy: 0) }
+
     private func write(_ index: Int, _ layout: Layout, near: Bool) {
-        let place = layout.places.place(index)
+        let place = shown(index, layout)
         let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
         // In view: 1 % of it, `onScrollVisibilityChange`'s threshold
         let visible = viewport > 0 && min(to, viewport) - max(from, 0) >= 0.01 * Double(place.width)
@@ -1804,7 +1869,7 @@ final class RowSpots {
 
     private func isNear(_ index: Int, _ layout: Layout) -> Bool {
         guard !resting else { return false }
-        let place = layout.places.place(index)
+        let place = shown(index, layout)
         let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
         return (to > -layout.reach && from < layout.reach) || (to > viewport - layout.reach && from < viewport + layout.reach)
     }
