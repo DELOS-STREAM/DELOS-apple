@@ -44,10 +44,18 @@ enum InputOnlyFit {
 }
 
 /// What an input-only stream shows in place of the picture: what this is and how the stream menu opens ([menuHint], the first stream's hint
-/// for the input in hand). It stands between the on-screen [controls] and goes while they leave no room for it, or while it is not [shown]
+/// for the input in hand). In iPhone Duo's book its [part]s stand on both sides of the fold. It stands between the on-screen [controls] and goes while they leave no room for it, or while it is not [shown]
 /// (the stream menu is open). It takes no touch and no focus.
 struct InputOnlyMessage: View {
+    enum Part {
+        /// What this is, and how the menu opens.
+        case whole
+        /// What this is; the other half has the ``guide``: what a touch does, and how the menu opens.
+        case title, guide
+    }
+
     let shown: Bool
+    var part = Part.whole
     /// The controls that show, stage px of this view's stage.
     var controls: [HintBox] = []
     let menuHint: HintContent?
@@ -60,7 +68,7 @@ struct InputOnlyMessage: View {
         ZStack {
             if shown {
                 InputOnlyLayout(boxes: InputOnlyFit.boxes(area, controls: controls), scale: stage.px(1)) {
-                    InputOnlyText(menuHint: menuHint).entranceScope()
+                    InputOnlyText(part: part, menuHint: menuHint).entranceScope()
                 }
                 // The elements enter one after the other; the light look has no staggered entrance, there the message fades in whole
                 .transition(.asymmetric(
@@ -94,6 +102,7 @@ private struct InputOnlyLayout: Layout {
 }
 
 private struct InputOnlyText: View {
+    let part: InputOnlyMessage.Part
     let menuHint: HintContent?
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
@@ -102,22 +111,39 @@ private struct InputOnlyText: View {
     private func place(_ index: Int) -> Int? { LightLook.on ? nil : index }
 
     var body: some View {
+        // The guide enters after the title on the other half
+        let first = part == .guide ? 2 : 0
         VStack(spacing: stage.px(24)) {
             ZStack {
                 Circle().fill(colors.accent2.opacity(0.16).color)
-                SymbolView(symbol: Symbols.remoteInput, size: 30, color: colors.accent2Text, filled: true)
+                SymbolView(symbol: part == .guide ? Symbols.touchApp : Symbols.remoteInput, size: 30, color: colors.accent2Text, filled: true)
             }
             .frame(width: stage.px(HintSize.disc), height: stage.px(HintSize.disc))
-            .staggerEntrance(index: place(0))
-            Heading(title: L("input_only_title"), sub: L("input_only_body"), small: true)
-                .staggerEntrance(index: place(1))
-            if let menuHint {
+            .staggerEntrance(index: place(first))
+            Group {
+                if part == .guide {
+                    VStack(spacing: stage.px(12)) {
+                        // The fingers are this trackpad whatever the profile says (``StreamController/inputOnly``)
+                        Text(L("mouse_mode_track_pad_natural"))
+                            .font(DelosFonts.figtree(stage.tpx(28), .semibold))
+                            .foregroundStyle(colors.text.color)
+                        Text(L("help_mouse_mode_list_2"))
+                            .font(DelosFonts.figtree(stage.tpx(26)))
+                            .foregroundStyle(colors.text2.color)
+                    }
+                    .multilineTextAlignment(.center)
+                } else {
+                    Heading(title: L("input_only_title"), sub: L("input_only_body"), small: true)
+                }
+            }
+            .staggerEntrance(index: place(first + 1))
+            if let menuHint, part != .title {
                 let side = menuHint.sideGlyphs
                 HStack(spacing: stage.px(14)) {
                     if !side.isEmpty { GlyphAlternatives(alternatives: side, size: HintSize.endGlyphs) }
                     GlyphTextView(text: menuHint.text, size: 21, color: colors.text2, alignment: .center)
                 }
-                .staggerEntrance(index: place(2))
+                .staggerEntrance(index: place(first + 2))
             }
         }
     }

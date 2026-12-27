@@ -154,7 +154,7 @@ struct StreamDuo: Equatable {
     /// The loader's words, under the tunnel's ring in the window's middle.
     var words: CGRect { clamshell ? bottom : single }
 
-    /// Where a thing that stands alone in the middle (the result, the portal, the volume dial) is whole.
+    /// Where a thing that stands alone in the middle (the portal, the volume dial, the result without an active fold) is whole.
     var single: CGRect { Self.single(duo) }
 
     static func single(_ duo: Duo) -> CGRect {
@@ -166,8 +166,19 @@ struct StreamDuo: Equatable {
         }
     }
 
+    /// Both sides of an active fold, for what is spread over them (the result, an input-only stream's message; design system, D14); nil without one.
+    var halves: (first: CGRect, second: CGRect)? {
+        guard duo.fold != nil else { return nil }
+        return clamshell ? (duo.column, bottom) : (half(left: true), half(left: false))
+    }
+
+    /// In the book an input-only stream's message has both halves, while no touch controls stand there; in the clamshell the other one is the menu's
+    /// or the controls'.
+    func messageHalves(touch: Bool) -> (first: CGRect, second: CGRect)? { duo.pose == .book && !touch ? halves : nil }
+
     /// Where an input-only stream's message stands (``InputOnlyMessage``): where the picture would, clear of the camera and of the touch controls
-    /// under it, and whole on one side of an active fold; with touch controls over the window ([touch]) on the side with fewer of them.
+    /// under it, and whole on one side of an active fold; with touch controls over the window ([touch]) on the side with fewer of them. Without them
+    /// it is spread in the book (``messageHalves(touch:)``).
     func message(touch: Bool) -> CGRect {
         if !clamshell, let picture, let controls {
             return CGRect(x: 0, y: picture.minY, width: duo.window.width, height: controls.minY - picture.minY)

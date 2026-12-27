@@ -1839,6 +1839,8 @@ renderer’s cumulative frame count before connecting; only a frame beyond that 
 A console stream that goes to the background is parked for the system's background time (`BackgroundGrace`, see
 PLAYSTATION.md "Platform limits"); ending it when that time runs out, or at once without it, is client-initiated and shows
 no host-closed toast.
+On a bent iPhone Duo it is spread over both sides of the fold (`StreamDuo.halves`): the face, the title and the sentence on the left or upper half,
+the actions and Details on the other, the buttons one under the other where a language's labels have no room side by side.
 
 During the stream the screen stays on (`isIdleTimerDisabled`), the status bar is hidden and the system gestures
 are deferred. The home indicator hides itself except in a stream played by touch (`StreamEdgeGestures`): the system defers
@@ -1865,7 +1867,9 @@ their UUID in either case, never by the name. The host sends one black picture a
 - **Message:** `InputOnlyMessage` stands in place of the picture: the name, that the PC's own screen is the one to watch, and how the input in
   hand opens the stream menu (the first stream's hint, which does not show again beside it). It stands between the on-screen controls, 24
   stage px clear (`InputOnlyFit`, design system L19), and goes while they leave no room or while the stream menu is open. It takes no touch
-  and no focus. On iPhone Duo it stands where the picture would, in the book on one side of the fold (`StreamDuo.message(touch:)`).
+  and no focus. On iPhone Duo it stands where the picture would (`StreamDuo.message(touch:)`). In the book without touch controls both halves have
+  a part of it (`StreamDuo.messageHalves(touch:)`): left what this is, right what the fingers do and how the stream menu opens. With the
+  controls it is whole on the left half; in the clamshell the lower half has the menu's tiles or the controls.
 - **Stream menu:** Resume, Keyboard, Touch (iPhone and iPad), More and Disconnect. Quit app would ask the host to end the app that runs on
   the PC, whoever started it; Disconnect ends this device's input only. More has no Zoom and no Visuals, there is no Screenshot button, and
   the menu's tour waits for a stream with all tiles. An open page fades the name and the hints out where it covers them, on every stage.
