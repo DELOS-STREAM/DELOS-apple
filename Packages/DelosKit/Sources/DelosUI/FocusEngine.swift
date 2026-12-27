@@ -1159,6 +1159,8 @@ private struct FocusFrameReport: ViewModifier {
     let row: RowAnchor?
     let place: CGRect?
     let report: (FocusItemGeometry) -> Void
+    /// Where its row shows the item, when that is not at its place (``ScrollSpot/restShift``).
+    @Environment(\.scrollSpot) private var spot
     @State private var last = Last()
 
     /// What this drawing reported last. One that leaves and comes back with its state (a variant of `ViewThatFits`, turned away from and back)
@@ -1182,7 +1184,8 @@ private struct FocusFrameReport: ViewModifier {
 
     @ViewBuilder
     private func reporting(_ content: Content) -> some View {
-        if row != nil, let place {
+        if row != nil, let laid = place {
+            let place = laid.offsetBy(dx: spot?.restShift ?? 0, dy: 0)
             content
                 .onAppear { reported(FocusItemGeometry(frame: place, clip: nil)) }
                 .onChange(of: place) { _, now in reported(FocusItemGeometry(frame: now, clip: nil)) }

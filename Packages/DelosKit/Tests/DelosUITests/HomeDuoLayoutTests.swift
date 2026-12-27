@@ -46,23 +46,24 @@ import Testing
         }
     }
 
-    /// Flat the fold does not exist for the row; bent the first cover ends before it and the second one starts past it.
+    /// Flat the fold does not exist for the row.
     @Test func onlyTheBookOpensTheRowAtTheFold() {
         for rich in [true, false] {
             for (duo, bent) in zip(Self.duos, [false, false, true, false, false]) {
-                let covers = home(duo, rich: rich).layout.covers
-                #expect((covers.firstExtra > 0) == bent && (abs(covers.itemStart(1) - covers.wide - covers.gap) < 0.001) != bent, "\(duo.pose)")
+                #expect((home(duo, rich: rich).layout.covers.fold != nil) == bent, "\(duo.pose)")
             }
         }
     }
 
-    /// The last covers rest where the row ends, its last one's ring at the content's trailing side; the others at the row's start.
+    /// The last covers rest where the row ends, its last one's ring at the content's trailing side; the others at the row's start. In the book the
+    /// covers after the fold begin at it (``CoverRowTests``).
     @Test func theLastCoverEndsAtTheContentsSide() {
-        for duo in Self.duos {
+        for duo in Self.duos where duo.pose != .book {
             let (stage, l) = home(duo), room = stage.width - l.rowInset, covers = l.covers
-            let trailing = covers.start + covers.itemStart(15) - covers.restPlace(15, of: 16, in: room) + covers.tile * (1 + (HomeCompact.focusScale - 1) / 2)
+            let row = CoverRow(covers: covers, count: 16, room: room)
+            let trailing = row.shown(15, focused: 15) + covers.tile * (1 + (HomeCompact.focusScale - 1) / 2)
             #expect(abs(room - trailing - HomeCompact.ring * HomeCompact.focusScale - l.side) < 0.01, "\(duo.pose)")
-            #expect(covers.restPlace(1, of: 16, in: room) == covers.restPlace(1) && covers.restPlace(0, of: 1, in: room) == 0)
+            #expect(row.restPlace(1) == covers.restPlace(1) && CoverRow(covers: covers, count: 1, room: room).restPlace(0) == 0)
         }
     }
 
@@ -85,7 +86,8 @@ import Testing
     /// While the row glides no cover dissolves where only its old place lies in the edge; the end of an earlier glide does not end the later one.
     @Test func noCoverDissolvesWhileTheRowGlides() {
         let (stage, l) = home(Self.duos[0]), spots = RowSpots()
-        spots.configure(RowSpots.Layout(places: CoverPlaces(start: stage.px(l.covers.start), pad: 0, covers: l.covers, scale: stage.scale), count: 16, reach: stage.px(60)))
+        spots.configure(RowSpots.Layout(places: CoverPlaces(start: stage.px(l.covers.start), pad: 0, covers: l.covers, scale: stage.scale),
+                                         row: CoverRow(covers: l.covers, count: 16, room: stage.width - l.rowInset), reach: stage.px(60)))
         spots.show(offset: 0, viewport: stage.px(stage.width - l.rowInset))
         #expect(spots.spot(0).near)
         let first = spots.rest(), second = spots.rest()
@@ -155,7 +157,6 @@ import Testing
         for rich in [true, false] {
             let (_, book) = home(Self.duos[2], rich: rich)
             #expect(book.side + book.width <= fold.minX / unit && book.boxes!.x >= fold.maxX / unit - 0.01)
-            #expect(abs(book.covers.start + book.covers.itemStart(1) - book.boxes!.x) < 0.01)
             #expect(book.covers.start + book.covers.wide + HomeCompact.ring * HomeCompact.focusScale <= fold.minX / unit)
         }
         let (_, seated) = home(Self.duos[3])

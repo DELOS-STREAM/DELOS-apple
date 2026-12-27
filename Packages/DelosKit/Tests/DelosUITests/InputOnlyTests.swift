@@ -157,4 +157,23 @@ import Testing
             }
         }
     }
+
+    /// Bent, what stands alone in a stream is spread over both sides of the fold and nothing of it is in the fold (design system, D6 and D14); an
+    /// input-only stream's message only in the book, and never on the side of the touch controls.
+    @Test func onIPhoneDuoBothHalvesAreUsed() throws {
+        for window in DuoTests.all {
+            let duo = Duo(window), stream = StreamDuo(duo, aspect: 16.0 / 9, touch: false, camera: 0)
+            guard let fold = duo.fold else {
+                #expect(stream.halves == nil && stream.messageHalves(touch: false) == nil, "\(duo.pose)")
+                continue
+            }
+            let halves = try #require(stream.halves)
+            for half in [halves.first, halves.second] {
+                #expect(duo.window.contains(half) && !half.insetBy(dx: 0.01, dy: 0.01).intersects(fold) && min(half.width, half.height) > 400, "\(duo.pose)")
+            }
+            #expect(duo.pose == .book ? halves.first.maxX <= fold.minX && halves.second.minX >= fold.maxX
+                : halves.first.maxY <= fold.minY && halves.second.minY >= fold.maxY)
+            #expect((stream.messageHalves(touch: false) != nil) == (duo.pose == .book) && stream.messageHalves(touch: true) == nil)
+        }
+    }
 }

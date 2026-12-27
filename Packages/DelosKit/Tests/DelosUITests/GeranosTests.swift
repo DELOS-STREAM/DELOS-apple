@@ -356,6 +356,25 @@ import Testing
         #expect(sent.states.last == ControllerState())
     }
 
+    /// Switched off or with a controller they stay laid out, but nothing keeps clear of controls nobody sees.
+    @Test func onlyShownControlsTakeRoom() {
+        let controls = controls(Sent())
+        #expect(!controls.places.isEmpty && controls.shownPlaces == controls.places)
+        controls.set(.geranos, .bool(false))
+        #expect(!controls.places.isEmpty && controls.shownPlaces.isEmpty)
+        controls.standIn(true)
+        #expect(controls.shownPlaces == controls.places)
+        controls.standIn(false)
+        controls.set(.geranos, .bool(true))
+        #expect(controls.shownPlaces == controls.places)
+        let off = GeranosControls(values: StreamSettings())
+        off.layOut(size: CGSize(width: 150, height: 65), insets: EdgeInsets(), mmPerPoint: 1)
+        #expect(!off.places.isEmpty && off.shownPlaces.isEmpty)
+        let padded = self.controls(Sent())
+        padded.setGamepadInUse(true)
+        #expect(padded.shownPlaces.isEmpty)
+    }
+
     @Test func onlyTheSideOfTheCutoutIsLeftFree() {
         let safe = EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59)
         func cutout(_ left: Bool, _ right: Bool, _ frame: CGRect) -> EdgeInsets {

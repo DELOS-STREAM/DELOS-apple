@@ -194,8 +194,14 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   - Every cover keeps its ratio in every pose, the wide first one 988:450 and the others 2:3 (`CoverGeometry`). The width decides the row's height: closed and
     upright the wide cover with its ring is as wide as the content, open it ends before the fold, flat and bent alike. A library without descriptions has a
     higher row (420) while the display is flat.
-  - Flat the fold does not exist for the row. Partly open the gap after the first cover is wider (`CoverGeometry.firstExtra`), so the second one starts past
-    the fold; the words and the boxes do not move.
+  - Flat the fold does not exist for the row. Partly open no cover rests on it, its focus ring counted (`CoverGeometry.fold`); the words and the boxes do
+    not move. `CoverRow` has the row's rests: the covers keep their places in the content, and those after the fold are drawn further on (`ScrollSpot.shift`,
+    an offset). Between two rests that way follows the scroll and has the row's own speed at both, so a cover crosses the fold in one movement, whether a
+    focus step, the trip round the row or a finger moves it. A finger's scroll ends at the nearest rest (`CoverRowRest`). The row ends with as many covers
+    after the fold as fit there whole. A cover's focus frame is where it will rest (`ScrollSpot.restShift`), so its menu and the overview's flight find it.
+  - No other row needs this: every other screen stands in `column` or `side`, its rows end there, and what lies over the interface has one side of the fold.
+  - Without covers (loading, offline, no games, nothing past the filter) the message stands on one side of an active fold and the profile's panel
+    (`ProfileDuoSide`: time and stream settings) on the other, without a paired PC the ways to pair one (`PairDuoSide`). No half stays empty (design system, D14).
   - Closed, the room above the row goes to the description (up to six lines, as many as the text needs) and the title (`HomeDuoLayout.block`).
   - A chip on a narrow cover shows its icon alone where its words do not fit (`HomeDuoChips`); in another pose the two cross-fade (`DuoChipFade`).
 - **The welcome film** (`WelcomeIntro`, `WelcomeLayout.swift`). The ring stands in the middle of the whole display (`Duo.filmCenter`) in every pose, over
@@ -225,8 +231,8 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   while Full's text grows only as far as the readings' names have room. The menu's round button has the half's top left corner.
   While DELOS Geranos shows it stands on the middle of Geranos' top row, and with the gamepad layout right of LT (`StreamDuoStrip.button(beside:row:)`):
   the controls keep the layout they have on every screen, and the button glides back to the corner when the menu or the keyboard takes their place (L19).
-  On the open display and in the book DELOS Geranos lies on the picture (`StreamDuo.controlsOnPicture`): there the same strip stands between its
-  controls and beside an active fold, Full in two lines, and lets every finger through. The controls never move for it (design system, L19).
+  On the open display and in the book DELOS Geranos, while it shows (`GeranosControls.shownPlaces`), lies on the picture
+  (`StreamDuo.controlsOnPicture`): there the same strip stands between its controls and beside an active fold, Full in two lines, and lets every finger through. The controls never move for it (design system, L19).
   The strip glides between its places in one pose. In another pose, and where controls take its row (`displaced`), the statistics fade out at the
   old place, plate and text as one, and in at the new one once the picture has all but arrived and the controls have gone (`StatsSpot`).
 - **The picture and the pose.** The stream's drawable gets its new size after the layer's frame is committed (`MetalRenderer.resize`): a picture is presented at
@@ -1853,6 +1859,8 @@ renderer’s cumulative frame count before connecting; only a frame beyond that 
 A console stream that goes to the background is parked for the system's background time (`BackgroundGrace`, see
 PLAYSTATION.md "Platform limits"); ending it when that time runs out, or at once without it, is client-initiated and shows
 no host-closed toast.
+On a bent iPhone Duo it is spread over both sides of the fold (`StreamDuo.halves`): the face, the title and the sentence on the left or upper half,
+the actions and Details on the other, the buttons one under the other where a language's labels have no room side by side.
 
 During the stream the screen stays on (`isIdleTimerDisabled`), the status bar is hidden and the system gestures
 are deferred. The home indicator hides itself except in a stream played by touch (`StreamEdgeGestures`): the system defers
@@ -1879,7 +1887,9 @@ their UUID in either case, never by the name. The host sends one black picture a
 - **Message:** `InputOnlyMessage` stands in place of the picture: the name, that the PC's own screen is the one to watch, and how the input in
   hand opens the stream menu (the first stream's hint, which does not show again beside it). It stands between the on-screen controls, 24
   stage px clear (`InputOnlyFit`, design system L19), and goes while they leave no room or while the stream menu is open. It takes no touch
-  and no focus. On iPhone Duo it stands where the picture would, in the book on one side of the fold (`StreamDuo.message(touch:)`).
+  and no focus. On iPhone Duo it stands where the picture would (`StreamDuo.message(touch:)`). In the book without touch controls both halves have
+  a part of it (`StreamDuo.messageHalves(touch:)`): left what this is, right what the fingers do and how the stream menu opens. With the
+  controls it is whole on the left half; in the clamshell the lower half has the menu's tiles or the controls.
 - **Stream menu:** Resume, Keyboard, Touch (iPhone and iPad), More and Disconnect. Quit app would ask the host to end the app that runs on
   the PC, whoever started it; Disconnect ends this device's input only. More has no Zoom and no Visuals, there is no Screenshot button, and
   the menu's tour waits for a stream with all tiles. An open page fades the name and the hints out where it covers them, on every stage.

@@ -173,6 +173,14 @@ final class ScrollSpot {
     private(set) var near = false
     /// Some of the item is in view.
     private(set) var visible = false
+    /// How much further on than its place in the content the item is shown (points), and how much where the row comes to rest (``CoverRow``).
+    private(set) var shift = 0.0
+    private(set) var restShift = 0.0
+
+    func show(shift: Double, restShift: Double) {
+        if self.shift != shift { self.shift = shift }
+        if self.restShift != restShift { self.restShift = restShift }
+    }
 
     func show(offset: Double, viewport: Double, near: Bool, visible: Bool) {
         if self.offset != offset { self.offset = offset }
@@ -323,8 +331,9 @@ private struct SpottedDissolve {
     @MainActor var passes: (across: Shader, along: Shader, reach: Double)? {
         guard spot.near else { return nil }
         let horizontal = dissolve.axis == .horizontal
-        let from = Double(horizontal ? place.minX : place.minY) - room - spot.offset
-        let to = Double(horizontal ? place.maxX : place.maxY) + room - spot.offset
+        let offset = spot.offset - spot.shift
+        let from = Double(horizontal ? place.minX : place.minY) - room - offset
+        let to = Double(horizontal ? place.maxX : place.maxY) + room - offset
         return dissolve.passes(length: spot.viewport, origin: -from, pixel: pixel) { strip in to > strip.drawFrom && from < strip.drawTo }
     }
 }

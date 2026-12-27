@@ -91,7 +91,7 @@ struct HomeDuoLayout: Equatable {
     /// - Parameters:
     ///   - rich: the library has games with a description or ratings; without any the flat open device's covers are larger.
     ///   - fold: the fold's band in [stage], from its leading or top edge; needed unfolded.
-    ///   - bent: the fold is active: open, the row's second cover starts past it.
+    ///   - bent: the fold is active: open, no cover of the row rests on it.
     init(stage: Stage, shape: Shape, rich: Bool, fold: ClosedRange<Double> = 0...0, bent: Bool = false) {
         self.shape = shape
         let area = stage.contentArea()
@@ -123,7 +123,11 @@ struct HomeDuoLayout: Equatable {
         let scale = height / CoverGeometry.prototypeHeight, grown = HomeCompact.focusScale - 1
         let rowStart = side + HomeCompact.ring * HomeCompact.focusScale + HomeCompact.wide * scale * grown
         var covers = CoverGeometry(scale: scale, start: rowStart, roomy: true, restShift: (HomeCompact.wide - HomeCompact.tile / 2) * scale * grown)
-        if bent, let boxes { covers.firstExtra = boxes.x - rowStart - covers.wide - covers.gap }
+        if bent, shape == .open {
+            // A focused cover's ring keeps clear of the band on both sides
+            let clear = Self.foldAir + HomeCompact.sideReach(scale)
+            covers.fold = fold.lowerBound - clear...fold.upperBound + clear
+        }
         self.covers = covers
         if shape == .tall {
             // In the middle of the half under the fold

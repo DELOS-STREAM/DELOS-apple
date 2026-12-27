@@ -13,7 +13,8 @@ extension HostStore {
         let reply = ServerInfoReply(info: info, address: HostAddress(host: "127.0.0.1", port: 1), source: .plainHTTP)
         var record = HostRecord(firstReply: reply).paired(with: HostPin(certificate: Data([1]), httpsPort: 47984))
         record.activeAddress = nil
-        record.localAddress = nil
+        // An offline PC whose apps were never loaded is asked for them at an address where nothing answers
+        record.localAddress = online || list != nil ? nil : HostAddress(host: "127.0.0.1", port: 1)
         record.runningAppID = running
         store(online ? record : record.markedOffline())
         apps[id] = list
