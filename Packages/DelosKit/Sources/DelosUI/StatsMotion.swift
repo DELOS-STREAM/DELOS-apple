@@ -67,6 +67,8 @@ final class StatsMotion {
     private(set) var unrolled = true
     /// Whether the panel is wanted on screen.
     private(set) var shown: Bool
+    /// It comes or goes at its place, the plate with its readings: on iPhone Duo's clamshell, into it and out of it.
+    private(set) var fades = false
     private(set) var running = false
     @ObservationIgnored private var settle: Task<Void, Never>?
     @ObservationIgnored private var until = 0.0
@@ -98,15 +100,21 @@ final class StatsMotion {
     }
 
     /// Shows or hides the panel (Android `StatsPresence.to`); [replay] starts the entrance again from nothing (Full became
-    /// Compact).
-    func present(_ show: Bool, reduced: Bool, replay: Bool = false, now: Double = statsClock()) {
+    /// Compact). [fades]: ``fades``, [delay] ms later.
+    func present(_ show: Bool, reduced: Bool, replay: Bool = false, fades: Bool = false, delay: Double = 0, now: Double = statsClock()) {
         guard show != shown || replay else { return }
+        self.fades = fades
         if replay {
             pill = StatsTween(0)
             readings = StatsTween(0)
         }
         shown = show
         let target = show ? 1.0 : 0
+        if fades {
+            pill.animate(to: target, now: now, delay: delay, duration: Motion.fade, easing: Motion.ease, reduced: reduced)
+            readings = pill
+            return run(until: pill.end, now: now)
+        }
         pill.animate(to: target, now: now, delay: show ? 0 : Motion.rollStep, duration: Motion.popIn, easing: Motion.easeSpring, reduced: reduced)
         readings.animate(to: target, now: now, delay: show ? Motion.rollStep : 0, duration: Motion.fade, easing: Motion.ease, reduced: reduced)
         run(until: max(pill.end, readings.end), now: now)

@@ -99,10 +99,11 @@ public final class SwitchableVideoRenderer: VideoRenderer, DecodedPictureSource 
         container.frame = bounds
         CATransaction.commit()
         let renderer = state.withLock { s in
-            s.layout = (bounds, scale)
+            // The renderer's layer lies in the container, which has the place
+            s.layout = (CGRect(origin: .zero, size: bounds.size), scale)
             return s.current
         }
-        renderer.resize(to: bounds, scale: scale)
+        renderer.resize(to: CGRect(origin: .zero, size: bounds.size), scale: scale)
     }
 
     @MainActor public func attached(to display: VideoDisplay) -> DisplayRefreshPlanner.Plan {

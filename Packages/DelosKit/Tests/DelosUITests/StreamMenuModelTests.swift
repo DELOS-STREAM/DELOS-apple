@@ -73,7 +73,7 @@ struct StreamMenuModelTests {
         #expect(L.rowsHeight(0) == 0 && L.rowsHeight(1) == 72 && L.rowsHeight(3) == 3 * 72 + 2 * 8)
         // The Brightness card: 30 + 64 + 12 + 72 + 18 + 2 lines of help (24 x 1.4) + 24
         #expect(abs(L.naturalHeight(rows: 1) - (30 + 64 + 12 + 72 + 18 + 67.2 + 24)) < 0.001)
-        #expect(abs(L.captionHeight - 117.6) < 0.001)
+        #expect(abs(L.captionHeight(L.captionLines) - 117.6) < 0.001)
     }
 
     /// The labels stand on as dark a part of the menu's gradient on every shape as on 16:9 (`DockGeometryTest.kt`).

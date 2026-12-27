@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import DelosCore
 import DelosData
 import DelosInput
@@ -73,19 +74,23 @@ import Testing
         }
     }
 
-    /// The menu's button touches no control of any layout.
+    /// The menu's button keeps the corner, and every control of every layout is whole and clear of it.
     @Test func theMenusButtonIsClearOfGeranos() throws {
         let duo = Self.duo(.clamshell), controls = try #require(duo.controls), mm = 25.4 * 3 / 460, unit = mm * duo.duo.unit
         for kind in GeranosKind.allCases {
-            for touchpad in [false, true] {
+            for (touchpad, size) in [(false, Float(0.8)), (false, 1), (true, 1), (true, 1.3)] {
                 let layout = GeranosLayout(width: Float(controls.width * mm), height: Float(controls.height * mm),
-                                           settings: GeranosSettings(kind: kind, touchpad: touchpad))
-                let left = StreamMenuButton.left(beside: layout, mm: unit)
-                let middle = CGPoint(x: (left + StreamMenuButton.size / 2) * unit, y: (StreamMenuButton.top + StreamMenuButton.size / 2) * unit)
-                #expect(left >= Duo.margin && left + StreamMenuButton.size < controls.width / duo.duo.unit)
+                                           settings: GeranosSettings(kind: kind, size: size, touchpad: touchpad), corner: StreamMenuButton.corner(unit: unit))
+                let middle = CGPoint(x: StreamDuoStrip.button.midX * unit, y: StreamDuoStrip.button.midY * unit)
+                // One centre line with the drawer's button at the other end of the row
+                if kind == .clean { #expect(layout.controls.first { $0.button == .more }.map { abs(Double($0.y) - middle.y) < 0.01 } == true) }
                 for control in layout.controls {
+                    #expect(control.x - control.radius > 0 && control.x + control.radius < layout.width && control.y - control.radius > 0, "\(kind) \(size) \(control.button)")
                     let distance = hypot(Double(control.x) - middle.x, Double(control.y) - middle.y)
-                    #expect(distance > Double(control.radius) + StreamMenuButton.size / 2 * unit, "\(kind) \(control.button)")
+                    #expect(distance > Double(control.radius) + (StreamMenuButton.size / 2 + StreamDuoStrip.air) * unit - 0.01, "\(kind) \(control.button)")
+                }
+                for (i, a) in layout.controls.enumerated() {
+                    for b in layout.controls[(i + 1)...] { #expect(hypot(a.x - b.x, a.y - b.y) > a.radius + b.radius, "\(kind) \(a.button) \(b.button)") }
                 }
             }
         }
@@ -93,52 +98,189 @@ import Testing
 
     // MARK: The menu
 
-    private static func grid(_ pose: DuoPose, count: Int = 12, lines: Double = 2) -> (StreamMenuGrid, StreamDuo, Stage) {
-        let duo = duo(pose), stage = duo.stage(in: duo.bottom)
-        return (StreamMenuGrid(duo, stage: stage, count: count, labelHeight: 24 * 1.2 * lines), duo, stage)
+    /// The menu is whole on one side of an active fold, and its row scrolls there as on every other device.
+    @Test func theMenuIsClearOfTheActiveFold() {
+        for duo in Self.duos.map({ StreamDuo($0, aspect: 16.0 / 9, touch: false) }) {
+            #expect(duo.duo.window.contains(duo.menu))
+            if let fold = duo.duo.fold { #expect(!duo.menu.intersects(fold), "\(duo.duo.pose)") }
+            #expect(DockGeometry(count: 11, width: duo.stage(in: duo.menu).width).scrolls)
+        }
+        #expect(Self.duo(.open).menu == Self.duo(.open).duo.window && Self.duo(.clamshell).menu == Self.duo(.clamshell).duo.lower)
     }
 
-    @Test func theMenusColumnsPerPose() {
-        #expect([DuoPose.closed, .open, .book, .clamshell, .tall].map { Self.grid($0).0.columns } == [3, 6, 6, 6, 4])
-        // A short menu is one row, still with an even number of columns, so the fold lies between two of them
-        #expect(StreamMenuGrid.columns(.book, count: 5) == 6 && StreamMenuGrid.columns(.open, count: 4) == 4)
+    // MARK: The clamshell's statistics
+
+    private static func pins(_ language: String = "cs", tide: Bool = false) -> (Double) -> [Double] {
+        let labels = ["FPS"] + ["stats_overlay_rtt", "stats_overlay_total_short", "stats_overlay_loss_short"].map { DockLabelsTests.catalog[$0]![language]! }
+        return { CompactStatsFit.pinWidths(labels, size: max(16, 11 * Duo.pixelsPerPoint / $0), tide: tide) }
     }
 
-    @Test func everyTileIsWholeInItsAreaClearOfTheFoldWithEqualGaps() {
-        for pose in [DuoPose.closed, .open, .book, .clamshell, .tall] {
-            for (count, lines) in [(12, 1.0), (12, 2), (10, 2)] {
-                let (grid, duo, stage) = Self.grid(pose, count: count, lines: lines)
-                let ring = (StreamDockLayout.ring - StreamDockLayout.tile) / 2
-                for (i, tile) in grid.tiles.enumerated() {
-                    let box = CGRect(x: tile.x, y: tile.y, width: StreamDockLayout.tile, height: StreamDockLayout.tile).insetBy(dx: -ring, dy: -ring)
-                    #expect(box.minX > 0 && box.minY > 0 && box.maxX < stage.width && box.maxY < stage.height - stage.safe.bottom, "\(pose) \(i)")
-                    if let fold = duo.foldX { #expect(box.maxX < fold.lowerBound / stage.scale || box.minX > fold.upperBound / stage.scale) }
-                    if i % grid.columns > 0 { #expect(abs(tile.x - grid.tiles[i - 1].x - StreamDockLayout.tile - grid.gap) < 0.01) }
-                    for other in grid.tiles[(i + 1)...] where other.y == tile.y { #expect(other.x - tile.x >= StreamDockLayout.tile + ring * 2) }
+    /// The lower half's stage and what stands on it: the menu's button with the controls of [settings], else with the Screenshot button.
+    private static func strip(full: Bool, size: Double = 1, _ settings: GeranosSettings? = nil, extras: Bool = false, below: Bool = true,
+                              pins: (Double) -> [Double] = pins(), language: String = "cs")
+        -> (StreamDuoStrip?, Stage, [CGRect]) {
+        let duo = duo(.clamshell), stage = duo.stage(in: duo.bottom), mm = 25.4 * 3 / 460 * duo.duo.unit
+        var taken: [CGRect]
+        if let settings, let controls = duo.controls {
+            let layout = GeranosLayout(width: Float(controls.width / duo.duo.unit * mm), height: Float(controls.height / duo.duo.unit * mm), settings: settings,
+                                       corner: StreamMenuButton.corner(unit: mm))
+            taken = layout.controls.filter { extras || !$0.extra }.map {
+                CGRect(x: Double($0.x - $0.radius) / mm, y: Double($0.y - $0.radius) / mm, width: Double($0.radius) * 2 / mm, height: Double($0.radius) * 2 / mm)
+            } + [StreamDuoStrip.button]
+        } else {
+            taken = [StreamDuoStrip.button, StreamDuoStrip.cameraTaken(stage)]
+        }
+        let tiles = StreamMenu.tilesTop(stage, labelLines: 2, captionLines: 2, settles: true)
+        return (StreamDuoStrip(full: full, size: size, stage: stage, taken: taken, pinWidths: pins,
+                               below: settings == nil && below ? (end: tiles - 42, metrics: { StreamDuoStrip.gridMetrics(pins: $0, trimmed: $1, Self.readings) }) : nil,
+                               name: { name($0, language) }), stage, taken)
+    }
+
+    /// The readings of an ordinary stream.
+    private static let readings: StreamStatistics = {
+        var s = StreamStatistics.healthPreview
+        s.hostAverageMilliseconds = 5
+        s.encryption = StreamEncryption(video: true, audio: true, control: true)
+        s.audio = AudioPlaybackState(channels: 6, path: .engine, spatial: true, delayMilliseconds: 31)
+        return s
+    }()
+
+    private static func name(_ metric: StatsMetric, _ language: String) -> String {
+        DockLabelsTests.catalog[StreamStatsOverlay.labelKey(metric)]![language]! + (metric == .jitter ? " σ" : "")
+    }
+
+    /// A larger size grows the text of Full's columns only as far as their names have room, in every language.
+    @Test func theColumnsHaveTheirNamesWhole() throws {
+        for language in DockLabelsTests.languages {
+            var texts: [Double] = []
+            for size in [1.0, 1.2] {
+                let (strip, stage, _) = Self.strip(full: true, size: size, pins: Self.pins(language), language: language)
+                let place = try #require(strip), grid = try #require(place.grid, "\(language) \(size)")
+                let metrics = StreamDuoStrip.gridMetrics(pins: place.pins, trimmed: grid.trimmed, Self.readings)
+                let width = StreamDuoStrip.width(metrics, text: stage.textStagePx(grid.text)) { Self.name($0, language) }
+                // The smallest text stands however long the names are: with the longest values of all, Ukrainian's have no room
+                #expect(width <= grid.rect.width + 0.01 || grid.text < 16 * (StreamDuo.statisticsZoom + 0.06), "\(language) \(size): \(width)")
+                #expect(!grid.trimmed)
+                texts.append(grid.text)
+            }
+            #expect(texts[1] >= texts[0] - 0.01, "\(language)")
+        }
+    }
+
+    /// Full has every reading over the tiles, Compact the pinned ones in one line between the two buttons.
+    @Test func theOverlaySwitchDecidesTheStrip() throws {
+        let compact = try #require(Self.strip(full: false).0), full = try #require(Self.strip(full: true).0), page = try #require(Self.strip(full: true, below: false).0)
+        #expect(compact.lines == 1 && compact.pins == 4 && compact.grid == nil && !compact.displaced)
+        // The first line stays where it is
+        #expect(full.rect == compact.rect && full.lines == 1 && full.pins == 4)
+        let grid = try #require(full.grid)
+        #expect(!grid.trimmed && grid.rect.minY > full.rect.maxY && grid.rect.minY >= StreamDuoStrip.cameraTaken(Self.strip(full: true).1).maxY + StreamDuoStrip.air && grid.line * 8 <= grid.rect.height + 0.01 && grid.text >= 16 * StreamDuo.statisticsZoom)
+        #expect(page.lines == 2 && page.grid == nil && page.rect.minY == full.rect.minY)
+    }
+
+    /// A larger size shows, beside the buttons, and Full keeps every reading.
+    @Test func thePlayersSizeCounts() throws {
+        for settings in [nil, GeranosSettings()] {
+            let normal = try #require(Self.strip(full: false, settings).0), large = try #require(Self.strip(full: false, size: 1.2, settings).0)
+            #expect(large.scale > normal.scale * 1.15 && !large.displaced && large.pins == 3 && normal.pins == 4)
+            let full = try #require(Self.strip(full: true, size: 1.2, settings).0)
+            #expect(full.scale > normal.scale && !full.displaced && full.grid?.trimmed != true && (full.grid != nil) == (settings == nil))
+            // Under 100 % the text would be smaller than 11 points
+            #expect(Self.strip(full: false, size: 0.8, settings).0 == normal)
+        }
+    }
+
+    /// At the size of 100 % Compact has its four readings in every language, with DELOS Tide's two frame rates and beside DELOS Geranos too.
+    @Test func compactKeepsItsReadingsInEveryLanguage() throws {
+        for language in DockLabelsTests.languages {
+            for tide in [false, true] {
+                for settings in [nil, GeranosSettings(), GeranosSettings(size: 1.3)] {
+                    let strip = try #require(Self.strip(full: false, settings, pins: Self.pins(language, tide: tide)).0)
+                    #expect(strip.pins == 4 && strip.lines == 1 && !strip.displaced, "\(language) \(tide) \(strip)")
+                    #expect(strip.padding >= StreamDuoStrip.tight.padding && strip.padding <= StreamDuoStrip.loose.padding)
                 }
-                // The head is over the tiles, on one side of the fold
-                #expect(grid.head.maxY < grid.tiles[0].y && grid.head.minY > 0 && grid.head.height >= StreamMenuGrid.titleHeight - 0.01, "\(pose) \(lines) \(grid.head)")
-                if let fold = duo.foldX { #expect(grid.head.maxX < fold.lowerBound / stage.scale) }
             }
         }
     }
 
-    /// The tour's hint has room for its card, on one side of its tile's row, which stays in view.
-    @Test func theToursHintIsClearOfItsTile() throws {
-        for pose in [DuoPose.closed, .open, .book, .tall] {
-            for lines in [1.0, 2] {
-                let grid = Self.grid(pose, count: 11, lines: lines).0
-                for i in grid.tiles.indices {
-                    guard let room = grid.hintRoom(for: i) else {
-                        #expect(i < grid.columns && grid.tiles[0].y >= StreamMenuGrid.hintHeight, "\(pose) \(i)")
-                        continue
+    /// The help under the tiles is whole in every language: the longest one fits the lines it has in every part of the window.
+    @Test func theHelpUnderTheTilesIsWhole() throws {
+        let catalog = DockLabelsTests.catalog
+        let keys = ["resume", "delos_keyboard_system", "delos_keyboard", "overlay", "brightness", "bitrate", "frame_generation", "touch_controls", "more",
+                    "disconnect", "quit_game"].map { "stream_help_" + $0 } + ["ps_menu_help_rest", "ps_menu_help_disconnect"]
+        let statuses = ["common_off", "stream_menu_upscaler_starting", "stream_menu_upscaler_stopping", "stream_menu_upscaler_on_mode",
+                        "stream_menu_upscaler_unavailable_status"]
+        for language in DockLabelsTests.languages {
+            func text(_ key: String) throws -> String {
+                try #require(catalog[key]?[language], "\(key) \(language)").replacing(/%\d\$@/, with: "Nacre 1.2").replacing("%%", with: "%")
+            }
+            let upscaler = try statuses.flatMap { status in
+                try ["stream_help_supersampling", "stream_help_delos_pearl"].map { StreamMenuText.helpLine(try text(status) + "\n\n" + (try text($0))) }
+            }
+            for help in try keys.map(text) + upscaler {
+                for pose in [DuoPose.closed, .open, .book, .clamshell, .tall, .tent] {
+                    let duo = Self.duo(pose), stage = duo.stage(in: duo.menu), size = StreamMenuLayout.captionSize
+                    let font = DelosFonts.figtreeFont(size, weight: 500), width = min(StreamMenuLayout.captionWidth, stage.width - 2 * Compact.margin)
+                    let setter = CTFramesetterCreateWithAttributedString(NSAttributedString(string: DockCaption.unitsKept(help), attributes: [.font: font]))
+                    let frame = CTFramesetterCreateFrame(setter, CFRange(), CGPath(rect: CGRect(x: 0, y: 0, width: width, height: 2000), transform: nil), nil)
+                    let lines = (CTFrameGetLines(frame) as NSArray).count
+                    #expect(lines <= duo.captionLines(stage), "\(language) \(pose) \(lines): \(help)")
+                }
+            }
+        }
+    }
+
+    /// Never on the picture, 24 from every control, for every layout and size of the player's.
+    @Test func theStripIsClearOfEveryControl() throws {
+        for kind in GeranosKind.allCases {
+            for size in [Float(0.8), 1, 1.3] {
+                for extras in [false, true] {
+                    for full in [false, true] {
+                        for zoom in [0.8, 1, 1.2] {
+                            let (strip, stage, taken) = Self.strip(full: full, size: zoom, GeranosSettings(kind: kind, size: size), extras: extras)
+                            let place = try #require(strip, "\(kind) \(size)")
+                            #expect(place.rect.minY >= StreamMenuButton.top - 5 && place.rect.maxY < stage.height && place.grid == nil)
+                            #expect(place.rect.minX >= Duo.margin - 0.01 && place.rect.maxX <= stage.width - Duo.margin + 0.01)
+                            let near = place.rect.insetBy(dx: 0.01 - StreamDuoStrip.air, dy: 0.01 - StreamDuoStrip.air)
+                            #expect(!taken.contains { $0.intersects(near) }, "\(kind) \(size) \(place)")
+                        }
                     }
-                    #expect(room.height >= 420 && room.minY >= 0 && room.maxY <= grid.pages[0].maxY + 0.01, "\(pose) \(lines) \(i) \(room)")
-                    #expect(!grid.covered(i, under: room), "\(pose) \(i)")
-                    if grid.tiles[0].y >= StreamMenuGrid.hintHeight + HintSize.anchorGap { #expect(!grid.tiles.indices.contains { grid.covered($0, under: room) }) }
                 }
             }
         }
+        // Between the menu's button and the drawer's: Full in two lines, Compact in one
+        let settings = GeranosSettings(), full = try #require(Self.strip(full: true, settings).0), compact = try #require(Self.strip(full: false, settings).0)
+        #expect(full.lines == 2 && !full.displaced && compact.lines == 1 && compact.pins == 4 && !compact.displaced)
+    }
+
+    /// Full gives way to Compact, Compact to fewer readings, and without room for one there is nothing.
+    @Test func theStripGivesWay() {
+        let duo = Self.duo(.clamshell), stage = duo.stage(in: duo.bottom)
+        func strip(width: Double, height: Double) -> StreamDuoStrip? {
+            let top = StreamMenuButton.top, right = Duo.margin + width + StreamDuoStrip.air
+            return StreamDuoStrip(full: true, size: 1, stage: stage, taken: [
+                CGRect(x: right, y: 0, width: stage.width, height: stage.height), CGRect(x: 0, y: top + height + StreamDuoStrip.air, width: stage.width, height: stage.height),
+            ], pinWidths: Self.pins())
+        }
+        #expect(strip(width: 900, height: 140)?.lines == 2)
+        #expect(strip(width: 900, height: 90).map { [$0.lines, $0.pins] } == [1, 4])
+        #expect(strip(width: 700, height: 90).map { [$0.lines, $0.pins] } == [1, 3])
+        #expect(strip(width: 250, height: 90).map { [$0.lines, $0.pins] } == [1, 1])
+        #expect(strip(width: 100, height: 90) == nil && strip(width: 900, height: 60) == nil)
+    }
+
+    /// The menu opens on the tile its tour goes on with, else on Resume.
+    @Test func theMenuOpensOnTheToursTile() {
+        guard !FirstUseHintStore.done(.streamMenu) else { return }
+        let step = FirstUseHintStore.step(.streamMenu)
+        defer { FirstUseHintStore.pause(.streamMenu, step) }
+        FirstUseHintStore.pause(.streamMenu, 2)
+        let hints = StreamFirstUseHints(), tiles: [BarItem] = [.resume, .keyboard, .overlay, .more]
+        #expect(hints.entry("resume") == "resume")
+        hints.beginTour(tiles: tiles, focus: FocusModel())
+        #expect(hints.entry("resume") == BarItem.overlay.id)
+        hints.menuClosed()
+        #expect(hints.entry("resume") == "resume")
     }
 
     /// The tip of how the menu opens is away while the menu's tiles stay, and comes back unread with the next pose.
@@ -162,7 +304,7 @@ import Testing
 
     /// Full never reaches past the picture; what it can spare leaves in its order.
     @Test func fullStatisticsFitThePicture() throws {
-        for pose in [DuoPose.closed, .tall, .clamshell] {
+        for pose in [DuoPose.closed, .tall] {
             for aspect in [16.0 / 9, 4.0 / 3] {
                 let duo = Self.duo(pose, aspect: aspect), room = duo.statistics(compact: false, position: .topLeft), stage = duo.stage(in: room)
                 let zoomed = stage.zoomed(by: duo.statisticsScale(1, compact: false, width: stage.width)), line = zoomed.textStagePx(16) * 1.32 + 2
@@ -211,36 +353,6 @@ import Testing
             #expect(slot.right <= bar.lowerBound || slot.left >= bar.upperBound, "\(id)")
             #expect(OscDefaultLayout.isDefault(id, slot, on: panel))
         }
-    }
-
-    /// Bending the open device moves no tile.
-    @Test func theFoldMovesNoTile() { #expect(Self.grid(.open).0 == Self.grid(.book).0) }
-
-    /// A page is whole on the side of the fold its tile is not on, and where it lies over tiles they make way.
-    @Test func aPageStandsOnOneSideOfTheFold() {
-        for pose in [DuoPose.closed, .open, .book, .clamshell, .tall] {
-            let (grid, duo, stage) = Self.grid(pose)
-            for opener in grid.tiles.indices {
-                let card = grid.card(for: opener, width: 980, height: 2000)
-                #expect(card.minX >= 0 && card.maxX <= stage.width && card.minY >= 0 && card.maxY < stage.height - stage.safe.bottom)
-                #expect(card.width >= 700, "\(pose)")
-                if let fold = duo.foldX {
-                    #expect(card.maxX < fold.lowerBound / stage.scale || card.minX > fold.upperBound / stage.scale)
-                    #expect(!grid.covered(opener, by: opener))
-                }
-                for (i, tile) in grid.tiles.enumerated() where card.intersects(CGRect(origin: tile, size: CGSize(width: 150, height: 150))) {
-                    #expect(grid.covered(i, by: opener))
-                }
-            }
-        }
-    }
-
-    @Test func theFocusWalksThroughTheRows() {
-        let grid = Self.grid(.closed, count: 11).0
-        #expect(grid.moves(from: 0) == [.left: 10, .right: 1, .up: 0, .down: 3])
-        #expect(grid.moves(from: 2)[.right] == 3 && grid.moves(from: 3)[.left] == 2 && grid.moves(from: 10)[.right] == 0)
-        // Under the last full column nothing is left: down goes to the last tile
-        #expect(grid.moves(from: 8)[.down] == 10 && grid.moves(from: 10)[.down] == 10 && grid.moves(from: 10)[.up] == 7)
     }
 
     // MARK: The keyboard

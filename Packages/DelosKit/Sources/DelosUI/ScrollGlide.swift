@@ -212,10 +212,11 @@ final class ScrollGlide: NSObject {
 
     /// Glides to [target] (clamped to the content) in [duration] seconds on [curve]. A focus step on the way takes over from where the
     /// row is: an animated scroll of SwiftUI's says it is at its target already, and the row jumped there for a frame (#97).
-    func run(to target: Double, duration: Double, curve: UnitCurve) {
+    /// [limit]: how far the content will go in a layout that is only on its way.
+    func run(to target: Double, duration: Double, curve: UnitCurve, limit: Double = 0) {
         begin()
         spring.stop()
-        let target = min(max(target, 0), geometry.maxOffset)
+        let target = min(max(target, 0), max(geometry.maxOffset, limit))
         guard target != offset else { return stop() }
         timed = GlideRun(from: offset, to: target, duration: duration, curve: curve)
         start()
@@ -227,6 +228,13 @@ final class ScrollGlide: NSObject {
         offset = geometry.offset
         known = offset
         spring.stop()
+    }
+
+    /// iPhone Duo's pose gives the scroll view another length: to [target] with the picture's own movement, at once where that is.
+    func turn(to target: Double) {
+        guard DuoMotion.rebuilds else { return jump(to: target) }
+        if let timed, abs(timed.to - target) < 1 { return }
+        run(to: target, duration: DuoMotion.turnTime, curve: DuoMotion.turnCurve, limit: target)
     }
 
     /// Puts the scroll view at [target] at once.

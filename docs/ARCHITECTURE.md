@@ -154,8 +154,31 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   covers below. Up from a cover leads to the picture, from there to the rail.
 - **The panels.** `DuoSide` picks the panel of the screen in front.
 - **The stream** has the whole window and divides it itself (`StreamDuo`): closed and tall, the whole picture with the controls below it; open, book
-  and tent, the picture over the window; clamshell, the picture above and DELOS Geranos below, or with a controller readings and the menu's
-  tiles. The controls' room has a touch view of its own, so its fingers never reach the picture. A fold releases held controls once.
+  and tent, the picture over the window; clamshell, the picture above and DELOS Geranos below, or without touch controls the menu's
+  row. The controls' room has a touch view of its own, so its fingers never reach the picture. A fold releases held controls once.
+- **The stream menu** is the dock of every other device, one scrolling row (`StreamMenu`), in `StreamDuo.menu`: the window, in the book the half
+  under the hand and in the clamshell the lower half, so no tile, page or hint is in the active fold. Its pages open over their tile as elsewhere; the
+  clamshell's half is too low for that, so there a page stands in the middle over the tiles, which fade, and under the statistics, and a hint of the
+  menu's tour takes the statistics' place, never the picture's. On a narrow part the Screenshot
+  button stands under the game's name, beside the hints; in the clamshell it is round, the mirror of the menu's button. A value's popup stands at its
+  row in every pose. Over the number pad in the clamshell it is the value's field alone (`RowPopoverLayout.fieldAlone`).
+- **The clamshell's statistics** (`StreamDuoStrip`) are the overlay itself (`StreamStatsOverlay`: its readings, look and size), never on the picture. A strip
+  stands between the two round buttons under the fold: the pinned readings, for Compact alone, for Full with as many of the others as fit, the most
+  important first, in three columns over the tiles. With DELOS Geranos, a page or the full keyboard on that half Full is two lines, the second one running. It keeps 24 stage px from every
+  control that shows (`GeranosControls.places`, the open drawer's too): it goes to the topmost row with room, Full gives way to Compact and Compact to
+  fewer readings; the gaps between the readings shrink before one leaves, and a size over 100 % gets its room from the last pinned reading,
+  while Full's text grows only as far as the readings' names have room. The menu's round button always has the half's top left corner
+  (`StreamMenuButton.corner`): DELOS Geranos' top row stands on its middle, and the gamepad layout's left trigger moves right to stand beside it.
+  The strip glides between its places in one pose. In another pose, and where controls take its row (`displaced`), the statistics fade out at the
+  old place, plate and text as one, and in at the new one once the picture has all but arrived and the controls have gone (`StatsPlace`).
+- **The picture and the pose.** The stream's drawable gets its new size one turn after the layer's frame (`MetalRenderer.resize`): a picture is presented at
+  once and the frame with the layout, so a new one would stand in the old frame, small or stretched. Between tall and the clamshell the finished view is
+  moved from the old place to the new one (`PictureWay`), never resized on the way. There and closed the renderer's layer is the picture's own
+  rectangle on whole pixels (`VideoSurface.picture`), not the video view, so the last picture fills the new place until the next one comes; with
+  Ambient mode, which draws around the picture, it is the whole view. The menu's focused tile stays in the middle of the
+  row: the row scrolls with the picture's own movement (`FocusReveal.middle`, `ScrollGlide.turn`). The game's name with the hints, the help under the tiles
+  where its width changes, a value's popup and the tour's hint are gone at once and come back in their place (`DuoReturns`). Where a pose comes at once
+  (`DuoMotion.cuts`: the outer display turns, reduced motion) no view of the stream animates its own way, so the system turns one picture.
 - **Text keyboard** (`DuoKeyboard`): in `main` closed and open, two halves clear of the fold in the book, the lower half in the clamshell.
 - **Orientation.** Portrait is allowed on iPhone Duo's displays only (`OrientationRule`, asked again after every fold). `UIRequiresFullScreen` is set for
   iPad alone: on iPhone it left the app in a narrow band of the opened device.

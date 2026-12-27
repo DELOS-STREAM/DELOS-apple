@@ -137,6 +137,8 @@ struct DuoUnfold {
 
     /// The pose has just changed (the hold and the glide included): an item that is gone may come back in the other layout.
     var settling: Bool { changed.map { .now - $0 < .milliseconds(1500) } ?? false }
+    /// As long as the system turns the display's picture.
+    var changing: Bool { changed.map { .now - $0 < .milliseconds(500) } ?? false }
 
     /// Another screen comes in: it enters as always, whatever the pose did a moment ago. What glides already goes on.
     func screenChanged() {
@@ -284,7 +286,8 @@ public struct DuoInsets: Equatable, Sendable {
 /// the moving half and sharpens it with the hinge, so nothing of DELOS moves then and DELOS adds no blur. When the device is open the picture
 /// unfolds (``DuoUnfold``).
 public enum DuoMotion {
-    public static let turn = Animation.timingCurve(0.3, 0, 0.1, 1, duration: 0.4)
+    static let turnTime = 0.4, turnCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.3, y: 0), endControlPoint: UnitPoint(x: 0.1, y: 1))
+    public static let turn = Animation.timingCurve(turnCurve, duration: turnTime)
     /// The closed picture unfolds over the inner display.
     public static let unfold = Animation.timingCurve(0.42, 0.02, 0.16, 1, duration: 0.88)
     /// It stands this long on the open display first, while iOS's own blur clears.

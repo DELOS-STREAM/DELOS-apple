@@ -28,6 +28,11 @@ struct StreamStatsOverlay: View {
     var sentFPS: Double = 0
     let motion: StatsMotion
     var ticker = StatsTicker()
+    /// Where they stand on the lower half of iPhone Duo's clamshell; nil over the picture.
+    var strip: StreamDuoStrip?
+    /// They are wanted at this place. What iPhone Duo's change of pose leaves behind of statistics that were not on screen must not come up with the
+    /// ones at the new place, whose [motion] it shares.
+    var wanted = true
     @Environment(\.streamDuo) private var duo
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
@@ -50,9 +55,16 @@ struct StreamStatsOverlay: View {
         TimelineView(.animation(paused: !motion.running)) { timeline in
             // Settled, the values are final at any time; running, every frame takes the timeline's
             let now = motion.running ? statsClock(timeline.date) : statsClock()
-            if motion.visible(at: now) {
-                if compact {
-                    compactPill(now: now, readings: readings, labels: labels, shown: shown)
+            if motion.visible(at: now), wanted || !motion.shown {
+                if compact || strip != nil {
+                    ZStack {
+                        compactPill(now: now, readings: readings, labels: labels, shown: shown)
+                        if let strip, let grid = strip.grid {
+                            columns(grid, of: strip, readings: readings, labels: labels)
+                                .opacity(min(max(motion.readings.value(at: now), 0), 1))
+                                .transition(swap)
+                        }
+                    }
                 } else {
                     fullPanel(now: now, readings: readings, labels: labels, shown: shown)
                 }
@@ -60,6 +72,11 @@ struct StreamStatsOverlay: View {
         }
         .environment(\.glassOverMedia, true)
     }
+
+    /// What only one form of the clamshell's strip has (Full's columns, the running row): it leaves before the other form's comes, so two texts never
+    /// lie on each other. Elsewhere the forms change at once.
+    private var swap: AnyTransition { duo == nil ? .opacity : Self.duoSwap }
+    private static let duoSwap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.14)), removal: .opacity.animation(.easeOut(duration: 0.14)))
 
     // MARK: Shared
 
@@ -76,11 +93,11 @@ struct StreamStatsOverlay: View {
     }
 
     /// The readings' names; jitter is the standard deviation of frame spacing, its symbol JetBrains Mono's own.
-    private var names: [String] {
-        StatsMetric.allCases.map { $0 == .jitter ? L(Self.labelKey($0)) + " σ" : L(Self.labelKey($0)) }
-    }
+    private var names: [String] { StatsMetric.allCases.map(Self.name) }
 
-    static func labelKey(_ metric: StatsMetric) -> String {
+    nonisolated static func name(_ metric: StatsMetric) -> String { metric == .jitter ? L(labelKey(metric)) + " σ" : L(labelKey(metric)) }
+
+    nonisolated static func labelKey(_ metric: StatsMetric) -> String {
         switch metric {
         case .received: "stats_overlay_received"
         case .decoded: "stats_overlay_decoded"
@@ -182,17 +199,8 @@ struct StreamStatsOverlay: View {
         .padding(.horizontal, stage.px(16))
         .padding(.vertical, stage.px(12))
         .frame(width: stage.px(M.statsFullWidth))
-        .background {
-            ZStack {
-                GlassShape(shape, tint: colors.bg.opacity(DelosColors.overVideoPlate), role: .panel)
-                shape.fill(LinearGradient(
-                    stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 1)],
-                    startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0)))
-                    .mask(alignment: .top) { Rectangle().frame(height: stage.px(58)) }
-            }
-        }
+        .background { fullPlate }
         .clipShape(shape)
-        .overlay { shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)) }
         .opacity(min(max(motion.pill.value(at: now), 0), 1))
         .padding(.leading, stage.px(edge + stage.safe.leading))
         .padding(.trailing, stage.px(edge + stage.safe.trailing))
@@ -200,6 +208,19 @@ struct StreamStatsOverlay: View {
         .padding(.bottom, position.top ? 0 : stage.px(edge + stage.safe.bottom))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Self.alignment(position))
         .allowsHitTesting(false)
+    }
+
+    private var fullPlate: some View {
+        let shape = RoundedRectangle(cornerRadius: stage.px(18), style: .continuous)
+        return ZStack {
+            GlassShape(shape, tint: colors.bg.opacity(DelosColors.overVideoPlate), role: .panel)
+            shape.fill(LinearGradient(
+                stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 1)],
+                startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0)))
+                .mask(alignment: .top) { Rectangle().frame(height: stage.px(58)) }
+            shape.strokeBorder(colors.line.color, lineWidth: stage.px(1))
+        }
+        .clipShape(shape)
     }
 
     /// Where the full panel sits for [position].
@@ -270,9 +291,6 @@ struct StreamStatsOverlay: View {
         }
     }
 
-    /// The readings that leave the upright picture of iPhone Duo last of all, where it has no room for every one.
-    private static let leastOfUse: Set<StatsMetric> = [.jitter, .judder, .variation, .target]
-
     private func fullBody(now: Double, readings: [String], labels: [String], shown: Set<StatsMetric>) -> some View {
         let base = text(16)
         let zero = DelosFonts.width("0", DelosFonts.monoFont(base))
@@ -320,7 +338,7 @@ struct StreamStatsOverlay: View {
         let parts = duo?.picture == nil ? StreamDuo.FullParts() : duo?.fullParts(
             height: stage.height, line: stage.textStagePx(16) * 1.32 + 2, cadence: count(cadenceRows), link: count(linkRows),
             timing: count(timingRows), format: format.count) ?? StreamDuo.FullParts()
-        func rows(_ metrics: [StatsMetric]) -> [StatsMetric] { parts.all ? metrics : metrics.filter { !Self.leastOfUse.contains($0) } }
+        func rows(_ metrics: [StatsMetric]) -> [StatsMetric] { parts.all ? metrics : metrics.filter { !StatsMetric.leastOfUse.contains($0) } }
         return VStack(alignment: .leading, spacing: 0) {
             // The rule under the header
             Rectangle().fill(colors.line.color).frame(height: stage.px(1)).padding(.top, stage.px(8) - stage.px(1))
@@ -383,19 +401,46 @@ struct StreamStatsOverlay: View {
     /// The Compact notch's layout on this stage (``CompactStatsFit``): the notch is the stage less the edge inset and the safe inset
     /// on each side.
     private var compactFit: CompactStatsFit {
-        CompactStatsFit.fit(notchWidth: stage.width - 2 * M.statsEdgeInset - stage.safe.leading - stage.safe.trailing,
+        if let strip { return CompactStatsFit(twoLines: strip.lines == 2, shortPins: true) }
+        return CompactStatsFit.fit(notchWidth: stage.width - 2 * M.statsEdgeInset - stage.safe.leading - stage.safe.trailing,
                             sign: L("stats_overlay_sign"), labels: StatsMetric.pins.map { L(Self.labelKey($0)) },
                             short: CompactStatsFit.shortLabels)
     }
 
+    /// CompactNotchShape (StatsOverlay.kt): square where it meets the top edge, fully round below; two lines keep their bottom corners at the
+    /// fit's radius. The clamshell's strip meets no edge.
+    private var pillShape: UnevenRoundedRectangle {
+        let round = strip.flatMap { $0.lines == 1 ? stage.px($0.rect.height / $0.scale / 2) : nil } ?? stage.px(compactFit.radius)
+        let top = strip == nil ? 0 : round
+        return UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: round, bottomTrailingRadius: round, topTrailingRadius: top)
+    }
+
+    private func pillPlate(_ shape: UnevenRoundedRectangle) -> some View {
+        ZStack {
+            // Frosted glass as Android's notch window (owner, 2026-12-06: Liquid Glass did not suit the notch; Full keeps it): the
+            // system's blur under Android's 72 % plate; in the light look a denser plate alone, no blur of the video at every frame
+            if LightLook.on {
+                shape.fill(colors.bg.opacity(GlassDetail.readable).color)
+            } else {
+                shape.fill(.ultraThinMaterial)
+                shape.fill(colors.bg.opacity(DelosColors.overVideoPlate).color)
+            }
+            shape.fill(LinearGradient(
+                stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 0.42)],
+                startPoint: .leading, endPoint: .trailing))
+            // No outline where the notch meets the top edge
+            shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)).mask { Rectangle().padding(.top, strip == nil ? stage.px(1) : 0) }
+        }
+    }
+
     private func compactPill(now: Double, readings: [String], labels: [String], shown: Set<StatsMetric>) -> some View {
         let px = { (value: Double) in stage.px(value) }
+        let strip = strip
         let fit = compactFit
         let short = fit.shortPins ? CompactStatsFit.shortLabels : nil
-        // CompactNotchShape (StatsOverlay.kt): square where it meets the top edge, fully round below; two lines keep their bottom
-        // corners at the fit's radius
-        let round = px(fit.radius)
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: round, bottomTrailingRadius: round, topTrailingRadius: 0)
+        // Of the clamshell's half, whose stage is not zoomed
+        func own(_ value: Double) -> CGFloat { px(value / (strip?.scale ?? 1)) }
+        let shape = pillShape
         let grown = motion.pill.value(at: now)
         let visible = min(max(motion.readings.value(at: now), 0), 1)
         let sign = L("stats_overlay_sign")
@@ -431,8 +476,9 @@ struct StreamStatsOverlay: View {
         }
         func divider() -> some View { Rectangle().fill(colors.line.color).frame(width: px(1), height: px(28)) }
 
-        // A part of iPhone Duo's window is narrower than any other stage: three pinned readings alone, the loss runs with the others
-        let bare = duo != nil && stage.width < 900
+        // A part of iPhone Duo's window is narrower than any other stage: fewer pinned readings alone, the rest runs with the others
+        let pins = strip?.pins ?? (duo != nil && stage.width < 900 ? 3 : 4)
+        let bare = strip != nil || pins < 4
         let signAndPins = Group {
             if !bare {
                 HStack(spacing: px(10)) {
@@ -449,9 +495,13 @@ struct StreamStatsOverlay: View {
                 .allowsHitTesting(false)
                 divider()
             }
-            HStack(spacing: px(20)) {
-                ForEach(Array(StatsMetric.pins.prefix(bare ? 3 : 4).enumerated()), id: \.element) { i, metric in datum(metric, pin: true, shortLabel: short?[i]) }
+            HStack(spacing: strip == nil ? px(20) : 0) {
+                ForEach(Array(StatsMetric.pins.prefix(pins).enumerated()), id: \.element) { i, metric in
+                    if strip != nil, i > 0 { Spacer(minLength: px(StreamDuoStrip.tight.gap)) }
+                    datum(metric, pin: true, shortLabel: short?[i])
+                }
             }
+            .frame(maxWidth: strip == nil ? nil : .infinity)
             .allowsHitTesting(false)
         }
         func runningRow(height: Double) -> some View {
@@ -465,7 +515,7 @@ struct StreamStatsOverlay: View {
                             .foregroundStyle(colors.accent2Text.color)
                             .lineLimit(1)
                             .fixedSize()
-                        ForEach(bare && group.section == 4 ? [.loss] + group.metrics : group.metrics, id: \.self) { datum($0, pin: false) }
+                        ForEach(group.section == 4 ? StatsMetric.pins.dropFirst(pins) + group.metrics : group.metrics, id: \.self) { datum($0, pin: false) }
                     }
                 }
                 .padding(.trailing, px(32))
@@ -473,49 +523,75 @@ struct StreamStatsOverlay: View {
         }
         // Where the running row would keep less than CompactStatsFit.minRun, two lines (audit P1 #24, owner 2026-12-15): 6 above, the
         // sign and the pins on a 52 px line, the running row on the next 52 px line, 4 below (prototype stats-notch B)
-        let content = fit.twoLines
-            ? AnyView(VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: px(20)) { signAndPins }.frame(height: px(52))
-                runningRow(height: 52).frame(maxWidth: .infinity).frame(height: px(52))
-            }
-            .padding(.top, px(6)).padding(.bottom, px(4)))
-            : AnyView(HStack(spacing: px(20)) {
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: px(20)) {
                 signAndPins
-                divider()
-                runningRow(height: M.statsCompactHeight)
-            })
-        return content
-        .opacity(visible)
-        .offset(y: -(1 - min(motion.readings.value(at: now), 1)) * px(Motion.rise))
-        .padding(.horizontal, px(28))
-        .frame(maxWidth: .infinity, minHeight: px(fit.height), alignment: .leading)
-        .background {
-            ZStack {
-                // Frosted glass as Android's notch window (owner, 2026-12-06: Liquid Glass did not suit the notch; Full keeps it): the
-                // system's blur under Android's 72 % plate; in the light look a denser plate alone, no blur of the video at every frame
-                if LightLook.on {
-                    shape.fill(colors.bg.opacity(GlassDetail.readable).color)
-                } else {
-                    shape.fill(.ultraThinMaterial)
-                    shape.fill(colors.bg.opacity(DelosColors.overVideoPlate).color)
+                // The clamshell's one line is the pinned readings alone
+                if !fit.twoLines, strip == nil {
+                    divider()
+                    runningRow(height: M.statsCompactHeight)
                 }
-                shape.fill(LinearGradient(
-                    stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 0.42)],
-                    startPoint: .leading, endPoint: .trailing))
             }
-            .allowsHitTesting(false)
+            .frame(height: fit.twoLines ? px(52) : nil)
+            if fit.twoLines { runningRow(height: 52).frame(maxWidth: .infinity).frame(height: px(52)).transition(swap) }
         }
+        .padding(.top, fit.twoLines ? px(6) : 0).padding(.bottom, fit.twoLines ? px(4) : 0)
+        .opacity(visible)
+        .offset(y: motion.fades ? 0 : -(1 - min(motion.readings.value(at: now), 1)) * px(Motion.rise))
+        .padding(.horizontal, px(strip?.padding ?? 28))
+        .frame(maxWidth: .infinity, minHeight: strip.map { own($0.rect.height) } ?? px(fit.height), alignment: .leading)
+        .background { pillPlate(shape).allowsHitTesting(false) }
         .clipShape(shape)
-        // No outline where the notch meets the top edge
-        .overlay { shape.strokeBorder(colors.line.color, lineWidth: px(1)).mask { Rectangle().padding(.top, px(1)) }.allowsHitTesting(false) }
         // Appearing, the notch slides down out of the top edge on the popover spring, held at its place (it never leaves the
         // edge), then its readings slide in after it and fade; going, the reverse (StatsOverlay.kt)
-        .offset(y: -(1 - min(grown, 1)) * px(fit.height))
-        .opacity(grown > 0 ? 1 : 0)
-        .padding(.leading, px(M.statsEdgeInset + stage.safe.leading))
-        .padding(.trailing, px(M.statsEdgeInset + stage.safe.trailing))
-        .padding(.top, px(stage.safe.top))
+        // On the clamshell's lower half there is no edge to come out of: it fades in at its place
+        .offset(y: motion.fades ? 0 : -(1 - min(grown, 1)) * px(fit.height))
+        .opacity(motion.fades ? min(max(grown, 0), 1) : grown > 0 ? 1 : 0)
+        .padding(.leading, strip.map { own($0.rect.minX) } ?? px(M.statsEdgeInset + stage.safe.leading))
+        .padding(.trailing, strip.map { px(stage.width) - own($0.rect.maxX) } ?? px(M.statsEdgeInset + stage.safe.trailing))
+        .padding(.top, strip.map { own($0.rect.minY) } ?? px(stage.safe.top))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    // MARK: iPhone Duo's clamshell
+
+    /// Every other reading of Full under the strip, on the half's own dark ground: down three columns, each as wide as its readings need and
+    /// the rest shared between them.
+    private func columns(_ grid: StreamDuoStrip.Grid, of strip: StreamDuoStrip, readings: [String], labels: [String]) -> some View {
+        // Of the clamshell's half, whose stage is not zoomed
+        func own(_ value: Double) -> CGFloat { stage.px(value / strip.scale) }
+        let size = max(own(grid.text), stage.minimumText), zero = DelosFonts.width("0", DelosFonts.monoFont(size)), gap = own(StreamDuoStrip.columnGap)
+        let metrics = StreamDuoStrip.gridMetrics(pins: strip.pins, trimmed: grid.trimmed, statistics)
+        let columns = StreamDuoStrip.split(metrics)
+        let needs = columns.map { column in
+            column.map { DelosFonts.width(labels[$0.rawValue], DelosFonts.monoFont(size)) + zero * CGFloat(1 + $0.slots) }.max() ?? 0
+        }
+        let spare = (own(grid.rect.width) - gap * CGFloat(columns.count - 1) - needs.reduce(0, +)) / CGFloat(max(columns.count, 1))
+        return HStack(alignment: .top, spacing: gap) {
+            ForEach(columns.indices, id: \.self) { i in
+                VStack(spacing: 0) {
+                    ForEach(columns[i], id: \.self) { metric in
+                        HStack(alignment: .lastTextBaseline, spacing: zero) {
+                            Text(verbatim: labels[metric.rawValue])
+                                .font(DelosFonts.mono(size))
+                                .foregroundStyle(colors.text2.color)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(verbatim: readings[metric.rawValue])
+                                .font(DelosFonts.mono(size, weight: readings[metric.rawValue] == "—" ? 400 : 550))
+                                .foregroundStyle((readings[metric.rawValue] == "—" ? colors.text2 : color(metric)).color)
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                        .frame(height: own(grid.line))
+                    }
+                }
+                .frame(width: max(needs[i] + spare, 0))
+            }
+        }
+        .offset(x: own(grid.rect.minX), y: own(grid.rect.minY))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .allowsHitTesting(false)
     }
 
     /// The accent wash at the start of both plates (StatsOverlay.kt `STATS_WASH_ALPHA`, owner 2026-12-06: was 0.1).

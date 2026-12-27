@@ -16,7 +16,7 @@ final class PlayStationLiveStream: StreamSteps {
     let events: AsyncStream<StreamEvent>
     var input: (any StreamInputSink)? { controls }
     let serverCommands: [String] = []
-    let statisticsSource: StreamStatisticsSource?
+    let statisticsSource: (any StreamReadings)?
     var clipboard: ClipboardSync? { nil }
     var waiting: (@MainActor () -> Void)?
     let warnings: [String] = []

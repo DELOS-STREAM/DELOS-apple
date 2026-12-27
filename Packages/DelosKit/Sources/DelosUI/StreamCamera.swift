@@ -4,10 +4,19 @@ struct StreamCamera: View {
     let focus: FocusModel
     let screenshot: StreamScreenshot
     let returnID: String
+    /// The menu has the input; else its button wears no focus.
+    var live = true
+    /// Without its word, as large as ``StreamMenuButton``, whose mirror it is in iPhone Duo's clamshell. Between the statistics there it does not
+    /// grow with the focus; its ring reaches ``roundReach`` out.
+    var round = false
+    static let roundReach = 11.0
+    /// The menu's place on what ``ScreenshotEffect`` lies on, points.
+    var origin = CGPoint.zero
     let action: @MainActor @Sendable () -> Void
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.duo) private var duo
     @State private var check = 0.0
 
     var body: some View {
@@ -15,6 +24,7 @@ struct StreamCamera: View {
             .up: AnyHashable(StreamScreenshot.focusID), .left: AnyHashable(StreamScreenshot.focusID),
             .right: AnyHashable(StreamScreenshot.focusID), .down: AnyHashable(returnID)
         ], clickCue: nil, action: action) { focused in
+            let focused = focused && live
             TimelineView(.animation(paused: screenshot.started == nil || reduced)) { clock in
                 let elapsed = screenshot.started.map { clock.date.timeIntervalSince($0) } ?? 1
                 HStack(spacing: stage.px(18)) {
@@ -27,13 +37,17 @@ struct StreamCamera: View {
                             .frame(width: stage.px(44), height: stage.px(44))
                             .opacity(screenshot.saved ? 1 : 0)
                     }
-                    ZStack(alignment: .leading) {
-                        word("stream_menu_screenshot", visible: !screenshot.saved, rise: screenshot.saved ? -28 : 0)
-                        word("stream_menu_screenshot_saved", visible: screenshot.saved, rise: screenshot.saved ? 0 : 28)
+                    if !round {
+                        ZStack(alignment: .leading) {
+                            word("stream_menu_screenshot", visible: !screenshot.saved, rise: screenshot.saved ? -28 : 0)
+                            word("stream_menu_screenshot_saved", visible: screenshot.saved, rise: screenshot.saved ? 0 : 28)
+                        }
                     }
                 }
-                .padding(.leading, stage.px(30)).padding(.trailing, stage.px(36))
-                .frame(height: stage.px(96))
+                .padding(.leading, stage.px(round ? 0 : 30)).padding(.trailing, stage.px(round ? 0 : 36))
+                .frame(width: round ? stage.px(StreamMenuButton.size) : nil, height: stage.px(round ? StreamMenuButton.size : 96))
+                // Between its two forms on iPhone Duo the word stays in the button
+                .clipShape(Capsule().inset(by: duo == nil ? -stage.px(200) : 0))
                 .background {
                     ZStack {
                         Capsule().fill(Color(red: 5 / 255, green: 7 / 255, blue: 15 / 255).opacity(0.28))
@@ -45,14 +59,14 @@ struct StreamCamera: View {
                 .overlay { Capsule().stroke(focused ? colors.accent.color : .clear, lineWidth: stage.px(4)).padding(-stage.px(9)) }
                 .shadow(color: focused ? colors.accent.opacity(0.22).color : .clear, radius: stage.px(30))
                 .shadow(color: .black.opacity(0.28), radius: stage.px(20), y: stage.px(18))
-                .scaleEffect((focused ? 1.04 : 1) * (reduced ? 1 : Self.pulse(elapsed)), anchor: .topTrailing)
+                .scaleEffect((focused && !round ? 1.04 : 1) * (reduced ? 1 : Self.pulse(elapsed)), anchor: .topTrailing)
                 .animation(reduced ? nil : Motion.spring(Motion.focus), value: focused)
                 .animation(reduced ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.38), value: screenshot.saved)
             }
         }
         .accessibilityLabel(L(screenshot.saved ? "stream_menu_screenshot_saved" : "stream_menu_screenshot"))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("stream-menu")) } action: { frame in
-            screenshot.origin = CGPoint(x: frame.minX + stage.px(52), y: frame.midY)
+            screenshot.origin = CGPoint(x: origin.x + (round ? frame.midX : frame.minX + stage.px(52)), y: origin.y + frame.midY)
         }
         .onChange(of: screenshot.saved, initial: true) { _, saved in
             withAnimation(reduced ? nil : .easeOut(duration: saved ? 0.36 : 0.16).delay(saved ? 0.12 : 0)) {

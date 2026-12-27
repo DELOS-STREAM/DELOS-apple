@@ -189,8 +189,9 @@ public final class MetalRenderer: VideoRenderer {
         pipeline.observeDecoded(body)
     }
 
-    /// iPhone Duo: until the next picture comes, the last one keeps its shape on a surface that changed with the pose. Elsewhere it fills the surface,
-    /// as it always has (a window dragged by its edge).
+    /// iPhone Duo: until the next picture comes, the last one keeps its shape on a surface that changed with the pose, and on one as wide as before
+    /// (the upright device bends, Ambient mode's bars around the picture) its size too. Elsewhere it fills the surface, as it always has (a
+    /// window dragged by its edge).
     @MainActor public static var keepsShape = false
 
     @MainActor public func resize(to bounds: CGRect, scale: CGFloat) {
@@ -200,12 +201,21 @@ public final class MetalRenderer: VideoRenderer {
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        let width = layer.bounds.width
         layer.frame = bounds
         layer.contentsScale = scale
         let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
         if size.width > 0, size.height > 0 {
-            if layer.drawableSize.width > 0, layer.drawableSize != size { layer.contentsGravity = Self.keepsShape ? .resizeAspect : .resize }
-            layer.drawableSize = size
+            if Self.keepsShape, layer.drawableSize.width > 0, layer.drawableSize != size {
+                layer.contentsGravity = width == bounds.width ? .center : .resizeAspect
+                // A picture is presented at once, the layer's frame with the layout: a picture in the new size must not come before its frame
+                Task { @MainActor [layer] in
+                    layer.drawableSize = CGSize(width: (layer.bounds.width * layer.contentsScale).rounded(), height: (layer.bounds.height * layer.contentsScale).rounded())
+                }
+            } else {
+                if layer.drawableSize.width > 0, layer.drawableSize != size { layer.contentsGravity = .resize }
+                layer.drawableSize = size
+            }
         }
         CATransaction.commit()
     }

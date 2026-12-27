@@ -34,6 +34,9 @@ enum StatsMetric: Int, CaseIterable, Sendable {
     /// The four readings Compact keeps in view (StatsMetric.kt:15-16; owner 2026-12-06: the total latency joined them).
     static let pins: [StatsMetric] = [.drawn, .rtt, .total, .loss]
 
+    /// The readings that leave a part of iPhone Duo's window first, where it has no room for every one.
+    static let leastOfUse: Set<StatsMetric> = [.jitter, .judder, .variation, .target]
+
     /// The sections, in Compact's row order (StatsMetric.kt:16-25); each is a group of the row (``statsRow``).
     static let pages: [[StatsMetric]] = [
         [.received, .decoded, .low, .jitter, .judder],

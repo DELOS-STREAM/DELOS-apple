@@ -109,6 +109,9 @@ extension DuoMotion {
     static let sideOut = Animation.easeOut(duration: 0.14)
     /// The pose has changed at once: nothing that comes or goes with it may take its time.
     @MainActor static var still: Bool { DuoDevice.shared.settling && current == nil }
+    /// The pose changes at once in this moment (the outer display turns, reduced motion's change in the dark): the whole stream is laid out anew
+    /// in one frame, and what turns is one picture.
+    @MainActor static var cuts: Bool { DuoDevice.shared.changing && current == nil }
 }
 
 extension View {
@@ -143,11 +146,11 @@ private struct DuoSwap: ViewModifier {
     }
 }
 
-/// An element of which there is one, in other places in iPhone Duo's upright and wide layouts ([to]): it does not cross the picture as that turns but is
-/// gone at once and comes back in its place.
-struct DuoReturns: ViewModifier {
-    let to: Bool
-    init(to: Bool) { self.to = to }
+/// An element of which there is one, in other places or with other lines in iPhone Duo's layouts ([to]): it does not cross the picture as that turns but
+/// is gone at once and comes back in its place.
+struct DuoReturns<Value: Equatable>: ViewModifier {
+    let to: Value
+    init(to: Value) { self.to = to }
     @Environment(\.duo) private var duo
     @State private var shown = true
 

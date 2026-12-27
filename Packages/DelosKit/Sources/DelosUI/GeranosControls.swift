@@ -33,6 +33,9 @@ final class GeranosControls {
     private(set) var gamepadInUse = false
     /// They stand in for the free layout while that is up (iPhone Duo's clamshell).
     private(set) var standsIn = false
+    /// Where the controls that show stand, points of the view, the sticks at rest too: what else lies on their part of the window keeps clear
+    /// of them (``StreamDuoStrip``).
+    private(set) var places: [CGRect] = []
     /// Counts what changed the picture: the canvas draws again.
     private(set) var frame = 0
     @ObservationIgnored var output: GeranosOutput
@@ -41,12 +44,15 @@ final class GeranosControls {
     @ObservationIgnored private(set) var touch: GeranosTouch?
     /// How visible each control is, 0 to 1: a hidden button grows out of its place.
     @ObservationIgnored private(set) var shown: [Float] = []
+    /// The controls in ``places``, a bit each.
+    @ObservationIgnored private var placed = 0
     @ObservationIgnored private(set) var pointsPerMm: CGFloat = 1
     @ObservationIgnored private(set) var insetLeft: CGFloat = 0
     /// The view they are laid out on, points: the touches come in its coordinates.
     @ObservationIgnored private(set) var size = CGSize.zero
     @ObservationIgnored private var insets = EdgeInsets()
     @ObservationIgnored private var fold: ClosedRange<CGFloat>?
+    @ObservationIgnored private var corner: CGRect?
     /// The state the controls hold, as the PC gets it.
     @ObservationIgnored private(set) var state = ControllerState()
     @ObservationIgnored private var retransmit: Task<Void, Never>?
@@ -123,12 +129,13 @@ final class GeranosControls {
     // MARK: Layout
 
     /// The view's [size] in points, the band of a camera cutout or rounded corner [insets], the panel's millimetres per point, and an
-    /// upright fold of iPhone Duo across the view, points.
-    func layOut(size: CGSize, insets: EdgeInsets, mmPerPoint: Double?, fold: ClosedRange<CGFloat>? = nil) {
+    /// upright fold of iPhone Duo across the view, points. [corner]: what has the top left corner, with its air (``GeranosLayout``), points.
+    func layOut(size: CGSize, insets: EdgeInsets, mmPerPoint: Double?, fold: ClosedRange<CGFloat>? = nil, corner: CGRect? = nil) {
         let points = CGFloat(1 / (mmPerPoint ?? 25.4 / 160))
-        guard size != self.size || insets != self.insets || points != pointsPerMm || fold != self.fold || touch == nil else { return }
+        guard size != self.size || insets != self.insets || points != pointsPerMm || fold != self.fold || corner != self.corner || touch == nil else { return }
         self.size = size
         self.fold = fold
+        self.corner = corner
         self.insets = insets
         pointsPerMm = points
         layOut()
@@ -141,14 +148,33 @@ final class GeranosControls {
         let layout = GeranosLayout(
             width: Float((size.width - insets.leading - insets.trailing) / pointsPerMm), height: Float((size.height - insets.bottom) / pointsPerMm),
             settings: settings,
-            fold: fold.map { Float(($0.lowerBound - insets.leading) / pointsPerMm)...Float(($0.upperBound - insets.leading) / pointsPerMm) })
+            fold: fold.map { Float(($0.lowerBound - insets.leading) / pointsPerMm)...Float(($0.upperBound - insets.leading) / pointsPerMm) },
+            corner: corner.map { CGRect(x: $0.minX / pointsPerMm, y: $0.minY / pointsPerMm, width: $0.width / pointsPerMm, height: $0.height / pointsPerMm) })
         let next = GeranosTouch(layout) { [weak self] _ in
             guard let self, values.bool(.geranosHaptics) else { return }
             output.tick()
         }
         touch = next
         shown = layout.controls.map { next.shown($0) ? 1 : 0 }
+        placed = 0
+        findPlaces()
         frame &+= 1
+    }
+
+    /// Only once another control shows (the drawer): the views that read ``places`` are not drawn anew at every touch.
+    private func findPlaces() {
+        guard let touch else { return }
+        let layout = touch.layout
+        let now = layout.controls.indices.reduce(0) { touch.shown(layout.controls[$1]) ? $0 | 1 << $1 : $0 }
+        guard now != placed else { return }
+        placed = now
+        func box(_ x: Float, _ y: Float, _ radius: Float) -> CGRect {
+            let side = CGFloat(2 * radius) * pointsPerMm
+            return CGRect(x: insetLeft + CGFloat(x - radius) * pointsPerMm, y: CGFloat(y - radius) * pointsPerMm, width: side, height: side)
+        }
+        let stick = GeranosLayout.stick * layout.scale
+        places = layout.controls.indices.filter { now & 1 << $0 != 0 }.map { layout.controls[$0] }.map { box($0.x, $0.y, $0.radius) }
+            + [box(layout.stickX, layout.stickY, stick)] + (layout.look ? [] : [box(layout.rightX, layout.rightY, stick)])
     }
 
     // MARK: Touches
@@ -171,6 +197,7 @@ final class GeranosControls {
         }
         // A press goes out with its touch, not with the next frame
         send()
+        findPlaces()
         frame &+= 1
         wake()
         return true
@@ -180,6 +207,7 @@ final class GeranosControls {
     func release() {
         touch?.reset()
         send()
+        findPlaces()
         frame &+= 1
     }
 
@@ -215,6 +243,7 @@ final class GeranosControls {
         lastFrame = timestamp
         touch.tick(seconds, now: Int(timestamp * 1000))
         send()
+        findPlaces()
         var moving = false
         for (i, control) in touch.layout.controls.enumerated() {
             let goal: Float = touch.shown(control) ? 1 : 0
@@ -325,6 +354,8 @@ struct GeranosCanvas: View {
     var apart = false
     /// An upright fold of iPhone Duo's window across the view.
     var fold: ClosedRange<CGFloat>?
+    /// The stream menu's button in the view's corner, with its air, points (iPhone Duo's clamshell).
+    var corner: CGRect?
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
@@ -336,6 +367,7 @@ struct GeranosCanvas: View {
             .onAppear { layOut(geometry) }
             .onChange(of: geometry.size) { _, _ in layOut(geometry) }
             .onChange(of: fold) { _, _ in layOut(geometry) }
+            .onChange(of: corner) { _, _ in layOut(geometry) }
             #if os(iOS)
             // Turned around, the cutout changes its side and nothing else does
             .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification).delay(for: .milliseconds(500), scheduler: RunLoop.main)) { _ in
@@ -362,7 +394,7 @@ struct GeranosCanvas: View {
                 frame: geometry.frame(in: .global), window: window.bounds.width)
         }
         #endif
-        controls.layOut(size: geometry.size, insets: insets, mmPerPoint: PanelSize.current(displayScale: displayScale), fold: fold)
+        controls.layOut(size: geometry.size, insets: insets, mmPerPoint: PanelSize.current(displayScale: displayScale), fold: fold, corner: corner)
     }
 
     /// The part of the view at [frame] in a [window] wide window that a camera cutout takes, on the side it is on (Android's display cutout
@@ -409,7 +441,7 @@ struct GeranosCanvas: View {
         let center = CGPoint(x: CGFloat(stick.baseX) * mm, y: CGFloat(stick.baseY) * mm)
         let travel = CGFloat(GeranosStick.travel) * mm
         style.stick(
-            &g, center: center, outer: 10 * scale * mm, deadZone: 0,
+            &g, center: center, outer: CGFloat(GeranosLayout.stick) * scale * mm, deadZone: 0,
             knob: CGPoint(x: center.x + CGFloat(stick.x) * k * travel, y: center.y + CGFloat(stick.y) * k * travel), knobRadius: 5 * scale * mm,
             active: stick.held, clicked: false, opacity: opacity)
     }

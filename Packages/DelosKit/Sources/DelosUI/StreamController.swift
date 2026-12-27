@@ -27,7 +27,7 @@ protocol StreamSteps: AnyObject {
     var events: AsyncStream<StreamEvent> { get }
     /// Where input goes once the stream runs; nil without a real session.
     var input: (any StreamInputSink)? { get }
-    var statisticsSource: StreamStatisticsSource? { get }
+    var statisticsSource: (any StreamReadings)? { get }
     /// The names of the PC's server commands (Vibepollo and Apollo configure them); a command's number is its position.
     var serverCommands: [String] { get }
     /// Asks the PC and launches the app, or resumes it when it already runs.
@@ -56,7 +56,7 @@ protocol StreamSteps: AnyObject {
 
 extension StreamSteps {
     /// Attempts without a video renderer (including lifecycle tests) have no presentation telemetry.
-    var statisticsSource: StreamStatisticsSource? { nil }
+    var statisticsSource: (any StreamReadings)? { nil }
     var serverCommands: [String] { [] }
     /// Without a PC that answers, a bitrate change is a command the host does not have (``BitrateFailure/unsupported``).
     func setRuntimeBitrate(_ kbps: Int) async throws -> Int { throw HostError.httpStatus(404) }

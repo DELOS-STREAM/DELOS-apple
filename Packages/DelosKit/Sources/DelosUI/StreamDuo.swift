@@ -11,6 +11,8 @@ import SwiftUI
 /// | closed, tall | whole, at the full width, under the camera | under the picture, never over it |
 /// | open, book, tent | over the whole window, by the player's scale mode | over the picture, as on every device |
 /// | clamshell | whole, in the half above the fold | DELOS Geranos on the half below it; without touch controls the stream menu stands there |
+///
+/// The menu is the row of tiles every device has, in ``menu``; the clamshell's statistics are in ``StreamDuoStrip``.
 struct StreamDuo: Equatable {
     let duo: Duo
     /// Where the whole picture stands; nil where the player's scale mode places it over the window.
@@ -78,11 +80,34 @@ struct StreamDuo: Equatable {
     /// Where a finger of the picture may swipe the stream menu up: not at the fold, only at the window's own edge.
     var pictureSwipes: Bool { surface.maxY >= duo.window.maxY }
 
-    /// The stream menu, the full keyboard and what speaks of the window's bottom edge.
+    /// The full keyboard and what speaks of the window's bottom edge.
     var bottom: CGRect { duo.lower ?? duo.window }
 
-    /// Where the statistics lie over the picture: Compact hangs from its top edge, Full stands in its corner, both on one side of the fold.
+    /// The stream menu: whole on one side of an active fold.
+    var menu: CGRect { duo.pose == .book ? single : bottom }
+
+    /// What the menu may dim: the window, but never the clamshell's picture, which lies on the other half.
+    var dims: CGRect { clamshell ? menu : duo.window }
+
+    /// How far ``dims`` reaches past the menu's part, for a dim inside it; nil where [stage] is another part's.
+    func reach(from stage: Stage) -> EdgeInsets? {
+        guard duo.fold != nil, abs(stage.width * stage.scale - menu.width) < 0.5, abs(stage.height * stage.scale - menu.height) < 0.5 else { return nil }
+        return EdgeInsets(top: menu.minY - dims.minY, leading: menu.minX - dims.minX, bottom: dims.maxY - menu.maxY, trailing: dims.maxX - menu.maxX)
+    }
+
+    /// What the Screenshot's flash lies on: the video view, whose middle the picture is; in the clamshell the window.
+    var shot: CGRect { clamshell ? duo.window : surface }
+
+    /// The lines the help under the tiles has on the menu's [stage]: a narrow part of the window breaks it more often.
+    func captionLines(_ stage: Stage) -> Int { stage.width < 900 ? 4 : StreamMenuLayout.captionLines }
+
+    /// The lines the dock keeps clear of the home indicator's area. In the clamshell's low half the readings need the room: the third line of the
+    /// few longest helps stands in that area, over the indicator itself.
+    func captionReserve(_ stage: Stage) -> Int { clamshell ? 2 : captionLines(stage) }
+
+    /// Where the statistics lie: in the clamshell on the lower half (``StreamDuoStrip``), else over the picture: Compact hangs from its top edge, Full stands in its corner, both on one side of the fold.
     func statistics(compact: Bool, position: StatsPosition) -> CGRect {
+        if clamshell { return bottom }
         if duo.pose == .book { return half(left: !compact && position.leading) }
         return picture.map { CGRect(x: 0, y: $0.minY, width: duo.window.width, height: $0.height) } ?? duo.window
     }
@@ -163,6 +188,11 @@ extension View {
     /// Puts the view at [rect] of iPhone Duo's window, with its stage. The same view with and without a [rect], so a fold builds nothing
     /// anew; no change on any other device.
     func streamPart(_ rect: CGRect?, of duo: StreamDuo?) -> some View { modifier(StreamPart(duo: duo, rect: rect)) }
+
+    /// Inside the stream menu's part (``StreamDuo/menu``): puts the view at [rect] of the window, which may reach out of that part.
+    func streamWindow(_ rect: CGRect?, of duo: StreamDuo?) -> some View {
+        streamPart(duo.flatMap { duo in rect?.offsetBy(dx: -duo.menu.minX, dy: -duo.menu.minY) }, of: duo)
+    }
 }
 
 private struct StreamPart: ViewModifier {
@@ -181,138 +211,7 @@ private struct StreamPart: ViewModifier {
     }
 }
 
-/// The stream menu's tiles on iPhone Duo, stage pixels of its area (the window, in the clamshell the half below the fold): the dock in
-/// rows, the Screenshot button as its last tile. All gaps in a row are equal; in the open device they are as wide as the fold needs, so
-/// no tile is ever in it and bending the device moves none.
-struct StreamMenuGrid: Equatable {
-    /// Each tile's top left corner.
-    let tiles: [CGPoint]
-    let columns: Int
-    let gap: Double
-    /// The game's name over the help of the focused tile, on one side of the fold.
-    let head: CGRect
-    /// Where a page's card may stand: the whole area, or each side of the fold.
-    let pages: [CGRect]
-    /// The area's size.
-    let size: CGSize
-    /// A tile with its label at rest.
-    let row: Double
-
-    private typealias D = StreamDockLayout
-    /// Under a row's labels: the focused label slides 18 down, the next row's state pill stands 14 above its tile.
-    static let rowAir = 48.0
-    /// Between a tile and the fold: the ring and the clearance to it.
-    static let foldAir = 26.0
-    /// The room between the last labels and the home indicator, between the head and the first tiles, and around a page.
-    static let bottomGap = 24.0, headGap = 44.0, headTop = 28.0, pageMargin = 24.0
-    static let titleHeight = 44.0
-
-    static func columns(_ pose: DuoPose, count: Int) -> Int {
-        switch pose {
-        case .closed: 3
-        case .tall: 4
-        // Even, so the fold is between two of them
-        case .open, .book: count > 6 ? 6 : max(count + count % 2, 2)
-        case .clamshell, .tent: 6
-        }
-    }
-
-    /// The gap between two columns on a stage [width] wide; [fold]: the upright fold's width, 0 without one.
-    static func gap(_ pose: DuoPose, columns: Int, width: Double, fold: Double) -> Double {
-        if pose == .open || pose == .book { return fold + 2 * foldAir }
-        return (width - Double(columns) * D.tile) / Double(columns + 1)
-    }
-
-    /// [count] tiles with the Screenshot button; [labelHeight]: the labels' height with the lines they need.
-    init(_ duo: StreamDuo, stage: Stage, count: Int, labelHeight: Double) {
-        let pose = duo.duo.pose, fold = duo.foldX.map { ($0.lowerBound / stage.scale, $0.upperBound / stage.scale) }
-        let columns = Self.columns(pose, count: count)
-        let gap = Self.gap(pose, columns: columns, width: stage.width, fold: fold.map { $0.1 - $0.0 } ?? 0)
-        let rows = (count + columns - 1) / columns
-        let floor = stage.height - stage.safe.bottom - Self.bottomGap
-        let row = D.tile + D.labelGap + labelHeight
-        self.row = row
-        // Four rows with labels on two lines leave the closed display less air; the name keeps its line
-        // The clamshell's half is low: a little less air there leaves the help its two lines
-        let headGap = pose == .clamshell ? 36 : Self.headGap
-        let spare = floor - Self.headTop - Self.titleHeight - headGap - Double(rows) * row
-        let air = rows > 1 ? min(pose == .clamshell ? 40 : Self.rowAir, spare / Double(rows - 1)) : Self.rowAir
-        let pitch = row + air
-        let top = floor - Double(rows) * pitch + air
-        let left = (stage.width - Double(columns) * D.tile - Double(columns - 1) * gap) / 2
-        tiles = (0..<count).map { CGPoint(x: left + Double($0 % columns) * (D.tile + gap), y: top + Double($0 / columns) * pitch) }
-        self.columns = columns
-        self.gap = gap
-        size = CGSize(width: stage.width, height: stage.height)
-        // Up to the camera at the top trailing corner of the closed display, else to the last column or the fold
-        let right = pose == .closed ? stage.width - Duo.railWidth - Duo.margin : fold.map { $0.0 - Self.foldAir } ?? stage.width - left
-        let start = left
-        let room = top - headGap - Self.headTop
-        if pose == .clamshell {
-            head = CGRect(x: start, y: Self.headTop, width: stage.width - 2 * start, height: room)
-        } else {
-            let height = min(room, 190)
-            head = CGRect(x: start, y: top - headGap - height, width: right - start, height: height)
-        }
-        let margin = Self.pageMargin, pageTop = pose == .closed || pose == .tall ? Duo.contentTop : margin
-        func page(_ x: Double, _ end: Double) -> CGRect { CGRect(x: x + margin, y: pageTop, width: end - x - 2 * margin, height: floor - pageTop) }
-        pages = fold.map { [page(0, $0.0), page($0.1, stage.width)] } ?? [page(0, stage.width)]
-    }
-
-    /// The lines the labels take are found with this distance between two tiles.
-    var pitch: Double { D.tile + gap }
-
-    /// The page of tile [index]: on the other side of the fold, so the tile stays in view; without a fold over the tiles.
-    func pageSide(of index: Int) -> Int { pages.count == 1 ? 0 : tiles[index].x < size.width / 2 ? 1 : 0 }
-
-    /// The card with [natural] width and [height] on its side: at the bottom, by the thumb.
-    func card(for index: Int, width natural: Double, height: Double) -> CGRect {
-        let room = pages[pageSide(of: index)]
-        let width = min(natural, room.width), height = min(height, room.height)
-        return CGRect(x: room.midX - width / 2, y: room.maxY - height, width: width, height: height)
-    }
-
-    /// The height a hint of the tour has at most, with the air of its content area over and under it.
-    static let hintHeight = 480.0
-
-    /// Where the tour's hint of tile [index] stands: nil where it may stand on its tile, from above; for the other rows above all tiles;
-    /// where the tiles reach too high, in the larger room above or below the tile's row, whose tiles make way (``covered(_:under:)``).
-    func hintRoom(for index: Int) -> CGRect? {
-        let air = HintSize.anchorGap, free = tiles[0].y - air
-        if free >= Self.hintHeight {
-            return index < columns ? nil : CGRect(x: 0, y: free - Self.hintHeight, width: size.width, height: Self.hintHeight)
-        }
-        let above = tiles[index].y - air, below = tiles[index].y + row + D.labelFocusShift + air, floor = pages[0].maxY
-        if above >= floor - below {
-            let height = min(above, Self.hintHeight)
-            return CGRect(x: 0, y: above - height, width: size.width, height: height)
-        }
-        return CGRect(x: 0, y: below, width: size.width, height: min(floor - below, Self.hintHeight))
-    }
-
-    /// Tile [index] with its label lies in [room].
-    func covered(_ index: Int, under room: CGRect) -> Bool {
-        CGRect(x: tiles[index].x, y: tiles[index].y, width: D.tile, height: row).intersects(room)
-    }
-
-    /// Tile [index] lies under the open page of tile [opener].
-    func covered(_ index: Int, by opener: Int) -> Bool {
-        pages.count == 1 || (tiles[index].x < size.width / 2) == (pageSide(of: opener) == 0)
-    }
-
-    /// Where a direction leads from tile [index]: sideways on through the rows and around, as the dock does; up and down within the column.
-    func moves(from index: Int) -> [FocusDirection: Int] {
-        let count = tiles.count, below = index + columns
-        var moves: [FocusDirection: Int] = [
-            .left: StreamMenuNavigation.wrapped(index, count: count, step: -1), .right: StreamMenuNavigation.wrapped(index, count: count, step: 1),
-            .up: max(index - columns, index % columns), .down: index,
-        ]
-        if below < count { moves[.down] = below } else if index / columns < (count - 1) / columns { moves[.down] = count - 1 }
-        return moves
-    }
-}
-
-/// The small button of the stream menu: at the top left of the controls' half in the clamshell, in the band above the picture upright.
+/// The small button of the stream menu: at the top left of the clamshell's lower half, in the band above the picture upright.
 struct StreamMenuButton: View {
     let action: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
@@ -332,86 +231,14 @@ struct StreamMenuButton: View {
         .accessibilityLabel(L("settings_native_section_stream_menu"))
     }
 
-    /// Its left edge on a controls' area with [layout], stage pixels: the margin, or right of the controls that stand there (the fixed
-    /// layout's left trigger). [mm]: millimetres per stage pixel.
-    static func left(beside layout: GeranosLayout?, mm: Double) -> Double {
-        guard let layout, mm > 0 else { return Duo.margin }
-        let air = 8.0
-        var x = Duo.margin
-        // The controls near its row from the left on, each pushes it to its own right edge
-        for control in layout.controls.sorted(by: { $0.x < $1.x }) {
-            let cx = Double(control.x) / mm, cy = Double(control.y) / mm, reach = Double(control.radius) / mm + size / 2 + air
-            let middle = CGPoint(x: x + size / 2, y: top + size / 2)
-            if hypot(cx - middle.x, cy - middle.y) < reach { x = cx + Double(control.radius) / mm + air }
-        }
-        return x
+    /// Its place in the clamshell's lower half with the air around it, [unit] a stage pixel.
+    static func corner(unit: Double) -> CGRect {
+        let air = FocusSpacing.air, side = (size + 2 * air) * unit
+        return CGRect(x: (Duo.margin - air) * unit, y: (top - air) * unit, width: side, height: side)
     }
 
     /// Its top edge under the fold.
     static let top = 24.0
-}
-
-/// The clamshell's readings over the stream menu's tiles, large enough for a device that stands on a table.
-struct StreamDuoReadings: View {
-    let statistics: StreamStatistics?
-    var sentFPS: Double = 0
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-
-    struct Reading: Equatable, Identifiable {
-        let id: Int
-        let value: String
-        let unit: String
-        let label: String
-        let color: RGBA?
-    }
-
-    /// The four readings Compact pins, and what the stream takes from the network.
-    static func readings(_ s: StreamStatistics?, sentFPS: Double, locale: Locale) -> [Reading] {
-        func number(_ value: Double?, decimals: Int, limit: Int) -> String { statsNumber(value, decimals: decimals, limit: limit, unit: "", locale: locale) }
-        func color(_ health: StatisticsHealth?) -> RGBA? {
-            switch health {
-            case .good?: StatusColors.ok
-            case .warning?: StatusColors.warn
-            case .error?: StatusColors.bad
-            case nil: nil
-            }
-        }
-        let labels = CompactStatsFit.shortLabels
-        return [
-            Reading(id: 0, value: number(s?.renderingFPS, decimals: 0, limit: 999), unit: "", label: labels[0],
-                    color: color(s.flatMap { s in s.renderingFPS.map { StatisticsHealth.fps($0, sent: sentFPS) } })),
-            Reading(id: 1, value: number(s?.networkMilliseconds, decimals: 1, limit: 999), unit: "ms", label: labels[1],
-                    color: color(s?.networkMilliseconds.map { .network($0) })),
-            Reading(id: 2, value: number(s?.totalLatencyMilliseconds, decimals: 1, limit: 999), unit: "ms", label: labels[2], color: nil),
-            Reading(id: 3, value: number(s?.lostFramesPercent, decimals: 2, limit: 100), unit: "%", label: labels[3],
-                    color: color(s?.lostFramesPercent.map { .loss($0) })),
-            Reading(id: 4, value: number(s?.receiveMbps, decimals: 0, limit: 9999), unit: "Mb/s", label: L("stream_menu_tile_bitrate"), color: nil),
-        ]
-    }
-
-    var body: some View {
-        let locale = Locale(identifier: Bundle.module.preferredLocalizations.first ?? "en")
-        HStack(spacing: 0) {
-            ForEach(Self.readings(statistics, sentFPS: sentFPS, locale: locale)) { reading in
-                VStack(spacing: stage.px(2)) {
-                    HStack(alignment: .firstTextBaseline, spacing: stage.px(8)) {
-                        Text(verbatim: reading.value)
-                            .font(DelosFonts.mono(stage.tpx(46), weight: 650))
-                            .foregroundStyle((reading.color ?? colors.text).color)
-                        if !reading.unit.isEmpty, reading.value != "—" {
-                            Text(verbatim: reading.unit).font(DelosFonts.figtree(stage.tpx(22), .medium)).foregroundStyle(colors.text2.color)
-                        }
-                    }
-                    Text(reading.label).font(DelosFonts.figtree(stage.tpx(22), .medium)).foregroundStyle(colors.text2.color)
-                }
-                .lineLimit(1)
-                .fixedSize()
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
 }
 
 #if os(iOS)

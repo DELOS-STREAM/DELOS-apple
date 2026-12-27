@@ -228,8 +228,9 @@ final class StreamMenuState {
     /// The page was reached while a popover was open (it morphs), not from the dock.
     private(set) var morph = false
     @ObservationIgnored private var openedAt = Date.distantPast
-    /// The frames of the open page's rows in the menu's space, points (where a row's popup points).
-    @ObservationIgnored var rowFrames: [String: CGRect] = [:]
+    /// The frames of the open page's rows, points of the menu's space, on iPhone Duo of the window, of which the menu has another part in another
+    /// pose (where a row's popup points).
+    var rowFrames: [String: CGRect] = [:]
     /// How long after a page opened its focus ignores A: the press that opened it is not a choice.
     static let acceptGrace: TimeInterval = 0.3
 

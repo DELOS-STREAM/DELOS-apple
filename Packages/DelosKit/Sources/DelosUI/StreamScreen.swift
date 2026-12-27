@@ -551,7 +551,6 @@ struct StreamContent: View {
     @Environment(HostStore.self) private var hosts: HostStore?
     @Environment(Navigator.self) private var navigator: Navigator?
     @Environment(Toasts.self) private var toasts: Toasts?
-    @Environment(\.displayScale) private var displayScale
     /// The dock is mounted while the menu is open and for its exit after it closed.
     @State private var dockShown = false
     @State private var guidePending = false
@@ -612,6 +611,8 @@ struct StreamContent: View {
             .onChange(of: clamshell) { _, now in
                 if controller.menuOpen { statsMotion.roll(now, reduced: reducedMotion) }
             }
+            // A pose that is there at once: no view of the stream takes a way of its own
+            .transaction { if duo != nil, DuoMotion.cuts { $0.animation = nil } }
             .onChange(of: menuStays) { _, now in
                 controller.firstUse.menuStands(now)
                 // The clamshell opens or a controller leaves: the menu that stood there is the one that goes, as a closed one does
@@ -619,7 +620,7 @@ struct StreamContent: View {
                     unmount?.cancel()
                     dockShown = true
                 } else if !controller.menuOpen {
-                    unmountDock()
+                    if DuoMotion.cuts { dockShown = false } else { unmountDock() }
                 }
             }
     }
@@ -660,7 +661,9 @@ struct StreamContent: View {
                         onKeyboardHidden: { controller.keyboardDismissed() },
                         pictureInPicture: controller.pictureInPictureMayStart,
                         onPictureInPicture: { controller.pictureInPicture($0) },
-                        clips: duo != nil
+                        clips: duo != nil,
+                        // Ambient mode draws around the picture: it needs the whole view
+                        picture: controller.ambient.enabled ? nil : duo.flatMap { duo in duo.picture?.offsetBy(dx: -duo.surface.minX, dy: -duo.surface.minY) }
                     )
                     // Beside a camera cutout the picture keeps out of the safe area at the sides (#166); the black lies under it
                     .ignoresSafeArea(edges: duo != nil ? [] : controller.besideCutout ? .vertical : .all)
@@ -702,16 +705,13 @@ struct StreamContent: View {
             }
             if let geranos = controller.geranos, controller.phase == .streaming {
                 GeranosCanvas(controls: geranos, palette: palette, besideCutout: controller.besideCutout && duo == nil,
-                              apart: duo?.canvas != nil, fold: duo?.foldX)
+                              apart: duo?.canvas != nil, fold: duo?.foldX, corner: duo?.clamshell == true ? StreamMenuButton.corner(unit: stage.scale) : nil)
                     .streamPart(duo?.canvas, of: duo)
                     .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp && duo?.clamshell != true ? stage.px(StreamDockLayout.videoBlur) : 0)
-                    // In the clamshell the menu and the keyboard take their place
-                    .animation(.easeOut(duration: Motion.fade / 1000)) {
-                        $0.opacity(duo?.clamshell == true && (controller.menuOpen || controller.fullKeyboard.open) ? 0 : 1)
-                    }
+                    // In the clamshell the menu and the keyboard take their place, and leave it before they come back
+                    .animation(.easeOut(duration: Motion.fade / 1000).delay(geranosAway ? 0 : 0.14)) { $0.opacity(geranosAway ? 0 : 1) }
                     .onDisappear { geranos.stop() }
             }
-            if let duo { menuButton(duo) }
             #endif
             // The Delos full keyboard over the picture and the on-screen controls, under the launch scene and the menu
             if controller.fullKeyboard.present, controller.phase == .streaming {
@@ -745,9 +745,9 @@ struct StreamContent: View {
                     }
                     if dockShown || menuStays {
                         StreamMenu(focus: focus, controller: controller, open: controller.menuOpen || menuStays, statsBox: statsMenuBox, duo: duo,
-                                   stays: menuStays, sentFPS: sentFPS)
+                                   strip: controller.statisticsOverlay.isShown ? strip : nil, stays: menuStays)
                             .environment(\.glassOverMedia, true)
-                            .streamPart(duo?.bottom, of: duo)
+                            .streamPart(duo?.menu, of: duo)
                             // The keyboard stands on the same half
                             .animation(.easeOut(duration: Motion.fade / 1000)) {
                                 $0.opacity(menuStays && controller.fullKeyboard.open && !controller.menuOpen ? 0 : 1)
@@ -756,14 +756,24 @@ struct StreamContent: View {
                     // In the menu's own layer, over its blurred backdrop: what stays over the open menu (Full in the top-left
                     // corner rolled up to its header, Compact at the top where it touches no part of the menu) is sharp there
                     // and never hands over between windows (Android `StreamStatsPanel.menuOpening`)
-                    if let statistics = controller.statistics {
+                    if let statistics = controller.statistics, strip != nil || duo?.clamshell != true {
                         StreamStatsOverlay(statistics: statistics, compact: statsCompact, position: settings.statsPosition, sentFPS: sentFPS,
-                                           motion: statsMotion, ticker: statsTicker)
+                                           motion: statsMotion, ticker: statsTicker, strip: strip, wanted: duo == nil || statsWanted)
                             .modifier(PlayStationStatsColors(on: controller.menuVariant == .playStation))
                             // Drawn on its own stage zoomed by its size (Android `StreamStatsPanel.Hosted`, `StageMetrics.zoomed`)
-                            .modifier(StatsStage(scale: statsScale, compact: statsCompact))
+                            .modifier(StatsStage(scale: statsScale, compact: statsCompact, strip: strip))
                             .streamPart(duo?.statistics(compact: statsCompact, position: settings.statsPosition), of: duo)
+                            // What fades out at its old place keeps the layout of that place
+                            .environment(\.streamDuo, duo)
+                            .id(StatsPlace(pose: window?.pose, displaced: strip?.displaced == true, rect: reducedMotion ? strip?.rect : nil))
+                            .transition(duo == nil ? .opacity : StatsPlace.change)
+                            .animation(DuoMotion.animation(reduced: reducedMotion), value: strip)
+                            // The fingers there are the controls'
+                            .allowsHitTesting(!controlsStand)
                     }
+                    #if os(iOS)
+                    if let duo { menuButton(duo) }
+                    #endif
                     if let notice = controller.connectionNotice {
                         StreamConnectionNotice(text: notice).streamPart(duo?.picture ?? duo?.single, of: duo)
                     }
@@ -857,10 +867,15 @@ struct StreamContent: View {
         }
         // The overlay appears and goes with its animation while it is on, the stream has arrived and, with the menu open,
         // where it stays over the menu (Android `StreamStatsPanel.wanted`)
-        .onChange(of: statsWanted, initial: true) { _, wanted in statsMotion.present(wanted, reduced: reducedMotion) }
+        .onChange(of: StatsView(wanted: statsWanted, clamshell: clamshell), initial: true) { old, now in
+            // Into the clamshell with the menu open they come once it has made room
+            statsMotion.present(now.wanted, reduced: reducedMotion, fades: old.clamshell || now.clamshell, delay: now.clamshell && !old.clamshell ? 300 : 0)
+        }
         // Full and Compact; Compact's row starts from its beginning and makes its entrance (Android `StreamStatsPanel.setCompact`)
         .onChange(of: controller.statisticsOverlay, initial: true) { _, overlay in
             guard overlay.isShown else { return }
+            // On the clamshell's lower half Full and Compact are one strip that grows or gives way
+            guard !clamshell else { return statsCompact = overlay == .compact }
             let became = overlay == .compact && !statsCompact
             statsCompact = overlay == .compact
             guard became else { return }
@@ -903,15 +918,19 @@ struct StreamContent: View {
     }
 
     #if os(iOS)
-    /// iPhone Duo's button for the stream menu: on the clamshell's lower half beside DELOS Geranos, upright in the band above the picture.
+    /// iPhone Duo's button for the stream menu: always in the corner of the clamshell's lower half, where it closes the menu too, upright in the band above
+    /// the picture.
     @ViewBuilder private func menuButton(_ duo: StreamDuo) -> some View {
         let upright = duo.duo.pose == .closed || duo.duo.pose == .tall
-        if controller.phase == .streaming, statsArrived, !controller.menuOpen, duo.clamshell ? touchShown : upright && (touchShown || !ControllerGlyphs.shared.hasGamepad) {
+        // The menu's tour dims the whole half and the button with it; a value's popup may reach up to it
+        let toured = duo.clamshell && controller.menuOpen && !controller.menu.isOpen && controller.firstUse.tourStep != nil
+        if statsArrived, duo.clamshell ? controller.picker == nil : upright && !controller.menuOpen && (touchShown || !ControllerGlyphs.shared.hasGamepad) {
             let rect = duo.clamshell ? duo.bottom : duo.duo.window
-            StreamMenuButton { controller.openMenu() }
-                .overVideoColors()
+            StreamMenuButton { if controller.menuOpen { controller.tapOutside() } else { controller.openMenu() } }
                 .environment(\.glassOverMedia, true)
-                .padding(.leading, stage.px(duo.clamshell ? buttonLeft(duo) : Duo.margin))
+                .opacity(toured ? 1 - HintSize.dim : 1)
+                .animation(.easeOut(duration: Motion.fade / 1000), value: toured)
+                .padding(.leading, stage.px(Duo.margin))
                 .padding(.top, stage.px(duo.clamshell ? StreamMenuButton.top : 44))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .streamPart(rect, of: duo)
@@ -919,13 +938,28 @@ struct StreamContent: View {
         }
     }
 
-    private func buttonLeft(_ duo: StreamDuo) -> Double {
-        guard let geranos = controller.geranos, let controls = duo.controls else { return Duo.margin }
-        let mm = PanelSize.current(displayScale: displayScale) ?? 25.4 / 160
-        let layout = GeranosLayout(width: Float(controls.width * mm), height: Float(controls.height * mm), settings: geranos.settings)
-        return StreamMenuButton.left(beside: layout, mm: mm * stage.scale)
-    }
     #endif
+
+    private var geranosAway: Bool { clamshell && (controller.menuOpen || controller.fullKeyboard.open) }
+    /// The clamshell's touch controls are up: the menu, its pages and the full keyboard take their place.
+    private var controlsStand: Bool { clamshell && touchShown && !controller.menuOpen && !controller.fullKeyboard.open }
+
+    /// Where the statistics stand on the clamshell's lower half; nil in every other pose.
+    private var strip: StreamDuoStrip? {
+        guard let duo, duo.clamshell, let statistics = controller.statistics else { return nil }
+        let stage = duo.stage(in: duo.bottom)
+        let controls = controlsStand ? (controller.geranos?.places ?? []).map {
+            CGRect(x: $0.minX / stage.scale, y: $0.minY / stage.scale, width: $0.width / stage.scale, height: $0.height / stage.scale)
+        } : controller.fullKeyboard.open && !controller.menuOpen ? [] : [StreamDuoStrip.cameraTaken(stage)]
+        // Over the tiles, a focused one's ring and their pills counted
+        let tiles = StreamMenu.tilesTop(stage, labelLines: dockLabelLines(stage), captionLines: duo.captionReserve(stage), settles: true)
+        let end = tiles - (StreamDockLayout.ring - StreamDockLayout.tile) / 2 - StreamDuoStrip.air
+        let below = controlsStand || controller.menu.isOpen || controller.fullKeyboard.open ? nil
+            : (end: end, metrics: { StreamDuoStrip.gridMetrics(pins: $0, trimmed: $1, statistics) })
+        return StreamDuoStrip(full: !statsCompact, size: statsScale, stage: stage, taken: [StreamDuoStrip.button] + controls, pinWidths: {
+            CompactStatsFit.pinWidths(CompactStatsFit.shortLabels, size: stage.textStagePx(16 * $0) / $0, tide: statistics.gameFPS != nil)
+        }, below: below)
+    }
 
     static let sinkID = "stream-sink"
 
@@ -946,36 +980,39 @@ struct StreamContent: View {
 
     /// Whether the statistics overlay is wanted on screen (Android `StreamStatsPanel.wanted`).
     private var statsWanted: Bool {
-        controller.statisticsOverlay.isShown && statsArrived && !menuStays && (!controller.menuOpen || statsStaysInMenu)
+        controller.statisticsOverlay.isShown && statsArrived && (!controller.menuOpen || statsStaysInMenu)
     }
 
     /// Whether the overlay as it is now stays over the open menu (Android `StreamStatsPanel.staysInMenu`): Full in the top-left
     /// corner rolled up to its header, both where they touch no part of the menu (Android `fullStatsClearOfMenu`).
     private var statsStaysInMenu: Bool {
-        // On iPhone Duo only the clamshell's picture is clear of the menu, and the tour's hint stands on it
-        if let window, window.pose != .tent { return window.pose == .clamshell && (controller.firstUse.tourStep == nil || controller.menu.isOpen) }
+        // On iPhone Duo only the clamshell has a place for them beside the menu, and the menu's tour dims it
+        if let window, window.pose != .tent {
+            // A value's popup may reach up to them
+            return window.pose == .clamshell && controller.picker == nil && (controller.firstUse.tourStep == nil || controller.menu.isOpen)
+        }
         let position = settings.statsPosition
         guard controller.statisticsOverlay == .compact else {
             return position == .topLeft && StreamMenuLayout.fullStatsClearOfMenu(
-                safe: stage.safe, stageWidth: stage.width, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines), scale: statsScale,
+                safe: stage.safe, stageWidth: stage.width, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines(stage)), scale: statsScale,
                 margin: StreamMenuLayout.popoverMargin(stage))
         }
-        return StreamMenuLayout.compactStatsClearOfMenu(safeTop: stage.safe.top, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines),
+        return StreamMenuLayout.compactStatsClearOfMenu(safeTop: stage.safe.top, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines(stage)),
                                                         scale: statsScale, margin: StreamMenuLayout.popoverMargin(stage))
     }
 
     /// The statistics overlay's zoom: its size from the Statistics page (``StatsSize``).
     private var statsScale: Double { StatsSize.scale(controller.statisticsSize) }
 
-    /// The lines the stream menu's tile labels take (``DockLabels``), for where its head stands.
-    private var dockLabelLines: Int {
+    /// The lines the stream menu's tile labels take on [stage] (``DockLabels``), for where its head and its tiles stand.
+    private func dockLabelLines(_ stage: Stage) -> Int {
         DockLabels.lines(controller.capabilities.tiles(for: controller.menuVariant), playStation: controller.menuVariant == .playStation, stage: stage)
     }
 
     /// Where the statistics that stay over the open menu lie, stage pixels; nil while none do (Android
     /// `StreamStatsPanel.menuBox`). The menu's Screenshot button keeps clear of them.
     private var statsMenuBox: StageBox? {
-        guard controller.statisticsOverlay.isShown, controller.statistics != nil, statsStaysInMenu else { return nil }
+        guard controller.statisticsOverlay.isShown, controller.statistics != nil, !clamshell, statsStaysInMenu else { return nil }
         return StreamMenuLayout.statsMenuBox(compact: controller.statisticsOverlay == .compact, safe: stage.safe,
                                              stageWidth: stage.width, scale: statsScale)
     }
@@ -1072,11 +1109,18 @@ struct VideoCoversBackdrop: PreferenceKey {
 }
 
 /// The video view in iPhone Duo's window (``StreamDuo/surface``). It takes its new size at once: resized at every frame of an animation, the
-/// renderer would make its textures anew each time.
+/// renderer would make its textures anew each time. Between tall and the clamshell the finished view is moved instead: the picture goes to its
+/// new place with everything around it (``PictureWay``).
 private struct StreamSurfacePlace: ViewModifier {
     let duo: StreamDuo?
+    @Environment(\.reducedMotion) private var reducedMotion
+    /// The pose before this one: known until the change has been drawn.
+    @State private var last: DuoPose?
+
+    private static func upright(_ pose: DuoPose?) -> Bool { pose == .tall || pose == .clamshell }
 
     func body(content: Content) -> some View {
+        let pose = duo?.duo.pose
         // One view with and without iPhone Duo's window: a monitor that takes the stream must not build the video view anew
         let place = duo?.surface
         content
@@ -1086,18 +1130,57 @@ private struct StreamSurfacePlace: ViewModifier {
             .frame(minWidth: place == nil ? nil : 0, maxWidth: place == nil ? nil : .infinity,
                    minHeight: place == nil ? nil : 0, maxHeight: place == nil ? nil : .infinity, alignment: .topLeading)
             .transaction { if place != nil { $0.animation = nil } }
+            .modifier(PictureWay(rest: duo?.picture ?? .zero, shown: duo?.picture ?? .zero)
+                .animation(Self.upright(last) && Self.upright(pose) && !reducedMotion ? DuoMotion.turn : nil))
+            .onChange(of: pose, initial: true) { _, now in last = now }
     }
+}
+
+/// Draws a view whose picture stands at [rest] with the picture at [shown], which follows [rest] in the animation of the change.
+struct PictureWay: GeometryEffect {
+    var rest: CGRect
+    var shown: CGRect
+
+    var animatableData: CGRect.AnimatableData {
+        get { shown.animatableData }
+        set { shown.animatableData = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        guard rest != shown, rest.width > 0, shown.width > 0 else { return ProjectionTransform() }
+        let scale = shown.width / rest.width
+        return ProjectionTransform(CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: shown.minX - rest.minX * scale, ty: shown.minY - rest.minY * scale))
+    }
+}
+
+/// Whether the statistics are wanted, and where.
+private struct StatsView: Equatable {
+    let wanted: Bool
+    let clamshell: Bool
+}
+
+/// Where the statistics stand on iPhone Duo: with the same value they glide, else they fade out at the old place and then in at the new one, plate and
+/// text as one. Their forms have nothing in common to glide, and on the clamshell's lower half a touch control may lie in between.
+private struct StatsPlace: Hashable {
+    let pose: DuoPose?
+    let displaced: Bool
+    /// With reduced motion nothing glides.
+    let rect: CGRect?
+
+    /// They come once the picture has all but arrived and the touch controls that had the place have gone.
+    static var change: AnyTransition { .duoFade(in: .easeOut(duration: 0.25).delay(Motion.fade / 1000), out: DuoMotion.sideOut) }
 }
 
 /// The statistics' own stage: the one they stand on, zoomed by their size; in a part of iPhone Duo's window no wider than it.
 private struct StatsStage: ViewModifier {
     let scale: Double
     let compact: Bool
+    let strip: StreamDuoStrip?
     @Environment(\.stage) private var stage
     @Environment(\.streamDuo) private var duo
 
     func body(content: Content) -> some View {
-        content.environment(\.stage, stage.zoomed(by: duo?.statisticsScale(scale, compact: compact, width: stage.width) ?? scale))
+        content.environment(\.stage, stage.zoomed(by: strip?.scale ?? duo?.statisticsScale(scale, compact: compact, width: stage.width) ?? scale))
     }
 }
 

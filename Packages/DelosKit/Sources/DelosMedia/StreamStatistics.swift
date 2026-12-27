@@ -367,8 +367,14 @@ struct RendererWindow {
     }
 }
 
+/// Where the statistics overlay's readings come from, once a second.
+public protocol StreamReadings: Sendable {
+    func sample() async -> StreamStatistics?
+    func finishAB() async
+}
+
 /// Core/renderer reads run off the main actor; only the immutable result crosses into the interface.
-public actor StreamStatisticsSource {
+public actor StreamStatisticsSource: StreamReadings {
     private let video: VideoStatistics
     private let renderer: any VideoRenderer
     private let session: StreamSession?

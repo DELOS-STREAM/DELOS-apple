@@ -627,6 +627,10 @@ private struct HintPlacement: View {
         .ignoresSafeArea()
     }
 
+    private func centred(_ place: HintPlace) -> Bool {
+        if case .center = place { true } else { false }
+    }
+
     @ViewBuilder private func placed(_ arranged: Arranged) -> some View {
         let beside = arranged.beside, width = arranged.width
         let box = arranged.box, caret = arranged.caret
@@ -654,7 +658,8 @@ private struct HintPlacement: View {
             // A bubble (M1, Motion "Bubble"; owner, 2026-12-19): the card taps into place out of its pointer's tip (its centre without a
             // pointer), a ripple runs out from the tip and a shimmer round its rim
             FirstUseHintCard(content: content, caret: caret, landedAt: caret == nil ? nil : landedAt, onChip: onChip, onClose: onClose)
-                .frame(maxWidth: stage.px((box?.width ?? width).rounded(.up)), alignment: .leading)
+                // The box has the widest a hint may be: a short one that points at nothing stands in its middle
+                .frame(maxWidth: stage.px((box?.width ?? width).rounded(.up)), alignment: centred(arranged.place) ? .center : .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .bubble(popped && !leaving, tip: HintBubble.tip(caret: caret, box: box), leaving: leaving)
                 .offset(x: stage.px(box?.left ?? 0), y: stage.px(box?.top ?? 0))
