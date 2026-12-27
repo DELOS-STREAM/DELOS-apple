@@ -109,7 +109,7 @@ private struct StreamPopover: View {
         let insetRows = Self.insetRows(content)
         let insetMoves = lastInsetRows != nil && lastInsetRows != insetRows && !reducedMotion
         // With iPhone Duo's pose the card goes along with its tile
-        let turns = duo != nil && DuoDevice.shared.settling
+        let turns = DuoMotion.rebuilds
         let follow: Animation? = (menu.morph || turns) && !reducedMotion ? Self.follow
             : insetMoves ? Self.follow.delay(insetRows == 0 ? Motion.insetCloseDelay / 1000 : 0) : nil
         ZStack(alignment: .topLeading) {
@@ -183,6 +183,7 @@ private struct PopoverContent: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
+    @Environment(\.streamDuo) private var duo
     @Namespace private var plate
     @Environment(Layers.self) private var layers: Layers?
     /// The inset group's rows while it closes: drawn until it has closed, outside the focus's reach (``StreamMenuContent/leftBehind``).
@@ -367,7 +368,10 @@ private struct PopoverContent: View {
             PopoverRow(row: row, focused: focused, index: index, plate: plate)
         }
         .accessibilityStepper(row.adjustable) { direction in row.adjust(direction) }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("stream-menu")) } action: { menu.rowFrames[row.id] = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("stream-menu")) } action: { frame in
+            let origin = duo?.menu.origin ?? .zero
+            DuoMotion.glide { menu.rowFrames[row.id] = frame.offsetBy(dx: origin.x, dy: origin.y) }
+        }
     }
 
     private func cue(_ row: StreamMenuRow) -> Cue {

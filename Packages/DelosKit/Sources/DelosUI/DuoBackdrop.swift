@@ -63,11 +63,12 @@ private struct DuoFilmMain: ViewModifier {
 private struct DuoReach: ViewModifier {
     let backdrop: Bool
     @Environment(\.duo) private var duo
+    @Environment(\.streamDuo) private var stream
     @Environment(\.stage) private var stage
 
     func body(content: Content) -> some View {
         let rect = duo.map { backdrop ? $0.backdrop : $0.window }
-        let reach = duo.flatMap { duo in rect.map { duo.reach($0, from: stage) } } ?? EdgeInsets()
+        let reach = (backdrop ? nil : stream?.reach(from: stage)) ?? duo.flatMap { duo in rect.map { duo.reach($0, from: stage) } } ?? EdgeInsets()
         content
             .environment(\.stage, backdrop ? duo.flatMap { duo in rect.map { duo.stage(in: $0) } } ?? stage : stage)
             .padding(EdgeInsets(top: -reach.top, leading: -reach.leading, bottom: -reach.bottom, trailing: -reach.trailing))

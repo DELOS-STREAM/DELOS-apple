@@ -4,6 +4,8 @@ struct StreamCamera: View {
     let focus: FocusModel
     let screenshot: StreamScreenshot
     let returnID: String
+    /// The menu has the input; else its button wears no focus.
+    var live = true
     /// Without its word, as large as ``StreamMenuButton``, whose mirror it is in iPhone Duo's clamshell. Between the statistics there it does not
     /// grow with the focus; its ring reaches ``roundReach`` out.
     var round = false
@@ -14,6 +16,7 @@ struct StreamCamera: View {
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.duo) private var duo
     @State private var check = 0.0
 
     var body: some View {
@@ -21,6 +24,7 @@ struct StreamCamera: View {
             .up: AnyHashable(StreamScreenshot.focusID), .left: AnyHashable(StreamScreenshot.focusID),
             .right: AnyHashable(StreamScreenshot.focusID), .down: AnyHashable(returnID)
         ], clickCue: nil, action: action) { focused in
+            let focused = focused && live
             TimelineView(.animation(paused: screenshot.started == nil || reduced)) { clock in
                 let elapsed = screenshot.started.map { clock.date.timeIntervalSince($0) } ?? 1
                 HStack(spacing: stage.px(18)) {
@@ -42,6 +46,8 @@ struct StreamCamera: View {
                 }
                 .padding(.leading, stage.px(round ? 0 : 30)).padding(.trailing, stage.px(round ? 0 : 36))
                 .frame(width: round ? stage.px(StreamMenuButton.size) : nil, height: stage.px(round ? StreamMenuButton.size : 96))
+                // Between its two forms on iPhone Duo the word stays in the button
+                .clipShape(Capsule().inset(by: duo == nil ? -stage.px(200) : 0))
                 .background {
                     ZStack {
                         Capsule().fill(Color(red: 5 / 255, green: 7 / 255, blue: 15 / 255).opacity(0.28))

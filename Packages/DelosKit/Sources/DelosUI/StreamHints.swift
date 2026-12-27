@@ -80,6 +80,9 @@ final class StreamFirstUseHints {
         focus.focus(run.step.item.id)
     }
 
+    /// What has the focus as the menu opens: the tile its tour explains, else [resume].
+    func entry(_ resume: String) -> String { tourStep?.item.id ?? resume }
+
     private func persistTour() {
         guard let tour, FirstUseHintHost.preview != .streamMenu else { return }
         if tour.ended { FirstUseHintStore.finish(.streamMenu) }

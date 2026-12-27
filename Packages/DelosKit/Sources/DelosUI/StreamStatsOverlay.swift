@@ -30,6 +30,9 @@ struct StreamStatsOverlay: View {
     var ticker = StatsTicker()
     /// Where they stand on the lower half of iPhone Duo's clamshell; nil over the picture.
     var strip: StreamDuoStrip?
+    /// They are wanted at this place. What iPhone Duo's change of pose leaves behind of statistics that were not on screen must not come up with the
+    /// ones at the new place, whose [motion] it shares.
+    var wanted = true
     @Environment(\.streamDuo) private var duo
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
@@ -52,50 +55,26 @@ struct StreamStatsOverlay: View {
         TimelineView(.animation(paused: !motion.running)) { timeline in
             // Settled, the values are final at any time; running, every frame takes the timeline's
             let now = motion.running ? statsClock(timeline.date) : statsClock()
-            if motion.visible(at: now) {
-                let panel = !compact && strip == nil
-                let text = ZStack {
-                    if panel {
-                        fullPanel(now: now, readings: readings, labels: labels, shown: shown).transition(swap)
-                    } else {
-                        ZStack {
-                            compactPill(now: now, readings: readings, labels: labels, shown: shown)
-                            if let strip, let grid = strip.grid {
-                                columns(grid, of: strip, readings: readings, labels: labels)
-                                    .opacity(min(max(motion.readings.value(at: now), 0), 1))
-                                    .transition(swap)
-                            }
+            if motion.visible(at: now), wanted || !motion.shown {
+                if compact || strip != nil {
+                    ZStack {
+                        compactPill(now: now, readings: readings, labels: labels, shown: shown)
+                        if let strip, let grid = strip.grid {
+                            columns(grid, of: strip, readings: readings, labels: labels)
+                                .opacity(min(max(motion.readings.value(at: now), 0), 1))
+                                .transition(swap)
                         }
-                        .transition(swap)
                     }
-                }
-                if duo == nil {
-                    text
                 } else {
-                    // One plate for all forms: bending the device it goes from the picture to the lower half and changes on the way
-                    text.backgroundPreferenceValue(StatsPlatePlace.self) { places in
-                        if let place = places[panel] {
-                            GeometryReader { proxy in
-                                let rect = proxy[place], grown = motion.pill.value(at: now)
-                                ZStack {
-                                    fullPlate.opacity(panel ? 1 : 0)
-                                    pillPlate(pillShape).opacity(panel ? 0 : 1)
-                                }
-                                .frame(width: rect.width, height: rect.height)
-                                .opacity(panel || motion.fades ? min(max(grown, 0), 1) : grown > 0 ? 1 : 0)
-                                .offset(x: rect.minX, y: rect.minY)
-                            }
-                            .allowsHitTesting(false)
-                        }
-                    }
+                    fullPanel(now: now, readings: readings, labels: labels, shown: shown)
                 }
             }
         }
         .environment(\.glassOverMedia, true)
     }
 
-    /// What only one form has. On iPhone Duo, whose pose changes the form, it leaves before the other form's comes, so two texts never lie on
-    /// each other; elsewhere the forms change at once.
+    /// What only one form of the clamshell's strip has (Full's columns, the running row): it leaves before the other form's comes, so two texts never
+    /// lie on each other. Elsewhere the forms change at once.
     private var swap: AnyTransition { duo == nil ? .opacity : Self.duoSwap }
     private static let duoSwap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.14)), removal: .opacity.animation(.easeOut(duration: 0.14)))
 
@@ -114,11 +93,11 @@ struct StreamStatsOverlay: View {
     }
 
     /// The readings' names; jitter is the standard deviation of frame spacing, its symbol JetBrains Mono's own.
-    private var names: [String] {
-        StatsMetric.allCases.map { $0 == .jitter ? L(Self.labelKey($0)) + " σ" : L(Self.labelKey($0)) }
-    }
+    private var names: [String] { StatsMetric.allCases.map(Self.name) }
 
-    static func labelKey(_ metric: StatsMetric) -> String {
+    nonisolated static func name(_ metric: StatsMetric) -> String { metric == .jitter ? L(labelKey(metric)) + " σ" : L(labelKey(metric)) }
+
+    nonisolated static func labelKey(_ metric: StatsMetric) -> String {
         switch metric {
         case .received: "stats_overlay_received"
         case .decoded: "stats_overlay_decoded"
@@ -220,9 +199,8 @@ struct StreamStatsOverlay: View {
         .padding(.horizontal, stage.px(16))
         .padding(.vertical, stage.px(12))
         .frame(width: stage.px(M.statsFullWidth))
-        .background { if duo == nil { fullPlate } }
+        .background { fullPlate }
         .clipShape(shape)
-        .anchorPreference(key: StatsPlatePlace.self, value: .bounds) { [true: $0] }
         .opacity(min(max(motion.pill.value(at: now), 0), 1))
         .padding(.leading, stage.px(edge + stage.safe.leading))
         .padding(.trailing, stage.px(edge + stage.safe.trailing))
@@ -515,8 +493,7 @@ struct StreamStatsOverlay: View {
                         .fixedSize()
                 }
                 .allowsHitTesting(false)
-                .transition(swap)
-                divider().transition(swap)
+                divider()
             }
             HStack(spacing: strip == nil ? px(20) : 0) {
                 ForEach(Array(StatsMetric.pins.prefix(pins).enumerated()), id: \.element) { i, metric in
@@ -563,9 +540,8 @@ struct StreamStatsOverlay: View {
         .offset(y: motion.fades ? 0 : -(1 - min(motion.readings.value(at: now), 1)) * px(Motion.rise))
         .padding(.horizontal, px(strip?.padding ?? 28))
         .frame(maxWidth: .infinity, minHeight: strip.map { own($0.rect.height) } ?? px(fit.height), alignment: .leading)
-        .background { if duo == nil { pillPlate(shape).allowsHitTesting(false) } }
+        .background { pillPlate(shape).allowsHitTesting(false) }
         .clipShape(shape)
-        .anchorPreference(key: StatsPlatePlace.self, value: .bounds) { [false: $0] }
         // Appearing, the notch slides down out of the top edge on the popover spring, held at its place (it never leaves the
         // edge), then its readings slide in after it and fade; going, the reverse (StatsOverlay.kt)
         // On the clamshell's lower half there is no edge to come out of: it fades in at its place
@@ -584,10 +560,9 @@ struct StreamStatsOverlay: View {
     private func columns(_ grid: StreamDuoStrip.Grid, of strip: StreamDuoStrip, readings: [String], labels: [String]) -> some View {
         // Of the clamshell's half, whose stage is not zoomed
         func own(_ value: Double) -> CGFloat { stage.px(value / strip.scale) }
-        let size = max(own(grid.text), stage.minimumText), zero = DelosFonts.width("0", DelosFonts.monoFont(size)), gap = own(32)
+        let size = max(own(grid.text), stage.minimumText), zero = DelosFonts.width("0", DelosFonts.monoFont(size)), gap = own(StreamDuoStrip.columnGap)
         let metrics = StreamDuoStrip.gridMetrics(pins: strip.pins, trimmed: grid.trimmed, statistics)
-        let rows = (metrics.count + StreamDuoStrip.columns - 1) / StreamDuoStrip.columns
-        let columns = stride(from: 0, to: metrics.count, by: max(rows, 1)).map { Array(metrics[$0..<min($0 + rows, metrics.count)]) }
+        let columns = StreamDuoStrip.split(metrics)
         let needs = columns.map { column in
             column.map { DelosFonts.width(labels[$0.rawValue], DelosFonts.monoFont(size)) + zero * CGFloat(1 + $0.slots) }.max() ?? 0
         }
@@ -622,14 +597,6 @@ struct StreamStatsOverlay: View {
     /// The accent wash at the start of both plates (StatsOverlay.kt `STATS_WASH_ALPHA`, owner 2026-12-06: was 0.1).
     static let washAlpha = 0.05
 
-}
-
-/// Where the panel or the notch stands, for the one plate of both on iPhone Duo (``StreamStatsOverlay``); true: Full's panel over the picture.
-private struct StatsPlatePlace: PreferenceKey {
-    static var defaultValue: [Bool: Anchor<CGRect>] { [:] }
-    static func reduce(value: inout [Bool: Anchor<CGRect>], nextValue: () -> [Bool: Anchor<CGRect>]) {
-        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
-    }
 }
 
 /// Compact's endless row (Android `CompactStrip`'s row, owner 2026-12-10): [content] runs left at [speed] points a second,

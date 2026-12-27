@@ -166,7 +166,7 @@ struct CompactStatsFit: Equatable, Sendable {
     }
 
     /// JetBrains Mono's advance, em; glyphs it does not have (Japanese, Korean, Chinese) come from a fallback about one em wide.
-    private static func monoWidth(_ text: String, _ size: Double, spacing: Double = 0) -> Double {
+    static func monoWidth(_ text: String, _ size: Double, spacing: Double = 0) -> Double {
         text.unicodeScalars.reduce(0) { $0 + ($1.value >= 0x1100 ? 1 : 0.6) + spacing } * size
     }
 

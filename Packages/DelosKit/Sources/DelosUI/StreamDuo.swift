@@ -86,6 +86,15 @@ struct StreamDuo: Equatable {
     /// The stream menu: whole on one side of an active fold.
     var menu: CGRect { duo.pose == .book ? single : bottom }
 
+    /// What the menu may dim: the window, but never the clamshell's picture, which lies on the other half.
+    var dims: CGRect { clamshell ? menu : duo.window }
+
+    /// How far ``dims`` reaches past the menu's part, for a dim inside it; nil where [stage] is another part's.
+    func reach(from stage: Stage) -> EdgeInsets? {
+        guard duo.fold != nil, abs(stage.width * stage.scale - menu.width) < 0.5, abs(stage.height * stage.scale - menu.height) < 0.5 else { return nil }
+        return EdgeInsets(top: menu.minY - dims.minY, leading: menu.minX - dims.minX, bottom: dims.maxY - menu.maxY, trailing: dims.maxX - menu.maxX)
+    }
+
     /// What the Screenshot's flash lies on: the video view, whose middle the picture is; in the clamshell the window.
     var shot: CGRect { clamshell ? duo.window : surface }
 
@@ -222,23 +231,14 @@ struct StreamMenuButton: View {
         .accessibilityLabel(L("settings_native_section_stream_menu"))
     }
 
-    /// Its left edge on a controls' area with [layout], stage pixels: the margin, or right of the controls that stand there (the fixed
-    /// layout's left trigger). [mm]: millimetres per stage pixel.
-    static func left(beside layout: GeranosLayout?, mm: Double) -> Double {
-        guard let layout, mm > 0 else { return Duo.margin }
-        let air = FocusSpacing.air
-        var x = Duo.margin
-        // The controls near its row from the left on, each pushes it to its own right edge
-        for control in layout.controls.sorted(by: { $0.x < $1.x }) {
-            let cx = Double(control.x) / mm, cy = Double(control.y) / mm, reach = Double(control.radius) / mm + size / 2 + air
-            let middle = CGPoint(x: x + size / 2, y: top + size / 2)
-            if hypot(cx - middle.x, cy - middle.y) < reach { x = cx + Double(control.radius) / mm + air }
-        }
-        return x
+    /// Its place in the clamshell's lower half with the air around it, [unit] a stage pixel.
+    static func corner(unit: Double) -> CGRect {
+        let air = FocusSpacing.air, side = (size + 2 * air) * unit
+        return CGRect(x: (Duo.margin - air) * unit, y: (top - air) * unit, width: side, height: side)
     }
 
-    /// Its top edge under the fold, and its middle.
-    static let top = 24.0, middle = top + size / 2
+    /// Its top edge under the fold.
+    static let top = 24.0
 }
 
 #if os(iOS)

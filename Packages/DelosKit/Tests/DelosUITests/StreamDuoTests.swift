@@ -74,19 +74,18 @@ import Testing
         }
     }
 
-    /// The menu's button touches no control of any layout.
+    /// The menu's button keeps the corner, and every control of every layout is whole and clear of it.
     @Test func theMenusButtonIsClearOfGeranos() throws {
         let duo = Self.duo(.clamshell), controls = try #require(duo.controls), mm = 25.4 * 3 / 460, unit = mm * duo.duo.unit
         for kind in GeranosKind.allCases {
-            for touchpad in [false, true] {
+            for (touchpad, size) in [(false, Float(0.8)), (false, 1), (true, 1), (true, 1.3)] {
                 let layout = GeranosLayout(width: Float(controls.width * mm), height: Float(controls.height * mm),
-                                           settings: GeranosSettings(kind: kind, touchpad: touchpad), row: Float(StreamMenuButton.middle * unit))
+                                           settings: GeranosSettings(kind: kind, size: size, touchpad: touchpad), corner: StreamMenuButton.corner(unit: unit))
+                let middle = CGPoint(x: StreamDuoStrip.button.midX * unit, y: StreamDuoStrip.button.midY * unit)
                 // One centre line with the drawer's button at the other end of the row
-                if kind == .clean { #expect(layout.controls.first { $0.button == .more }.map { abs(Double($0.y) - StreamMenuButton.middle * unit) < 0.01 } == true) }
-                let left = StreamMenuButton.left(beside: layout, mm: unit)
-                let middle = CGPoint(x: (left + StreamMenuButton.size / 2) * unit, y: (StreamMenuButton.top + StreamMenuButton.size / 2) * unit)
-                #expect(left >= Duo.margin && left + StreamMenuButton.size < controls.width / duo.duo.unit)
+                if kind == .clean { #expect(layout.controls.first { $0.button == .more }.map { abs(Double($0.y) - middle.y) < 0.01 } == true) }
                 for control in layout.controls {
+                    #expect(control.x - control.radius > 0 && control.x + control.radius < layout.width && control.y - control.radius > 0, "\(kind) \(size) \(control.button)")
                     let distance = hypot(Double(control.x) - middle.x, Double(control.y) - middle.y)
                     #expect(distance > Double(control.radius) + (StreamMenuButton.size / 2 + StreamDuoStrip.air) * unit - 0.01, "\(kind) \(control.button)")
                 }
@@ -118,22 +117,54 @@ import Testing
 
     /// The lower half's stage and what stands on it: the menu's button with the controls of [settings], else with the Screenshot button.
     private static func strip(full: Bool, size: Double = 1, _ settings: GeranosSettings? = nil, extras: Bool = false, below: Bool = true,
-                              pins: (Double) -> [Double] = pins())
+                              pins: (Double) -> [Double] = pins(), language: String = "cs")
         -> (StreamDuoStrip?, Stage, [CGRect]) {
         let duo = duo(.clamshell), stage = duo.stage(in: duo.bottom), mm = 25.4 * 3 / 460 * duo.duo.unit
         var taken: [CGRect]
         if let settings, let controls = duo.controls {
             let layout = GeranosLayout(width: Float(controls.width / duo.duo.unit * mm), height: Float(controls.height / duo.duo.unit * mm), settings: settings,
-                                       row: Float(StreamMenuButton.middle * mm))
+                                       corner: StreamMenuButton.corner(unit: mm))
             taken = layout.controls.filter { extras || !$0.extra }.map {
                 CGRect(x: Double($0.x - $0.radius) / mm, y: Double($0.y - $0.radius) / mm, width: Double($0.radius) * 2 / mm, height: Double($0.radius) * 2 / mm)
-            } + [StreamDuoStrip.button(left: StreamMenuButton.left(beside: layout, mm: mm))]
+            } + [StreamDuoStrip.button]
         } else {
-            taken = [StreamDuoStrip.button(), StreamDuoStrip.cameraTaken(stage)]
+            taken = [StreamDuoStrip.button, StreamDuoStrip.cameraTaken(stage)]
         }
         let tiles = StreamMenu.tilesTop(stage, labelLines: 2, captionLines: 2, settles: true)
         return (StreamDuoStrip(full: full, size: size, stage: stage, taken: taken, pinWidths: pins,
-                               below: settings == nil && below ? (count: 23, end: tiles - 42) : nil), stage, taken)
+                               below: settings == nil && below ? (end: tiles - 42, metrics: { StreamDuoStrip.gridMetrics(pins: $0, trimmed: $1, Self.readings) }) : nil,
+                               name: { name($0, language) }), stage, taken)
+    }
+
+    /// The readings of an ordinary stream.
+    private static let readings: StreamStatistics = {
+        var s = StreamStatistics.healthPreview
+        s.hostAverageMilliseconds = 5
+        s.encryption = StreamEncryption(video: true, audio: true, control: true)
+        s.audio = AudioPlaybackState(channels: 6, path: .engine, spatial: true, delayMilliseconds: 31)
+        return s
+    }()
+
+    private static func name(_ metric: StatsMetric, _ language: String) -> String {
+        DockLabelsTests.catalog[StreamStatsOverlay.labelKey(metric)]![language]! + (metric == .jitter ? " σ" : "")
+    }
+
+    /// A larger size grows the text of Full's columns only as far as their names have room, in every language.
+    @Test func theColumnsHaveTheirNamesWhole() throws {
+        for language in DockLabelsTests.languages {
+            var texts: [Double] = []
+            for size in [1.0, 1.2] {
+                let (strip, stage, _) = Self.strip(full: true, size: size, pins: Self.pins(language), language: language)
+                let place = try #require(strip), grid = try #require(place.grid, "\(language) \(size)")
+                let metrics = StreamDuoStrip.gridMetrics(pins: place.pins, trimmed: grid.trimmed, Self.readings)
+                let width = StreamDuoStrip.width(metrics, text: stage.textStagePx(grid.text)) { Self.name($0, language) }
+                // The smallest text stands however long the names are: with the longest values of all, Ukrainian's have no room
+                #expect(width <= grid.rect.width + 0.01 || grid.text < 16 * (StreamDuo.statisticsZoom + 0.06), "\(language) \(size): \(width)")
+                #expect(!grid.trimmed)
+                texts.append(grid.text)
+            }
+            #expect(texts[1] >= texts[0] - 0.01, "\(language)")
+        }
     }
 
     /// Full has every reading over the tiles, Compact the pinned ones in one line between the two buttons.
@@ -236,6 +267,20 @@ import Testing
         #expect(strip(width: 700, height: 90).map { [$0.lines, $0.pins] } == [1, 3])
         #expect(strip(width: 250, height: 90).map { [$0.lines, $0.pins] } == [1, 1])
         #expect(strip(width: 100, height: 90) == nil && strip(width: 900, height: 60) == nil)
+    }
+
+    /// The menu opens on the tile its tour goes on with, else on Resume.
+    @Test func theMenuOpensOnTheToursTile() {
+        guard !FirstUseHintStore.done(.streamMenu) else { return }
+        let step = FirstUseHintStore.step(.streamMenu)
+        defer { FirstUseHintStore.pause(.streamMenu, step) }
+        FirstUseHintStore.pause(.streamMenu, 2)
+        let hints = StreamFirstUseHints(), tiles: [BarItem] = [.resume, .keyboard, .overlay, .more]
+        #expect(hints.entry("resume") == "resume")
+        hints.beginTour(tiles: tiles, focus: FocusModel())
+        #expect(hints.entry("resume") == BarItem.overlay.id)
+        hints.menuClosed()
+        #expect(hints.entry("resume") == "resume")
     }
 
     /// The tip of how the menu opens is away while the menu's tiles stay, and comes back unread with the next pose.

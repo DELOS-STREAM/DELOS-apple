@@ -231,7 +231,7 @@ struct StreamMenu: View {
                 ZStack(alignment: .topLeading) {
                     // Over a picture that stays sharp (the clamshell) only the flash is needed
                     if !clamshell { ScreenshotEffect(controller: controller).streamWindow(duo?.shot, of: duo) }
-                    backdrop(t: t, exitT: exitT).streamWindow(clamshell ? duo?.menu : duo?.duo.window, of: duo)
+                    backdrop(t: t, exitT: exitT).streamWindow(duo?.dims, of: duo)
                     // Of the whole window in every pose, so a change of the pose shows no edge of it
                     scrim(t: t, exitT: exitT).streamWindow(duo?.duo.window, of: duo)
                     // The clamshell's page stands over the tiles, which make way for it
@@ -255,7 +255,7 @@ struct StreamMenu: View {
             if open, let picker = controller.picker, let row = pickerRow(picker.id) {
                 RowPopover(
                     row: row, kind: picker.kind, focus: picker.focus,
-                    anchor: controller.menu.rowFrames[picker.id] ?? .zero,
+                    anchor: (controller.menu.rowFrames[picker.id] ?? .zero).offsetBy(dx: -(duo?.menu.minX ?? 0), dy: -(duo?.menu.minY ?? 0)),
                     slider: picker.slider,
                     onPick: { index in
                         controller.setRow(picker.id, index)
@@ -267,24 +267,24 @@ struct StreamMenu: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlayPreferenceValue(HintLiftKey.self) { lifts in
-            // In the clamshell the hint has the statistics' place, over the tiles and between the round buttons. In the book the menu has one
-            // half and the dim the whole window
-            let book = duo?.duo.pose == .book
+            // In the clamshell the hint has the statistics' place, over the tiles and between the round buttons. On iPhone Duo the menu has a part
+            // of the window and the dim all of it, which stays while the hint goes to another place
             ZStack {
-                if clamshell || book, tourContent != nil {
+                if duo != nil, tourContent != nil {
                     HintLiftLayer(dim: HintSize.dim, lift: clamshell ? lifts[HintLiftSlot(.streamMenu)] : nil)
-                        .streamWindow(clamshell ? duo?.menu : duo?.duo.window, of: duo)
+                        .streamWindow(duo?.dims, of: duo)
                         .transition(.opacity.animation(Motion.out(Motion.fade)))
                 }
                 FirstUseHintLayer(kind: .streamMenu, content: tourContent, place: clamshell ? .center() : .above, lifts: clamshell ? [:] : lifts,
-                                  header: .edge, footer: .edge, dim: clamshell || book ? 0 : HintSize.dim,
+                                  header: .edge, footer: .edge, dim: duo == nil ? HintSize.dim : 0,
                                   onChip: tourChip) { controller.firstUse.tourMove(.end, focus: focus) }
                     .streamPart(clamshell ? tourRoom : nil, of: duo)
+                    .modifier(DuoReturns(to: clamshell))
             }
         }
         .coordinateSpace(name: Self.space)
         .environment(\.modalFocus, controller.picker?.focus ?? (popOpen ? controller.menu.focus : nil))
-        .onAppear { focus.focus(Self.resumeID) }
+        .onAppear { enter() }
         .task(id: open && live) {
             guard open, live, controller.menu.page == .main else { return }
             controller.firstUse.beginTour(tiles: tiles, focus: focus)
@@ -294,7 +294,7 @@ struct StreamMenu: View {
         }
         // The menu that stays gets the input: the focus starts at Resume, or where the finger that opened it was
         .onChange(of: controller.menuOpen) { _, now in
-            if stays, now, !openedByTile { focus.focus(Self.resumeID) }
+            if stays, now, !openedByTile { enter() }
             if !now { openedByTile = false }
         }
         .onDisappear { controller.firstUse.menuClosed() }
@@ -317,7 +317,7 @@ struct StreamMenu: View {
                 closedAt = nil
                 openedAt = Date()
                 animating = true
-                focus.focus(Self.resumeID)
+                enter()
             } else {
                 closedAt = Date()
                 animating = true
@@ -349,6 +349,9 @@ struct StreamMenu: View {
         }
     }
 
+    /// The menu's first focus: the tour may have begun already, then its tile keeps it.
+    private func enter() { focus.focus(controller.firstUse.entry(Self.resumeID)) }
+
     #if os(iOS) || os(macOS)
     /// The Screenshot button (Android `StreamCamera`, owner 2026-12-05): just above the tile row, its right edge on the last
     /// tile's, sinking with the dock; it pops in and out on the popover's spring around its bottom-right corner as it shows
@@ -358,7 +361,7 @@ struct StreamMenu: View {
         let leaving = Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)
         let rest = cameraRest
         let sink = popOpen && !clamshell ? M.dockShift : 0
-        return StreamCamera(focus: focus, screenshot: controller.screenshot, returnID: cameraReturnID, round: clamshell,
+        return StreamCamera(focus: focus, screenshot: controller.screenshot, returnID: cameraReturnID, live: live, round: clamshell,
                             origin: duo.map { CGPoint(x: $0.menu.minX - $0.shot.minX, y: $0.menu.minY - $0.shot.minY) } ?? .zero) { shoot() }
         .fixedSize()
         .scaleEffect(shows || reducedMotion ? 1 : M.hiddenScale, anchor: .bottomTrailing)
@@ -404,6 +407,8 @@ struct StreamMenu: View {
                     .init(color: ink.opacity(0.80).color, location: 0.84 - rise),
                     .init(color: ink.opacity(0.90).color, location: 1),
                 ], startPoint: .top, endPoint: .bottom)
+                .padding(.horizontal, -turnReach)
+                .overlay(alignment: .bottom) { ink.opacity(0.90).color.padding(.horizontal, -turnReach).frame(height: turnReach).offset(y: turnReach) }
             }
         }
         .opacity(backdropAlpha(t: t, exitT: exitT))
@@ -414,6 +419,9 @@ struct StreamMenu: View {
             controller.tapOutside()
         }
     }
+
+    /// How far the shades go on past iPhone Duo's window: while the outer display turns, the system shows what lies beside it.
+    private var turnReach: CGFloat { duo.map { max($0.duo.window.width, $0.duo.window.height) } ?? 0 }
 
     private static let ink = RGBA(red: 4 / 255, green: 6 / 255, blue: 14 / 255)
 
@@ -427,6 +435,7 @@ struct StreamMenu: View {
     private func scrim(t: Double, exitT: Double) -> some View {
         let shows = popOpen && !clamshell
         return Self.ink.opacity(M.scrimPopover).color
+            .padding(-turnReach)
             .opacity(shows ? 1 : 0)
             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: shows)
             .opacity(backdropAlpha(t: t, exitT: exitT))
@@ -467,9 +476,12 @@ struct StreamMenu: View {
             tilesRow(t: t, exitT: exitT, geometry: geometry, cameraShows: cameraShows)
             DockHead(title: controller.appName, t: t, exitT: exitT, hidden: headHidden(geometry) || strip?.grid != nil, hintsHidden: !live,
                      onWidth: { headWidth = $0 }, onHintsWidth: { hintsWidth = $0 })
+                .modifier(DuoReturns(to: clamshell))
                 .offset(x: stage.px(geometry.tilesLeft))
             DockCaption(text: caption, popOpen: popOpen || !live || focus.focused == AnyHashable(StreamScreenshot.focusID), t: t, exitT: exitT)
                 .frame(width: stage.px(captionWidth), height: stage.px(M.captionHeight(captionLines)), alignment: .top)
+                // With another width its lines break anew
+                .modifier(DuoReturns(to: captionWidth))
                 .offset(x: stage.px((stage.width - captionWidth) / 2), y: stage.px(captionTop))
         }
         .frame(width: stage.px(stage.width), alignment: .topLeading)
@@ -723,7 +735,7 @@ private struct DockHead: View {
                     .frame(width: room, alignment: .leading).fixedSize().offset(y: -stage.px(M.headBottom))
             }
             .opacity(min(max(p, 0), 1) * (1 - leaving) * (hidden ? 0 : 1))
-            .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: hidden)
+            .animation(DuoMotion.cuts ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: hidden)
             .offset(y: reducedMotion ? 0 : stage.px(24 * (1 - p)))
     }
 }
