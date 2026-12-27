@@ -41,7 +41,9 @@ extension StreamController {
     /// The input runs: the touch screen starts in the profile's mode with the remembered zoom, the local pointer as the
     /// profile wants it.
     func startTouch(sink: any StreamInputSink, input: GameInput) {
-        let options = touchOptions
+        var options = touchOptions
+        // Nothing is seen under the fingers: they are a trackpad (`MouseModeController.forceTrackpad`)
+        if inputOnly { options.mode = .trackpadNatural }
         let screen = TouchScreen(sink: sink, options: options, externalDisplay: touchOnExternalDisplay)
         screen.host = StreamTouchHost(self)
         screen.capturing = { [weak self] in self?.input?.inputGrabbed ?? false }
@@ -114,9 +116,8 @@ extension StreamController {
 
     // MARK: Hooks of the stream menu (`StreamTouchModes`)
 
-    /// Whether the Mouse page offers the mode. DELOS for Android forces the trackpad for its remote-input stream; Apple
-    /// streams have none, so the choice is always offered.
-    var allowsTouchModeChange: Bool { true }
+    /// Whether the Mouse page offers the mode: an input-only stream has the trackpad alone.
+    var allowsTouchModeChange: Bool { !inputOnly }
 
     /// The Mouse page's Touchscreen mode choices in the order of the setting: the `mouse_mode_list` value, the name
     /// (`mouse_mode_names`) and the help of each (`help_mouse_mode_list_N`).

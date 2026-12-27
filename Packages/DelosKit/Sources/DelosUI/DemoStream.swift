@@ -31,20 +31,22 @@ final class DemoStreamSteps: StreamSteps {
     let statisticsSource: (any StreamReadings)?
     let negotiatedVideo: NegotiatedVideo?
     let bitrateKbps: Int? = 50_000
+    private let inputOnly: Bool
     private let continuation: AsyncStream<StreamEvent>.Continuation
     private let picture: DemoStreamPicture
     /// The sound as ``LiveStream`` sets it up with "Sound on this device" on, the default.
     private let audioSession = PlayStationAudioSession(soundOnDevice: true)
     private let sound = DemoStreamSound()
 
-    /// [width] × [height]: the resolution the settings ask for.
-    init(appID: Int, renderer: any VideoRenderer, width: Int, height: Int) {
+    /// [width] × [height]: the resolution the settings ask for. [inputOnly]: the PC's Remote Input, which has no picture.
+    init(appID: Int, renderer: any VideoRenderer, width: Int, height: Int, inputOnly: Bool = false) {
+        self.inputOnly = inputOnly
         appName = DemoHarness.apps.first { $0.id == appID }?.title ?? "Desktop"
         let session = StreamSession(), watchdog = WatchdogVideoRenderer(renderer: renderer)
         input = session
         picture = DemoStreamPicture(renderer: renderer, width: width, height: height)
         negotiatedVideo = NegotiatedVideo(format: .h264, width: width, height: height)
-        statisticsSource = DemoReadings(
+        statisticsSource = inputOnly ? nil : DemoReadings(
             measured: StreamStatisticsSource(video: picture.statistics, renderer: renderer, session: session, watchdog: watchdog), width: width, height: height)
         (events, continuation) = AsyncStream.makeStream()
     }
@@ -74,7 +76,7 @@ final class DemoStreamSteps: StreamSteps {
         }
         guard !Task.isCancelled else { throw .cancelled }
         try? await audioSession.prepare(microphone: false)
-        picture.start()
+        if !inputOnly { picture.start() }
         sound.start()
         continuation.yield(.connectionStarted)
         let end = UserDefaults.standard.double(forKey: "DelosDemoStreamEnds"), failure = UserDefaults.standard.double(forKey: "DelosDemoStreamFails")

@@ -196,6 +196,13 @@ public struct HostApp: Equatable, Sendable, Codable {
         self.isHDRSupported = isHDRSupported
     }
 
+    /// The hosts' two Remote Input entries: Apollo's own and Vibepollo's session control.
+    private static let inputOnlyUUIDs: Set<String> = ["8cb5c136-da67-4f99-b4a1-f9cd35005cf4", "9a1c5a25-58fe-40e0-b9aa-7d3f00000006"]
+
+    /// The host's Remote Input: this device controls the PC, whose picture stays on its own screen. The host sends no video, and it starts
+    /// beside whatever runs on the PC. Known by its UUID, never by the name; the hosts write it in either case (`NvApp.isInputOnly`).
+    public var isInputOnly: Bool { uuid.map { Self.inputOnlyUUIDs.contains($0.lowercased()) } ?? false }
+
     /// The apps in the order the host lists them. An app without a title or a numeric id is left out; a document that
     /// is not complete is rejected rather than shown in part.
     public static func parseList(_ data: Data) throws -> [HostApp] {

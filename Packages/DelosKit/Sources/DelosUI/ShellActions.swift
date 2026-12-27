@@ -319,7 +319,8 @@ final class ShellActions {
             toasts.show(L("shell_game_unreachable", host?.name ?? ""), icon: Symbols.wifiOff)
             return
         }
-        let wants = streamSettings(hostID: hostID, appID: app.id).bool(.useVirtualDisplay)
+        // Remote Input shows nothing, so it needs no display of its own
+        let wants = !app.isInputOnly && streamSettings(hostID: hostID, appID: app.id).bool(.useVirtualDisplay)
         if GameStart.virtualDisplayMissing(wants: wants, support: host?.virtualDisplay) {
             toasts.show(L("shell_game_virtual_display_missing", host?.name ?? ""), icon: Symbols.monitor, kind: .warning)
         }

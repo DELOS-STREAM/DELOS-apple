@@ -106,6 +106,7 @@ FirstUseHint.swift | Color(.sRGB, red: 1, green: 0xD2 / 255.0, blue: 0x7A / 255.
 TutorialParts.swift | Color(red: 1, green: 0xD5 / 255, blue: 0x8A / 255).opacity(0)] | a gradient stop of the stand-in game's sun
 TutorialParts.swift | Circle().fill(Color.white.opacity(0.3)) | the ghost finger's still disc under reduced motion, a cue, not a surface
 FirstUseHint.swift | Circle().fill(colors.accent2.opacity(0.16).color) | the Tip disc's tint inside the hint's glass
+InputOnly.swift | Circle().fill(colors.accent2.opacity(0.16).color) | the disc of the input-only message, on black
 FirstUseHint.swift | Circle().fill(Color.white.opacity(0.14)) | the Close chip's key disc inside the hint's glass
 FirstUseHint.swift | .background(Capsule().fill(Color.white.opacity(0.08))) | the Close chip's tint inside the hint's glass
 StreamStatsOverlay.swift | shape.fill(.ultraThinMaterial) | Compact notch is frosted glass like Android's blurred notch window (owner, 2026-12-06: Liquid Glass did not suit the notch)

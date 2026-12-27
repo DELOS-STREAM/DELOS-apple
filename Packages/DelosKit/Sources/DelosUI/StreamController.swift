@@ -146,6 +146,9 @@ final class StreamController {
     /// The mode the Statistics page turns the overlay back on in: the page's last Full or Compact while it is off (Android
     /// `PageRows` `offCompact`, StreamMenuRoot.kt:893-917). Set when the page opens.
     @ObservationIgnored private var statisticsOffCompact = false
+    /// The PC's Remote Input (``HostApp/isInputOnly``): the stream takes input only and never has a picture. Nothing about a picture is
+    /// offered, and no Quit, which would end the app it only joined on the PC.
+    let inputOnly: Bool
     /// The popover of the stream menu: which page is open and what has the focus in it.
     let menu = StreamMenuState()
     let screenshot = StreamScreenshot()
@@ -318,7 +321,7 @@ final class StreamController {
     @ObservationIgnored private var autoSaveTask: Task<Void, Never>?
 
     init(
-        capabilities: StreamMenuCapabilities = .platform, brightness: (any ScreenBrightness)? = nil,
+        inputOnly: Bool = false, capabilities: StreamMenuCapabilities = .platform, brightness: (any ScreenBrightness)? = nil,
         statisticsOverlay: StatisticsOverlay = .off, statisticsSize: Int = StatsSize.defaultPercent,
         playtime: PlaytimeTracker? = nil, playtimeFlushInterval: Duration = .seconds(30),
         menuButtons: Set<ShortcutButton> = [], menuSwipe: Bool = true, onScreenControls: OnScreenControls? = nil, geranos: GeranosControls? = nil,
@@ -326,6 +329,7 @@ final class StreamController {
         fullKeyboard: FullKeyboardState = FullKeyboardState(), stops: StreamStops = StreamStops(),
         makeSteps: @escaping @MainActor () -> any StreamSteps
     ) {
+        self.inputOnly = inputOnly
         self.playtime = playtime
         self.playtimeFlushInterval = playtimeFlushInterval
         self.makeSteps = makeSteps
@@ -353,7 +357,12 @@ final class StreamController {
         }
         geranos?.output.mouse = { [weak self] dx, dy in self?.input?.moveMouse(deltaX: dx, deltaY: dy) }
         fullKeyboard.host = self
+        // It has only some of the menu's tiles: the tour waits for a stream with all of them
+        firstUse.held = inputOnly
     }
+
+    /// The tiles of this stream's menu.
+    var tiles: [BarItem] { capabilities.tiles(for: menuVariant, inputOnly: inputOnly) }
 
     /// Starts the stream on `display`; the first call starts it, later ones (the view laid out again) do nothing.
     func start(display: DisplayInfo) {
@@ -541,7 +550,8 @@ final class StreamController {
                 self.phase = .failed(text)
             }
         case .connectionStatus(let status):
-            guard phase == .streaming else { return }
+            // Without a picture there is no bitrate to lower
+            guard phase == .streaming, !inputOnly else { return }
             connectionNotice = StreamWarnings.connection(status, bitrateKbps: currentBitrateKbps, disabled: warningsDisabled)
         case let .rumble(controller, low, high):
             input?.rumble(controller: controller, low: low, high: high)
@@ -597,9 +607,10 @@ final class StreamController {
     /// The connection runs, but a decoder that rejects every frame would leave the player in front of a black stream: with no
     /// presented frame ``noFrameDeadline`` after the connection started, the start fails with the result of a video decoder that
     /// could not start and the attempt stops (`firstFrameDeadline`, DelosStreamActivity.java:246-261 of DELOS for Android). The
-    /// connection's own watchdog only covers the network. After Lee's (@waspsoton) NO_VIDEO readiness rule.
+    /// connection's own watchdog only covers the network. After Lee's (@waspsoton) NO_VIDEO readiness rule. An input-only stream never
+    /// shows a frame and stays; a lost connection still ends it on its own path.
     private func watchFirstFrame(_ id: Int) {
-        guard let presentedFrames else { return }
+        guard !inputOnly, let presentedFrames else { return }
         let deadline = noFrameDeadline
         Task { [weak self] in
             try? await Task.sleep(for: deadline)
@@ -1017,7 +1028,7 @@ final class StreamController {
                 help: L("stream_help_task_manager"), activate: { [self] in send(SpecialKeys.taskManager) }),
         ]
         }
-        if capabilities.touchscreen {
+        if capabilities.touchscreen, !inputOnly {
             rows.append(StreamMenuRow(
                 id: MenuRowID.zoom.rawValue, icon: Symbols.zoomIn, label: L("stream_menu_row_zoom"), value: .toggle(zoomOn),
                 help: L("stream_help_zoom"), activate: { [self] in toggleZoom() }))
@@ -1051,7 +1062,7 @@ final class StreamController {
             if case .rows(let brightnessRows) = menuContent(.brightness) { rows += brightnessRows }
         }
         if menuVariant == .pc { rows += gyroSmoothingRows }
-        rows += visualsRows
+        if !inputOnly { rows += visualsRows }
         return rows
     }
 

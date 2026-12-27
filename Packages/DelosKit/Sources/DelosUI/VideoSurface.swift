@@ -38,6 +38,8 @@ struct VideoSurface {
     var onPictureInPicture: @MainActor (PictureInPictureEvent) -> Void = { _ in }
     /// The view is a part of the window (iPhone Duo): a zoomed picture stays in it.
     var clips = false
+    /// The stream has a picture, for which Apple TV may switch the TV's mode; an input-only stream leaves it alone.
+    var switchesDisplay = true
     /// The picture's own place in the view (iPhone Duo's upright poses), points: the layer is no larger, so the last picture fills its new place
     /// at once when the pose moves it. Nil: the layer is the whole view.
     var picture: CGRect?
@@ -66,6 +68,9 @@ extension VideoSurface: UIViewRepresentable {
     @MainActor private func update(_ view: VideoHostView) {
         view.clipsToBounds = clips
         view.picture = picture
+        #if os(tvOS)
+        view.switchesDisplay = switchesDisplay
+        #endif
         view.onDisplay = onDisplay
         view.onTouches = onTouches
         view.onPenHover = onPenHover
@@ -386,7 +391,7 @@ final class VideoHostView: UIView {
         link.add(to: .main, forMode: .common)
         refreshLink = link
         #if os(tvOS)
-        if applyingCriteria, let window {
+        if applyingCriteria, switchesDisplay, let window {
             StreamDisplay.applyCriteria(plan, width: display.currentMode.width, height: display.currentMode.height, to: window)
         }
         #endif
@@ -404,6 +409,7 @@ final class VideoHostView: UIView {
     }
 
     #if os(tvOS)
+    var switchesDisplay = true
     /// Tokens of the TV's mode-switch notifications, removed when the view leaves its window.
     private var modeSwitchObservers: [NSObjectProtocol] = []
     /// A replan is already scheduled for the next turn of the main actor, so both notifications of one switch plan once.

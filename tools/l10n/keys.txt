@@ -2382,3 +2382,7 @@ settings_native_update_result_network
 settings_native_update_result_failed
 settings_native_update_result_disabled
 settings_native_update_result_debug
+
+# Remote Input, a stream without a picture (InputOnly.swift)
+input_only_title
+input_only_body

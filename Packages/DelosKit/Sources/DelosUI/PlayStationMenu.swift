@@ -20,8 +20,10 @@ public protocol PlayStationStreamActions: AnyObject {
 }
 
 extension StreamMenuCapabilities {
-    func tiles(for variant: StreamMenuVariant) -> [BarItem] {
-        variant == .pc ? tiles : [.resume, .overlay, .brightness, .upscaler, .frameGeneration, .touch, .more, .disconnect, .quit]
+    /// [inputOnly]: a stream without a picture has no tiles about one and no Quit (``StreamController/inputOnly``).
+    func tiles(for variant: StreamMenuVariant, inputOnly: Bool = false) -> [BarItem] {
+        if inputOnly { return tiles.filter { [.resume, .keyboard, .touch, .more, .disconnect].contains($0) } }
+        return variant == .pc ? tiles : [.resume, .overlay, .brightness, .upscaler, .frameGeneration, .touch, .more, .disconnect, .quit]
             .filter { ($0 != .brightness || brightness) && ($0 != .touch || touchscreen) }
     }
 }

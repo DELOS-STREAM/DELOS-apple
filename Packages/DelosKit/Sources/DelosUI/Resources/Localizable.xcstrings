@@ -60073,6 +60073,136 @@
         }
       }
     },
+    "input_only_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dívej se na obrazovku svého PC. Tohle zařízení ho ovládá: dotyky, gamepady i klávesnice fungují tam."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schau auf den Bildschirm deines PCs. Dieses Gerät steuert den PC: Berührungen, Controller und Tastaturen wirken dort."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch your PC’s own screen. This device is its controller: touches, controllers and keyboards work there."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mira la pantalla de tu PC. Este dispositivo lo controla: los toques, los mandos y los teclados funcionan allí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regarde l’écran de ton PC. Cet appareil le contrôle : l’écran tactile, les manettes et les claviers agissent là-bas."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCの画面を見てください。このデバイスでPCを操作します。タッチ、コントローラー、キーボードの入力はPCに届きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC 화면을 보세요. 이 기기로 PC를 조작해요. 터치, 컨트롤러, 키보드 입력이 PC로 전달돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olhe para a tela do seu PC. Este dispositivo o controla: toques, controles e teclados funcionam lá."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дивися на екран свого ПК. Цей пристрій керує ним: дотики, геймпади й клавіатури діють там."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请看电脑自己的屏幕。此设备用来控制电脑：触摸、手柄和键盘的操作都会传到电脑上。"
+          }
+        }
+      }
+    },
+    "input_only_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Input"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Input"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Input"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Input"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Input"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Input"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Input"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Input"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Input"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Input"
+          }
+        }
+      }
+    },
     "keyboard_hint_accents": {
       "extractionState": "manual",
       "localizations": {

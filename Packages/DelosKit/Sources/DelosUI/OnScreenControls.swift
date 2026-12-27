@@ -310,6 +310,11 @@ final class OnScreenControls {
     /// Whether element [element] is drawn now: every one while controls are turned on or off, else the ones that are on.
     func shows(_ element: OscElement) -> Bool { visible && (mode == .disableEnable || element.enabled) }
 
+    /// Where the controls that show stand, pixels of the panel: what else lies on it keeps clear of them.
+    var places: [CGRect] {
+        elements.filter(shows).map { CGRect(x: $0.slot.left, y: $0.slot.top, width: $0.slot.width, height: $0.slot.height) }
+    }
+
     /// The stored changes of the layout on screen (`saveProfile`): a control that is on and where the default puts it is not
     /// stored, it follows the default; controls not on screen now keep what was stored for them.
     func placements() -> [Int: OscPlacement] {

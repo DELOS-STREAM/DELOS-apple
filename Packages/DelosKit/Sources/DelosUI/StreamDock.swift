@@ -129,7 +129,7 @@ struct StreamMenu: View {
     static let resumeID = BarItem.resume.id
     private nonisolated static let space = "stream-menu"
 
-    private var tiles: [BarItem] { controller.capabilities.tiles(for: controller.menuVariant) }
+    private var tiles: [BarItem] { controller.tiles }
     private var popOpen: Bool { open && controller.menu.isOpen }
     /// The menu has the input and shows the focus; the one that stood there while the game played leaves without it.
     private var live: Bool { controller.menuOpen || !(stays || stood) }
@@ -186,7 +186,7 @@ struct StreamMenu: View {
     /// writable Photos library or Pictures folder), so it has none, as Android hides what a device cannot do.
     private var cameraShows: Bool {
         #if os(iOS) || os(macOS)
-        guard controller.picker == nil, tourContent == nil else { return false }
+        guard !controller.inputOnly, controller.picker == nil, tourContent == nil else { return false }
         // Beside the clamshell's statistics nothing of the menu comes near it
         if clamshell { return true }
         let shift = popOpen ? M.dockShift : 0
@@ -489,14 +489,15 @@ struct StreamMenu: View {
         .animation(reducedMotion ? nil : Motion.out(M.dockSink), value: popOpen)
     }
 
-    /// A compact stage's open card lies over the game's name and the hints: they fade out while it does (StreamMenuRoot.kt:344-345).
+    /// A compact stage's open card, and any over an input-only stream's short row, lies over the game's name and the hints: they fade out
+    /// while it does (StreamMenuRoot.kt `headHidden`).
     private func headHidden(_ geometry: DockGeometry) -> Bool {
-        guard stage.compact, popOpen else { return false }
+        guard stage.compact || controller.inputOnly, popOpen else { return false }
         let margin = M.popoverMargin(stage) + max(stage.safe.leading, stage.safe.trailing)
         let width = M.popoverWidth(controller.menu.shownPage, stageWidth: stage.width, margin: margin)
         let left = M.popoverLeft(anchorX: anchorX, width: width, stageWidth: stage.width, margin: margin)
-        // The head is at most the title's width (the hints are narrower)
-        let headRight = geometry.tilesLeft + min(M.titleMaxWidth, stage.width - 2 * DockGeometry.scrollSide)
+        // The head is at most the title's width (the hints are narrower); over a short row it is known how wide it is
+        let headRight = geometry.tilesLeft + (stage.compact ? min(M.titleMaxWidth, stage.width - 2 * DockGeometry.scrollSide) : headWidth)
         return StreamMenuLayout.headCovered(cardLeft: left, cardRight: left + width, headLeft: geometry.tilesLeft, headRight: headRight)
     }
 

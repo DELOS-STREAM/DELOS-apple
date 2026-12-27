@@ -22,6 +22,8 @@ final class LiveStream: StreamSteps {
     private let appID: Int
     private let session: StreamSession
     private let video: VideoOutput
+    /// The host's Remote Input: the video output is never set up, the host's one black picture is dropped (``NoPictureSink``).
+    private let inputOnly: Bool
     private let formats: VideoFormats
     private let settings: StreamSettings
     private var client: (HostClient, HostPin)?
@@ -34,11 +36,12 @@ final class LiveStream: StreamSteps {
 
     /// - Parameters:
     ///   - settings: the current profile's stream settings (Settings → Stream).
+    ///   - inputOnly: the app is the host's Remote Input (``HostApp/isInputOnly``): no decoder, no key frame requests, no statistics.
     ///   - test: the phase of the stream test this connection is (nil: none).
     ///   - toast: shows a toast over the stream (the clipboard sync's reports).
     init(
         hosts: HostStore, hostID: String, appID: Int, settings: StreamSettings, renderer: any VideoRenderer,
-        test: StreamTestRecorder? = nil,
+        inputOnly: Bool = false, test: StreamTestRecorder? = nil,
         toast: @escaping @MainActor (String, ToastKind) -> Void = { _, _ in }
     ) {
         self.toast = toast
@@ -46,6 +49,7 @@ final class LiveStream: StreamSteps {
         self.settings = settings
         self.hostID = hostID
         self.appID = appID
+        self.inputOnly = inputOnly
         pcName = hosts.host(hostID)?.name ?? L("stream_result_default_pc")
         appName = hosts.apps[hostID]?.first { $0.id == appID }?.title ?? ""
         formats = DecoderSupport.device
@@ -57,11 +61,11 @@ final class LiveStream: StreamSteps {
         audioSession = soundOnDevice ? PlayStationAudioSession(soundOnDevice: true) : nil
         let audio = soundOnDevice ? AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: true) : AudioOutput()
         self.video = video
-        session = StreamSession(videoSink: video, audioSink: audio)
+        session = StreamSession(videoSink: inputOnly ? NoPictureSink() : video, audioSink: audio)
         // Debug builds: the throughput line reads the core's FEC and reordering counters of this stream (weakly: the line
         // is global and must not keep a finished stream's renderer alive)
         StreamPerf.standard?.setPacketSource { [weak session] in session?.videoStatistics() }
-        statisticsSource = StreamStatisticsSource(video: video.statistics, renderer: renderer, session: session, watchdog: watchdog,
+        statisticsSource = inputOnly ? nil : StreamStatisticsSource(video: video.statistics, renderer: renderer, session: session, watchdog: watchdog,
                                                   audio: { [weak audio] in audio?.playbackState }, test: test,
                                                   audioHealth: { [weak audio] in audio?.playbackHealth })
         events = session.events
@@ -100,7 +104,7 @@ final class LiveStream: StreamSteps {
             settings.framePacing.rawValue, StreamPerf.launchText(settings.framePacing), plan.configuration.bitrateKbps,
             nvidia ? 1 : 0, StreamPerf.launchText(settings.upscalerSettings), settings.bool(.enablePip) ? 1 : 0))
         var sessionURL: String?
-        let choice = LaunchChoice.of(app: appID, running: record.runningAppID)
+        let choice = LaunchChoice.of(app: appID, running: record.runningAppID, inputOnly: app.isInputOnly)
         // Never quit another app unasked: the library's game menu is the confirmed way to quit it and start this one
         if choice == .otherAppRunning { throw .otherAppRunning }
         // A PC that is unlocking or whose server is still starting does not answer at first: it is asked again
@@ -228,8 +232,9 @@ final class LiveStream: StreamSteps {
 enum LaunchChoice: Equatable {
     case launch, resume, otherAppRunning
 
-    /// [running]: the app id the PC reports (0: none).
-    static func of(app: Int, running: Int) -> LaunchChoice {
-        running == 0 ? .launch : running == app ? .resume : .otherAppRunning
+    /// [running]: the app id the PC reports (0: none). [inputOnly]: the app is the host's Remote Input, which starts beside the running
+    /// one (`NvConnection.launchStep`).
+    static func of(app: Int, running: Int, inputOnly: Bool = false) -> LaunchChoice {
+        running == 0 ? .launch : running == app ? .resume : inputOnly ? .launch : .otherAppRunning
     }
 }

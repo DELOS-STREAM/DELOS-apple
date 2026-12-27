@@ -317,3 +317,16 @@ import Testing
         #expect(response?.body == Data("0123456789".utf8))
     }
 }
+
+@Suite struct InputOnlyAppTests {
+    @Test func bothRemoteInputEntriesAreKnownByTheirUUIDInEitherCase() {
+        for uuid in ["8CB5C136-DA67-4F99-B4A1-F9CD35005CF4", "9a1c5a25-58fe-40e0-b9aa-7d3f00000006"] {
+            #expect(HostApp(id: 1, title: "x", uuid: uuid.uppercased()).isInputOnly && HostApp(id: 1, title: "x", uuid: uuid.lowercased()).isInputOnly)
+        }
+    }
+
+    @Test func neitherTheNameNorTheOtherSessionControlsMakeAnAppInputOnly() {
+        #expect(!HostApp(id: 1, title: "Remote Input").isInputOnly)
+        #expect(!HostApp(id: 1, title: "Remote Monitor", uuid: "9a1c5a25-58fe-40e0-b9aa-7d3f00000005").isInputOnly)
+    }
+}

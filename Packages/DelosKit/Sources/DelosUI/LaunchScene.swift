@@ -31,8 +31,11 @@ final class LaunchDirector {
     /// Seconds on the clock the scene runs on.
     nonisolated static func now() -> Double { ProcessInfo.processInfo.systemUptime }
 
-    init(line: String?, reducedMotion: Bool, renderer: (any VideoRenderer)? = nil) {
-        timeline = LaunchTimeline(now: Self.now(), line: line, reducedMotion: reducedMotion)
+    /// [inputOnly]: no picture follows (``StreamController/inputOnly``): the scene ends with the connection, with the calm opening of reduced
+    /// motion, which needs none.
+    init(line: String?, reducedMotion: Bool, renderer: (any VideoRenderer)? = nil, inputOnly: Bool = false) {
+        timeline = LaunchTimeline(now: Self.now(), line: line, reducedMotion: reducedMotion || inputOnly)
+        if inputOnly { timeline.framePresented() }
         self.line = line
         self.renderer = renderer
         lastLine = line

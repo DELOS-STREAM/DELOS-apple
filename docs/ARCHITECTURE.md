@@ -1775,7 +1775,7 @@ that talk to the PC and the core are behind the `StreamSteps` protocol, so the t
 | Step | What happens |
 |---|---|
 | Display | `VideoSurface` (a thin `UIView` host of the renderer's layer: the `AVSampleBufferDisplayLayer` or the `CAMetalLayer`, full screen, black; the picture placed by the scale mode) reports the screen's pixel size and the refresh rate the renderer's plan expects (`DisplayRefreshPlanner`) once it is in a window; the stream starts then. While it is shown, a display link asks for the plan's frame rate (ProMotion screens otherwise slow down to 60 Hz; Apple TV also gets display criteria), and the animated background is not drawn behind the video |
-| Launch | `HostStore.refresh` asks the PC again over its pinned connection: offline and "not paired" end here. The app is found in the loaded app list (else it is loaded). `StreamPlan` with the current profile's `StreamSettings` and the formats VideoToolbox decodes in hardware (`DecoderSupport`: H.264 always, HEVC and AV1 8-bit where supported, the Main10 profiles where `HardwareProbe` finds a hardware session), of which the chosen codec offers some. The app is resumed when the PC runs it, another running app is quit first, else it is launched (`NvConnection.startApp` of DELOS for Android) |
+| Launch | `HostStore.refresh` asks the PC again over its pinned connection: offline and "not paired" end here. The app is found in the loaded app list (else it is loaded). `StreamPlan` with the current profile's `StreamSettings` and the formats VideoToolbox decodes in hardware (`DecoderSupport`: H.264 always, HEVC and AV1 8-bit where supported, the Main10 profiles where `HardwareProbe` finds a hardware session), of which the chosen codec offers some. The app is resumed when the PC runs it, else it is launched; while another app runs the launch ends with a result, since a launch never quits an app (`LaunchChoice`). Only [Remote Input](#remote-input) starts beside the running one |
 | Connect | `StreamSession.start` with `VideoOutput(DisplayLayerRenderer)` and `AudioOutput`, the server information of the launch's session URL. Each `stageStarting` event tells a line of the stage (Android's `stream_loader_lines_*`) and adds 8 % to the progress, up to 92 % (the launch scene starts at 30 % and does the same, below) |
 | Stream | `connectionStarted`: the video shows, `GameInput` starts; rumble events go to the controllers. A termination shows the result overlay (`StreamText.termination`, Android's `describeStreamFailure`); a graceful end goes back (without Android's toast "The PC ended the stream" yet) |
 | Leave | Disconnect stops the session (the app keeps running on the PC); Quit app then asks the PC to quit it (`QuitRequest`: `cancel` up to 12 times, 1.5 s apart, for 20 s, since the PC refuses while it still tears the stream down), and the library says how it went in a toast ("Successfully quit …", "The PC did not quit …"). Leaving the screen any other way disconnects. From the stream menu the exit scene plays first (below). As on Android the player does not wait for the stop: it goes on behind the library, however long it takes |
@@ -1839,6 +1839,32 @@ are deferred. The home indicator hides itself except in a stream played by touch
 nothing at the bottom edge while it hides, and the swipe that opens the stream menu went to the Home Screen instead. `Navigator.commandCapture` gives the stream screen every controller and keyboard command first: while the
 stream runs nothing reaches the screens behind it, the stream menu and the result overlay use the screen's focus, B
 closes the menu, and B while connecting leaves.
+
+### Remote Input
+
+The hosts' Remote Input makes the device a controller of the PC: the player sits at the PC's own screen and nothing is streamed
+(`docs/gui/START_AND_HOME.md` of DELOS for Android, "Remote Input"). `HostApp.isInputOnly` knows both entries, Apollo's and Vibepollo's, by
+their UUID in either case, never by the name. The host sends one black picture and never another, so such a stream
+(`StreamController.inputOnly`) differs from every other:
+
+- **Start:** DELOS quits no app on the PC for it (`LaunchChoice`). While another app runs, the library's menu offers what it offers for a
+  game: Quit and start, or Resume the running one.
+- **Loader:** it ends when the connection runs, without waiting for a picture, with the calm opening of reduced motion
+  (`LaunchDirector(inputOnly:)`), and names no stream settings.
+- **No picture work:** `NoPictureSink` takes the black picture and drops it. No decoder runs, no key frame is asked for, the frame watchdog
+  does not end the stream and Apple TV asks the TV for no other mode (`VideoSurface.switchesDisplay`). HDR, the chosen codec, the
+  statistics, DELOS Pearl, DELOS Tide, Ambient mode, the virtual display and Picture in Picture are off for this stream
+  (`StreamSettings.withoutPicture`), which changes no stored setting. A lost connection shows the normal result.
+- **Fingers** are a trackpad whatever the profile's touchscreen mode is, and More has no Mouse mode row.
+- **Message:** `InputOnlyMessage` stands in place of the picture: the name, that the PC's own screen is the one to watch, and how the input in
+  hand opens the stream menu (the first stream's hint, which does not show again beside it). It stands between the on-screen controls, 24
+  stage px clear (`InputOnlyFit`, design system L19), and goes while they leave no room or while the stream menu is open. It takes no touch
+  and no focus. On iPhone Duo it stands where the picture would, in the book on one side of the fold (`StreamDuo.message(touch:)`).
+- **Stream menu:** Resume, Keyboard, Touch (iPhone and iPad), More and Disconnect. Quit app would ask the host to end the app that runs on
+  the PC, whoever started it; Disconnect ends this device's input only. More has no Zoom and no Visuals, there is no Screenshot button, and
+  the menu's tour waits for a stream with all tiles. An open page fades the name and the hints out where it covers them, on every stage.
+
+`-DelosScreen remoteinput` opens it on the demo PC. `InputOnlyTests`, `NoPictureSinkTests` and `InputOnlyAppTests` cover it.
 
 ### Stream statistics
 
@@ -3894,6 +3920,8 @@ verified: any device, and with it the presentation times and the figures themsel
   returns from the background.
 - GPU cost of the backgrounds (the shaders and the canvas ones) on a device.
 - How the sounds and haptics feel on a device.
+- Remote Input against a real Apollo or Vibepollo host: that the stream stays, that it starts beside a running app and leaves it running, and
+  the feel of controller, keyboard and trackpad while looking at the PC's own screen.
 - A real stream: launch, resume and quit against a PC, start, video and audio with real data, input, rumble on a
   controller, the 120 Hz display path, latency and termination. The owner runs streams. Also untried: a mouse or trackpad
   on an iPad (the pointer lock, its refusal in Slide Over and Stage Manager, and `GCMouse`'s motion while locked), the

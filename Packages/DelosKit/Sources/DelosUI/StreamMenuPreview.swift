@@ -104,7 +104,7 @@ struct StreamMenuPreview: View {
             if model.open {
                 mounted = true
             } else if mounted {
-                let exit = StreamDockLayout.closeTotal(count: model.controller.capabilities.tiles(for: model.controller.menuVariant).count)
+                let exit = StreamDockLayout.closeTotal(count: model.controller.tiles.count)
                 try? await Task.sleep(for: .milliseconds(Int(exit)))
                 if !Task.isCancelled { mounted = false }
             }

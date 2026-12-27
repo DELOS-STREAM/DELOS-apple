@@ -118,6 +118,7 @@ fresh simulator, launches the demo on that screen, saves an upright screenshot a
 `-DelosScreen pssettings` opens a PS5's settings as the console's menu does. The script's `hold-up` and `hold-down` hold a
 direction for two seconds at the controller's repeat pace; on iOS the frame times of the hold are logged under the category
 `OverviewMotion` (`hitches=` counts frames over 1.5 refreshes), the measure for a held D-pad's smoothness.
+`-DelosScreen remoteinput` opens the demo PC's Remote Input: a stream without a picture, with its message and its short menu.
 The offline stream dock is `-DelosScreen psdock -DelosPlayStationDemo YES -DelosPlayStationDock YES`.
 Add `-DelosCameraDemo YES` for the PC camera layout over a generated picture; `-DelosCameraFrame 0.03`, `0.2`, or `0.65`
 freezes the capture effect at that fraction of its run. These are visual fixtures, not a claimed capture or Photos save.

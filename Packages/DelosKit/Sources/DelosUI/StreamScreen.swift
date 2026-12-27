@@ -147,6 +147,9 @@ struct StreamScreen: View {
         // Debug builds: the A/B measurement may ask for another pacing mode for this stream (StreamAb, `ab_frame_pacing`)
         var settings = self.settings
         settings.framePacing = StreamAb.framePacing(stored: settings.framePacing)
+        // The PC's Remote Input: the stream takes input only and never has a picture
+        let inputOnly = playStation == nil && hosts.apps[hostID]?.first { $0.id == appID }?.isInputOnly == true
+        if inputOnly { settings = settings.withoutPicture }
         // A console has no host-side frame timing for Phase lock: an A/B Phase lock streams with the console's default
         if playStation != nil { settings.framePacing = PlayStationSettings.framePacing(settings.framePacing) }
         // The Metal renderer unless Debug info's override asks for the display layer (RendererChoice); the Display settings
@@ -170,7 +173,7 @@ struct StreamScreen: View {
             to: &options, display: GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond)),
             ignoreLimits: ignoreGpuFit)
         // Debug info's Stream test: this PC stream runs its phases, each with a renderer of its own (StreamTestRun)
-        let test = StreamTest.shared.take(console: playStation != nil)
+        let test = StreamTest.shared.take(console: playStation != nil || inputOnly)
             ? StreamTestRun(settings: settings, refreshRate: device.maxFramesPerSecond) : nil
         func make(_ settings: StreamSettings, _ choice: RendererChoice, _ recorder: StreamTestRecorder?) -> any VideoRenderer {
             var options = options
@@ -195,7 +198,7 @@ struct StreamScreen: View {
             stream: StreamResolution(width: options.streamWidth, height: options.streamHeight),
             displayWidth: screen.width, displayHeight: screen.height, scaleMode: options.scaleMode)
         let controller = StreamController(
-            brightness: Self.deviceBrightness, statisticsOverlay: settings.statisticsOverlay, statisticsSize: settings.int(.statsSize),
+            inputOnly: inputOnly, brightness: Self.deviceBrightness, statisticsOverlay: settings.statisticsOverlay, statisticsSize: settings.int(.statsSize),
             playtime: playtime,
             menuButtons: ShortcutButton.parse(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,
             onScreenControls: makeOnScreenControls(), geranos: makeGeranos(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan),
@@ -214,10 +217,13 @@ struct StreamScreen: View {
                 return steps
             }
             #if DEBUG
-            if DemoHarness.on { return DemoStreamSteps(appID: appID, renderer: renderer, width: options.streamWidth, height: options.streamHeight) }
+            if DemoHarness.on {
+                return DemoStreamSteps(appID: appID, renderer: renderer, width: options.streamWidth, height: options.streamHeight, inputOnly: inputOnly)
+            }
             #endif
             return LiveStream(
-                hosts: hosts, hostID: hostID, appID: appID, settings: test?.settings ?? settings, renderer: renderer, test: test?.recorder
+                hosts: hosts, hostID: hostID, appID: appID, settings: test?.settings ?? settings, renderer: renderer, inputOnly: inputOnly,
+                test: test?.recorder
             ) { text, kind in
                 toasts?.show(text, durationMs: ToastTiming.streamShortMs, kind: kind)
             }
@@ -252,7 +258,7 @@ struct StreamScreen: View {
         }
         controller.presentedFrames = { await renderer.presentationCounters()?.totalFrames ?? 0 }
         // The Release log's video readings every 10 s (DELOS-apple#103), without closing the overlay's windows
-        StreamVideoLog.standard.start { await renderer.cumulativeCounters() }
+        if !inputOnly { StreamVideoLog.standard.start { await renderer.cumulativeCounters() } }
         controller.playCue = { [layers] cue in layers?.feedback?.play(cue) }
         controller.rumbleConfiguration = settings.rumble
         controller.videoScaleMode = options.scaleMode
@@ -295,7 +301,7 @@ struct StreamScreen: View {
             else { return nil }
             return BitrateRecommendation(line: guidance.line, kbps: guidance.recommendation.kbps, help: guidance.streamHelp())
         }
-        controller.menuExitDuration = StreamDockLayout.closeTotal(count: controller.capabilities.tiles(for: controller.menuVariant).count) / 1000
+        controller.menuExitDuration = StreamDockLayout.closeTotal(count: controller.tiles.count) / 1000
         // What the menu changes is kept where its value comes from: the app's own value, else the profile (MenuSaveRule,
         // StreamMenu.kt:356-378); the upscaler, frame generation and gyro smoothing once they settle (MenuAutoSave)
         if let keepSettings {
@@ -546,6 +552,7 @@ struct StreamContent: View {
     @Environment(\.stage) private var stage
     @Environment(\.duo) private var window
     @Environment(\.reducedMotion) private var reducedMotion
+    @Environment(\.displayScale) private var displayScale
     @Environment(HomeArt.self) private var art: HomeArt?
     @Environment(Layers.self) private var layers: Layers?
     @Environment(HostStore.self) private var hosts: HostStore?
@@ -662,6 +669,7 @@ struct StreamContent: View {
                         pictureInPicture: controller.pictureInPictureMayStart,
                         onPictureInPicture: { controller.pictureInPicture($0) },
                         clips: duo != nil,
+                        switchesDisplay: !controller.inputOnly,
                         // Ambient mode draws around the picture: it needs the whole view
                         picture: controller.ambient.enabled ? nil : duo.flatMap { duo in duo.picture?.offsetBy(dx: -duo.surface.minX, dy: -duo.surface.minY) }
                     )
@@ -681,6 +689,8 @@ struct StreamContent: View {
                 }
             }
             .erased()
+            // In place of the picture that never comes, under everything else that is drawn on it, the on-screen controls first of all
+            if controller.inputOnly { inputOnlyMessage(duo).erased() }
             #if os(iOS)
             // The clamshell's lower half: a calm dark ground from the fold down
             if let duo, duo.clamshell, controller.phase == .streaming {
@@ -854,7 +864,8 @@ struct StreamContent: View {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
             hintsOffered = true
-            guard controller.phase == .streaming, !controller.menuOpen else { return }
+            // An input-only stream says how the menu opens in its message
+            guard controller.phase == .streaming, !controller.menuOpen, !controller.inputOnly else { return }
             controller.firstUse.streamStarted(input: currentTutorialInput(), device: tutorialDevice(settings),
                                               playStation: controller.menuVariant == .playStation)
         }
@@ -911,9 +922,37 @@ struct StreamContent: View {
     private func unmountDock() {
         unmount?.cancel()
         unmount = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(Int(StreamDockLayout.closeTotal(count: controller.capabilities.tiles(for: controller.menuVariant).count))))
+            try? await Task.sleep(for: .milliseconds(Int(StreamDockLayout.closeTotal(count: controller.tiles.count))))
             guard !Task.isCancelled else { return }
             dockShown = false
+        }
+    }
+
+    /// The message of an input-only stream: from the loader's end on, away while the stream menu is open.
+    private func inputOnlyMessage(_ duo: StreamDuo?) -> some View {
+        let room = duo?.message(touch: touchShown), stage = duo.flatMap { duo in room.map { duo.stage(in: $0) } } ?? stage
+        return InputOnlyMessage(
+            shown: controller.phase == .streaming && statsArrived && !controller.menuOpen,
+            controls: controlPlaces(duo).map { box in
+                let box = box.offsetBy(dx: -(room?.minX ?? 0), dy: -(room?.minY ?? 0))
+                return HintBox(left: box.minX / stage.scale, top: box.minY / stage.scale, right: box.maxX / stage.scale, bottom: box.maxY / stage.scale)
+            },
+            // The clamshell's menu stands there already
+            menuHint: menuStays ? nil : FirstUseHintTexts.stream(currentTutorialInput(), tutorialDevice(settings)))
+            .ignoresSafeArea()
+            .streamPart(room, of: duo)
+            .overVideoColors()
+    }
+
+    /// Where the touch controls that show stand, points of the window.
+    private func controlPlaces(_ duo: StreamDuo?) -> [CGRect] {
+        if let geranos = controller.geranos, geranos.visible {
+            return geranos.places.map { $0.offsetBy(dx: geranos.origin.x, dy: geranos.origin.y) }
+        }
+        guard let onScreen = controller.onScreen else { return [] }
+        let origin = duo?.canvas?.origin ?? .zero
+        return onScreen.places.map {
+            CGRect(x: $0.minX / displayScale + origin.x, y: $0.minY / displayScale + origin.y, width: $0.width / displayScale, height: $0.height / displayScale)
         }
     }
 
@@ -990,7 +1029,8 @@ struct StreamContent: View {
 
     /// A launch scene for a new attempt; its first line is the stage told so far, if any.
     private func makeDirector() -> LaunchDirector {
-        let director = LaunchDirector(line: controller.line.isEmpty ? nil : controller.line, reducedMotion: reducedMotion, renderer: renderer)
+        let director = LaunchDirector(line: controller.line.isEmpty ? nil : controller.line, reducedMotion: reducedMotion, renderer: renderer,
+                                      inputOnly: controller.inputOnly)
         director.onOpening = { [layers] in layers?.feedback?.play(.streamStart) }
         return director
     }
@@ -999,7 +1039,8 @@ struct StreamContent: View {
     private var card: LaunchCard {
         LaunchCard(
             title: controller.appName, logo: logo,
-            parameters: LaunchText.parameters(settings: settings, display: display, negotiated: controller.negotiatedVideo),
+            // Without a picture there is nothing to say about it
+            parameters: controller.inputOnly ? "" : LaunchText.parameters(settings: settings, display: display, negotiated: controller.negotiatedVideo),
             greeting: controller.greeting, symbols: controller.menuVariant == .playStation)
     }
 
@@ -1031,7 +1072,7 @@ struct StreamContent: View {
 
     /// The lines the stream menu's tile labels take on [stage] (``DockLabels``), for where its head and its tiles stand.
     private func dockLabelLines(_ stage: Stage) -> Int {
-        DockLabels.lines(controller.capabilities.tiles(for: controller.menuVariant), playStation: controller.menuVariant == .playStation, stage: stage)
+        DockLabels.lines(controller.tiles, playStation: controller.menuVariant == .playStation, stage: stage)
     }
 
     /// Where the statistics that stay over the open menu lie, stage pixels; nil while none do (Android
@@ -1105,7 +1146,7 @@ struct StreamContent: View {
 
     /// Tells the launch scene when the renderer has presented a frame (it waits for that, at most 3 s).
     private func watchFirstFrame() async {
-        guard controller.phase == .streaming else { return }
+        guard controller.phase == .streaming, !controller.inputOnly else { return }
         while !Task.isCancelled {
             if let counters = await renderer.presentationCounters(), counters.totalFrames > controller.firstFrameBaseline {
                 director?.framePresented()

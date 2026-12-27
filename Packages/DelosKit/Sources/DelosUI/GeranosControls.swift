@@ -36,6 +36,8 @@ final class GeranosControls {
     /// Where the controls that show stand, points of the view, the sticks at rest too: what else lies on their part of the window keeps clear
     /// of them (``StreamDuoStrip``).
     private(set) var places: [CGRect] = []
+    /// Where the view stands in the window, points.
+    private(set) var origin = CGPoint.zero
     /// The middle of their row at the top, points of the view: what else stands in that row shares it.
     private(set) var top: CGFloat = 0
     /// Counts what changed the picture: the canvas draws again.
@@ -129,9 +131,10 @@ final class GeranosControls {
 
     // MARK: Layout
 
-    /// The view's [size] in points, the band of a camera cutout or rounded corner [insets], the panel's millimetres per point, and an
+    /// The view's [size] in points and its [origin] in the window, the band of a camera cutout or rounded corner [insets], the panel's millimetres per point, and an
     /// upright fold of iPhone Duo across the view, points.
-    func layOut(size: CGSize, insets: EdgeInsets, mmPerPoint: Double?, fold: ClosedRange<CGFloat>? = nil) {
+    func layOut(size: CGSize, origin: CGPoint = .zero, insets: EdgeInsets, mmPerPoint: Double?, fold: ClosedRange<CGFloat>? = nil) {
+        if origin != self.origin { self.origin = origin }
         let points = CGFloat(1 / (mmPerPoint ?? 25.4 / 160))
         guard size != self.size || insets != self.insets || points != pointsPerMm || fold != self.fold || touch == nil else { return }
         self.size = size
@@ -391,7 +394,7 @@ struct GeranosCanvas: View {
                 frame: geometry.frame(in: .global), window: window.bounds.width)
         }
         #endif
-        controls.layOut(size: geometry.size, insets: insets, mmPerPoint: PanelSize.current(displayScale: displayScale), fold: fold)
+        controls.layOut(size: geometry.size, origin: geometry.frame(in: .global).origin, insets: insets, mmPerPoint: PanelSize.current(displayScale: displayScale), fold: fold)
     }
 
     /// The part of the view at [frame] in a [window] wide window that a camera cutout takes, on the side it is on (Android's display cutout

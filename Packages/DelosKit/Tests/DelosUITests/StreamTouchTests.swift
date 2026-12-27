@@ -70,12 +70,12 @@ private final class Kept {
 private let area = StreamController.TouchArea(width: 1920, height: 1080)
 
 @MainActor
-private func streaming(_ configure: (inout TouchOptions) -> Void = { _ in }, zoomStore: ZoomPanStore? = nil) async
+private func streaming(_ configure: (inout TouchOptions) -> Void = { _ in }, zoomStore: ZoomPanStore? = nil, inputOnly: Bool = false) async
     -> (StreamController, TouchSteps, Kept)
 {
     let steps = TouchSteps()
     let kept = Kept()
-    let controller = StreamController { steps }
+    let controller = StreamController(inputOnly: inputOnly) { steps }
     var options = TouchOptions()
     configure(&options)
     controller.touchOptions = options
@@ -102,6 +102,17 @@ private func streaming(_ configure: (inout TouchOptions) -> Void = { _ in }, zoo
         #expect(controller.selectedTouchMode == 0)
         controller.setTouchMode(3)
         #expect(controller.selectedTouchMode == 3 && kept.modes == [.trackpadGaming])
+    }
+
+    /// Remote Input: nothing is seen under the fingers, so they are a trackpad whatever the profile says, which keeps its mode.
+    @Test func withoutAPictureTheFingersAreATrackpad() async {
+        let (controller, steps, kept) = await streaming({ $0.mode = .multiTouch }, inputOnly: true)
+        #expect(controller.touchMode == .trackpadNatural && !controller.allowsTouchModeChange)
+        controller.touch(1, .began, at: CGPoint(x: 900, y: 500), area: area, time: 1)
+        controller.touch(1, .moved, at: CGPoint(x: 950, y: 500), area: area, time: 1.05)
+        controller.touch(1, .ended, at: CGPoint(x: 950, y: 500), area: area, time: 1.1)
+        #expect(steps.sink.touches == 0 && kept.modes.isEmpty)
+        await controller.leave(quit: false)
     }
 
     @Test func zoomSensitivityAndTheLocalPointerToggle() async {

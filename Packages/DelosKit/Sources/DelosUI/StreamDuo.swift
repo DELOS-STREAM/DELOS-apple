@@ -166,6 +166,15 @@ struct StreamDuo: Equatable {
         }
     }
 
+    /// Where an input-only stream's message stands (``InputOnlyMessage``): where the picture would, clear of the camera and of the touch controls
+    /// under it, and whole on one side of an active fold; with touch controls over the window ([touch]) on the side with fewer of them.
+    func message(touch: Bool) -> CGRect {
+        if !clamshell, let picture, let controls {
+            return CGRect(x: 0, y: picture.minY, width: duo.window.width, height: controls.minY - picture.minY)
+        }
+        return duo.pose == .book && touch ? half(left: true) : single
+    }
+
     /// The half of the window [left] or right of an upright fold; the whole window without one.
     func half(left: Bool) -> CGRect {
         guard let fold = foldX else { return duo.window }

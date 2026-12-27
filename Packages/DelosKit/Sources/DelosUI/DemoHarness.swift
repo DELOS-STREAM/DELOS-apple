@@ -19,7 +19,8 @@ import UniformTypeIdentifiers
 ///                                       phonekey (Enter from phone: the SteamGridDB key by QR code),
 ///                                       reportcode, reportcode:log (a report's draft, a sent log for the phone, with a made-up link),
 ///                                       streampreview (the interface test's stream menu over its moving picture, ``StreamMenuPreview``),
-///                                       stream (a stream of the demo PC that can be left, with its own arguments: ``DemoStreamSteps``)
+///                                       stream (a stream of the demo PC that can be left, with its own arguments: ``DemoStreamSteps``),
+///                                       remoteinput (the same with the PC's Remote Input: no picture, ``InputOnlyMessage``)
 ///   -DelosStatsPreview compact|full     with the stats screen: offline warning/error figures, without a host connection
 ///   -DelosDemoCommands "w1 menu w1 down accept"   commands routed like a controller's: up down left right accept back menu options toast prevtab nexttab, w<seconds>;
 ///                                       over a stream: streammenu (opens or closes the stream menu, as a controller's Home tap; then
@@ -56,7 +57,10 @@ enum DemoHarness {
             : ["Desktop", "Starfall Odyssey: Definitive Edition", "Hades", "Celeste", "Portal 2", "Hollow Knight: Silksong",
                "Stardew Valley", "Disco Elysium - The Final Cut", "Control", "Outer Wilds", "Tunic", "Cyberpunk 2077",
                "Doom Eternal", "Baldur's Gate 3", "Elden Ring", "Remote Input"]
-        return titles.prefix(appCount).enumerated().map { HostApp(id: $0.offset + 1, title: $0.element, isHDRSupported: $0.offset % 3 == 0) }
+        return titles.prefix(appCount).enumerated().map {
+            HostApp(id: $0.offset + 1, title: $0.element, uuid: $0.element == "Remote Input" ? "8CB5C136-DA67-4F99-B4A1-F9CD35005CF4" : nil,
+                    isHDRSupported: $0.offset % 3 == 0)
+        }
     }
 
     struct Secrets: SecretStorage {
@@ -163,6 +167,10 @@ enum DemoHarness {
         case "stream":
             navigator.openHome(hostID: hostID)
             navigator.openStream(hostID: hostID, appID: 4)
+        // The demo PC's Remote Input, a stream without a picture
+        case "remoteinput":
+            navigator.openHome(hostID: hostID)
+            if let app = apps.first(where: \.isInputOnly) { navigator.openStream(hostID: hostID, appID: app.id) }
         case "psdock":
             if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {
                 navigator.openStream(hostID: hostID, appID: 1)
