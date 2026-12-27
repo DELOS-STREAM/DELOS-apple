@@ -52,7 +52,8 @@ StreamPopover.swift | shadow | 1 | bounded: the slider's knob, 6 px round one sm
 GameOverviewDock.swift | shadow | 2 | bounded: the knobs of the trailer's bar and volume, 2 px round a 24 px circle
 GameOverviewParts.swift | shadow | 2 | absent: the touch hint's chevrons
 GameOverviewParts.swift | clock | 2 | off: Bob by LightLook.loops; the focus ring's runs only while it glides
-DuoLayer.swift | visual effect | 1 | absent: an offset of iPhone Duo's panels while its picture unfolds
+DuoTravel.swift | mask | 2 | absent: elements that travel between iPhone Duo's layouts
+DuoTravel.swift | visual effect | 2 | absent: elements that travel between iPhone Duo's layouts
 ArtworkFilterUI.swift | clock | 1 | bounded: runs only while the focus ring glides
 ContextMenuLayer.swift | mask | 1 | bounded: the lit top edge of one card, still once the menu is open
 ContextMenuLayer.swift | offscreen layer | 1 | bounded: the same edge
@@ -76,6 +77,7 @@ SettingsReading.swift | clock | 1 | bounded: moves only a focused text that does
 PairScreens.swift | clock | 1 | bounded: a 30 px spinner while pairing waits
 StatusBar.swift | clock | 2 | bounded: the clock, once a minute; an Apple TV has no battery to charge
 DuoRail.swift | clock | 1 | absent: iPhone Duo; the time, once a minute
+DuoTravel.swift | clock | 1 | absent: iPhone Duo; runs only while its layout changes
 
 # Entrances, one-off effects
 Entrance.swift | visual effect | 2 | bounded: opacity, offset and scale of an entrance, no layer effect

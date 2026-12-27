@@ -58,7 +58,7 @@ ContextMenuLayer.swift | shape.fill(fill.opacity(0.85).color) | the header's gam
 TextKeyboardLayer.swift | .fill(ink.opacity(0.55).color) | the space bar's mark, on the opaque key
 FullKeyboard.swift | palette.onLatched.opacity(0.85) | a latched key's bar, on the opaque key
 FullKeyboard.swift | .fill(content.opacity(content.alpha * 0.55).color) | a key's legend mark, on the opaque key
-Components.swift | .background(Capsule().fill(colors.text.opacity(focused ? RowValueFit.pillFillFocused : RowValueFit.pillFill).color)) | a settings row's value pill, a faint tint inside the row
+Components.swift | private var fill: some View { Capsule().fill(colors.text.opacity(focused ? RowValueFit.pillFillFocused : RowValueFit.pillFill).color) } | a settings row's value pill, a faint tint inside the row
 SegmentedSwitch.swift | .background(Capsule().fill(colors.text.opacity(on ? 1 : 0).color)) | the selected segment, opaque, inside the switch's small glass track
 GameSettingsScreen.swift | .background(shape.fill(custom ? tint.opacity(0.22).color : colors.text.opacity(0.06).color)) | source box inside the glass panel
 LibraryFilterSheet.swift | Capsule().fill((filters.active ? colors.accent.opacity(0.16) : colors.surface).color) | count pill in the filter sheet's header
