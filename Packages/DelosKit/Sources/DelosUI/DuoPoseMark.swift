@@ -107,7 +107,7 @@ enum DuoMark: Equatable, Sendable {
             // The leading corners of the open device wait on this half's edge at the hinge
             back = [Bend(repeating: back[0][0], count: 4)] + back + [Bend(repeating: back[4][3], count: 4), Bend(repeating: CGPoint(x: dx, y: 0), count: 4)]
             let leaf = Face(front[0], front[1], front[2], front[3])
-            return Frame(outline: path(back), parts: parts(body: path(back), front: path(bends(front)), shown: 1, home: leaf, inner: right,
+            return Frame(outline: path(back), parts: parts(body: path(back), front: path(bends(front)), shown: 1, home: leaf, inner: right, seen: a > 0.02 ? 1 : 0,
                                                            camera: disc(leaf.at(0.8, 0.13), 4 * max(x / 78, 0), 4), lens: 1))
         }
         let w = abs(x), t = min(max((a - 0.5) * 2, 0), 1), near = min(corner, w / 2), hinge = fold * (0.5 + 0.5 * t), far = lerp(20, corner, t)
@@ -116,7 +116,7 @@ enum DuoMark: Equatable, Sendable {
         let whole = path(bends(knots))
         // The leaf is a part of the one outline now
         return Frame(outline: whole, parts: parts(body: whole, front: path(bends(front)), shown: 0, home: Face(knots[0], knots[1], knots[5], knots[6]),
-                                                  inner: right, camera: disc(CGPoint(x: dx, y: 0), 0, 4), lens: 0))
+                                                  inner: right, seen: 1, camera: disc(CGPoint(x: dx, y: 0), 0, 4), lens: 0))
     }
 
     /// The device at [progress] of the movement.
@@ -223,8 +223,8 @@ enum DuoMark: Equatable, Sendable {
 
     /// The opening's parts: the back half or the whole device ([body]), what the inner display's right half shows, over it the front leaf, on it the first
     /// game and the outer display's camera.
-    private static func parts(body: CGPath, front: CGPath, shown: Double, home: Face, inner: Face, camera: CGPath, lens: Double) -> [Part] {
-        [Part(path: body, ink: .body, opacity: 1)] + Self.inner(inner) + [Part(path: front, ink: .body, opacity: shown)] + Self.home(home)
+    private static func parts(body: CGPath, front: CGPath, shown: Double, home: Face, inner: Face, seen: Double, camera: CGPath, lens: Double) -> [Part] {
+        [Part(path: body, ink: .body, opacity: 1)] + Self.inner(inner, seen: seen) + [Part(path: front, ink: .body, opacity: shown)] + Self.home(home)
             + [Part(path: camera, ink: .text, opacity: lens)]
     }
 
@@ -233,10 +233,10 @@ enum DuoMark: Equatable, Sendable {
         [Part(path: face.block(0.16, 0.17, 0.5, 0.09, 4), ink: .text, opacity: 0.28), Part(path: face.block(0.16, 0.46, 0.66, 0.37, 7), ink: .accent, opacity: 1)]
     }
 
-    /// What the inner display adds.
-    private static func inner(_ face: Face) -> [Part] {
-        [Part(path: face.block(0.18, 0.17, 0.64, 0.22, 7), ink: .accent2, opacity: 0.55), Part(path: face.block(0.18, 0.46, 0.28, 0.37, 6), ink: .accent2, opacity: 1),
-         Part(path: face.block(0.54, 0.46, 0.28, 0.37, 6), ink: .accent2, opacity: 0.55)]
+    /// What the inner display adds. Not [seen]: the leaf lies over it, and it must not shine through while the whole drawing fades in.
+    private static func inner(_ face: Face, seen: Double = 1) -> [Part] {
+        [Part(path: face.block(0.18, 0.17, 0.64, 0.22, 7), ink: .accent2, opacity: 0.55 * seen), Part(path: face.block(0.18, 0.46, 0.28, 0.37, 6), ink: .accent2, opacity: seen),
+         Part(path: face.block(0.54, 0.46, 0.28, 0.37, 6), ink: .accent2, opacity: 0.55 * seen)]
     }
 
     /// The stream: the game over the fold, a stick and four buttons under it.

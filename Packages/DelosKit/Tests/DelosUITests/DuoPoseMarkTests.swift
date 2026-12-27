@@ -52,10 +52,21 @@ import Testing
                     #expect(a.kinds == b.kinds, "\(mark) \(step)")
                     #expect(turns || zip(a.points, b.points).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 9 }, "\(mark) \(step)")
                 }
-                #expect(turns || before.parts.map(\.opacity) == now.parts.map(\.opacity), "\(mark) \(step)")
+                // What the leaf still covers comes and goes unseen
+                let covered = mark == .open && (a <= 0.02) != (was <= 0.02)
+                #expect(turns || covered || before.parts.map(\.opacity) == now.parts.map(\.opacity), "\(mark) \(step)")
                 (before, was) = (now, a)
             }
         }
+    }
+
+    /// The closed device fades in as one: nothing of the inner display is there to shine through the leaf.
+    @Test func theClosedDeviceHasNothingBehindTheLeaf() {
+        let parts = DuoMark.open.frame(0).parts
+        #expect(parts[1...3].allSatisfy { $0.opacity == 0 } && DuoMark.open.frame(0.1).parts[1...3].allSatisfy { $0.opacity > 0 })
+        // At a fiftieth of the way the leaf still lies over all of it
+        let leaf = DuoMark.open.frame(0.0201).parts[4].path.boundingBoxOfPath
+        #expect(DuoMark.open.frame(0.0201).parts[1...3].allSatisfy { leaf.contains($0.path.boundingBoxOfPath) })
     }
 
     /// The leaf turns over the hinge towards the eye: larger on its way, on its edge at the half of it, then on the other side.
