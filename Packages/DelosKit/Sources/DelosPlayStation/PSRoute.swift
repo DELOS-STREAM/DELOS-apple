@@ -19,46 +19,11 @@ public enum PSRoutes {
         return storedOnLink ? [.stored, .internet] : [.internet]
     }
 
-    /// Whether [target] is in the subnet of [own] with [prefix] bits (same address family only).
-    static func sameSubnet(own: [UInt8], prefix: Int, target: [UInt8]) -> Bool {
-        guard own.count == target.count, (1...(own.count * 8)).contains(prefix) else { return false }
-        return (0..<prefix).allSatisfy { i in (own[i / 8] >> (7 - i % 8)) & 1 == (target[i / 8] >> (7 - i % 8)) & 1 }
-    }
-
-    /// The bytes of a numeric IPv4 or IPv6 address; nil for a name.
-    static func bytes(_ address: String) -> [UInt8]? {
-        var v4 = in_addr()
-        if inet_pton(AF_INET, address, &v4) == 1 { return withUnsafeBytes(of: v4) { Array($0) } }
-        var v6 = in6_addr()
-        if inet_pton(AF_INET6, address, &v6) == 1 { return withUnsafeBytes(of: v6) { Array($0) } }
-        return nil
-    }
-
     /// Whether an interface of this device that is up has [address]'s subnet; true when the interfaces cannot be read or
     /// [address] is not numeric.
     public static func onLink(_ address: String) -> Bool {
-        guard let target = bytes(address) else { return true }
-        var list: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&list) == 0, let first = list else { return true }
-        defer { freeifaddrs(list) }
-        var next: UnsafeMutablePointer<ifaddrs>? = first
-        while let i = next {
-            defer { next = i.pointee.ifa_next }
-            let flags = Int32(i.pointee.ifa_flags)
-            guard flags & IFF_UP != 0, flags & IFF_LOOPBACK == 0, let a = i.pointee.ifa_addr, let m = i.pointee.ifa_netmask else { continue }
-            let (own, mask): ([UInt8], [UInt8])
-            switch Int32(a.pointee.sa_family) {
-            case AF_INET:
-                own = a.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { p in withUnsafeBytes(of: p.pointee.sin_addr) { Array($0) } }
-                mask = m.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { p in withUnsafeBytes(of: p.pointee.sin_addr) { Array($0) } }
-            case AF_INET6:
-                own = a.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { p in withUnsafeBytes(of: p.pointee.sin6_addr) { Array($0) } }
-                mask = m.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { p in withUnsafeBytes(of: p.pointee.sin6_addr) { Array($0) } }
-            default: continue
-            }
-            if sameSubnet(own: own, prefix: mask.reduce(0) { $0 + $1.nonzeroBitCount }, target: target) { return true }
-        }
-        return false
+        guard let target = IPBytes.parse(address), let interfaces = NetworkInterface.current() else { return true }
+        return interfaces.contains { $0.addresses.contains { IPBytes.sameSubnet(own: $0.bytes, prefix: $0.prefix, target: target) } }
     }
 
     /// This device's IPv4 address on the network it reaches the internet through, or nil without one; no packet is sent. A

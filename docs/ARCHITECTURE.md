@@ -1808,6 +1808,23 @@ that talk to the PC and the core are behind the `StreamSteps` protocol, so the t
 | Leave | Disconnect stops the session (the app keeps running on the PC); Quit app then asks the PC to quit it (`QuitRequest`: `cancel` up to 12 times, 1.5 s apart, for 20 s, since the PC refuses while it still tears the stream down), and the library says how it went in a toast ("Successfully quit …", "The PC did not quit …"). Leaving the screen any other way disconnects. From the stream menu the exit scene plays first (below). As on Android the player does not wait for the stop: it goes on behind the library, however long it takes |
 | The next stream | It contacts the PC only once every earlier stop and quit is over (`StreamStops`), or a late quit would end the game just launched. A wait of more than 1 s is told in the loader ("Waiting for the last stream to close"), which can be cancelled; after 30 s the stream does not start and the result says why, with Try again (Android waits without a word or an end) |
 
+### The way to the PC and the packet size
+
+A video packet of 1392 bytes is up to 1488 bytes on the wire, which Ethernet and Wi-Fi carry (1500) and a tunnel does not: a PC that lets no packet be split
+sends no picture then (DELOS-apple#117, WireGuard with 1420). The streaming core takes every private address for a local one, but a PC behind a VPN has one
+too. `HostRoute.location(of:)` (DelosHost) therefore asks at every start, a reconnect's too, which interface the packets leave through:
+
+- **remote, 1024 bytes:** a point-to-point interface, one with an MTU under 1500, a VPN's or ZeroTier's by its name, the mobile network, or an address
+  behind NAT64. A PC on the home network stays local while a VPN is on for other addresses only.
+- **local, 1392 bytes:** the PC is in the interface's own subnet, whatever its address.
+- **else** the core decides from the address, as before.
+
+It is the decision of DELOS for Android (`NvConnection.java`, `detectServerConnectionType`), which asks the system for a VPN; the look at the interface is the
+idea of Moonlight Qt (`NvComputer::getActiveAddressReachability`), in code of our own. There is no setting. The log says `HostRoute: to the PC through utun4,
+MTU 1420: remote`, without an address. A tunnel that a router or the PC's network makes cannot be seen from here: such a PC with a private address stays
+"local". `HostRouteTests` holds the decision. Not verified: a stream through a real VPN (WireGuard, Tailscale, ZeroTier, IKEv2) on any device, and on the
+mobile network.
+
 ### Cancelling the loader
 
 B, Escape and the persistent Cancel pill of the launch scene (`LaunchCancelPill`, 64 px, at least 44 points, under the information)

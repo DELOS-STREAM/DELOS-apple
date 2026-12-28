@@ -8,6 +8,10 @@ public enum StreamingLocation: Int32, Sendable, CaseIterable {
     case remote = 1  // STREAM_CFG_REMOTE
     /// The core decides from the resolved address (private ranges are local).
     case automatic = 2  // STREAM_CFG_AUTO
+
+    /// The video packets asked for: small enough for a tunnel and a mobile network where the PC is remote (NvConnection.java:337-346). With
+    /// ``automatic`` the core makes them smaller itself for an address that is not private.
+    public var packetSize: Int { self == .remote ? 1024 : 1392 }
 }
 
 /// The speaker layouts the core can request.
@@ -195,7 +199,7 @@ public struct StreamConfiguration: Sendable, Equatable {
         height: Int,
         fps: Int,
         bitrateKbps: Int,
-        packetSize: Int = 1392,
+        packetSize: Int? = nil,
         streamingLocation: StreamingLocation = .automatic,
         audio: AudioConfiguration = .stereo,
         supportedVideoFormats: VideoFormats = .h264,
@@ -210,7 +214,7 @@ public struct StreamConfiguration: Sendable, Equatable {
         self.height = height
         self.fps = fps
         self.bitrateKbps = bitrateKbps
-        self.packetSize = packetSize
+        self.packetSize = packetSize ?? streamingLocation.packetSize
         self.streamingLocation = streamingLocation
         self.audio = audio
         self.supportedVideoFormats = supportedVideoFormats

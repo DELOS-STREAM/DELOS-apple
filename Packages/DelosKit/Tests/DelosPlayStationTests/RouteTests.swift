@@ -1,3 +1,4 @@
+import DelosCore
 import Foundation
 import Testing
 @testable import DelosPlayStation
@@ -79,15 +80,15 @@ struct RouteTests {
     }
 
     @Test func theSubnetTestComparesOnlyThePrefixBits() {
-        func a(_ s: String) -> [UInt8] { PSRoutes.bytes(s)! }
-        #expect(PSRoutes.sameSubnet(own: a("192.168.1.20"), prefix: 24, target: a("192.168.1.200")))
-        #expect(!PSRoutes.sameSubnet(own: a("192.168.1.20"), prefix: 24, target: a("192.168.2.20")))
-        #expect(PSRoutes.sameSubnet(own: a("10.1.2.3"), prefix: 8, target: a("10.200.0.1")))
-        #expect(PSRoutes.sameSubnet(own: a("172.16.0.1"), prefix: 12, target: a("172.31.255.254")))
-        #expect(!PSRoutes.sameSubnet(own: a("172.16.0.1"), prefix: 12, target: a("172.32.0.1")))
+        func a(_ s: String) -> [UInt8] { IPBytes.parse(s)! }
+        #expect(IPBytes.sameSubnet(own: a("192.168.1.20"), prefix: 24, target: a("192.168.1.200")))
+        #expect(!IPBytes.sameSubnet(own: a("192.168.1.20"), prefix: 24, target: a("192.168.2.20")))
+        #expect(IPBytes.sameSubnet(own: a("10.1.2.3"), prefix: 8, target: a("10.200.0.1")))
+        #expect(IPBytes.sameSubnet(own: a("172.16.0.1"), prefix: 12, target: a("172.31.255.254")))
+        #expect(!IPBytes.sameSubnet(own: a("172.16.0.1"), prefix: 12, target: a("172.32.0.1")))
         // Another family or a prefix out of range never matches
-        #expect(!PSRoutes.sameSubnet(own: a("fe80::1"), prefix: 64, target: a("192.168.1.2")))
-        #expect(!PSRoutes.sameSubnet(own: a("192.168.1.20"), prefix: 0, target: a("192.168.1.20")))
-        #expect(PSRoutes.sameSubnet(own: a("2001:db8::1"), prefix: 64, target: a("2001:db8::abcd")))
+        #expect(!IPBytes.sameSubnet(own: a("fe80::1"), prefix: 64, target: a("192.168.1.2")))
+        #expect(!IPBytes.sameSubnet(own: a("192.168.1.20"), prefix: 0, target: a("192.168.1.20")))
+        #expect(IPBytes.sameSubnet(own: a("2001:db8::1"), prefix: 64, target: a("2001:db8::abcd")))
     }
 }

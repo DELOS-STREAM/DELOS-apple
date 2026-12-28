@@ -33,10 +33,11 @@ public struct StreamPlan: Sendable {
     ///     (`seekbar_metered_bitrate_kbps`), as DELOS for Android does when `isActiveNetworkMetered`.
     ///   - largeScreen: an iPad, Apple TV or Mac, whose default resolution is its shape at 1080 lines (``AspectRatios/defaultResolution(width:height:large:)``).
     ///   - audioRoute: the audio output at the start, which Surround's Auto choice asks for (``audioConfiguration(_:route:)``).
+    ///   - location: how this device reaches the PC (``HostRoute``), which decides the packets' size.
     public init(
         app: HostApp, settings: StreamSettings, display: StreamResolution, decodable: VideoFormats, refreshRate: Int, displaySupportsHDR: Bool,
         hostSupportsHDR: Bool = true, virtualDisplayReady: Bool = false, metered: Bool = false, audioRoute: AudioOutputRoute = .stereo, largeScreen: Bool = false,
-        randomBytes: (Int) -> [UInt8] = StreamPlan.secureRandom
+        location: StreamingLocation = .automatic, randomBytes: (Int) -> [UInt8] = StreamPlan.secureRandom
     ) {
         let key = randomBytes(RemoteInputKey.length)
         let keyID = randomBytes(4).reduce(Int32(0)) { $0 << 8 | Int32($1) }
@@ -63,7 +64,7 @@ public struct StreamPlan: Sendable {
             gamepadMask: 1, persistGamepadsAfterDisconnect: false, coreParameters: CoreInfo.launchQueryParameters)
         configuration = StreamConfiguration(
             width: size.width, height: size.height, fps: fps, bitrateKbps: Self.bitrateKbps(settings, at: size, metered: metered),
-            audio: audio, supportedVideoFormats: formats, clientRefreshRateX100: refreshRate * 100,
+            streamingLocation: location, audio: audio, supportedVideoFormats: formats, clientRefreshRateX100: refreshRate * 100,
             colorRange: settings.bool(.fullRange) ? .full : .limited,
             encryption: .audio, remoteInputKey: RemoteInputKey(key: key, iv: iv)!)
     }

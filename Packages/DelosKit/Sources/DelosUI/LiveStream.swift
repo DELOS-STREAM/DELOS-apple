@@ -89,12 +89,14 @@ final class LiveStream: StreamSteps {
 
         // A metered network (NWPathMonitor: expensive or constrained) streams at the metered bitrate
         let metered = await NetworkPath.isMetered()
+        // Asked at every start, a reconnect's too: a VPN may have come or gone
+        let location = await HostRoute.location(of: client.address.host)
         let plan = StreamPlan(
             app: app, settings: settings, display: StreamResolution(width: display.pixelWidth, height: display.pixelHeight),
             decodable: formats, refreshRate: display.maxFramesPerSecond,
             displaySupportsHDR: HDRDisplay.isSupported, hostSupportsHDR: record.streamsHDR,
             virtualDisplayReady: record.virtualDisplay?.capable == true && record.virtualDisplay?.driverReady == true,
-            metered: metered, audioRoute: .current, largeScreen: display.largeScreen)
+            metered: metered, audioRoute: .current, largeScreen: display.largeScreen, location: location)
         let nvidia = record.isNvidiaServer
         // What goes out (GeForce Experience gets 0 above 60 fps in the launch query): the throughput lines start from it.
         // The upscaler and Picture in Picture are what the stream starts with (the app's own settings over the profile's)
