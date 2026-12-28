@@ -18,6 +18,8 @@ struct DuoCut: Equatable, Sendable {
     var top = 0.0, bottom = 0.0
     /// The same from its trailing side: a row that goes on there.
     var trailing = 0.0
+    /// The same from its leading side.
+    var leading = 0.0
 
     /// Whether so much of [frame] is seen that it counts as being on the display.
     func shows(_ frame: CGRect) -> Bool {
@@ -39,6 +41,14 @@ struct DuoCut: Equatable, Sendable {
         return DuoCut(rect: CGRect(x: left, y: high, width: right - left, height: low - high),
                       top: edge(old.top, now.top, opening: false), bottom: edge(old.bottom, now.bottom, opening: false),
                       trailing: edge(old.trailing, now.trailing, opening: false))
+    }
+
+    /// A row that scrolls sideways moves with its elements, so its ends stay over the same ones.
+    static func moving(_ old: DuoCut, _ now: DuoCut, at way: Double) -> DuoCut {
+        func mixed(_ a: Double, _ b: Double) -> Double { a + (b - a) * way }
+        return DuoCut(rect: CGRect(x: mixed(old.rect.minX, now.rect.minX), y: mixed(old.rect.minY, now.rect.minY),
+                                   width: mixed(old.rect.width, now.rect.width), height: mixed(old.rect.height, now.rect.height)),
+                      trailing: mixed(old.trailing, now.trailing), leading: mixed(old.leading, now.leading))
     }
 }
 
@@ -357,8 +367,9 @@ struct DuoPath: Hashable, Sendable {
     }
 
     /// The scroll view of the room [name] shows [cut] of the window now.
-    fileprivate func window(_ name: String, _ cut: DuoCut) {
+    fileprivate func window(_ name: String, _ cut: DuoCut, sideways: Bool) {
         let room = room(name)
+        room.sideways = sideways
         guard room.cut != cut || room.window != cut.rect.origin else { return }
         (room.cut, room.window) = (cut, cut.rect.origin)
         changed()
@@ -454,6 +465,8 @@ struct DuoPath: Hashable, Sendable {
     fileprivate var window = CGPoint.zero
     /// ``DuoStand/opens``.
     fileprivate var opens = false
+    /// It scrolls sideways.
+    fileprivate var sideways = false
     fileprivate var content = CGPoint.zero
     /// What of the window it is seen in; [old]: in the layout before, while its elements travel.
     fileprivate(set) var cut: DuoCut?
@@ -499,8 +512,8 @@ extension View {
     /// The content of a scroll view in a scene that tells itself what it shows (``View/scrollEdgeFade(_:_:growth:bleed:outset:dissolve:shift:travel:room:)``).
     func duoRoom(_ name: String) -> some View { modifier(DuoRoomSpace(name: name, cut: nil, tells: true)) }
 
-    /// The scroll view of the room [name], with the lengths of its fades of now (points); nil: it is no room.
-    func duoRoomWindow(_ name: String?, top: Double, bottom: Double) -> some View { modifier(DuoRoomWindow(name: name, top: top, bottom: bottom)) }
+    /// The scroll view along [axis] of the room [name], with the lengths of its fades of now (points); nil: it is no room.
+    func duoRoomWindow(_ name: String?, _ axis: Axis, start: Double, end: Double) -> some View { modifier(DuoRoomWindow(name: name, axis: axis, start: start, end: end)) }
 
     /// An element of a scene: the one with the same [id] in the next layout is the same one. [look]: what makes its picture another one (a text's
     /// lines); then the old one fades on the way and the new one comes in. [size]: its text's size, which changes with it on the way. [surface]: it
@@ -583,19 +596,23 @@ private struct DuoRoomSpace: ViewModifier {
 
 private struct DuoRoomWindow: ViewModifier {
     let name: String?
-    let top: Double
-    let bottom: Double
+    let axis: Axis
+    let start: Double
+    let end: Double
     @State private var frame: CGRect?
     @Environment(\.duoScene) private var scene
 
-    private struct Shown: Equatable { var frame: CGRect?, top: Double, bottom: Double }
+    private struct Shown: Equatable { var frame: CGRect?, start: Double, end: Double }
 
     @ViewBuilder func body(content: Content) -> some View {
         if let name {
             content
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-                .onChange(of: Shown(frame: frame, top: top, bottom: bottom)) { _, now in
-                    if let frame = now.frame { scene?.window(name, DuoCut(rect: frame, top: now.top, bottom: now.bottom)) }
+                .onChange(of: Shown(frame: frame, start: start, end: end)) { _, now in
+                    guard let frame = now.frame else { return }
+                    let sideways = axis == .horizontal
+                    scene?.window(name, sideways ? DuoCut(rect: frame, trailing: now.end, leading: now.start) : DuoCut(rect: frame, top: now.start, bottom: now.end),
+                                  sideways: sideways)
                 }
         } else {
             content
@@ -681,20 +698,22 @@ private struct DuoElement<Content: View>: View {
 
     var body: some View {
         let trip = scene.trip(id, room: room?.name ?? "", size: size, look: look, surface: surface, anchor: anchor), cut = room?.cut
+        let sideways = room?.sideways == true
         let resting = told && trip != nil ? restingPlace(way: trip?.way ?? 0) : nil
         let _ = owner.picture = { [content, environment] fades in AnyView(content.environment(\.duoLeaves, fades).environment(\.self, environment)) }
         content
             .environment(\.duoTrip, trip)
             .environment(\.duoScene, nil)
             .opacity(trip?.opacity ?? 1)
-            .visualEffect { [trip, cut, anchor, wraps, resting] effect, proxy in
+            .visualEffect { [trip, cut, anchor, wraps, resting, sideways] effect, proxy in
                 var place = (offset: CGSize.zero, scale: 1.0), shown = 1.0
                 if var trip {
                     let rest = resting ?? proxy.frame(in: .global)
                     // What the new layout does not show fades where it was
                     if cut?.shows(rest) == false {
                         // Out of sight before and after, it is out of sight on the way: the part it lies outside of comes past there
-                        if trip.from == nil { shown = DuoTrip.ramp(trip.way, 0.9, 1) } else { (shown, trip.way) = (trip.moves ? 0 : trip.oldOpacity, 0) }
+                        // (beside a row that scrolls sideways lies another part of the screen)
+                        if trip.from == nil { shown = sideways ? 0 : DuoTrip.ramp(trip.way, 0.9, 1) } else { (shown, trip.way) = (trip.moves ? 0 : trip.oldOpacity, 0) }
                     }
                     place = trip.place(rest)
                     let zoom = DuoPlaced.zoom(rest.width, of: proxy.size.width)
@@ -800,8 +819,10 @@ struct DuoCutShade: View {
                        startPoint: .top, endPoint: .bottom)
             .frame(width: cut.rect.width, height: cut.rect.height)
             .mask {
-                if cut.trailing > 0 {
-                    LinearGradient(stops: [.init(color: .black, location: max(1 - cut.trailing / max(cut.rect.width, 1), 0)), .init(color: .clear, location: 1)],
+                if cut.trailing > 0 || cut.leading > 0 {
+                    let width = max(cut.rect.width, 1)
+                    LinearGradient(stops: [.init(color: cut.leading > 0 ? .clear : .black, location: 0), .init(color: .black, location: min(cut.leading / width, 1)),
+                                           .init(color: .black, location: max(1 - cut.trailing / width, 0)), .init(color: cut.trailing > 0 ? .clear : .black, location: 1)],
                                    startPoint: .leading, endPoint: .trailing)
                 } else {
                     Rectangle()
@@ -810,8 +831,8 @@ struct DuoCutShade: View {
     }
 }
 
-/// The mask of a scroll view that is a room (``View/duoRoomWindow(_:top:bottom:)``) while its elements travel: from what the old layout showed to what
-/// it shows now, up and down alone, for its elements come from everywhere at its sides.
+/// The mask of a scroll view that is a room (``View/duoRoomWindow(_:_:start:end:)``) while its elements travel: from what the old layout showed to what
+/// it shows now, up and down alone, for its elements come from everywhere at its sides. One that scrolls sideways moves whole, with its ends.
 struct DuoRoomGate: View {
     let name: String
     @Environment(\.duoScene) private var scene
@@ -819,7 +840,14 @@ struct DuoRoomGate: View {
     var body: some View {
         let _ = scene?.changes
         let room = scene?.room(name)
-        if let cut = room?.cut, let way = DuoTravel.shared.way {
+        if let room, room.sideways, let cut = room.cut, let old = room.old, let way = DuoTravel.shared.way {
+            let now = DuoCut.moving(old, cut, at: way)
+            Color.clear.overlay(alignment: .topLeading) {
+                // Its rings and glows reach over and under it
+                DuoCutShade(cut: DuoCut(rect: now.rect.insetBy(dx: 0, dy: -1000), trailing: now.trailing, leading: now.leading))
+                    .offset(x: now.rect.minX - cut.rect.minX, y: now.rect.minY - cut.rect.minY - 1000)
+            }
+        } else if let cut = room?.cut, let way = DuoTravel.shared.way, room?.sideways != true {
             // A scroll view that only the new layout has shows everything at first
             let now = DuoCut.between(room?.old ?? DuoCut(rect: cut.rect.insetBy(dx: 0, dy: -400)), cut, at: way)
             Color.clear.overlay(alignment: .topLeading) {

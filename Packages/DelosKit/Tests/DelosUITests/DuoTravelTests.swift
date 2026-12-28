@@ -109,6 +109,14 @@ import Testing
         #expect(row.shows(CGRect(x: 300, y: 0, width: 100, height: 100)) && !row.shows(CGRect(x: 380, y: 0, width: 100, height: 100)))
     }
 
+    @Test func aRowThatScrollsSidewaysMovesWithItsElements() {
+        let old = DuoCut(rect: CGRect(x: 485, y: 100, width: 466, height: 200), trailing: 24)
+        let now = DuoCut(rect: CGRect(x: 0, y: 140, width: 456, height: 200), trailing: 24, leading: 18)
+        #expect(DuoCut.moving(old, now, at: 0) == old && DuoCut.moving(old, now, at: 1) == now)
+        let half = DuoCut.moving(old, now, at: 0.5)
+        #expect(half.rect == CGRect(x: 242.5, y: 120, width: 461, height: 200) && half.trailing == 24 && half.leading == 9)
+    }
+
     @Test func aPageOpensBeforeItsElementsNeedItAndClosesWithThem() {
         #expect(DuoCut.between(Self.half, Self.page, at: 0) == Self.half && DuoCut.between(Self.half, Self.page, at: 0.3).rect == Self.page.rect)
         #expect(DuoCut.between(Self.page, Self.half, at: 0.5).rect.height == 600 && DuoCut.between(Self.page, Self.half, at: 1) == Self.half)

@@ -143,7 +143,7 @@ struct EdgeFadeMask: ViewModifier, Animatable {
                 if dissolve, edgeBlur > 0 { flat.edgeDissolve(fade, along: bleed, across: outset) } else { flat }
             }
         }
-        .duoRoomWindow(room, top: start.solid * strength.start, bottom: end.solid * strength.end)
+        .duoRoomWindow(room, axis, start: start.solid * strength.start, end: end.solid * strength.end)
         .mask {
             if travels, let room {
                 DuoRoomGate(name: room)

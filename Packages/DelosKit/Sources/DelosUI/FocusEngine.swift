@@ -581,6 +581,8 @@ final class FocusReveal {
     /// The item last brought into view and where it is laid out now: when the viewport changes its length (the keyboard
     /// shortened a dialog's card), the item is brought into view again in the new room.
     private var last: (id: AnyHashable, frame: @MainActor () -> CGRect?)?
+    /// Where the item last brought into view is laid out now.
+    var lastFrame: CGRect? { last?.frame() }
 
     func reveal(_ id: AnyHashable, frame: CGRect?, animated: Bool, current: @escaping @MainActor () -> CGRect?) {
         last = (id, current)
@@ -686,10 +688,20 @@ struct FocusScroll<Content: View>: View {
                 .onGeometryChange(for: Double.self) { axis == .horizontal ? $0.size.width : $0.size.height } action: { old, new in
                     guard abs(new - old) > 1 else { return }
                     let reveal = reveal
-                    if anchor == nil, DuoDevice.shared.settling, let middle = reveal.middle {
+                    let settling = DuoDevice.shared.settling
+                    if anchor == nil, settling, let middle = reveal.middle {
                         return glide.turn(to: min(max(middle.item - new / 2, 0), max(middle.content - new, 0)))
                     }
+                    let glide = glide, horizontal = axis == .horizontal, unit = stage.scale
                     Task { @MainActor in
+                        // Another pose of iPhone Duo has other gaps: the item stands on its line with the next frame, no glide to be seen
+                        if settling, let anchor {
+                            try? await Task.sleep(for: .milliseconds(16))
+                            if let frame = reveal.lastFrame {
+                                glide.jump(to: glide.geometry.anchoring(itemStart: horizontal ? frame.minX : frame.minY,
+                                                                        viewStart: (horizontal ? glide.viewport.minX : glide.viewport.minY) + anchor * unit))
+                            }
+                        }
                         try? await Task.sleep(for: .milliseconds(60))
                         reveal.viewportResized()
                     }
