@@ -291,7 +291,7 @@ struct CreateProfileScreen: View {
         if fit.scrolls {
             let room = max(CircleRowLayout.reach(144), FocusSpacing.pillReach()) + FocusSpacing.air
             // Its items dissolve each on its own: the column holds the avatars' scroll view, which a layer around it would draw empty
-            return AnyView(FocusScroll(axis: .vertical, fades: FadeEdges(DeviceDetailsPage.overflowFade), dissolvesWhole: false) {
+            return AnyView(FocusScroll(axis: .vertical, fades: FadeEdges(DeviceDetailsPage.overflowFade), dissolves: .items) {
                 column.padding(.vertical, stage.px(room)).frame(maxWidth: .infinity)
             }
             .leavesFocusToItems()

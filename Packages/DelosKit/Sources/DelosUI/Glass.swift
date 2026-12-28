@@ -39,6 +39,15 @@ extension EnvironmentValues {
     @Entry var glassFlat = false
     /// What is in here lies on a large glass surface (``View/onGlassPanel()``).
     @Entry var glassPanel = false
+    /// Counts the Liquid Glass drawn in here (the tests); nil in the app.
+    @Entry var glassProbe: GlassProbe?
+}
+
+/// How often Liquid Glass was drawn with its backdrop ([live]) and in a layer of the edge dissolve, where it turns grey ([layered]).
+@MainActor final class GlassProbe {
+    private(set) var live = 0, layered = 0
+
+    func note(inLayer: Bool) { if inLayer { layered += 1 } else { live += 1 } }
 }
 
 extension View {
@@ -70,6 +79,8 @@ struct GlassShape<S: Shape>: View {
     @Environment(\.glassOverMedia) private var overMedia
     @Environment(\.glassFlat) private var flat
     @Environment(\.glassPanel) private var onPanel
+    @Environment(\.inDissolveLayer) private var inLayer
+    @Environment(\.glassProbe) private var probe
     @Environment(\.delosColors) private var colors
 
     init(_ shape: S, tint: RGBA, role: GlassRole = .control, share: Double? = nil, part: Part = .whole) {
@@ -83,7 +94,10 @@ struct GlassShape<S: Shape>: View {
     var body: some View {
         ZStack {
             if #available(iOS 26, tvOS 26, macOS 26, *), !flat, !LightLook.on, !GlassDetail.stacked(role, onPanel: onPanel) {
-                if part != .tint { Color.clear.glassEffect(look.glass, in: shape) }
+                if part != .tint {
+                    let _ = probe?.note(inLayer: inLayer)
+                    Color.clear.glassEffect(look.glass, in: shape)
+                }
                 // The tint lies over the glass as a plain translucent fill. As the glass's own tint (`Glass.tint`) it turned the
                 // glass into a solid grey plate that showed nothing of the background (owner, 2026-12-15)
                 if part != .glass, let fill = look.fill { shape.fill(fill.color) }

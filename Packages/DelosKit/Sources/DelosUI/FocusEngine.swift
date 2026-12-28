@@ -649,9 +649,8 @@ struct FocusScroll<Content: View>: View {
     /// The items dissolve in the faded edges (``EdgeDissolve``); false for a whole-screen or content-area column (inside elements
     /// yes, whole-screen scroll no).
     var dissolve = true
-    /// The content dissolves as one (a menu, a dialog, a short row: its dividers and texts too); false for content that may be
-    /// longer than a GPU texture (a grid of many tiles), whose focusable items then dissolve each on its own.
-    var dissolvesWhole = true
+    /// What of the content is drawn into a layer to dissolve.
+    var dissolves = DissolveScope.whole
     /// Where the focused item's start rests, stage pixels from the viewport's start (the home row's anchor, Android
     /// `AnchorBringIntoView`); nil centres it.
     var anchor: Double?
@@ -669,11 +668,13 @@ struct FocusScroll<Content: View>: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(axis == .horizontal ? .horizontal : .vertical, showsIndicators: false) {
+                let whole = dissolves == .whole
                 content()
+                    .environment(\.dissolveMirrored, dissolves == .parts)
                     // The scroll view around this one cannot dissolve it as an item (a layer draws no scroll view): its content
                     // dissolves by that fade too
-                    .edgeDissolveItem(across: dissolvesWhole && around?.axis != axis ? around : nil, room: EdgeDissolve.focusRoom)
-                    .edgeDissolveItem(room: dissolvesWhole ? EdgeDissolve.focusRoom : 0, whole: dissolvesWhole)
+                    .edgeDissolveItem(across: whole && around?.axis != axis ? around : nil, room: EdgeDissolve.focusRoom)
+                    .edgeDissolveItem(room: whole ? EdgeDissolve.focusRoom : 0, whole: whole)
                     .modifier(ScrollRoom(name: room))
                     .focusDrivenScroll()
             }

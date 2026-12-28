@@ -278,7 +278,7 @@ struct CircleRow<Content: View>: View {
             ViewThatFits(in: .horizontal) {
                 row
                 // The cut edges fade over 40 px where circles go on behind them; the mask reaches over the glow room
-                FocusScroll(axis: .horizontal, fades: FadeEdges(40), bleed: 40) { row }.scrollClipDisabled().leavesFocusToItems()
+                FocusScroll(axis: .horizontal, fades: FadeEdges(40), bleed: 40, dissolves: .parts) { row }.scrollClipDisabled().leavesFocusToItems()
             }
         }
     }
@@ -345,7 +345,7 @@ struct LogoRow<Row: View>: View {
             FocusScroll(axis: .horizontal,
                         fades: FadeEdges(start: FadeEdge(solid: c.logoStartFade(safeLeft: stage.safe.leading)),
                                          end: FadeEdge(solid: RowFade.endSolid, clear: RowFade.endClear)),
-                        anchor: start) {
+                        dissolves: .parts, anchor: start) {
                 row.padding(.leading, stage.px(start)).padding(.trailing, stage.px(end))
                     .padding(.vertical, stage.px(c.glowRoom))
             }

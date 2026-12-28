@@ -198,12 +198,26 @@ extension EnvironmentValues {
     /// (AppKit and UIKit draw it) nor its whole content (a long row exceeds a GPU texture). Nil outside such a scroll view and
     /// inside an item that dissolves already.
     @Entry var scrollDissolve: FadeDissolve?
-    /// The item dissolves through a static mirror of its own (``View/edgeDissolveMirrored(room:mirror:)``): the
-    /// ``FocusItem`` around it leaves it alone.
+    /// The item dissolves through a static mirror of its own (``View/edgeDissolveMirrored(room:mirror:)``) or part by part
+    /// (``DissolveScope/parts``): the ``FocusItem`` around it leaves it alone.
     @Entry var dissolveMirrored = false
+    /// This view is drawn into a layer of the dissolve, where Liquid Glass sees no backdrop: no glass may be drawn there (``GlassProbe``).
+    @Entry var inDissolveLayer = false
     /// The items keep their layer while nothing of them dissolves. iPhone Duo's picture moves to the inner display as the device opens, and an
     /// item whose effect was switched off was not drawn there until it moved (iOS 27.2).
     @Entry var dissolveStays = false
+}
+
+/// What of a dissolving scroll view goes into a layer (``FocusScroll``).
+enum DissolveScope {
+    /// The content as one (a menu, a dialog, a short row: its dividers and texts too). For content without glass.
+    case whole
+    /// Every focusable item on its own, for content that may be longer than a GPU texture (a grid of many tiles). For items without glass.
+    case items
+    /// What lies on each item's glass (its icon, text or picture), marked by ``SwiftUI/View/edgeDissolvePart()``; the glass itself stays
+    /// out of every layer and only fades. For a row of glass: Liquid Glass in a layer sees no backdrop and turns into a grey plate, which
+    /// the start screen's circles did, all of them, once their row was long enough to scroll.
+    case parts
 }
 
 /// The dissolve of an element's faded strips drawn on the element itself (``EdgeDissolve``): its content blurred by
@@ -384,6 +398,7 @@ private extension View {
     /// of layer around it; the items inside it do not dissolve again.
     func dissolvedItem(_ dissolve: FadeDissolve, room: Double, displayScale: Double, stays: Bool = false) -> some View {
         environment(\.scrollDissolve, nil)
+            .environment(\.inDissolveLayer, true)
             .padding(room)
             .visualEffect { [dissolve, displayScale] effect, proxy in
                 let axis = dissolve.axis, horizontal = axis == .horizontal
@@ -424,6 +439,12 @@ extension View {
     /// inside.
     func edgeDissolveItem(room: Double = 0, whole: Bool = true) -> some View {
         modifier(EdgeDissolveItem(room: room, whole: whole))
+    }
+
+    /// This part of an item with glass dissolves on its own where the scroll view's edges fade (``DissolveScope/parts``): what lies on the
+    /// glass, never the glass. Nothing in any other scroll view, whose items dissolve whole.
+    func edgeDissolvePart() -> some View {
+        edgeDissolveItem(room: EdgeDissolve.focusRoom).environment(\.dissolveMirrored, false)
     }
 
     /// This item of a dissolving scroll view dissolves through [mirror], a second instance of it made from its own values (no state

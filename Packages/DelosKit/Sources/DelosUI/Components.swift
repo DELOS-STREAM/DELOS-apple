@@ -143,6 +143,7 @@ struct CircleItem: View {
                 // The focused circle's label slides right for the grown ring's air, in step with the circle's growth (the focus
                 // duration with the ease-out, never the spring's overshoot; reduced motion: at once); only its label moves
                 CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: true, lit: lit, focused: focused, sentence: sentence)
+                    .edgeDissolvePart()
                     .duoTravel("label-\(name)", wraps: true, pair: "circle-\(name)")
                     .labelSlide(focused, distance: CircleRowLayout.labelSlide, axis: .horizontal)
             }
@@ -157,7 +158,7 @@ struct CircleItem: View {
                                        width: spill > 0 && CircleItemText.cuts([label], width: item, stage, size: labelSize) ? item + spill : item, size: labelSize)
             VStack(spacing: stage.px(labelGap ?? CircleRowLayout.labelGap(side))) {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
-                text.duoTravel("label-\(name)", wraps: true, pair: "circle-\(name)", anchor: .top).labelSlide(focused, distance: CircleRowLayout.labelSlide)
+                text.edgeDissolvePart().duoTravel("label-\(name)", wraps: true, pair: "circle-\(name)", anchor: .top).labelSlide(focused, distance: CircleRowLayout.labelSlide)
             }
             .frame(width: stage.px(item))
             .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: CirclePress(focused: focused, pressed: pressed))
@@ -170,7 +171,7 @@ struct CircleItem: View {
     private func circle(side: Double, iconSize: Double, badgeScale: Double) -> some View {
         ZStack {
             if let avatar {
-                AvatarBadge(avatar: avatar, size: side, iconSize: iconSize)
+                AvatarBadge(avatar: avatar, size: side, iconSize: iconSize).edgeDissolvePart()
             } else {
                 // `glass(colors.surface2)` on Android: the surface token over a blurred background; here Liquid Glass with the one
                 // light glass tint (owner, 2026-12-19: the token at its whole alpha covered the circles)
@@ -179,7 +180,7 @@ struct CircleItem: View {
                         .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
                         .background { RestShadow(focused: focused) }
                 }
-                SymbolView(symbol: icon, size: iconSize, color: colors.text, filled: focused)
+                SymbolView(symbol: icon, size: iconSize, color: colors.text, filled: focused).edgeDissolvePart()
             }
         }
         .frame(width: stage.px(side), height: stage.px(side))
@@ -223,6 +224,7 @@ struct CircleItem: View {
             SymbolView(symbol: Symbols.check, size: 26 * scale, color: colors.onAccent2)
         }
         .frame(width: stage.px(badge), height: stage.px(badge))
+        .edgeDissolvePart()
         .duoKeepsSize(avatar != nil)
         .offset(x: stage.px(side - edge - badge / 2), y: stage.px(edge - badge / 2))
         .transition(reduceMotion ? .opacity : .scale(scale: Motion.popFromPill).combined(with: .opacity))

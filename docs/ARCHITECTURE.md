@@ -350,7 +350,7 @@ The shared patterns (Android docs/DESIGN_SYSTEM.md, "Patterns": one implementati
 | Anchored row inertia, long-press menu at rest | `AnchorRow.swift`: `RowAnchor`, `View.anchoredRow(_:position:)`, `AnchorRow.menuRest` | `AnchorRowTests` |
 | Directional fade-through | `AnyTransition.directionalFadeThrough(travel:distance:)`, `Motion.infoTravel` | `AnchorRowTests` |
 | Unified list fades | `View.scrollEdgeFade(_:_:growth:outset:)` | `SettingsListFadeTests` |
-| Edge dissolve | `EdgeDissolve.swift` + `EdgeDissolve.metal`: `EdgeFadeMask(dissolve:)`, `scrollEdgeFade(dissolve:)`, `View.edgeDissolveItem(room:whole:)`, `View.edgeDissolve(_:)` | `EdgeDissolveTests`, `EdgeDissolveSceneTests`, `AppearanceTests` |
+| Edge dissolve | `EdgeDissolve.swift` + `EdgeDissolve.metal`: `EdgeFadeMask(dissolve:)`, `scrollEdgeFade(dissolve:)`, `DissolveScope`, `View.edgeDissolveItem(room:whole:)`, `View.edgeDissolvePart()`, `View.edgeDissolve(_:)` | `EdgeDissolveTests`, `EdgeDissolveSceneTests`, `DissolvingGlassTests`, `AppearanceTests` |
 
 A breathing group rests at its design gap (never under 24) and opens the gaps beside its focused element by
 `Breathing.target` (its edge at the focus spring's top keeps the air): an element signals its look and whether it is lit
@@ -3649,7 +3649,16 @@ lies in a strip: every `FocusItem`, with 60 px of layer for its ring and glow (`
 not focusable by `edgeDissolveItem` (section headings, help text, the PIN step, benchmark rows); a `FocusScroll` dissolves its
 short content as one (the artwork grid, which may be long, per tile), and a `TabRow` its tabs with the selected tab's pill (touch
 tabs are plain buttons, no `FocusItem`). Whatever is visible in a dissolving scroll view and is no dissolve item only fades, never
-blurs. Every pass of `delosEdgeDissolve` is built by `EdgeDissolve.shader`, so no call disagrees with the Metal function's
+blurs.
+
+**Glass never goes into a layer of the dissolve.** Liquid Glass in a layer sees no backdrop and turns into a grey plate, also far from the
+edges: the start screen's circles did, all of them, with six consoles or PCs on an iPhone (2026-12-28). A row whose items have glass says
+`FocusScroll(dissolves: .parts)`: each item marks what lies on its glass (icon, text, picture) with `edgeDissolvePart()`, which blurs at the
+edge, while the glass, its shadow and its glow stay live and only fade with the mask. So do the rows of circles (`CircleRow`, `LogoRow`), the
+stream menu's dock and the search's scrolling keys. Check a row of glass with so many items that it scrolls, not only with the two it has in
+a demo (`-DelosPSHosts 6`, `-DelosDemoPCs 6`). `DissolvingGlassTests` counts the glass drawn in a layer (`GlassProbe`).
+
+Every pass of `delosEdgeDissolve` is built by `EdgeDissolve.shader`, so no call disagrees with the Metal function's
 arguments. An item outside the strips gets no layer, and a layer
 is drawn again only when its content changes (a scroll, an animation), not at rest. Off, Low Power Mode and reduced motion
 (the profile's Animations or the system's Reduce Motion) draw the plain fade (`EdgeDissolve.sigma`). Apple TV dissolves and

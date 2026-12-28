@@ -537,7 +537,7 @@ struct StreamMenu: View {
             // and an edge fades where tiles go on behind it
             let room = 110.0
             return AnyView(
-                FocusScroll(axis: .horizontal, fades: FadeEdges(DockGeometry.fade)) {
+                FocusScroll(axis: .horizontal, fades: FadeEdges(DockGeometry.fade), dissolves: .parts) {
                     row
                         .padding(.leading, stage.px(DockGeometry.scrollSide))
                         .padding(.trailing, stage.px(DockGeometry.scrollSide))
@@ -899,12 +899,6 @@ struct DockTile: View {
         ZStack {
             lights(shape: shape, on: on)
                 .frame(width: stage.px(D.tile), height: stage.px(D.tile))
-                .background {
-                    if !platesBehind || liftCopy {
-                        DockPlateBase(focused: focused)
-                        GlassShape(shape, tint: colors.surface2)
-                    }
-                }
                 .overlay {
                     ZStack(alignment: .topTrailing) {
                         SymbolView(symbol: spec.icon, size: D.icon, color: on ? colors.accentText : colors.text, filled: focused)
@@ -915,6 +909,13 @@ struct DockTile: View {
                                 .offset(x: -stage.px(D.pillRight), y: stage.px(D.pillTop))
                                 .fixedSize()
                         }
+                    }
+                }
+                .edgeDissolvePart()
+                .background {
+                    if !platesBehind || liftCopy {
+                        DockPlateBase(focused: focused)
+                        GlassShape(shape, tint: colors.surface2)
                     }
                 }
                 .modifier(DockTileMotion(state: DockTileState(focused: focused, pressed: pressed), entrance: entrance))
@@ -934,6 +935,7 @@ struct DockTile: View {
                 // The label fades to gold and back; its shadow stays the same
                 .stillShadow(key: LabelKey(text: words, size: stage.tpx(D.labelSize), fit: labelFit), color: .black.opacity(0.6),
                              radius: stage.px(6), y: stage.px(2))
+                .edgeDissolvePart()
                 // Centred on its lines' middle, the first line where a one-line label stands
                 .offset(y: stage.px(D.tile / 2 + D.labelGap + 18
                     + (stage.textStagePx(D.labelSize) * Double(labelFit.lines) - D.labelSize) * M.labelLineHeight / 2))

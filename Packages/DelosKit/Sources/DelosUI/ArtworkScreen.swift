@@ -884,7 +884,7 @@ private struct ArtworkGridView: View {
                     // The top and bottom edges fade where tiles go on behind them
                     // Many tiles may be longer than a GPU texture: each tile dissolves on its own (``EdgeDissolve``)
                     FocusScroll(axis: .vertical, fades: FadeEdges(start: FadeEdge(solid: edges?.fadeTop ?? 30), end: FadeEdge(solid: edges?.fadeBottom ?? 70)),
-                                dissolvesWhole: false, anchor: edges?.before, room: duo == nil ? nil : "grid") {
+                                dissolves: .items, anchor: edges?.before, room: duo == nil ? nil : "grid") {
                         VStack(alignment: .leading, spacing: stage.px(layout.gapY)) {
                             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                                 HStack(spacing: stage.px(layout.gapX)) {

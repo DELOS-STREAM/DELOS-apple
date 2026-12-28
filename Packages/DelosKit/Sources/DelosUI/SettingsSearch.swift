@@ -499,7 +499,7 @@ struct SettingsSearchView: View {
                         keyRows(fit).modifier(keysTop)
                     case .scroll:
                         // The edges fade only while rows are beyond them
-                        FocusScroll(axis: .vertical, fades: FadeEdges(LetterPicker.scrollFade)) { keyRows(fit) }
+                        FocusScroll(axis: .vertical, fades: FadeEdges(LetterPicker.scrollFade), dissolves: .parts) { keyRows(fit) }
                             .leavesFocusToItems()
                             .frame(height: stage.px(fit.keysHeight))
                             .modifier(keysTop)
@@ -755,6 +755,7 @@ private struct KeyFace: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .edgeDissolvePart()
             .groupedGlass(Self.shape(stage), tint: focused ? colors.surface2 : colors.surface)
             .overlay(
                 Self.shape(stage).strokeBorder(colors.accent.color, lineWidth: stage.px(ring))

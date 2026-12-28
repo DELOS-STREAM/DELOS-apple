@@ -124,6 +124,10 @@ enum DemoHarness {
         hosts.demoInstall(id: "demo-pc-2", name: "Living room PC", online: false,
                           // Never loaded, so its library says that the PC is offline
                           apps: UserDefaults.standard.string(forKey: "DelosScreen") == "homeoffline" ? nil : [], running: 0)
+        // -DelosDemoPCs 6: more paired PCs, for a start row that scrolls
+        for index in 2..<max(UserDefaults.standard.integer(forKey: "DelosDemoPCs"), 2) {
+            hosts.demoInstall(id: "demo-pc-\(index + 1)", name: "PC \(index + 1)", online: index % 2 == 0, apps: [], running: 0)
+        }
         profiles.setDefaultPC(hostID)
         seedPlayed(profile: profiles.current?.id)
     }
