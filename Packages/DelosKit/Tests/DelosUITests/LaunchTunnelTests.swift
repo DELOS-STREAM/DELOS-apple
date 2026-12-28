@@ -106,7 +106,7 @@ import Metal
 /// The tunnels as Metal draws them.
 @Suite(.serialized) struct TunnelRendererTests {
     private static let sides: [(name: String, colours: TunnelColours)] = [
-        ("pc", TunnelColours(DelosColors(palette: .delos, dark: true))), ("playstation", .playStation)]
+        ("pc", TunnelColours(DelosColors(palette: .delos, dark: true))), ("playstation", .playStation), ("xbox", .xbox)]
 
     /// The prototype's `LOADER.shot`: flown at this speed since the start.
     private static func frame(progress: Double, time: Double, opening: Double) -> TunnelFrame {

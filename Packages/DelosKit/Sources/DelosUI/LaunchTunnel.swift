@@ -97,6 +97,18 @@ struct TunnelColours: Equatable, Sendable {
     static let playStation = TunnelColours(.playStation(dark: true), shades: Shades(
         deep: hsl(220, 90, 24), main: hsl(212, 100, 59), accent: hsl(200, 100, 70), third: hsl(238, 90, 68),
         white: RGBA(red: 0.90, green: 0.96, blue: 1)))
+
+    /// The greens of the XBOX side's wave with its white (`XboxColors.kt:10 · XBOX_TUNNEL`). Nothing takes it until that side exists here. Android's
+    /// `line` (the wave's white, for its renderer before Android 13) has no use in the tunnels.
+    static let xbox: TunnelColours = {
+        func hex(_ value: Int) -> RGBA {
+            RGBA(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
+        }
+        var colours = TunnelColours(ground: hex(0x050805), deep: hex(0x4F9A12), body: hex(0x1C9A1C), accent: hex(0x8CC00A), shades: Shades(
+            deep: hex(0x0A4F0A), main: hex(0x1A9A1A), accent: hex(0xA6DC12), third: hex(0x5DB015), white: RGBA(red: 0.95, green: 1, blue: 0.88)))
+        colours.deepGain = 0.9
+        return colours
+    }()
 }
 
 /// The dust of a tunnel (`TunnelRenderer.android.kt:117 · Dust`): how many particles, in how many [streams] (0: everywhere) of which [spread] and
