@@ -3,7 +3,6 @@ import DelosCore
 import DelosData
 import DelosHost
 import Foundation
-import Network
 import SwiftUI
 
 /// The notice of a poor connection over the running stream (`notificationOverlay` of DELOS for Android, activity_game.xml:39-51):
@@ -58,36 +57,6 @@ enum StreamWarnings {
     static func connection(_ status: ConnectionStatus, bitrateKbps: Int, disabled: Bool) -> String? {
         guard status == .poor, !disabled else { return nil }
         return bitrateKbps > 5000 ? L("slow_connection_msg") : L("poor_connection_msg")
-    }
-}
-
-/// Whether the network in use costs by the byte (`ConnectivityManager.isActiveNetworkMetered` of Android): an expensive
-/// path (cellular, a personal hotspot) or one in Low Data Mode.
-enum NetworkPath {
-    static func isMetered() async -> Bool {
-        let monitor = NWPathMonitor()
-        let metered = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            let once = OnceFlag()
-            monitor.pathUpdateHandler = { path in
-                if once.take() { continuation.resume(returning: path.isExpensive || path.isConstrained) }
-            }
-            monitor.start(queue: DispatchQueue(label: "io.github.meitoncz.delos.metered"))
-        }
-        monitor.cancel()
-        return metered
-    }
-}
-
-/// Lets one of several callbacks through.
-private final class OnceFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var taken = false
-
-    func take() -> Bool {
-        lock.withLock {
-            defer { taken = true }
-            return !taken
-        }
     }
 }
 

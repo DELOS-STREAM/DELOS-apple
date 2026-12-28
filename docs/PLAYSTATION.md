@@ -50,7 +50,7 @@ their turn (`late`), single missing units concealed, missing units jumped over, 
 underruns (gaps heard), and sound the output dropped as stale (a burst over its 60 ms) or for a full ring.
 
 A packet may repeat earlier Opus units behind its new ones. A copy is used only for a unit that is missing and still to be played
-(`PSAudioJitter.offerRepeat`, counted as `repaired`); before playback starts copies are ignored, because they would fill the
+(`ConsoleAudioJitter.offerRepeat`, counted as `repaired`); before playback starts copies are ignored, because they would fill the
 start depth with older sound. The number of repeats is logged once per stream (`Audio packets: …`). Sound a stall left waiting is
 caught up to the chosen start depth ([ARCHITECTURE.md](ARCHITECTURE.md), `AudioCatchUp`).
 
