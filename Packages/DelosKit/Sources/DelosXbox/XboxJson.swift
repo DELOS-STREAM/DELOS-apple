@@ -175,7 +175,7 @@ extension Json {
             return true
         }
 
-        private mutating func word(_ word: StaticString, _ value: Json) -> Json? {
+        private mutating func literal(_ word: StaticString, _ value: Json) -> Json? {
             let count = word.utf8CodeUnitCount
             guard at + count <= bytes.count, memcmp(bytes.baseAddress! + at, word.utf8Start, count) == 0 else { return nil }
             at += count
@@ -189,9 +189,9 @@ extension Json {
             case UInt8(ascii: "{"): return object(depth: depth)
             case UInt8(ascii: "["): return list(depth: depth)
             case UInt8(ascii: "\""): return string().map(Json.text)
-            case UInt8(ascii: "t"): return word("true", .flag(true))
-            case UInt8(ascii: "f"): return word("false", .flag(false))
-            case UInt8(ascii: "n"): return word("null", .null)
+            case UInt8(ascii: "t"): return literal("true", .flag(true))
+            case UInt8(ascii: "f"): return literal("false", .flag(false))
+            case UInt8(ascii: "n"): return literal("null", .null)
             default: return number()
             }
         }
