@@ -1,5 +1,24 @@
 import Foundation
 
+/// A game the store looks up (MetadataSubject of DELOS for Android): `key` names its record. `match` picks the providers' entry for `name`, which is
+/// only asked for when a search is due. `timeOnly`: neither HDR facts nor Steam's tags are asked for.
+package struct MetadataSubject: Sendable {
+    let key: String
+    let name: @Sendable () async -> String
+    let timeOnly: Bool
+    let match: @Sendable (_ name: String, _ candidates: [MetadataCandidate]) -> MetadataCandidate?
+
+    package init(key: String, name: @escaping @Sendable () async -> String, timeOnly: Bool,
+                 match: @escaping @Sendable (_ name: String, _ candidates: [MetadataCandidate]) -> MetadataCandidate?) {
+        self.key = key; self.name = name; self.timeOnly = timeOnly; self.match = match
+    }
+
+    /// A PC's game, known by its title.
+    init(title: String) {
+        self.init(key: MetadataPolicy.literalKey(title), name: { title }, timeOnly: false) { MetadataPolicy.chooseMatch(hostName: $0, candidates: $1) }
+    }
+}
+
 /// Title identities belong to the host, while provider identities and manual choices belong to this store.
 /// No host refresh, artwork fetch or UI work is started by constructing it.
 public actor MetadataStore {
@@ -40,8 +59,9 @@ public actor MetadataStore {
     public nonisolated var available: Bool { providers.available }
 
     /// Returns cached state without starting a network request. Call again after a completed operation for its state.
-    public func state(for title: String) async -> GameMetadataState {
-        let key = Self.key(title)
+    public func state(for title: String) async -> GameMetadataState { await state(key: Self.key(title)) }
+
+    private func state(key: String) async -> GameMetadataState {
         if let state = states[key] { return state }
         let bytes = await cache.data(for: key)
         if let state = states[key] { return state }
@@ -60,7 +80,29 @@ public actor MetadataStore {
     public func lookup(title: String, force: Bool = false, builtIn: Bool = false) async throws -> GameMetadataState {
         if builtIn || Self.isBuiltIn(title) { return GameMetadataState(resolved: true) }
         guard !Self.key(title).isEmpty else { return GameMetadataState(resolved: true) }
-        return try await operation(title: title, coalesce: true) { try await self.refresh(title: title, force: force) }
+        return try await lookup(MetadataSubject(title: title), force: force)
+    }
+
+    private func lookup(_ game: MetadataSubject, force: Bool) async throws -> GameMetadataState {
+        try await operation(key: game.key, coalesce: true) { try await self.refresh(game, force: force) }
+    }
+
+    /// The record of [game]: from the device, looked up or refreshed when that is due, and with the matched entry's details.
+    package func record(_ game: MetadataSubject) async -> GameMetadata? {
+        _ = try? await lookup(game, force: false)
+        _ = await details(key: game.key)
+        return states[game.key]?.data
+    }
+
+    /// What the device has of [game], however old.
+    package func kept(_ game: MetadataSubject) async -> GameMetadata? { await state(key: game.key).data }
+
+    /// Nothing of any game stays, in memory or on the device.
+    package func forget() async {
+        for one in pending.values { one.task.cancel() }
+        for one in pending.values { _ = try? await one.task.value }
+        states = [:]
+        await cache.removeAll()
     }
 
     public func search(_ query: String) async throws -> [MetadataCandidate] {
@@ -72,17 +114,19 @@ public actor MetadataStore {
     @discardableResult
     public func select(title: String, candidate: MetadataCandidate) async throws -> GameMetadataState {
         guard !candidate.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw MetadataError.invalidRequest }
-        return try await operation(title: title, coalesce: false) {
-            guard self.providers.available else { return await self.unavailable(title: title) }
-            return try await self.selectCandidate(title: title, candidate: candidate)
+        let game = MetadataSubject(title: title)
+        return try await operation(key: game.key, coalesce: false) {
+            guard self.providers.available else { return await self.unavailable(key: game.key) }
+            return try await self.selectCandidate(game, candidate: candidate)
         }
     }
 
     @discardableResult
     public func reset(title: String) async throws -> GameMetadataState {
-        try await operation(title: title, coalesce: false) {
-            await self.clear(title: title)
-            return try await self.refresh(title: title, force: true)
+        let game = MetadataSubject(title: title)
+        return try await operation(key: game.key, coalesce: false) {
+            await self.clear(key: game.key)
+            return try await self.refresh(game, force: true)
         }
     }
 
@@ -93,9 +137,10 @@ public actor MetadataStore {
     /// The overview's details of [title]'s matched game: the cached ones, fetched first when they are due (none yet, older
     /// than 7 days, or a failed fetch outside its backoff). A failure keeps what was cached and starts the backoff; a game
     /// IGDB does not know is stored as "no details" until the next refresh. Nil without a matched game.
-    public func details(title: String) async -> GameDetails? {
-        let key = Self.key(title)
-        let initial = await state(for: title)
+    public func details(title: String) async -> GameDetails? { await details(key: Self.key(title)) }
+
+    private func details(key: String) async -> GameDetails? {
+        let initial = await state(key: key)
         guard var data = initial.data, let candidate = data.candidate else { return nil }
         guard providers.available, MetadataPolicy.detailsDue(data, now: now()) else { return data.details }
         do {
@@ -110,24 +155,23 @@ public actor MetadataStore {
             current.detailsFailedAt = now()
             data = current
         }
-        try? await persist(data, title: title)
+        try? await persist(data, key: key)
         states[key]?.data = data
         return data.details
     }
 
-    private func unavailable(title: String) async -> GameMetadataState {
-        var state = await state(for: title)
+    private func unavailable(key: String) async -> GameMetadataState {
+        var state = await state(key: key)
         state.loading = false; state.resolved = true; state.error = .unavailable
-        states[Self.key(title)] = state
+        states[key] = state
         return state
     }
-    private func clear(title: String) async {
-        await cache.remove(Self.key(title))
-        states[Self.key(title)] = GameMetadataState()
+    private func clear(key: String) async {
+        await cache.remove(key)
+        states[key] = GameMetadataState()
     }
-    private func operation(title: String, coalesce: Bool,
+    private func operation(key: String, coalesce: Bool,
                            body: @escaping @Sendable () async throws -> GameMetadataState) async throws -> GameMetadataState {
-        let key = Self.key(title)
         if coalesce, let old = pending[key] { return try await Self.value(old.task) }
         let old = pending[key]
         let id = UUID()
@@ -149,11 +193,11 @@ public actor MetadataStore {
         } onCancel: { task.cancel() }
     }
 
-    private func refresh(title: String, force: Bool) async throws -> GameMetadataState {
-        let initial = await state(for: title)
-        guard providers.available else { return await unavailable(title: title) }
+    private func refresh(_ game: MetadataSubject, force: Bool) async throws -> GameMetadataState {
+        let key = game.key
+        let initial = await state(key: key)
+        guard providers.available else { return await unavailable(key: key) }
         if !force && !MetadataPolicy.refreshDue(initial.data, now: now()) { return initial }
-        let key = Self.key(title)
         states[key] = GameMetadataState(data: initial.data, loading: true, resolved: initial.resolved, error: initial.error)
         defer { states[key]?.loading = false }
         do {
@@ -163,14 +207,15 @@ public actor MetadataStore {
                     guard let refreshed = try await self.providers.game(selected.id) else { throw MetadataError.malformedResponse }
                     candidate = refreshed
                 } else {
-                    candidate = MetadataPolicy.chooseMatch(hostName: title, candidates: try await self.providers.search(title))
+                    let name = await game.name()
+                    candidate = game.match(name, try await self.providers.search(name))
                 }
                 try Task.checkCancellation()
                 if let candidate {
-                    return try await self.resolve(title: title, candidate: candidate, manual: initial.data?.manual ?? false,
+                    return try await self.resolve(game, candidate: candidate, manual: initial.data?.manual ?? false,
                                                   previous: initial.data, force: force)
                 }
-                return try await self.save(GameMetadata(updatedAt: self.now()), title: title)
+                return try await self.save(GameMetadata(updatedAt: self.now()), key: key)
             }
         } catch is CancellationError { throw CancellationError() }
         catch {
@@ -178,30 +223,30 @@ public actor MetadataStore {
             var failed = initial.data ?? GameMetadata()
             failed.updatedAt = 0; failed.igdbFailedAt = now()
             // A failed disk write must not defeat the in-memory retry window either.
-            try? await persist(failed, title: title)
+            try? await persist(failed, key: key)
             let result = GameMetadataState(data: failed, resolved: true, error: .updateFailed)
             states[key] = result
             return result
         }
     }
 
-    private func selectCandidate(title: String, candidate: MetadataCandidate) async throws -> GameMetadataState {
-        let key = Self.key(title)
+    private func selectCandidate(_ game: MetadataSubject, candidate: MetadataCandidate) async throws -> GameMetadataState {
+        let key = game.key
         let selected = GameMetadata(candidate: candidate, manual: true)
-        _ = try await save(selected, title: title)
+        _ = try await save(selected, key: key)
         states[key]?.loading = true
         defer { states[key]?.loading = false }
         return try await network.withPermit {
-            try await self.resolve(title: title, candidate: candidate, manual: true, previous: nil, force: true)
+            try await self.resolve(game, candidate: candidate, manual: true, previous: nil, force: true)
         }
     }
 
-    private func resolve(title: String, candidate: MetadataCandidate, manual: Bool,
+    private func resolve(_ game: MetadataSubject, candidate: MetadataCandidate, manual: Bool,
                          previous: GameMetadata?, force: Bool) async throws -> GameMetadataState {
         var result = previous.flatMap { $0.candidate?.id == candidate.id ? $0 : nil } ?? GameMetadata()
         result.candidate = candidate; result.manual = manual; result.igdbFailedAt = 0
         let started = now()
-        if force || !MetadataPolicy.isBackedOff(result.pcgwFailedAt, now: started) {
+        if !game.timeOnly, force || !MetadataPolicy.isBackedOff(result.pcgwFailedAt, now: started) {
             do {
                 result.hdr = try await providers.hdr(steamAppIDs: candidate.steamAppIDs, name: candidate.name)
                 result.pcgwFailedAt = 0
@@ -221,7 +266,7 @@ public actor MetadataStore {
                 result.hltbFailedAt = now()
             }
         }
-        if candidate.steamAppIDs.isEmpty { result.steamTags = []; result.steamFailedAt = 0 }
+        if game.timeOnly || candidate.steamAppIDs.isEmpty { result.steamTags = []; result.steamFailedAt = 0 }
         else if force || !MetadataPolicy.isBackedOff(result.steamFailedAt, now: started) {
             do { result.steamTags = try await providers.steamTags(candidate.steamAppIDs); result.steamFailedAt = 0 }
             catch {
@@ -232,15 +277,15 @@ public actor MetadataStore {
         }
         try Task.checkCancellation()
         result.updatedAt = [result.pcgwFailedAt, result.hltbFailedAt, result.steamFailedAt].contains(where: { $0 > 0 }) ? 0 : now()
-        return try await save(result, title: title)
+        return try await save(result, key: game.key)
     }
-    private func persist(_ data: GameMetadata, title: String) async throws {
-        try await cache.store(JSONEncoder().encode(Record(schema: Self.schema, data: data)), for: Self.key(title))
+    private func persist(_ data: GameMetadata, key: String) async throws {
+        try await cache.store(JSONEncoder().encode(Record(schema: Self.schema, data: data)), for: key)
     }
-    private func save(_ data: GameMetadata, title: String) async throws -> GameMetadataState {
-        try await persist(data, title: title)
+    private func save(_ data: GameMetadata, key: String) async throws -> GameMetadataState {
+        try await persist(data, key: key)
         let state = GameMetadataState(data: data, resolved: true, error: Self.problem(data))
-        states[Self.key(title)] = state
+        states[key] = state
         return state
     }
     private static func problem(_ data: GameMetadata?) -> MetadataProblem? {

@@ -89,6 +89,9 @@ public actor DiskCache {
         try? files.removeItem(at: file(key))
     }
 
+    /// Empties the folder.
+    package func removeAll() { try? files.removeItem(at: directory) }
+
     /// The bytes the folder holds now.
     public func totalBytes() -> Int64 { entries().reduce(0) { $0 + $1.size } }
 

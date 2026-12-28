@@ -11,6 +11,9 @@ dd="${DELOS_DERIVED_DATA:-/tmp/delos-dd}"
 echo "== package tests (swift test)"
 (cd Packages/DelosKit && swift test --quiet)
 
+echo "== package without XBOX play (DELOS_XBOX=0)"
+(cd Packages/DelosKit && DELOS_XBOX=0 swift build --quiet --scratch-path .build/without-xbox)
+
 echo "== core tests (delos-common-c)"
 # The video packet counters of the statistics (#10): FEC recovered/failed, out of sequence and invalid must count
 sh ThirdParty/delos-common-c/tools/rtp_video_stats_test.sh >/dev/null
@@ -28,6 +31,8 @@ xcodebuild -quiet -project DELOS.xcodeproj -scheme DELOS -configuration Debug \
 tv="$dd/Build/Products/Debug-appletvsimulator/DELOS.app"
 otool -L "$tv/DELOS" $(ls "$tv/DELOS.debug.dylib" 2>/dev/null) | grep -q '/AVKit.framework/' \
     || { echo "The tvOS app does not link AVKit"; exit 1; }
+# A Debug build has XBOX play: what tools/xbox/check_absent.py looks for in a release has to be found in it
+python3 tools/xbox/check_absent.py --present "$tv"
 
 echo "== app build: macOS (ad hoc signed)"
 DELOS_MAC_DERIVED_DATA="$dd-mac" sh tools/mac.sh build
