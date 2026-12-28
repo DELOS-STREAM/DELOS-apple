@@ -7,6 +7,11 @@ struct ResultText: Equatable, Sendable {
     let title: String
     let sentence: String
     let details: String?
+
+    /// The same with one more technical line under the details; nil: none.
+    func adding(_ detail: String?) -> ResultText {
+        detail.map { ResultText(title: title, sentence: sentence, details: (details.map { $0 + "\n\n" } ?? "") + $0) } ?? self
+    }
 }
 
 /// Why a stream could not start before the streaming core connected: the PC's answers to the launch (the messages of
@@ -111,6 +116,14 @@ enum StreamText {
         switch error {
         case .cancelled:
             return nil
+        #if DELOS_XBOX
+        case let .consoleFailed(stage, detail):
+            // Nothing about a PC (`describeConsoleStreamFailure`)
+            return ResultText(title: L("stream_result_start_title"), sentence: L("stream_result_connecting_console"),
+                              details: L("stream_result_failed_stage", stage, -1) + "\n\n" + detail)
+        #else
+        case .consoleFailed: return nil
+        #endif
         case let .playStationInternet(stage, detail):
             // Internet play names its step and the reason (PsInternetRoute.failedStage of DELOS for Android)
             let text = stageFailure(stage: stage, errorCode: -1)
@@ -141,6 +154,15 @@ enum StreamText {
             return stageFailure(stage: StreamStage.platformInit.name, errorCode: -1)
         }
     }
+
+    #if DELOS_XBOX
+    /// A console's running stream that was lost (`describeConsoleStreamFailure` without a stage); nil for a normal end.
+    static func consoleTermination(_ termination: StreamTermination) -> ResultText? {
+        if termination == .graceful { return nil }
+        guard let text = self.termination(termination) else { return nil }
+        return ResultText(title: L("stream_result_lost_title"), sentence: L("stream_result_ended_console"), details: text.details)
+    }
+    #endif
 
     /// A running stream that ended without the player; nil for a normal end (the PC closed the game or the stream). A network
     /// the connection test found [blocked] supersedes any other explanation (StreamResult.kt:136-140).
@@ -209,6 +231,31 @@ enum StageLines {
         /// Internet play's steps (PsRemoteStep.stage, StreamLoader.STAGE_LINES of DELOS for Android); both holes share theirs.
         case internetSignIn, internetFind, internetSession, internetNat, internetWake, internetHole, internetRegister, internetCtrl,
              internetSwitch
+        #if DELOS_XBOX
+        case xboxSession, xboxWake, xboxConnection
+        #if DELOS_XBOX_CLOUD
+        case xboxCloudSignIn, xboxCloudQueue, xboxCloudMachine, xboxCloudConnection
+        #endif
+        #endif
+
+        /// The name of the stage it tells of (``ConsoleStage/named(_:)``); nil: the group is not found by a name.
+        var stage: String? {
+            switch self {
+            case .videoStream: "video stream"
+            #if DELOS_XBOX
+            case .xboxSession: "xbox session"
+            case .xboxWake: "xbox wake"
+            case .xboxConnection: "xbox connection"
+            #if DELOS_XBOX_CLOUD
+            case .xboxCloudSignIn: "xbox cloud sign-in"
+            case .xboxCloudQueue: "xbox cloud queue"
+            case .xboxCloudMachine: "xbox cloud machine"
+            case .xboxCloudConnection: "xbox cloud connection"
+            #endif
+            #endif
+            default: nil
+            }
+        }
     }
 
     private static var told: [Group: Int] = [:]
@@ -230,6 +277,7 @@ enum StageLines {
         case .wake: .playStationWake
         case .session: .playStationSession
         case .internet(let name): internetGroup(name)
+        case .named(let name): Group.allCases.first { name.lowercased() == $0.stage } ?? .playStationSession
         }
     }
 
@@ -269,6 +317,17 @@ enum StageLines {
             [L("stream_loader_lines_unlocking_0", pc), L("stream_loader_lines_unlocking_1", pc)]
         case .previousStream:
             [L("stream_loader_lines_previous_stream")]
+        #if DELOS_XBOX
+        case .xboxSession: (0..<3).map { L("stream_loader_lines_xbox_session_\($0)", pc) }
+        case .xboxWake: (0..<3).map { L("stream_loader_lines_xbox_wake_\($0)", pc) }
+        case .xboxConnection: (0..<3).map { L("stream_loader_lines_xbox_connection_\($0)", pc) }
+        #if DELOS_XBOX_CLOUD
+        case .xboxCloudSignIn: (0..<3).map { L("stream_loader_lines_xbox_cloud_sign_in_\($0)", pc) }
+        case .xboxCloudQueue: (0..<3).map { L("stream_loader_lines_xbox_cloud_queue_\($0)", pc) }
+        case .xboxCloudMachine: (0..<3).map { L("stream_loader_lines_xbox_cloud_machine_\($0)", pc) }
+        case .xboxCloudConnection: (0..<3).map { L("stream_loader_lines_xbox_cloud_connection_\($0)", pc) }
+        #endif
+        #endif
         case .playStationWake:
             [L("stream_loader_lines_ps_wake_0", pc), L("stream_loader_lines_ps_wake_1", pc), L("stream_loader_lines_ps_wake_2", pc)]
         case .playStationSession:

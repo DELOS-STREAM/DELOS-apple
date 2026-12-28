@@ -18,6 +18,10 @@ HeroTiltLayer.swift | endless animation | 1 | off: the same, no tilt
 HeroLoop.swift | endless animation | 2 | off: no animated game background is loaded (stillHero)
 PlayStationBackground.swift | clock | 2 | off: LightLook.loops, the still frame without its dust; one of the two runs but while the theme cross-fades, which the light look changes at once
 PlayStationVeil.swift | shader | 1 | bounded: still in the light look and part of one texture (bakedInLightLook)
+Xbox/XboxBackground.swift | clock | 2 | off: LightLook.loops, the link stands still once the still picture is drawn; one of the two runs but while the theme cross-fades, which the light look changes at once
+Xbox/XboxBackground.swift | shader | 1 | light: drawn once for a theme and size, none at rest
+Xbox/XboxStartSide.swift | clock | 1 | off: LightLook.loops, the ghosts of the consoles that load keep one strength
+Xbox/XboxPages.swift | clock | 1 | bounded: one text once a second while a sign-in code is valid
 AmbientPreview.swift | clock | 1 | off: LightLook.loops, the settled light
 AmbientPreview.swift | blur | 2 | bounded: a still picture in the help panel of the Ambient mode rows, drawn when a value changes
 

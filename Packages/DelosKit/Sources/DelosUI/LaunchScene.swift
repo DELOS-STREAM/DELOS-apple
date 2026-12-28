@@ -101,11 +101,11 @@ struct LaunchCard {
     let parameters: String
     /// "Calling up <PC>", told before the first stage.
     let greeting: String
-    /// A PlayStation stream: the tunnel has the side's own colours (``TunnelColours/playStation``).
-    var playStation = false
+    /// The side the stream belongs to: a console's tunnel has colours of its own.
+    var side = PlatformSide.pc
 
     /// What the tunnel and the calm scene are painted with, where the scene wears [colors] (`PlatformSide.kt · tunnelColours`).
-    func tunnelColours(_ colors: DelosColors) -> TunnelColours { playStation ? .playStation : TunnelColours(colors) }
+    func tunnelColours(_ colors: DelosColors) -> TunnelColours { side.tunnelColours(colors) }
 }
 
 enum LaunchText {

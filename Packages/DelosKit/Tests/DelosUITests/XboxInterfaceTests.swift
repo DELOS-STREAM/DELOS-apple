@@ -1,0 +1,257 @@
+#if DELOS_XBOX
+import CoreGraphics
+import DelosCore
+import DelosData
+import Foundation
+import Metal
+import Testing
+@testable import DelosUI
+@testable import DelosXbox
+
+/// The XBOX side of the interface (the tests of `shell/xbox` in DELOS for Android).
+@MainActor @Suite struct XboxInterfaceTests {
+    private let signedIn = XboxAccountState(signedIn: true)
+
+    private func entry(_ status: XboxStatus, _ warnings: Set<XboxWarning> = []) -> XboxEntry {
+        XboxEntry(console: XboxKept(id: "a", name: "a", type: "XboxSeriesX"), status: status, warnings: warnings)
+    }
+
+    // MARK: Lines (XboxLinesTest.kt)
+
+    @Test func aConsolesLineSaysWhatMattersMost() {
+        #expect([XboxStatus.on, .asleep, .off, .unreachable, .unknown].map { XboxLine.of(entry($0), signedIn) } == [.on, .asleep, .off, .unreachable, .checking])
+        let both: Set<XboxWarning> = [.wireless, .away]
+        #expect(XboxLine.of(entry(.asleep, both), signedIn) == .away)
+        #expect(XboxLine.of(entry(.on, [.wireless]), signedIn) == .wireless)
+        // A console that cannot be played needs no warning
+        #expect(XboxLine.of(entry(.off, both), signedIn) == .off)
+    }
+
+    @Test func anUnknownStateSaysWhetherAnAnswerIsStillComing() {
+        var account = XboxAccountState(signedIn: true, failure: .noNetwork)
+        #expect(XboxLine.of(entry(.unknown), account) == .unknown)
+        account.loading = true
+        #expect(XboxLine.of(entry(.unknown), account) == .checking)
+        account.failure = .signedOut
+        #expect(XboxLine.of(entry(.unknown), account) == .signedOut)
+    }
+
+    @Test func onlyAConsoleThatIsOnHasAFullGlyph() {
+        #expect(glyphAlpha(.on) > glyphAlpha(.asleep) && glyphAlpha(.asleep) > glyphAlpha(.off))
+        // A state on its way is no fault of the console
+        #expect(glyphAlpha(.unknown) == 1)
+        #expect(["XboxSeriesS", "XboxSeriesX", "Next"].map(xboxIcon) == [Symbols.consoleXboxS, Symbols.consoleXbox, Symbols.consoleXbox])
+    }
+
+    @Test func theListOfConsolesIsBelievedEmptyOnlyByAnAnswer() {
+        let console = XboxConsole(id: "a", name: "a", type: "XboxSeriesX", power: "On", awayWarning: false, wirelessWarning: false)
+        #expect(XboxListPage.of(signedIn) == .searching)
+        #expect(XboxListPage.of(XboxAccountState(signedIn: true, loading: true, listed: [])) == .searching)
+        #expect(XboxListPage.of(XboxAccountState(signedIn: true, listed: [])) == .none)
+        // A list that is there stays
+        #expect(XboxListPage.of(XboxAccountState(signedIn: true, loading: true, listed: [console], failure: .noNetwork)) == .consoles([console]))
+        #expect(XboxListPage.of(XboxAccountState(signedIn: true, failure: .noNetwork)) == .failed(.service))
+        #expect(XboxListPage.of(XboxAccountState(signedIn: true, failure: .signedOut)) == .failed(.signIn))
+    }
+
+    @Test func theCodeIsReadInTwoHalvesAndItsTimeInMinutes() {
+        #expect(codeHalves("ABCD-1234") == ["ABCD", "1234"] && codeHalves("ABCD123") == ["ABCD", "123"] && codeHalves("-").isEmpty)
+        #expect([900, 59, 0].map(codeTime) == ["15:00", "0:59", "0:00"])
+    }
+
+    #if DELOS_XBOX_CLOUD
+    @Test func theAccountSaysOnlyWhatIsKnownAndOffered() {
+        var player = XboxPlayer(gamertag: "name")
+        // Only an answer of the service says that there is no Game Pass
+        #expect(player.pass == .unknown)
+        (player.plan, player.playtime) = ("Ultimate", XboxPlaytime(left: 680, total: 900))
+        for subscribed in [true, nil] {
+            player.subscribed = subscribed
+            let facts = XboxAccountFacts(player, cloud: true)
+            #expect(facts.plan == "Ultimate" && facts.playtime == player.playtime && !facts.withoutPlan)
+        }
+        #expect(XboxAccountFacts(player, cloud: false).plan == nil && XboxAccountFacts(player, cloud: false).playtime == nil)
+        player.subscribed = false
+        let without = XboxAccountFacts(player, cloud: true)
+        #expect(without.plan == nil && without.playtime == nil && without.withoutPlan && player.pass == .none)
+        #expect(!XboxAccountFacts(player, cloud: false).withoutPlan)
+        #expect([XboxPlaytime(left: 5, total: 0), XboxPlaytime(left: 900, total: 600)].map(\.share) == [0, 1])
+    }
+    #endif
+
+    // MARK: Focus (XboxStartFocusTest.kt)
+
+    private typealias F = XboxStartFocus
+    private func focus(_ account: XboxAccountState? = nil, consoles: [String] = ["a", "b"], cloud: Bool = false, offered: Bool = true, tv: Bool = false) -> XboxStartFocus {
+        let account = account ?? signedIn
+        let kept = consoles.map { XboxKept(id: $0, name: $0, type: "XboxSeriesX") }
+        return XboxStartFocus(XboxStartContent(account, kept: kept, cloud: offered), halves: offered && account.signedIn == true, cloud: cloud, tv: tv)
+    }
+    private let a = XboxStartFocus.console("a"), b = XboxStartFocus.console("b")
+
+    @Test func theLineIsTheConsolesThenAddConsole() {
+        #expect(focus().line == [a, b, F.add])
+        #expect(focus().beside(a, -1) == nil && focus().beside(a, 1) == b && focus().beside(F.add, -1) == b && focus().beside(F.add, 1) == nil)
+        // The settings are not in the line, and a handheld switches the halves with L2 and R2
+        #expect(focus().beside(F.settings, 1) == nil && focus().over == nil)
+    }
+
+    @Test func withoutAnAccountTheCirclesAreTheWaysToSignIn() {
+        let out = XboxAccountState(signedIn: false)
+        #expect(focus(out).line == [F.entry, F.entryCloud] && focus(out, offered: false).line == [F.entry])
+        #expect(focus(out, tv: true).always == [F.settings])
+    }
+
+    @Test func theFocusComesBackToWhereItWas() {
+        let focus = focus()
+        #expect(focus.first(b, "a") == b && focus.first(F.settings, nil) == F.settings)
+        #expect(focus.first("gone", b) == b && focus.first(nil, "gone") == a)
+        // The account is on the other half
+        #expect(focus.first(F.card, nil) == a && self.focus(cloud: true).first(a, a) == F.card)
+    }
+
+    @Test func whileTheListLoadsTheFocusWaitsOnTheSettings() {
+        let loading = XboxAccountState(signedIn: true, loading: true), focus = focus(loading, consoles: [])
+        #expect(focus.waiting && focus.line.isEmpty && focus.first(nil, nil) == F.settings && focus.fromSettings(nil, nil) == nil)
+        #expect(!self.focus(loading, consoles: [], cloud: true).waiting)
+    }
+
+    @Test func onlyAnElementOfNeitherHalfIsGone() {
+        let focus = focus()
+        #expect(focus.gone("removed") == "removed")
+        #expect([a, F.settings, F.card, nil].allSatisfy { focus.gone($0) == nil })
+        #expect(self.focus(offered: false).gone(F.card) == F.card)
+    }
+
+    @Test func upGoesToTheSwitchOnATelevisionAndBackIntoTheLineFromTheSettings() {
+        #expect(focus(tv: true).over == F.halfConsoles && focus(cloud: true, tv: true).over == F.halfCloud)
+        #expect(focus().fromSettings(b, a) == b && focus().fromSettings(F.card, a) == a && focus(cloud: true).fromSettings(b, b) == F.card)
+    }
+
+    // MARK: The switch (XboxHalvesFitTest.kt)
+
+    @Test func theSwitchKeepsItsAirAndGivesWayInHeightBeforeIt() {
+        #expect(XboxSwitchFit.segment(140, text: 27) == 46)
+        for room in 85...98 { #expect(XboxSwitchFit.segment(Double(room), text: 27) + XboxSwitchFit.track + 2 * XboxSwitchFit.air <= Double(room), "\(room)") }
+        // Never lower than its text
+        #expect(XboxSwitchFit.segment(60, text: 34) == 38)
+    }
+
+    // MARK: Starting a console (XboxHandOverTest.kt)
+
+    @Test func whatKeepsAConsoleFromStarting() {
+        #expect(XboxHandOver.problem(.on, signedIn) == nil && XboxHandOver.problem(.asleep, signedIn) == nil && XboxHandOver.problem(.unknown, signedIn) == nil)
+        #expect(XboxHandOver.problem(.off, signedIn) == .off && XboxHandOver.problem(.unreachable, signedIn) == .unreachable)
+        #expect(XboxHandOver.problem(.unknown, XboxAccountState(signedIn: true, failure: .serviceDown)) == .service)
+        let out = XboxAccountState(signedIn: false, failure: .signedOut)
+        #expect([XboxStatus.on, .asleep, .off, .unreachable, .unknown].allSatisfy { XboxHandOver.problem($0, out) == .signIn })
+    }
+
+    /// What the settings ask for reaches the stream: H.264 without HDR, at the chosen size.
+    @Test func aStreamStartsFromTheXboxSettings() {
+        let target = ConsoleStreamTarget.xbox(.console("id"), name: "Living room")
+        #expect(target.side == .xbox && target.settings.codec == .h264 && !target.settings.hdr && target.name == "Living room")
+    }
+
+    // MARK: The stream menu
+
+    @Test func theMenuSpeaksOfThisConsole() {
+        let variant = StreamMenuVariant.xbox
+        #expect(variant.isConsole && variant.side == .xbox && PlatformSide.xbox.menuVariant == variant)
+        #expect(variant.quitKey(leavingQuits: false) == "xbox_menu_sleep" && variant.tourKey(.more, leavingQuits: false) == "stream_tour_more_xbox")
+        #expect(variant.gyroAimHeld == L("xbox_settings_gyro_aim_lt") && variant.extraButton.label == L("xbox_button"))
+        #if DELOS_XBOX_CLOUD
+        #expect(variant.quitKey(leavingQuits: true) == "xbox_menu_quit_game" && variant.tourKey(.quit, leavingQuits: true) == "xbox_tour_quit_game")
+        #endif
+        // The other sides keep their words
+        #expect(StreamMenuVariant.playStation.quitKey(leavingQuits: false) == "ps_menu_rest" && StreamMenuVariant.pc.quitKey(leavingQuits: false) == "stream_menu_tile_quit")
+        #expect(StreamMenuVariant.pc.help(.quit, leavingQuits: false) == nil && StreamMenuVariant.playStation.backKey == "stream_result_back_to_library")
+    }
+
+    @Test func everyStepOfTheStartHasItsLines() {
+        var stages: [XboxConnectionStage] = [.session, .wake, .connection]
+        #if DELOS_XBOX_CLOUD
+        stages += [.cloudSignIn, .cloudQueue, .cloudMachine, .cloudConnection]
+        #endif
+        var seen: Set<StageLines.Group> = []
+        for stage in stages {
+            let group = StageLines.group(ConsoleStage.named(stage.rawValue))
+            #expect(seen.insert(group).inserted, "\(stage) has lines of its own")
+            for line in StageLines.options(group, pcName: "Living room") { #expect(!line.contains("stream_loader") && !line.contains("%"), "\(line)") }
+        }
+        #expect(StageLines.group(ConsoleStage.named(XboxConnectionStage.video.rawValue)) == .videoStream)
+    }
+
+    // MARK: Texts and colours
+
+    @Test func everyTextIsThereInEveryLanguage() {
+        let english = XboxTexts.texts("en")
+        #expect(english.count >= 100)
+        func places(_ text: String) -> [String] { text.matches(of: /%(\d\$)?[@d]/).map { String($0.output.0) }.sorted() }
+        for language in DockLabelsTests.languages {
+            let texts = XboxTexts.texts(language)
+            #expect(Set(texts.keys) == Set(english.keys), "\(language)")
+            for (key, text) in texts {
+                #expect(!text.isEmpty && !text.contains("Xbox"), "\(language) \(key): \(text)")
+                #expect(places(text) == places(english[key] ?? ""), "\(language) \(key): \(text)")
+            }
+        }
+    }
+
+    @Test func theSideReadsInBothThemes() {
+        func ratio(_ color: RGBA, _ under: RGBA) -> Double { Legibility.contrast(Legibility.luminance(color), Legibility.luminance(under)) }
+        for dark in [true, false] {
+            let c = DelosColors.xbox(dark: dark)
+            #expect(c.dark == dark)
+            for text in [c.text, c.text2, c.text3, c.accentText] { #expect(ratio(text, c.bg) >= Legibility.minContrast, "\(text) on \(c.bg)") }
+            #expect(ratio(c.onFill, c.fill) >= Legibility.minContrast && ratio(c.onAccent, c.accent) >= Legibility.minContrast)
+        }
+    }
+
+    // MARK: The background (XboxWavePictureTest.kt, XboxWaveSceneTest.kt)
+
+    /// The prototype's picture at one moment, as its page drew it: 32 columns of points of 1920 x 1080.
+    private struct Moment {
+        let seconds: Double
+        let dark: Bool
+        let colors: [Int]
+    }
+
+    private static let moments: [Moment] = {
+        let url = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixtures/xbox-wave-prototype.txt")
+        return try! String(contentsOf: url, encoding: .utf8).split(separator: "\n").filter { !$0.hasPrefix("#") }.map { line in
+            let parts = line.split(separator: " ")
+            return Moment(seconds: Double(parts[0])!, dark: parts[1] == "dark", colors: parts.dropFirst(2).map { Int($0, radix: 16)! })
+        }
+    }()
+
+    @Test func theWaveIsThePrototypesPicture() async throws {
+        #expect(Self.moments.count == 6)
+        guard MTLCreateSystemDefaultDevice() != nil else { return }
+        let program = try #require(await XboxWaveProgram.shared.value)
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: XboxWaveProgram.format, width: 1920, height: 1080, mipmapped: false)
+        descriptor.usage = .renderTarget
+        descriptor.storageMode = .shared
+        let texture = try #require(program.device.makeTexture(descriptor: descriptor))
+        for moment in Self.moments {
+            let buffer = try #require(program.queue.makeCommandBuffer())
+            program.draw(XboxWave.uniforms(moment.seconds, dark: moment.dark, width: 1920, height: 1080, scale: 1), into: texture, buffer)
+            await withCheckedContinuation { done in
+                buffer.addCompletedHandler { _ in done.resume() }
+                buffer.commit()
+            }
+            var bytes = [UInt8](repeating: 0, count: 1920 * 1080 * 4)
+            texture.getBytes(&bytes, bytesPerRow: 1920 * 4, from: MTLRegionMake2D(0, 0, 1920, 1080), mipmapLevel: 0)
+            var sum = 0, visible = 0
+            for (i, expected) in moment.colors.enumerated() {
+                let at = ((32 + i / 32 * 60) * 1920 + 32 + i % 32 * 60) * 4
+                let apart = [16, 8, 0].enumerated().map { abs((expected >> $0.element & 0xFF) - Int(bytes[at + 2 - $0.offset])) }
+                sum += apart.reduce(0, +)
+                if apart.max()! > 3 { visible += 1 }
+            }
+            let mean = Double(sum) / 3 / Double(moment.colors.count)
+            #expect(mean < 0.6 && Double(visible) <= Double(moment.colors.count) * 0.01, "\(moment.seconds) s, dark \(moment.dark): mean \(mean), \(visible) points visibly off")
+        }
+    }
+}
+#endif

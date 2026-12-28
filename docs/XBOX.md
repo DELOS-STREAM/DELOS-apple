@@ -41,6 +41,38 @@ Names, numbers and tests are those of DELOS for Android (`com.limelight.xbox`); 
 
 `DelosUI` depends on `DelosXbox`; nothing below it does.
 
+## The interface
+
+`Sources/DelosUI/Xbox` holds the screens, ported from `com.limelight.shell.xbox`. The start screen has a third side then (`PlatformSide`): three
+sides go round with L1 and R1 and with a swipe, two end at each other as before. Without the switch there are two and nothing here is built.
+
+| Types | Role |
+|---|---|
+| `XboxWorld` | What the side shows: the account (`XboxSource`), the half on show, the demo in place of the service |
+| `XboxStartSide`, `XboxStartFocus`, `XboxAccountCircle`, `XboxLines` | The consoles and the account, the switch between the halves (L2, R2; it takes the focus on Apple TV only), where the focus goes, what a line says |
+| `XboxPages` | Signing in by code and QR, the account's consoles, the page of a problem (`XboxProblemPage`) |
+| `XboxSettings`, `XboxSideMenu` | The console settings with XBOX's own rows (`ConsoleSettingsKind`), the side menu |
+| `XboxHandOver`, `XboxLauncher` | Everything that starts a console or opens the library goes through here |
+| `XboxLiveStream`, `ConsoleStreamTarget` | A stream as `StreamSteps` for `StreamScreen`, with the menu's Sleep mode or Quit game (`StreamMenuVariant.xbox`) |
+| `XboxWave`, `XboxBackground` | The wave behind the side at 30 pictures a second in a layer of its own; one still picture with reduced motion and in the light look |
+| `XboxTexts`, `XboxGlyphs`, `XboxWave.program` | Texts, icons and the shader as Swift source: SwiftPM cannot leave a resource out by configuration, so a resource would be in every product |
+
+`XboxTexts.swift` is written by `python3 tools/l10n/import_xbox.py <DELOS-android>` from its ten languages and `XboxGlyphs.swift` by
+`python3 tools/fonts/xbox_glyphs.py <DELOS-android>`; `--check` compares them. `L()` looks for a text there first.
+
+A console is asked to sleep before its stream ends: one that refuses keeps it. A game of the cloud has no Disconnect, since leaving quits it. A
+start that fails, or a stream that ends by itself, opens the page that explains it where there is one, else the stream's general result.
+
+What Debug builds take (with `-DelosDemo YES`; [BUILDING.md](BUILDING.md) has the arguments of every screen):
+
+| Argument | What it shows |
+|---|---|
+| `-DelosXboxPreview <state>` | The side with the invented account of `XboxFakes.states` |
+| `-DelosXboxHalf cloud`, `-DelosXboxCloud NO`, `-DelosXboxWalk YES` | The cloud's half; a build without the cloud; a sign-in that goes on by itself |
+| `-DelosXbox NO` | The two sides of a build without this part |
+| `-DelosScreen xbox-notice`, `xbox-code`, `xbox-consoles`, `xbox-settings`, `xbox-problem` | One page (`-DelosXboxProblem <case>`) |
+| `-DelosScreen xbox-stream` | A stream without a console (`XboxStreamDemo`: `-DelosXboxStream`, `-DelosXboxStreamCloud`, `-DelosXboxStreamRests`) |
+
 ## Threads
 
 The code blocks, as its original does, on threads of its own: `xbox-stream` runs a stream from the sign-in to the end of the session.
@@ -64,5 +96,6 @@ on the Mac with the address and undefined-behaviour sanitizers, a whole stream o
 - No real console and no cloud session has been streamed to an Apple device yet.
 - The licence texts of the libraries ([THIRD_PARTY.md](THIRD_PARTY.md)) are not shown in the app. A build that ships this part has to show
   them: libdatachannel and libjuice are under MPL-2.0, the others under BSD and MIT licences.
+- The cloud's half shows the account, its hours and what is wrong with it. The library is not built yet: pressing the account does nothing.
 - An asleep iPhone, iPad or Apple TV ends the stream; there is no kept session in the background as with a PlayStation.
 - Video is H.264 without HDR, sound is stereo: the service offers nothing else to this kind of client.

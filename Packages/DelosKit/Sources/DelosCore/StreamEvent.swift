@@ -59,6 +59,8 @@ public enum ConsoleStage: Sendable, Equatable {
     case session
     /// A step of internet play by its stage name (PsRemoteStep.stage of DELOS for Android, e.g. "ps internet nat").
     case internet(String)
+    /// A step of another console's start by its name: the loader's lines know it.
+    case named(String)
 }
 
 /// One report of the core, in the order the core made them.
@@ -108,6 +110,8 @@ public enum StreamError: Error, Sendable, Equatable {
     /// Internet play stopped: [stage] names the step and the reason, in the player's language (PsInternetRoute.failedStage
     /// of DELOS for Android).
     case playStationInternet(stage: String, detail: String)
+    /// A console's stream that is a part of its own did not start: the step it stopped at and the technical line for Details.
+    case consoleFailed(stage: String, detail: String)
     /// The starting task was cancelled or `stop()` was called during the start.
     case cancelled
 }

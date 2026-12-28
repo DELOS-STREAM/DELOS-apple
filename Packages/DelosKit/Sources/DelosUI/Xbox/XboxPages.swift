@@ -514,9 +514,10 @@ private struct ConsoleList: View {
         }
         .onChange(of: listed == nil, initial: true) { _, searching in actions.navigator.setHints(ScreenHints(searching: searching), from: focus) }
         // The focused console can leave the account's list while the page is open: the first one takes the focus then
-        .onChange(of: listed?.map(\.id), initial: true) { _, ids in
+        .onChange(of: listed?.map(\.id), initial: true) { before, ids in
             guard let ids, let first = ids.first else { return }
-            if let now = focus.focused as? String, ids.contains(where: { XboxStartFocus.console($0) == now }) { return }
+            // As the page opens the focus begins on the first one
+            if let before, before != ids, let now = focus.focused as? String, ids.contains(where: { XboxStartFocus.console($0) == now }) { return }
             focus.focus(XboxStartFocus.console(first))
         }
     }

@@ -44,6 +44,15 @@ struct PlayStationSessionPlan: Sendable {
         value = make()
         return value
     }
+
+    private var consoleTarget: ConsoleStreamTarget?
+    /// The same for the stream of another console.
+    func console(for entry: FocusModel, make: () -> ConsoleStreamTarget?) -> ConsoleStreamTarget? {
+        if self.entry === entry, let consoleTarget { return consoleTarget }
+        self.entry = entry
+        consoleTarget = make()
+        return consoleTarget
+    }
 }
 
 /// Everything a PlayStation stream starts with: the console's address and keys and the request the PlayStation settings make
@@ -132,7 +141,7 @@ struct PlayStationStreamTarget {
     weak var stream: PlayStationLiveStream?
     /// The running console model's settings (#180), set with the stream.
     var settings = PlayStationSettings()
-    func restMode() async { await stream?.restMode() }
+    func restMode() async -> Bool { await stream?.restMode(); return true }
     var microphoneAvailable: Bool { stream?.microphoneAvailable ?? false }
     var microphoneMuted: Bool { stream?.microphoneMuted ?? true }
     func create() { stream?.tapCreate() }

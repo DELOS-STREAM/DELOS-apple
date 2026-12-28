@@ -16,8 +16,21 @@ enum HintKind: String, Sendable, Hashable, CaseIterable {
     case guide
     /// The first PlayStation stream: the PS, touchpad and Create buttons of the input in hand.
     case playStation = "playstation"
+    #if DELOS_XBOX
+    /// The first XBOX stream: the XBOX button of a handheld.
+    case xbox
+    #endif
 
     var key: String { rawValue }
+
+    /// The hint of a console's own buttons: it stands in the middle, above the stream's hint shown with it.
+    var consoleButtons: Bool {
+        #if DELOS_XBOX
+        self == .playStation || self == .xbox
+        #else
+        self == .playStation
+        #endif
+    }
 }
 
 /// What a command does while a hint shows (``FirstUseHints/key(_:fromRemote:backIsAction:)``): close the hint (and nothing else), do

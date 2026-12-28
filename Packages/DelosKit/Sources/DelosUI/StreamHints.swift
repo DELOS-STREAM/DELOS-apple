@@ -21,10 +21,13 @@ final class StreamFirstUseHints {
     }
 
     /// The first picture shows: the hints that are due appear (`StreamHints.show`).
-    func streamStarted(input: TutorialInput, device: TutorialDevice, playStation: Bool) {
+    func streamStarted(input: TutorialInput, device: TutorialDevice, side: PlatformSide) {
         var due: [(kind: HintKind, content: HintContent)] = []
         if shows(.stream) { due.append((.stream, FirstUseHintTexts.stream(input, device))) }
-        if playStation, shows(.playStation), let content = FirstUseHintTexts.playStation(input, device) { due.append((.playStation, content)) }
+        if side == .playStation, shows(.playStation), let content = FirstUseHintTexts.playStation(input, device) { due.append((.playStation, content)) }
+        #if DELOS_XBOX
+        if side == .xbox, shows(.xbox), let content = FirstUseHintTexts.xbox(input, device) { due.append((.xbox, content)) }
+        #endif
         for hint in due where FirstUseHintHost.preview != hint.kind { FirstUseHintStore.shown(hint.kind) }
         shown.append(contentsOf: due)
     }
@@ -122,9 +125,9 @@ final class StreamFirstUseHints {
         tour = nil
     }
 
-    func showGuide(input: TutorialInput, device: TutorialDevice, playStation: Bool) {
+    func showGuide(input: TutorialInput, device: TutorialDevice, side: PlatformSide) {
         let forced = FirstUseHintHost.preview == .guide
-        guard !playStation, forced || FirstUseHintStore.done(.streamMenu), shows(.guide),
+        guard side != .playStation, forced || FirstUseHintStore.done(.streamMenu), shows(.guide),
               shown.isEmpty, let content = FirstUseHintTexts.guideHint(input, device) else { return }
         if !forced { FirstUseHintStore.shown(.guide) }
         shown.append((.guide, content))
@@ -145,10 +148,10 @@ struct StreamHintLayers: View {
     @State private var bottomHeight: Double?
     @State private var centerBelow: Double?
 
-    /// Where a stream's hint of [kind] stands: the stream menu's at the bottom, the PlayStation buttons' centred, above the stream's
+    /// Where a stream's hint of [kind] stands: the stream menu's at the bottom, a console's buttons' centred, above the stream's
     /// hint shown with it; nil while that one's height is not known yet (a frame).
     private func place(_ kind: HintKind) -> HintPlace? {
-        guard kind == .playStation else { return .bottom }
+        guard kind.consoleButtons else { return .bottom }
         return (centerBelow ?? below).map { .center(below: $0) }
     }
 
@@ -176,7 +179,7 @@ struct StreamHintLayers: View {
         }
         // The centred hint's room is taken once, as it appears; the next stream's hints take it again
         .onChange(of: below, initial: true) { _, below in
-            if centerBelow == nil, hints.shown.contains(where: { $0.kind == .playStation }) { centerBelow = below }
+            if centerBelow == nil, hints.shown.contains(where: { $0.kind.consoleButtons }) { centerBelow = below }
         }
         .onChange(of: hints.shown.isEmpty) { _, empty in
             if empty { centerBelow = nil; bottomHeight = nil }

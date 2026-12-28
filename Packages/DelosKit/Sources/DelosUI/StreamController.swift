@@ -44,6 +44,8 @@ protocol StreamSteps: AnyObject {
     var clipboard: ClipboardSync? { get }
     /// Called each time the PC did not answer the launch and is asked again (the loader's "unlocking" lines).
     var waiting: (@MainActor () -> Void)? { get set }
+    /// The technical line of what ended or failed the stream, where the steps know more than the core's code; nil otherwise.
+    var failureDetail: String? { get }
     /// What the launch warns about (``StreamWarnings``), known once ``launch(display:)`` returned.
     var warnings: [String] { get }
     /// The bitrate the stream was set up with, in kbps; nil before the launch.
@@ -58,6 +60,7 @@ extension StreamSteps {
     /// Attempts without a video renderer (including lifecycle tests) have no presentation telemetry.
     var statisticsSource: (any StreamReadings)? { nil }
     var serverCommands: [String] { [] }
+    var failureDetail: String? { nil }
     /// Without a PC that answers, a bitrate change is a command the host does not have (``BitrateFailure/unsupported``).
     func setRuntimeBitrate(_ kbps: Int) async throws -> Int { throw HostError.httpStatus(404) }
     var clipboard: ClipboardSync? { nil }
@@ -362,7 +365,9 @@ final class StreamController {
     }
 
     /// The tiles of this stream's menu.
-    var tiles: [BarItem] { capabilities.tiles(for: menuVariant, inputOnly: inputOnly) }
+    var tiles: [BarItem] { capabilities.tiles(for: menuVariant, inputOnly: inputOnly, leavingQuits: leavingQuits) }
+    /// Leaving this stream quits its game, as in a console's cloud.
+    var leavingQuits: Bool { playStationActions?.leavingQuits == true }
 
     /// Starts the stream on `display`; the first call starts it, later ones (the view laid out again) do nothing.
     func start(display: DisplayInfo) {
@@ -525,7 +530,7 @@ final class StreamController {
             guard phase == .streaming || phase == .connecting else { return }
             // A parked console session the console ended: nothing is left to keep in the background
             unpark()?.end()
-            if menuVariant == .playStation { endAttempt() }
+            if menuVariant.isConsole { endAttempt() }
             stopPlaytime()
             stopStatistics()
             stopInput()
@@ -537,6 +542,12 @@ final class StreamController {
             }
             // A lost video stream may be a network that blocks its ports (DelosStreamActivity.java:1700-1722)
             // Leave streaming immediately; the diagnostic may finish later (DelosStreamActivity.java:1700-1722).
+            #if DELOS_XBOX
+            if menuVariant == .xbox {
+                if let text = StreamText.consoleTermination(termination) { fail(text.adding(steps.failureDetail)) }
+                return
+            }
+            #endif
             if let text = StreamText.termination(termination) { fail(text) }
             let ports = PortTest.ports(termination: termination)
             // The stream test may have started its next attempt already
@@ -583,7 +594,7 @@ final class StreamController {
         negotiatedVideo = steps.negotiatedVideo
         if let sink = steps.input, input == nil {
             var options = controllerOptions
-            if menuVariant == .playStation { options.backGameBar = false }
+            if menuVariant.isConsole { options.backGameBar = false }
             let input = GameInput(sink: sink, menuButtons: menuButtons, options: options) { [weak self] in self?.openMenu() }
             input.onMenuShortcut = { [weak self] in self?.toggleMenuShortcut() }
             input.onGuideReleased = { [weak self] in self?.firstUse.finish(.guide) }
@@ -842,7 +853,7 @@ final class StreamController {
     /// upscaler (MenuAutoSave; in the PlayStation settings on a console; StreamMenu.android.kt `setOverlaySize`).
     func setStatisticsSize(_ percent: Int) {
         statisticsSize = StatsSize.clamp(percent)
-        if menuVariant == .playStation {
+        if menuVariant.isConsole {
             playStationSettings.set(SettingKey.statsSize.rawValue, statisticsSize)
             return
         }
@@ -889,18 +900,18 @@ final class StreamController {
         case .main:
             return .rows([])
         case .more:
-            let rows = menuVariant == .playStation ? playStationMoreRows : moreRows
-            return .rows(StreamMoreSection.categories(rows, playStation: menuVariant == .playStation).map { category in
-                let children = category.rows(in: rows, playStation: menuVariant == .playStation)
+            let rows = menuVariant.isConsole ? playStationMoreRows : moreRows
+            return .rows(StreamMoreSection.categories(rows, console: menuVariant.isConsole).map { category in
+                let children = category.rows(in: rows, console: menuVariant.isConsole)
                 return StreamMenuRow(
-                    id: category.rowID.rawValue, icon: category.icon, label: category.label, value: .action,
+                    id: category.rowID.rawValue, icon: category == .console ? menuVariant.consoleIcon : category.icon, label: category.label, value: .action,
                     help: children.first?.help ?? "",
                     activate: { [self] in openMenuPage(.category(category)) })
             })
         case .category(let category):
             return .rows(category.rows(
-                in: menuVariant == .playStation ? playStationMoreRows : moreRows,
-                playStation: menuVariant == .playStation))
+                in: menuVariant.isConsole ? playStationMoreRows : moreRows,
+                console: menuVariant.isConsole))
         case .overlay:
             return .rows(statisticsRows)
         case .brightness:
@@ -953,8 +964,8 @@ final class StreamController {
             activate: { [self] in setVideoScaleMode(modes[(selected + 1) % modes.count]) },
             set: { [self] in setVideoScaleMode(modes[min(max($0, 0), modes.count - 1)]) },
             step: { [self] in setVideoScaleMode(modes[((selected + $0) % modes.count + modes.count) % modes.count]) }))
-        rows.append(StreamMenuRow(id: "ps-create", icon: Symbols.consoleCreate, label: L("ps_menu_create"), value: .action,
-                          help: L("ps_menu_help_create"), activate: { [self] in closeMenu(); playStationActions?.create() }))
+        rows.append(StreamMenuRow(id: "ps-create", icon: menuVariant.extraButton.icon, label: menuVariant.extraButton.label, value: .action,
+                          help: menuVariant.extraButton.help, activate: { [self] in closeMenu(); playStationActions?.create() }))
         #if !os(tvOS)
         if playStationActions?.microphoneAvailable == true {
             rows.append(StreamMenuRow(id: "ps-microphone", icon: Symbols.microphone, label: L("stream_menu_row_microphone"),
@@ -968,10 +979,10 @@ final class StreamController {
         #endif
         rows.append(
             StreamMenuRow(id: "ps-gyro", icon: Symbols.gyroAim, label: L("ps_settings_gyro_aim_title"),
-                          value: .choice(label: L(playStationSettings.gyroAim == "off" ? "ps_settings_gyro_aim_off" : playStationSettings.gyroAim == "aim" ? "ps_settings_gyro_aim_l2" : "ps_settings_gyro_aim_always"),
-                                         options: [L("ps_settings_gyro_aim_off"), L("ps_settings_gyro_aim_l2"), L("ps_settings_gyro_aim_always")],
+                          value: .choice(label: playStationSettings.gyroAim == "off" ? L("ps_settings_gyro_aim_off") : playStationSettings.gyroAim == "aim" ? menuVariant.gyroAimHeld : L("ps_settings_gyro_aim_always"),
+                                         options: [L("ps_settings_gyro_aim_off"), menuVariant.gyroAimHeld, L("ps_settings_gyro_aim_always")],
                                          selected: ["off", "aim", "always"].firstIndex(of: playStationSettings.gyroAim) ?? 0),
-                          help: L("ps_settings_gyro_aim_description"), activate: { [self] in setPlayStationGyro(1) },
+                          help: menuVariant.gyroAimHelp, activate: { [self] in setPlayStationGyro(1) },
                           set: { [self] in
                               playStationSettings.gyroAim = ["off", "aim", "always"][min(max($0, 0), 2)]
                               playStationActions?.setGyroAim(playStationSettings.gyroAim)
@@ -1117,7 +1128,7 @@ final class StreamController {
         guard ambient != settings else { return }
         ambient = settings
         ambientChosen?(settings)
-        guard menuVariant == .playStation else {
+        guard menuVariant.isConsole else {
             menuSettingChanged(.ambient)
             return
         }
@@ -1533,7 +1544,7 @@ final class StreamController {
             if let onScreen, onScreen.visible { onScreen.toggle() }
             syncOnScreen()
         }
-        guard menuVariant == .playStation else {
+        guard menuVariant.isConsole else {
             saveMenuSettings?([key: value])
             return
         }
@@ -1564,7 +1575,7 @@ final class StreamController {
     /// Frame generation of the menu: live, and kept like the upscaler (in the PlayStation settings on a console;
     /// StreamMenu.kt:535-539).
     func frameGenerationChanged() {
-        if menuVariant == .playStation {
+        if menuVariant.isConsole {
             playStationSettings.set(SettingKey.frameGeneration.rawValue, frameGeneration.settings.storedValue)
         } else {
             menuSettingChanged(.frameGeneration)
@@ -1591,7 +1602,7 @@ final class StreamController {
 
     /// An upscaler change of the page: kept where its value comes from (`upscalerChanged`, MenuSaveRule).
     private func upscalerChanged() {
-        if menuVariant == .playStation {
+        if menuVariant.isConsole {
             for (key, value) in UpscalerSave.values(upscaler) {
                 switch value {
                 case .bool(let value): playStationSettings.set(key.rawValue, value)
@@ -1628,7 +1639,7 @@ final class StreamController {
         let value = min(max(percent, 0), 100)
         controllerOptions.gyroSmoothing = value
         input?.gyroSmoothing = value
-        if menuVariant == .playStation {
+        if menuVariant.isConsole {
             playStationSettings.set(SettingKey.gyroSmoothing.rawValue, value)
             return
         }
@@ -1844,7 +1855,7 @@ final class StreamController {
     func enteredBackground() -> Task<Void, Never>? {
         inBackground = true
         guard phase == .connecting || phase == .streaming, !suspended, !pictureInPictureShown else { return nil }
-        if menuVariant == .playStation {
+        if menuVariant.isConsole {
             if phase == .streaming, parkConsole() { return nil }
             return endConsoleForBackground()
         }
@@ -2148,6 +2159,18 @@ final class StreamController {
         case .connecting, .streaming:
             break
         }
+        #if DELOS_XBOX
+        // This console may refuse to sleep: it is asked first, and the stream ends only once it took the command (`StreamMenu.android.kt:716-722`)
+        if quit, menuVariant == .xbox, !leavingQuits, let actions = playStationActions {
+            closeMenu()
+            if await actions.restMode() {
+                await leave(quit: false, scene: scene)
+            } else {
+                toast?(L("xbox_menu_sleep_failed"), .error, ToastTiming.streamLongMs)
+            }
+            return
+        }
+        #endif
         // Disconnect brings the PC's clipboard along with Smart Clipboard Sync (DelosStreamActivity.java:2086-2091)
         if !quit, phase == .streaming { steps.clipboard?.disconnecting() }
         stopStatistics()
@@ -2161,7 +2184,7 @@ final class StreamController {
         leavingOver = quit ? nil : .distantPast
         phase = .leaving(quit ? StreamText.quitting(appName: steps.appName) : L("stream_exit_disconnecting"))
         stopInput()
-        let psRest = quit && menuVariant == .playStation
+        let psRest = quit && menuVariant.isConsole
         let psActions = playStationActions
         let hold = scene ? leavingHold : .zero
         let fade = scene ? leavingFade : .zero
@@ -2182,7 +2205,7 @@ final class StreamController {
             if let stopped {
                 await stopped.value
             } else {
-                await psActions?.restMode()
+                _ = await psActions?.restMode()
                 logStep("rest mode asked")
                 await self.endAttempt().value
             }

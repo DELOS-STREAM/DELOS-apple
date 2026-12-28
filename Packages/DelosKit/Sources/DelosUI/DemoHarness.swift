@@ -4,6 +4,9 @@ import DelosCore
 import DelosData
 import DelosHost
 import DelosInput
+#if DELOS_XBOX
+import DelosXbox
+#endif
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -219,6 +222,25 @@ enum DemoHarness {
         case "startscreen": navigator.reset(to: .start, focus: actions.startFocus())
         // The one-time code dialog over pairing (layout screenshots with the keyboard: -DelosDemoCommands "w2 tap")
         case "otp": navigator.push(.pair, focus: "address"); actions.pairWithCode(hostID: hostID)
+        #if DELOS_XBOX
+        // -DelosScreen xbox-notice, xbox-code, xbox-consoles, xbox-problem (-DelosXboxProblem <name>), xbox-settings
+        case "xbox-notice": navigator.push(.xbox(.notice(.console)), focus: XboxPages.first)
+        case "xbox-code": navigator.push(.xbox(.code(.console)), focus: XboxPages.first)
+        case "xbox-consoles": navigator.push(.xbox(.consoles))
+        case "xbox-problem":
+            let name = UserDefaults.standard.string(forKey: "DelosXboxProblem")
+            navigator.push(.xbox(.problem(XboxProblemPage.allCases.first { "\($0)" == name } ?? .off, console: "Obývák", details: "session · CONSOLE_OFFLINE")), focus: ResultFocus.retry)
+        case "xbox-settings": navigator.push(.xboxSettings)
+        // A stream without a console (``XboxStreamDemo``)
+        case "xbox-stream":
+            #if DELOS_XBOX_CLOUD
+            if UserDefaults.standard.bool(forKey: "DelosXboxStreamCloud") {
+                navigator.push(.xboxStream(target: XboxTarget(.cloud, "GAME").text, name: "Skyward Echoes"))
+                break
+            }
+            #endif
+            navigator.push(.xboxStream(target: XboxTarget.console("DEMO").text, name: "Obývák"))
+        #endif
         case "pssettings": navigator.push(.playStationSettings(ps5: true))
         case "phonekey": navigator.push(.phoneKey)
         case "reportcode", "reportcode:log":

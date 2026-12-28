@@ -45,6 +45,9 @@ final class XboxWorld {
             return world
         }
         #endif
+        #if DELOS_XBOX_CLOUD
+        LiveXbox.shared.library.streaming = { XboxLiveStream.running > 0 }
+        #endif
         return XboxWorld(LiveXbox.shared)
     }
 

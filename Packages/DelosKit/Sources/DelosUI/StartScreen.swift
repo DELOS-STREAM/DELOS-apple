@@ -2,6 +2,9 @@ import DelosCore
 import DelosData
 import DelosHost
 import DelosInput
+#if DELOS_XBOX
+import DelosXbox
+#endif
 import GameController
 import SwiftUI
 
@@ -1603,6 +1606,9 @@ public struct DelosRoot: View {
             layers.openPsModel { ps5 in go { navigator.push(.playStationSettings(ps5: ps5)) } }
         }
         .environment(\.playStationLauncher, NavigatorPlayStationLauncher(navigator: navigator))
+        #if DELOS_XBOX
+        .environment(\.xboxLauncher, NavigatorXboxLauncher(navigator: navigator))
+        #endif
         .environment(\.reducedMotion, systemReduceMotion || appearance.reducedMotion)
         // Settings → Appearance → Edge blur, off in Low Power Mode and with reduced motion (`LocalEdgeBlur`, ShellHost.kt:100)
         .environment(\.edgeBlur, actions.interfaceTest.off == .glass ? 0
@@ -1890,7 +1896,12 @@ public struct DelosRoot: View {
     }
 
     #if DELOS_XBOX
-    @ViewBuilder private func xboxStream(_ target: String, _ name: String) -> some View { EmptyView() }
+    private func xboxStream(_ target: XboxTarget, _ name: String) -> ConsoleStreamTarget {
+        #if DEBUG
+        if XboxStreamDemo.on { return XboxStreamDemo.target(target, name: name) }
+        #endif
+        return .xbox(target, name: name)
+    }
     #endif
 
     /// iPhone Duo's rail with the values of [bar].
@@ -2008,7 +2019,13 @@ public struct DelosRoot: View {
         case .xbox(let step): XboxPages(step: step, focus: entry.focus, actions: actions)
         case .xboxSettings:
             if let xbox { XboxSettingsScreen(focus: entry.focus, xbox: xbox, actions: actions, profileID: profiles.current?.id ?? "", appearance: $appearance) }
-        case .xboxStream(let target, let name): xboxStream(target, name)
+        case .xboxStream(let id, let name):
+            if let target = streamRoute.console(for: entry.focus, make: { xboxStream(.read(id), name) }) {
+                StreamScreen(
+                    hostID: "xbox-\(id)", appID: 0, profileID: nil, settings: target.settings,
+                    palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, console: target)
+                .modifier(PlayStationPassage(result: navigator.chrome.streamResult, side: .xbox))
+            }
         #endif
         case .playStationInternetSignIn:
             PlayStationInternetSignInScreen(focus: entry.focus, actions: actions) { go { _ = navigator.back() } }

@@ -108,9 +108,9 @@ enum TutorialHardware {
     }
 
     /// Android `FirstUseHintTexts.kt · tourHint`. Apple names the actual tiles rather than sharing Android's overloaded slots.
-    static func tourHint(_ step: StreamMenuTour.Step, index: Int, count: Int, label: String, ps: Bool,
+    static func tourHint(_ step: StreamMenuTour.Step, index: Int, count: Int, label: String, variant: StreamMenuVariant, leavingQuits: Bool = false,
                          verdict: GpuVerdict?) -> HintContent {
-        let key = switch step.item {
+        let key = variant.tourKey(step.item, leavingQuits: leavingQuits) ?? { switch step.item {
         case .resume: "stream_tour_resume"
         case .keyboard: "stream_tour_keyboard"
         case .overlay: "stream_tour_overlay"
@@ -119,10 +119,10 @@ enum TutorialHardware {
         case .upscaler: "stream_tour_upscaler"
         case .frameGeneration: "stream_tour_frame_gen"
         case .touch: "stream_tour_touch"
-        case .more: ps ? "stream_tour_more_ps" : "stream_tour_more"
-        case .disconnect: ps ? "stream_tour_disconnect_ps" : "stream_tour_disconnect"
-        case .quit: ps ? "stream_tour_rest" : "stream_tour_quit"
-        }
+        case .more: "stream_tour_more"
+        case .disconnect: "stream_tour_disconnect"
+        case .quit: "stream_tour_quit"
+        } }()
         let text = L(key, label) + (step.kind == .try ? " " + L("stream_tour_try") : "")
         var rows: [HintRow] = []
         if step.item == .upscaler, let verdict, verdict.measured {
@@ -152,6 +152,13 @@ enum TutorialHardware {
         return HintContent(text: L("hint_guide_title"), rows: [HintRow(text: L(key), glyphs: glyphs)], note: note, card: true,
                            backIsAction: device.pad == .handheld)
     }
+
+    #if DELOS_XBOX
+    /// The first XBOX stream: a handheld's Back is the XBOX button there; nil where nothing has such a Back (a pad's own Guide needs no hint).
+    static func xbox(_ input: TutorialInput, _ device: TutorialDevice) -> HintContent? {
+        input == .controller && device.pad == .handheld ? HintContent(text: L("hint_xbox_back"), glyphs: [[TutorialPlan.padBack]], icon: Symbols.xboxMark) : nil
+    }
+    #endif
 
     /// The first PlayStation stream (prototype "First PlayStation stream"): the PS button, the touchpad and Create on the input in hand
     /// Another pad's View and Guide; only PS on DualSense. Most TVs pass the button to the app (DELOS-android #320).

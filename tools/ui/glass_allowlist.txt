@@ -13,6 +13,7 @@ ArtworkDuo.swift | shape.fill(colors.surface2.opacity(tab == .logo ? 0.45 : 1).c
 OverviewVideo.swift | Color.black.opacity(0.6) | veil over the thumbnail of a video that cannot play
 RowPopover.swift | Color.black.opacity(0.25) | scrim behind the popover
 RowPopover.swift | shape.fill(colors.bg2.opacity(0.35).color) | tint over the blurred rows behind the popover
+StartScreen.swift | shown.background(dark: dark(shown)).duoBackdrop() | a side's own background fading in over the ones left of it
 StreamScreen.swift | colors.scrim.color.ignoresSafeArea() | scrim of the stream's result
 StreamScreen.swift | Color.black.ignoresSafeArea().opacity( | the picture's fade to black
 HintLift.swift | Color.black.opacity(dim) | the first-use hint's dim under the lifted element
@@ -93,7 +94,6 @@ SettingsScreen.swift | Rectangle().fill(colors.text.color.opacity(0.7)) | bitrat
 MetadataChips.swift | Capsule().fill(text.opacity(0.55).color) | separator between facts
 MetadataChips.swift | Capsule().fill(colors.text3.opacity(0.55).color) | separator between facts and tags
 SideMenuHeader.swift | Circle().fill(colors.accent2.color).opacity( | the status dot's pulse
-StreamScreen.swift | Circle().fill(colors.accent.opacity(0.16).color) | the emblem's disc on the result scrim
 ToastHost.swift | with: .color(.black.opacity(ToastTiming.shadowPeak * opacity)) | the toast's drawn shadow
 StreamCamera.swift | Capsule().fill(Color(red: 5 / 255, green: 7 / 255, blue: 15 / 255).opacity(0.28)) | the dock's dark backing underneath real GlassShape
 ScreenshotEffect.swift | with: .color(.white.opacity(0.16 * flash)) | a transient shutter flash, not an interface surface

@@ -8,6 +8,10 @@ import Foundation
     static var page: String? { DemoHarness.on ? UserDefaults.standard.string(forKey: "DelosPSPreview") : nil }
     /// The side a preview opens on: a console's settings open from the PlayStation tab alone, so the demo's shortcut to them shows its side too.
     static func side() -> ShellSide {
+        #if DELOS_XBOX
+        // -DelosXboxPreview <state>: the XBOX side with an invented account (``XboxFakes/states``)
+        if UserDefaults.standard.string(forKey: "DelosXboxPreview") != nil, UserDefaults.standard.string(forKey: "DelosScreen") != "pssettings" { return ShellSide(.xbox) }
+        #endif
         let side = ShellSide(page != nil || UserDefaults.standard.string(forKey: "DelosScreen") == "pssettings" ? .playStation : .pc)
         // Screenshots of a swipe held part way: -DelosWorldSwipe 0.4
         if UserDefaults.standard.object(forKey: "DelosWorldSwipe") != nil { side.swipe = UserDefaults.standard.double(forKey: "DelosWorldSwipe") }

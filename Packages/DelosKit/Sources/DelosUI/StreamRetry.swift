@@ -50,7 +50,7 @@ enum StreamRetry {
     ) {
         guard case .failed = controller.phase else { return }
         // Android Shell.kt routes console retries directly back to startPsStream.
-        if controller.menuVariant == .playStation {
+        if controller.menuVariant.isConsole {
             controller.retry()
             return
         }

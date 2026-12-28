@@ -335,7 +335,7 @@ import Testing
         defer { UserDefaults.standard.set(count, forKey: "hint_shown_" + HintKind.stream.key) }
         UserDefaults.standard.set(0, forKey: "hint_shown_" + HintKind.stream.key)
         let hints = StreamFirstUseHints()
-        hints.streamStarted(input: .touch, device: TutorialDevice(), playStation: false)
+        hints.streamStarted(input: .touch, device: TutorialDevice(), side: .pc)
         #expect(hints.shown.map(\.kind) == [.stream])
         hints.menuStands(true)
         // A tile that is tapped there opens the menu: that is not the lesson
