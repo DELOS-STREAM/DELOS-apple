@@ -630,7 +630,11 @@ struct PlayStationPairingScreen: View {
                 }
             }
                 .frame(width: stage.px(fit.keyWidth), height: stage.px(fit.keyHeight))
-                .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(PinKey.corner)), tint: focused ? colors.accent : function ? colors.surface2 : colors.surface3) }
+                .background {
+                    // The accent at the glass's half share is too pale on the light pad for its white digit: whole there, as on Android
+                    GlassShape(RoundedRectangle(cornerRadius: stage.px(PinKey.corner)), tint: focused ? colors.accent : function ? colors.surface2 : colors.surface3,
+                               share: focused && !colors.dark ? 1 : nil)
+                }
                 .overlay(RoundedRectangle(cornerRadius: stage.px(PinKey.corner)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
                 // The focused key is the accent fill alone, faded in (Android PinKey: its ring lies inside the key's edge in
                 // the fill's own color); the pill-shaped ring drawn around the rectangular key here looked bent at its ends

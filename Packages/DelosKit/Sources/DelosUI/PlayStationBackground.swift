@@ -6,14 +6,20 @@ import SwiftUI
 /// fades out over the new one in the time of the colors (``ThemeFade``).
 struct PlayStationBackground: View {
     let dark: Bool
+    /// The dust follows the Canvas's own size. It used to be made in a task keyed by a size from `onGeometryChange`, which
+    /// did not report again when the background came back (the second switch to the PlayStation tab, or after a stream),
+    /// so the new view never got its dust. Both pictures draw the same one: making it for the arriving picture would hold up the first
+    /// frames of the cross-fade.
+    @State private var dust = PlayStationDust()
 
     var body: some View {
-        Pictures(dark: dark, darkness: dark ? 1 : 0).animation(ThemeFade.animation, value: dark)
+        Pictures(dark: dark, dust: dust, darkness: dark ? 1 : 0).animation(ThemeFade.animation, value: dark)
     }
 
     /// How much of the dark picture shows ([darkness]) lies between 0 and 1 only while the theme changes.
     private struct Pictures: View, Animatable {
         let dark: Bool
+        let dust: PlayStationDust
         var darkness: Double
 
         nonisolated var animatableData: Double {
@@ -24,8 +30,8 @@ struct PlayStationBackground: View {
         var body: some View {
             let share = min(max(darkness, 0), 1)
             ZStack {
-                if dark || share > 0 { PlayStationNavy().opacity(dark ? 1 : share).zIndex(dark ? 0 : 1) }
-                if !dark || share < 1 { PlayStationLightPicture().opacity(dark ? 1 - share : 1).zIndex(dark ? 1 : 0) }
+                if dark || share > 0 { PlayStationNavy(dust: dust).opacity(dark ? 1 : share).zIndex(dark ? 0 : 1) }
+                if !dark || share < 1 { PlayStationLightPicture(dust: dust).opacity(dark ? 1 - share : 1).zIndex(dark ? 1 : 0) }
             }
             .ignoresSafeArea().allowsHitTesting(false)
         }
@@ -37,8 +43,8 @@ struct PlayStationBackground: View {
 /// The light theme's picture: the veil, the light dust and the shell's vignette. Reduced motion and the light look show one still picture
 /// without the dust.
 private struct PlayStationLightPicture: View {
+    let dust: PlayStationDust
     @Environment(\.reducedMotion) private var reducedMotion
-    @State private var dust = PlayStationDust()
 
     var body: some View {
         let moves = LightLook.loops(reduced: reducedMotion)
@@ -65,11 +71,8 @@ private struct PlayStationLightPicture: View {
 
 /// The dark theme's picture. The still frame keeps every light under reduced motion; the light look's has no dust (as on a TV on Android).
 private struct PlayStationNavy: View {
+    let dust: PlayStationDust
     @Environment(\.reducedMotion) private var reducedMotion
-    /// The dust follows the Canvas's own size. It used to be made in a task keyed by a size from `onGeometryChange`, which
-    /// did not report again when the background came back (the second switch to the PlayStation tab, or after a stream),
-    /// so the new view never got its dust.
-    @State private var dust = PlayStationDust()
     var body: some View {
         let moves = LightLook.loops(reduced: reducedMotion)
         TimelineView(.ambient(fps: 30, paused: !moves)) { timeline in
