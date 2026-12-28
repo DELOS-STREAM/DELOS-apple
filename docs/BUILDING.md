@@ -58,6 +58,8 @@ cd Packages/DelosKit && DELOS_CORE_CHECKS=1 swift test
 ```
 
 The same variable works for `xcodebuild`; Xcode itself must be started from a shell that has it (`DELOS_CORE_CHECKS=1 xed .`).
+
+`DELOS_XBOX` and `DELOS_XBOX_CLOUD` work the same way: they choose whether a build has XBOX play and its cloud ([XBOX.md](XBOX.md)).
 SwiftPM reads it when it loads the package, so resolve the packages again after changing it. Never measure latency with it.
 
 ## The main thread's stack in simulators
