@@ -448,6 +448,9 @@ struct DuoProbe: UIViewRepresentable {
         private func report() {
             // Between two windows there is nothing to say; the next one reports
             guard let window else { return }
+            #if DEBUG
+            if let shown = DemoDuo.window { return DuoDevice.shared.report(shown) }
+            #endif
             if window.windowScene?.session.role == .windowApplication { AppScene.safeArea = safeAreaInsets }
             // On a monitor (``ExternalDisplays``) any iPhone's window is large: that is no iPhone Duo, and back on the phone nothing of it stays
             guard !hingeless, window.windowScene?.session.role == .windowApplication,

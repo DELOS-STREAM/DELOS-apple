@@ -41,6 +41,10 @@ import UniformTypeIdentifiers
 ///                                       the same way as `frames`)
 ///                                       interface-test (Debug info's Interface test starts, as its row does)
 ///                                       bodies (logs what of Settings was drawn anew since the one before: ``BodyCount``)
+///                                       duo-open, duo-book, duo-clamshell, duo-tall, duo-closed, duo-tent (iPhone Duo's window changes to that pose:
+///                                       ``DemoDuo``)
+///   -DelosDuoPose <pose>                iPhone Duo's layout in that pose at the top right of a larger simulator (an iPad), which cannot fold
+///   -DelosDemoPCs <n>                   how many PCs are paired (default 2)
 ///   -DelosDemoApps <n>                  how many apps (default 16; 0 empty)
 ///   -DelosDemoLibraryDelay <seconds>    the PC's apps come this long after the start (the library still loads when Home shows)
 ///   -DelosDemoInput controller|touch|keyboard|pointer   the kind of input the hints and the back arrow start with (controller: a pad counts as connected)
@@ -127,6 +131,10 @@ enum DemoHarness {
         // -DelosDemoPCs 6: more paired PCs, for a start row that scrolls
         for index in 2..<max(UserDefaults.standard.integer(forKey: "DelosDemoPCs"), 2) {
             hosts.demoInstall(id: "demo-pc-\(index + 1)", name: "PC \(index + 1)", online: index % 2 == 0, apps: [], running: 0)
+        }
+        // Those of an earlier start stay stored
+        for host in hosts.hosts where host.id.hasPrefix("demo-pc-") {
+            if let number = Int(host.id.dropFirst(8)), number > max(UserDefaults.standard.integer(forKey: "DelosDemoPCs"), 2) { hosts.remove(host.id) }
         }
         profiles.setDefaultPC(hostID)
         seedPlayed(profile: profiles.current?.id)
@@ -415,6 +423,21 @@ enum DemoHarness {
         let counts = BodyCount.take()
         BodyCount.start()
         DiagLog.i("Bodies", counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", "))
+        return true
+    }
+
+    /// `duo-<pose>`: iPhone Duo is folded or turned; from the outer display the picture is held first, as the device does. True when [name] was one.
+    @MainActor static func duo(_ name: String) async -> Bool {
+        guard name.hasPrefix("duo-"), let next = DemoDuo.window(String(name.dropFirst(4))) else { return false }
+        if DemoDuo.window?.pose.outer == true, !next.pose.outer {
+            var held = next
+            held.unfolded = false
+            DemoDuo.window = held
+            DuoDevice.shared.report(held)
+            try? await Task.sleep(for: .seconds(1))
+        }
+        DemoDuo.window = next
+        DuoDevice.shared.report(next)
         return true
     }
 

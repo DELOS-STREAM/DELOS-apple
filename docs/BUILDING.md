@@ -115,6 +115,8 @@ simulator takes no scripted touch drag. The input commands change only the kind 
 the pointer through the recognizer the window holds (`InputKindProbe`), `pad` is a controller's button press (`-DelosDemoInput
 controller -DelosDemoCommands "w4 touch"` shows a touch with a pad connected). `sh tools/sim-walkthrough.sh ipad home /tmp/home.png -DelosDemoCommands "w3 menu"` builds, creates a
 fresh simulator, launches the demo on that screen, saves an upright screenshot and deletes the simulator.
+`-DelosDuoPose closed|tent|open|book|clamshell|tall` lays DELOS out in that window of iPhone Duo on a larger simulator (an iPad), for `simctl` folds no
+device; the commands `duo-closed` … `duo-tall` change the pose on the way, so the travel between two layouts can be filmed.
 `-DelosScreen tutorial` opens the tutorial, `-DelosTutorialPage intro|input|lesson_<name>|end` on one page (`lesson_open`, `lesson_book` and
 `lesson_clamshell` are iPhone Duo's) and `-DelosTutorialInput controller|touch|keyboard|remote` for one input.
 `-DelosScreen pssettings` opens a PS5's settings as the console's menu does. The script's `hold-up` and `hold-down` hold a
