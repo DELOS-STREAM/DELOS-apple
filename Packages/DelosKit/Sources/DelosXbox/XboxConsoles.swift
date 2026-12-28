@@ -65,6 +65,9 @@ extension XboxConsole {
     fileprivate var kept: XboxKept { XboxKept(id: id, name: name, type: type) }
 }
 
+/// A console of the account's list as the start screen would show it.
+package func xboxListed(_ console: XboxConsole) -> XboxEntry { XboxEntry(console: console.kept, status: .of(console.power), warnings: console.warnings) }
+
 /// `kept` with what the last list (`listed`; nil: none yet) says of them; `unreachable`: consoles a start did not reach since.
 package func xboxEntries(_ kept: [XboxKept], listed: [XboxConsole]?, unreachable: Set<String>) -> [XboxEntry] {
     kept.map { console in

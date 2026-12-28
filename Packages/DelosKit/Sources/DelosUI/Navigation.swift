@@ -30,6 +30,14 @@ public enum Screen: Hashable, Sendable {
     /// Internet play's PSN sign-in from the PlayStation settings: pairing's sign-in screen without the steps (Android's
     /// `Screen.PairPs(PsPairStep.InternetSignIn)`); back and a done sign-in return to the switch.
     case playStationInternetSignIn
+    #if DELOS_XBOX
+    /// A page of the XBOX side: the sign-in, the account's consoles, a start that failed.
+    case xbox(XboxStep)
+    /// The XBOX stream settings and the account.
+    case xboxSettings
+    /// A stream of the XBOX side: [target] as ``XboxLauncher`` takes it, [name] what the player calls it.
+    case xboxStream(target: String, name: String)
+    #endif
     /// Settings: the tabs, the rows of the selected one and the help of the focused row.
     case settings
     /// The paired PCs and what can be done with each (Android's `Screen.Devices`).
@@ -73,6 +81,9 @@ public enum Screen: Hashable, Sendable {
     var isStream: Bool {
         switch self {
         case .stream, .playStationStream: true
+        #if DELOS_XBOX
+        case .xboxStream: true
+        #endif
         default: false
         }
     }
@@ -89,6 +100,9 @@ public enum Screen: Hashable, Sendable {
     var hidesChrome: Bool {
         switch self {
         case .boot, .stream, .playStationStream, .oscPreview, .tutorial, .deviceBenchmark, .streamMenuPreview: true
+        #if DELOS_XBOX
+        case .xboxStream: true
+        #endif
         default: false
         }
     }
@@ -115,6 +129,9 @@ public enum Screen: Hashable, Sendable {
     func barReach(canGoBack: Bool) -> BarReach {
         if showsNavigation || self == .start { return .pills }
         if case .playStationSettings = self { return .pills }
+        #if DELOS_XBOX
+        if self == .xboxSettings { return .pills }
+        #endif
         return canGoBack ? .back : .brand
     }
 
@@ -280,6 +297,14 @@ public final class Navigator {
         armInputGate()
         screenModal = nil
         stack = [Entry(screen: screen, focus: FocusModel(initial: focus))]
+    }
+
+    /// Back to the start screen with the focus it kept, and on to [screen] from there; without one on the stack it is made.
+    func toStart(then screen: Screen? = nil, focus: AnyHashable? = nil) {
+        armInputGate()
+        screenModal = nil
+        let start = stack.lastIndex { $0.screen == .start }.map { Array(stack[...$0]) } ?? [Entry(screen: .start, focus: FocusModel(initial: nil))]
+        stack = start + (screen.map { [Entry(screen: $0, focus: FocusModel(initial: focus))] } ?? [])
     }
 
     /// Goes back to the [entries] the stack had before (the interface test ends): the same screens, each with its focus.

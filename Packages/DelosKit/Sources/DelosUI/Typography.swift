@@ -76,6 +76,14 @@ public enum DelosFonts {
         return ends
     }
 
+    /// The icon font [symbol] is drawn in.
+    static func symbol(_ symbol: String, _ size: CGFloat, filled: Bool) -> Font {
+        #if DELOS_XBOX
+        if let font = XboxGlyphs.font(symbol, size, filled: filled) { return font }
+        #endif
+        return self.symbol(size, filled: filled)
+    }
+
     static func symbol(_ size: CGFloat, filled: Bool) -> Font {
         .custom(filled ? "Phosphor-Fill" : "Phosphor", fixedSize: size)
     }
@@ -94,10 +102,10 @@ struct SymbolView: View {
     var body: some View {
         ZStack {
             Text(symbol)
-                .font(DelosFonts.symbol(stage.tpx(size), filled: false))
+                .font(DelosFonts.symbol(symbol, stage.tpx(size), filled: false))
                 .opacity(filled ? 0 : 1)
             Text(symbol == Symbols.check ? Symbols.checkCircle : symbol)
-                .font(DelosFonts.symbol(stage.tpx(size), filled: true))
+                .font(DelosFonts.symbol(symbol, stage.tpx(size), filled: true))
                 .opacity(filled ? 1 : 0)
         }
         .foregroundStyle(color.color)

@@ -92,6 +92,34 @@ struct Heading: View {
 /// when [big], 176 otherwise, or [diameter]; [width] is a fixed width of the item (a grid's cell), else 220. The focused
 /// circle grows by 16 %, gets a ring in the main color 5 px outside it and a glow. [avatar] fills the circle with the
 /// avatar's colors and illustration; [selected] adds the check badge on its edge and lights the label like the focus.
+/// A device's state in one line over its model (``CircleItem``; `Controls.kt · CircleStatus`): its glyph ([dot]: a filled dot instead), its [text] and,
+/// for a warning, its own [color].
+struct CircleStatus: Equatable {
+    let text: String
+    var icon: String?
+    var filled = false
+    var dot: RGBA?
+    var color: RGBA?
+}
+
+private struct CircleStatusLine: View {
+    let status: CircleStatus
+    @Environment(\.delosColors) private var theme
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let ink = status.color ?? theme.onBackdrop.text3
+        HStack(spacing: stage.px(8)) {
+            if let dot = status.dot {
+                Circle().fill(dot.color).frame(width: stage.px(12), height: stage.px(12))
+            } else if let icon = status.icon {
+                SymbolView(symbol: icon, size: 24, color: ink, filled: status.filled)
+            }
+            Text(status.text).font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(ink.color).backdropInk().lineLimit(1)
+        }
+    }
+}
+
 struct CircleItem: View {
     let icon: String
     let label: String
@@ -124,6 +152,13 @@ struct CircleItem: View {
     var sentence = false
     /// The label takes its second line on a compact stage too, where a long language would lose its end (Devices, Pair a PC).
     var wholeLabel = false
+    /// Its state over [meta].
+    var status: CircleStatus?
+    /// How strong its glyph is: a device that sleeps or is off differs from one that is on.
+    var iconAlpha = 1.0
+    /// What fills the circle in place of the glass and the icon, and what stands in place of the label and its line (Android `CircleItem(face, text)`).
+    var face: AnyView?
+    var text: AnyView?
     let focused: Bool
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -144,7 +179,7 @@ struct CircleItem: View {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
                 // The focused circle's label slides right for the grown ring's air, in step with the circle's growth (the focus
                 // duration with the ease-out, never the spring's overshoot; reduced motion: at once); only its label moves
-                CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: true, lit: lit, focused: focused, sentence: sentence)
+                texts(CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: true, lit: lit, focused: focused, sentence: sentence, status: status))
                     .edgeDissolvePart()
                     .duoTravel("label-\(name)", wraps: true, pair: "circle-\(name)")
                     .labelSlide(focused, distance: CircleRowLayout.labelSlide, axis: .horizontal)
@@ -156,11 +191,11 @@ struct CircleItem: View {
             // The focused circle's ring stays off its own label: the label rests its reach and 16 px under the circle and the focused
             // one slides down by ``CircleRowLayout/labelSlide`` to the focus air (Android Controls.kt `CircleItem`, L11)
             let item = max(width ?? CircleRowLayout.itemWidth, side)
-            let text = CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit, focused: focused, sentence: sentence, wholeLabel: wholeLabel,
+            let text = CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit, focused: focused, sentence: sentence, wholeLabel: wholeLabel, status: status,
                                        width: spill > 0 && CircleItemText.cuts([label], width: item, stage, size: labelSize) ? item + spill : item, size: labelSize)
             VStack(spacing: stage.px(labelGap ?? CircleRowLayout.labelGap(side))) {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
-                text.edgeDissolvePart().duoTravel("label-\(name)", wraps: true, pair: "circle-\(name)", anchor: .top).labelSlide(focused, distance: CircleRowLayout.labelSlide)
+                texts(text).edgeDissolvePart().duoTravel("label-\(name)", wraps: true, pair: "circle-\(name)", anchor: .top).labelSlide(focused, distance: CircleRowLayout.labelSlide)
             }
             .frame(width: stage.px(item))
             .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: CirclePress(focused: focused, pressed: pressed))
@@ -170,9 +205,13 @@ struct CircleItem: View {
         }
     }
 
+    @ViewBuilder private func texts(_ own: CircleItemText) -> some View { if let text { text } else { own } }
+
     private func circle(side: Double, iconSize: Double, badgeScale: Double) -> some View {
         ZStack {
-            if let avatar {
+            if let face {
+                face.edgeDissolvePart()
+            } else if let avatar {
                 AvatarBadge(avatar: avatar, size: side, iconSize: iconSize).edgeDissolvePart()
             } else {
                 // `glass(colors.surface2)` on Android: the surface token over a blurred background; here Liquid Glass with the one
@@ -182,7 +221,7 @@ struct CircleItem: View {
                         .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
                         .background { RestShadow(focused: focused) }
                 }
-                SymbolView(symbol: icon, size: iconSize, color: colors.text, filled: focused).edgeDissolvePart()
+                SymbolView(symbol: icon, size: iconSize, color: colors.text.opacity(colors.text.alpha * iconAlpha), filled: focused).edgeDissolvePart()
             }
         }
         .frame(width: stage.px(side), height: stage.px(side))
@@ -252,6 +291,7 @@ struct CircleItemText: View {
     var sentence = false
     /// ``CircleItem/wholeLabel``.
     var wholeLabel = false
+    var status: CircleStatus?
     var width: Double = CircleRowLayout.itemWidth
     static let size = 28.0
     var size = size
@@ -273,7 +313,13 @@ struct CircleItemText: View {
                 VStack(alignment: .leading, spacing: stage.px(8)) {
                     labelText(wrapped: CircleRowLayout.besideText).multilineTextAlignment(.leading).lineLimit(CircleRowLayout.labelLines)
                         .truncationMode(.tail)
-                    if let meta {
+                    if let status {
+                        // The state and the model are one block, as they are under a circle
+                        VStack(alignment: .leading, spacing: 0) {
+                            CircleStatusLine(status: status)
+                            if let meta { modelText(meta) }
+                        }
+                    } else if let meta {
                         // A sentence's dot stands on its first line's middle
                         HStack(alignment: sentence ? .top : .center, spacing: stage.px(8)) {
                             if let metaDot {
@@ -297,7 +343,14 @@ struct CircleItemText: View {
                 let oneLine = stage.compact && duo == nil && !wholeLabel
                 labelText(wrapped: oneLine ? nil : width).multilineTextAlignment(.center)
                     .lineLimit(oneLine ? 1 : CircleRowLayout.labelLines).truncationMode(.tail)
-                if let meta, sentence {
+                if let status {
+                    // A little into the gap on both sides before the state is cut
+                    VStack(spacing: 0) {
+                        CircleStatusLine(status: status).frame(maxWidth: stage.px(width + Self.statusSpill)).fixedSize(horizontal: true, vertical: false)
+                        if let meta { modelText(meta) }
+                    }
+                    .frame(width: stage.px(width))
+                } else if let meta, sentence {
                     sentenceText(meta)
                 } else if let meta, breaks(meta) {
                     // Its dot stays with the first part, however wide the others are
@@ -328,6 +381,12 @@ struct CircleItemText: View {
                 }
             }
         }
+    }
+
+    static let statusSpill = 28.0
+
+    private func modelText(_ meta: String) -> some View {
+        Text(meta).font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(colors.text3.color).backdropInk().lineLimit(1).truncationMode(.tail)
     }
 
     /// [meta] whole, up to three lines, its dot a part of the first one (Android `CircleItemText(sentence)`). A big circle's keeps the room of two.

@@ -19,6 +19,8 @@ struct ScreenHints: Equatable, Sendable {
     var artworkBuiltIn = false
     /// The result of a failed stream is up (`shell.result`): Select and Back to library.
     var streamResult = false
+    /// The screen waits for an answer: there is nothing to select.
+    var searching = false
     /// The Settings screen's search is open (`Screen.SettingsSearch`): Select and Back.
     var settingsSearch = false
     /// The popover of the focused row is open (Android's `shell.picker`): a list of values or a slider.
@@ -73,6 +75,8 @@ enum ShellHints {
         var sideMenu = false
         /// The side menu's focused row changes its value with left and right (Theme, Background): the adjust hint.
         var sideMenuAdjustable = false
+        /// Its rows run something, none has a value to change.
+        var sideMenuSelects = false
         /// The portal into a PC is up: nil when it is not, else whether B can cancel it.
         var portalCancellable: Bool?
         var canGoBack = false
@@ -150,7 +154,7 @@ enum ShellHints {
         case .slider?: return [adjust, hint(.south, L("shell_hint_done")), hint(.east, L("shell_hint_close"))]
         case nil: break
         }
-        if c.sideMenu { return (c.sideMenuAdjustable ? [adjust] : []) + [hint(.south, L("shell_hint_change")), hint(.east, L("shell_hint_close"))] }
+        if c.sideMenu { return (c.sideMenuAdjustable ? [adjust] : []) + [hint(.south, L(c.sideMenuSelects ? "shell_hint_select" : "shell_hint_change")), hint(.east, L("shell_hint_close"))] }
         switch c.layer {
         case .context(let root)?: return [select, hint(.east, L(root ? "shell_hint_close" : "shell_hint_back"))]
         case .dialog?: return [select, hint(.east, L("shell_hint_cancel"))]
@@ -192,7 +196,16 @@ enum ShellHints {
             if c.screenHints.settingsSearch { return [select, back] }
             return adjustHint + tabs + [hint(.north, L("shell_hint_search")), hint(.south, L("shell_hint_change"))]
                 + (c.screenHints.rowOptions ? [options] : []) + [back]
-        case .start: return [hint(.south, L(StartFocus.southLabel(c.focused))), menu] + optionsHint
+        case .start:
+            let south = StartFocus.southLabel(c.focused)
+            return (south.isEmpty ? [] : [hint(.south, L(south))]) + [menu] + optionsHint
+        #if DELOS_XBOX
+        case .xbox: return c.screenHints.searching ? [back] : [select, back]
+        case .xboxSettings:
+            if c.screenHints.settingsSearch { return [select, back] }
+            return adjustHint + tabs + [hint(.north, L("shell_hint_search")), hint(.south, L("shell_hint_change")), back]
+        case .xboxStream: return c.screenHints.streamResult ? [select, hint(.east, L("ps_back_to_start"), short: L("shell_hint_back"))] : []
+        #endif
         case .boot: return [select] + (c.canGoBack ? [back] : [])
         case .createProfile: return [select, back]
         case .pair, .playStationInternetSignIn: return [select, back] + optionsHint

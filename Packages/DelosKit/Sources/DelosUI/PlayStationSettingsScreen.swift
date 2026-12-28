@@ -5,6 +5,51 @@ import enum DelosMedia.UpscalerMode
 import DelosPlayStation
 import SwiftUI
 
+/// What the settings of a console differ in (`PsSettingsScreen.kt · ConsoleSettingsKind`); everything else is the same for every console.
+@MainActor
+struct ConsoleSettingsKind {
+    /// Where a console's bitrate slider and its zones end, in kbit/s: [most] with the lock open or not, [sure] and [reported] by the picture's lines.
+    struct Bitrate {
+        let most: (_ unlocked: Bool) -> Int
+        let sure: (Int) -> Int
+        let reported: (Int) -> Int
+        /// What the help says besides the zones.
+        var note: String?
+    }
+
+    struct Tab {
+        let label: String
+        let icon: String
+        let sections: [PlayStationSettingsScreen.Section]
+        /// Its rows are settings, saved as they change; an account's are not, so its help has no autosave note.
+        var saves = true
+    }
+
+    let tabs: [Tab]
+    /// Its own wording of a row's help, by the row's key.
+    var help: [String: String] = [:]
+    let bitrate: Bitrate
+    /// "While L2": how the gyro's middle choice is named.
+    let gyroAimHeld: String
+    /// The help with nothing focused.
+    let note: String
+    /// A row only this console has; nil: one of the shared rows.
+    var own: (_ key: String) -> SettingRow? = { _ in nil }
+    /// Changes such a row by [step], or to the option [pick]; false: a shared row.
+    var change: (_ row: SettingRow, _ step: Int, _ pick: Int?) -> Bool = { _, _, _ in false }
+
+    static var playStation: ConsoleSettingsKind {
+        let icons = [Symbols.cast, Symbols.monitor, Symbols.networkCheck, Symbols.sportsEsports, Symbols.graphicEq, SettingsTab.appearance.icon]
+        return ConsoleSettingsKind(
+            // Appearance last, after Controls and Audio, as in Settings on a PC, with its name and icon
+            tabs: zip([L("settings_tab_stream"), L("ps_settings_tab_picture"), L("ps_settings_tab_network"), L("settings_tab_controls"), L("settings_tab_audio"),
+                       L("settings_tab_appearance")], zip(icons, PlayStationSettingsScreen.tabSections)).map { Tab(label: $0, icon: $1.0, sections: $1.1) },
+            bitrate: Bitrate(most: { $0 ? PlayStationSettings.unlockedMaxBitrateKbps : 50000 }, sure: PlayStationSettings.idealBitrateKbps(height:),
+                             reported: PlayStationSettings.autoCeilingKbps(height:)),
+            gyroAimHeld: L("ps_settings_gyro_aim_l2"), note: L("ps_settings_note"))
+    }
+}
+
 /// The console's settings (`PsSettingsScreen` of DELOS for Android) with Settings' rules: a first tap focuses a row and shows
 /// its help, a second flips a switch or opens the row's popover (a choice's options, a slider); Left and Right step a row,
 /// Options opens its popover.
@@ -54,16 +99,18 @@ struct PlayStationSettingsScreen: View {
     private let supportsHDR: Bool
     /// A PS5's settings, else a PS4's (#180): each model has its own, and a PS4's hide what it cannot stream.
     private let ps5: Bool
+    private let kind: ConsoleSettingsKind
     /// The profile's appearance, for Appearance → Interface → Edge blur: the profile's one value, shared with Settings →
     /// Appearance on a PC (PsSettingsScreen.kt:107-113, `edgeBlurValue`); saved under [profileID].
     @Binding private var appearance: Appearance
     private let profileID: String
 
-    init(focus: FocusModel, navigator: Navigator, ps5: Bool = true, settings: PlayStationSettings? = nil,
+    init(focus: FocusModel, navigator: Navigator, ps5: Bool = true, kind: ConsoleSettingsKind? = nil, settings: PlayStationSettings? = nil,
          supportsHDR: Bool = PlayStationStreamTarget.supportsHDR, profileID: String = "", appearance: Binding<Appearance> = .constant(Appearance())) {
         self.focus = focus
         self.navigator = navigator
         self.ps5 = ps5
+        self.kind = kind ?? .playStation
         self.supportsHDR = supportsHDR
         self.profileID = profileID
         _appearance = appearance
@@ -86,12 +133,7 @@ struct PlayStationSettingsScreen: View {
     }
 
     private var tabs: [TabSpec<Int>] {
-        // Appearance last, after Controls and Audio, as in Settings on a PC, with its name and icon
-        ["settings_tab_stream", "ps_settings_tab_picture", "ps_settings_tab_network", "settings_tab_controls", "settings_tab_audio",
-         "settings_tab_appearance"].enumerated().map {
-            TabSpec(id: $0.offset, icon: [Symbols.cast, Symbols.monitor, Symbols.networkCheck, Symbols.sportsEsports, Symbols.graphicEq,
-                                          SettingsTab.appearance.icon][$0.offset], label: L($0.element))
-        }
+        kind.tabs.enumerated().map { TabSpec(id: $0.offset, icon: $0.element.icon, label: $0.element.label) }
     }
     private var focused: SettingRow? { rows.first { AnyHashable($0.id) == focus.focused } }
     static let searchID = "ps-settings-search"
@@ -264,9 +306,11 @@ struct PlayStationSettingsScreen: View {
     }
     /// iPhone Duo's upright inner display, whose dock holds the autosave note too.
     private var tall: Bool { duo?.pose == .tall }
+    /// The shown tab's rows are settings.
+    private var saves: Bool { kind.tabs[min(turn.shown, kind.tabs.count - 1)].saves }
     private func noted(_ row: SettingRow) -> SettingRow {
         var row = DuoHelp.unnamed(row)
-        row.help += "\n\n" + L("settings_game_saved_note")
+        if saves { row.help += "\n\n" + L("settings_game_saved_note") }
         return row
     }
     /// The help: the compact dock under the list, else the panel beside it (16:9, or a compact stage's beside column, [beside]).
@@ -279,9 +323,9 @@ struct PlayStationSettingsScreen: View {
             } else {
                 // The autosave note at the panel's foot, in its scroll (Android PsSettingsScreen.kt `PsSettingsPanel`)
                 DescriptionPanel(tab: .stream, row: helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings,
-                                 savedNote: true)
+                                 savedNote: saves)
             }
-            if stage.compact && !beside && !tall {
+            if stage.compact && !beside && !tall && saves {
                 let ink = colors.onBackdrop.text3
                 HStack(spacing: stage.px(8)) {
                     SymbolView(symbol: Symbols.checkCircle, size: 18, color: ink)
@@ -293,9 +337,9 @@ struct PlayStationSettingsScreen: View {
     /// What iPhone Duo's panel says about the focused row, or about the shown tab.
     private var duoHelp: DuoHelp {
         let row = helpRow, tab = tabs[min(turn.shown, tabs.count - 1)].label
-        guard row.id != "ps-tab-help" else { return DuoHelp(id: "ps-\(turn.shown)", icon: row.icon, place: L("settings_screen_title"), title: tab, about: row.help, foot: L("settings_game_saved_note")) }
+        guard row.id != "ps-tab-help" else { return DuoHelp(id: "ps-\(turn.shown)", icon: row.icon, place: L("settings_screen_title"), title: tab, about: row.help, foot: saves ? L("settings_game_saved_note") : nil) }
         // Not the catalog's texts: they speak of a PC
-        var help = DuoHelp.row(row, tab: tab, foot: L("settings_game_saved_note"))
+        var help = DuoHelp.row(row, tab: tab, foot: saves ? L("settings_game_saved_note") : nil)
         if AmbientPreview.rows.contains(row.id) { help.preview = .ambient(settings.streamSettings.ambientSettings, reduced: false) }
         return help
     }
@@ -307,7 +351,7 @@ struct PlayStationSettingsScreen: View {
     private var tabHelpRow: SettingRow {
         let shown = min(turn.shown, tabs.count - 1)
         return SettingRow(id: "ps-tab-help", tab: .stream, section: "", icon: tabs[shown].icon ?? "",
-                          label: tabs[shown].label, value: .toggle(false), help: L("ps_settings_note"))
+                          label: tabs[shown].label, value: .toggle(false), help: kind.note)
     }
     private func select(_ value: Int) {
         let next = (value + tabs.count) % tabs.count
@@ -414,6 +458,10 @@ struct PlayStationSettingsScreen: View {
     }
 
     private func pick(_ row: SettingRow, _ index: Int) {
+        if kind.change(row, 0, index) {
+            layers?.feedback?.play(.select)
+            return closePopup()
+        }
         if row.id == AppearanceForm.edgeBlur {
             var form = AppearanceForm(appearance: appearance)
             form.pick(row.id, option: index)
@@ -443,6 +491,10 @@ struct PlayStationSettingsScreen: View {
     }
     private func change(_ row: SettingRow, _ direction: Int) {
         guard row.enabled else { return }
+        if kind.change(row, direction, nil) {
+            layers?.feedback?.play(row.value.changeCue)
+            return
+        }
         switch row.value {
         case .toggle(let value):
             if row.id == "ps_microphone", !value {
@@ -553,7 +605,7 @@ struct PlayStationSettingsScreen: View {
     }
     private func psChoice(_ key: String, _ name: String, _ description: String, _ labels: [String]) -> SettingRow {
         let index = choices(key).firstIndex(of: settings.string(key)) ?? 0
-        return SettingRow(id: key, tab: .stream, section: "", icon: Symbols.sportsEsports, label: L(name), value: .choice(label: labels[index], options: labels, selected: index), help: "\(labels[index])\n\n\(L(description))")
+        return SettingRow(id: key, tab: .stream, section: "", icon: Symbols.sportsEsports, label: L(name), value: .choice(label: labels[index], options: labels, selected: index), help: "\(labels[index])\n\n\(kind.help[key] ?? L(description))")
     }
     /// One titled group of a tab's rows (`PsSettingsSection`, PsSettingsLayout.kt:7).
     struct Section: Equatable {
@@ -641,7 +693,7 @@ struct PlayStationSettingsScreen: View {
         let sensa = RazerHaptics.sensaConnected
         let gpu = gpuForm
         let mode = UpscalerMode(value: settings.string(SettingKey.upscalerMode.rawValue))
-        return Self.tabSections[tab].flatMap { section in
+        return kind.tabs[tab].sections.flatMap { section in
             section.keys.compactMap { key -> SettingRow? in
                 guard device.map({ Self.shows(key, device: $0) }) ?? true, Self.shows(key, sensa: sensa),
                       StreamSettingsForm.shown(key, mode: mode) else { return nil }
@@ -697,6 +749,7 @@ struct PlayStationSettingsScreen: View {
     }
 
     private func row(_ key: String) -> SettingRow? {
+        if let own = kind.own(key) { return own }
         switch key {
         case AppearanceForm.edgeBlur: return AppearanceForm(appearance: appearance).edgeBlurRow
         case "ps_auto_bitrate": return toggle(key, "ps_settings_auto_bitrate_title", "ps_settings_auto_bitrate_description")
@@ -706,9 +759,9 @@ struct PlayStationSettingsScreen: View {
             return row
         case "ps_keyframe_on_loss": return toggle(key, "ps_settings_keyframe_title", "ps_settings_keyframe_description")
         case "ps_metered_bitrate":
-            let help = L("ps_settings_metered_bitrate_description")
+            let help = kind.help[key] ?? L("ps_settings_metered_bitrate_description"), most = kind.bitrate.most(false)
             return SettingRow(id: key, tab: .stream, section: "", icon: Symbols.meteredNetwork, label: L("title_seekbar_metered_bitrate"),
-                              value: .slider(value: settings.meteredBitrateKbps, range: 2000...50000, step: PlayStationSettings.meteredBitrateStepKbps,
+                              value: .slider(value: min(settings.meteredBitrateKbps, most), range: 2000...most, step: PlayStationSettings.meteredBitrateStepKbps,
                                              divisor: 1000, unit: " Mbit/s"), help: help)
         case "ps_metered_auto_bitrate":
             return toggle(key, "ps_settings_metered_auto_bitrate_title", "ps_settings_metered_auto_bitrate_description")
@@ -731,7 +784,7 @@ struct PlayStationSettingsScreen: View {
         case "ps_touchscreen_touchpad": return toggle(key, "ps_settings_touchscreen_touchpad_title", "ps_settings_touchscreen_touchpad_description")
         case "ps_gyro_aim":
             return psChoice(key, "ps_settings_gyro_aim_title", "ps_settings_gyro_aim_description",
-                            [L("ps_settings_gyro_aim_off"), L("ps_settings_gyro_aim_l2"), L("ps_settings_gyro_aim_always")])
+                            [L("ps_settings_gyro_aim_off"), kind.gyroAimHeld, L("ps_settings_gyro_aim_always")])
         case "ps_gyro_aim_h", "ps_gyro_aim_v":
             let axis = key.suffix(1)
             return SettingRow(id: key, tab: .controls, section: "", icon: Symbols.sportsEsports, label: L("ps_settings_gyro_aim_\(axis)_title"),
@@ -757,10 +810,12 @@ struct PlayStationSettingsScreen: View {
         }
     }
 
+    private var maximumBitrate: Int { kind.bitrate.most(settings.unlockBitrate) }
+
     private func catalogRow(_ key: String) -> SettingRow? {
         guard let spec = SettingsCatalog.all.first(where: { $0.id == key }) else { return nil }
         let value: SettingValue
-        if key == "seekbar_bitrate_kbps" { value = .slider(value: settings.bitrateKbps, range: 2000...settings.maximumBitrateKbps, step: 1000, divisor: 1000, unit: " Mbit/s") }
+        if key == "seekbar_bitrate_kbps" { value = .slider(value: min(settings.bitrateKbps, maximumBitrate), range: 2000...maximumBitrate, step: 1000, divisor: 1000, unit: " Mbit/s") }
         else if !choices(key).isEmpty {
             let options = choices(key)
             let labels: [String]
@@ -774,14 +829,14 @@ struct PlayStationSettingsScreen: View {
             value = .choice(label: labels[index], options: labels, selected: index)
         } else if case let .slider(range, step, divisor, unit) = spec.kind { value = .slider(value: settings.integer(key), range: range, step: step, divisor: divisor, unit: unit) }
         else { value = .toggle(settings.bool(key)) }
-        var help = key == "seekbar_bitrate_kbps" ? L("ps_settings_bitrate_zones") : PlayStationSettingsHelp.key(for: key).map { L($0) } ?? spec.help ?? L("ps_settings_note")
+        var help = key == "seekbar_bitrate_kbps" ? ([L("ps_settings_bitrate_zones")] + [kind.bitrate.note].compactMap(\.self)).joined(separator: "\n\n") : PlayStationSettingsHelp.key(for: key).map { L($0) } ?? spec.help ?? L("ps_settings_note")
         if case .choice(let current, _, _) = value { help = "\(current)\n\n\(help)" }
         var row = SettingRow(id: key, tab: .stream, section: "", icon: spec.icon, label: spec.label, value: value, help: help, enabled: (key != "seekbar_bitrate_kbps" || !settings.autoBitrate) && (spec.dependency.map { settings.bool($0) } ?? true))
         if key == "seekbar_bitrate_kbps" {
             row.sliderZones = [
-                SliderZone(limit: settings.idealBitrateKbps, color: colors.status.online),
-                SliderZone(limit: settings.autoCeilingKbps, color: colors.status.high),
-                SliderZone(limit: PlayStationSettings.unlockedMaxBitrateKbps, color: colors.status.over)
+                SliderZone(limit: kind.bitrate.sure(settings.height), color: colors.status.online),
+                SliderZone(limit: kind.bitrate.reported(settings.height), color: colors.status.high),
+                SliderZone(limit: kind.bitrate.most(true), color: colors.status.over)
             ]
         }
         return row
