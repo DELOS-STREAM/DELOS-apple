@@ -194,24 +194,29 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         #expect(StreamSettingsForm.details(value: "x", explanation: nil, unavailable: false, about: "About.") == "About.")
     }
 
-    /// Settings → Controls → Stream menu (`nativeSettings` of DELOS for Android): the buttons (Select + Start by default, the list
+    /// Settings → Controls → Stream menu (`nativeSettings` of DELOS for Android): the player's own button beside Select + Start (the list
     /// clears them or records) and the swipe toggle, after the interface rows.
-    @Test func theStreamMenuRowsShowSelectAndStartByDefaultAndTheRecordedButtons() throws {
+    @Test func theStreamMenuRowsShowOnlyThePlayersOwnButtons() throws {
         var form = StreamSettingsForm(settings: StreamSettings(), device: iPhone)
         let rows = form.streamMenuRows(.controls)
         #expect(rows.map(\.id) == ["ui_stream_menu_buttons", "ui_stream_menu_swipe", "checkbox_back_game_bar"])
         #expect(Set(rows.map(\.section)) == ["Stream menu"])
         #expect(form.streamMenuRows(.stream).isEmpty)
         let buttons = try #require(rows.first)
-        #expect(buttons.label == "Stream menu buttons")
-        // Select + Start by default on every device (Home is Guide on the PC, DELOS-android#320)
-        #expect(buttons.value == .choice(label: "Start + Select", options: ["Not set", "Record buttons"], selected: nil))
-        #expect(buttons.help == L("settings_native_menu_buttons_description"))
+        #expect(buttons.label == "Extra stream menu button")
+        // Select + Start always open the menu (owner, 2026-12-28), so nothing is set
+        #expect(buttons.value == .choice(label: "Not set", options: ["Not set", "Record buttons"], selected: 0))
+        #expect(buttons.help == L("settings_menu_buttons_windows_back_description"))
+        // What a profile stored as the old default is no button of the player's own
+        form.setMenuButtons([.select, .start])
+        #expect(form.streamMenuRows(.controls)[0].value == buttons.value)
+        // Back is Select here, so it stays the player's choice (``GuideTapHold``)
+        #expect(rows[2].value == .toggle(false))
         form.setMenuButtons([.r3, .l3])
         #expect(form.settings.streamMenuButtons == ["l3", "r3"])
         #expect(form.streamMenuRows(.controls)[0].value == .choice(label: "L3 + R3", options: ["Not set", "Record buttons"], selected: nil))
         form.setMenuButtons([.select, .start, .home])
-        #expect(StreamMenuButtonsText.label(form.menuButtonsChosen) == "Start + Select + Home")
+        #expect(StreamMenuButtonsText.label(form.menuButtonsChosen) == "Select + Start + Home")
         // "Not set" clears them
         form.pick(StreamSettingsForm.menuButtons, option: 0)
         #expect(form.settings.streamMenuButtons.isEmpty)

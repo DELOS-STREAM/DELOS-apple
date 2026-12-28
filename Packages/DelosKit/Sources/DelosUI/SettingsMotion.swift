@@ -469,7 +469,7 @@ private struct SelectionPillBody: View {
 
     var body: some View {
         Capsule()
-            .fill(colors.accent.color)
+            .fill(colors.fill.color)
             .frame(width: riding?.width ?? CGFloat(max(right - left, 0)), height: riding?.height ?? CGFloat(height))
             .offset(x: riding?.minX ?? CGFloat(left), y: riding?.minY ?? CGFloat(top))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

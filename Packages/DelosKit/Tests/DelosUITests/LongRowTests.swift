@@ -31,7 +31,7 @@ import Testing
 
     private func host(_ place: Place, @ViewBuilder _ content: () -> some View) -> ScreenHost {
         ScreenHost(size: place.size, safeArea: place.safe, sizing: place.sizing) {
-            content().environment(\.duo, place.duo).environment(\.stage, place.stage).environment(PlayStationWorld())
+            content().environment(\.duo, place.duo).environment(\.stage, place.stage).environment(PlayStationWorld()).environment(ShellSide())
         }
     }
 

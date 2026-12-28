@@ -374,10 +374,13 @@ struct StatusBarFit: Equatable {
 
 /// Where the compact status bar's clusters end (Android `LocalStatusBarEdges`): the left cluster's right edge and the right
 /// cluster's left edge, in the screen's (unzoomed) stage px; -1 while unknown or on a standard bar. The start screen's
-/// PC | PlayStation switch stands between them.
+/// switch of the sides stands between them.
 @MainActor @Observable final class StatusBarEdges {
     var leftEnd = -1.0
     var rightStart = -1.0
+    /// The tabs a screen has on the bar's line now, and what the header gave up for them (``HeaderStep``).
+    var tabs: HeaderTabs?
+    var step = HeaderStep.full
 
     func set(_ left: Double, _ right: Double) {
         if leftEnd != left { leftEnd = left }
@@ -519,43 +522,53 @@ private struct CompactStatusBar: View {
                 nav: StatusBarLayout.navWidth(buttons: buttons, button: StatusBarLayout.navButton, gap: StatusBarLayout.navGap),
                 right: widths[Self.key(step)] ?? 0)
         }
+        // A screen's own tabs on this line: what gives way for them, step by step (``HeaderStep``)
+        let header = edges?.tabs.map { tabs in
+            HeaderStep.fitting(tabs) { step in
+                let start = sideLeft + (widths[step < .noWordmark ? "left" : "bare"] ?? 0)
+                return (stage.width - sideRight - (widths[Self.key(step < .noPercent ? .full : .noPercent)] ?? 0) - start) * BarZoom.factor
+            }
+        } ?? .full
+        let status = header < .noPercent ? fit.step : .noPercent
         ZStack {
-            left.frame(maxWidth: .infinity, alignment: .leading).padding(.leading, stage.px(sideLeft))
+            left(wordmark: header < .noWordmark).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, stage.px(sideLeft))
             if let navigation = bar.navigation {
                 TopNav(buttons: navigation.buttons, focus: navigation.focus, buttonSize: StatusBarLayout.navButton)
                     .id(ObjectIdentifier(navigation.focus))
                     .padding(.leading, stage.px(fit.navX))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            cluster(fit.step)
+            cluster(status)
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, stage.px(sideRight))
         }
         .background(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
-                measured(left, "left")
+                measured(left(wordmark: true), "left")
+                measured(left(wordmark: false), "bare")
                 ForEach(StatusBarStep.allCases, id: \.self) { step in measured(cluster(step), Self.key(step)) }
             }
             .hidden()
             .accessibilityHidden(true)
         }
         // The clusters' edges for the start screen's switch, in the screen's stage px (this stage is zoomed by BarZoom)
-        .onChange(of: clusterEdges(fit.step, sideLeft: sideLeft, sideRight: sideRight), initial: true) { _, now in
+        .onChange(of: clusterEdges(status, wordmark: header < .noWordmark, sideLeft: sideLeft, sideRight: sideRight), initial: true) { _, now in
             edges?.set(now[0], now[1])
         }
+        .onChange(of: header, initial: true) { _, now in if edges?.step != now { edges?.step = now } }
     }
 
-    private func clusterEdges(_ step: StatusBarStep, sideLeft: Double, sideRight: Double) -> [Double] {
-        guard let left = widths["left"], let right = widths[Self.key(step)] else { return [-1, -1] }
+    private func clusterEdges(_ step: StatusBarStep, wordmark: Bool, sideLeft: Double, sideRight: Double) -> [Double] {
+        guard let left = widths[wordmark ? "left" : "bare"], let right = widths[Self.key(step)] else { return [-1, -1] }
         return [(sideLeft + left) * BarZoom.factor, (stage.width - sideRight - right) * BarZoom.factor]
     }
 
-    private var left: some View {
+    private func left(wordmark: Bool) -> some View {
         HStack(spacing: 0) {
             BackButton(onBack: bar.onBack)
             if bar.brand {
                 HStack(spacing: stage.px(18)) {
                     LogoMark()
-                    if stage.width >= StatusBarLayout.narrowStage { Wordmark() }
+                    if wordmark, stage.width >= StatusBarLayout.narrowStage { Wordmark() }
                     if let pc = bar.pc { PcDot(name: pc.name, online: pc.online) }
                     if let badge = bar.badge { BadgePill(text: badge) }
                 }

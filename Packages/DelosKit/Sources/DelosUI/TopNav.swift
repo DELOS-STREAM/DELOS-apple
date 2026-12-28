@@ -91,7 +91,7 @@ struct TopNav: View {
         .background(alignment: .topLeading) {
             if pill.visible {
                 let length = max(pill.end - pill.start, 0)
-                Capsule().fill(colors.accent.color)
+                Capsule().fill(colors.fill.color)
                     .frame(width: rail ? pill.thickness : length, height: rail ? length : pill.thickness)
                     .offset(x: rail ? pill.cross : pill.start, y: rail ? pill.start : pill.cross)
                     .allowsHitTesting(false)
@@ -151,14 +151,14 @@ struct TopNav: View {
         let size = buttonSize, filled = focused || selected
         // The icon's color follows the pill under it (dark while the accent pill is there); at rest the primary text color, full
         // white on the dark palettes (owner, 2026-12-19: the muted text2 read greyish on the bar's glass)
-        let iconColor = filled ? colors.onAccent : button.current ? colors.accentText : colors.text
+        let iconColor = filled ? colors.onFill : button.current ? colors.accentText : colors.text
         return ZStack {
             // The glow of a round element (`focusEffects`' circle branch: full up to the circle with the spread, then fading), 10 / 30 / -8
             GlowDisc(radius: stage.px(size / 2), spread: stage.px(-8), blur: stage.px(30), color: colors.glow)
                 .opacity(focused ? 1 : 0)
                 .animation(.focusRing(focused: focused), value: focused)
             // The accent fill is the focus itself; while the pill is on its way it shows instead, and this fades in over it
-            Capsule().fill(colors.accent.color)
+            Capsule().fill(colors.fill.color)
                 .opacity(filled ? (pill.visible && !selected ? pill.handover : 1) : 0)
                 .animation(nil, value: filled)
             SymbolView(symbol: button.icon, size: rail ? DuoRailLayout.icon : 34, color: iconColor, filled: filled)

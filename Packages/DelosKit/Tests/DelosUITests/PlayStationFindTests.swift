@@ -38,7 +38,7 @@ import Testing
         }
         let safe = EdgeInsets(top: 0, leading: 62, bottom: 21, trailing: 62), sizing = TestDevice.all[2].sizing
         let host = ScreenHost(size: size, safeArea: safe, sizing: sizing) {
-            fx.environment(PlayStationPairingScreen(model: model, focus: focus, actions: fx.actions) {}).environment(PlayStationWorld())
+            fx.environment(PlayStationPairingScreen(model: model, focus: focus, actions: fx.actions) {}).environment(PlayStationWorld()).environment(ShellSide())
         }
         var heading = 0.0
         let title = ScreenHost(size: size, safeArea: safe, sizing: sizing) {

@@ -527,8 +527,8 @@ private struct GameSettingsPanel: View {
         VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.bodyGap)) {
             HStack(spacing: stage.px(HelpDockLayout.titleGap)) {
                 ZStack {
-                    Circle().fill(colors.accent.color)
-                    SymbolView(symbol: row?.row.icon ?? Symbols.tune, size: 28, color: colors.onAccent, filled: true)
+                    Circle().fill(colors.fill.color)
+                    SymbolView(symbol: row?.row.icon ?? Symbols.tune, size: 28, color: colors.onFill, filled: true)
                 }
                 .frame(width: stage.px(HelpDockLayout.disc), height: stage.px(HelpDockLayout.disc))
                 Text(row?.row.label ?? L("settings_game_panel_title"))

@@ -23,6 +23,7 @@ struct StartScreen: View {
     @Environment(\.delosColors) private var colors
     @Environment(StatusBarEdges.self) private var barEdges: StatusBarEdges?
     @State private var playStation: PlayStationWorld
+    @State private var side: ShellSide
     @State private var pairing: PlayStationPairing?
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -39,33 +40,36 @@ struct StartScreen: View {
 
     init(focus: FocusModel, profile: Profile?, defaultPC: String?, actions: ShellActions,
          onPC: @escaping @MainActor (HostRecord) -> Void, onPair: @escaping @MainActor () -> Void,
-         playStation: PlayStationWorld? = nil) {
+         playStation: PlayStationWorld? = nil, side: ShellSide? = nil) {
         self.focus = focus; self.profile = profile; self.defaultPC = defaultPC; self.actions = actions
         self.onPC = onPC; self.onPair = onPair
         _playStation = State(initialValue: playStation ?? PlayStationWorld())
+        _side = State(initialValue: side ?? ShellSide())
     }
 
-    /// PC | PlayStation (L1 / R1, a tab, a swipe): only a change of world moves the focus, to the first place of the new one,
-    /// as Android's `switchMode` does. The current world's tab (L1 on the PC page, R1 on the PlayStation page) does nothing:
-    /// the focus stays where the D-pad put it.
-    private func pickWorld(_ active: Bool) {
-        guard playStation.active != active else { return }
+    /// The sides (L1 / R1, a tab, a swipe): only a change of side moves the focus, to the first place of the new one, as Android's `switchSide`
+    /// does. The current side's tab does nothing: the focus stays where the D-pad put it.
+    private func pick(_ to: PlatformSide) {
+        guard side.active != to else { return }
         actions.startFocusMemory.keep(focus.focused)
-        playStation.active = active
+        side.active = to
         actions.feedback?.play(.tab)
-        focusWorld()
+        focusSide()
     }
 
-    /// The focus on the first place of the world shown, or back where the user was there (``StartFocus``).
-    private func focusWorld() {
-        focus.focus(playStation.active ? actions.startFocusMemory.console(playStation.store.consoles.map(\.id)) : initialPC)
+    /// The focus on the first place of the side shown, or back where the user was there (``StartFocus``).
+    private func focusSide() {
+        switch side.active {
+        case .pc: focus.focus(initialPC)
+        case .playStation: focus.focus(actions.startFocusMemory.console(playStation.store.consoles.map(\.id)))
+        }
     }
 
-    private func installWorldInput() {
+    private func installSideInput() {
         actions.navigator.takeInput(focus) { command in
             switch command {
-            case .previousTab: pickWorld(false); return true
-            case .nextTab: pickWorld(true); return true
+            case .previousTab: pick(side.beside(-1)); return true
+            case .nextTab: pick(side.beside(1)); return true
             default: return false
             }
         }
@@ -87,12 +91,12 @@ struct StartScreen: View {
     var body: some View {
         // The side that is not shown may keep its items registered for a while (a page leaving, a drawing that never reports it): the controller
         // never lands on them
-        let _ = focus.setUnreachable { [playStation] in StartFocus.hidden($0, playStation: playStation.showsPlayStation) }
+        let _ = focus.setUnreachable { [side] in StartFocus.hidden($0, side: side.preview) }
         ZStack(alignment: .top) {
             if let pairing {
                 PlayStationPairingScreen(model: pairing, focus: focus, actions: actions) {
                     self.pairing = nil
-                    installWorldInput()
+                    installSideInput()
                     focus.focus("ps-pair")
                 }
             } else {
@@ -117,8 +121,8 @@ struct StartScreen: View {
         .environment(playStation)
         .onAppear {
             hosts.startDiscovery()
-            installWorldInput()
-            if playStation.active { focusWorld() }
+            installSideInput()
+            if side.active != .pc { focusSide() }
             #if DEBUG
             pairing = PlayStationPreview.pairing()
             #endif
@@ -129,122 +133,136 @@ struct StartScreen: View {
             hosts.stopDiscovery()
             actions.navigator.releaseInput(focus)
         }
-        .onChange(of: initialPC) { _, next in if !playStation.active { focus.focus(next) } }
+        .onChange(of: initialPC) { _, next in if side.active == .pc { focus.focus(next) } }
         .onChange(of: focus.focused) { _, focused in if let key = Self.cardKey(focused) { cardKey = key } }
         .task { await hosts.refreshPaired() }
     }
 
-    /// The PC | PlayStation switch (Android `PsModeSwitch`), always on the status bar's line, the header (zoomed by ``BarZoom``;
-    /// owner 2026-12-18: on a compact stage too). Between the compact bar's clusters (``StatusBarEdges``) it keeps the navigation's
-    /// air (``StatusBarLayout/minGap``, zoomed): centred while that leaves it, else in the middle of the room. Where the whole row
-    /// is wider than that room, the tab that is not selected shows its icon alone (``TabRow/collapse``), never a scrolling switch.
+    /// The switch of the sides (Android `SideSwitch`), always on the status bar's line, the header (zoomed by ``BarZoom``; owner 2026-12-18: on a
+    /// compact stage too). Between the compact bar's clusters (``StatusBarEdges``) it keeps the navigation's air (``StatusBarLayout/minGap``,
+    /// zoomed): centred while that leaves it, else in the middle of the room. Where the whole row is wider than that room, the header gives way
+    /// step by step (``HeaderStep``), the labels of the tabs that are not selected first, never a scrolling switch.
     /// Like every tab row its tabs are never a controller focus stop (tvOS aside): L1 / R1, a tap or a click switch it.
     private var barModeSwitch: some View {
         let shown = barEdges.flatMap { $0.leftEnd >= 0 && $0.rightStart >= 0 ? $0 : nil }
         let gap = StatusBarLayout.minGap * BarZoom.factor
         let left = shown.map { $0.leftEnd + gap } ?? 0, right = shown.map { $0.rightStart - gap } ?? stage.width
-        let collapse = shown != nil && {
-            let k = max(stage.scale, 0.0001)
-            func width(_ text: String, _ font: CTFont) -> Double { Double(DelosFonts.width(text, font)) / k }
-            let label = DelosFonts.figtreeFont(stage.tpx(SettingsLayout.tabLabel), weight: 600)
-            let shoulder = DelosFonts.figtreeFont(stage.tpx(SettingsLayout.tabShoulder), weight: 700)
-            return PsSwitchWidth.row(pc: width(L("ps_mode_pc"), label), playStation: width(L("ps_mode_playstation"), label),
-                                     // The wider badge as it is named now (LB / RB, L1 / R1, [ / ]: ``ShoulderLabel``)
-                                     shoulder: max(width(ShoulderLabel.text(.leftShoulder), shoulder),
-                                                   width(ShoulderLabel.text(.rightShoulder), shoulder))) > right - left
-        }()
-        return TabRow(tabs: Self.worlds, selected: playStation.showsPlayStation, focus: focus, focusID: { "world-\($0)" },
-               collapse: collapse, left: left, right: right, between: shown != nil, onSelect: pickWorld)
+        let need = headerTabs(gap)
+        let step = shown?.step ?? .full
+        return TabRow(tabs: Self.tabs, selected: side.preview, focus: focus, focusID: { "side-\($0)" },
+               collapse: step >= .icons, left: left, right: right, between: shown != nil, badged: step < .noShoulders, onSelect: pick)
             .duoTravel("worlds", look: "bar")
             // A compact stage's tabs are lower than the row: in its middle they stand on the logo's and the clock's centre line (Android `TabRow(height)`)
             .frame(height: stage.px(SettingsLayout.tabsHeight))
             .padding(.top, stage.px(stage.safe.top + (Compact.statusBar * BarZoom.factor - SettingsLayout.tabsHeight) / 2))
+            .onChange(of: need, initial: true) { _, now in barEdges?.tabs = now }
+            .onDisappear { barEdges?.tabs = nil }
+    }
+
+    /// What the switch asks of the header, from its labels and badges as they are named now (LB / RB, L1 / R1, [ / ]: ``ShoulderLabel``).
+    private func headerTabs(_ gap: Double) -> HeaderTabs {
+        let k = max(stage.scale, 0.0001)
+        func width(_ text: String, _ font: CTFont) -> Double { Double(DelosFonts.width(text, font)) / k }
+        let label = DelosFonts.figtreeFont(stage.tpx(SettingsLayout.tabLabel), weight: 600)
+        let badge = DelosFonts.figtreeFont(stage.tpx(SettingsLayout.tabShoulder), weight: 700)
+        let labels = Self.tabs.map { width($0.label, label) }
+        let shoulder = max(width(ShoulderLabel.text(.leftShoulder), badge), width(ShoulderLabel.text(.rightShoulder), badge))
+        return HeaderTabs(full: SideSwitchWidth.row(labels, shoulder: shoulder), icons: SideSwitchWidth.icons(labels, shoulder: shoulder),
+                          bare: SideSwitchWidth.icons(labels, shoulder: nil), gap: gap, last: labels.count > 2 ? .noShoulders : .icons)
     }
 
     @ViewBuilder private var modeSwitch: some View {
         Group { if stage.duo != nil { duoModeSwitch } else { barModeSwitch } }.onBackdrop()
     }
 
-    private static var worlds: [TabSpec<Bool>] {
-        [TabSpec(id: false, icon: Symbols.desktopWindows, label: L("ps_mode_pc")),
-         TabSpec(id: true, icon: Symbols.playstationMark, label: L("ps_mode_playstation"))]
-    }
+    private static var tabs: [TabSpec<PlatformSide>] { PlatformSide.shown.map { TabSpec(id: $0, icon: $0.logo, label: $0.label) } }
 
     /// On iPhone Duo the switch is the first line of the content; its other end is the rail's clock.
     private var duoModeSwitch: some View {
-        TabRow(tabs: Self.worlds, selected: playStation.showsPlayStation, focus: focus, focusID: { "world-\($0)" },
-               left: Duo.margin, right: stage.width - stage.railWidth, between: true, onSelect: pickWorld)
+        let room = stage.width - stage.railWidth - Duo.margin
+        return TabRow(tabs: Self.tabs, selected: side.preview, focus: focus, focusID: { "side-\($0)" },
+               collapse: PlatformSide.shown.count > 2 && headerTabs(0).full > room,
+               left: Duo.margin, right: stage.width - stage.railWidth, between: true,
+               badged: PlatformSide.shown.count <= 2 || headerTabs(0).icons <= room, onSelect: pick)
             .duoTravel("worlds", look: "content")
             .padding(.top, stage.px(DuoStartFit.switchTop(unfolded: duo?.unfolded == true)))
     }
 
-    /// The two worlds side by side while a touch swipe moves them (``PlayStationWorld/swipe``: the PC page at 0, the
-    /// PlayStation page a width to its right), else only the active one. The content follows the finger the way the game
-    /// info's gallery pages.
+    /// The sides beside each other while a touch swipe moves them (``ShellSide/swipe``), else only the active one. The content follows the finger the
+    /// way the game info's gallery pages.
     private var pages: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
-            let position = playStation.swipe
+            let position = side.swipe, sides = PlatformSide.shown
             ZStack(alignment: .topLeading) {
-                if position != nil || !playStation.active {
-                    circles
-                        .frame(width: width, height: proxy.size.height)
-                        .offset(x: -(position ?? 0) * width)
-                }
-                if position != nil || playStation.active {
-                    PlayStationStartContent(focus: focus, profileName: profile?.name, defaultPC: defaultPC, actions: actions) {
-                        pairing = PlayStationPairing()
+                ForEach(Array(sides.enumerated()), id: \.element) { page, shown in
+                    let way = position.map { WorldSwipe.offset(page, position: $0, count: sides.count) }
+                    if way.map({ abs($0) < 1 || sides.count <= 2 }) ?? (shown == side.active) {
+                        content(shown)
+                            .frame(width: width, height: proxy.size.height)
+                            .offset(x: (way ?? 0) * width)
                     }
-                    .frame(width: width, height: proxy.size.height)
-                    .offset(x: (1 - (position ?? 1)) * width)
                 }
             }
             .contentShape(Rectangle())
             // On the open iPhone Duo a page leaves at the fold, not over the panel
             .clipShape(Rectangle().inset(by: stage.duo == nil || position == nil ? -2 * width : 0))
             #if !os(tvOS)
-            .simultaneousGesture(worldSwipe(width: width))
+            .simultaneousGesture(sideSwipe(width: width))
             .onPreferenceChange(ScrollingRows.self) { rows in Task { @MainActor in scrollingRows = rows } }
             #endif
+        }
+    }
+
+    @ViewBuilder private func content(_ side: PlatformSide) -> some View {
+        switch side {
+        case .pc: circles
+        case .playStation:
+            PlayStationStartContent(focus: focus, profileName: profile?.name, defaultPC: defaultPC, actions: actions) {
+                pairing = PlayStationPairing()
+            }
         }
     }
 
     #if !os(tvOS)
     /// A sideways touch drag moves the pages 1:1; let go, it settles on the nearer page, or on the other one when flung
     /// toward it (``WorldSwipe``). A drag that starts vertical is no swipe, nor one on a row that scrolls (StartWorldSwipe.kt:109-110).
-    private func worldSwipe(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+    private func sideSwipe(width: CGFloat) -> some Gesture {
+        let count = PlatformSide.shown.count
+        return DragGesture(minimumDistance: 12, coordinateSpace: .global)
             .onChanged { value in
                 guard pairing == nil, !swipeSettling, !swipeRefused else { return }
                 let t = value.translation
-                if playStation.swipe == nil, abs(t.height) >= abs(t.width) || scrollingRows.contains(where: { $0.contains(value.startLocation) }) {
+                if side.swipe == nil, abs(t.height) >= abs(t.width) || scrollingRows.contains(where: { $0.contains(value.startLocation) }) {
                     swipeRefused = true
                     return
                 }
-                playStation.swipe = WorldSwipe.position(from: playStation.active, dx: t.width, width: width)
+                side.swipe = WorldSwipe.position(from: side.page, dx: t.width, width: width, count: count)
             }
             .onEnded { value in
                 swipeRefused = false
-                guard let position = playStation.swipe, !swipeSettling else { return }
-                settleSwipe(to: WorldSwipe.target(from: playStation.active, position: position,
-                                                  predictedDx: value.predictedEndTranslation.width - value.translation.width, width: width))
+                guard let position = side.swipe, !swipeSettling else { return }
+                settleSwipe(on: WorldSwipe.target(from: side.page, position: position,
+                                                  predictedDx: value.predictedEndTranslation.width - value.translation.width, width: width, count: count))
             }
     }
     #endif
 
-    /// Brings a let-go swipe to its page (the gallery's 0.34 s spring; reduced motion a short ease), then changes the world
-    /// if it changed: the background is already there (`settledBySwipe`), the focus goes where a tab change puts it.
-    private func settleSwipe(to target: Bool) {
+    /// Brings a let-go swipe to its page (the gallery's 0.34 s spring; reduced motion a short ease), then changes the side
+    /// if it changed: the background is already there, the focus goes where a tab change puts it.
+    private func settleSwipe(on page: Int) {
         swipeSettling = true
         withAnimation(reducedMotion ? .easeOut(duration: 0.1) : .spring(response: 0.34, dampingFraction: 0.92)) {
-            playStation.swipe = target ? 1 : 0
+            side.swipe = Double(page)
         } completion: {
             swipeSettling = false
-            if target != playStation.active {
-                playStation.settledBySwipe = true
-                pickWorld(target)
+            let target = PlatformSide.shown[WorldSwipe.wrapped(page, PlatformSide.shown.count)]
+            if target != side.active {
+                // The swipe has brought the background in: nothing is left to cross-fade
+                side.fades.turn(to: target, nil)
+                pick(target)
             }
-            playStation.swipe = nil
+            side.swipe = nil
         }
     }
 
@@ -256,7 +274,7 @@ struct StartScreen: View {
                 StartItem(label: host.name, meta: status(host, isDefault: host.id == defaultPC),
                           metaDot: host.reachability == .online ? online : nil)
             } + [StartItem(label: L("devices_pair_new"), meta: L("devices_pair_new_meta"))],
-            pill: L("devices_pc_settings"), notice: L("devices_start_notice"))
+            pill: L("devices_pc_settings"), notice: PlatformSide.pc.notice)
     }
 
     /// The start screen's heading on both sides.
@@ -316,7 +334,7 @@ struct StartScreen: View {
                 // Its covers play their animated artwork as on Home (Android `rememberArtworkMotion`): only while the PC side shows
                 // and nothing covers it, never with reduced motion
                 .environment(\.artMotion, AnimatedPlayback.shouldPlay(
-                    visible: !playStation.showsPlayStation && !shellCoversArt && !AnimatedPlayback.layerStopsLibraryArt(layers.layer),
+                    visible: side.preview == .pc && !shellCoversArt && !AnimatedPlayback.layerStopsLibraryArt(layers.layer),
                     foreground: true, streaming: false, reducedMotion: reducedMotion, systemReduceMotion: systemReduceMotion))
             }
         }
@@ -459,16 +477,23 @@ final class StartFocus {
     /// Down from a circle in iPhone Duo's clamshell goes to the settings [pill]: the profile's chip, on the same line there, is not what is under it.
     nonisolated static func moves(_ duo: Duo?, to pill: String) -> [FocusDirection: AnyHashable] { duo?.pose == .clamshell ? [.down: AnyHashable(pill)] : [:] }
 
-    /// Whether [id] is an item of the start screen's side that is not shown.
-    nonisolated static func hidden(_ id: AnyHashable, playStation: Bool) -> Bool {
-        guard let id = id as? String else { return false }
-        return playStation ? id == "pair" || id == pcSettings || id.hasPrefix("pc-") : id.hasPrefix("ps-")
+    /// The side whose item [id] is; nil: neither's (the profile chip, a tab).
+    nonisolated static func owner(_ id: AnyHashable?) -> PlatformSide? {
+        guard let id = id as? String else { return nil }
+        if id == "pair" || id.hasPrefix("pc-") { return .pc }
+        return id.hasPrefix("ps-") ? .playStation : nil
     }
+
+    /// Whether [id] is an item of a side of the start screen that is not shown.
+    nonisolated static func hidden(_ id: AnyHashable, side: PlatformSide) -> Bool { owner(id).map { $0 != side } ?? false }
 
     func keep(_ focused: AnyHashable?) {
         guard let id = focused as? String else { return }
-        if id == "pair" || id == Self.pcSettings || id.hasPrefix("pc-") { lastPC = id }
-        else if id.hasPrefix("ps-") { lastConsole = id }
+        switch Self.owner(id) {
+        case .pc: lastPC = id
+        case .playStation: lastConsole = id
+        case nil: break
+        }
     }
 
     /// The PC side's focus for the paired PCs [hostIDs] in their order.
@@ -708,17 +733,6 @@ enum StartBlock {
     /// The height the pill [pill] high reports to its column: a standard stage's notice hangs in ``noticeRoom`` outside the
     /// centring; a compact stage's column must hold the notice [notice] high [gap] (``noticeGap``) under it.
     static func pillExtent(_ pill: Double, notice: Double, gap: Double, compact: Bool) -> Double { compact ? pill + gap + notice : pill }
-}
-
-/// The visible width of the start screen's `PC | PlayStation` switch with both labels shown (stage px; Android `PsSwitchWidth`):
-/// the L1 and R1 badges (their 14 px padding, 1 px border and their ``ShoulderLabel/outset`` toward the tabs) and two tabs (5 px
-/// outside, 25 px padding, a ``SettingsLayout/tabIcon`` glyph, 14 apart from the label), from the measured label widths.
-enum PsSwitchWidth {
-    static func row(pc: Double, playStation: Double, shoulder: Double) -> Double {
-        let badge = 2 * 14 + 2 + shoulder
-        func tab(_ label: Double) -> Double { 2 * 5 + 2 * 25 + SettingsLayout.tabIcon + 14 + label }
-        return 2 * badge + 2 * ShoulderLabel.outset + tab(pc) + tab(playStation)
-    }
 }
 
 /// One item of a start screen side, as it is measured: its [label] and status line ([meta] with its [metaDot]).
@@ -1070,20 +1084,15 @@ public struct DelosRoot: View {
     @State private var kishiNotice: KishiDriverNotice?
     #endif
     @State private var videoCoversBackdrop = false
-    /// The PlayStation background's opacity: it fades in over the user's background (kept whole underneath) and out again,
-    /// Android's `psAlpha` (Backdrop.kt:136, 700 ms); two half-transparent layers over each other would show the dark base.
-    @State private var playStationShade = 0.0
-    /// The PlayStation background covers the user's whole: the user's is not drawn under it.
-    @State private var playStationCovers = false
-    /// The PlayStation background is fading out: it stays drawn until its fade ends (the shade's state is already 0).
-    @State private var playStationFading = false
     /// Who the controller's and keyboard's commands belong to, and the side menu they may open.
     @State private var router: ShellRouter
     @State private var textEntry = TextEntry()
     /// The battery and the network for the status bar.
     @State private var device = DeviceStatus()
     @State private var playStation = PlayStationWorld()
-    /// The compact status bar's cluster edges, for the start screen's PC | PlayStation switch between them.
+    /// The side of the start screen, whose look the whole shell has.
+    @State private var side: ShellSide
+    /// The compact status bar's cluster edges, for the start screen's switch between them.
     @State private var statusBarEdges = StatusBarEdges()
     private let appearances = AppearanceStore()
     private let streamSettings = StreamSettingsStore()
@@ -1114,6 +1123,11 @@ public struct DelosRoot: View {
         #endif
         let toasts = Toasts()
         let layers = Layers()
+        #if DEBUG
+        _side = State(initialValue: PlayStationPreview.side())
+        #else
+        _side = State(initialValue: ShellSide())
+        #endif
         _profiles = State(initialValue: profiles)
         _hosts = State(initialValue: hosts)
         _toasts = State(initialValue: toasts)
@@ -1195,19 +1209,32 @@ public struct DelosRoot: View {
     private var sideProgress: Double? { router.sideDrag.engaged ? router.sideDrag.progress : nil }
 
     /// The palette's colors, or the system's with Material You colors (Mac).
-    private var colors: DelosColors { playStation.showsPlayStation ? .playStation(dark: playStationDark) : DelosColors(appearance) }
-    /// The PlayStation side's theme is the player's. The scenes that lead into a console's stream and out of it (the loader, the exit) are dark
-    /// in either: the tunnel of light opens into the video (owner, 2026-12-27; `PlatformSide.kt · passageColors`). The side itself is dark under
+    private var colors: DelosColors { side.preview.colors(appearance, dark: dark(side.preview)) }
+    /// Whether [side] is dark now. Its theme is the player's; the scenes that lead into a console's stream and out of it (the loader, the exit) are
+    /// dark in either: the tunnel of light opens into the video (owner, 2026-12-27; `PlatformSide.kt · passageColors`). The side itself is dark under
     /// them for as long, so its background and colors cross-fade there and back; a stream that could not start says so in the theme.
-    private var playStationDark: Bool {
-        if case .playStationStream = navigator.current, !navigator.chrome.streamResult { return true }
-        return appearance.showsDark
+    private func dark(_ side: PlatformSide) -> Bool {
+        appearance.showsDark || side.darkPassage && streamSide == side && !navigator.chrome.streamResult
     }
-    /// The colors over the stream's video: the chosen palette's dark ones in either theme (`Colors.kt · overVideoColors`).
-    private var overVideoPalette: DelosColors {
-        var look = appearance
-        look.theme = .dark
-        return DelosColors(look).overVideo
+    /// The side whose stream is on screen; nil: none.
+    private var streamSide: PlatformSide? {
+        switch navigator.current {
+        case .stream: .pc
+        case .playStationStream: .playStation
+        default: nil
+        }
+    }
+    /// The side the volume dial and what lies over a stream's video take their palette from (`PlatformSide.kt · videoColors`): the stream's own, else
+    /// the one shown.
+    private var videoSide: PlatformSide {
+        if let stream = streamSide, stream != .pc { return stream }
+        return side.preview
+    }
+    /// Its dark colors in either theme.
+    private var videoColors: DelosColors { videoSide.colors(appearance, dark: true) }
+    /// The next start's tunnel is made ready while the player looks around, never when he starts something (Shell.kt:563-570).
+    private var tunnelAhead: Bool {
+        scenePhase == .active && !streamOnScreen && LaunchDirector.tunnels(reducedMotion: systemReduceMotion || appearance.reducedMotion)
     }
 
     #if os(macOS)
@@ -1239,12 +1266,6 @@ public struct DelosRoot: View {
         }
     }
 
-    /// The PlayStation palette over the video and for the volume dial (Android `VolumeHud`: `PsMode.active` in the shell, a console's stream).
-    private var showsPlayStationDial: Bool {
-        if case .playStationStream = navigator.current { return true }
-        return playStation.showsPlayStation
-    }
-
     /// Cut into parts with ``erased()``: as one type it does not fit the main thread's stack of a device.
     public var body: some View {
         StageReader(size: appearance.stageSize) {
@@ -1257,15 +1278,18 @@ public struct DelosRoot: View {
                         // while the sheet is open) and the backdrop and the bar blur under it like the screen does
                         if !videoCoversBackdrop && navigator.current != .boot {
                             // An animated game background pauses while the portal into a PC is up (`animate`)
-                            // A touch swipe between the start screen's worlds sets the PlayStation background's opacity itself
-                            let swipe = playStation.swipe.map { min(max($0, 0), 1) }
+                            // A touch swipe between the start screen's sides sets their backgrounds' opacity itself
+                            let swipe = side.swipe
                             ZStack {
-                                if !playStationCovers || swipe != nil {
+                                if swipe != nil || side.fades.shows(.pc) {
                                     ShellBackdrop(appearance: appearance, showsLibrary: showsLibrary, animate: actions.connection.portal == nil,
                                                   off: actions.interfaceTest.off)
                                 }
-                                if playStationShade > 0 || playStation.active || swipe != nil || playStationFading {
-                                    PlayStationBackground(dark: playStationDark).duoBackdrop().opacity(swipe ?? playStationShade)
+                                ForEach(Array(PlatformSide.shown.enumerated()).dropFirst(), id: \.element) { page, shown in
+                                    let alpha = swipe.map { SideFades.swiped(page, position: $0, count: PlatformSide.shown.count) }
+                                    if alpha.map({ $0 > 0 }) ?? side.fades.shows(shown) {
+                                        shown.background(dark: dark(shown)).duoBackdrop().opacity(alpha ?? side.fades.alpha(shown))
+                                    }
                                 }
                             }
                             .modifier(LayerBackdropBlur(active: librarySheetOpen))
@@ -1424,7 +1448,7 @@ public struct DelosRoot: View {
                 #endif
                 // The hardware volume keys' dial, over the shell and the stream (iPhone and iPad); in the PlayStation palette on
                 // the PlayStation tab and in a PlayStation stream
-                if VolumeDialModel.isSupported { VolumeDialHost(playStation: showsPlayStationDial, palette: overVideoPalette) }
+                if VolumeDialModel.isSupported { VolumeDialHost(look: .of(videoSide, videoColors)) }
             }
             // A stream has the whole window and divides it itself; DELOS's own screens stand where the closed display's picture stays
             .duoArea(duo, duo.map { shellInFront ? $0.main : $0.window })
@@ -1466,35 +1490,10 @@ public struct DelosRoot: View {
             }
         }
         #endif
-        // The shade follows a swipe, so it is already where the swipe left it when the swipe ends
-        .onChange(of: playStation.swipe) { _, swipe in
-            guard let swipe else {
-                // Settled back on the PlayStation page: its background covers the user's again
-                if playStation.active, playStationShade >= 1 { playStationCovers = true }
-                return
-            }
-            playStationShade = min(max(swipe, 0), 1)
-            playStationCovers = false
-        }
-        // PC ↔ PlayStation: the palette changes at once, the backgrounds cross-fade (Android ShellActivity.kt:408-414,
-        // Backdrop.kt:133-144). At launch, or with reduced motion, the background is simply the one of the world shown.
-        .onChange(of: playStation.active, initial: true) { old, active in
-            // A swipe has brought the background in already (`settledBySwipe`): no second cross-fade
-            let instant = old == active || systemReduceMotion || appearance.reducedMotion || playStation.settledBySwipe
-            playStation.settledBySwipe = false
-            if active {
-                if instant { playStationShade = 1; playStationCovers = true; return }
-                withAnimation(Motion.fastOutSlowIn(700)) { playStationShade = 1 } completion: {
-                    if playStation.active { playStationCovers = true }
-                }
-            } else {
-                playStationCovers = false
-                if instant { playStationShade = 0; return }
-                playStationFading = true
-                withAnimation(Motion.fastOutSlowIn(700)) { playStationShade = 0 } completion: {
-                    if !playStation.active { playStationFading = false }
-                }
-            }
+        // Another side: the palette changes at once, the backgrounds cross-fade (Android ShellActivity.kt:408-414, Backdrop.kt:133-144). With
+        // reduced motion the background is simply the one of the side shown; a swipe has brought it in already.
+        .onChange(of: side.active) { _, active in
+            side.fades.turn(to: active, systemReduceMotion || appearance.reducedMotion ? nil : Motion.fastOutSlowIn(700))
         }
         .erased()
         .environment(hosts)
@@ -1520,9 +1519,11 @@ public struct DelosRoot: View {
             resetFocus(in: focusScope)
         }
         #endif
-        .themeColors(appearance, playStation: playStation.showsPlayStation, playStationDark: playStationDark)
-        .environment(\.delosOverVideoColors, showsPlayStationDial ? DelosColors.playStation(dark: true).overVideo : overVideoPalette)
+        .themeColors(PlatformSide.allCases.map { $0.colors(appearance, dark: dark($0)) }, side: side.preview)
+        .environment(\.delosOverVideoColors, videoColors.overVideo)
+        .environment(\.delosPassageColors, videoColors)
         .environment(playStation)
+        .environment(side)
         .environment(statusBarEdges)
         .environment(\.networkWarning, device.networkProblem.map { NetworkWarning(problem: $0, cellularName: device.cellularName) })
         // The PlayStation tab's settings button and its console circles' Connect
@@ -1612,6 +1613,11 @@ public struct DelosRoot: View {
         // so Settings shows their result at once. Apple TV offers DELOS Pearl and DELOS Tide, so it gets the device benchmark too;
         // the background benchmark stays off there
         .task { await startSettled() }
+        .task(id: tunnelAhead) {
+            guard tunnelAhead, (try? await Task.sleep(for: .seconds(LaunchLook.tunnelAheadSeconds))) != nil else { return }
+            TunnelRenderer.shared.prepare(LaunchTunnels().next())
+        }
+        .onChange(of: scenePhase) { _, now in if now == .background { TunnelRenderer.shared.restSoon() } }
         #if DEBUG
         .task {
             for step in DemoHarness.script {
@@ -1842,7 +1848,7 @@ public struct DelosRoot: View {
                 focus: entry.focus, profile: profiles.current, defaultPC: profiles.startup.defaultPC, actions: actions,
                 onPC: { host in actions.connect(host.id) },
                 onPair: { go { navigator.push(.pair, focus: PairPCScreen.firstFocus(hosts.hosts)) } },
-                playStation: playStation
+                playStation: playStation, side: side
             )
         case .profile:
             if let profile = profiles.current {
@@ -1884,6 +1890,8 @@ public struct DelosRoot: View {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "DelosDemo"), UserDefaults.standard.string(forKey: "DelosScreen") == "stats" {
                 StatisticsHealthPreview()
+            } else if DemoHarness.on, UserDefaults.standard.string(forKey: "DelosScreen") == "tunnel" {
+                TunnelPreview()
             } else if DemoHarness.on, UserDefaults.standard.string(forKey: "DelosScreen") == "tidedock" {
                 PlayStationMenuDemo(focus: entry.focus, variant: .pc).overVideoColors()
             } else if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {

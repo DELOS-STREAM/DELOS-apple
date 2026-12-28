@@ -1162,5 +1162,17 @@
     "pt-BR": "Gire e dobre até a metade",
     "uk": "Поверни й зігни наполовину",
     "zh-Hans": "转过来，对折一半"
+  },
+  "settings_back_game_bar_apple_description": {
+    "en": "On PC streams, tap Select (View or Create on some controllers) for Guide (Steam overlay, Game Bar) and hold it for Task View on Windows. Off: Select is Select in the game. Select + Start opens the stream menu either way.",
+    "cs": "Při streamu z PC je krátký stisk Select (na některých gamepadech View nebo Vytvořit) Guide (Overlay služby Steam, Game Bar) a podržení otevře Task View ve Windows. Vypnuto: Select je ve hře normální Select. Select + Start otevře menu streamu tak i tak.",
+    "de": "Bei PC-Streams ist ein kurzer Druck auf Select (auf manchen Controllern View oder Create) Guide (Steam-Overlay, Game Bar), langes Drücken öffnet unter Windows Task View. Aus: Select bleibt im Spiel Select. Select + Start öffnet das Stream-Menü in beiden Fällen.",
+    "es": "En los streams de PC, una pulsación corta de Select (View o Create en algunos mandos) es Guide (overlay de Steam, Game Bar) y mantenerlo abre la Vista de tareas en Windows. Desactivado: Select es Select en el juego. Select + Start abre el menú del stream en ambos casos.",
+    "fr": "Dans un stream PC, un appui court sur Select (View ou Create sur certaines manettes) correspond à Guide (overlay Steam, Game Bar) et un appui long ouvre la Vue des tâches sous Windows. Désactivé : Select reste Select dans le jeu. Select + Start ouvre le menu du stream dans les deux cas.",
+    "ja": "PCのストリームでは、セレクト（コントローラーによってはViewまたはCreate）を短く押すとGuide（Steamオーバーレイ、Game Bar）、長押しでWindowsのタスクビューになります。オフの場合、セレクトはゲーム内でそのままセレクトです。どちらでも、セレクト + スタートでストリームメニューが開きます。",
+    "ko": "PC 스트림에서 셀렉트(일부 컨트롤러에서는 View 또는 Create)를 짧게 누르면 Guide(Steam 오버레이, Game Bar), 길게 누르면 Windows 작업 보기예요. 끄면 게임에서 셀렉트 그대로예요. 어느 쪽이든 셀렉트 + 시작을 누르면 스트림 메뉴가 열려요.",
+    "pt-BR": "Nos streams de PC, um toque curto em Select (View ou Create em alguns controles) é Guide (overlay do Steam, Game Bar) e segurar abre a Visão de Tarefas no Windows. Desativado: Select é Select no jogo. Select + Start abre o menu do stream nos dois casos.",
+    "uk": "У стрімі з ПК коротке натискання Select (на деяких геймпадах View або Create) — це Guide (оверлей Steam, Game Bar), а утримання відкриває подання завдань Windows. Вимкнено: у грі Select лишається Select. Select + Старт відкриває меню стріму в обох випадках.",
+    "zh-Hans": "在电脑串流中，短按选择键（部分手柄上为 View 或 Create）为 Guide（Steam 浮层、Game Bar），长按打开 Windows 任务视图。关闭后，选择键在游戏中仍是选择键。无论开关，选择 + 开始都会打开串流菜单。"
   }
 }

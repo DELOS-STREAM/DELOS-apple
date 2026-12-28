@@ -1843,12 +1843,53 @@ specification is docs/LAUNCH_TRANSITION.md of that repository). `LaunchTimeline`
 
 | Part | Here |
 |---|---|
-| Scene | The hyperspace tunnel: `Launch.metal` is a line-by-line port of the AGSL shader (24 streaks, 24 clouds, the weights 1.5 / 1.3 / 0.5 of the three accents), drawn at 0.6 of the size and scaled up; the travel is integrated on the CPU (`LaunchTravel`, `LaunchTunnelRun`) so a stage's step of progress bends the speed instead of making the tunnel leap. Reduced motion: a still dark scene with the third accent glowing, no clock. Android's ring-and-cover scene for old Androids is not ported: every supported OS here has shaders |
+| Scene | One of six launch tunnels ([below](#the-launch-tunnels)); its travel is integrated on the CPU (`LaunchTravel`, `LaunchTunnelRun`), so a stage's step of progress bends the speed instead of making the tunnel leap. Reduced motion and the light look: a still scene in the side's colours (`LaunchCalm`), no clock, no tunnel drawn. Android's ring-and-cover scene for old Androids is not ported: every supported OS here has Metal |
 | Information | 100 px from the bottom, 1000 px wide: the game's SteamGridDB logo (440 × 124) or its title in Unbounded 58, "1920 × 1080 · Auto · 60 FPS" in Figtree 17 (the profile's choice: the codec is the setting, not the negotiated one), the connection line in Figtree 23, a 360 × 3 bar from the second to the main accent and its percentage |
 | Progress | 0 → 30 % over 0.7 s when the scene appears, then each stage adds 8 % up to 92 % over 0.6 s |
 | Lines | `LaunchStageQueue` (a port, with Android's contract tests): each line is told at least 1.2 s, in order; once the game runs the lines still queued are dropped |
 | Reveal | Once `connectionStarted` arrives the scene waits for the renderer's first presented frame (`presentationCounters`, polled every 50 ms), at most 3 s; the bar fills to 100 % in 0.25 s; then the exit: 2.2 s (0.5 s with reduced motion) in which the information fades during the first 34 %, the tunnel zooms and a soft aperture opens from 68 to 88 % over the real picture; the input is live meanwhile |
 | Arrival | When the exit begins, `LaunchDirector` calls the renderer's `startArrival(duration:)` with the exit's 2.2 s (`LaunchTimeline.arrivalSeconds(since:)`), and the Metal renderer draws the live picture through the arrival pass on its own clock ([The Metal renderer](#the-metal-renderer)): from 55 % of the exit, under the still opaque tunnel, the picture waits at 118 % and blurred, and from 68 %, as the aperture opens, it springs in to 100 %. The pass needs no preparation, so the exit has no readiness wait at 60 %. A scene that goes away early (`stop()`) cancels it. Reduced motion has no arrival: the picture is shown as it is under the plain fades. The display layer, the fallback where Metal cannot start, draws no effects and shows the picture as it is too, the behaviour for a GPU pass that is unavailable |
+
+#### The launch tunnels
+
+The owner's six (2026-12-28; Android `docs/gui/START_AND_HOME.md` 6.1, prototype `build/loader-proto` there): the classic one, brighter;
+divided gates of light; a honeycomb; a roller coaster; an equalizer; a neon spiral. All fly at the same pace through one timeline, with one
+vignette, a black far end and 3250 to 4250 particles that are fixed points of the tunnel: they move, bend and streak with it, are hidden by
+what stands in front and take the light around them.
+
+- **Which one** (`LaunchTunnel.swift · LaunchTunnels`, a port of `LaunchTunnel.kt`): drawn at random for every start, on every side alike, never
+  the same twice in a row, also not after a restart (`launch_tunnel.last` and `.next` in the user defaults). There is no setting. `LaunchDirector`
+  takes it once, where the start begins; Android's hand-over between two windows is not needed, one scene shows the whole start here.
+- **Drawing** (`TunnelRenderer`, `Tunnels.metal`; OpenGL ES 3 on Android): on a queue of its own into a `CAMetalLayer`. The scene at
+  `LaunchLook.renderScale` 0.6 of the resolution (at least 480 wide) into a picture and a depth, the picture's small levels, then the picture and
+  the particles over it at the full resolution. The frames are premultiplied and the particles only add light, so the video shows through the opening.
+- **The scenes' maths** is Android's GLSL (`TunnelScenes.android.kt`) number for number; GLSL's globals are the members of two structs, and a
+  function constant picks the scene. A change of a scene's speed or bends must be made in the particles' `Dust::place()` too, and on Android.
+- **Colours** are given by role (`TunnelColours`): a PC's come from the player's palette, PlayStation has blues of its own. The tunnels are dark in
+  the light theme too, and so is what stands over them (`delosPassageColors`, Android's `PlatformSide.passageColors`).
+- **Behind the information** the tunnel steps back and the text never changes: every line keeps 4.5:1 over the brightest pixel behind it, particles
+  included. The scene's luminance Y becomes Y / (1 + Y / ceiling) after the tone curve, so what is dim stays and what is bright nears the ceiling;
+  the ceiling is what the dimmest line (the second text) needs, less .055 of white for the particles, which keep 2.5 % of their light there
+  (`LaunchLook.textCeiling`, `textDust`). The place is the measured block, .46 of the screen's height to each side, with a soft edge of .16 (`textPlace`,
+  `behindText` in Tunnels.metal); it follows a change of the block softly and goes with the text as the exit begins. Measured by
+  `theInformationIsLegibleOverTheBrightestMoment` on four shapes, both sides and every palette: 4.58:1 (coaster) to 5.12:1 (honeycomb).
+- **Ready ahead:** making a pipeline never happens in a frame of the window. The next tunnel is made ready two seconds after the shell is up or back
+  (`DelosRoot.tunnelAhead`). A start that comes earlier shows the still scene until its tunnel is there; one later than 120 ms fades in over it.
+  Everything goes 5 s after the last use, so nothing of it stays during a stream.
+- **Looking at one:** `-DelosDemo YES -DelosScreen tunnel -DelosTunnel <name>` holds it at one moment or flies a whole start (`TunnelPreview`).
+  `DELOS_TUNNEL_SHOTS=<folder>` and `DELOS_TUNNEL_BENCH=1` with `swift test --filter TunnelRendererTests` write the pictures at the moments of
+  Android's reference and measure the GPU's time per frame on the Mac.
+
+GPU time per frame at full speed, tunnel and particles, on the build Mac (Apple M6, 2026-12-28; average, ms; no iPhone or iPad measured yet):
+
+| Tunnel | 1920 × 1080 | 2868 × 1320 | 2752 × 2064 | 3840 × 2160 |
+|---|---|---|---|---|
+| Classic | 2.48 | 4.49 | 6.30 | 9.67 |
+| Gates | 1.76 | 3.16 | 4.53 | 6.75 |
+| Honeycomb | 0.29 | 0.48 | 0.75 | 1.05 |
+| Roller coaster | 1.04 | 1.81 | 2.81 | 3.90 |
+| Equalizer | 0.94 | 1.47 | 2.52 | 3.51 |
+| Spiral | 0.27 | 0.49 | 0.79 | 1.07 |
 
 The library's own part of the launch is the screen transition (Android's 0.3 s fade of the overlay over the library).
 The parameters line names the profile's codec choice (Auto until the PC picks one) while the stream connects and, once
@@ -2084,15 +2125,29 @@ language), Home can be neither Guide on the PC nor the PS button; its action ope
 are not in it, for Select + Start opens the menu in any case. A change of the settings to an action that lets Home reach the app takes the toast back. Older systems and tvOS,
 which has no such setting, never show it. The Siri Remote's Back button opens the menu when no game controller is
 connected; SwiftUI reports it only as the exit command, without its duration, so its hold cannot be Guide.
-The menu opens with the stream menu buttons of Settings → Controls → Stream menu (`MenuShortcut`, one
-for every controller and the keyboard as Android's one `ButtonShortcut` takes every key event: held together in any
-order, the menu opens when the last is let go; only the button that completes the combination is kept from the PC, so
-every button the game saw go down also goes up; Select + Start by default on every device). "Record buttons" opens a
+**Select + Start** pressed together always open the menu, on every stream and every controller (owner, 2026-12-28), and the player's own button
+or combination of Settings → Controls → **Extra stream menu button** does beside it (`MenuShortcuts`, one for every controller and the keyboard as
+Android's `ButtonShortcuts` takes every key event: held together in any order, the menu opens when the last is let go; only the button that
+completes a combination is kept from the PC, so every button the game saw go down also goes up; a press that completes both opens it once).
+Nothing recorded, Not set and Select + Start itself, the default stored by earlier versions, mean none of one's own. "Record buttons" opens a
 layer (`ButtonCaptureLayer`,
 `MenuButtonCapture`) that takes every controller button and keyboard key until the ones held together are let go; ten
 seconds without a press, or a tap anywhere, end it unchanged. The D-pad, the arrow keys and a touchpad's click cannot be
 recorded; a key is stored as `key:` and its HID usage and named like Android's key code ("Ctrl left", "F5"). A quick
 double Start, held the second time for more than 750 ms, opens it too (`StartButtonHold`).
+
+**Back** is the platform's button on Android (owner, 2026-12-28): a PC's Guide by a tap and Task View by a hold, a console's own button, for the
+Back *key* of a handheld or a controller. Apple's GameController reports no such key: `GCInputNames.h` (SDK 27.2) names Home, Menu, Options and
+Share, `GCInputBackLeftButton` and `GCInputBackRightButton` are grips on the rear, and Options is the pad's Select (View, Create). So:
+
+- **Back as Guide and Task View** (`checkbox_back_game_bar`) can only act on Select here (`WindowsBackGesture`: a tap a 100 ms Guide pulse, a hold of
+  300 ms Win+Tab). Android's default is on; here it stays **off**, or every PC game would lose its Select. The row's text says so
+  (`settings_back_game_bar_apple_description`).
+- A Select that turns out to be part of Select + Start is no Back: its press is forgotten, so neither Guide nor Task View follows. While the menu or
+  the full keyboard has the controller, it sends nothing.
+- On a PlayStation there is no Back that could be the PS button; Home is (above), and Select stays the console's.
+- What still opens the menu for a player without a controller: the Siri Remote's Back and the swipe up. iOS has no Back gesture.
+
 A swipe up opens it on the touch screen (`StreamMenuSwipe`, unless the profile turned it off): it starts in the band
 from 82 % of the window's height down to the bottom edge itself, and the menu opens once it has gone up 12 % of the height and more up than sideways. A touch that
 starts in the band reaches the PC in the chosen touchscreen mode until it is recognized as that swipe (`MenuSwipe`, issue
@@ -2853,10 +2908,9 @@ eleven; in the light look its help says that it stands still), Interface scale (
 the arrows hold at both ends) and Animations (Full, Reduced); Interface sounds sits in the Audio tab and Interface haptics in the Controls tab, all under the Interface section (Interface haptics, and its side
 menu switch, only where something can vibrate: the device's own motor or a connected controller with rumble motors,
 `DeviceHardware.interfaceHaptics`; an Apple TV with only the Siri Remote has neither). Under it, the Controls tab's
-Stream menu section (`StreamSettingsForm.streamMenuRows`, kept in the profile's `StreamSettings`) has Stream menu buttons
-("Not set" or the recorded buttons such as "L3 + R3"; its list clears them or records new ones, and a step records; a
-profile that never chose has the default, Android's `StreamMenuSettings.buttons`: Select + Start on every device, since
-Home is Guide on the PC, and clearing stores an empty list that keeps the shortcut off)
+Stream menu section (`StreamSettingsForm.streamMenuRows`, kept in the profile's `StreamSettings`) has Extra stream menu button
+("Not set" or the recorded buttons such as "L3 + R3", beside Select + Start, which always open the menu; its list clears them or records new
+ones, and a step records)
 and Swipe up to open the menu (on by default). Both are the profile's on every stream: a console stream plays with its
 PlayStation settings but takes these two from the profile (`StreamScreen.streamSettings(profile:console:)`, as Android's
 `StreamMenu` reads them from the profile). An appearance change goes
@@ -2961,8 +3015,7 @@ Text). A compact stage keeps its stacked cards.
 The commands come through the navigator's capture; Guide (Home) and the stream menu's own buttons, which the shell's commands do not
 carry, come from `TutorialButtons` (DelosInput), which reads the gamepads as `MenuButtonCapture` does and asks the system to leave
 Home to the app. The Back lesson, the Options lesson and Touch's Hold lesson open the shell's real context menu layer; the stream
-lessons show the stream menu's real tiles (`DockTile`). The Windows Back lesson changes the profile's real Back for Game Bar and Task
-View setting.
+lessons show the stream menu's real tiles (`DockTile`). 
 
 iPhone Duo has three lessons of its own before the others (`LessonId.open`, `book`, `clamshell`): open it, bend it like a book, stand it on a table.
 `TutorialFlow.meet` notes the display in use until the lessons begin; where the inner one is open already the first is left out, and the set does not
@@ -2980,7 +3033,7 @@ Differences from Android, each from a limit of the platform:
 
 | Android | Apple | Why |
 |---|---|---|
-| The stream menu buttons (Select + Start), or a tap of Back where the device has one | The stream menu buttons (`tutorial_stream_chord_body`); no lesson when they are turned off | Apple's controllers report no Back button; Guide is the PC's on every device |
+| The stream menu buttons (Select + Start), or a tap of Back where the device has one | Select + Start (`tutorial_stream_chord_body`), which every player has | Apple's controllers report no Back button; Guide is the PC's on every device |
 | Touch: swipe up or the phone's Back gesture | Swipe up from the bottom edge (`tutorial_stream_touch_apple_body`) | iOS has no Back gesture |
 | PlayStation buttons lesson (Select and Back stand in for the touchpad, Create and PS) | Left out | A PlayStation stream here sends Select as Create and has no tap-and-hold stand-ins |
 | A TV remote's colour keys | The Siri Remote skips the lessons for buttons it lacks (side menu, R1) | The Siri Remote has no colour keys or channel keys |

@@ -10,8 +10,8 @@ import UIKit
 /// connects, the video full screen with the controllers, keyboard, mouse and touch going to the PC, a minimal stream
 /// menu (Resume, Overlay, Disconnect, Quit app), the statistics panel and the result overlay when the stream failed.
 ///
-/// The stream menu opens with the controller buttons of the profile pressed together (``MenuShortcut``, Select + Start by
-/// default; Home is Guide on the PC, ``GuideTapHold``), and with a swipe up from the band above the bottom
+/// The stream menu opens with Select + Start pressed together and with the profile's own buttons beside them (``MenuShortcuts``; Home is
+/// Guide on the PC, ``GuideTapHold``), and with a swipe up from the band above the bottom
 /// edge of the touch screen (``StreamMenuSwipe``, unless the profile turned it off).
 struct StreamScreen: View {
     let hostID: String
@@ -200,7 +200,7 @@ struct StreamScreen: View {
         let controller = StreamController(
             inputOnly: inputOnly, brightness: Self.deviceBrightness, statisticsOverlay: settings.statisticsOverlay, statisticsSize: settings.int(.statsSize),
             playtime: playtime,
-            menuButtons: ShortcutButton.parse(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,
+            menuButtons: MenuShortcuts.additional(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,
             onScreenControls: makeOnScreenControls(), geranos: makeGeranos(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan),
             frameGeneration: StreamFrameGeneration(renderer: renderer), stops: .shared
         ) { [hosts, hostID, appID, settings, toasts, playStation, bridge, test] in
@@ -1082,7 +1082,7 @@ struct StreamContent: View {
             title: controller.appName, logo: logo,
             // Without a picture there is nothing to say about it
             parameters: controller.inputOnly ? "" : LaunchText.parameters(settings: settings, display: display, negotiated: controller.negotiatedVideo),
-            greeting: controller.greeting, symbols: controller.menuVariant == .playStation)
+            greeting: controller.greeting, playStation: controller.menuVariant == .playStation)
     }
 
     /// Whether the statistics overlay is wanted on screen (Android `StreamStatsPanel.wanted`).

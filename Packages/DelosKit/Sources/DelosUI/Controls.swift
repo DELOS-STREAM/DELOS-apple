@@ -19,9 +19,9 @@ struct PillButton: View {
     @Environment(\.reducedMotion) private var reduceMotion
 
     var body: some View {
-        let content = primary ? colors.onAccent : colors.text
+        let content = primary ? colors.onFill : colors.text
         HStack(spacing: stage.px(compact ? 12 : 14)) {
-            if let glyph { GlyphButton(glyph, size: 34, disc: content, ink: primary ? colors.accent : colors.bg) }
+            if let glyph { GlyphButton(glyph, size: 34, disc: content, ink: primary ? colors.fill : colors.bg) }
             if let icon { SymbolView(symbol: icon, size: compact ? 30 : 32, color: content, filled: focused) }
             Text(label)
                 .font(DelosFonts.figtree(stage.tpx(compact ? 24 : 26), .semibold))
@@ -32,7 +32,7 @@ struct PillButton: View {
         .frame(width: width.map { stage.px(focused ? $0 / FocusSpacing.pillScale : $0) }, height: stage.px(compact ? 64 : 76))
         .background {
             if primary {
-                Capsule().fill(colors.accent.color)
+                Capsule().fill(colors.fill.color)
             } else {
                 GlassShape(Capsule(), tint: colors.surface)
                     .overlay(Capsule().strokeBorder(colors.pillLine.color, lineWidth: stage.px(1)))

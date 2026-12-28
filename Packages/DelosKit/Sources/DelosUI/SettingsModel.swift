@@ -321,8 +321,8 @@ struct StreamSettingsForm: Equatable {
     /// statistics position.
     static let menuButtons = "ui_stream_menu_buttons"
     static let menuSwipe = "ui_stream_menu_swipe"
-    /// The buttons that open the stream menu, none by default.
-    var menuButtonsChosen: Set<ShortcutButton> { ShortcutButton.parse(settings.streamMenuButtons) }
+    /// The buttons that open the stream menu beside Select + Start, none by default.
+    var menuButtonsChosen: Set<ShortcutButton> { MenuShortcuts.additional(settings.streamMenuButtons) }
 
     /// The buttons the recording returned.
     mutating func setMenuButtons(_ buttons: Set<ShortcutButton>) {
@@ -786,7 +786,7 @@ struct StreamSettingsForm: Equatable {
             id: Self.menuButtons, tab: .controls, section: L("settings_native_section_stream_menu"), icon: Symbols.streamMenuButtons,
             label: L("settings_native_menu_buttons_title"),
             value: .choice(label: label, options: [L("row_not_set"), L("settings_native_menu_buttons_record")], selected: buttons.isEmpty ? 0 : nil),
-            help: AppearanceForm.details(value: label, explanation: nil, about: L(settings.bool(.backGameBar) ? "settings_menu_buttons_windows_back_description" : "settings_native_menu_buttons_description")))
+            help: AppearanceForm.details(value: label, explanation: nil, about: L("settings_menu_buttons_windows_back_description")))
     }
 
     private var menuSwipeRow: SettingRow {
@@ -800,7 +800,7 @@ struct StreamSettingsForm: Equatable {
         SettingRow(
             id: SettingKey.backGameBar.rawValue, tab: .controls, section: L("settings_native_section_stream_menu"),
             icon: Symbols.desktopWindows, label: L("settings_back_game_bar_title"), value: .toggle(settings.bool(.backGameBar)),
-            help: L("settings_back_game_bar_description"))
+            help: L("settings_back_game_bar_apple_description"))
     }
 
     private func framePacingRow(_ spec: CatalogSpec) -> SettingRow {

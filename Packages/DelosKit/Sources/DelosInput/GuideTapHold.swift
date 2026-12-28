@@ -1,8 +1,10 @@
 /// A controller's Home (Guide) button during a stream (`GuideTapHold` of DELOS for Android): Guide on the PC from the press,
 /// a short press too, released with the button (``pressGuide(_:)``; owner, 2026-12-20, DELOS-android#320). It never opens
-/// the stream menu: that opens with the stream menu buttons pressed together (``MenuShortcut``, Select + Start by default).
-/// Android's tap/hold of Back has no Apple counterpart (no Apple controller reports Back apart from Select); the Windows Back
-/// mode is ``WindowsBackGesture``.
+/// the stream menu: that opens with Select + Start pressed together (``MenuShortcuts``).
+///
+/// Android's Back key of a handheld or a controller (the PC's Guide and Task View, a console's own button; owner, 2026-12-28) has no Apple
+/// counterpart: GameController names Home, Menu, Options and Share (GCInputNames.h), no Back, and Options is Select. A PC's Back is
+/// therefore a choice of the player's that takes Select (``WindowsBackGesture``), off until he makes it, and a console has none.
 ///
 /// Pure state with the caller's clock: ``GameInput`` feeds it the button's edges (one instance per controller) and does
 /// what it returns.

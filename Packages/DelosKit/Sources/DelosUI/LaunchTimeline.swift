@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// The numbers of the launch scene: `HyperspaceConfig`, `LaunchOverlay` and `StreamLoader` of DELOS for Android
@@ -5,6 +6,8 @@ import Foundation
 enum LaunchLook {
     /// The tunnel is drawn at 0.6 of the size and scaled up (1152 × 648 at 1920 × 1080).
     static let renderScale = 0.6
+    /// How long the shell stands before the next start's tunnel is made ready (`Shell.kt · TUNNEL_AHEAD_MS`).
+    static let tunnelAheadSeconds = 2.0
     /// The exit: 2.2 s, 0.5 s with reduced motion.
     static let openingSeconds = 2.2
     static let reducedOpeningSeconds = 0.5
@@ -29,6 +32,31 @@ enum LaunchLook {
     static let accentGain = 1.5
     static let accent2Gain = 1.3
     static let accent3Gain = 0.5
+
+    /// Where the tunnel steps back behind the information: the block's middle and half its size, in heights of the screen from the screen's middle.
+    /// Until the block is measured: a title, the lines, the bar and the percentage on a 1920 × 1080 stage.
+    static let textPlace = SIMD4<Float>(0, 0.312, 0.46, 0.11)
+
+    /// The same for an information block at [block] in a scene of [size]. As wide as the column may be (the lines change), or, on one [half] of
+    /// iPhone Duo, as the block is.
+    static func textPlace(block: CGRect, in size: CGSize, half: Bool = false) -> SIMD4<Float> {
+        guard size.height > 0, block.height > 0 else { return textPlace }
+        let middle = SIMD2(Float((block.midX - size.width / 2) / size.height), Float(block.midY / size.height - 0.5))
+        let extent = SIMD2(Float(block.width / size.height) / 2, Float(block.height / size.height) / 2) + SIMD2(repeating: 0.015)
+        return SIMD4(middle.x, middle.y, half ? extent.x : max(textPlace.z, extent.x), extent.y)
+    }
+
+    /// The contrast of every line over the tunnel, what a particle keeps of its light there, and what the scene leaves for the particles that lie
+    /// over each other (a share of white, as the screen's values count it).
+    static let textContrast = 4.5
+    static let textDust = 0.025
+    static let textDustRoom = 0.055
+
+    /// The brightest the scene may be behind the information, so that its dimmest line [ink] keeps ``textContrast`` with particles on top.
+    static func textCeiling(_ ink: RGBA) -> Double {
+        let whole = max((Legibility.luminance(ink) + 0.05) / textContrast - 0.05, 0)
+        return pow(max(pow(whole, 1 / 2.2) - textDustRoom, 0.05), 2.2)
+    }
 
     // The information block
     static let infoWidth = 1000.0
@@ -82,21 +110,50 @@ enum LaunchTravel {
     static func advance(_ travel: Double, smoothed: Double, dt: Double) -> Double {
         travel + speed(progress: smoothed) * min(max(dt, 0), maxStep)
     }
+
+    /// The exit's own surge and how fast it dies down.
+    static let openingAcceleration = 5.5
+    static let speedDecay = 3.2
+
+    /// What the exit adds to the travel up to [opening]: the integral of its own speed, which begins at that of [smoothed], surges and dies
+    /// down again. The scenes work it out themselves; the dust, which flies in them, gets it from here (`HyperspaceTravel.exit`).
+    static func exit(smoothed: Double, opening: Double) -> Double {
+        let o = LaunchLook.unit(opening), k = speedDecay
+        return LaunchLook.openingSeconds * (speed(progress: smoothed) * o + 3 * openingAcceleration * (1 - (1 + k * o) * exp(-k * o)) / (k * k))
+    }
 }
 
 /// The tunnel's state between frames: the travel integral, the smoothed progress and the last frame's time (`TunnelRun`).
 final class LaunchTunnelRun {
-    private(set) var travel = 0.0
-    private(set) var smoothed = 0.0
+    private(set) var travel: Double
+    private(set) var smoothed: Double
     private var last: Double?
 
+    init(travel: Double = 0, smoothed: Double = 0) {
+        self.travel = travel
+        self.smoothed = smoothed
+    }
+
+    private var text: (place: SIMD4<Float>, at: Double)?
+
+    /// Where the tunnel steps back at [time]: it follows the information ([target]) softly when a line or the logo changes its size.
+    func place(_ target: SIMD4<Float>, at time: Double) -> SIMD4<Float> {
+        guard let now = text else { text = (target, time); return target }
+        let share = Float(1 - exp(-min(max(time - now.at, 0), LaunchTravel.maxStep) / 0.15))
+        let next = now.place + (target - now.place) * share
+        text = (next, time)
+        return next
+    }
+
     /// One frame at [time] seconds with the real [progress] and the exit's [opening]; the travel freezes once the exit
-    /// starts (the shader integrates the exit itself).
-    func step(time: Double, progress: Double, opening: Double) {
+    /// starts (the exit's own integral takes over: ``LaunchTravel/exit(smoothed:opening:)``).
+    @discardableResult
+    func step(time: Double, progress: Double, opening: Double) -> TunnelFrame {
         let dt = last.map { time - $0 } ?? 0
         last = time
         smoothed = LaunchTravel.follow(smoothed, toward: min(max(progress, 0), 1), dt: dt)
         if opening <= 0 { travel = LaunchTravel.advance(travel, smoothed: smoothed, dt: dt) }
+        return TunnelFrame(time: time, travel: travel, progress: smoothed, opening: LaunchLook.unit(opening))
     }
 }
 

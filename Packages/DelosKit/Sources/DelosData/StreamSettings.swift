@@ -155,7 +155,7 @@ public struct StreamSettings: Codable, Equatable, Sendable {
     /// are DelosInput's `ShortcutButton` values. A profile that never chose uses the device default (Android
     /// `StreamMenuSettings.buttons`, #154): Select + Start on every device (until 1.7.1 only on Apple TV; Home is Guide on the
     /// PC, DELOS-android#320); a stored empty list turns the shortcut off.
-    public var streamMenuButtons: [String] = ["select", "start"]
+    public var streamMenuButtons: [String] = []
     /// The swipe up from the bottom edge opens the stream menu (`ui_stream_menu_swipe`).
     public var streamMenuSwipe = true
 

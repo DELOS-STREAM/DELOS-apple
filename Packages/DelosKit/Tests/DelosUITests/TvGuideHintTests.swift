@@ -10,7 +10,7 @@ struct TvGuideHintTests {
         let hint = try #require(FirstUseHintTexts.guideHint(.controller, xboxTV))
         #expect(hint.text == L("hint_guide_title"))
         #expect(hint.rows.map(\.text) == [L("hint_guide_pc")])
-        #expect(hint.note == L("hint_guide_note_tv"))
+        #expect(hint.note == nil, "an Apple TV keeps no Guide, and no controller has a Back")
     }
 
     /// A touch or the pointer in the game does not take the hint away from a connected pad (336c9c0e5 of DELOS for Android).
@@ -29,14 +29,16 @@ struct TvGuideHintTests {
         #expect(guideInput(glyphs) == .remote)
     }
 
-    @Test func tvNoteIsOnlyOnTV() throws {
-        var device = xboxTV
-        device.tv = false
-        let hint = try #require(FirstUseHintTexts.guideHint(.controller, device))
-        #expect(hint.note == nil)
+    @Test func aHandheldsBackIsGuideByATapOrByAHold() throws {
+        let tap = try #require(FirstUseHintTexts.guideHint(.controller, TutorialDevice(pad: .handheld)))
+        let hold = try #require(FirstUseHintTexts.guideHint(.controller, TutorialDevice(pad: .handheld, windowsBack: false)))
+        #expect(tap.rows.map(\.text) == [L("hint_guide_back")] && tap.note == nil)
+        #expect(hold.rows.map(\.text) == [L("hint_guide_handheld")] && hold.note == L("hint_windows_back"))
+        let ps = try #require(FirstUseHintTexts.playStation(.controller, TutorialDevice(pad: .handheld)))
+        #expect(ps.rows.first?.text == L("hint_ps_press_back"))
     }
 
-    @Test func heldBackIsAnActionOnlyOnTheHandheld() throws {
+    @Test func backIsAnActionOnlyOnTheHandheld() throws {
         let handheld = TutorialDevice(pad: .handheld)
         let hint = try #require(FirstUseHintTexts.guideHint(.controller, handheld))
         let television = try #require(FirstUseHintTexts.guideHint(.controller, xboxTV))
@@ -53,7 +55,7 @@ struct TvGuideHintTests {
         let xboxHint = try #require(FirstUseHintTexts.playStation(.controller, xboxTV))
         #expect(dualSenseHint.rows.compactMap(\.result) == [ps])
         #expect(xboxHint.rows.compactMap(\.result) == [ps, L("hint_ps_touchpad"), L("hint_ps_create")])
-        #expect(dualSenseHint.note == L("hint_ps_note_tv"))
-        #expect(xboxHint.note == L("hint_ps_note_tv"))
+        #expect(dualSenseHint.note == L("hint_ps_note_ps"))
+        #expect(xboxHint.note == L("hint_ps_note_pad"))
     }
 }

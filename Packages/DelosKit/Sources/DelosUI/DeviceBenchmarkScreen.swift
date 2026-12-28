@@ -168,11 +168,12 @@ struct DeviceBenchmarkScreen: View {
                 let dx = value.translation.width, dy = value.translation.height
                 guard isDone, slideDragging || abs(dx) > abs(dy) else { return }
                 slideDragging = true
-                slidePosition = WorldSwipe.position(from: slide == 1, dx: dx, width: slideWidth)
+                slidePosition = WorldSwipe.position(from: slide, dx: dx, width: slideWidth, count: 2)
             }
             .onEnded { value in
                 guard slideDragging else { return }
-                let target = WorldSwipe.target(from: slide == 1, position: slidePosition, predictedDx: value.predictedEndTranslation.width - value.translation.width, width: slideWidth) ? 1 : 0
+                let target = WorldSwipe.target(from: slide, position: slidePosition, predictedDx: value.predictedEndTranslation.width - value.translation.width,
+                                               width: slideWidth, count: 2)
                 slideDragging = false
                 withAnimation(reducedMotion ? .easeOut(duration: 0.1) : target == slide ? .spring(response: 0.35, dampingFraction: 0.85) : .timingCurve(0.2, 0, 0, 1, duration: 0.26)) {
                     slidePosition = Double(target)

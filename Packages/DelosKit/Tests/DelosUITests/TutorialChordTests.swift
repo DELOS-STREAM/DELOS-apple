@@ -25,7 +25,7 @@ struct TutorialChordTests {
     }
 
     private struct Harness {
-        let control = TutorialPlan.streamControl(.controller, TutorialDevice(pad: .handheld))!
+        let control = TutorialPlan.streamControl(.controller, TutorialDevice(pad: .handheld))
         var shortcut = MenuShortcut(buttons: [.select, .start])
 
         mutating func press(_ lesson: LessonId, _ events: [Set<ShortcutButton>]) -> Int {

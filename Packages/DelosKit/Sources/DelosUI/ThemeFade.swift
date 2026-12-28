@@ -2,55 +2,51 @@ import DelosData
 import SwiftUI
 
 extension View {
-    /// Gives the view the colors of [appearance], or the PlayStation side's while [playStation], and cross-fades every token when the theme
+    /// Gives the view the colors of [side], one of the sides' [targets] in ``PlatformSide``'s order, and cross-fades every token when the theme
     /// changes: by hand, with the profile or with the system's mode (`Colors.kt · animateDelosColors`, the prototype's 0.6 s). At once
-    /// between the PC and the PlayStation side, in the light look, and for what changed while the interface was out of sight (``Returning``).
-    /// [playStationDark]: the PlayStation side's theme, which a console's stream keeps dark (``DelosRoot``).
-    func themeColors(_ appearance: Appearance, playStation: Bool, playStationDark: Bool) -> some View {
+    /// between the sides, in the light look, and for what changed while the interface was out of sight (``Returning``).
+    func themeColors(_ targets: [DelosColors], side: PlatformSide) -> some View {
         // The scoped animation reaches the tokens alone, never what else changes in the interface at the same moment
         animation(ThemeFade.animation) {
-            $0.modifier(ThemeFade(target: DelosColors(appearance), console: .playStation(dark: playStationDark), playStation: playStation))
+            $0.modifier(ThemeFade(targets: targets, side: side))
         }
     }
 }
 
-/// The colors on their way to [target] and, for the PlayStation side, to [console], each side's on its own, so changing the side fades nothing:
-/// what is no color token (the hues, light or dark) is the target's from the start, as on Android.
+/// The colors of every side on their way to the side's own of [targets], so changing the side fades nothing: what is no color token (the hues, light or
+/// dark) is the target's from the start, as on Android.
 struct ThemeFade: ViewModifier, Animatable {
     /// Whether a theme that changes now cross-fades.
     @MainActor static var runs: Bool { !LightLook.on && !Returning.shared.now }
     /// The cross-fade of the colors and of a side's own background; nil: at once.
     @MainActor static var animation: Animation? { runs ? Motion.fastOutSlowIn(Motion.theme) : nil }
 
-    let target: DelosColors
-    let console: DelosColors
-    let playStation: Bool
-    private var tokens: AnimatablePair<ColorTokens, ColorTokens>
+    let targets: [DelosColors]
+    let side: PlatformSide
+    /// Every side's tokens, one after the other.
+    private var tokens: ColorTokens
 
-    init(target: DelosColors, console: DelosColors, playStation: Bool) {
-        self.target = target
-        self.console = console
-        self.playStation = playStation
-        tokens = AnimatablePair(target.tokens, console.tokens)
+    init(targets: [DelosColors], side: PlatformSide) {
+        self.targets = targets
+        self.side = side
+        tokens = ColorTokens(values: targets.flatMap(\.tokens.values))
     }
 
-    nonisolated var animatableData: AnimatablePair<ColorTokens, ColorTokens> {
+    nonisolated var animatableData: ColorTokens {
         get { tokens }
         set { tokens = newValue }
     }
 
-    /// The colors of the side that is shown, and the PlayStation side's.
-    var shown: DelosColors { playStation ? shownConsole : Self.on(target, tokens.first) }
-    var shownConsole: DelosColors { Self.on(console, tokens.second) }
-
-    private static func on(_ target: DelosColors, _ tokens: ColorTokens) -> DelosColors {
-        var colors = target
-        colors.tokens = tokens
+    /// The colors of [side] as they are now.
+    func shown(_ side: PlatformSide) -> DelosColors {
+        var colors = targets[side.rawValue]
+        let count = tokens.values.count / targets.count
+        colors.tokens = ColorTokens(values: Array(tokens.values[side.rawValue * count..<(side.rawValue + 1) * count]))
         return colors
     }
 
     func body(content: Content) -> some View {
-        content.environment(\.delosColors, shown).environment(\.delosPlayStationColors, shownConsole)
+        content.environment(\.delosColors, shown(side)).environment(\.delosPlayStationColors, shown(.playStation))
     }
 }
 
@@ -75,7 +71,7 @@ struct ColorTokens: VectorArithmetic, Sendable {
 extension DelosColors {
     private static let faded: [WritableKeyPath<DelosColors, RGBA> & Sendable] = [
         \.bg, \.bg2, \.surface, \.surface2, \.surface3, \.line, \.text, \.text2, \.text3, \.accent, \.accent2, \.accent3, \.onAccent, \.glow,
-        \.scrim, \.accentText, \.accent2Text, \.accent3Text, \.onAccent2, \.onAccent3,
+        \.scrim, \.accentText, \.accent2Text, \.accent3Text, \.onAccent2, \.onAccent3, \.fill, \.onFill, \.progress,
         \.status.online, \.status.ok, \.status.warn, \.status.bad, \.status.high, \.status.over,
         \.offEdge, \.track, \.restShadow, \.backdropShadow, \.backdropText3,
     ]
