@@ -54,13 +54,15 @@ struct StatusLine: View {
     var body: some View {
         HStack(spacing: stage.px(12)) {
             StatusDot(on: on)
-            text
-                .font(DelosFonts.figtree(stage.tpx(20)))
-                .lineSpacing(stage.tpx(20) * (1.4 - 1.2))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .backdropInk()
-                .frame(maxWidth: stage.px(stage.width - 2 * 72 - 26))
+            // Only as wide as its text: a frame would take the whole width and leave the dot at the screen's edge
+            CappedWidth(max: stage.px(stage.width - 2 * 72 - 26)) {
+                text
+                    .font(DelosFonts.figtree(stage.tpx(20)))
+                    .lineSpacing(stage.tpx(20) * (1.4 - 1.2))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .backdropInk()
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(note.map { "\(label). \($0)" } ?? label)
