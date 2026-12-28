@@ -58,7 +58,7 @@ private struct TunnelSurface {
 
     @MainActor fileprivate func update(_ view: TunnelView) {
         var frame = run.step(time: time, progress: progress, opening: opening)
-        frame.text = text
+        frame.text = run.place(text, at: time)
         view.show(tunnel, frame, colours, onCovered: onCovered)
     }
 }

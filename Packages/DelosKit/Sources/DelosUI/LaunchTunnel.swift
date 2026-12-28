@@ -68,18 +68,21 @@ struct TunnelColours: Equatable, Sendable {
     /// The travelling bands' lit edge and the rarest streaks.
     let accent: RGBA
     let shades: Shades
+    /// The dimmest text that stands over the tunnel (the second text of the side's dark theme): the tunnel steps back for it.
+    let ink: RGBA
     var deepGain = LaunchLook.accent3Gain
     var bodyGain = LaunchLook.accent2Gain
     var accentGain = LaunchLook.accentGain
     /// The one soft light of the calm scene (reduced motion).
     var calm: RGBA { deep }
 
-    init(ground: RGBA, deep: RGBA, body: RGBA, accent: RGBA, shades: Shades) {
+    init(ground: RGBA, deep: RGBA, body: RGBA, accent: RGBA, shades: Shades, ink: RGBA) {
         self.ground = ground
         self.deep = deep
         self.body = body
         self.accent = accent
         self.shades = shades
+        self.ink = ink
     }
 
     /// The theme's: the main and the second accent lead, the third stays a hint. From the hues of the player's palette; with DELOS's own they
@@ -87,7 +90,7 @@ struct TunnelColours: Equatable, Sendable {
     init(_ colors: DelosColors, shades: Shades? = nil) {
         self.init(ground: colors.bg, deep: colors.accent3, body: colors.accent2, accent: colors.accent, shades: shades ?? Shades(
             deep: hsl(colors.baseHue, 62, 24), main: hsl(colors.accent2Hue, 85, 58), accent: hsl(colors.accentHue, 95, 60),
-            third: hsl(colors.accent3Hue, 80, 62), white: RGBA(red: 0.93, green: 0.97, blue: 1)))
+            third: hsl(colors.accent3Hue, 80, 62), white: RGBA(red: 0.93, green: 0.97, blue: 1)), ink: colors.text2)
     }
 
     /// `PsShell.kt:39 · PLAYSTATION_TUNNEL`.

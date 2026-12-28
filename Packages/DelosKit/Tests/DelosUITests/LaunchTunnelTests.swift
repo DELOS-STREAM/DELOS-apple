@@ -70,15 +70,23 @@ import Testing
         #expect(LaunchTravel.exit(smoothed: 1, opening: 0) == 0)
     }
 
-    /// The tunnel steps back where Android's does, and further up only where the information stands higher.
-    @Test func theTunnelStepsBackBehindTheInformation() {
+    @Test func theTunnelStepsBackWhereTheInformationIs() {
         let screen = CGSize(width: 1920, height: 1080)
         #expect(LaunchLook.textPlace(block: .zero, in: screen) == LaunchLook.textPlace)
-        #expect(LaunchLook.textPlace(block: CGRect(x: 460, y: 780, width: 1000, height: 200), in: screen) == LaunchLook.textPlace)
-        let phone = LaunchLook.textPlace(block: CGRect(x: 100, y: 260, width: 700, height: 110), in: CGSize(width: 956, height: 440))
-        #expect(abs(phone.y - phone.w - (260.0 / 440 - 0.5 - 0.1)) < 1e-4 && abs(phone.y + phone.w - 0.48) < 1e-4)
+        let phone = LaunchLook.textPlace(block: CGRect(x: 328, y: 260, width: 300, height: 110), in: CGSize(width: 956, height: 440))
+        #expect(phone.x == 0 && phone.z == 0.46 && abs(phone.y - (315.0 / 440 - 0.5)) < 1e-4 && abs(phone.w - (55.0 / 440 + 0.015)) < 1e-4)
         let half = LaunchLook.textPlace(block: CGRect(x: 1000, y: 700, width: 400, height: 200), in: screen, half: true)
-        #expect(half.x > 0 && half.w >= 0.15)
+        #expect(half.x > 0 && half.z < 0.46)
+    }
+
+    /// A line that grows the block moves the place softly, never in one step.
+    @Test func thePlaceFollowsTheInformationSoftly() {
+        let run = LaunchTunnelRun(), first = SIMD4<Float>(0, 0.3, 0.46, 0.1), second = SIMD4<Float>(0, 0.2, 0.46, 0.2)
+        #expect(run.place(first, at: 1) == first)
+        let next = run.place(second, at: 1 + 1.0 / 60)
+        #expect(next.y < 0.3 && next.y > 0.28)
+        for i in 2...60 { _ = run.place(second, at: 1 + Double(i) / 60) }
+        #expect(abs(run.place(second, at: 2.1).y - 0.2) < 0.001)
     }
 
     /// Reduced motion and the light look keep the still scene, and draw no tunnel for it.
@@ -127,6 +135,45 @@ import Metal
     @Test func eachTunnelHasASceneOfItsOwn() throws {
         let pictures = try LaunchTunnel.allCases.map { try pixels($0, Self.frame(progress: 0.5, time: 9, opening: 0)) }
         for a in pictures.indices { for b in pictures.indices where a < b { #expect(pictures[a] != pictures[b]) } }
+    }
+
+    /// Every line of the information keeps 4.5:1 over the brightest pixel behind it, particles included: every tunnel, side, palette and shape of
+    /// screen, a whole flight long (owner's rule: the background steps back, never the text).
+    @Test(arguments: LaunchTunnel.allCases) func theInformationIsLegibleOverTheBrightestMoment(tunnel: LaunchTunnel) throws {
+        let shapes: [(name: String, width: Int, height: Int, block: CGRect)] = [
+            ("16:9", 1280, 720, CGRect(x: 400, y: 516, width: 480, height: 138)), ("phone", 1434, 660, CGRect(x: 560, y: 392, width: 312, height: 152)),
+            ("portrait", 660, 1434, CGRect(x: 170, y: 1080, width: 320, height: 160)), ("4:3", 1032, 774, CGRect(x: 330, y: 560, width: 372, height: 140))]
+        let palettes = Palette.allCases.map { ("\($0)", TunnelColours(DelosColors(palette: $0, dark: true))) }
+        var worst = 100.0, bare = 100.0
+        for (name, width, height, block) in shapes {
+            let place = LaunchLook.textPlace(block: block, in: CGSize(width: width, height: height))
+            func contrast(_ colours: TunnelColours, _ time: Double, _ place: SIMD4<Float>) throws -> Double {
+                var frame = Self.frame(progress: 1, time: time, opening: 0)
+                frame.text = place
+                let bytes = try pixels(tunnel, frame, colours, width: width, height: height), ink = Legibility.luminance(colours.ink)
+                var least = 100.0
+                for y in Int(block.minY)..<Int(block.maxY) {
+                    for x in Int(block.minX)..<Int(block.maxX) {
+                        let i = (y * width + x) * 4
+                        // Cheap first: only a pixel this bright can be the worst one
+                        guard bytes[i] > 50 || bytes[i + 1] > 50 || bytes[i + 2] > 50 else { continue }
+                        least = min(least, Legibility.contrast(ink, Legibility.luminance(
+                            red: Double(bytes[i + 2]) / 255, green: Double(bytes[i + 1]) / 255, blue: Double(bytes[i]) / 255)))
+                    }
+                }
+                return least
+            }
+            for (side, colours) in Self.sides + palettes {
+                let own = Self.sides.contains { $0.name == side }
+                for time in stride(from: 0.5, through: 6, by: own ? 0.5 : 2.5) {
+                    let now = try contrast(colours, time, place)
+                    #expect(now >= LaunchLook.textContrast, "\(tunnel) \(name) \(side) \(time): \(now)")
+                    worst = min(worst, now)
+                    if own { bare = min(bare, try contrast(colours, time, SIMD4(9, 9, 0, 0))) }
+                }
+            }
+        }
+        print("TunnelText \(tunnel.rawValue): \(String(format: "%.2f", worst)):1, without stepping back \(String(format: "%.2f", bare)):1")
     }
 
     @Test func theSceneIsDrawnSmallerButNeverTiny() {

@@ -33,22 +33,29 @@ enum LaunchLook {
     static let accent2Gain = 1.3
     static let accent3Gain = 0.5
 
-    /// Where the tunnel steps back behind the information: its middle and half its size, in heights of the screen from the screen's middle
-    /// (the prototype's numbers).
-    static let textPlace = SIMD4<Float>(0, 0.33, 0.46, 0.15)
+    /// Where the tunnel steps back behind the information: the block's middle and half its size, in heights of the screen from the screen's middle.
+    /// Until the block is measured: a title, the lines, the bar and the percentage on a 1920 × 1080 stage.
+    static let textPlace = SIMD4<Float>(0, 0.312, 0.46, 0.11)
 
-    /// The same for an information block at [block] in a scene of [size]. Where it stands higher than on Android (above the Cancel pill of 44 points
-    /// on a phone), the place reaches up to it; on one half of iPhone Duo it goes with the block.
+    /// The same for an information block at [block] in a scene of [size]. As wide as the column may be (the lines change), or, on one [half] of
+    /// iPhone Duo, as the block is.
     static func textPlace(block: CGRect, in size: CGSize, half: Bool = false) -> SIMD4<Float> {
         guard size.height > 0, block.height > 0 else { return textPlace }
-        let top = Float(block.minY / size.height - 0.5), bottom = textPlace.y + textPlace.w
-        if half {
-            return SIMD4(Float((block.midX - size.width / 2) / size.height), Float(block.midY / size.height - 0.5), textPlace.z,
-                         max(textPlace.w, Float(block.height / size.height) * 0.75))
-        }
-        guard top < textPlace.y - textPlace.w else { return textPlace }
-        let upper = top - 0.1
-        return SIMD4(0, (upper + bottom) / 2, textPlace.z, (bottom - upper) / 2)
+        let middle = SIMD2(Float((block.midX - size.width / 2) / size.height), Float(block.midY / size.height - 0.5))
+        let extent = SIMD2(Float(block.width / size.height) / 2, Float(block.height / size.height) / 2) + SIMD2(repeating: 0.015)
+        return SIMD4(middle.x, middle.y, half ? extent.x : max(textPlace.z, extent.x), extent.y)
+    }
+
+    /// The contrast of every line over the tunnel, what a particle keeps of its light there, and what the scene leaves for the particles that lie
+    /// over each other (a share of white, as the screen's values count it).
+    static let textContrast = 4.5
+    static let textDust = 0.025
+    static let textDustRoom = 0.055
+
+    /// The brightest the scene may be behind the information, so that its dimmest line [ink] keeps ``textContrast`` with particles on top.
+    static func textCeiling(_ ink: RGBA) -> Double {
+        let whole = max((Legibility.luminance(ink) + 0.05) / textContrast - 0.05, 0)
+        return pow(max(pow(whole, 1 / 2.2) - textDustRoom, 0.05), 2.2)
     }
 
     // The information block
@@ -125,6 +132,17 @@ final class LaunchTunnelRun {
     init(travel: Double = 0, smoothed: Double = 0) {
         self.travel = travel
         self.smoothed = smoothed
+    }
+
+    private var text: (place: SIMD4<Float>, at: Double)?
+
+    /// Where the tunnel steps back at [time]: it follows the information ([target]) softly when a line or the logo changes its size.
+    func place(_ target: SIMD4<Float>, at time: Double) -> SIMD4<Float> {
+        guard let now = text else { text = (target, time); return target }
+        let share = Float(1 - exp(-min(max(time - now.at, 0), LaunchTravel.maxStep) / 0.15))
+        let next = now.place + (target - now.place) * share
+        text = (next, time)
+        return next
     }
 
     /// One frame at [time] seconds with the real [progress] and the exit's [opening]; the travel freezes once the exit

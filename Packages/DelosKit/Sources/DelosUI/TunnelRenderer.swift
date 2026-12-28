@@ -28,12 +28,17 @@ final class TunnelRenderer: @unchecked Sendable {
 
     /// Mirrors `SceneUniforms` of Tunnels.metal.
     struct SceneUniforms {
-        var resolution, flight, ground, accent, body, deep, p0, p1, p2, p3, pw, text: SIMD4<Float>
+        var resolution, flight, ground, accent, body, deep, p0, p1, p2, p3, pw, text, ceiling: SIMD4<Float>
     }
 
     /// Mirrors `DustUniforms` of Tunnels.metal.
     struct DustUniforms {
-        var size, flight, stream, kinds, r, p1, p2, p3, pw, text: SIMD4<Float>
+        var size, flight, stream, kinds, r, p1, p2, p3, pw: SIMD4<Float>
+    }
+
+    /// Mirrors `DustTextUniforms` of Tunnels.metal.
+    struct DustTextUniforms {
+        var size, text: SIMD4<Float>
     }
 
     /// The picture of one start in its layer.
@@ -258,7 +263,8 @@ final class TunnelRenderer: @unchecked Sendable {
             flight: SIMD4(Float(frame.time), Float(frame.progress), Float(frame.opening), Float(frame.travel)),
             ground: light(colours.ground), accent: light(colours.accent, colours.accentGain), body: light(colours.body, colours.bodyGain),
             deep: light(colours.deep, colours.deepGain),
-            p0: light(shades.deep), p1: light(shades.main), p2: light(shades.accent), p3: light(shades.third), pw: light(shades.white), text: frame.text)
+            p0: light(shades.deep), p1: light(shades.main), p2: light(shades.accent), p3: light(shades.third), pw: light(shades.white), text: frame.text,
+            ceiling: SIMD4(Float(LaunchLook.textCeiling(colours.ink)), 0, 0, 0))
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<SceneUniforms>.stride, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
@@ -289,8 +295,10 @@ final class TunnelRenderer: @unchecked Sendable {
                           Float(frame.travel + LaunchTravel.exit(smoothed: frame.progress, opening: frame.opening))),
             stream: SIMD4(dust.streams, dust.spread, dust.helix, 0), kinds: SIMD4(dust.mote, dust.glint, dust.sliver, dust.square),
             r: SIMD4(dust.from, dust.to, 1, dust.bend),
-            p1: light(shades.main), p2: light(shades.accent), p3: light(shades.third), pw: light(shades.white), text: frame.text)
+            p1: light(shades.main), p2: light(shades.accent), p3: light(shades.third), pw: light(shades.white))
         encoder.setVertexBytes(&flying, length: MemoryLayout<DustUniforms>.stride, index: 0)
+        var behind = DustTextUniforms(size: SIMD4(full.x, full.y, Float(frame.opening), Float(LaunchLook.textDust)), text: frame.text)
+        encoder.setFragmentBytes(&behind, length: MemoryLayout<DustTextUniforms>.stride, index: 0)
         encoder.setVertexTexture(targets.picture, index: 0)
         encoder.setVertexTexture(targets.depth, index: 1)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: dust.count)

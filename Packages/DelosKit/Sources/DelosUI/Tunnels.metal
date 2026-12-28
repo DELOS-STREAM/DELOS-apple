@@ -8,6 +8,14 @@ using namespace metal;
 
 namespace delosTunnels {
 
+/// How far the tunnel steps back behind the information at raw (heights of the screen from its middle): wholly under the block (its middle and half
+/// its size), not at all .16 beyond it, and gone with the text as the exit begins.
+float behindText(float2 raw, float4 block, float opening) {
+    float2 out = max(abs(raw - block.xy) - block.zw, 0.);
+    float t = saturate(length(out) / .16), o = saturate(opening / .34);
+    return (1. - t * t * (3. - 2. * t)) * (1. - o * o * (3. - 2. * o));
+}
+
 /// The scene of this pipeline: the order of `LaunchTunnel`.
 constant int kTunnel [[function_constant(0)]];
 
@@ -18,6 +26,7 @@ struct SceneUniforms {
     float4 ground, accent, body, deep;
     float4 p0, p1, p2, p3, pw;
     float4 text;        // where the information stands: its middle and half its size, in heights of the screen from the middle
+    float4 ceiling;     // the brightest (luminance) the scene may be there
 };
 
 /// What the dust is told. Mirrored by `TunnelRenderer.DustUniforms`.
@@ -27,6 +36,11 @@ struct DustUniforms {
     float4 stream, kinds;
     float4 r;       // from, to, size, uK
     float4 p1, p2, p3, pw;
+};
+
+/// The information for the dust's light. Mirrored by `TunnelRenderer.DustTextUniforms`.
+struct DustTextUniforms {
+    float4 size;  // width, height, opening, the share a particle keeps
     float4 text;
 };
 
@@ -94,6 +108,7 @@ struct Tunnel {
     float3 uGround, uAccent, uBody, uDeep;
     float3 P0, P1, P2, P3, PW;
     float4 uText;
+    float uCeiling;
     /// Where the scene's far end is on the screen, and how deep the nearest solid thing is.
     float2 gC = float2(0.);
     float gD = 99.;
@@ -101,7 +116,7 @@ struct Tunnel {
     explicit Tunnel(constant SceneUniforms &u)
         : uResolution(u.resolution.xy), uTime(u.flight.x), uProgress(u.flight.y), uOpening(u.flight.z), uTravel(u.flight.w),
           uGround(u.ground.rgb), uAccent(u.accent.rgb), uBody(u.body.rgb), uDeep(u.deep.rgb),
-          P0(u.p0.rgb), P1(u.p1.rgb), P2(u.p2.rgb), P3(u.p3.rgb), PW(u.pw.rgb), uText(u.text) {}
+          P0(u.p0.rgb), P1(u.p1.rgb), P2(u.p2.rgb), P3(u.p3.rgb), PW(u.pw.rgb), uText(u.text), uCeiling(u.ceiling.x) {}
 
     float calm(){return 1.-ramp(.0,.42,clamp(uOpening,0.,1.));}
     /* The platform's colours in turn; every fifth is nearly white */
@@ -112,6 +127,12 @@ struct Tunnel {
     /* A tube that winds: the wall's depth is .5/r, its middle moves off the screen's */
     float2 windOf(float T,float k){return calm()*float2(sin(T*.31)+.5*sin(T*.17+2.),cos(T*.24)+.4*sin(T*.13))*k;}
     float2 wind(float2 s,float T,float k){float2 w=windOf(T,k);gC=float2(0.);for(int i=0;i<4;i++)gC=-w*exp(-length(gC)*3.2);return s+w*exp(-length(s)*3.2);}
+
+    /// The background steps back behind the information, never the text: what is dim stays, what is bright nears the ceiling and never passes it
+    float3 stepBack(float3 c, float2 raw, float o) {
+        float light = dot(pow(c, float3(2.2)), float3(.2126, .7152, .0722));
+        return c * pow(mix(1., 1. / (1. + light / uCeiling), behindText(raw, uText, o)), 1. / 2.2);
+    }
 
     // One vignette on every screen shape, and the black far end that grows with the exit
     /* The far end is black and grows as the exit begins: the flight ends in the dark and the stream opens out of it */
@@ -247,10 +268,8 @@ struct Tunnel {
      float edge=ramp(.28,.93,length(raw)),ea=atan2(raw.y,raw.x);
      c+=(P1*pow(.5+.5*sin(ea*2.-uTime*.72),6.)+P3*.5*pow(.5+.5*cos(ea*3.+uTime*.43+1.2),8.))*edge*.13*(1.-ramp(.25,.7,o));
      c*=vignette(raw,aspect);
-     /* The background steps back behind the title and the stage, never the text */
-     float2 tx=(raw-uText.xy)/uText.zw;c*=1.-.5*exp(-dot(tx,tx)*dot(tx,tx))*(1.-ramp(0.,.34,o));
      c+=float3((hash(dot(fc,float2(1.,31.)))-.5)*.002);
-     c=pow(max(float3(0.),1.-exp(-c*1.55)),float3(1.12));
+     c=stepBack(pow(max(float3(0.),1.-exp(-c*1.55)),float3(1.12)),raw,o);
      return {float4(c*opacity,opacity),min(gD/26.,1.)};}
 
     // DELOS's first tunnel, brighter and with finer grooves
@@ -359,11 +378,11 @@ struct Tunnel {
 
         color *= blackEnd(screen, float2(0.), o); color *= vignette((uv - uCenter) * float2(aspect, 1.), aspect); float throat = 0.;
         color *= 1. - throat * .94;
-        float2 tx = ((uv - uCenter) * float2(aspect, 1.) - uText.xy) / uText.zw; color *= 1. - .5 * exp(-dot(tx, tx) * dot(tx, tx)) * (1. - ramp(0., .34, o));
+
         // The prototype counts its rows from the bottom: the grain keeps its seed
         float2 grainCoord = float2(fragCoord.x, uResolution.y - fragCoord.y);
         color += float3((hash(dot(grainCoord, float2(1., 31.))) - .5) * .002);
-        color = pow(max(float3(0.), 1. - exp(-color * 1.55)), float3(1.12));
+        color = stepBack(pow(max(float3(0.), 1. - exp(-color * 1.55)), float3(1.12)), (uv - uCenter) * float2(aspect, 1.), o);
         return float4(float3(color * opacity), opacity);
     }
 };
@@ -378,11 +397,10 @@ struct Dust {
     float3 uR;
     float uK;
     float3 P1, P2, P3, PW;
-    float4 uText;
 
     explicit Dust(constant DustUniforms &u)
         : uSize(u.size.xy), uPx(u.size.z), uMode(u.size.w), uTime(u.flight.x), uProgress(u.flight.y), uOpening(u.flight.z), uTravel(u.flight.w),
-          uStream(u.stream), uKinds(u.kinds), uR(u.r.xyz), uK(u.r.w), P1(u.p1.rgb), P2(u.p2.rgb), P3(u.p3.rgb), PW(u.pw.rgb), uText(u.text) {}
+          uStream(u.stream), uKinds(u.kinds), uR(u.r.xyz), uK(u.r.w), P1(u.p1.rgb), P2(u.p2.rgb), P3(u.p3.rgb), PW(u.pw.rgb) {}
 
     float calm(){return 1.-ramp(0.,.42,uOpening);}
     float2 path(float z){return calm()*float2(sin(z*.23)+.5*sin(z*.11+1.3),cos(z*.19)+.4*sin(z*.13))*.9;}
@@ -444,7 +462,6 @@ struct Dust {
      float R0=length(a/zoom-end);light*=mix(1.,ramp(.03,.24,R0),calm());
      float gz=ramp(.2,.85,o),rs=length(a/zoom-end*calm());light*=ramp(.05+.10*gz,.16+.15*gz,rs)*ramp(0.,.10,z)*(1.-ramp(.985,1.,z));
      float e=length(raw/float2(asp*.5,.5)),vg=ramp(.55,1.4,e);light*=1.-.94*vg*(.45+.55*vg);
-     float2 tx=(raw-uText.xy)/uText.zw;light*=1.-.55*exp(-dot(tx,tx)*dot(tx,tx))*(1.-ramp(0.,.34,o));
      float iris=clamp((o-.66)/.28,0.,1.);iris=iris*iris*iris*(iris*(iris*6.-15.)+10.);float ap=mix(-.161,length(float2(asp,1.))*.5+.165,iris);light*=ramp(ap-.16,ap+.16,length(raw));
      out.col=float4(c,light);if(n<.06||light<.004)p=float2(9e5);out.position=float4(p/uSize*2.*float2(1.,-1.),0.,1.);return out;}
 };
@@ -475,7 +492,7 @@ vertex DustPoint delosTunnelDust(uint id [[vertex_id]], uint instance [[instance
 }
 
 /// A particle's light: a disc, a streak at speed, a glint or a sliver; the larger, the softer.
-fragment float4 delosTunnelDustLight(DustPoint in [[stage_in]]) {
+fragment float4 delosTunnelDustLight(DustPoint in [[stage_in]], constant DustTextUniforms &u [[buffer(0)]]) {
     float2 q=in.q,box=in.box;float4 col=in.col;float kind=in.kind,core=in.core,soft=in.soft;
     float dx=max(abs(q.x)-box.x,0.),d=length(float2(dx,q.y)),a;
      if(kind==4.){a=ramp(core+.5,core-.5,max(dx,abs(q.y)));}
@@ -484,5 +501,7 @@ fragment float4 delosTunnelDustLight(DustPoint in [[stage_in]]) {
      /* A streak is brightest at its head */
      if(kind<1.5&&box.x>1.)a*=mix(.25,1.25,clamp(q.x/box.x*.5+.5,0.,1.));
      if(kind==2.){float l=core*9.*box.y+.001;a+=box.y*(exp(-abs(q.y)*1.9)*ramp(l,0.,abs(q.x))+exp(-abs(q.x)*1.9)*ramp(l,0.,abs(q.y)));}
-     float3 c=1.-exp(-1.35*col.rgb*col.a*a);return float4(c*mix(1.,.36,soft),0.);
+     float3 c=1.-exp(-1.35*col.rgb*col.a*a);float2 raw=(in.position.xy-u.size.xy*.5)/u.size.y;
+     // Behind the information a particle is a hint: its light adds to the scene's ceiling
+     return float4(c*mix(1.,.36,soft)*mix(1.,u.size.w,behindText(raw,u.text,u.size.z)),0.);
     }

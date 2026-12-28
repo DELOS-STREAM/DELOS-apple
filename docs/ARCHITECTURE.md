@@ -1866,8 +1866,12 @@ what stands in front and take the light around them.
   function constant picks the scene. A change of a scene's speed or bends must be made in the particles' `Dust::place()` too, and on Android.
 - **Colours** are given by role (`TunnelColours`): a PC's come from the player's palette, PlayStation has blues of its own. The tunnels are dark in
   the light theme too, and so is what stands over them (`delosPassageColors`, Android's `PlatformSide.passageColors`).
-- **Behind the information** the tunnel steps back by half, as on Android. On a phone the block stands higher here, above a Cancel pill of 44
-  points, so the place reaches up to it (`LaunchLook.textPlace(block:in:half:)`); the strength is Android's.
+- **Behind the information** the tunnel steps back and the text never changes: every line keeps 4.5:1 over the brightest pixel behind it, particles
+  included. The scene's luminance Y becomes Y / (1 + Y / ceiling) after the tone curve, so what is dim stays and what is bright nears the ceiling;
+  the ceiling is what the dimmest line (the second text) needs, less .055 of white for the particles, which keep 2.5 % of their light there
+  (`LaunchLook.textCeiling`, `textDust`). The place is the measured block, .46 of the screen's height to each side, with a soft edge of .16 (`textPlace`,
+  `behindText` in Tunnels.metal); it follows a change of the block softly and goes with the text as the exit begins. Measured by
+  `theInformationIsLegibleOverTheBrightestMoment` on four shapes, both sides and every palette: 4.58:1 (coaster) to 5.12:1 (honeycomb).
 - **Ready ahead:** making a pipeline never happens in a frame of the window. The next tunnel is made ready two seconds after the shell is up or back
   (`DelosRoot.tunnelAhead`). A start that comes earlier shows the still scene until its tunnel is there; one later than 120 ms fades in over it.
   Everything goes 5 s after the last use, so nothing of it stays during a stream.
