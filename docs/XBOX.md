@@ -14,11 +14,12 @@ group of companies.
 They are read from the environment when SwiftPM loads `Packages/DelosKit/Package.swift` (`DELOS_XBOX=1 xcodebuild …`; Xcode itself must
 be started from a shell that has them), and reach the code as `#if DELOS_XBOX` and `#if DELOS_XBOX_CLOUD`.
 
-In a Release build without the variable the C targets are still compiled, since SwiftPM cannot leave out a target by configuration;
-nothing calls them, so the linker drops them. The release scripts and the release job of the CI therefore set `DELOS_XBOX=0`, and
-`tools/xbox/check_absent.py` reads every file of the product: a release that holds the module, one of the libraries, an address of the
-service or a text key that starts with `xbox_` fails. `--present` checks the other way round that a Debug build has all of them, so the
-list cannot go out of date unnoticed.
+In a Release build without the variable the C targets are still compiled, since SwiftPM cannot leave out a target by configuration.
+Nothing calls them, and the package has the linker drop them (`-dead_strip`); what stays is a handful of libdatachannel's constants and their
+initializers, no address and nothing of DELOS. A build for anybody else therefore sets `DELOS_XBOX=0`, as the release scripts and the
+release job of the CI do, and `tools/xbox/check_absent.py` reads every file of the product: a release that holds the module, one of the
+libraries, an address of the service or a text key that starts with `xbox_` fails. `--present` checks the other way round that a Debug build
+has all of them, so the list cannot go out of date unnoticed.
 
 ## Layers
 

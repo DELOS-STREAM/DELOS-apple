@@ -16,7 +16,7 @@ CONSOLE = {
     "the C core": b"xs_create",
     "libdatachannel": b"PeerConnection",
     "usrsctp": b"usrsctp",
-    "libsrtp": b"srtp_",
+    "libsrtp": b"srtp_protect",
     "libjuice": b"juice_",
     "the service": b"xboxlive.com",
     "the sign-in": b"login.microsoftonline.com",
