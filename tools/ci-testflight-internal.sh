@@ -40,6 +40,8 @@ PLIST
 }
 export_plist ios "<key>io.github.meitoncz.delos</key><string>DELOS iOS App Store CI</string>"
 export_plist tvos "<key>io.github.meitoncz.delos</key><string>DELOS tvOS App Store CI</string><key>io.github.meitoncz.delos.topshelf</key><string>DELOS TopShelf tvOS App Store CI</string>"
+# No release holds anything of XBOX play (docs/XBOX.md)
+export DELOS_XBOX=0
 for platform in iOS tvOS; do
     name=$(echo "$platform" | tr A-Z a-z)
     # tvOS archives unsigned: automatic signing would want a development profile, which needs a registered Apple TV
@@ -48,6 +50,7 @@ for platform in iOS tvOS; do
     xcodebuild -quiet archive -project DELOS.xcodeproj -scheme DELOS -configuration Release \
         -destination "generic/platform=$platform" -archivePath "$work/$name.xcarchive" $auth \
         DELOS_EMBED_KISHI_DRIVER=NO $sign
+    python3 tools/xbox/check_absent.py "$work/$name.xcarchive/Products"
     # shellcheck disable=SC2086
     xcodebuild -quiet -exportArchive -archivePath "$work/$name.xcarchive" -exportOptionsPlist "$work/export-$name.plist" \
         -exportPath "$work/$name"

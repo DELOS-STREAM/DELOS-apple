@@ -55,9 +55,11 @@ jobs:
       # Not for distribution: the owner builds the signed, notarized DMG himself with tools/release-mac.sh.
       - name: Mac Release build and disk image (unsigned)
         run: |
+          export DELOS_XBOX=0
           xcodebuild -quiet -project DELOS.xcodeproj -scheme DELOS -configuration Release -destination 'generic/platform=macOS' \
             -derivedDataPath build/mac CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual \
             DELOS_ENTITLEMENTS=DELOS-macOS-adhoc.entitlements OTHER_CODE_SIGN_FLAGS=--options=runtime build
+          python3 tools/xbox/check_absent.py build/mac/Build/Products/Release/DELOS.app
           python3 -m venv build/dmgvenv
           build/dmgvenv/bin/pip install --quiet dmgbuild==2.0.0
           DMGBUILD=build/dmgvenv/bin/dmgbuild sh tools/dmg.sh build/mac/Build/Products/Release/DELOS.app "build/DELOS-${GITHUB_REF_NAME#v}-mac-unsigned.dmg"

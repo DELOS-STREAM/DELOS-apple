@@ -38,6 +38,8 @@ cat > "$work/export.plist" <<PLIST
 <key>manageAppVersionAndBuildNumber</key><false/>
 </dict></plist>
 PLIST
+# No release holds anything of XBOX play (docs/XBOX.md)
+export DELOS_XBOX=0
 for platform in iOS tvOS; do
     name=$(echo "$platform" | tr A-Z a-z)
     # tvOS archives unsigned: automatic signing would want a development profile, which needs a registered Apple TV
@@ -45,6 +47,7 @@ for platform in iOS tvOS; do
     xcodebuild -quiet archive -project DELOS.xcodeproj -scheme DELOS -configuration Release \
         -destination "generic/platform=$platform" -archivePath "$work/$name.xcarchive" -allowProvisioningUpdates \
         DELOS_EMBED_KISHI_DRIVER="$kishi" $sign
+    python3 tools/xbox/check_absent.py "$work/$name.xcarchive/Products"
     xcodebuild -quiet -exportArchive -archivePath "$work/$name.xcarchive" -exportOptionsPlist "$work/export.plist" \
         -exportPath "$work/$name" -allowProvisioningUpdates
     # A build without the report service cannot send a tester's log (10702.1), one without the metadata service has no game details
