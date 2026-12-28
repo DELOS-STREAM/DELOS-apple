@@ -2496,7 +2496,9 @@ a row (`CircleRow`) share one ring that glides to the focused one over 560 ms (`
 at the clock's right edge, and 84 px over and under the row are left for the glow (`glowRoom`). The row reaches over its column's margins to the edges of
 the screen (`rowReach`). On iPhone Duo the start screen has all circles in one row in every pose; Devices, pairing and the found consoles have as many rows
 as fit over what follows, and one row that scrolls where they do not (`circlesInOneRow`). There the gap grows until the circle at the cut edge shows and is
-clearly cut (`peekGap`, Android's `CircleRowFit.kt`), so the row tells that it goes on. A finger that drags such a row turns no page of the start screen
+clearly cut (`peekGap`, Android's `CircleRowFit.kt`), so the row tells that it goes on. On a low iPhone (17e) the circles of Devices and of pairing get smaller, down to
+half, before the title or a label is cut or the page scrolls (`CircleColumn`, L12); the places keep their width. Their labels take a second line there as on every larger screen (`wholeLabel`), and one without spaces (Japanese) breaks
+between its characters (`LabelWrap`). A finger that drags such a row turns no page of the start screen
 (`ScrollingRows`). `LongRowTests` checks one to eight PCs on every shape: nothing of a focused circle crosses an edge, the pill or the notice.
 
 ## Readable colours

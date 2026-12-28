@@ -9,6 +9,16 @@ import Testing
         LabelWrap.lines(text, width: Double(width), maxLines: maxLines) { Double($0.count) }
     }
 
+    @Test func textWithoutSpacesBreaksBetweenItsCharacters() {
+        // Between two words where the rest has room, not as late as possible
+        #expect(lines("新しいPCをペアリング", 7) == ["新しいPCを", "ペアリング"])
+        #expect(lines("配对新的电脑设备", 5) == ["配对新的电", "脑设备"])
+        // Never before a small kana or a long vowel mark, nor inside a Latin word; one that fits stays on one line
+        #expect(lines("コントローラー設定", 6) == ["コントロー", "ラー設定"])
+        #expect(lines("新しいPCをペアリング", 20) == ["新しいPCをペアリング"])
+        #expect(lines("Supercalifragilistic", 8) == ["Superca…"])
+    }
+
     @Test func aHyphenatedNameBreaksAfterAHyphenNeverInsideAWord() {
         #expect(lines("LIVING-ROOM-PC", 13) == ["LIVING-ROOM-", "PC"])
         #expect(lines("LIVING-ROOM-PC", 11) == ["LIVING-", "ROOM-PC"])

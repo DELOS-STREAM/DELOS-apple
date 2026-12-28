@@ -23,7 +23,10 @@ import Testing
         @MainActor var stage: Stage { duo.map { $0.stage(in: $0.column) } ?? Stage(size: size, safeArea: safe, sizing: sizing) }
     }
 
-    nonisolated static let places = TestDevice.all.filter { !$0.name.contains("portrait") }.map(Place.init)
+    /// The lowest iPhone.
+    nonisolated static let small = TestDevice(name: "iPhone 17e landscape", size: CGSize(width: 844, height: 390),
+                                              safe: EdgeInsets(top: 0, leading: 47, bottom: 21, trailing: 47), sizing: TestDevice.all[2].sizing)
+    nonisolated static let places = (TestDevice.all.filter { !$0.name.contains("portrait") } + [small]).map(Place.init)
         + (DuoTests.all + [DuoWindow(size: CGSize(width: 678, height: 466))]).map(Place.init)
 
     private func host(_ place: Place, @ViewBuilder _ content: () -> some View) -> ScreenHost {
@@ -72,7 +75,34 @@ import Testing
             let look = look(frame, side: frame.width / stage.scale, beside: false, stage)
             #expect(look.lowerBound >= -0.5 && look.upperBound <= place.size.width + 0.5, "\(id) of \(count): \(look) of \(place.size.width)")
             #expect(frame.minY >= 0 && frame.maxY <= place.size.height, "\(id) of \(count): \(frame)")
+            // The column stands whole in the middle of the content area: its last line over the area's end, so its title under the area's start
+            if place.duo == nil {
+                let end = place.size.height - stage.px(stage.contentArea().bottom)
+                #expect(frame.maxY <= end + 0.5, "\(id) of \(count) at \(frame), the area ends at \(end)")
+            }
         }
+    }
+
+    /// The labels DELOS itself puts under the circles of Devices and pairing are whole on a phone.
+    @Test(arguments: places.filter { $0.duo == nil }) func aPhonesLabelsAreWhole(place: Place) throws {
+        for language in DockLabelsTests.languages {
+            for key in ["devices_pair_new", "pairing_pc_address", "pairing_pc_search_again"] {
+                let label = try #require(DockLabelsTests.catalog[key]?[language])
+                #expect(!CircleItemText.cuts([label], width: CircleRowLayout.itemWidth, place.stage), "\(label) on \(place.name)")
+            }
+        }
+    }
+
+    /// The lowest iPhone holds Devices with a label on two lines too: its circles get smaller, nothing scrolls.
+    @Test func aLabelOnTwoLinesStaysOnTheLowestPhone() async throws {
+        let place = Place(Self.small), label = try #require(DockLabelsTests.catalog["devices_pair_new"]?["de"])
+        let fx = ShellFixture(pcs: [("a", label, true), ("b", "PC", true)]), focus = FocusModel(), stage = place.stage
+        let host = host(place) { fx.environment(DevicesScreen(focus: focus, activeID: nil, actions: fx.actions, onPair: {})) }
+        focus.focus("pair")
+        let frames = await host.settle(focus, atLeast: 3), end = place.size.height - stage.px(stage.contentArea().bottom)
+        let two = try #require(frames[StartScreen.pcID("a")]), one = try #require(frames["pair"])
+        #expect(two.height > one.height + stage.px(20), "\(two) and \(one)")
+        #expect(two.maxY <= end + 0.5, "\(two), the area ends at \(end)")
     }
 
     /// The first and the last place of a scrolling row line up with the status bar: a focused circle's ring at the DELOS logo and at the clock.

@@ -53,9 +53,10 @@ extension View {
     }
 }
 
-/// A ``CenterColumn`` of circles. On the unfolded iPhone Duo, where a long language needs more lines, the circles get smaller before the column scrolls
-/// (L12): [content] is given their factor. One structure closed and unfolded, so what fits in both glides from one to the other. Where their rows do not
-/// fit the area, all circles stand in one row that scrolls sideways, at their own size (lead, 2026-12-28).
+/// A ``CenterColumn`` of circles. On a compact stage whose height does not hold the column, the circles get smaller before anything is cut or scrolls
+/// (L12): [content] is given their factor. The unfolded iPhone Duo does so where a long language needs more lines. There it is one structure closed and
+/// unfolded, so what fits in both glides from one to the other; where the rows do not fit the area, all circles stand in one row that scrolls
+/// sideways, at their own size (lead, 2026-12-28).
 struct CircleColumn<Content: View>: View {
     /// How many circles there are: with another number they start at their own size again.
     let count: Int
@@ -92,10 +93,27 @@ struct CircleColumn<Content: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: duo.pose) { self.factor = 1 }
             .onChange(of: count) { self.factor = 1 }
+        } else if stage.compact {
+            ViewThatFits(in: .vertical) {
+                // Each stands as ``CenterColumn`` stands while it needs no scroll
+                ForEach(Self.compactFactors, id: \.self) { factor in
+                    VStack(spacing: stage.px(CenterColumnLayout.gap(48, min: 0, stage))) { content(factor) }
+                        .environment(\.rowReach, CenterColumnLayout.reach(stage))
+                        .frame(maxWidth: .infinity)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .entranceScope()
+                        .padding(.horizontal, stage.px(CenterColumnLayout.side(stage)))
+                        .contentAreaPadding()
+                }
+                CenterColumn(gap: 48) { content(Self.compactFactors.last!) }
+            }
         } else {
             CenterColumn(gap: 48) { content(1) }
         }
     }
+
+    /// The circles of a compact column, from their own size down.
+    private static var compactFactors: [Double] { [1, 0.9, 0.8, 0.7, 0.6, 0.5] }
 
     private func column(_ factor: Double, _ duo: Duo) -> some View {
         VStack(spacing: stage.px(CenterColumnLayout.gap(48, min: duo.overBig(factor), stage))) { content(factor) }

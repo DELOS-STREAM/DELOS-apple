@@ -515,7 +515,7 @@ struct PairPCScreen: View {
         let shown = PairList.shown(hosts.hosts)
         // In the content area, scrolling on a short compact stage (Android PairScreens.kt `CenterColumn(gap = 48f)`; L2)
         CircleColumn(count: shown.count) { factor in
-            let scale = duo?.lowCircles.map { $0 * factor }
+            let scale = duo?.lowCircles.map { $0 * factor } ?? (factor < 1 ? factor : nil)
             Heading(
                 title: L("pairing_pc_title"),
                 sub: searching ? L("pairing_pc_searching")
@@ -533,17 +533,17 @@ struct PairPCScreen: View {
                         CircleItem(
                             icon: Symbols.desktopWindows, label: host.name, element: host.id, meta: L(PairList.status(host)),
                             metaDot: host.reachability == .online ? colors.status.online : nil, selected: host.pin != nil,
-                            pulse: host.reachability == .online && host.pin == nil, width: circles?.item, scale: scale, focused: focused
+                            pulse: host.reachability == .online && host.pin == nil, width: circles?.item, scale: scale, wholeLabel: true, focused: focused
                         )
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
                 FocusItem(id: "address", model: focus, action: onAddress) { focused in
-                    CircleItem(icon: Symbols.addAddress, label: L("pairing_pc_address"), meta: L("pairing_pc_address_hint"), width: circles?.item, scale: scale, focused: focused)
+                    CircleItem(icon: Symbols.addAddress, label: L("pairing_pc_address"), meta: L("pairing_pc_address_hint"), width: circles?.item, scale: scale, wholeLabel: true, focused: focused)
                 }
                 .staggerEntrance(index: min(shown.count + 1, Motion.staggerCap))
                 FocusItem(id: "search", model: focus, action: searchAgain) { focused in
-                    CircleItem(icon: Symbols.refresh, label: L("pairing_pc_search_again"), meta: L("pairing_pc_network"), width: circles?.item, scale: scale, focused: focused)
+                    CircleItem(icon: Symbols.refresh, label: L("pairing_pc_search_again"), meta: L("pairing_pc_network"), width: circles?.item, scale: scale, wholeLabel: true, focused: focused)
                 }
                 .staggerEntrance(index: min(shown.count + 2, Motion.staggerCap))
             }

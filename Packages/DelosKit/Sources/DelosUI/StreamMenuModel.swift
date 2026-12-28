@@ -409,6 +409,9 @@ enum DockLabels {
 
     private static func cjk(_ c: Character) -> Bool { (c.unicodeScalars.first?.value ?? 0) >= 0x2E80 }
 
+    /// Whether a line may end between [before] and [at], one of them a CJK character.
+    static func breaksCJK(_ before: Character, _ at: Character) -> Bool { (cjk(before) || cjk(at)) && !noLineStart.contains(at) }
+
     /// Where [text] can go on to a second line: after a space, after a hyphen, between CJK characters. Each is (first line, second line).
     static func breaks(_ text: String) -> [(String, String)] {
         let chars = Array(text)
@@ -422,7 +425,7 @@ enum DockLabels {
                 continue
             } else if before == "-" {
                 result.append((head, tail))
-            } else if (cjk(before) || cjk(at)) && !noLineStart.contains(at) {
+            } else if breaksCJK(before, at) {
                 result.append((head, tail))
             }
         }

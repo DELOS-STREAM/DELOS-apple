@@ -122,6 +122,8 @@ struct CircleItem: View {
     /// A list whose [meta] is a sentence: it is shown whole, up to three lines, under the circle with [metaDot] before its first word (Android
     /// `CircleItem(sentence)`).
     var sentence = false
+    /// The label takes its second line on a compact stage too, where a long language would lose its end (Devices, Pair a PC).
+    var wholeLabel = false
     let focused: Bool
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -154,7 +156,7 @@ struct CircleItem: View {
             // The focused circle's ring stays off its own label: the label rests its reach and 16 px under the circle and the focused
             // one slides down by ``CircleRowLayout/labelSlide`` to the focus air (Android Controls.kt `CircleItem`, L11)
             let item = max(width ?? CircleRowLayout.itemWidth, side)
-            let text = CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit, focused: focused, sentence: sentence,
+            let text = CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit, focused: focused, sentence: sentence, wholeLabel: wholeLabel,
                                        width: spill > 0 && CircleItemText.cuts([label], width: item, stage, size: labelSize) ? item + spill : item, size: labelSize)
             VStack(spacing: stage.px(labelGap ?? CircleRowLayout.labelGap(side))) {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
@@ -248,6 +250,8 @@ struct CircleItemText: View {
     var focused = false
     /// ``CircleItem/sentence``.
     var sentence = false
+    /// ``CircleItem/wholeLabel``.
+    var wholeLabel = false
     var width: Double = CircleRowLayout.itemWidth
     static let size = 28.0
     var size = size
@@ -290,8 +294,9 @@ struct CircleItemText: View {
             VStack(spacing: stage.px(8)) {
                 // Full size: two lines of the item's width broken at spaces and hyphens only, an ellipsis where even they are too
                 // short (Android CircleItemText)
-                labelText(wrapped: stage.compact && duo == nil ? nil : width).multilineTextAlignment(.center)
-                    .lineLimit(stage.compact && duo == nil ? 1 : CircleRowLayout.labelLines).truncationMode(.tail)
+                let oneLine = stage.compact && duo == nil && !wholeLabel
+                labelText(wrapped: oneLine ? nil : width).multilineTextAlignment(.center)
+                    .lineLimit(oneLine ? 1 : CircleRowLayout.labelLines).truncationMode(.tail)
                 if let meta, sentence {
                     sentenceText(meta)
                 } else if let meta, breaks(meta) {

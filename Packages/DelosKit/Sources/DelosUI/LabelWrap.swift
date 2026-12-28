@@ -24,13 +24,23 @@ enum LabelWrap {
                 break
             }
             let ends = breaks.filter { $0 > start }
-            // The furthest break whose line fits; the first one where even a single word does not (it ends in an ellipsis)
-            let end = ends.last { measure(trimEnd(part(start, $0))) <= width } ?? ends[0]
+            func fits(_ end: Int) -> Bool { measure(trimEnd(part(start, end))) <= width }
+            // The furthest break whose line fits; where even a single word does not, one between its CJK characters, which have no spaces; else the
+            // first one (it ends in an ellipsis)
+            let end = ends.last(where: fits) ?? cjkBreak(label, start + 1..<max(ends[0], start + 1), fits: fits) { measure(part($0, ends[0])) <= width } ?? ends[0]
             lines.append(fit(trimEnd(part(start, end)), width: width, measure: measure))
             start = end
             while start < label.count && label[start] == " " { start += 1 }
         }
         return lines
+    }
+
+    /// Where in [range] a line of [label] without spaces ends: after a Japanese word's hiragana ending (を, の) if the rest then has room in the next line
+    /// ([restFits]), else wherever two characters may part.
+    private static func cjkBreak(_ label: [Character], _ range: Range<Int>, fits: (Int) -> Bool, restFits: (Int) -> Bool) -> Int? {
+        func hiragana(_ c: Character) -> Bool { ("\u{3041}"..."\u{309F}").contains(c) }
+        let places = range.filter { DockLabels.breaksCJK(label[$0 - 1], label[$0]) && fits($0) }
+        return places.last { hiragana(label[$0 - 1]) && !hiragana(label[$0]) && restFits($0) } ?? places.last
     }
 
     /// [line] as it is where it fits [width], else its longest start that fits with an ellipsis after it: whole words where one fits
