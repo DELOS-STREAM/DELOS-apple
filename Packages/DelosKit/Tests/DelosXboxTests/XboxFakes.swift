@@ -1,6 +1,7 @@
 #if DELOS_XBOX
 import DelosHost
 import Foundation
+import Synchronization
 import Testing
 @testable import DelosXbox
 
@@ -100,13 +101,22 @@ final class FakeSecrets: SecretStorage, @unchecked Sendable {
     func delete(account: String) throws { if broken { throw Broken() } else { items[account] = nil } }
 }
 
-/// The lines of a log.
-final class Lines: @unchecked Sendable {
-    private let lock = NSLock()
-    private var kept: [String] = []
-    var all: [String] { lock.withLock { kept } }
+/// The lines of one ``log``: what one part hides, no other may say.
+final class Lines: Sendable {
+    private final class Sink: Sendable {
+        let lines = Mutex<[String]>([])
+        func add(_ line: String) { lines.withLock { $0.append(line) } }
+    }
+    private let sink: Sink
+    let log: XboxLog
+    var all: [String] { sink.lines.withLock { $0 } }
     var text: String { all.joined(separator: "\n") }
-    var log: XboxLog { XboxLog { [self] line in lock.withLock { kept.append(line) } } }
+
+    init() {
+        let lines = Sink()
+        log = XboxLog { lines.add($0) }
+        sink = lines
+    }
 }
 
 /// Values that must never reach a log: each stands for one kind of secret.
@@ -150,7 +160,7 @@ enum Secrets {
 /// The whole service, scripted: sign-in, token chain, one console and one session. ``states`` are answered in order, the last one again and again;
 /// ``override`` replaces the answer of a step (by its name in the log), or throws for "no network".
 final class FakeService: XboxHttp, @unchecked Sendable {
-    typealias Override = (_ request: XboxRequest, _ before: Int) throws(XboxNoAnswer) -> HttpsAnswer?
+    typealias Override = @Sendable (_ request: XboxRequest, _ before: Int) throws(XboxNoAnswer) -> HttpsAnswer?
 
     private let clock: FakeClock
     private let lock = NSRecursiveLock()
