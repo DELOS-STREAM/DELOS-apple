@@ -15,6 +15,9 @@ echo "== core tests (delos-common-c)"
 # The video packet counters of the statistics (#10): FEC recovered/failed, out of sequence and invalid must count
 sh ThirdParty/delos-common-c/tools/rtp_video_stats_test.sh >/dev/null
 
+echo "== core tests (XBOX transport)"
+sh tools/xbox/test-transport.sh >/dev/null
+
 echo "== app build: iOS Simulator"
 xcodebuild -quiet -project DELOS.xcodeproj -scheme DELOS -configuration Debug \
     -destination 'generic/platform=iOS Simulator' -derivedDataPath "$dd" build
@@ -39,6 +42,8 @@ python3 tools/ui/check_glass.py
 python3 -m unittest discover -s tools/ui 2>&1 | tail -n 1
 python3 tools/effects/check_effects.py
 python3 -m unittest discover -s tools/effects 2>&1 | tail -n 1
+python3 tools/xbox/check_core.py
+python3 -m unittest discover -s tools/xbox 2>&1 | tail -n 1
 python3 tools/test_testflight_distribute.py
 sh tools/hooks/test-commit-msg.sh
 sh tools/hooks/test-check-branch-name.sh

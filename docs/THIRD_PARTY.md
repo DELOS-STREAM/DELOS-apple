@@ -12,6 +12,14 @@ for binaries, checksum (rule of [ENGINEERING_RULES.md](ENGINEERING_RULES.md)).
 | nanors, Reed-Solomon FEC (submodule of delos-common-c) | `ThirdParty/delos-common-c/nanors` | [sleepybishop/nanors](https://github.com/sleepybishop/nanors) | `a9b1636f9c98dbfdd0daeaf6982ccd24d1c30f29` | MIT |
 | libopus (submodule; built as `COpus`) | `ThirdParty/opus` | [xiph/opus](https://github.com/xiph/opus) | `v1.6.1`, `22244de5a79bd1d6d623c32e72bf1954b56235be` | BSD-3-Clause |
 | libsecp256k1 (submodule; built as `CSecp256k1`, library core and ECDH module only, for the PlayStation session's ECDH) | `ThirdParty/secp256k1` | [bitcoin-core/secp256k1](https://github.com/bitcoin-core/secp256k1) | `v0.8.0`, `6e2c8bc4ecdc6e71dbe7a368f360d8d453ce435d` | MIT |
+| libdatachannel, WebRTC's connection, RTP pass-through and data channels (submodule; built as `CDataChannel` without WebSocket, only for an XBOX stream) | `ThirdParty/libdatachannel` | [paullouisageneau/libdatachannel](https://github.com/paullouisageneau/libdatachannel) | `v0.25.0`, `af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc`; SHA-256 of its `git archive` `20b4ae53281cd3915ebf8d4f6384ebea6f9dc5713eb64b1c6b11a3d40d2a23c0` (`tools/xbox/check_core.py`) | MPL-2.0 |
+| libjuice, ICE (submodule of libdatachannel; built as `CJuice`) | `ThirdParty/libdatachannel/deps/libjuice` | [paullouisageneau/libjuice](https://github.com/paullouisageneau/libjuice) | `9924b454794e00237192c799b7d07d9c7b00af2e` | MPL-2.0 |
+| libSRTP (submodule of libdatachannel; built as `CSrtp` with OpenSSL) | `ThirdParty/libdatachannel/deps/libsrtp` | [cisco/libsrtp](https://github.com/cisco/libsrtp) | `d33b8ffb1491a0b4b58a206889f09800cf7310ab` | BSD-3-Clause |
+| usrsctp, SCTP (submodule of libdatachannel; built as `CUsrsctp`) | `ThirdParty/libdatachannel/deps/usrsctp` | [paullouisageneau/usrsctp](https://github.com/paullouisageneau/usrsctp) | `6a768c4618ca2442cfda21064075f84ff94c1863` | BSD-3-Clause |
+| plog, headers of libdatachannel's logger, never switched on (submodule of libdatachannel) | `ThirdParty/libdatachannel/deps/plog` | [SergiusTheBest/plog](https://github.com/SergiusTheBest/plog) | `94899e0b926ac1b0f4750bfbd495167b4a6ae9ef` | MIT |
+
+`ThirdParty/libdatachannel/deps/json` comes with the submodule and is not built. MPL-2.0 files may be combined with GPL-3.0 code (MPL-2.0, 3.3);
+no source of the MPL libraries is changed. A build that ships the XBOX part must show these licence texts in the app.
 
 ## Derived code
 

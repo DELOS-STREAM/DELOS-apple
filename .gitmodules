@@ -7,3 +7,7 @@
 [submodule "ThirdParty/secp256k1"]
 	path = ThirdParty/secp256k1
 	url = https://github.com/bitcoin-core/secp256k1.git
+[submodule "ThirdParty/libdatachannel"]
+	path = ThirdParty/libdatachannel
+	url = https://github.com/paullouisageneau/libdatachannel.git
+	shallow = true
