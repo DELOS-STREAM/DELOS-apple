@@ -1810,11 +1810,11 @@ that talk to the PC and the core are behind the `StreamSteps` protocol, so the t
 
 ### The way to the PC and the packet size
 
-A video packet of 1392 bytes is up to 1488 bytes on the wire, which Ethernet and Wi-Fi carry (1500) and a tunnel does not: a PC that lets no packet be split
+A video packet of 1392 bytes is up to 1488 bytes on the wire, which a home network carries (1500, or 1492 where the router announces its PPPoE line's) and a tunnel does not: a PC that lets no packet be split
 sends no picture then (DELOS-apple#117, WireGuard with 1420). The streaming core takes every private address for a local one, but a PC behind a VPN has one
 too. `HostRoute.location(of:)` (DelosHost) therefore asks at every start, a reconnect's too, which interface the packets leave through:
 
-- **remote, 1024 bytes:** a point-to-point interface, one with an MTU under 1500, a VPN's or ZeroTier's by its name, the mobile network, or an address
+- **remote, 1024 bytes:** a point-to-point interface, one with an MTU under 1492, a VPN's or ZeroTier's by its name, the mobile network, or an address
   behind NAT64. A PC on the home network stays local while a VPN is on for other addresses only.
 - **local, 1392 bytes:** the PC is in the interface's own subnet, whatever its address.
 - **else** the core decides from the address, as before.

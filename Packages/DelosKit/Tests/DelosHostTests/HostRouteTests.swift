@@ -35,6 +35,12 @@ import Testing
         #expect(!HostRoute.isRemote(interface("bridge100", mtu: 0, "172.20.10.1", 28)), "an unknown MTU says nothing")
     }
 
+    /// A home router that announces its PPPoE line's MTU makes no tunnel of the network.
+    @Test func aRoutersPPPoEMTUIsNoTunnel() {
+        #expect(location("192.168.1.30", from: "192.168.1.20", [interface("en0", mtu: 1492, "192.168.1.20", 24)]) == .local)
+        #expect(location("192.168.1.30", from: "192.168.1.20", [interface("en0", mtu: 1491, "192.168.1.20", 24)]) == .remote)
+    }
+
     @Test func aPcInTheSameSubnetIsLocalWhateverItsAddress() {
         #expect(location("203.0.113.9", from: "203.0.113.5", [interface("en0", "203.0.113.5", 24)]) == .local)
         #expect(location("2001:db8::9", from: "2001:db8::5", [interface("en0", "2001:db8::5", 64)]) == .local)

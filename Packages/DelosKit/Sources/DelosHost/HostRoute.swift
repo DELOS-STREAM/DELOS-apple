@@ -7,8 +7,9 @@ import DelosCore
 /// is a VPN; here the interface the packets leave through tells, as in Moonlight Qt (`NvComputer::getActiveAddressReachability`, GPL-3.0, whose
 /// idea this is).
 public enum HostRoute {
-    /// The MTU of Ethernet and Wi-Fi. What carries less is a tunnel.
-    static let fullMTU = 1500
+    /// The least MTU of a home network: some routers announce their PPPoE line's 1492 on it, which a packet of 1392 bytes with its headers (at most 1488)
+    /// still fits. What carries less is a tunnel. The same value on Android and Linux.
+    static let fullMTU = 1492
     /// Interfaces that are no network at the device: VPNs (utun, ipsec, ppp, tun, tap), ZeroTier's (feth, zt) and cellular (pdp_ip), which Android too
     /// always treats as remote.
     static let remoteNames = ["utun", "ipsec", "ppp", "tun", "tap", "feth", "zt", "pdp_ip"]
