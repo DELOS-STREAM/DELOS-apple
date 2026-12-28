@@ -554,7 +554,6 @@ discord_presence_setup
 discord_presence_via
 settings_native_section_stream_menu
 settings_native_menu_buttons_title
-settings_native_menu_buttons_description
 settings_native_menu_buttons_record
 settings_native_menu_swipe_title
 settings_native_menu_swipe_description
@@ -1910,7 +1909,6 @@ tutorial_tap_screen
 welcome_press_begin
 welcome_tap_begin
 settings_back_game_bar_title
-settings_back_game_bar_description
 signal_mobile
 signal_pill_none
 signal_pill_unstable
@@ -1989,7 +1987,6 @@ hint_game_info_ps
 hint_game_info_remote
 hint_game_info_touch
 hint_guide_deck
-hint_guide_note_tv
 stream_tour_step
 stream_tour_next
 stream_tour_back
@@ -2023,7 +2020,6 @@ hint_ps_note_deck
 hint_ps_note_handheld
 hint_ps_note_pad
 hint_ps_note_ps
-hint_ps_note_tv
 hint_ps_press_l4
 hint_ps_ps
 hint_ps_remote
@@ -2111,7 +2107,6 @@ tutorial_options_try
 tutorial_options_try_keys
 tutorial_options_try_ps
 tutorial_options_try_remote
-tutorial_ps_back_hold
 tutorial_ps_select_hold
 tutorial_ps_select_tap
 tutorial_ps_touch_body
@@ -2352,7 +2347,9 @@ tutorial_stream_chord_try
 settings_menu_buttons_windows_back_description
 hint_guide_title
 hint_guide_handheld
+hint_guide_back
 hint_guide_pc
+hint_ps_press_back
 hint_ps_press_ps
 hint_ps_press_guide
 

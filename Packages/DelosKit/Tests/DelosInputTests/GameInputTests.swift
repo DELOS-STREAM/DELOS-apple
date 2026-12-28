@@ -315,6 +315,88 @@ private final class Record {
         return pad
     }
 
+    /// One controller on a PC stream; [back]: "Back as Guide and Task View".
+    private func stream(back: Bool, own: Set<ShortcutButton> = []) -> (input: GameInput, sink: EventSink, id: ObjectIdentifier, record: Record) {
+        let sink = EventSink(), record = Record()
+        var options = ControllerOptions()
+        options.motionSensors = false
+        options.backGameBar = back
+        let input = GameInput(sink: sink, menuButtons: own, options: options) {}
+        input.clock = { record.now }
+        let pad = GCController.withExtendedGamepad()
+        input.attach(pad)
+        input.send(GamepadSnapshot(), from: ObjectIdentifier(pad))
+        sink.clear()
+        return (input, sink, ObjectIdentifier(pad), record)
+    }
+
+    /// Select + Start open the menu whatever the player set, and the PC keeps nothing pressed, gets no Guide and no Task View from them.
+    @Test(arguments: [false, true], [[], [.paddle1], [.start]] as [Set<ShortcutButton>])
+    func selectAndStartOpenTheMenuAndLeaveNothingBehind(back: Bool, own: Set<ShortcutButton>) async throws {
+        for selectFirst in [true, false] {
+            let (input, sink, id, _) = stream(back: back, own: own)
+            var opened = 0
+            input.onMenuShortcut = { opened += 1 }
+            input.send(snapshot { if selectFirst { $0.options = true } else { $0.menu = true } }, from: id)
+            input.send(snapshot { $0.options = true; $0.menu = true }, from: id)
+            input.send(snapshot { if selectFirst { $0.menu = true } else { $0.options = true } }, from: id)
+            #expect(opened == 0)
+            input.send(GamepadSnapshot(), from: id)
+            #expect(opened == 1)
+            #expect(sink.states.last?.buttons == [])
+            // A Back that was pressed for the menu is not decided later either
+            try await Task.sleep(for: .milliseconds(WindowsBackGesture.holdMilliseconds + 150))
+            #expect(sink.keys.isEmpty)
+            #expect(!sink.states.contains { $0.buttons.contains(.special) })
+        }
+    }
+
+    @Test func selectIsSelectUntilThePlayerMakesItBack() {
+        let (input, sink, id, _) = stream(back: ControllerOptions().backGameBar)
+        input.send(snapshot { $0.options = true }, from: id)
+        #expect(sink.states.last?.buttons == .back)
+        input.send(GamepadSnapshot(), from: id)
+        #expect(sink.states.last?.buttons == [])
+        #expect(!sink.states.contains { $0.buttons.contains(.special) })
+    }
+
+    @Test func backAsGuideIsAPulseByATapAndTaskViewByAHold() async throws {
+        let (input, sink, id, record) = stream(back: true)
+        input.send(snapshot { $0.options = true }, from: id)
+        record.now = 100
+        input.send(GamepadSnapshot(), from: id)
+        #expect(sink.states.last?.buttons == .special)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(sink.states.last?.buttons == [], "the pulse ends by itself")
+        #expect(sink.keys.isEmpty)
+        input.send(snapshot { $0.options = true }, from: id)
+        record.now = 100 + WindowsBackGesture.holdMilliseconds
+        try await Task.sleep(for: .milliseconds(WindowsBackGesture.holdMilliseconds + 150))
+        #expect(sink.keys.filter(\.pressed).count == 2, "Win + Tab while still held")
+        sink.clear()
+        input.send(GamepadSnapshot(), from: id)
+        #expect(sink.keys.isEmpty)
+        #expect(!sink.states.contains { !$0.buttons.isDisjoint(with: [.back, .special]) })
+    }
+
+    /// While the menu or the full keyboard has the controller, Back and Home send nothing, and nothing of them comes later.
+    @Test(arguments: [false, true]) func theMenuAndTheKeyboardTakeBackAndGuide(keyboard: Bool) async throws {
+        let (input, sink, id, record) = stream(back: true)
+        input.send(snapshot { $0.options = true; $0.home = true }, from: id)
+        #expect(sink.states.last?.buttons == .special)
+        if keyboard { input.padCapture = { _, _ in } } else { input.paused = true }
+        #expect(sink.states.last?.buttons == [], "Guide is let go")
+        sink.clear()
+        record.now = 1000
+        input.send(GamepadSnapshot(), from: id)
+        input.send(snapshot { $0.options = true }, from: id)
+        record.now = 2000
+        try await Task.sleep(for: .milliseconds(WindowsBackGesture.holdMilliseconds + 150))
+        input.send(GamepadSnapshot(), from: id)
+        #expect(sink.keys.isEmpty)
+        #expect(!sink.states.contains { $0.buttons != [] })
+    }
+
     @Test(arguments: [false, true]) func resumeSwallowsHeldFaceButtonsUntilRelease(flipped: Bool) {
         let sink = EventSink()
         var options = ControllerOptions()

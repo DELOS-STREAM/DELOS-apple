@@ -2120,15 +2120,29 @@ language), Home can be neither Guide on the PC nor the PS button; its action ope
 are not in it, for Select + Start opens the menu in any case. A change of the settings to an action that lets Home reach the app takes the toast back. Older systems and tvOS,
 which has no such setting, never show it. The Siri Remote's Back button opens the menu when no game controller is
 connected; SwiftUI reports it only as the exit command, without its duration, so its hold cannot be Guide.
-The menu opens with the stream menu buttons of Settings → Controls → Stream menu (`MenuShortcut`, one
-for every controller and the keyboard as Android's one `ButtonShortcut` takes every key event: held together in any
-order, the menu opens when the last is let go; only the button that completes the combination is kept from the PC, so
-every button the game saw go down also goes up; Select + Start by default on every device). "Record buttons" opens a
+**Select + Start** pressed together always open the menu, on every stream and every controller (owner, 2026-12-28), and the player's own button
+or combination of Settings → Controls → **Extra stream menu button** does beside it (`MenuShortcuts`, one for every controller and the keyboard as
+Android's `ButtonShortcuts` takes every key event: held together in any order, the menu opens when the last is let go; only the button that
+completes a combination is kept from the PC, so every button the game saw go down also goes up; a press that completes both opens it once).
+Nothing recorded, Not set and Select + Start itself, the default stored by earlier versions, mean none of one's own. "Record buttons" opens a
 layer (`ButtonCaptureLayer`,
 `MenuButtonCapture`) that takes every controller button and keyboard key until the ones held together are let go; ten
 seconds without a press, or a tap anywhere, end it unchanged. The D-pad, the arrow keys and a touchpad's click cannot be
 recorded; a key is stored as `key:` and its HID usage and named like Android's key code ("Ctrl left", "F5"). A quick
 double Start, held the second time for more than 750 ms, opens it too (`StartButtonHold`).
+
+**Back** is the platform's button on Android (owner, 2026-12-28): a PC's Guide by a tap and Task View by a hold, a console's own button, for the
+Back *key* of a handheld or a controller. Apple's GameController reports no such key: `GCInputNames.h` (SDK 27.2) names Home, Menu, Options and
+Share, `GCInputBackLeftButton` and `GCInputBackRightButton` are grips on the rear, and Options is the pad's Select (View, Create). So:
+
+- **Back as Guide and Task View** (`checkbox_back_game_bar`) can only act on Select here (`WindowsBackGesture`: a tap a 100 ms Guide pulse, a hold of
+  300 ms Win+Tab). Android's default is on; here it stays **off**, or every PC game would lose its Select. The row's text says so
+  (`settings_back_game_bar_apple_description`).
+- A Select that turns out to be part of Select + Start is no Back: its press is forgotten, so neither Guide nor Task View follows. While the menu or
+  the full keyboard has the controller, it sends nothing.
+- On a PlayStation there is no Back that could be the PS button; Home is (above), and Select stays the console's.
+- What still opens the menu for a player without a controller: the Siri Remote's Back and the swipe up. iOS has no Back gesture.
+
 A swipe up opens it on the touch screen (`StreamMenuSwipe`, unless the profile turned it off): it starts in the band
 from 82 % of the window's height down to the bottom edge itself, and the menu opens once it has gone up 12 % of the height and more up than sideways. A touch that
 starts in the band reaches the PC in the chosen touchscreen mode until it is recognized as that swipe (`MenuSwipe`, issue
@@ -2889,10 +2903,9 @@ eleven; in the light look its help says that it stands still), Interface scale (
 the arrows hold at both ends) and Animations (Full, Reduced); Interface sounds sits in the Audio tab and Interface haptics in the Controls tab, all under the Interface section (Interface haptics, and its side
 menu switch, only where something can vibrate: the device's own motor or a connected controller with rumble motors,
 `DeviceHardware.interfaceHaptics`; an Apple TV with only the Siri Remote has neither). Under it, the Controls tab's
-Stream menu section (`StreamSettingsForm.streamMenuRows`, kept in the profile's `StreamSettings`) has Stream menu buttons
-("Not set" or the recorded buttons such as "L3 + R3"; its list clears them or records new ones, and a step records; a
-profile that never chose has the default, Android's `StreamMenuSettings.buttons`: Select + Start on every device, since
-Home is Guide on the PC, and clearing stores an empty list that keeps the shortcut off)
+Stream menu section (`StreamSettingsForm.streamMenuRows`, kept in the profile's `StreamSettings`) has Extra stream menu button
+("Not set" or the recorded buttons such as "L3 + R3", beside Select + Start, which always open the menu; its list clears them or records new
+ones, and a step records)
 and Swipe up to open the menu (on by default). Both are the profile's on every stream: a console stream plays with its
 PlayStation settings but takes these two from the profile (`StreamScreen.streamSettings(profile:console:)`, as Android's
 `StreamMenu` reads them from the profile). An appearance change goes
@@ -2997,8 +3010,7 @@ Text). A compact stage keeps its stacked cards.
 The commands come through the navigator's capture; Guide (Home) and the stream menu's own buttons, which the shell's commands do not
 carry, come from `TutorialButtons` (DelosInput), which reads the gamepads as `MenuButtonCapture` does and asks the system to leave
 Home to the app. The Back lesson, the Options lesson and Touch's Hold lesson open the shell's real context menu layer; the stream
-lessons show the stream menu's real tiles (`DockTile`). The Windows Back lesson changes the profile's real Back for Game Bar and Task
-View setting.
+lessons show the stream menu's real tiles (`DockTile`). 
 
 iPhone Duo has three lessons of its own before the others (`LessonId.open`, `book`, `clamshell`): open it, bend it like a book, stand it on a table.
 `TutorialFlow.meet` notes the display in use until the lessons begin; where the inner one is open already the first is left out, and the set does not
@@ -3016,7 +3028,7 @@ Differences from Android, each from a limit of the platform:
 
 | Android | Apple | Why |
 |---|---|---|
-| The stream menu buttons (Select + Start), or a tap of Back where the device has one | The stream menu buttons (`tutorial_stream_chord_body`); no lesson when they are turned off | Apple's controllers report no Back button; Guide is the PC's on every device |
+| The stream menu buttons (Select + Start), or a tap of Back where the device has one | Select + Start (`tutorial_stream_chord_body`), which every player has | Apple's controllers report no Back button; Guide is the PC's on every device |
 | Touch: swipe up or the phone's Back gesture | Swipe up from the bottom edge (`tutorial_stream_touch_apple_body`) | iOS has no Back gesture |
 | PlayStation buttons lesson (Select and Back stand in for the touchpad, Create and PS) | Left out | A PlayStation stream here sends Select as Create and has no tap-and-hold stand-ins |
 | A TV remote's colour keys | The Siri Remote skips the lessons for buttons it lacks (side menu, R1) | The Siri Remote has no colour keys or channel keys |

@@ -41,7 +41,7 @@ final class TutorialFlow {
     var lessonId: LessonId? { page.lesson }
     var text: LessonText? { lessonId.map { TutorialPlan.lesson($0, input, device) } }
     var step: LessonStep? { text.flatMap { $0.steps.indices.contains(lesson.step) ? $0.steps[lesson.step] : nil } }
-    var control: StreamControl? { TutorialPlan.streamControl(input, device) }
+    var control: StreamControl { TutorialPlan.streamControl(input, device) }
     var wayOut: WayOut { TutorialPlan.wayOut(input) }
     var learning: Bool { lessonId != nil || page == .input }
 
@@ -137,7 +137,7 @@ struct TutorialScreen: View {
         if let key = defaults.string(forKey: "DelosTutorialPage"), let at = flow.pages.firstIndex(where: { $0.previewKey == key }) { flow.go(at) }
         #endif
         _flow = State(initialValue: flow)
-        _buttons = State(initialValue: TutorialButtons(menuButtons: device.menuButtons))
+        _buttons = State(initialValue: TutorialButtons())
     }
 
     private var feedback: Feedback? { actions.feedback }
@@ -161,7 +161,7 @@ struct TutorialScreen: View {
             if flow.page != .intro { takeInput() }
             buttons.onGuide = { down in if !down { wrong() } }
             buttons.onDeckR4Released = { [flow] in
-                if flow.lessonId == .stream, flow.control?.key == .deckR4, !flow.lesson.success { openStream() }
+                if flow.lessonId == .stream, flow.control.key == .deckR4, !flow.lesson.success { openStream() }
             }
             buttons.onY = { down in y(down) }
             buttons.onKeyboardMenu = {
@@ -445,7 +445,7 @@ struct TutorialScreen: View {
             return true
         case .back:
             // The remote's Back: the stream lesson's control where it opens the menu
-            if navigator.commandFromRemote, flow.lessonId == .stream, flow.control?.backIsAction == true {
+            if navigator.commandFromRemote, flow.lessonId == .stream, flow.control.backIsAction == true {
                 if !state.success { openStream() }
                 return true
             }
@@ -524,8 +524,8 @@ struct TutorialScreen: View {
         let text = TutorialPlan.lesson(lesson, flow.input, flow.device)
         let state = flow.lesson
         let shown = text.steps[min(max(state.step, 0), text.steps.count - 1)]
-        // A TV's stream menu buttons by name; the keyboard's shortcut
-        let chordLabel = flow.control.flatMap { $0.chord.isEmpty ? nil : StreamMenuButtonsText.label($0.chord) }
+        // Select + Start by name; the keyboard's shortcut
+        let chordLabel = flow.control.chord.isEmpty ? nil : StreamMenuButtonsText.label(flow.control.chord)
         let arg = chordLabel ?? text.bodyArg
         let body = (arg.map { L(text.body, $0) } ?? L(text.body)) + (text.extra.map { " " + L($0) } ?? "")
         func action(_ step: LessonStep) -> String { (chordLabel ?? step.arg).map { L(step.action, $0) } ?? L(step.action) }
@@ -619,7 +619,7 @@ struct TutorialScreen: View {
     /// names it.
     private func stepHint(kind: InputKind) -> Hint? {
         guard kind != .touch, let step = flow.step, let chord = step.glyphs.first, let first = chord.first else { return nil }
-        let chordLabel = flow.control.flatMap { $0.chord.isEmpty ? nil : StreamMenuButtonsText.label($0.chord) }
+        let chordLabel = flow.control.chord.isEmpty ? nil : StreamMenuButtonsText.label(flow.control.chord)
         let label = (chordLabel ?? step.arg).map { L(step.action, $0) } ?? L(step.action)
         return Hint(button: chord.count > 1 ? .key(.streamMenu) : first, label: label, shortLabel: L(Self.shortHint(step.goal, title: flow.text?.title ?? "")),
                     keep: flow.tryPill ? .redundant : .essential)

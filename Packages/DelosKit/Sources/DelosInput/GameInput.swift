@@ -45,8 +45,8 @@ extension StreamSession: StreamInputSink {}
 /// element changes, through the stick dead zone and flipped face buttons of ``ControllerOptions``. The system gestures of
 /// the controllers' buttons (the Home button's Game Center overlay and the system's games overlay, a held Share button's
 /// screenshot) are off while the input runs, so the stream gets those buttons. Home is Guide on the PC from the press
-/// (``GuideTapHold``, DELOS-android#320) and never opens the stream menu. The stream menu buttons pressed together
-/// (``MenuShortcut``, Select + Start by default) open the menu, and so does a quick double Start held the second time; a held
+/// (``GuideTapHold``, DELOS-android#320) and never opens the stream menu. Select + Start pressed together always
+/// open the menu, the player's own buttons beside them (``MenuShortcuts``), and so does a quick double Start held the second time; a held
 /// Start (¾ s) toggles the mouse emulation (``MouseEmulation``). While ``paused`` (the menu is open) nothing is sent and
 /// every held control is released at the host.
 ///
@@ -89,7 +89,7 @@ public final class GameInput {
     private var mouseRemainder = (x: 0.0, y: 0.0)
     private var scrollRemainder = (x: 0.0, y: 0.0)
     private var wheelRemainder = (x: 0.0, y: 0.0)
-    private var shortcut: MenuShortcut
+    private var shortcut: MenuShortcuts
     private var keyCombos = ClientKeyCombos()
     private let deviceHaptics = ControllerHaptics()
     public var rumbleConfiguration = RumbleConfiguration() {
@@ -206,16 +206,21 @@ public final class GameInput {
         /// Forgets Home's and Start's presses and Back's timers.
         func forgetGestures() {
             guide.reset()
-            backTimer?.cancel()
-            backTimer = nil
+            forgetBack()
             pulseTimer?.cancel()
             pulseTimer = nil
-            windowsBack.reset()
             backDown = false
             guidePulse = false
             start.reset()
             startDown = false
             combos.reset()
+        }
+
+        /// Forgets a press of Back that is not decided yet: its release sends nothing.
+        func forgetBack() {
+            backTimer?.cancel()
+            backTimer = nil
+            windowsBack.reset()
         }
 
         var touchpads: [GCControllerDirectionPad] {
@@ -224,7 +229,7 @@ public final class GameInput {
     }
 
     /// - Parameters:
-    ///   - menuButtons: the stream menu's own combination of controller buttons and keys (``MenuShortcut``).
+    ///   - menuButtons: the player's own controller buttons and keys that open the stream menu beside Select + Start (``MenuShortcuts``).
     ///   - options: the controller, keyboard and mouse settings of the profile.
     ///   - onMenu: the stream menu is asked for (the stream menu buttons, ``MenuKeyShortcut`` on a keyboard).
     ///   - escapeHold: how long Escape is held to open the menu.
@@ -234,7 +239,7 @@ public final class GameInput {
     ) {
         self.sink = sink
         self.options = options
-        shortcut = MenuShortcut(buttons: menuButtons)
+        shortcut = MenuShortcuts(additional: menuButtons)
         gyroSmoothing = options.gyroSmoothing
         self.onMenu = onMenu
         escapeHoldDuration = escapeHold
@@ -709,7 +714,9 @@ public final class GameInput {
         home(snapshot.home && !swallowed.contains(.home), on: pad, id: id)
         startButton(snapshot.menu && !swallowed.contains(.start) && padCapture == nil, on: pad)
         if options.backGameBar {
-            windowsBack(snapshot.options && !swallowed.contains(.select), on: pad, id: id)
+            // A Select that turned out to be part of Select + Start is no Back, and the full keyboard's controller sends nothing
+            if shortcut.waiting || open { pad.forgetBack() }
+            windowsBack(snapshot.options && !swallowed.contains(.select) && padCapture == nil, on: pad, id: id)
             state.buttons.remove(.back)
         }
         // Home reaches the PC as Guide from the press (GuideTapHold), the Windows Back tap as a Guide pulse

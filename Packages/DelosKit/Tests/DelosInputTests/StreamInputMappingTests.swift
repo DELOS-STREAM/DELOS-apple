@@ -65,7 +65,53 @@ import Testing
     }
 }
 
-/// The stream menu's own buttons (`ButtonShortcutTest` of DELOS for Android), fed the buttons held at each moment.
+/// Select + Start and the player's own buttons beside them (`ButtonShortcutTest.kt`).
+@Suite struct MenuShortcutsTests {
+    /// Presses and lets go of [order] with what a profile [stored]; returns how often the menu opens and what the host still sees pressed.
+    private func press(_ stored: [String], _ order: [ShortcutButton], release: [ShortcutButton]? = nil) -> (opened: Int, stuck: Set<ShortcutButton>) {
+        var menu = MenuShortcuts(additional: MenuShortcuts.additional(stored))
+        var held: Set<ShortcutButton> = [], opened = 0, onTheHost: Set<ShortcutButton> = []
+        func send() {
+            let (swallowed, open) = menu.update(held)
+            onTheHost = held.subtracting(swallowed)
+            if open { opened += 1 }
+        }
+        for button in order { held.insert(button); send() }
+        for button in release ?? order { held.remove(button); send() }
+        return (opened, onTheHost)
+    }
+
+    /// The owner's rule (2026-12-28) for every stream and controller: whatever is stored, Select + Start open the menu, once.
+    @Test(arguments: [[], ["paddle1"], ["l3", "r3"], ["select", "start"], ["start"], ["select"], ["select", "start", "l3"], ["select", "l3"]] as [[String]])
+    func selectAndStartAlwaysOpenTheMenuOnceAndNothingStaysPressed(stored: [String]) {
+        for order in [[ShortcutButton.select, .start], [.start, .select]] {
+            for release in [order, order.reversed()] {
+                let result = press(stored, order, release: release)
+                #expect(result.opened == 1 && result.stuck.isEmpty, "\(stored) \(order) \(release)")
+            }
+        }
+    }
+
+    @Test func thePlayersOwnButtonsOpenItToo() {
+        let own: [([String], [ShortcutButton])] = [
+            (["paddle1"], [.paddle1]), (["l3", "r3"], [.l3, .r3]), (["select", "start", "l3"], [.select, .l3, .start]), (["start"], [.start]),
+            (["key:58"], [.key(58)])]
+        for (stored, buttons) in own {
+            let result = press(stored, buttons)
+            #expect(result.opened == 1 && result.stuck.isEmpty, "\(stored)")
+        }
+        #expect(press([], [.paddle1]).opened + press([], [.l3, .r3]).opened + press(["paddle1"], [.l3, .r3]).opened == 0, "nothing else does")
+    }
+
+    /// A combination recorded by an earlier version is kept; absent, cleared and Select + Start itself (the old default) are none.
+    @Test func whatIsStoredIsReadAsTheButtonsBesideSelectAndStart() {
+        #expect(MenuShortcuts.additional([]).isEmpty)
+        #expect(MenuShortcuts.additional(["start", "select"]).isEmpty)
+        #expect(MenuShortcuts.additional(["l3", "r3"]) == [.l3, .r3])
+    }
+}
+
+/// One shortcut of the stream menu (`ButtonShortcutTest` of DELOS for Android), fed the buttons held at each moment.
 @Suite struct MenuShortcutTests {
     /// The buttons kept from the host and whether the menu opened, for each moment in turn.
     private func run(_ buttons: Set<ShortcutButton>, _ states: [Set<ShortcutButton>]) -> (kept: [Set<ShortcutButton>], open: Int) {
@@ -120,14 +166,6 @@ import Testing
         for combo in combos {
             #expect(run(combo, [combo, []]).open == 1, "\(combo)")
         }
-    }
-
-    /// A tap of Home opens the menu, so no buttons are set by default (L3 + R3 was the default before).
-    @Test func noButtonsAreSetByDefault() {
-        var shortcut = MenuShortcut()
-        #expect(shortcut.buttons.isEmpty)
-        let results = [[.l3], [.l3, .r3], [.r3], []].map { shortcut.update($0) }
-        #expect(results.allSatisfy { $0.swallowed.isEmpty && !$0.open })
     }
 
     @Test func theButtonsAreReadFromTheControllerAndTakenOutOfTheStateThePCGets() {

@@ -55133,6 +55133,71 @@
         }
       }
     },
+    "hint_guide_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stiskni Guide nebo krátce Zpět a do PC se pošle tlačítko Guide: otevře Overlay služby Steam nebo Game Bar. Podržením Zpět otevřeš Task View ve Windows."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drücke Guide oder kurz Zurück, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar. Halte Zurück unter Windows für Task View gedrückt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press Guide or tap Back, and your PC gets the Guide button: the Steam overlay or the Game Bar. Hold Back for Task View on Windows."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsa Guide o pulsa brevemente Atrás para enviar Guide al PC: el overlay de Steam o la Game Bar. Mantén Atrás para la Vista de tareas en Windows."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuie sur Guide ou brièvement sur Retour pour envoyer Guide au PC : l’overlay Steam ou la Game Bar. Maintiens Retour pour la Vue des tâches sous Windows."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guideを押すか、戻るを短く押すと、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。戻るの長押しでWindowsのタスクビューが開きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guide를 누르거나 뒤로를 짧게 누르면 PC에 Guide 버튼을 보내 Steam 오버레이나 Game Bar를 열어요. 뒤로를 길게 누르면 Windows 작업 보기가 열려요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pressione Guide ou toque em Voltar para enviar o botão Guide ao PC: o overlay do Steam ou a Game Bar. Segure Voltar para a Visão de Tarefas no Windows."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Натисни Guide або коротко Назад, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar. Утримуй Назад, щоб відкрити подання завдань Windows."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按下 Guide 或短按返回键，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。长按返回键可打开 Windows 任务视图。"
+          }
+        }
+      }
+    },
     "hint_guide_deck": {
       "extractionState": "manual",
       "localizations": {
@@ -55259,71 +55324,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "按下 Guide，或长按返回键半秒，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。"
-          }
-        }
-      }
-    },
-    "hint_guide_note_tv": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Některé televize si toto tlačítko nechávají pro sebe. Tam místo toho podrž Zpět půl sekundy."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manche TVs behalten diese Taste für sich. Halte dort stattdessen Zurück eine halbe Sekunde gedrückt."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A few TVs keep this button for themselves. There, hold Back for half a second instead."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Algunas TV se reservan este botón. En ellas, mantén pulsado Atrás medio segundo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quelques TV gardent ce bouton pour elles. Dans ce cas, maintiens Retour une demi-seconde."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一部のテレビはこのボタンを自分で使います。その場合は、代わりに戻るを0.5秒長押ししてください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "일부 TV는 이 버튼을 직접 사용해요. 그럴 땐 대신 뒤로를 0.5초간 누르세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Algumas TVs reservam este botão para si. Nelas, segure Voltar por meio segundo."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Деякі телевізори залишають цю кнопку собі. Тоді утримуй Назад пів секунди."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "部分电视会占用此按键。此时请改为长按返回键半秒。"
           }
         }
       }
@@ -56303,67 +56303,67 @@
         }
       }
     },
-    "hint_ps_note_tv": {
+    "hint_ps_press_back": {
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Některé televize si tlačítko PS nebo Guide nechávají pro sebe. Tam místo toho podrž Zpět půl sekundy."
+            "value": "Stiskni Zpět"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manche TVs behalten die PS- oder Guide-Taste für sich. Halte dort stattdessen Zurück eine halbe Sekunde gedrückt."
+            "value": "Zurück drücken"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A few TVs keep the PS or Guide button for themselves. There, hold Back for half a second instead."
+            "value": "Press Back"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Algunas TV se reservan el botón PS o Guide. En ellas, mantén pulsado Atrás medio segundo."
+            "value": "Pulsa Atrás"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quelques TV gardent le bouton PS ou Guide pour elles. Dans ce cas, maintiens Retour une demi-seconde."
+            "value": "Appuie sur Retour"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "一部のテレビはPSボタンやGuideボタンを自分で使います。その場合は、代わりに戻るを0.5秒長押ししてください。"
+            "value": "戻るを押す"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "일부 TV는 PS 또는 Guide 버튼을 직접 사용해요. 그럴 땐 대신 뒤로를 0.5초간 누르세요."
+            "value": "뒤로 누르기"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Algumas TVs reservam o botão PS ou Guide para si. Nelas, segure Voltar por meio segundo."
+            "value": "Pressione Voltar"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Деякі телевізори залишають кнопку PS або Guide собі. Тоді утримуй Назад пів секунди."
+            "value": "Натисни Назад"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "部分电视会占用 PS 或 Guide 键。此时请改为长按返回键半秒。"
+            "value": "按返回键"
           }
         }
       }
@@ -95946,67 +95946,67 @@
         }
       }
     },
-    "settings_back_game_bar_description": {
+    "settings_back_game_bar_apple_description": {
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klepnutím na Zpět pošli Guide, podržením otevři Task View ve Windows. Menu streamu otevřou tlačítka menu streamu."
+            "value": "Při streamu z PC je krátký stisk Select (na některých gamepadech View nebo Vytvořit) Guide (Overlay služby Steam, Game Bar) a podržení otevře Task View ve Windows. Vypnuto: Select je ve hře normální Select. Select + Start otevře menu streamu tak i tak."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tippe Zurück für Guide; halte es für Task View unter Windows. Das Stream-Menü öffnen die Stream-Menü-Tasten."
+            "value": "Bei PC-Streams ist ein kurzer Druck auf Select (auf manchen Controllern View oder Create) Guide (Steam-Overlay, Game Bar), langes Drücken öffnet unter Windows Task View. Aus: Select bleibt im Spiel Select. Select + Start öffnet das Stream-Menü in beiden Fällen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap Back for Guide; hold for Task View on Windows. The stream menu opens with the stream menu buttons."
+            "value": "On PC streams, tap Select (View or Create on some controllers) for Guide (Steam overlay, Game Bar) and hold it for Task View on Windows. Off: Select is Select in the game. Select + Start opens the stream menu either way."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca Atrás para Guide; mantenlo para Vista de tareas en Windows. El menú del stream se abre con los botones del menú del stream."
+            "value": "En los streams de PC, una pulsación corta de Select (View o Create en algunos mandos) es Guide (overlay de Steam, Game Bar) y mantenerlo abre la Vista de tareas en Windows. Desactivado: Select es Select en el juego. Select + Start abre el menú del stream en ambos casos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touche Retour pour Guide ; maintiens pour Vue des tâches sous Windows. Le menu du stream s’ouvre avec les boutons du menu du stream."
+            "value": "Dans un stream PC, un appui court sur Select (View ou Create sur certaines manettes) correspond à Guide (overlay Steam, Game Bar) et un appui long ouvre la Vue des tâches sous Windows. Désactivé : Select reste Select dans le jeu. Select + Start ouvre le menu du stream dans les deux cas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "戻るを短く押すとGuide、長押しでWindowsのタスクビューを開きます。ストリームメニューはストリームメニューボタンで開きます。"
+            "value": "PCのストリームでは、セレクト（コントローラーによってはViewまたはCreate）を短く押すとGuide（Steamオーバーレイ、Game Bar）、長押しでWindowsのタスクビューになります。オフの場合、セレクトはゲーム内でそのままセレクトです。どちらでも、セレクト + スタートでストリームメニューが開きます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "뒤로를 짧게 누르면 Guide, 길게 누르면 Windows 작업 보기를 열어요. 스트림 메뉴는 스트림 메뉴 버튼으로 열어요."
+            "value": "PC 스트림에서 셀렉트(일부 컨트롤러에서는 View 또는 Create)를 짧게 누르면 Guide(Steam 오버레이, Game Bar), 길게 누르면 Windows 작업 보기예요. 끄면 게임에서 셀렉트 그대로예요. 어느 쪽이든 셀렉트 + 시작을 누르면 스트림 메뉴가 열려요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toque em Voltar para Guide; segure para a Visão de Tarefas no Windows. O menu do stream abre com os botões do menu do stream."
+            "value": "Nos streams de PC, um toque curto em Select (View ou Create em alguns controles) é Guide (overlay do Steam, Game Bar) e segurar abre a Visão de Tarefas no Windows. Desativado: Select é Select no jogo. Select + Start abre o menu do stream nos dois casos."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Натисни Назад для Guide, утримуй для подання завдань Windows. Меню стриму відкривають кнопки меню стриму."
+            "value": "У стрімі з ПК коротке натискання Select (на деяких геймпадах View або Create) — це Guide (оверлей Steam, Game Bar), а утримання відкриває подання завдань Windows. Вимкнено: у грі Select лишається Select. Select + Старт відкриває меню стріму в обох випадках."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "短按返回发送 Guide，长按打开 Windows 任务视图。串流菜单通过串流菜单按键打开。"
+            "value": "在电脑串流中，短按选择键（部分手柄上为 View 或 Create）为 Guide（Steam 浮层、Game Bar），长按打开 Windows 任务视图。关闭后，选择键在游戏中仍是选择键。无论开关，选择 + 开始都会打开串流菜单。"
           }
         }
       }
@@ -96017,61 +96017,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zpět pro Game Bar a Task View"
+            "value": "Zpět jako Guide a Task View"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zurück für Game Bar und Task View"
+            "value": "Zurück als Guide und Task View"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back for Game Bar and Task View"
+            "value": "Back as Guide and Task View"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atrás para Game Bar y Vista de tareas"
+            "value": "Atrás como Guide y Vista de tareas"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retour pour Game Bar et Vue des tâches"
+            "value": "Retour comme Guide et Vue des tâches"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "戻るでGame Barとタスクビュー"
+            "value": "戻るをGuideとタスクビューに使う"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "뒤로 버튼으로 Game Bar와 작업 보기"
+            "value": "뒤로 버튼을 Guide와 작업 보기로 사용"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voltar para Game Bar e Visão de Tarefas"
+            "value": "Voltar como Guide e Visão de Tarefas"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Назад для Game Bar і подання завдань"
+            "value": "Назад як Guide і подання завдань"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "返回键打开 Game Bar 和任务视图"
+            "value": "返回键用作 Guide 和任务视图"
           }
         }
       }
@@ -98371,61 +98371,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stiskni tato tlačítka současně a pak je pusť, otevře se menu streamu. Zpět používá zkratky Windows a Guide jde do PC. Nahraj vlastní kombinaci, nebo zkratku vypni volbou Nenastaveno."
+            "value": "Menu streamu vždy otevře současný stisk Select + Start, na každém gamepadu. Tady si můžeš přidat vlastní tlačítko nebo kombinaci, nebo zvol Nenastaveno."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drücke diese Tasten gleichzeitig und lasse sie los, um das Stream-Menü zu öffnen. Zurück nutzt Windows-Kürzel und Guide geht an den PC. Nimm deine eigene Kombination auf oder wähle Nicht gesetzt, um die Tastenkombination auszuschalten."
+            "value": "Select + Start gleichzeitig gedrückt öffnet immer das Stream-Menü, auf jedem Controller. Füge hier eine eigene Taste oder Kombination hinzu oder wähle Nicht gesetzt für keine."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Press these buttons together, then release them, to open the stream menu. Back uses the Windows mapping and Guide goes to the PC. Record your own combination, or choose Not set to turn the shortcut off."
+            "value": "Select + Start pressed together always open the stream menu, on every controller. Add a button or a combination of your own here, or choose Not set for none."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pulsa estos botones a la vez y suéltalos para abrir el menú del stream. Atrás usa los atajos de Windows y Guide va al PC. Graba tu propia combinación o elige Sin definir para desactivar el atajo."
+            "value": "Select + Start a la vez siempre abre el menú del stream, en cualquier mando. Añade aquí un botón o una combinación propia, o elige Sin definir para no usar ninguno."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appuie sur ces boutons ensemble, puis relâche-les pour ouvrir le menu du stream. Retour utilise les raccourcis Windows et Guide va au PC. Enregistre ta propre combinaison ou choisis Non défini pour désactiver le raccourci."
+            "value": "Select + Start enfoncés ensemble ouvrent toujours le menu du stream, sur toutes les manettes. Ajoute ici ton propre bouton ou ta propre combinaison, ou choisis Non défini pour n’en avoir aucun."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "これらのボタンを同時に押してから離すとストリームメニューが開きます。戻るはWindowsのショートカットに使い、GuideはPCに送られます。独自の組み合わせを登録するか、未設定を選ぶとショートカットをオフにできます。"
+            "value": "どのコントローラーでも、セレクト + スタートを同時に押すと必ずストリームメニューが開きます。ここで自分用のボタンや組み合わせを追加できます。不要なら未設定を選んでください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 버튼들을 함께 누른 뒤 놓으면 스트림 메뉴가 열려요. 뒤로는 Windows 단축키로 쓰이고 Guide는 PC로 전송돼요. 나만의 조합을 녹화하거나 설정 안 됨을 골라 단축키를 끌 수 있어요."
+            "value": "어떤 컨트롤러에서든 셀렉트 + 시작을 함께 누르면 항상 스트림 메뉴가 열려요. 여기에서 나만의 버튼이나 조합을 추가하거나, 필요 없으면 설정 안 됨을 고르세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pressione estes botões juntos e solte-os para abrir o menu do stream. Voltar usa os atalhos do Windows e Guide vai para o PC. Grave sua própria combinação ou escolha Não definido para desativar o atalho."
+            "value": "Select + Start pressionados juntos sempre abrem o menu do stream, em qualquer controle. Adicione aqui um botão ou uma combinação sua, ou escolha Não definido para nenhum."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Натисни ці кнопки разом, а потім відпусти, щоб відкрити меню стріму. Назад використовує сполучення Windows, а Guide надсилається на ПК. Запиши власну комбінацію або вибери Не задано, щоб вимкнути скорочення."
+            "value": "Одночасне натискання Select + Старт завжди відкриває меню стріму, на будь-якому геймпаді. Додай тут власну кнопку чи комбінацію або вибери Не задано."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "同时按下这些按键再松开即可打开串流菜单。返回键使用 Windows 快捷键，Guide 会发送到电脑。可录制自己的组合，或选择未设置关闭此快捷键。"
+            "value": "在任何手柄上，同时按下选择 + 开始总能打开串流菜单。可在此添加自己的按键或组合，不需要则选择未设置。"
           }
         }
       }
@@ -103644,71 +103644,6 @@
         }
       }
     },
-    "settings_native_menu_buttons_description": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stiskni tato tlačítka současně a pak je pusť, otevře se menu streamu; otevře ho i krátký stisk Zpět. Guide jde do PC, pošle ho tam i podržení Zpět. Nahraj vlastní kombinaci, nebo zkratku vypni volbou Nenastaveno."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drücke diese Tasten gleichzeitig und lasse sie los, um das Stream-Menü zu öffnen; auch ein kurzer Druck auf Zurück öffnet es. Guide geht an den PC, ebenso langes Drücken von Zurück. Nimm deine eigene Kombination auf oder wähle Nicht gesetzt, um die Tastenkombination auszuschalten."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Press these buttons together, then release them, to open the stream menu; a tap of Back opens it too. Guide goes to the PC, and holding Back sends it as well. Record your own combination, or choose Not set to turn the shortcut off."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pulsa estos botones a la vez y suéltalos para abrir el menú del stream; una pulsación corta de Atrás también lo abre. Guide va al PC, y mantener pulsado Atrás también lo envía. Graba tu propia combinación o elige Sin definir para desactivar el atajo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Appuie sur ces boutons ensemble, puis relâche-les pour ouvrir le menu du stream ; un appui court sur Retour l’ouvre aussi. Guide va au PC, et un appui long sur Retour l’envoie aussi. Enregistre ta propre combinaison ou choisis Non défini pour désactiver le raccourci."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "これらのボタンを同時に押してから離すとストリームメニューが開きます。戻るを短く押しても開きます。GuideはPCに送られ、戻るの長押しでも送信されます。独自の組み合わせを登録するか、未設定を選ぶとショートカットをオフにできます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 버튼들을 함께 누른 뒤 놓으면 스트림 메뉴가 열려요. 뒤로를 짧게 눌러도 열려요. Guide는 PC로 전송되고, 뒤로를 길게 눌러도 전송돼요. 나만의 조합을 녹화하거나 설정 안 됨을 골라 단축키를 끌 수 있어요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pressione estes botões juntos e solte-os para abrir o menu do stream; um toque curto em Voltar também o abre. Guide vai para o PC, e segurar Voltar também o envia. Grave sua própria combinação ou escolha Não definido para desativar o atalho."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Натисни ці кнопки разом, а потім відпусти, щоб відкрити меню стріму; коротке натискання Назад теж його відкриває. Guide надсилається на ПК, як і утримання Назад. Запиши власну комбінацію або вибери Не задано, щоб вимкнути скорочення."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同时按下这些按键再松开即可打开串流菜单；短按返回键也可打开。Guide 会发送到电脑，长按返回键也会发送。可录制自己的组合，或选择未设置关闭此快捷键。"
-          }
-        }
-      }
-    },
     "settings_native_menu_buttons_record": {
       "extractionState": "manual",
       "localizations": {
@@ -103780,61 +103715,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tlačítka menu streamu"
+            "value": "Další tlačítko pro menu streamu"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tasten fürs Stream-Menü"
+            "value": "Zusätzliche Taste fürs Stream-Menü"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stream menu buttons"
+            "value": "Extra stream menu button"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Botones del menú del stream"
+            "value": "Botón adicional del menú del stream"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Boutons du menu du stream"
+            "value": "Bouton supplémentaire du menu du stream"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ストリームメニューのボタン"
+            "value": "ストリームメニューの追加ボタン"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "스트림 메뉴 버튼"
+            "value": "스트림 메뉴 추가 버튼"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Botões do menu do stream"
+            "value": "Botão extra do menu do stream"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Кнопки меню стріму"
+            "value": "Додаткова кнопка меню стріму"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "串流菜单按键"
+            "value": "串流菜单附加按键"
           }
         }
       }
@@ -114389,61 +114324,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Podrž je společně a pak pusť. Funguje i jedno tlačítko, třeba zadní. Počkáním nebo klepnutím zrušíš."
+            "value": "Stačí jedno tlačítko, třeba zadní. Pro kombinaci drž tlačítka společně a pak je pusť. Počkáním nebo klepnutím zrušíš."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Halte sie gleichzeitig gedrückt und lass dann los. Eine einzelne Taste geht auch, z. B. eine Rückseitentaste. Warte oder tippe zum Abbrechen."
+            "value": "Eine Taste genügt, z. B. eine Rückseitentaste. Halte für eine Kombination die Tasten gleichzeitig gedrückt und lass dann los. Warte oder tippe zum Abbrechen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hold them together, then let go. One button works too, e.g. a rear button. Wait or tap to cancel."
+            "value": "One button is enough, e.g. a rear button. For a combination, hold the buttons together, then let go. Wait or tap to cancel."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mantenlos pulsados a la vez y suéltalos. También vale un solo botón, p. ej. uno trasero. Espera o toca para cancelar."
+            "value": "Basta con un botón, p. ej. uno trasero. Para una combinación, mantén los botones a la vez y suéltalos. Espera o toca para cancelar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maintiens-les ensemble, puis relâche. Un seul bouton marche aussi, par ex. une palette arrière. Attends ou touche l’écran pour annuler."
+            "value": "Un seul bouton suffit, par ex. une palette arrière. Pour une combinaison, maintiens les boutons ensemble, puis relâche. Attends ou touche l’écran pour annuler."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "同時に押し、そのまま離してください。背面ボタンなど、1つのボタンでも設定できます。キャンセルするには、待つかタップしてください。"
+            "value": "背面ボタンなど、1つのボタンで設定できます。組み合わせにするには、同時に押してから離してください。キャンセルするには、待つかタップしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "버튼을 함께 누르고 있다가 놓으세요. 뒷면 버튼처럼 버튼 하나만 써도 돼요. 취소하려면 기다리거나 탭하세요."
+            "value": "뒷면 버튼처럼 버튼 하나면 돼요. 조합을 쓰려면 버튼을 함께 누르고 있다가 놓으세요. 취소하려면 기다리거나 탭하세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segure-os juntos e solte. Um único botão também funciona, por exemplo um botão traseiro. Aguarde ou toque para cancelar."
+            "value": "Basta um botão, por exemplo um botão traseiro. Para uma combinação, segure os botões juntos e solte. Aguarde ou toque para cancelar."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Утримуй їх разом, потім відпусти. Підійде й одна кнопка, наприклад задня. Зачекай або торкнись, щоб скасувати."
+            "value": "Досить однієї кнопки, наприклад задньої. Для комбінації утримуй кнопки разом, потім відпусти. Зачекай або торкнись, щоб скасувати."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "同时按住它们，然后松开。也可以只用一个按键，例如背键。等待或点按即可取消。"
+            "value": "一个按键即可，例如背键。如需组合，请同时按住这些按键，然后松开。等待或点按即可取消。"
           }
         }
       }
@@ -114454,61 +114389,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stiskni tlačítka menu streamu"
+            "value": "Stiskni další tlačítko pro menu streamu"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drücke die Tasten für das Stream-Menü"
+            "value": "Drücke deine zusätzliche Taste fürs Stream-Menü"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Press the stream menu buttons"
+            "value": "Press your extra stream menu button"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pulsa los botones del menú del stream"
+            "value": "Pulsa tu botón adicional del menú del stream"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appuie sur les boutons du menu du stream"
+            "value": "Appuie sur ton bouton supplémentaire du menu du stream"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ストリームメニューのボタンを押してください"
+            "value": "ストリームメニューの追加ボタンを押してください"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "스트림 메뉴 버튼을 누르세요"
+            "value": "스트림 메뉴 추가 버튼을 누르세요"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pressione os botões do menu do stream"
+            "value": "Pressione seu botão extra do menu do stream"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Натисни кнопки меню стріму"
+            "value": "Натисни додаткову кнопку меню стріму"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请按下串流菜单按键"
+            "value": "请按下串流菜单的附加按键"
           }
         }
       }
@@ -159032,71 +158967,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "按 A 或"
-          }
-        }
-      }
-    },
-    "tutorial_ps_back_hold": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Podrž Zpět"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Halte Zurück gedrückt"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold Back"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén pulsado Atrás"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maintiens Retour"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "戻るを長押し"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "뒤로 길게 누르기"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segure Voltar"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Утримуй Назад"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "长按返回键"
           }
         }
       }

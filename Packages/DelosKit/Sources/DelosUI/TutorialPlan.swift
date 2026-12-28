@@ -23,8 +23,8 @@ public enum TutorialRun: Sendable, Hashable {
 
 /// The device the tutorial runs on (`TutorialPlan.kt:35`): a TV ([tv]), whether it has a touch screen and a keyboard or mouse, the
 /// controller kind ([pad]), whether the player has a system Back to press (a phone's gesture, a handheld's key: [deviceBack]; no Apple
-/// device has one), the Windows Back preference ([windowsBack]: Back is the Game Bar's, the stream menu buttons alone open the menu) and
-/// the stream menu buttons ([menuButtons], Select + Start unless the player recorded others or turned them off).
+/// device has one) and what a handheld's Back key does ([windowsBack]: it is the stream's own button, as from the start on Android; without it a
+/// tap opens the stream menu on a PC stream; no Apple device has the key).
 struct TutorialDevice: Sendable, Hashable {
     var tv = false
     var touchscreen = true
@@ -33,8 +33,7 @@ struct TutorialDevice: Sendable, Hashable {
     var keyboardConnected = false
     var pad = PadKind.xbox
     var deviceBack = true
-    var windowsBack = false
-    var menuButtons: Set<ShortcutButton> = [.select, .start]
+    var windowsBack = true
     /// iPhone Duo's display in use as the lessons begin; nil on every other device.
     var duo: DuoDisplay?
 }
@@ -140,8 +139,8 @@ enum WayOut: Sendable, Hashable {
 
 enum TutorialChord {
     /// `TutorialScreen.kt` handles the completion against the lesson at release, not the page that installed the listener.
-    static func opensStream(lesson: LessonId?, control: StreamControl?, success: Bool) -> Bool {
-        lesson == .stream && control?.chord.isEmpty == false && !success
+    static func opensStream(lesson: LessonId?, control: StreamControl, success: Bool) -> Bool {
+        lesson == .stream && !control.chord.isEmpty && !success
     }
 }
 
@@ -200,15 +199,13 @@ enum TutorialPlan {
         return cards.contains(used) ? used : cards[0]
     }
 
-    /// The lessons [input] gets on [device]: iPhone Duo's first, on that device alone and without opening it where it is open; then all five, the
-    /// stream menu only where the input can open it.
+    /// The lessons [input] gets on [device]: iPhone Duo's first, on that device alone and without opening it where it is open; then all five.
     static func lessons(_ input: TutorialInput, _ device: TutorialDevice) -> [LessonId] {
         LessonId.allCases.filter {
             switch $0 {
             case .open: device.duo == .outer
             case .book, .clamshell: device.duo != nil
-            case .stream: streamControl(input, device) != nil
-            case .move, .back, .info, .leave: true
+            case .move, .back, .info, .stream, .leave: true
             }
         }
     }
@@ -255,8 +252,8 @@ enum TutorialPlan {
     /// The end page's index: where Skip the tutorial goes.
     static func end(_ pages: [TutorialPage]) -> Int { pages.firstIndex(of: .end) ?? pages.count - 1 }
 
-    /// How [input] opens the stream menu on [device] (`TutorialPlan.kt:160`): the try's glyphs and texts; nil where it cannot.
-    static func streamControl(_ input: TutorialInput, _ device: TutorialDevice) -> StreamControl? {
+    /// How [input] opens the stream menu on [device] (`TutorialPlan.kt:160`): the try's glyphs and texts.
+    static func streamControl(_ input: TutorialInput, _ device: TutorialDevice) -> StreamControl {
         switch input {
         case .remote:
             return StreamControl(glyphs: [[.pad(.east)]], body: "tutorial_stream_body_remote", action: "tutorial_stream_try_remote",
@@ -274,12 +271,11 @@ enum TutorialPlan {
                 return StreamControl(glyphs: [], body: "tutorial_stream_body_deck", action: "tutorial_stream_try_deck",
                                      hint: "hint_stream_deck", key: .deckR4)
             }
-            // Every other pad: the stream menu buttons held together (Guide is the PC's, DELOS-android#320), else nothing (no lesson
-            // that asks for a shortcut the player turned off); the device's Back opens it too (not with the Windows Back preference)
-            if device.menuButtons.isEmpty { return nil }
-            let back = !device.tv && (device.pad == .handheld || device.deviceBack) && !device.windowsBack
+            // Every other pad: Select + Start held together, which every player has (one's own buttons beside it need no lesson). Back
+            // too where it still does: a phone's gesture, a handheld's key only without the Windows Back preference
+            let back = !device.tv && (device.pad == .handheld ? !device.windowsBack : device.deviceBack)
             return StreamControl(glyphs: [], body: "tutorial_stream_chord_body", action: "tutorial_stream_chord_try", hint: "hint_stream_chord",
-                                 chord: device.menuButtons, backIsAction: back, extra: back ? "tutorial_stream_back_gesture" : nil)
+                                 chord: MenuShortcut.always, backIsAction: back, extra: back ? "tutorial_stream_back_gesture" : nil)
         }
     }
 
@@ -348,8 +344,7 @@ enum TutorialPlan {
                                action: pick("tutorial_options_try", "tutorial_options_try_ps", "tutorial_hold_touch_try", "tutorial_options_try_keys", "tutorial_options_try_remote")),
                 ])
         case .stream:
-            // lessons() offers the stream lesson only where the input has a control
-            let control = streamControl(input, device)!
+            let control = streamControl(input, device)
             return LessonText(title: "tutorial_stream_title", body: control.body,
                               steps: [LessonStep(goal: .streamMenu, glyphs: control.glyphs, action: control.action, arg: control.arg)],
                               bodyArg: control.arg, extra: control.extra)
@@ -370,7 +365,7 @@ enum TutorialPlan {
     static func backIsLesson(_ id: LessonId?, _ input: TutorialInput, _ device: TutorialDevice) -> Bool {
         switch id {
         case .back: true
-        case .stream: streamControl(input, device)?.backIsAction == true
+        case .stream: streamControl(input, device).backIsAction
         default: false
         }
     }

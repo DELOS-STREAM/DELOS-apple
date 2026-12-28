@@ -15,7 +15,7 @@ public final class TutorialButtons {
     public var onGuide: (@MainActor (Bool) -> Void)?
     /// Dedicated rear-button release, used only by the tutorial's Deck control.
     public var onDeckR4Released: (@MainActor () -> Void)?
-    /// The stream menu's buttons were pressed together and let go (``MenuShortcut``).
+    /// Select + Start were pressed together and let go (``MenuShortcut/always``).
     public var onShortcut: (@MainActor () -> Void)?
     /// Y (a pad's north button) or the keyboard's F went down (true) or up (false): a tap skips a page, a hold the tutorial
     /// (`TutorialScreen.kt · handleKey`, KEYCODE_BUTTON_Y with its down and up times).
@@ -23,16 +23,14 @@ public final class TutorialButtons {
     /// The keyboard's stream menu shortcut, Control-Shift-M (``MenuKeyShortcut/completesChord(usage:held:)``), went down.
     public var onKeyboardMenu: (@MainActor () -> Void)?
 
-    private var shortcut: MenuShortcut
+    private var shortcut = MenuShortcut(buttons: MenuShortcut.always)
     private var held: [ObjectIdentifier: Set<ShortcutButton>] = [:]
     private var guideDown: Set<ObjectIdentifier> = []
     private var rearDown: Set<ObjectIdentifier> = []
     private var yDown: Set<ObjectIdentifier> = []
     private var observers: [NSObjectProtocol] = []
 
-    public init(menuButtons: Set<ShortcutButton>) {
-        shortcut = MenuShortcut(buttons: menuButtons)
-    }
+    public init() {}
 
     /// Starts listening to every controller, and to the ones connected later.
     public func start() {

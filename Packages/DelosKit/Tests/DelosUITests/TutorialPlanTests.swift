@@ -6,10 +6,10 @@ import Testing
 /// what they ask for, where Back goes, which inputs wear a badge.
 @Suite struct TutorialPlanTests {
     private let odin = TutorialDevice(pad: .handheld)
+    private let odinBackOpens = TutorialDevice(pad: .handheld, windowsBack: false)
     private let phoneXbox = TutorialDevice(pad: .xbox)
     private let phoneDualSense = TutorialDevice(pad: .playStation)
-    private let tv = TutorialDevice(tv: true, touchscreen: false, menuButtons: [.select, .start])
-    private var tvNoChord: TutorialDevice { var d = tv; d.menuButtons = []; return d }
+    private let tv = TutorialDevice(tv: true, touchscreen: false)
     private let desktop = TutorialDevice(touchscreen: false, keyboard: true, deviceBack: false)
     private let deck = TutorialDevice(touchscreen: true, keyboard: true, pad: .deck, deviceBack: false)
     /// The Apple devices: an iPad or iPhone (touch, no system Back), a Mac (keyboard and mouse), an Apple TV.
@@ -51,12 +51,6 @@ import Testing
         #expect(lessons(.controller, tv) == everywhere)
     }
 
-    @Test func aPadOnATVWithoutStreamMenuButtonsGetsNoStreamLesson() {
-        #expect(lessons(.controller, tvNoChord) == everywhere.filter { $0 != .stream })
-        // The remote's Back still opens the menu
-        #expect(lessons(.remote, tvNoChord) == everywhere)
-    }
-
     @Test func aReplayAndAReturningPlayerStartOnTheIntroTheFirstRunOnTheInputs() {
         #expect(TutorialPlan.pages(.controller, odin, run: .replay).first == .intro)
         #expect(TutorialPlan.pages(.controller, odin, run: .first).first == .input)
@@ -74,51 +68,45 @@ import Testing
     }
 
     @Test func theStreamLessonAsksForTheControlTheDeviceHas() {
-        // A pad: the stream menu buttons together (Guide is the PC's, DELOS-android#320), and a handheld's Back
+        // A pad: the stream menu buttons together (Guide is the PC's, DELOS-android#320)
         let selectStart: Set<ShortcutButton> = [.select, .start]
-        let handheld = TutorialPlan.streamControl(.controller, odin)!
+        let handheld = TutorialPlan.streamControl(.controller, odin)
         #expect(handheld.chord == selectStart)
         #expect(handheld.glyphs.allSatisfy { !$0.contains(TutorialPlan.guide) })
-        #expect(handheld.backIsAction)
-        // The Windows Back preference keeps Back for the Game Bar: the buttons alone
-        var windows = odin
-        windows.windowsBack = true
-        #expect(TutorialPlan.streamControl(.controller, windows)!.chord == selectStart)
-        #expect(!TutorialPlan.streamControl(.controller, windows)!.backIsAction)
-        // Buttons the player turned off: no lesson that asks for them
-        var off = odin
-        off.menuButtons = []
-        #expect(TutorialPlan.streamControl(.controller, off) == nil)
+        // A handheld's Back is the stream's own button; with the preference off a tap opens the menu too
+        #expect(!handheld.backIsAction)
+        #expect(TutorialPlan.streamControl(.controller, odinBackOpens).chord == selectStart)
+        #expect(TutorialPlan.streamControl(.controller, odinBackOpens).backIsAction)
         // A Steam Deck: R4 on release, text only. L4 is Guide and Steam keeps its own button.
-        let deckControl = TutorialPlan.streamControl(.controller, deck)!
+        let deckControl = TutorialPlan.streamControl(.controller, deck)
         #expect(deckControl.key == .deckR4)
         #expect(deckControl.glyphs.isEmpty)
         #expect(deckControl.chord.isEmpty)
         #expect(!deckControl.backIsAction)
         #expect(handheld.key == nil)
-        // A TV: the stored chord, no Guide
-        #expect(TutorialPlan.streamControl(.controller, tv)!.chord == tv.menuButtons)
+        // A TV: the same, no Guide
+        #expect(TutorialPlan.streamControl(.controller, tv).chord == selectStart)
         // A remote: its Back
-        let remote = TutorialPlan.streamControl(.remote, tv)!
+        let remote = TutorialPlan.streamControl(.remote, tv)
         #expect(remote.glyphs == [[.pad(.east)]])
         #expect(remote.backIsAction)
         // A keyboard: Control-Shift-M (three caps in one chord)
-        #expect(TutorialPlan.streamControl(.keyboard, desktop)!.glyphs.first?.count == 3)
+        #expect(TutorialPlan.streamControl(.keyboard, desktop).glyphs.first?.count == 3)
         // A pad on a phone: the buttons, or the phone's Back gesture (one sentence more); on a computer, and on every Apple device,
         // the buttons alone
-        #expect(TutorialPlan.streamControl(.controller, phoneXbox)!.backIsAction)
-        #expect(!TutorialPlan.streamControl(.controller, desktop)!.backIsAction)
-        #expect(TutorialPlan.streamControl(.controller, desktop)!.chord == selectStart)
-        #expect(TutorialPlan.streamControl(.controller, iPad)!.chord == selectStart)
-        #expect(TutorialPlan.streamControl(.controller, iPad)!.extra == nil)
+        #expect(TutorialPlan.streamControl(.controller, phoneXbox).backIsAction)
+        #expect(!TutorialPlan.streamControl(.controller, desktop).backIsAction)
+        #expect(TutorialPlan.streamControl(.controller, desktop).chord == selectStart)
+        #expect(TutorialPlan.streamControl(.controller, iPad).chord == selectStart)
+        #expect(TutorialPlan.streamControl(.controller, iPad).extra == nil)
     }
 
     @Test func touchWithoutASystemBackSwipesUpFromTheBottom() {
-        let touch = TutorialPlan.streamControl(.touch, iPad)!
+        let touch = TutorialPlan.streamControl(.touch, iPad)
         #expect(touch.glyphs == [[TutorialPlan.pull]])
         #expect(touch.body == "hint_stream_touch" && !touch.backIsAction)
         // A phone with a Back gesture names it too
-        #expect(TutorialPlan.streamControl(.touch, odin)!.body == "tutorial_stream_touch_body")
+        #expect(TutorialPlan.streamControl(.touch, odin).body == "tutorial_stream_touch_body")
     }
 
     @Test func touchLessonsUseGesturesNeverPadButtons() {
@@ -141,10 +129,8 @@ import Testing
 
     @Test func backIsTheLessonOnlyWhereItTeachesIt() {
         #expect(TutorialPlan.backIsLesson(.back, .controller, odin))
-        #expect(TutorialPlan.backIsLesson(.stream, .controller, odin))
-        var windows = odin
-        windows.windowsBack = true
-        #expect(!TutorialPlan.backIsLesson(.stream, .controller, windows))
+        #expect(TutorialPlan.backIsLesson(.stream, .controller, odinBackOpens))
+        #expect(!TutorialPlan.backIsLesson(.stream, .controller, odin))
         #expect(!TutorialPlan.backIsLesson(.move, .controller, odin))
         #expect(!TutorialPlan.backIsLesson(.info, .remote, tv))
     }
@@ -218,7 +204,8 @@ import Testing
                         #expect(L(key) != key, "\(key)")
                     }
                 }
-                if let control = TutorialPlan.streamControl(input, device) { #expect(L(control.hint) != control.hint, "\(control.hint)") }
+                let control = TutorialPlan.streamControl(input, device)
+                #expect(L(control.hint) != control.hint, "\(control.hint)")
             }
         }
     }

@@ -63,7 +63,7 @@ enum TutorialHardware {
     return TutorialDevice(
         tv: tv, touchscreen: TutorialHardware.touchscreen && !tv, keyboard: TutorialHardware.keyboardOrMouse && !tv,
         keyboardConnected: TutorialHardware.keyboardOrMouse && !tv, pad: TutorialPlan.padKind(ControllerGlyphs.shared.family),
-        deviceBack: false, windowsBack: settings.bool(.backGameBar), menuButtons: ShortcutButton.parse(settings.streamMenuButtons))
+        deviceBack: false, windowsBack: settings.bool(.backGameBar))
 }
 
 /// The hint texts of each place (`FirstUseHintTexts.kt`).
@@ -101,9 +101,9 @@ enum TutorialHardware {
         return HintContent(text: L(text), glyphs: input == .touch ? [[.icon(Symbols.swipeUp)]] : [])
     }
 
-    /// The first stream (prototype "First stream"): how [input] opens the stream menu on [device]; nil where it cannot.
-    static func stream(_ input: TutorialInput, _ device: TutorialDevice) -> HintContent? {
-        guard let control = TutorialPlan.streamControl(input, device) else { return nil }
+    /// The first stream (prototype "First stream"): how [input] opens the stream menu on [device].
+    static func stream(_ input: TutorialInput, _ device: TutorialDevice) -> HintContent {
+        let control = TutorialPlan.streamControl(input, device)
         return HintContent(text: streamHintText(control), glyphs: control.glyphs, backIsAction: control.backIsAction)
     }
 
@@ -143,15 +143,14 @@ enum TutorialHardware {
         let key: String
         switch device.pad {
         case .deck: (glyphs, key) = ([[TutorialPlan.guide]], "hint_guide_deck")
-        case .handheld where !device.windowsBack: (glyphs, key) = ([[TutorialPlan.guide], [TutorialPlan.padBack]], "hint_guide_handheld")
+        case .handheld: (glyphs, key) = ([[TutorialPlan.guide], [TutorialPlan.padBack]], device.windowsBack ? "hint_guide_back" : "hint_guide_handheld")
         default: (glyphs, key) = ([[TutorialPlan.guide]], "hint_guide_pc")
         }
-        let note: String? = if device.windowsBack { nil }
-            else if device.pad == .handheld { L("hint_windows_back") }
-            else if device.tv { L("hint_guide_note_tv") }
-            else { nil }
+        // Android's line that a few TVs keep Guide and that Back sends it there is not for an Apple TV: it leaves Home to the app, and no
+        // controller has a Back (``GuideTapHold``)
+        let note = device.pad == .handheld && !device.windowsBack ? L("hint_windows_back") : nil
         return HintContent(text: L("hint_guide_title"), rows: [HintRow(text: L(key), glyphs: glyphs)], note: note, card: true,
-                           backIsAction: device.pad == .handheld && !device.windowsBack)
+                           backIsAction: device.pad == .handheld)
     }
 
     /// The first PlayStation stream (prototype "First PlayStation stream"): the PS button, the touchpad and Create on the input in hand
@@ -172,7 +171,7 @@ enum TutorialHardware {
                 rows = [HintRow(text: L("hint_ps_press_ps"), glyphs: [[TutorialPlan.guide]], result: ps)]
             case .handheld:
                 rows = [
-                    HintRow(text: L("tutorial_ps_back_hold"), glyphs: [[TutorialPlan.backKey]], result: ps),
+                    HintRow(text: L("hint_ps_press_back"), glyphs: [[TutorialPlan.padBack]], result: ps),
                     HintRow(text: L("tutorial_ps_select_tap"), glyphs: view, result: touchpad),
                     HintRow(text: L("tutorial_ps_select_hold"), glyphs: view, result: create),
                 ]
@@ -182,8 +181,7 @@ enum TutorialHardware {
                         HintRow(text: L("hint_ps_tap_view"), glyphs: view, result: touchpad),
                         HintRow(text: L("hint_ps_hold_view"), glyphs: view, result: create)]
             }
-            let note = L(device.tv ? "hint_ps_note_tv"
-                : device.pad == .playStation ? "hint_ps_note_ps"
+            let note = L(device.pad == .playStation ? "hint_ps_note_ps"
                 : device.pad == .handheld ? "hint_ps_note_handheld"
                 : device.pad == .deck ? "hint_ps_note_deck" : "hint_ps_note_pad")
             return HintContent(text: L("hint_ps_title"), rows: rows, note: note, icon: icon, card: true)

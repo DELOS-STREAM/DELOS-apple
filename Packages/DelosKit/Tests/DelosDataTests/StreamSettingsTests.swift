@@ -46,21 +46,18 @@ import Testing
         #expect(store.load(profile: "b").statisticsOverlay == .off)
     }
 
-    /// `ui_stream_menu_buttons` and `ui_stream_menu_swipe`: Select + Start by default on every device (Home is Guide on the
-    /// PC, DELOS-android#320) and the swipe on, both kept by the profile.
+    /// `ui_stream_menu_buttons` and `ui_stream_menu_swipe`: none of the player's own by default (Select + Start always
+    /// open the menu) and the swipe on, both kept by the profile.
     @Test func theStreamMenuButtonsAndSwipeAreKeptByTheProfile() throws {
-        #expect(StreamSettings().streamMenuButtons == ["select", "start"])
+        #expect(StreamSettings().streamMenuButtons.isEmpty)
         #expect(StreamSettings().streamMenuSwipe)
         var s = StreamSettings()
         s.streamMenuButtons = ["l3", "r3"]
         s.streamMenuSwipe = false
         #expect(try JSONDecoder().decode(StreamSettings.self, from: JSONEncoder().encode(s)) == s)
-        // Settings stored before these rows existed: the device default and on
+        // Settings stored before these rows existed: none and on
         let old = try JSONDecoder().decode(StreamSettings.self, from: Data(#"{"fps":90}"#.utf8))
         #expect(old.streamMenuButtons == StreamSettings().streamMenuButtons && old.streamMenuSwipe)
-        // A cleared shortcut stays off, also where the default has buttons
-        let cleared = try JSONDecoder().decode(StreamSettings.self, from: Data(#"{"streamMenuButtons":[]}"#.utf8))
-        #expect(cleared.streamMenuButtons.isEmpty)
     }
 
     @Test func settersClampToTheRanges() {

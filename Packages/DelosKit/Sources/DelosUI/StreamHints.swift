@@ -23,7 +23,7 @@ final class StreamFirstUseHints {
     /// The first picture shows: the hints that are due appear (`StreamHints.show`).
     func streamStarted(input: TutorialInput, device: TutorialDevice, playStation: Bool) {
         var due: [(kind: HintKind, content: HintContent)] = []
-        if shows(.stream), let content = FirstUseHintTexts.stream(input, device) { due.append((.stream, content)) }
+        if shows(.stream) { due.append((.stream, FirstUseHintTexts.stream(input, device))) }
         if playStation, shows(.playStation), let content = FirstUseHintTexts.playStation(input, device) { due.append((.playStation, content)) }
         for hint in due where FirstUseHintHost.preview != hint.kind { FirstUseHintStore.shown(hint.kind) }
         shown.append(contentsOf: due)

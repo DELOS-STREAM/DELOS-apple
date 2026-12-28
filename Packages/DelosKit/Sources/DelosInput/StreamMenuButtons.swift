@@ -8,7 +8,7 @@ import DelosCore
 public enum ShortcutButton: Sendable, Hashable, Comparable {
     case a, b, x, y
     case l1, r1, l2, r2, l3, r3
-    case start, select, home
+    case select, start, home
     case paddle1, paddle2, paddle3, paddle4
     case share
     /// A keyboard key by its USB HID usage (`GCKeyCode`).
@@ -16,10 +16,10 @@ public enum ShortcutButton: Sendable, Hashable, Comparable {
 
     /// The controller's buttons, in label order.
     public static let padButtons: [ShortcutButton] = [
-        .a, .b, .x, .y, .l1, .r1, .l2, .r2, .l3, .r3, .start, .select, .home, .paddle1, .paddle2, .paddle3, .paddle4, .share,
+        .a, .b, .x, .y, .l1, .r1, .l2, .r2, .l3, .r3, .select, .start, .home, .paddle1, .paddle2, .paddle3, .paddle4, .share,
     ]
     private static let padNames = [
-        "a", "b", "x", "y", "l1", "r1", "l2", "r2", "l3", "r3", "start", "select", "home",
+        "a", "b", "x", "y", "l1", "r1", "l2", "r2", "l3", "r3", "select", "start", "home",
         "paddle1", "paddle2", "paddle3", "paddle4", "share",
     ]
     private static let keyPrefix = "key:"
@@ -150,8 +150,7 @@ public enum ShortcutButton: Sendable, Hashable, Comparable {
 }
 
 /// The stream menu's own button shortcut (`ButtonShortcut` of DELOS for Android): all of `buttons` held together, in any
-/// order, open the menu when the last of them is let go. Select + Start by default on every device (Home is Guide on the PC,
-/// ``GuideTapHold``, DELOS-android#320); the player records another combination or turns it off in Settings → Controls.
+/// order, open the menu when the last of them is let go. ``MenuShortcuts`` holds the two of a stream.
 ///
 /// Only the button that completes the shortcut is kept from the host, until it is released: the ones pressed before
 /// it already reached the game, so their release must reach it too, or the host would keep them pressed.
@@ -160,6 +159,12 @@ public struct MenuShortcut: Sendable {
     private var held: Set<ShortcutButton> = []
     private var swallowed: Set<ShortcutButton> = []
     private var pending = false
+
+    /// What opens the menu for every player.
+    public static let always: Set<ShortcutButton> = [.select, .start]
+
+    /// Complete, but some of its buttons are still held.
+    public var waiting: Bool { pending }
 
     public init(buttons: Set<ShortcutButton> = []) {
         self.buttons = buttons
@@ -182,6 +187,39 @@ public struct MenuShortcut: Sendable {
             open = true
         }
         return (swallowed, open)
+    }
+}
+
+/// Everything on a controller or a keyboard that opens the stream menu (`ButtonShortcut.kt:55 · ButtonShortcuts`): Select + Start, always, on
+/// every stream and every controller (owner, 2026-12-28), and the player's own buttons beside it. A press that completes both counts once,
+/// when the last button is let go.
+public struct MenuShortcuts: Sendable {
+    private var always = MenuShortcut(buttons: MenuShortcut.always)
+    private var own: MenuShortcut
+    private var completed = false
+
+    /// - Parameter additional: the player's own buttons (``additional(_:)``); none: Select + Start alone.
+    public init(additional: Set<ShortcutButton> = []) {
+        own = MenuShortcut(buttons: additional)
+    }
+
+    /// The player's own buttons as a profile [stored] them: none when nothing was recorded, when they were cleared, or when they are Select +
+    /// Start themselves, as every profile before this rule had them (`StreamMenuSettings.additionalButtons`).
+    public static func additional(_ stored: [String]) -> Set<ShortcutButton> {
+        let buttons = ShortcutButton.parse(stored)
+        return buttons == MenuShortcut.always ? [] : buttons
+    }
+
+    /// Buttons that open the menu are complete and not all let go yet.
+    public var waiting: Bool { always.waiting || own.waiting }
+
+    /// As ``MenuShortcut/update(_:)``.
+    public mutating func update(_ pressed: Set<ShortcutButton>) -> (swallowed: Set<ShortcutButton>, open: Bool) {
+        let first = always.update(pressed), second = own.update(pressed)
+        if first.open || second.open { completed = true }
+        let open = completed && !waiting
+        if open { completed = false }
+        return (first.swallowed.union(second.swallowed), open)
     }
 }
 
