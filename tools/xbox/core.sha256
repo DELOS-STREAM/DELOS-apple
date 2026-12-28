@@ -1,7 +1,7 @@
 # app/src/main/jni/xbox-transport/ of DELOS for Android (tools/xbox/check_core.py)
-# commit f785a6637966213180dc5d66404935978669110e
+# commit 34ee832524c13f605575e723e73fcbf66cd14e87
 a5820fa020624a0927e951d515577e36cd3184c1a607480008f5213b701ade26  tests/input_test.c
-1a340c81fb5ab06b8a7ee3ce2d2c3c2344465d50c224fdd6c0d437be1dea6021  tests/loop_test.cpp
+49d75102e40e9ab955fbb797f62dd0ae99afff173232dfde930a56ffaaaaf06d  tests/loop_test.cpp
 ad1ee5c253718ab36697b2f216a68cbe3621020fd2e65b83831bbcb146df6e2a  tests/media_test.c
 8cb80abf86d2a8f96750a3dba796e7c54b909633fd20f1801583b72ace2c2fa9  tests/rtp_test.c
 b37ed9ad163f377f103a9e7bc518b329200d3a4265cbbb0a3706c006d28c6ba9  xs_h264.c
