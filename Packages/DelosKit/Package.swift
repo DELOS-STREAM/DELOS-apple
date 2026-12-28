@@ -30,7 +30,7 @@ let package = Package(
         .library(name: "DelosShelf", targets: ["DelosShelf"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/krzyzanowskim/OpenSSL-Package", exact: "3.6.3000"),
+        .package(url: "https://github.com/krzyzanowskim/OpenSSL-Package", exact: "3.6.5000"),
     ],
     targets: [
         .target(name: "DelosCore", dependencies: ["CDelosCommon"], swiftSettings: strict),
