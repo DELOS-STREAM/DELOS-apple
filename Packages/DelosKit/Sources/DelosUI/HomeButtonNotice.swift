@@ -9,20 +9,15 @@ import GameController
 final class HomeButtonNotice {
     /// How long the notice stays: it tells more than a message and has an action to reach.
     static let durationMs: Double = 12_000
-    /// The lines the notice may take: its text names the alternatives.
+    /// The lines the notice may take: its text names the system's setting.
     static let maxLines = 4
 
     private let toasts: Toasts
-    /// Whether the current profile's swipe up from the bottom edge opens the stream menu.
-    private let swipeOn: @MainActor () -> Bool
     private var hint: HomeButtonHint?
     /// The toast of the notice while it may still be on the stage.
     private var toastID: Int?
 
-    init(toasts: Toasts, swipeOn: @escaping @MainActor () -> Bool) {
-        self.toasts = toasts
-        self.swipeOn = swipeOn
-    }
+    init(toasts: Toasts) { self.toasts = toasts }
 
     /// Starts watching the controllers; nothing where the system has no per-app Home action (``HomeButtonHint/systemReader()``).
     func start() {
@@ -35,10 +30,8 @@ final class HomeButtonNotice {
     private func handle(_ event: HomeButtonHint.Event) {
         switch event {
         case .show:
-            let keyboard = Self.mac || GCKeyboard.coalesced != nil
-            let way = StreamMenuWay.choose(touch: Self.touch, swipeOn: swipeOn(), keyboard: keyboard)
             toastID = toasts.show(
-                Self.text(way), icon: Symbols.gamepadButtons,
+                L("home_button_hint"), icon: Symbols.gamepadButtons,
                 action: ToastAction(label: L("home_button_hint_action")) { [weak self] in self?.hint?.openSettings() },
                 durationMs: Self.durationMs, kind: .info, maxLines: Self.maxLines)
         case .hide:
@@ -46,24 +39,4 @@ final class HomeButtonNotice {
             toastID = nil
         }
     }
-
-    /// The notice's text for [way].
-    static func text(_ way: StreamMenuWay) -> String {
-        switch way {
-        case .swipe: L("home_button_hint_swipe")
-        case .keys: L("home_button_hint_keys")
-        case .buttons: L("home_button_hint_buttons")
-        }
-    }
-
-    #if os(iOS)
-    private static let touch = true
-    #else
-    private static let touch = false
-    #endif
-    #if os(macOS)
-    private static let mac = true
-    #else
-    private static let mac = false
-    #endif
 }

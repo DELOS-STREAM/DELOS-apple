@@ -1798,9 +1798,7 @@ public struct DelosRoot: View {
         input.start()
         self.input = input
         // A controller whose Home button the system keeps: the notice, once per launch, on the interface or over a stream
-        let homeNotice = HomeButtonNotice(toasts: toasts) { [streamSettings, profiles] in
-            streamSettings.load(profile: profiles.current?.id ?? "").streamMenuSwipe
-        }
+        let homeNotice = HomeButtonNotice(toasts: toasts)
         homeNotice.start()
         self.homeNotice = homeNotice
         #if os(iOS)

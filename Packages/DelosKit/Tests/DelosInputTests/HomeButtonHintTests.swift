@@ -98,12 +98,4 @@ private final class EventLog {
         #expect(!hint.openSettings())
         #expect(reader.opened == 2)
     }
-
-    @Test func theNoticeNamesTheWayToTheMenuThisDeviceHas() {
-        #expect(StreamMenuWay.choose(touch: true, swipeOn: true, keyboard: true) == .swipe)
-        #expect(StreamMenuWay.choose(touch: true, swipeOn: false, keyboard: true) == .keys)
-        #expect(StreamMenuWay.choose(touch: true, swipeOn: false, keyboard: false) == .buttons)
-        #expect(StreamMenuWay.choose(touch: false, swipeOn: true, keyboard: true) == .keys)
-        #expect(StreamMenuWay.choose(touch: false, swipeOn: true, keyboard: false) == .buttons)
-    }
 }

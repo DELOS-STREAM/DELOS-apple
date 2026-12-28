@@ -6,7 +6,7 @@ import GameController
 /// General → Game Controller (iOS, iPadOS and macOS 27).
 public enum HomeButtonInAppAction: Sendable, Equatable {
     /// The system keeps the button (its Quick Settings, the Games app) whatever the app asks for, so `GameInput`'s
-    /// `preferredSystemGestureState = .disabled` does nothing and a tap of Home never opens the stream menu.
+    /// `preferredSystemGestureState = .disabled` does nothing and Home is neither Guide on the PC nor the PS button.
     case systemDefault
     /// The system leaves the button to the app that asks for it, as `GameInput` does while it runs.
     case deferred
@@ -17,21 +17,6 @@ public enum HomeButtonInAppAction: Sendable, Equatable {
 
     /// Whether a press of Home reaches DELOS.
     public var reachesApp: Bool { self == .deferred || self == .disabled }
-}
-
-/// The way to the stream menu the Home button notice offers instead of Home: the swipe up from the bottom edge (a touch
-/// screen with the swipe on), holding Escape (a keyboard: the Mac, or a hardware keyboard), else only the controller
-/// buttons the user records in Controls (which the notice names in every case).
-public enum StreamMenuWay: Sendable, Equatable {
-    case swipe
-    case keys
-    case buttons
-
-    public static func choose(touch: Bool, swipeOn: Bool, keyboard: Bool) -> StreamMenuWay {
-        if touch && swipeOn { return .swipe }
-        if keyboard { return .keys }
-        return .buttons
-    }
 }
 
 /// The system's Home button settings, as ``HomeButtonHint`` needs them; tests stand in a fake.
@@ -47,7 +32,7 @@ public protocol HomeButtonSettingsReader: AnyObject {
 
 /// The notice that the controller's Home button stays with the system. On iOS, iPadOS and macOS 27 the button goes to the
 /// system (Quick Settings, the Games app) unless the user leaves it to DELOS in the system's game controller settings,
-/// and only then does the stream menu open with a tap of Home. When a controller with a Home button connects (on the
+/// and only then is Home the PC's Guide and the console's PS button. When a controller with a Home button connects (on the
 /// interface or during a stream) and the per-app action is the system's, the notice is asked for once per launch; it is
 /// taken back when the settings change to an action that lets the button reach DELOS (the user went to the page and
 /// changed it). Nothing on older systems and on tvOS, which has no such setting (``systemReader()`` is nil there).

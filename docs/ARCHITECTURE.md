@@ -2078,9 +2078,9 @@ stream runs, so the press reaches the app, unless the system keeps the button: o
 Home action of Settings → General → Game Controller must defer to the app first. `HomeButtonHint` (DelosInput) reads
 it through `GCControllerHomeButtonSettingsManager` when a controller with a Home button connects (on the interface or
 during a stream) and, when the system keeps the button, `HomeButtonNotice` (DelosUI, started with the shell) shows an
-information toast once per launch: it names the other ways to the menu (the swipe up on a touch screen with the swipe
-on, Escape held with a keyboard, the buttons recorded in Controls; `StreamMenuWay`) and its action opens that settings
-page. A change of the settings to an action that lets Home reach the app takes the toast back. Older systems and tvOS,
+information toast once per launch: until DELOS is allowed in Apple's "Home Button Overrides" (named as the system names it in each
+language), Home can be neither Guide on the PC nor the PS button; its action opens that settings page. The ways to the stream menu
+are not in it, for Select + Start opens the menu in any case. A change of the settings to an action that lets Home reach the app takes the toast back. Older systems and tvOS,
 which has no such setting, never show it. The Siri Remote's Back button opens the menu when no game controller is
 connected; SwiftUI reports it only as the exit command, without its duration, so its hold cannot be Guide.
 The menu opens with the stream menu buttons of Settings → Controls → Stream menu (`MenuShortcut`, one
