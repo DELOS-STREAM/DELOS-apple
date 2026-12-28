@@ -13,7 +13,12 @@ import Foundation
         if page == "home" {
             let record = PSConsoleRecord(id: "preview-console", name: "PS5", address: "192.0.2.5",
                                          mac: [2, 0, 0, 0, 0, 5], targetRawValue: "1.0", nickname: "PS5", hostID: "preview-console")
-            defaults.set(try? JSONEncoder().encode([record]), forKey: "ps_consoles.list")
+            // -DelosPSHosts 6: more paired consoles
+            let more = (1..<max(UserDefaults.standard.integer(forKey: "DelosPSHosts"), 1)).map {
+                PSConsoleRecord(id: "preview-console-\($0)", name: "PS5 \($0 + 1)", address: "192.0.2.\(5 + $0)", mac: [2, 0, 0, 0, 0, UInt8(5 + $0)],
+                                targetRawValue: "1.0", nickname: nil, hostID: nil)
+            }
+            defaults.set(try? JSONEncoder().encode([record] + more), forKey: "ps_consoles.list")
         }
         defaults.set("AQIDBAUGBwg=", forKey: "ps_consoles.account")
         return PSConsoleStore(defaults: defaults)
@@ -23,6 +28,12 @@ import Foundation
         let model = PlayStationPairing()
         let host = PSDiscovery.parse(address: "192.0.2.5", data: Array("HTTP/1.1 200 Ok\nhost-name:PS5\nhost-id:preview-console\ndevice-discovery-protocol-version:00030010\n\0".utf8))!
         model.hosts = [host]; model.selected = host
+        // -DelosPSHosts 4: more found consoles, every second one in rest mode
+        for index in 1..<max(UserDefaults.standard.integer(forKey: "DelosPSHosts"), 1) {
+            let state = index % 2 == 1 ? "620 Server Standby" : "200 Ok", name = ["PS4 Pro", "PlayStation 5 Digital", "PS5 studio"][(index - 1) % 3]
+            let protocolVersion = name.hasPrefix("PS4") ? "00020020" : "00030010"
+            if let more = PSDiscovery.parse(address: "192.0.2.\(5 + index)", data: Array("HTTP/1.1 \(state)\nhost-name:\(name)\ndevice-discovery-protocol-version:\(protocolVersion)\n\0".utf8)) { model.hosts.append(more) }
+        }
         model.step = page == "pin" ? .pin : page == "account" ? .account : .find
         return model
     }

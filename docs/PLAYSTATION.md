@@ -204,6 +204,9 @@ decoder on this device (`FrameQueue.push`, `enqueued`), for a console as for a P
 Pairing keeps a saved account as the first, primary action. Local search remains in the console row, with awake consoles
 marked by a green dot and pulse. Manual address entry is available separately. A found console's state is a sentence: it shows whole, on up
 to three lines, with the dot before its first word (`CircleItem(sentence:)`).
+On a compact stage the step gets smaller before it scrolls (`PlayStationPairingLayout.findVariants`): first the big and the normal circles
+with and without the step line, then the labels beside the circles where the row fits so, else under smaller circles in wider places, last
+with the least gaps. The heading and the address pill stay whole.
 
 The PlayStation side follows the player's theme (owner, 2026-12-27); its loader and exit stay dark in both
 ([The PlayStation side's theme](ARCHITECTURE.md#the-playstation-sides-theme)).

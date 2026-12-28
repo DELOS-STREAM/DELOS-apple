@@ -119,7 +119,7 @@ struct CircleItem: View {
     var labelSize = CircleItemText.size
     /// How far a label no word of which fits [width] may reach past it in all (a long word in a row of narrow items).
     var spill = 0.0
-    /// A list whose [meta] is a sentence: under the circle it is shown whole, up to three lines, with [metaDot] before its first word (Android
+    /// A list whose [meta] is a sentence: it is shown whole, up to three lines, under the circle with [metaDot] before its first word (Android
     /// `CircleItem(sentence)`).
     var sentence = false
     let focused: Bool
@@ -142,7 +142,7 @@ struct CircleItem: View {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
                 // The focused circle's label slides right for the grown ring's air, in step with the circle's growth (the focus
                 // duration with the ease-out, never the spring's overshoot; reduced motion: at once); only its label moves
-                CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: true, lit: lit, focused: focused)
+                CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: true, lit: lit, focused: focused, sentence: sentence)
                     .duoTravel("label-\(name)", wraps: true, pair: "circle-\(name)")
                     .labelSlide(focused, distance: CircleRowLayout.labelSlide, axis: .horizontal)
             }
@@ -268,14 +268,18 @@ struct CircleItemText: View {
                     labelText(wrapped: CircleRowLayout.besideText).multilineTextAlignment(.leading).lineLimit(CircleRowLayout.labelLines)
                         .truncationMode(.tail)
                     if let meta {
-                        HStack(alignment: .center, spacing: stage.px(8)) {
-                            if let metaDot { Circle().fill(metaDot.color).frame(width: stage.px(12), height: stage.px(12)) }
+                        // A sentence's dot stands on its first line's middle
+                        HStack(alignment: sentence ? .top : .center, spacing: stage.px(8)) {
+                            if let metaDot {
+                                Circle().fill(metaDot.color).frame(width: stage.px(12), height: stage.px(12)).padding(.top, sentence ? stage.px(Self.dotTop(stage)) : 0)
+                            }
                             Text(meta)
                                 .font(DelosFonts.figtree(stage.tpx(22)))
                                 .foregroundStyle(colors.text3.color)
                                 .backdropInk()
                                 .multilineTextAlignment(.leading)
-                                .lineLimit(2).truncationMode(.tail)
+                                .lineLimit(sentence ? 3 : 2).truncationMode(.tail)
+                                .fixedSize(horizontal: false, vertical: sentence)
                         }
                     }
                 }

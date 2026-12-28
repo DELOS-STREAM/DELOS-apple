@@ -244,6 +244,8 @@ enum CircleRowLayout {
 /// stand beside their circles of [beside] px are centred on the row's middle line, in a ``LogoRow`` on every shape.
 struct CircleRow<Content: View>: View {
     var beside: Double? = nil
+    /// The gap between two items whose labels stand under their circles.
+    var gap = CircleRowLayout.gap
     /// iPhone Duo's gap between two items side by side, and the circles' size, which decides the gap between two rows.
     var duoGap = CircleRowLayout.duoGap
     var duoSide: Double?
@@ -269,7 +271,7 @@ struct CircleRow<Content: View>: View {
         } else {
             // The 40 px around the circles keep the ring and glow of the first and last from being cut where the row scrolls; they
             // take no room in the layout (Android's scroll area gives them back: `bleed`), so the heading keeps its distance
-            let row = HStack(alignment: beside == nil ? .top : .center, spacing: stage.px(CircleRowLayout.gap)) { content() }
+            let row = HStack(alignment: beside == nil ? .top : .center, spacing: stage.px(gap)) { content() }
                 .padding(stage.px(40)).padding(-stage.px(40))
                 // One focus ring glides between the circles
                 .glideRingHost(focusScale: CircleRowLayout.focusScale, ring: CircleRowLayout.ring, gap: CircleRowLayout.ringGap)

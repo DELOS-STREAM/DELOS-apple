@@ -128,6 +128,7 @@ struct PlayStationPairingScreen: View {
     let onClose: @MainActor @Sendable () -> Void
     @Environment(PlayStationWorld.self) private var world
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
     @Environment(\.delosColors) private var colors
     @Environment(\.playStationLauncher) private var launcher
     @Environment(\.reducedMotion) private var reduced
@@ -162,7 +163,7 @@ struct PlayStationPairingScreen: View {
             #if DEBUG
             if PlayStationPreview.page != nil { return }
             #endif
-            if model.step == .find { model.search() }
+            if model.step == .find, model.hosts.isEmpty { model.search() }
         }
         .onChange(of: model.step) { _, _ in installInput(); focus.focus(firstFocus) }
         .onChange(of: model.hosts) { _, _ in if model.step == .find { focus.focus(firstFocus) } }
@@ -182,38 +183,41 @@ struct PlayStationPairingScreen: View {
 
     @ViewBuilder private var column: some View {
         if model.step == .find && stage.compact {
-            // Smaller before scrolling (L12; Android PsScreens.kt FindStep, 2026-12-18): the big circles under a step line a gap
-            // apart, the normal circles with the step line close over the heading, then without the step line (the heading says
-            // the step); the column scrolls only when none of them fits
+            // Smaller before scrolling (L12): the column scrolls only when no variant fits
+            let variants = PlayStationPairingLayout.findVariants(scale: duo.map { $0.lowCircles ?? 1 } ?? stage.compactScale) { side in
+                duo == nil && PlayStationPairingLayout.besideFits(findTexts, side: side, stage)
+            }
             ViewThatFits(in: .vertical) {
-                findColumn(big: true, steps: .apart).compactVariant(stage)
-                findColumn(big: false, steps: .close).compactVariant(stage)
-                findColumn(big: false, steps: .none).compactVariant(stage)
-                CenterColumn(gap: 40, minGap: FocusSpacing.pillLineGap) { findColumn(big: false, steps: .none) }
+                ForEach(variants.indices, id: \.self) {
+                    findColumn(variants[$0]).compactVariant(stage, pad: variants[$0].tight ? PlayStationPairingLayout.tightPad : CenterColumnLayout.scrollPad)
+                }
+                CenterColumn(gap: 40, minGap: FocusSpacing.pillLineGap) { findColumn(variants[variants.count - 1]) }
             }
         } else {
             steppedColumn
         }
     }
 
-    /// Where the find step's step line stands in a compact variant.
-    private enum FindSteps { case apart, close, none }
+    /// The label and the status line of every circle of the find step.
+    private var findTexts: [(label: String, meta: String)] {
+        model.hosts.map { ($0.name ?? $0.address, L($0.awake ? "ps_find_on" : "ps_find_rest")) } + [(L("ps_search_again"), L("ps_search_meta"))]
+    }
 
-    /// The find step's column for a compact variant: [big] circles, the step line [steps].
-    private func findColumn(big: Bool, steps: FindSteps) -> some View {
+    /// The find step's column for a compact [variant].
+    private func findColumn(_ variant: PlayStationPairingLayout.FindVariant) -> some View {
         VStack(spacing: stage.px(CenterColumnLayout.gap(40, min: FocusSpacing.pillLineGap, stage))) {
-            switch steps {
+            switch variant.steps {
             case .apart:
                 stepper
-                find(big: big)
+                find(variant)
             case .close:
                 VStack(spacing: stage.px(PlayStationPairingLayout.tightStepsGap)) {
                     stepper
                     findHeading
                 }
-                find(big: big, heading: false)
+                find(variant, heading: false)
             case .none:
-                find(big: big)
+                find(variant)
             }
             if model.busy { ProgressView().tint(colors.accent.color).duoTravel("busy") }
             if let error = model.error {
@@ -229,7 +233,7 @@ struct PlayStationPairingScreen: View {
         CenterColumn(gap: 40, minGap: FocusSpacing.pillLineGap) {
             if model.step == .find || model.step == .account { stepper }
             switch model.step {
-            case .find: find(big: true)
+            case .find: find(.full)
             case .account: account
             case .pin: EmptyView()
             case .internetSignIn: internetSignIn
@@ -319,26 +323,33 @@ struct PlayStationPairingScreen: View {
         Heading(title: L("ps_find_title"), sub: L(model.busy ? "ps_find_searching" : model.hosts.isEmpty ? "ps_find_none" : "ps_find_found"))
     }
 
-    /// The find step: its [heading] (false: the compact variant set it under the step line), the consoles in [big] circles or the
-    /// normal ones, the address and the broadcast note.
-    private func find(big: Bool, heading: Bool = true) -> some View {
-        VStack(spacing: stage.px(40)) {
+    /// The find step: its [heading] (false: the compact variant set it under the step line), the consoles in [variant]'s circles, the
+    /// address and the broadcast note.
+    private func find(_ variant: PlayStationPairingLayout.FindVariant, heading: Bool = true) -> some View {
+        let big = variant.big, scale = variant.side / (big ? CircleRowLayout.bigCircle : CircleRowLayout.circle)
+        let circles = duo?.circles(model.hosts.count + 1)
+        let item = duo == nil ? PlayStationPairingLayout.item(variant, count: model.hosts.count + 1, stage) : circles?.item
+        return VStack(spacing: stage.px(PlayStationPairingLayout.findGap(variant, stage))) {
             if heading { findHeading }
-                CircleRow {
+                CircleRow(beside: variant.beside ? variant.side : nil, gap: variant.wide ? PlayStationPairingLayout.wideGap : CircleRowLayout.gap,
+                          duoGap: circles?.gap ?? CircleRowLayout.duoGap, duoSide: variant.side) {
                     ForEach(model.hosts, id: \.address) { host in
                         FocusItem(id: "ps-found-\(host.address)", model: focus, action: {
                             model.selected = host; model.step = .account
                         }) { focused in
                             CircleItem(icon: PlayStationConsoleIcon.glyph(ps5: host.ps5), label: host.name ?? host.address, element: host.address,
                                        meta: L(host.awake ? "ps_find_on" : "ps_find_rest"),
-                                       metaDot: host.awake ? colors.status.online : nil, big: big, pulse: host.awake, sentence: true, focused: focused)
+                                       metaDot: host.awake ? colors.status.online : nil, big: big, pulse: host.awake, width: item,
+                                       beside: variant.beside, scale: scale, sentence: true, focused: focused)
                         }
                     }
                     FocusItem(id: "ps-search", model: focus, action: { model.search() }) { focused in
                         CircleItem(icon: Symbols.search, label: L("ps_search_again"),
-                                   meta: L("ps_search_meta"), big: big, focused: focused)
+                                   meta: L("ps_search_meta"), big: big, width: item, beside: variant.beside, scale: scale, focused: focused)
                     }
                 }
+                // The row beside its labels reaches from edge to edge of the screen; the variant's column stands inside its margins
+                .padding(.horizontal, variant.beside ? -stage.px(CenterColumnLayout.side(stage) + CenterColumnLayout.scrollPad - Compact.margin) : 0)
             HStack(spacing: stage.px(48)) {
                 button("ps-address", L("pairing_pc_address"), icon: Symbols.edit) {
                     actions.layers.openDialog(DialogSpec(title: L("pairing_pc_address"), note: L("ps_address_note"),
@@ -673,6 +684,78 @@ enum PlayStationPairingLayout {
     /// The find step's step line over its heading in the compact variant that sets it close (L12, Android
     /// `PsScreens.kt` `FIND_TIGHT_STEPS_GAP`), stage pixels.
     static let tightStepsGap = 18.0
+
+    /// A layout of the find step: where the step line stands, the circles' [side] and whether their labels stand [beside] them.
+    struct FindVariant: Hashable {
+        enum Steps { case apart, close, none }
+        var steps: Steps, side: Double, beside = false
+        /// The big circles, their icon and the room for two lines under them.
+        var big = false
+        /// The places under the circles take the width the row has left, so the states need fewer lines.
+        var wide = false
+        /// The gaps and the room at the column's ends at their floor.
+        var tight = false
+
+        /// The one of a stage that is not compact.
+        static let full = FindVariant(steps: .apart, side: CircleRowLayout.bigCircle, big: true)
+    }
+
+    /// The find step's compact layouts from the largest down, their circles by [scale]. The first three are Android's (PsScreens.kt
+    /// `FindVariant`): the big circles, the normal ones with the step line close over the heading, then without the step line, as the
+    /// heading says the step. The pill for an address, which only DELOS for Apple has, needs more room on a phone: then the labels stand
+    /// beside the circles where the whole row fits so ([besideFits] for a circle's size), and the circles get smaller down to
+    /// ``StartFit/minCircle``, as on the start screen; a longer row keeps its labels under the circles in wider places. Last the gaps give
+    /// way (L12: text never shrinks).
+    static func findVariants(scale: Double, besideFits: (Double) -> Bool) -> [FindVariant] {
+        let circle = CircleRowLayout.circle * scale, least = min(StartFit.minCircle, circle)
+        let small = max(StartFit.smallCircle * scale, least)
+        var variants = [
+            FindVariant(steps: .apart, side: CircleRowLayout.bigCircle * scale, big: true),
+            FindVariant(steps: .close, side: circle), FindVariant(steps: .none, side: circle),
+        ]
+        for side in [circle, small, least] {
+            let beside = besideFits(side), variant = FindVariant(steps: .none, side: side, beside: beside, wide: !beside)
+            if !variants.contains(variant) { variants.append(variant) }
+        }
+        var tightest = variants[variants.count - 1]
+        tightest.tight = true
+        return variants + [tightest]
+    }
+
+    /// The gap between two wide places: their circles are small, so it is only the air between two texts.
+    static let wideGap = 20.0
+
+    /// The room above and under the tightest column: the focused pill's reach.
+    static let tightPad = FocusSpacing.pillReach().rounded(.up)
+
+    /// The width of one of [count] places: a circle's own, or in a [variant] with wide ones what the row has for each on [stage], at most a
+    /// text's beside its circle.
+    static func item(_ variant: FindVariant, count: Int, _ stage: Stage) -> Double? {
+        guard variant.wide else { return nil }
+        let room = stage.width - 2 * (CenterColumnLayout.side(stage) + CenterColumnLayout.scrollPad)
+        // Whole pixels: a rounding error too wide and the row would scroll
+        let place = ((room - wideGap * Double(count - 1)) / Double(count) - 0.5).rounded(.down)
+        return min(max(place, CircleRowLayout.itemWidth), CircleRowLayout.besideText)
+    }
+
+    /// The gap between the heading, the circles and the pill: the design's, a compact stage's scaled, and never less than the focused
+    /// circle (and beside its label the focused pill too) needs to stay clear.
+    static func findGap(_ variant: FindVariant, _ stage: Stage) -> Double {
+        guard stage.compact, stage.duo == nil || variant.tight else { return 40 }
+        let reach = (CircleRowLayout.reach(variant.side) + (variant.beside ? FocusSpacing.pillReach() : 0) + FocusSpacing.clearance).rounded(.up)
+        return variant.tight ? reach : max(CenterColumnLayout.gap(40, min: FocusSpacing.pillLineGap, stage), reach)
+    }
+
+    /// Whether the circles [side] across with [texts] beside them stand in one row on [stage], as ``CircleRow`` centres it.
+    static func besideFits(_ texts: [(label: String, meta: String)], side: Double, _ stage: Stage) -> Bool {
+        let row = texts.reduce(0.0) { width, text in
+            let label = LabelWrap.figtreeWidth(text.label, size: stage.textStagePx(28), weight: 600)
+            let meta = LabelWrap.figtreeWidth(text.meta, size: stage.textStagePx(22), weight: 400) + 20
+            return width + side + CircleRowLayout.labelGap(side) + min(max(label, meta), CircleRowLayout.besideText)
+        } + CircleRowLayout.gap * Double(texts.count - 1)
+        let start = CircleRowLayout.logoStart(safeLeft: max(stage.safe.leading, stage.safe.trailing), side: side)
+        return row + 2 * start <= stage.width
+    }
 }
 
 /// Initial targets follow Android's PsScreens: keep the account, or search the local network.
