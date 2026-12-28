@@ -13,11 +13,7 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
     private var touches: [UInt32: PSTouch] = [:]
     private var streamRef: PSStream?
     // Gyro aiming (Android F5): the device's turn added to the right stick, always or while L2 is held, any game
-    private var baseRx: Int16 = 0, baseRy: Int16 = 0
-    private var aimHeld = false
-    private var aimX: Float = 0, aimY: Float = 0
-    private var gyroAim = "off"
-    private var aimH: Float = 1, aimV: Float = 1.8
+    private var aim = GyroAim()
     private var orientation: [Float] = [0, 0, 0, 1]
     private var lastGyroNs: UInt64 = 0
     private let touchscreenTouchpad: Bool
@@ -46,23 +42,17 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
     /// Gyro aiming as the PlayStation settings have it: "off", "aim" (while L2 is held) or "always", and the two sensitivities
     /// in percent (sideways, up and down). The stream menu changes them live.
     func setGyroAim(mode: String, horizontal: Int, vertical: Int) {
-        lock.withLock {
-            gyroAim = ["off", "aim", "always"].contains(mode) ? mode : "off"
-            aimH = Float(horizontal) / 100
-            aimV = Float(vertical) / 100
+        update { s in
+            self.aim.set(mode: mode, horizontal: horizontal, vertical: vertical)
+            s.rx = self.aim.x
+            s.ry = self.aim.y
         }
-        update { s in s.rx = self.aimed(self.baseRx, self.aimX); s.ry = self.aimed(self.baseRy, self.aimY) }
     }
 
     /// A press of `button` that no controller made (the stream menu's Create): down now, up 120 ms later.
     func tap(_ button: PSButton) {
         update { $0.buttons |= button.mask }
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.12) { [self] in update { $0.buttons &= ~button.mask } }
-    }
-
-    private var aiming: Bool { gyroAim == "always" || (gyroAim == "aim" && aimHeld) }
-    private func aimed(_ base: Int16, _ offset: Float) -> Int16 {
-        Int16(max(-32768, min(32767, Float(base) + (aiming ? offset : 0))))
     }
 
     var stream: PSStream? {
@@ -121,11 +111,9 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
             // GameStream sticks are Y-up, the console's Y-down
             s.lx = c.leftStickX
             s.ly = c.leftStickY == .min ? .max : -c.leftStickY
-            baseRx = c.rightStickX
-            baseRy = c.rightStickY == .min ? .max : -c.rightStickY
-            aimHeld = c.leftTrigger > Self.aimTrigger
-            s.rx = aimed(baseRx, aimX)
-            s.ry = aimed(baseRy, aimY)
+            aim.pad(x: c.rightStickX, y: c.rightStickY == .min ? .max : -c.rightStickY, leftTrigger: c.leftTrigger)
+            s.rx = aim.x
+            s.ry = aim.y
         }
     }
 
@@ -175,18 +163,9 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
                 lastGyroNs = now
                 integrate(s.gyroX, s.gyroY, s.gyroZ, dt)
                 s.orientX = orientation[0]; s.orientY = orientation[1]; s.orientZ = orientation[2]; s.orientW = orientation[3]
-                if gyroAim != "off" {
-                    // x is up tilt, z negative turning left, y positive rolling left: turning and rolling both aim sideways;
-                    // below 1.5 deg/s nothing moves, past it the stick starts at the games' usual dead zone
-                    let turn = z - y, tilt = -x
-                    if hypotf(turn, tilt) < Self.aimNoise { aimX = 0; aimY = 0 } else {
-                        let vx = turn * aimH, vy = tilt * aimV
-                        let speed = max(hypotf(vx, vy), 1e-3)
-                        let stick = min(32767, Self.aimDeadZone + max(0, speed - Self.aimNoise) * Self.aimScale)
-                        aimX = vx / speed * stick
-                        aimY = vy / speed * stick
-                    }
-                    if aiming { s.rx = aimed(baseRx, aimX); s.ry = aimed(baseRy, aimY) }
+                if aim.on {
+                    aim.turn(x: x, y: y, z: z)
+                    if aim.aiming { s.rx = aim.x; s.ry = aim.y }
                 }
             // GameStream's accelerometer is in m/s², the console's in g
             case .accelerometer:
@@ -214,11 +193,6 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
         let n = (r[0] * r[0] + r[1] * r[1] + r[2] * r[2] + r[3] * r[3]).squareRoot()
         orientation = r.map { $0 / n }
     }
-
-    private static let aimNoise: Float = 1.5
-    private static let aimDeadZone: Float = 6000
-    private static let aimScale: Float = 32767 / 40
-    private static let aimTrigger: UInt8 = 64
 
     func sendControllerBattery(number: UInt8, state: BatteryState, percentage: UInt8) throws(InputError) {}
 

@@ -14,6 +14,146 @@ let strict: [SwiftSetting] = [
 /// environment of `swift test` or `xcodebuild` (docs/BUILDING.md).
 let coreChecks: CSetting = Context.environment["DELOS_CORE_CHECKS"] == "1" ? .define("LC_DEBUG") : .define("NDEBUG")
 
+/// XBOX console play, and its cloud gaming, are parts of their own that a build can be without (docs/XBOX.md). `DELOS_XBOX` and
+/// `DELOS_XBOX_CLOUD` in the environment of `swift` or `xcodebuild`: `1` builds the part in every configuration, `0` in none; without
+/// the variable a Debug build has it and a Release build does not.
+let xboxSwitch = Context.environment["DELOS_XBOX"]
+let xboxCloudSwitch = Context.environment["DELOS_XBOX_CLOUD"]
+/// With `0` not even the targets are in the package: nothing of them is compiled.
+let xbox = xboxSwitch != "0"
+
+func part(_ name: String, _ chosen: String?) -> [SwiftSetting] {
+    switch chosen {
+    case "0": []
+    case "1": [.define(name)]
+    default: [.define(name, .when(configuration: .debug))]
+    }
+}
+
+/// What the code sees: `#if DELOS_XBOX`, and `#if DELOS_XBOX_CLOUD` inside it.
+let xboxParts = xbox ? part("DELOS_XBOX", xboxSwitch) + part("DELOS_XBOX_CLOUD", xboxCloudSwitch) : []
+
+/// The secured transport of an XBOX stream: DELOS's own C core over libdatachannel (WebRTC) with its libjuice, libSRTP and usrsctp, all
+/// from the submodule ThirdParty/libdatachannel at v0.25.0 and with the app's own OpenSSL. The file lists and defines follow the
+/// projects' CMakeLists.txt, without WebSocket. They are optimized in Debug builds too, as the streaming core.
+let xboxTargets: [Target] = !xbox ? [] : [
+    .target(
+        name: "CJuice",
+        sources: ["libjuice/src"],
+        cSettings: [
+            .headerSearchPath("libjuice/include"),
+            .headerSearchPath("libjuice/include/juice"),
+            .headerSearchPath("libjuice/src"),
+            .define("JUICE_STATIC"),
+            .define("RELEASE", to: "1"),
+            .define("USE_NETTLE", to: "0"),
+            .unsafeFlags(["-w", "-O2"]),
+        ]
+    ),
+    .target(
+        name: "CSrtp",
+        dependencies: [.product(name: "OpenSSL", package: "OpenSSL-Package")],
+        sources: [
+            "libsrtp/srtp/srtp.c",
+            "libsrtp/crypto/cipher/cipher.c",
+            "libsrtp/crypto/cipher/cipher_test_cases.c",
+            "libsrtp/crypto/cipher/null_cipher.c",
+            "libsrtp/crypto/cipher/aes_icm_ossl.c",
+            "libsrtp/crypto/cipher/aes_gcm_ossl.c",
+            "libsrtp/crypto/hash/auth.c",
+            "libsrtp/crypto/hash/auth_test_cases.c",
+            "libsrtp/crypto/hash/null_auth.c",
+            "libsrtp/crypto/hash/hmac_ossl.c",
+            "libsrtp/crypto/kernel/alloc.c",
+            "libsrtp/crypto/kernel/crypto_kernel.c",
+            "libsrtp/crypto/kernel/err.c",
+            "libsrtp/crypto/kernel/key.c",
+            "libsrtp/crypto/math/datatypes.c",
+            "libsrtp/crypto/replay/rdb.c",
+            "libsrtp/crypto/replay/rdbx.c",
+        ],
+        cSettings: [
+            // config/config.h replaces the generated configuration
+            .headerSearchPath("config"),
+            .headerSearchPath("libsrtp/include"),
+            .headerSearchPath("libsrtp/crypto/include"),
+            .define("HAVE_CONFIG_H"),
+            .unsafeFlags(["-w", "-O2"]),
+        ]
+    ),
+    .target(
+        name: "CUsrsctp",
+        exclude: [
+            "usrsctp/usrsctplib/CMakeLists.txt",
+            "usrsctp/usrsctplib/Makefile.am",
+            "usrsctp/usrsctplib/Makefile.nmake",
+            "usrsctp/usrsctplib/meson.build",
+            "usrsctp/usrsctplib/netinet/meson.build",
+            "usrsctp/usrsctplib/netinet6/meson.build",
+        ],
+        sources: ["usrsctp/usrsctplib"],
+        cSettings: [
+            .headerSearchPath("usrsctp/usrsctplib"),
+            .define("__Userspace__"),
+            .define("__APPLE_USE_RFC_2292"),
+            .define("SCTP_SIMPLE_ALLOCATOR"),
+            .define("SCTP_PROCESS_LEVEL_LOCKS"),
+            .define("SCTP_DEBUG"),
+            .define("HAVE_NETINET_IP_ICMP_H", .when(platforms: [.macOS])),
+            .define("HAVE_NET_ROUTE_H", .when(platforms: [.macOS])),
+            .define("HAVE_SA_LEN"),
+            .define("HAVE_SIN_LEN"),
+            .define("HAVE_SIN6_LEN"),
+            .define("HAVE_SCONN_LEN"),
+            .define("HAVE_STDATOMIC_H"),
+            .define("HAVE_SYS_QUEUE_H"),
+            // Without modules: its own `struct inpcb` stands beside the system's
+            .unsafeFlags(["-w", "-O2", "-fno-modules"]),
+        ]
+    ),
+    .target(
+        name: "CDataChannel",
+        dependencies: ["CJuice", "CSrtp", "CUsrsctp", .product(name: "OpenSSL", package: "OpenSSL-Package")],
+        sources: ["libdatachannel/src"],
+        cxxSettings: [
+            .headerSearchPath("libdatachannel/include"),
+            .headerSearchPath("libdatachannel/include/rtc"),
+            .headerSearchPath("libdatachannel/src"),
+            .headerSearchPath("libdatachannel/deps/plog/include"),
+            .headerSearchPath("libdatachannel/deps/libjuice/include"),
+            .headerSearchPath("libdatachannel/deps/libsrtp/include"),
+            .headerSearchPath("libdatachannel/deps/libsrtp/crypto/include"),
+            .headerSearchPath("libdatachannel/deps/usrsctp/usrsctplib"),
+            .define("JUICE_STATIC"),
+            .define("RTC_STATIC"),
+            .define("RTC_EXPORTS"),
+            .define("RTC_ENABLE_MEDIA", to: "1"),
+            .define("RTC_ENABLE_WEBSOCKET", to: "0"),
+            .define("RTC_SYSTEM_JUICE", to: "0"),
+            .define("RTC_SYSTEM_SRTP", to: "0"),
+            .define("USE_GNUTLS", to: "0"),
+            .define("USE_NICE", to: "0"),
+            .define("NDEBUG"),
+            .unsafeFlags(["-w", "-O2"]),
+        ]
+    ),
+    // `core` holds the files of DELOS for Android's app/src/main/jni/xbox-transport byte for byte (tools/xbox/check_core.py).
+    .target(
+        name: "CDelosXbox",
+        dependencies: ["CDataChannel"],
+        exclude: ["core/tests"],
+        sources: ["core"],
+        cSettings: [.unsafeFlags(["-O2", "-Wall", "-Wextra"])],
+        cxxSettings: [
+            .headerSearchPath("../CDataChannel/libdatachannel/include"),
+            .define("RTC_STATIC"),
+            .define("RTC_ENABLE_MEDIA", to: "1"),
+            .define("RTC_ENABLE_WEBSOCKET", to: "0"),
+            .unsafeFlags(["-O2", "-Wall", "-Wextra"]),
+        ]
+    ),
+]
+
 let package = Package(
     name: "DelosKit",
     defaultLocalization: "en",
@@ -30,7 +170,7 @@ let package = Package(
         .library(name: "DelosShelf", targets: ["DelosShelf"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/krzyzanowskim/OpenSSL-Package", exact: "3.6.3000"),
+        .package(url: "https://github.com/krzyzanowskim/OpenSSL-Package", exact: "3.6.5000"),
     ],
     targets: [
         .target(name: "DelosCore", dependencies: ["CDelosCommon"], swiftSettings: strict),
@@ -165,5 +305,6 @@ let package = Package(
         .testTarget(name: "DelosInputTests", dependencies: ["DelosInput"], swiftSettings: strict),
         .testTarget(name: "DelosShelfTests", dependencies: ["DelosShelf"], swiftSettings: strict),
         .testTarget(name: "DelosUITests", dependencies: ["DelosUI", "DelosShelf"], exclude: ["Fixtures"], swiftSettings: strict),
-    ]
+    ] + xboxTargets,
+    cxxLanguageStandard: .cxx17
 )

@@ -1,13 +1,13 @@
 {
-  "originHash" : "5f0ba8236f42ec2fc3a8bca455675509f175914eb543bfb0c3aac234f591b313",
+  "originHash" : "2796024d9c47e325ff5112d5ebe398af63331c2f09d037dd4b896f47650a65f7",
   "pins" : [
     {
       "identity" : "openssl-package",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/krzyzanowskim/OpenSSL-Package",
       "state" : {
-        "revision" : "a3809db22a45e3ff658377a24da252982a306b9b",
-        "version" : "3.6.3000"
+        "revision" : "4ac3f9a68731cb3cf736a591814bad9a7a2008c8",
+        "version" : "3.6.5000"
       }
     },
     {

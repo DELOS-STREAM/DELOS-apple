@@ -3782,7 +3782,7 @@ there since Android has no such texts.
 
 ### C sources
 
-The C code comes from two submodules: `ThirdParty/delos-common-c` (the DELOS core, shared with DELOS for Android,
+The C code comes from submodules: `ThirdParty/delos-common-c` (the DELOS core, shared with DELOS for Android,
 with its own submodules `enet` and `nanors`) and `ThirdParty/opus` (libopus at a release tag). SwiftPM builds only
 files inside the package directory, so each C target directory holds a relative symlink to its submodule:
 
@@ -3790,8 +3790,10 @@ files inside the package directory, so each C target directory holds a relative 
 |---|---|---|---|
 | `CDelosCommon` | `Sources/CDelosCommon/core` → `ThirdParty/delos-common-c` | `src/*.c`, the Unix files of `enet`, `nanors/rs.c` and `oblas_*`, as in the core's `CMakeLists.txt`; plus `DelosLog.c` | `HAS_SOCKLEN_T`, `__APPLE_USE_RFC_3542`; `NDEBUG`, or `LC_DEBUG` when `DELOS_CORE_CHECKS=1` is in the environment; `LC_INPUT_DIAGNOSTICS` in debug; `-O2`; OpenSSL from `OpenSSL-Package` |
 | `COpus` | `Sources/COpus/opus` → `ThirdParty/opus` | the lists of `opus_sources.mk`, `celt_sources.mk` and `silk_sources.mk` for a floating-point build | `config/config.h` replaces the generated configuration; NEON intrinsics are presumed on arm64 (`neon/` compiles the NEON files on arm64 only, because SwiftPM cannot select files by architecture) |
+| `CDataChannel`, `CJuice`, `CSrtp`, `CUsrsctp` | `Sources/<target>/…` → `ThirdParty/libdatachannel` and its `deps` | the lists of their `CMakeLists.txt`, without WebSocket | only for an XBOX stream ([XBOX.md](XBOX.md)); `Sources/CSrtp/config/config.h` replaces the generated configuration; `CUsrsctp` is built without Clang modules, because its `struct inpcb` stands beside the system's |
+| `CDelosXbox` | none: `Sources/CDelosXbox/core` holds DELOS for Android's `xbox-transport` files byte for byte (`tools/xbox/check_core.py`) | `xs_*.c`, `xs_transport_ldc.cpp` | `-O2` |
 
-`include/` of each target has the umbrella header of its Clang module. The only C written for DELOS is `DelosLog.c`:
+`include/` of each target has the umbrella header of its Clang module. The C written for DELOS beside `CDelosXbox` is `DelosLog.c`:
 the core logs through a variadic callback, which Swift cannot define, so it formats the message and hands a plain
 string to Swift. Apple's toolchain warns about 64-to-32-bit conversions in the third-party code; the targets switch
 that warning off instead of changing the submodules.
