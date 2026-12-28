@@ -65,7 +65,7 @@ struct AmbientPreview: View {
 
     @ViewBuilder private func pictureView(_ hero: GameArt?) -> some View {
         if let image = hero?.image {
-            Image(decorative: image, scale: 1).resizable().scaledToFill()
+            SmallPicture(image).scaledToFill()
         } else {
             PlaceholderArt(hue: hero?.hue ?? 210, hue2: hero?.hue2 ?? 245, icon: hero?.icon ?? Symbols.sportsEsports, glyphSize: 100)
         }

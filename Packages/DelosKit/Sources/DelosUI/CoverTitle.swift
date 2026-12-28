@@ -9,6 +9,12 @@ struct CoverTitle: Equatable {
     /// The fit's floor: a word never shrinks below 0.4 of the title's size.
     static let minFit = 0.4
 
+    /// The narrowest cover that carries its title, stage pixels: on a smaller one no word fits at a size that can be read (L18).
+    static let minCover = 140.0
+
+    /// Whether a cover [width] stage pixels wide shows its title; what is around a smaller one names the game.
+    static func shown(_ width: Double) -> Bool { width >= minCover }
+
     /// The title of a cover at [scale] of Home's full-size cover ([wide]: the wide first cover): a smaller cover sets it smaller
     /// (the wide one at most 40 %, so its name stays on one line clear of the badge, the others at most 20 %) and fits it to its
     /// longest word, with the cover's own inset.

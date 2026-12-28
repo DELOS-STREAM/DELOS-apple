@@ -18,6 +18,7 @@ struct PlaceholderArt: View {
     var glyphRight = -36.0
     var glyphTop = 0.24
     var glyphAlpha = 0.16
+    /// Left out on a cover too small to read it (``CoverTitle/shown(_:)``).
     var title: String?
     var titleSize = 34.0
     var titleInset = 26.0
@@ -47,7 +48,7 @@ struct PlaceholderArt: View {
                     .fixedSize()
                     .frame(width: size.width, alignment: .trailing)
                     .offset(x: -stage.px(glyphRight * share), y: size.height * glyphTop)
-                if let title {
+                if let title, CoverTitle.shown(size.width / stage.scale) {
                     let full = stage.tpx(onePicture ? whole ?? titleSize : titleSize)
                     let fitted = titleFit
                         ? CoverTitle.fitSize(full, room: size.width - 2 * stage.px(titleInset), widest: PlaceholderTitle.widestWord(title, size: full))

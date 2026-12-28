@@ -2294,8 +2294,7 @@ struct LogoArt: View {
     @State private var animating = false
 
     var body: some View {
-        Image(decorative: logo, scale: 1)
-            .resizable()
+        SmallPicture(logo)
             .scaledToFit()
             .opacity(animating ? 0 : 1)
             .frame(maxWidth: box.width, maxHeight: box.height, alignment: .leading)
@@ -2482,7 +2481,8 @@ private struct Cover: View, Equatable {
             shape.fill(colors.surface2.color)
             ZStack {
                 if let shown {
-                    Image(decorative: shown, scale: 1).resizable().scaledToFill()
+                    // For its focused size, the largest it gets
+                    SmallPicture(shown, box: CGSize(width: size.width * CoverGeometry.focusScale, height: size.height * CoverGeometry.focusScale)).scaledToFill()
                         .opacity(animating && !copy ? 0 : 1)
                         .frame(width: size.width, height: size.height)
                         // The chosen animated cover plays over its still first frame, cropped and muted exactly like it, only while

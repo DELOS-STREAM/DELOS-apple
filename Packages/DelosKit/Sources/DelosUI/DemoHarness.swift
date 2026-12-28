@@ -46,6 +46,7 @@ import UniformTypeIdentifiers
 ///   -DelosDuoPose <pose>                iPhone Duo's layout in that pose at the top right of a larger simulator (an iPad), which cannot fold
 ///   -DelosDemoPCs <n>                   how many PCs are paired (default 2)
 ///   -DelosDemoApps <n>                  how many apps (default 16; 0 empty)
+///   -DelosDemoCovers <folder>           covers for the demo's apps: <app id>.jpg in that folder (a simulator reads the Mac's files)
 ///   -DelosDemoLibraryDelay <seconds>    the PC's apps come this long after the start (the library still loads when Home shows)
 ///   -DelosDemoInput controller|touch|keyboard|pointer   the kind of input the hints and the back arrow start with (controller: a pad counts as connected)
 ///   -DelosDemoProblem YES               the offer to report a crash of the last run (``ProblemOfferCard``) over the first screen
@@ -53,6 +54,11 @@ import UniformTypeIdentifiers
 enum DemoHarness {
     static var on: Bool { UserDefaults.standard.bool(forKey: "DelosDemo") }
     static let hostID = "demo-pc"
+    /// The cover of -DelosDemoCovers for [appID].
+    static func cover(_ appID: Int) -> Data? {
+        guard on, let folder = UserDefaults.standard.string(forKey: "DelosDemoCovers") else { return nil }
+        return try? Data(contentsOf: URL(fileURLWithPath: folder).appending(path: "\(appID).jpg"))
+    }
     static var appCount: Int { UserDefaults.standard.object(forKey: "DelosDemoApps") != nil ? UserDefaults.standard.integer(forKey: "DelosDemoApps") : 16 }
 
     static var apps: [HostApp] {

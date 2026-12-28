@@ -263,8 +263,7 @@ struct LaunchScene: View {
     private var information: some View {
         VStack(spacing: 0) {
             if let logo = card.logo {
-                Image(decorative: logo, scale: 1)
-                    .resizable()
+                SmallPicture(logo, box: CGSize(width: stage.px(LaunchLook.logoWidth), height: stage.px(LaunchLook.logoHeight)), fit: true)
                     .scaledToFit()
                     .frame(width: stage.px(LaunchLook.logoWidth), height: stage.px(LaunchLook.logoHeight))
             } else {

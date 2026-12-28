@@ -226,38 +226,49 @@ Picture) in `Packages/DelosKit/Sources/DelosUI/Artwork/<entry>/` are copied byte
 art made for DELOS (the covers and wide covers with the entry's name and icon, the backgrounds as island terraces
 generated with an image generator, issue #81 of DELOS for Android); the entries' logo stays the rendered name. The files
 are copied into the app as they are (`.copy("Artwork")` in `Package.swift`: `.process` would flatten the four folders of
-the same file names). Original to DELOS, project license.
+the same file names). `cover-untitled.jpg` is the cover without its title for places too small to read it, made by DELOS for Android's
+`tools/artwork/untitled.py` (commit `90a38546d`). Original to DELOS, project license.
 
 | File | SHA-256 |
 |---|---|
 | `desktop/cover.jpg` | `9c94f172ce3a81b3632ca8e965bbf408668b65a9ea3a0d09d93b737aa7e6c696` |
+| `desktop/cover-untitled.jpg` | `afb06b32a0d1631d4d5be89a815e623d1e25a1128889ecb15fe4cd1f3c626dc4` |
 | `desktop/wide.jpg` | `fe6791e9b8390ee38efa0a0d078e8f25a4568527ddd3d026a40d5c417d828b8b` |
 | `desktop/hero.jpg` | `bd73e5216a77c62c44aa8c89897d95ec4fcd2d17057cc0277eb9dd734ea12d24` |
 | `remote-input/cover.jpg` | `8e08227fb3db35e8907199b05c9f2dbff01733926f4db1391bfae13deeb8186f` |
+| `remote-input/cover-untitled.jpg` | `b481df1ed4944eb6b9464c5706b7040b29c870b4f22ed0b82f332925998b2cde` |
 | `remote-input/wide.jpg` | `c62cb96c2f93523ef6b289ad68723d6ffd72795a2d01ccc3395642284b9f2a35` |
 | `remote-input/hero.jpg` | `87f0a62c463dce6449014d0bf98dd63735bcff21ff476730a78a7ce031557203` |
 | `remote-monitor/cover.jpg` | `6012a3fe4083937aec913eb3e54863f4c4c8cff1953582f829e3a98d42e5f8dc` |
+| `remote-monitor/cover-untitled.jpg` | `2ef8356959e155f750627081e84798f7b1a316d67084d7ea67c9680522744469` |
 | `remote-monitor/wide.jpg` | `6383dc3ced22760ecd4d0ecfc5724b639d766f7f71acf2c9937c314b7585a324` |
 | `remote-monitor/hero.jpg` | `cf123578a04701f2b0f814a25daf4b9c1cba799d112a2b1b82f44012dbb65b11` |
 | `steam-big-picture/cover.jpg` | `f1e958ff4b59b06e1544898f523109ef933576a575f12d2e5308a1a73c498a6d` |
+| `steam-big-picture/cover-untitled.jpg` | `64b14582177a2bf42468763bdcd5b46849c335fb5092b26f4d4d9fe05265bf6d` |
 | `steam-big-picture/wide.jpg` | `a45de44370bac2c9e87e8e7b178e3bc121eda70829db4f60656b420d070a56ac` |
 | `steam-big-picture/hero.jpg` | `04b4f6837638e273a6ae9aae8a3eb7ec29843fa07eedfb5bc805b1674a181916` |
 | `virtual-display/cover.jpg` | `5a3c4e5960cd1a721293de15c2d05582629940427ab459a556b4453abd081a5b` |
+| `virtual-display/cover-untitled.jpg` | `9e31602e14c2e2dc731b92a626fdb187decd9af57955276adf5afaa8e1b19890` |
 | `virtual-display/hero.jpg` | `fc8835b49309e8a984d2286137915d4dff165e0fab228f97b7c764b650bc8047` |
 | `virtual-display/wide.jpg` | `51da164d5ef28a560c1a9d65d97c62fd8efb358c7920df702d490184134f8784` |
 | `terminate/cover.jpg` | `8cd691b00501925f8a717e8fa4bdb5ec3de2f35ea76be01de95d1cd2649c082b` |
+| `terminate/cover-untitled.jpg` | `559e3a14c2c8cc234ef6259468964dadb087037ddc64c07df222e6065e61c5ae` |
 | `terminate/hero.jpg` | `68ea44b4181d4dbb9f0b534fd24612cb41c0c1f0971a988b5c8d2139cd5d34bb` |
 | `terminate/wide.jpg` | `5eef99b5290a6c8d5ed66605dc169aeb544c06e6349a4efc7fc0f1db80f97336` |
 | `resume/cover.jpg` | `2f1355c2fa26929b2d9de3146c26b57c6ef15945058e3bb62cc7f7b32e66f063` |
+| `resume/cover-untitled.jpg` | `f059a8abb3876cbbc44094ef462047715feab66d20ee3d93e16b2a916bdc9809` |
 | `resume/hero.jpg` | `34c92dd908878f6be33c0cb1bebf9ec4e9cd76db72a50607090ced90c39afedb` |
 | `resume/wide.jpg` | `d7b57be5d5590042bfe614622bda627a029a4bdc91faf61645510bc06103893d` |
 | `disconnect/cover.jpg` | `60b5deef05250530bb73d64dd053edf047160f5e7e18c6cdc4ed94f7e8e0ef9c` |
+| `disconnect/cover-untitled.jpg` | `7f5b1634c647b22960941a8b78878d655f1c46e0744baa9ec9aac5e7bf885507` |
 | `disconnect/hero.jpg` | `3f04a89b1d9863da8ef8b8517a90c68b569d1f19a85a221240f4020bfb973fe1` |
 | `disconnect/wide.jpg` | `6e5f36cd05efa9670e8eafbae7d23038efba402902901f3055db64821cea38d2` |
 | `playnite/cover.jpg` | `6a4fab1a5458725d5f34f92e0afb80350b69401b50972f58e77c5dd43d0eb9f4` |
+| `playnite/cover-untitled.jpg` | `3672aae83893b64b7db119aa69401bc33536c4970cb4b0f47764b1e69b4bdc68` |
 | `playnite/hero.jpg` | `855b91649b098a8164b8eef3c90a5877cd788b1337fd79237043a7974323730c` |
 | `playnite/wide.jpg` | `ee61cfceac3d9b48daa3e2b1d7025a2be842083a245287adc94a1594383f7530` |
 | `xbox/cover.jpg` | `bd0a5cdfd92add2aed57b263d65aea663af2baff223be2fb14d933d03a44419c` |
+| `xbox/cover-untitled.jpg` | `79998edec55e844b1b89e28018d1d8f19880b0125cff6f4ccd0964f951e2a4b0` |
 | `xbox/hero.jpg` | `0b3e832bb499771bebb01a5810a560a239082cf1965de8387e0c6c13ef3ea831` |
 | `xbox/wide.jpg` | `aed9643d94f9c475b767ae22059009546cb0fe685cbd956704179216d3d74d19` |
 

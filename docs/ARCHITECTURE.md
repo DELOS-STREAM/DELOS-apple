@@ -3088,10 +3088,23 @@ animation once a second under the os_log category `ArtFPS` (subsystem `io.github
 the frames shown a second against the file's rate, the display frames that waited for a decode, and the time from asking
 for a frame to having it on the main actor.
 
+### Small pictures
+
+A picture drawn at less than half its size skips most of its pixels and looks jagged: SwiftUI's `Image` reads the four nearest ones, `.medium` draws the same
+and `.high` helps only in part (measured on Apple TV, iPhone and iPad, 2026-12-28). Every picture that may be drawn so small is therefore a `SmallPicture`, not
+an `Image(...).resizable()`: covers, avatars, artwork tiles, media thumbnails, logos and the previews in Settings. It draws the picture halved as often as it stays
+as large as it is drawn (`SmallPictures.target`, Android's `data/SmallPictures.kt`), made once off the main thread and kept as long as the picture (at most
+three sizes); from half its size on it draws the picture itself. Give it the `box` where the place is known, at its largest (a cover's focused size): a halved picture
+made before is then there from the first frame. On a 4K Apple TV the box counts the TV's own pixels, for pictures are drawn in all of them though the interface is
+laid out at 1x. `SmallPicturesTests` holds the numbers and a fine pattern that must become even grey.
+
+A cover under 140 stage pixels has no title (`CoverTitle.shown`): the placeholder leaves it out, a built-in entry takes its `cover-untitled.jpg`. The name
+stands beside such a cover or is read by VoiceOver.
+
 ### Bundled artwork
 
 DELOS's own entries (`BundledArtwork.kind(_:)`: Remote Input and Remote Monitor by UUID, Desktop, Steam Big Picture and the others
-by name) show the fixed images in `Sources/DelosUI/Artwork/<entry>/{cover,wide,hero}.jpg` (Android's, see
+by name) show the fixed images in `Sources/DelosUI/Artwork/<entry>/{cover,cover-untitled,wide,hero}.jpg` (Android's, see
 [THIRD_PARTY.md](THIRD_PARTY.md#bundled-artwork)) instead of SteamGridDB's or the PC's: `HomeArt.image(hostID:app:kind:)` decodes
 them like any other image and the library's cover, game background and header colors use them. Their logo is the rendered name.
 `downloadArtwork` leaves them out, they have no metadata and no Artwork entry in their menu. A stale navigation entry that

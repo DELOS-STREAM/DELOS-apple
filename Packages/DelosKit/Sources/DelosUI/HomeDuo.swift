@@ -879,7 +879,7 @@ struct HomeDuoArt: View {
             ZStack {
                 if let shown, builtIn {
                     // Its subject is at the picture's right
-                    Image(decorative: shown, scale: 1).resizable().scaledToFill()
+                    SmallPicture(shown).scaledToFill()
                         .frame(width: proxy.size.width, height: proxy.size.height, alignment: .trailing)
                 } else if let shown {
                     Image(decorative: shown, scale: 1).resizable().scaledToFill()
@@ -888,7 +888,7 @@ struct HomeDuoArt: View {
                         .overlay(Color.black.opacity(0.35))
                     let poster = min(proxy.size.height - stage.px(96), (proxy.size.width - stage.px(96)) * 1.5)
                     let card = RoundedRectangle(cornerRadius: stage.px(26), style: .continuous)
-                    Image(decorative: shown, scale: 1).resizable().scaledToFill()
+                    SmallPicture(shown).scaledToFill()
                         .frame(width: poster * 2 / 3, height: poster)
                         .clipShape(card)
                         .overlay(card.strokeBorder(Color.white.opacity(0.14), lineWidth: stage.px(1)))

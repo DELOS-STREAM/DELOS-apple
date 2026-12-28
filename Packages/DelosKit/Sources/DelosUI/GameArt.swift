@@ -116,19 +116,23 @@ final class HomeArt {
     }
 
     /// The image of [kind] for [app]: DELOS's own entries (Desktop, Remote Input, ...) have bundled artwork, a game its
-    /// SteamGridDB image; nil when there is none (the logo of a bundled entry is its name).
-    func image(hostID: String, app: HostApp, kind: ArtKind) async -> CGImage? {
+    /// SteamGridDB image; nil when there is none (the logo of a bundled entry is its name). [titled] false: a bundled cover without its title.
+    func image(hostID: String, app: HostApp, kind: ArtKind, titled: Bool = true) async -> CGImage? {
         guard let bundled = BundledArtwork.kind(app) else { return await image(hostID: hostID, appID: app.id, kind: kind) }
-        let key = "bundled/\(bundled.rawValue)/\(kind.rawValue)"
+        let key = Self.bundledKey(bundled, kind, titled: titled)
         if let image = images[key] { return image }
-        guard let image = await BundledArtwork.image(bundled, kind, maxPixels: kind == .hero ? Self.heroPixels : 1500) else { return nil }
+        guard let image = await BundledArtwork.image(bundled, kind, maxPixels: kind == .hero ? Self.heroPixels : 1500, titled: titled) else { return nil }
         images[key] = image
         return image
     }
 
+    private static func bundledKey(_ bundled: BundledArtwork.Kind, _ kind: ArtKind, titled: Bool) -> String {
+        "bundled/\(bundled.rawValue)/\(bundled.file(kind, titled: titled) ?? "")"
+    }
+
     /// The same without waiting, for what is in memory already.
-    func cachedImage(hostID: String, app: HostApp, kind: ArtKind) -> CGImage? {
-        if let bundled = BundledArtwork.kind(app) { return images["bundled/\(bundled.rawValue)/\(kind.rawValue)"] }
+    func cachedImage(hostID: String, app: HostApp, kind: ArtKind, titled: Bool = true) -> CGImage? {
+        if let bundled = BundledArtwork.kind(app) { return images[Self.bundledKey(bundled, kind, titled: titled)] }
         return cachedImage(hostID: hostID, appID: app.id, kind: kind)
     }
 
@@ -136,6 +140,12 @@ final class HomeArt {
     func boxArt(hostID: String, appID: Int, hosts: HostStore) async -> CGImage? {
         let key = "box/\(hostID)/\(appID)"
         if let image = images[key] { return image }
+        #if DEBUG
+        if let data = DemoHarness.cover(appID), let image = await Self.decode(data, maxPixels: 1500) {
+            images[key] = image
+            return image
+        }
+        #endif
         guard let (client, _, pin) = try? hosts.pairedClient(hostID),
               let data = await artwork.boxArt(hostID: hostID, appID: appID, fetch: { try await client.appAsset(appID: appID, pin: pin) }),
               let image = await Self.decode(data, maxPixels: 1500) else { return nil }
@@ -166,10 +176,10 @@ final class HomeArt {
     func cachedBoxArt(hostID: String, appID: Int) -> CGImage? { images["box/\(hostID)/\(appID)"] }
 
     /// What a cover of the library shows, from memory (``Cover``): the SteamGridDB cover (the wide one for the [wide]
-    /// first cover; DELOS's own entries' bundled art), else the PC's box art; nil when none is decoded yet.
-    func cachedCard(hostID: String, app: HostApp, wide: Bool) -> CGImage? {
+    /// first cover; DELOS's own entries' bundled art, without its title where that is not [titled]), else the PC's box art; nil when none is decoded yet.
+    func cachedCard(hostID: String, app: HostApp, wide: Bool, titled: Bool = true) -> CGImage? {
         let kind: ArtKind = wide ? .wide : .cover
-        if BundledArtwork.kind(app) != nil { return cachedImage(hostID: hostID, app: app, kind: kind) }
+        if BundledArtwork.kind(app) != nil { return cachedImage(hostID: hostID, app: app, kind: kind, titled: titled) }
         if artwork.enabled, let tile = cachedImage(hostID: hostID, appID: app.id, kind: kind) { return tile }
         return cachedBoxArt(hostID: hostID, appID: app.id)
     }

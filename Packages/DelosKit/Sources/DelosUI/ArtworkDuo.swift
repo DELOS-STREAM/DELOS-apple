@@ -294,9 +294,9 @@ private struct ArtworkSlot: View {
     @ViewBuilder private func picture(_ image: CGImage?) -> some View {
         if let image {
             if tab == .logo {
-                Image(decorative: image, scale: 1).resizable().scaledToFit().padding(stage.px(28))
+                SmallPicture(image).scaledToFit().padding(stage.px(28))
             } else {
-                Image(decorative: image, scale: 1).resizable().scaledToFill()
+                SmallPicture(image).scaledToFill()
                     .frame(width: stage.px(size.width), height: stage.px(size.height)).clipped()
             }
         } else if tab == .logo {

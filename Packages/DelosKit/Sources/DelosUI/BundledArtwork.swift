@@ -30,8 +30,9 @@ enum BundledArtwork {
         /// The folder of the kind's files inside the bundle.
         var folder: String { "Artwork/\(rawValue)" }
 
-        /// The file of an art kind; nil for the logo, which stays the rendered name.
-        func file(_ art: ArtKind) -> String? { art == .logo ? nil : art.rawValue }
+        /// The file of an art kind; nil for the logo, which stays the rendered name. [titled] false: the cover without its title, for one too small to
+        /// read it (``CoverTitle/shown(_:)``).
+        func file(_ art: ArtKind, titled: Bool = true) -> String? { art == .logo ? nil : art == .cover && !titled ? "cover-untitled" : art.rawValue }
     }
 
     /// Fixed host utility identifiers take precedence over display names.
@@ -67,13 +68,13 @@ enum BundledArtwork {
     static func kind(_ app: HostApp) -> Kind? { kind(uuid: app.uuid, title: app.title) }
 
     /// The file's location in the bundle; nil for the logo or a file that is missing.
-    static func url(_ kind: Kind, _ art: ArtKind) -> URL? {
-        kind.file(art).flatMap { Bundle.module.url(forResource: $0, withExtension: "jpg", subdirectory: kind.folder) }
+    static func url(_ kind: Kind, _ art: ArtKind, titled: Bool = true) -> URL? {
+        kind.file(art, titled: titled).flatMap { Bundle.module.url(forResource: $0, withExtension: "jpg", subdirectory: kind.folder) }
     }
 
     /// The bundled image of [art], decoded no larger than [maxPixels] on its longer side, off the main thread.
-    static func image(_ kind: Kind, _ art: ArtKind, maxPixels: Int) async -> CGImage? {
-        guard let url = url(kind, art) else { return nil }
+    static func image(_ kind: Kind, _ art: ArtKind, maxPixels: Int, titled: Bool = true) async -> CGImage? {
+        guard let url = url(kind, art, titled: titled) else { return nil }
         return await Task.detached(priority: .userInitiated) {
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
             return CGImageSourceCreateThumbnailAtIndex(source, 0, [

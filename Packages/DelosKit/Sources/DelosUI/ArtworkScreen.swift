@@ -271,8 +271,7 @@ private struct BuiltInArtworkScreen: View {
                 .foregroundStyle(colors.text.color)
             ZStack {
                 if let picture {
-                    Image(decorative: picture, scale: 1)
-                        .resizable()
+                    SmallPicture(picture)
                         .scaledToFit()
                         .frame(width: stage.px(920))
                         .aspectRatio(920.0 / 430, contentMode: .fit)
@@ -1323,14 +1322,12 @@ struct ArtworkTileView: View, Equatable {
         if let picture {
             if tab == .logo, image != nil {
                 // A logo is shown whole, with air round it
-                Image(decorative: picture, scale: 1)
-                    .resizable()
+                SmallPicture(picture)
                     .scaledToFit()
                     .padding(stage.px(18))
                     .frame(width: stage.px(width), height: stage.px(height))
             } else {
-                Image(decorative: picture, scale: 1)
-                    .resizable()
+                SmallPicture(picture, box: CGSize(width: stage.px(width), height: stage.px(height)))
                     .scaledToFill()
                     .frame(width: stage.px(width), height: stage.px(height))
                     .clipped()

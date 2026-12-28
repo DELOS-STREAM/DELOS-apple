@@ -2180,7 +2180,7 @@ struct BackgroundPreview: View {
             if appearance.heroBackground, let hero {
                 Group {
                     if hero.image != nil {
-                        if let rendered { Image(decorative: rendered, scale: 1).resizable().scaledToFill() }
+                        if let rendered { SmallPicture(rendered).scaledToFill() }
                     } else {
                         PlaceholderArt(hue: hero.hue, hue2: hero.hue2, icon: hero.icon, glyphSize: 100)
                     }

@@ -582,7 +582,7 @@ struct RemoteImage: View {
             Rectangle().fill(colors.surface2.color)
             // What travels between iPhone Duo's layouts is drawn anew on the way: what is in memory is there from its first frame
             if let shown = image ?? fallback ?? (duo == nil ? nil : known) {
-                Image(decorative: shown, scale: 1).resizable().scaledToFill().transition(.opacity)
+                SmallPicture(shown).scaledToFill().transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.3), value: image.map(ObjectIdentifier.init))

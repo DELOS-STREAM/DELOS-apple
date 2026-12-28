@@ -1514,7 +1514,15 @@ struct CardArt: View {
     @State private var animating = false
     /// Some of it is on screen (its scroll view's).
     @State private var visible = false
+    /// It is large enough for a title (``CoverTitle/shown(_:)``); nil until it is laid out.
+    @State private var titled: Bool?
     @Environment(\.duo) private var duo
+    @Environment(\.stage) private var stage
+
+    private struct LoadKey: Equatable {
+        let art: String
+        let titled: Bool?
+    }
 
     /// [onScreen]: a card outside any scroll view (the tablet start card), which no scroll visibility reports, is on screen.
     init(hostID: String, app: HostApp, still: CGImage? = nil, plays: Bool = true, onScreen: Bool = false) {
@@ -1530,8 +1538,8 @@ struct CardArt: View {
         GeometryReader { proxy in
             ZStack {
                 // Drawn anew on the way between iPhone Duo's layouts it has the picture in memory from the first frame
-                if let image = image ?? (duo == nil ? nil : art.cachedCard(hostID: hostID, app: app, wide: false)) {
-                    Image(decorative: image, scale: 1).resizable().scaledToFill()
+                if let image = image ?? (duo == nil ? nil : art.cachedCard(hostID: hostID, app: app, wide: false, titled: CoverTitle.shown(proxy.size.width / stage.scale))) {
+                    SmallPicture(image, box: proxy.size).scaledToFill()
                         .opacity(animating ? 0 : 1)
                         .overlay {
                             AnimatedArtLayer(source: animation, playing: artMotion && plays && visible,
@@ -1542,13 +1550,21 @@ struct CardArt: View {
                     let placeholder = GameArt(hostID: hostID, app: app)
                     PlaceholderArt(hue: placeholder.hue, hue2: placeholder.hue2, icon: placeholder.icon, glyphSize: 320 * proxy.size.width / 300 / 1.13,
                                    glyphRight: -36, glyphTop: 0.24, title: app.title, titleSize: 34 * proxy.size.width / 300,
-                                   titleInset: 26, titleBottom: 26, titleFit: false)
+                                   titleInset: 26, titleBottom: 26, titleFit: true)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
-        .task(id: "\(hostID)#\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") {
+        .onGeometryChange(for: Bool.self) { [scale = stage.scale] in CoverTitle.shown($0.size.width / scale) } action: { titled = $0 }
+        .task(id: LoadKey(art: "\(hostID)#\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))", titled: BundledArtwork.kind(app) == nil ? true : titled)) {
+            // DELOS's own entries have their own cover, like in the library (``Cover``)
+            if BundledArtwork.kind(app) != nil {
+                guard let titled else { return }
+                let own = await art.image(hostID: hostID, app: app, kind: .cover, titled: titled)
+                if !Task.isCancelled { image = own }
+                return
+            }
             image = initialStill
             animation = nil
             animating = false
@@ -2074,7 +2090,7 @@ struct MediaThumb: View {
                 if let picture {
                     ZStack {
                         Rectangle().fill(colors.surface2.color)
-                        Image(decorative: picture, scale: 1).resizable().scaledToFill()
+                        SmallPicture(picture).scaledToFill()
                     }
                     .transition(.opacity)
                 } else if making {
@@ -2253,7 +2269,7 @@ struct OverviewFlight: View {
             let placeholder = GameArt(hostID: hostID, app: app)
             PlaceholderArt(hue: placeholder.hue, hue2: placeholder.hue2, icon: placeholder.icon, glyphSize: 320 * to.width / 300 / 1.13,
                            glyphRight: -36, glyphTop: 0.24, title: app.title, titleSize: 34 * to.width / 300,
-                           titleInset: 26, titleBottom: 26, titleFit: false)
+                           titleInset: 26, titleBottom: 26, titleFit: true)
                 .frame(width: to.width, height: to.height)
                 .modifier(FlightFill(path: path, aspect: to.width / max(to.height, 1), base: to.size, progress: progress))
         }
@@ -2263,7 +2279,8 @@ struct OverviewFlight: View {
     private func picture(_ image: CGImage, path: FlightPath) -> some View {
         let aspect = Double(image.width) / Double(max(image.height, 1))
         let base = OverviewMotion.fillSize(aspect: aspect, box: to.size)
-        return Image(decorative: image, scale: 1).resizable().interpolation(.medium)
+        // Sharp at the larger end of its flight, the card or the slot
+        return SmallPicture(image, box: CGSize(width: max(from.width, to.width), height: max(from.height, to.height)))
             .frame(width: base.width, height: base.height)
             .modifier(FlightFill(path: path, aspect: aspect, base: base, progress: progress))
     }

@@ -145,7 +145,7 @@ struct AvatarBadge: View {
         ZStack {
             AvatarBackground(avatar: avatar)
             // A badge that changes its avatar starts the new one's art from scratch
-            AvatarArt(avatar: avatar, iconSize: iconSize).id(avatar.index)
+            AvatarArt(avatar: avatar, side: stage.px(size), iconSize: iconSize).id(avatar.index)
         }
         .frame(width: stage.px(size), height: stage.px(size))
         .clipShape(Circle())
@@ -174,12 +174,15 @@ struct AvatarBackground: View {
 /// as the image fades in (180 ms); it stays when the asset is missing. An image decoded before is there in the first frame.
 struct AvatarArt: View {
     let avatar: Avatar
+    /// Its circle's width, points: the 384 px illustration is drawn far smaller on a badge.
+    let side: Double
     let iconSize: Double
     @State private var image: CGImage?
     @State private var shown: Bool
 
-    init(avatar: Avatar, iconSize: Double) {
+    init(avatar: Avatar, side: Double, iconSize: Double) {
         self.avatar = avatar
+        self.side = side
         self.iconSize = iconSize
         let cached = AvatarImages.cached(avatar.asset)
         _image = State(initialValue: cached)
@@ -194,9 +197,7 @@ struct AvatarArt: View {
                     .transition(.opacity)
             }
             if let image, shown {
-                Image(decorative: image, scale: 1)
-                    .resizable()
-                    .interpolation(.medium)
+                SmallPicture(image, box: CGSize(width: side, height: side), fit: true)
                     .aspectRatio(contentMode: .fit)
                     .transition(.opacity)
             }
