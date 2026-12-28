@@ -1,0 +1,16 @@
+DELOS contains these libraries, unchanged. Their source code:
+
+libdatachannel 0.25.0 (MPL-2.0)
+https://github.com/paullouisageneau/libdatachannel/tree/af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc
+
+libjuice (MPL-2.0)
+https://github.com/paullouisageneau/libjuice/tree/9924b454794e00237192c799b7d07d9c7b00af2e
+
+libSRTP (BSD-3-Clause)
+https://github.com/cisco/libsrtp/tree/d33b8ffb1491a0b4b58a206889f09800cf7310ab
+
+usrsctp (BSD-3-Clause)
+https://github.com/paullouisageneau/usrsctp/tree/6a768c4618ca2442cfda21064075f84ff94c1863
+
+plog (MIT)
+https://github.com/SergiusTheBest/plog/tree/94899e0b926ac1b0f4750bfbd495167b4a6ae9ef

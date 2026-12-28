@@ -155,6 +155,8 @@ let xboxTargets: [Target] = !xbox ? [] : [
     // XBOX (docs/XBOX.md): its own protocol beside the PlayStation's, and its cloud's library
     .target(
         name: "DelosXbox", dependencies: ["DelosCore", "DelosData", "DelosHost", "DelosInput", "DelosMedia", "CDelosXbox"],
+        // The licences of the libraries under CDelosXbox go wherever these are linked
+        resources: [.copy("Licenses")],
         swiftSettings: strict + xboxParts,
         // A Release build without the variable has the C targets in its package and calls none of them: the linker drops them
         linkerSettings: xboxSwitch == nil ? [.unsafeFlags(["-Xlinker", "-dead_strip"], .when(configuration: .release))] : []
