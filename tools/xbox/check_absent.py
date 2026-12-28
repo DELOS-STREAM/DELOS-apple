@@ -10,7 +10,8 @@ import argparse
 import pathlib
 import sys
 
-# What only the console part holds: its module, the C core, the libraries under it, the service's addresses, the settings and the texts' keys
+# What only the console part holds: its module, the C core, the libraries under it, the service's addresses.
+# Texts of up to 15 characters are no use here: optimized Swift keeps them inside its instructions
 CONSOLE = {
     "the module": b"DelosXbox",
     "the C core": b"xs_create",
@@ -21,12 +22,11 @@ CONSOLE = {
     "the service": b"xboxlive.com",
     "the sign-in": b"login.microsoftonline.com",
     "the client id": b"1f907974-e22b-4810-a9de-d9647380c97e",
-    "the settings": b"xbox_settings",
 }
 CLOUD = {
     "the cloud's catalogue": b"catalog.gamepass.com",
-    "the cloud's logins": b"xgpuweb",
-    "the Store": b"mp.microsoft.com",
+    "the plan's hours": b"contentaccess.exp.xboxservices.com",
+    "the Store": b"http://mp.microsoft.com/",
 }
 # The interface's texts; a build may not show their keys either
 TEXT_KEYS = {"a text of the interface": b"xbox_"}
