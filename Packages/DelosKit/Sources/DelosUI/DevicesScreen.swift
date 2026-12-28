@@ -77,7 +77,7 @@ struct DevicesScreen: View {
                 .duoLines()
                 // The places run top-down and left to right, as Android composes them: the headline, the PCs, then the pair circle
                 .staggerEntrance(index: 0)
-            CircleRow(duoGap: circles?.gap ?? CircleRowLayout.duoGap, duoSide: scale.map { $0 * CircleRowLayout.bigCircle }) {
+            CircleRow(duoGap: circles?.gap ?? CircleRowLayout.duoGap, side: scale.map { $0 * CircleRowLayout.bigCircle }, item: circles?.item) {
                 ForEach(Array(paired.enumerated()), id: \.element.id) { index, host in
                     let active = host.id == activeID
                     FocusItem(

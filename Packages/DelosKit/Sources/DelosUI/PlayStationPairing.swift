@@ -184,7 +184,7 @@ struct PlayStationPairingScreen: View {
     @ViewBuilder private var column: some View {
         if model.step == .find && stage.compact {
             // Smaller before scrolling (L12): the column scrolls only when no variant fits
-            let variants = PlayStationPairingLayout.findVariants(scale: duo.map { $0.lowCircles ?? 1 } ?? stage.compactScale) { side in
+            let variants = PlayStationPairingLayout.findVariants(scale: duo.map { $0.lowCircles ?? 1 } ?? stage.compactScale, wraps: duo != nil) { side in
                 duo == nil && PlayStationPairingLayout.besideFits(findTexts, side: side, stage)
             }
             ViewThatFits(in: .vertical) {
@@ -332,7 +332,7 @@ struct PlayStationPairingScreen: View {
         return VStack(spacing: stage.px(PlayStationPairingLayout.findGap(variant, stage))) {
             if heading { findHeading }
                 CircleRow(beside: variant.beside ? variant.side : nil, gap: variant.wide ? PlayStationPairingLayout.wideGap : CircleRowLayout.gap,
-                          duoGap: circles?.gap ?? CircleRowLayout.duoGap, duoSide: variant.side) {
+                          duoGap: circles?.gap ?? CircleRowLayout.duoGap, side: variant.side, item: item) {
                     ForEach(model.hosts, id: \.address) { host in
                         FocusItem(id: "ps-found-\(host.address)", model: focus, action: {
                             model.selected = host; model.step = .account
@@ -348,8 +348,7 @@ struct PlayStationPairingScreen: View {
                                    meta: L("ps_search_meta"), big: big, width: item, beside: variant.beside, scale: scale, focused: focused)
                     }
                 }
-                // The row beside its labels reaches from edge to edge of the screen; the variant's column stands inside its margins
-                .padding(.horizontal, variant.beside ? -stage.px(CenterColumnLayout.side(stage) + CenterColumnLayout.scrollPad - Compact.margin) : 0)
+                .environment(\.circlesInOneRow, variant.oneRow)
             HStack(spacing: stage.px(48)) {
                 button("ps-address", L("pairing_pc_address"), icon: Symbols.edit) {
                     actions.layers.openDialog(DialogSpec(title: L("pairing_pc_address"), note: L("ps_address_note"),
@@ -695,6 +694,8 @@ enum PlayStationPairingLayout {
         var wide = false
         /// The gaps and the room at the column's ends at their floor.
         var tight = false
+        /// iPhone Duo's rows do not fit: all circles in one that scrolls (``EnvironmentValues/circlesInOneRow``).
+        var oneRow = false
 
         /// The one of a stage that is not compact.
         static let full = FindVariant(steps: .apart, side: CircleRowLayout.bigCircle, big: true)
@@ -705,8 +706,9 @@ enum PlayStationPairingLayout {
     /// heading says the step. The pill for an address, which only DELOS for Apple has, needs more room on a phone: then the labels stand
     /// beside the circles where the whole row fits so ([besideFits] for a circle's size), and the circles get smaller down to
     /// ``StartFit/minCircle``, as on the start screen; a longer row keeps its labels under the circles in wider places. Last the gaps give
-    /// way (L12: text never shrinks).
-    static func findVariants(scale: Double, besideFits: (Double) -> Bool) -> [FindVariant] {
+    /// way (L12: text never shrinks). On iPhone Duo, whose circles stand in several rows ([wraps]), all of them in one row that scrolls come
+    /// after that, large ones again.
+    static func findVariants(scale: Double, wraps: Bool = false, besideFits: (Double) -> Bool) -> [FindVariant] {
         let circle = CircleRowLayout.circle * scale, least = min(StartFit.minCircle, circle)
         let small = max(StartFit.smallCircle * scale, least)
         var variants = [
@@ -719,7 +721,7 @@ enum PlayStationPairingLayout {
         }
         var tightest = variants[variants.count - 1]
         tightest.tight = true
-        return variants + [tightest]
+        return variants + [tightest] + (wraps ? variants.prefix(3).map { var row = $0; row.oneRow = true; return row } : [])
     }
 
     /// The gap between two wide places: their circles are small, so it is only the air between two texts.

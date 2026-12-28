@@ -233,6 +233,47 @@ enum CircleRowLayout {
         min(RowFade.start, StatusBarLayout.edge(safe: safeLeft))
     }
 
+    /// How far the focus look of a circle [side] across reaches past its place [item] wide.
+    static func overhang(_ side: Double, item: Double) -> Double { max(reach(side) - (max(item, side) - side) / 2, 0) }
+
+    /// Where a scrolling row of circles over their labels starts and ends, from its scroll view's edges, which stand [reach] outside the
+    /// column (``RowReach``): the focused ring at the DELOS logo's left edge and at the clock's right edge, on iPhone Duo at its content's
+    /// margins (``logoStart(safeLeft:side:inset:)``, ``clockEnd(safeRight:overhang:)``).
+    static func ends(_ stage: Stage, duo: Bool, side: Double, item: Double, reach: RowReach) -> (start: Double, end: Double) {
+        let over = overhang(side, item: item)
+        if duo { return (max(reach.leading, Duo.margin) + over, max(reach.trailing, Duo.margin) + over) }
+        return (StatusBarLayout.edge(safe: stage.safe.leading) + over, clockEnd(safeRight: stage.safe.trailing, overhang: over))
+    }
+
+    /// The least room at both ends of a row that stands still, inside its column: the focused ring of the first and the last circle stays on
+    /// the screen, clear of its edge. A compact stage's margins hold it already.
+    static func endRoom(_ stage: Stage, side: Double, item: Double, reach: RowReach) -> Double {
+        let safe = max(stage.safe.leading, stage.safe.trailing), air = stage.compact ? FocusSpacing.clearance : FocusSpacing.air
+        return max(safe + air + overhang(side, item: item) - min(reach.leading, reach.trailing), 0)
+    }
+
+    /// The end fade of a scrolling row on iPhone Duo, whose column is narrow (Android `EDGE`).
+    static let duoFade = Compact.margin
+
+    /// The least part of the circle at the cut edge that shows, the least that is cut of its place (one that is all but whole does not tell that
+    /// the row goes on), and the widest gap that makes room for it (Android `PEEK`, `CUT`, `MAX_GAP`).
+    static let peek = 60.0, cut = 40.0, maxGap = 120.0
+
+    /// How much of the first place cut by [limit] (the room from the first place's edge to the scroll view's) shows where places [item] wide
+    /// stand [gap] apart; -1 where it looks whole (Android `cutPeek`).
+    static func cutPeek(item: Double, gap: Double, limit: Double) -> Double {
+        let shown = limit.truncatingRemainder(dividingBy: item + gap)
+        return shown >= item || shown > item - cut ? -1 : shown
+    }
+
+    /// The least gap from [tight] on that shows ``peek`` of the circle, [side] across in its place, at the cut edge of a row that scrolls; the
+    /// one that shows the most where none does (Android `peekGap`; all places are as wide here, so both ends are the same).
+    static func peekGap(item: Double, side: Double, limit: Double, tight: Double) -> Double {
+        let least = peek + max(item - side, 0) / 2
+        let gaps = stride(from: tight, through: max(maxGap, tight), by: 1).map { (gap: $0, shown: cutPeek(item: item, gap: $0, limit: limit)) }
+        return (gaps.first { $0.shown >= least } ?? gaps.max { $0.shown < $1.shown })?.gap ?? tight
+    }
+
     /// The air above and below a compact stage's row of circles (the ring next to the headline).
     static let ringAir = 16.0
 
@@ -240,34 +281,75 @@ enum CircleRowLayout {
     static let glowRoom = 84.0
 }
 
+/// How far a scrolling row reaches over its column's margins, stage pixels, so its cut edges are the screen's own (iPhone Duo: the rail's or
+/// the fold). Set by what pads the column.
+struct RowReach: Equatable {
+    var leading = 0.0, trailing = 0.0
+    /// The width between the edges the row then reaches to.
+    var width = 0.0
+
+    init(leading: Double = 0, trailing: Double = 0, width: Double = 0) { (self.leading, self.trailing, self.width) = (leading, trailing, width) }
+    init(_ both: Double, _ stage: Stage) { (leading, trailing, width) = (both, both, stage.width) }
+}
+
+extension EnvironmentValues {
+    @Entry var rowReach = RowReach()
+    /// On iPhone Duo the circles in here stand in one row, which scrolls where they do not fit it: there is no room for a second one. Else they
+    /// wrap (``CircleFlow``).
+    @Entry var circlesInOneRow = false
+}
+
+/// The places on the start screen where a finger's sideways drag scrolls a row and turns no page (window points).
+struct ScrollingRows: PreferenceKey {
+    static let defaultValue: [CGRect] = []
+    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() }
+}
+
 /// A row of circles in the middle of the stage; it scrolls sideways when they do not fit (Android `Circles`). Items whose labels
-/// stand beside their circles of [beside] px are centred on the row's middle line, in a ``LogoRow`` on every shape.
+/// stand beside their circles of [beside] px are centred on the row's middle line, in a ``LogoRow`` on every shape. A row that scrolls is
+/// lined up with the status bar like that one (``LogoScroll``).
 struct CircleRow<Content: View>: View {
     var beside: Double? = nil
     /// The gap between two items whose labels stand under their circles.
     var gap = CircleRowLayout.gap
-    /// iPhone Duo's gap between two items side by side, and the circles' size, which decides the gap between two rows.
+    /// iPhone Duo's gap between two items side by side.
     var duoGap = CircleRowLayout.duoGap
-    var duoSide: Double?
+    /// The circles' size and their places' width (nil: a big circle's, an item's own).
+    var side: Double?
+    var item: Double?
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
     @Environment(\.duo) private var duo
+    @Environment(\.rowReach) private var reach
+    @Environment(\.circlesInOneRow) private var oneRow
 
     var body: some View {
         if let beside {
             let c = CircleRowLayout.self
-            // Lined up with the status bar on every shape (owner, 2026-12-15); a compact stage's column keeps 48 px at each side,
-            // which the row reaches over, so its ends are the screen's own (Android Controls.kt `Circles(beside)`)
+            // Lined up with the status bar on every shape (owner, 2026-12-15); the row reaches over its column's margins, so its ends are
+            // the screen's own (Android Controls.kt `Circles(beside)`)
             LogoRow(start: c.logoStart(safeLeft: stage.safe.leading, side: beside),
                     end: c.clockEnd(safeRight: stage.safe.trailing, overhang: c.labelSlide)) {
                 HStack(alignment: .center, spacing: stage.px(c.gap)) { content() }
             }
-            .padding(.horizontal, stage.compact ? -stage.px(Compact.margin) : 0)
+            .modifier(OverMargins(reach: reach))
             .glideRingHost(focusScale: c.focusScale, ring: c.ring, gap: c.ringGap)
-        } else if duo != nil {
-            // iPhone Duo: every circle is in sight, in as many rows as they need
-            CircleFlow(gap: stage.px(duo?.pose == .tent ? min(duoGap, CircleRowLayout.duoTentGap) : duoGap), rowGap: stage.px(max(CircleRowLayout.duoRowGap, duoSide.map { duo?.overCircles($0) ?? 0 } ?? duo?.overBig() ?? 0))) { content() }
+        } else if let duo {
+            // iPhone Duo: every circle is in sight, in as many rows as they need, or all of them in one row that scrolls
+            let gap = duo.pose == .tent ? min(duoGap, CircleRowLayout.duoTentGap) : duoGap
+            let flow = CircleFlow(gap: stage.px(gap), rowGap: stage.px(max(CircleRowLayout.duoRowGap, side.map { duo.overCircles($0) } ?? duo.overBig()))) { content() }
                 .glideRingHost(focusScale: CircleRowLayout.focusScale, ring: CircleRowLayout.ring, gap: CircleRowLayout.ringGap)
+            if oneRow {
+                ViewThatFits(in: .horizontal) {
+                    flow
+                    let start = CircleRowLayout.ends(stage, duo: true, side: circle, item: place, reach: reach).start
+                    let peek = CircleRowLayout.peekGap(item: place, side: circle, limit: reach.width - start, tight: gap)
+                    scrolling(HStack(alignment: .top, spacing: stage.px(peek)) { content() }
+                        .glideRingHost(focusScale: CircleRowLayout.focusScale, ring: CircleRowLayout.ring, gap: CircleRowLayout.ringGap))
+                }
+            } else {
+                flow
+            }
         } else {
             // The 40 px around the circles keep the ring and glow of the first and last from being cut where the row scrolls; they
             // take no room in the layout (Android's scroll area gives them back: `bleed`), so the heading keeps its distance
@@ -276,11 +358,30 @@ struct CircleRow<Content: View>: View {
                 // One focus ring glides between the circles
                 .glideRingHost(focusScale: CircleRowLayout.focusScale, ring: CircleRowLayout.ring, gap: CircleRowLayout.ringGap)
             ViewThatFits(in: .horizontal) {
-                row
-                // The cut edges fade over 40 px where circles go on behind them; the mask reaches over the glow room
-                FocusScroll(axis: .horizontal, fades: FadeEdges(40), bleed: 40, dissolves: .parts) { row }.scrollClipDisabled().leavesFocusToItems()
+                row.padding(.horizontal, stage.px(CircleRowLayout.endRoom(stage, side: circle, item: place, reach: reach)))
+                scrolling(row)
             }
         }
+    }
+
+    private var circle: Double { side ?? CircleRowLayout.bigCircle }
+    private var place: Double { max(item ?? CircleRowLayout.itemWidth, circle) }
+
+    private func scrolling(_ row: some View) -> some View {
+        let ends = CircleRowLayout.ends(stage, duo: duo != nil, side: circle, item: place, reach: reach)
+        return LogoScroll(start: ends.start, end: ends.end, fade: duo == nil ? nil : FadeEdge(solid: CircleRowLayout.duoFade),
+                          room: duo == nil ? nil : "circles") { row }
+            .modifier(OverMargins(reach: reach))
+    }
+}
+
+/// A row wider than its column by [reach].
+private struct OverMargins: ViewModifier {
+    let reach: RowReach
+    @Environment(\.stage) private var stage
+
+    func body(content: Content) -> some View {
+        content.padding(.leading, -stage.px(reach.leading)).padding(.trailing, -stage.px(reach.trailing))
     }
 }
 
@@ -337,22 +438,41 @@ struct LogoRow<Row: View>: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let c = CircleRowLayout.self
         let row = row()
         ViewThatFits(in: .horizontal) {
             // While it fits, the row keeps the start's room at both ends, so it stays centred
             row.padding(.horizontal, stage.px(start))
-            FocusScroll(axis: .horizontal,
-                        fades: FadeEdges(start: FadeEdge(solid: c.logoStartFade(safeLeft: stage.safe.leading)),
-                                         end: FadeEdge(solid: RowFade.endSolid, clear: RowFade.endClear)),
-                        dissolves: .parts, anchor: start) {
-                row.padding(.leading, stage.px(start)).padding(.trailing, stage.px(end))
-                    .padding(.vertical, stage.px(c.glowRoom))
-            }
-            .padding(.vertical, -stage.px(c.glowRoom))
-            .scrollClipDisabled()
-            .leavesFocusToItems()
+            LogoScroll(start: start, end: end) { row }
         }
+    }
+}
+
+/// The scroll view of a ``LogoRow``: the focused item glides to [start], the last one stops at [end]. The scroll view reaches
+/// ``CircleRowLayout/glowRoom`` above and below the row, so a glow is never cut. [fade]: the end's, the home row's by default.
+struct LogoScroll<Row: View>: View {
+    let start: Double
+    let end: Double
+    var fade: FadeEdge?
+    /// Its name among what travels between iPhone Duo's layouts (``DuoRoom``).
+    var room: String?
+    @ViewBuilder let row: () -> Row
+    @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
+
+    var body: some View {
+        let c = CircleRowLayout.self
+        // Never over the focused ring: on iPhone Duo it stands at the content's margin
+        let startFade = duo == nil ? c.logoStartFade(safeLeft: stage.safe.leading) : min(RowFade.start, Duo.margin)
+        FocusScroll(axis: .horizontal,
+                    fades: FadeEdges(start: FadeEdge(solid: startFade), end: fade ?? FadeEdge(solid: RowFade.endSolid, clear: RowFade.endClear)),
+                    dissolves: .parts, anchor: start, room: room) {
+            row().padding(.leading, stage.px(start)).padding(.trailing, stage.px(end))
+                .padding(.vertical, stage.px(c.glowRoom))
+        }
+        .padding(.vertical, -stage.px(c.glowRoom))
+        .scrollClipDisabled()
+        .leavesFocusToItems()
+        .background { GeometryReader { Color.clear.preference(key: ScrollingRows.self, value: [$0.frame(in: .global)]) } }
     }
 }
 
@@ -404,7 +524,7 @@ struct PairPCScreen: View {
             .duoLines()
             // The places run top-down and left to right, as Android composes them: the headline, the PCs found, then the two actions
             .staggerEntrance(index: 0)
-            CircleRow(duoGap: circles?.gap ?? CircleRowLayout.duoGap, duoSide: scale.map { $0 * CircleRowLayout.bigCircle }) {
+            CircleRow(duoGap: circles?.gap ?? CircleRowLayout.duoGap, side: scale.map { $0 * CircleRowLayout.bigCircle }, item: circles?.item) {
                 ForEach(Array(shown.enumerated()), id: \.element.id) { index, host in
                     FocusItem(
                         id: Self.hostFocusID(host.id), model: focus, menu: { Self.menu(host, onPin: onHost, onCode: onCode) },

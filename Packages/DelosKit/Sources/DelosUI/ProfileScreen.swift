@@ -128,7 +128,7 @@ struct ProfileScreen: View {
     private var over: Double { small.flatMap { duo?.overCircles($0.side) } ?? 0 }
 
     private var circles: some View {
-            CircleRow(duoGap: small?.gap ?? CircleRowLayout.duoGap, duoSide: small?.side) {
+            CircleRow(duoGap: small?.gap ?? CircleRowLayout.duoGap, side: small?.side ?? CircleRowLayout.circle, item: small?.item) {
                 FocusItem(id: "change-avatar", model: focus, action: onChangeAvatar) { focused in
                     CircleItem(icon: Symbols.face, label: L("profile_change_avatar"), big: false, diameter: small?.side, width: small?.item, spill: small == nil ? 0 : 40, focused: focused)
                 }

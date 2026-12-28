@@ -11,8 +11,8 @@ struct DuoStartFit: Equatable {
     static let chipLeading = 270.0
     static let bigSide = 184.0, leastSide = 100.0, leastOpen = 76.0, leastGap = 32.0, mostGap = 60.0
 
-    /// Above the fold of the clamshell: the most circles in one row over their names, and the pill's distance from the fold.
-    static let lowItems = 4, lowBottom = 36.0
+    /// Above the fold of the clamshell: the pill's distance from the fold.
+    static let lowBottom = 36.0
 
     /// The circles' diameter, the gap between two blocks, and the internet play line's room.
     let side: Double, gap: Double, status: Double

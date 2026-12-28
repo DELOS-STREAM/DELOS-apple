@@ -101,7 +101,7 @@ struct PlayStationStartContent: View {
                 if let on = side.internetPlay { PlayStationInternetLine(on: on).duoTravel("internet-play", wraps: true, anchor: .top).staggerEntrance(index: 1) }
             }
         } circles: { plan in
-            CircleRow(beside: plan.beside, duoGap: plan.duoGap) {
+            CircleRow(beside: plan.beside, duoGap: plan.duoGap, side: plan.fit.side, item: plan.item(in: side.items.count)) {
                 ForEach(Array(consoles.enumerated()), id: \.element.id) { index, console in
                     FocusItem(id: "ps-\(console.id)", model: focus, moves: StartFocus.moves(duo, to: StartFocus.psSettings), menu: { menu(console) }, action: {
                         (launcher ?? PendingPlayStationLauncher(toasts: actions.toasts)).start(console: console)

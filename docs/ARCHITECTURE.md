@@ -150,6 +150,7 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
     window: in a scroll view's content nothing reports what moves around it (a screen that comes in). `scrollEdgeFade(…, room:)` tells what is seen
     (`duoRoomWindow`) and opens its mask from the old part to the new one on the way (`DuoRoomGate`), and the items' dissolve is off, whose layers would cut
     what comes from outside of its item. Such a scroll view needs `scrollClipDisabled`. Game info's page has a mask of its own (`DuoRoomEdge`).
+    A row that scrolls sideways (the circles) moves whole, its faded ends with it (`DuoCut.moving`), and what was scrolled out of sight stays unseen.
   - **An old look** is drawn from the content as the element's body had it last (`DuoOwner.picture`), kept as the movement starts. `duoTravel` therefore stands
     on a view, never on the `content` of a view modifier, which draws nothing elsewhere. A removal's own fade in a scene would show the view at the new
     layout's place: `duoFade(in:out:travels:)` ends it at once.
@@ -166,7 +167,7 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
     the place at once, on its focused row (`SettingsListScroll`), and each row's icon, name, value, control and badges are elements of their own
     (`SettingRow.element(_:)`), as are the plate, the tabs and the help. It starts with the rows that the display has room for (`PacedRows.seen`).
   - A list with an anchor brings its focused item to its line once the item is laid out and at rest (`FocusReveal.settle`), so every pose rests where a
-    fresh start does.
+    fresh start does. A row whose gaps change with the pose is put there with the next frame (`FocusScroll`): folded, nothing travels that would hide a glide.
 - **The focus** stays on its item through every change of the pose. An item that is drawn anew leaves and registers again; `FocusModel.unregister` waits
   for it while `DuoDevice.settling`. A variant of `ViewThatFits` keeps its state while another one is shown and comes back with the frame it had, which no
   geometry change reports: `FocusItem` then registers that frame again as it appears.
@@ -2489,6 +2490,14 @@ element and the gap is filled with the background color; the glow is a box-shado
 the chip's `14 / 40 / -12`; `focusLook(glowSpread:gap:)`), drawn as a blurred, shrunk copy of the element's shape and
 never under the element itself (its glass would show it through). A focused cover also has the online pulse. The circles of
 a row (`CircleRow`) share one ring that glides to the focused one over 560 ms (`GlideRing`, `glideRingHost`).
+
+**Long rows of circles.** A row stands still in the middle while it fits with the focused ring of its first and last circle on the screen
+(`CircleRowLayout.endRoom`). Else it scrolls (`LogoScroll`): the focused circle glides to the start, its ring at the logo's left edge, the last one stops
+at the clock's right edge, and 84 px over and under the row are left for the glow (`glowRoom`). The row reaches over its column's margins to the edges of
+the screen (`rowReach`). On iPhone Duo the start screen has all circles in one row in every pose; Devices, pairing and the found consoles have as many rows
+as fit over what follows, and one row that scrolls where they do not (`circlesInOneRow`). There the gap grows until the circle at the cut edge shows and is
+clearly cut (`peekGap`, Android's `CircleRowFit.kt`), so the row tells that it goes on. A finger that drags such a row turns no page of the start screen
+(`ScrollingRows`). `LongRowTests` checks one to eight PCs on every shape: nothing of a focused circle crosses an edge, the pill or the notice.
 
 ## Readable colours
 

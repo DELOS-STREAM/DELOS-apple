@@ -32,6 +32,8 @@ struct StartScreen: View {
     @State private var swipeRefused = false
     /// A swipe let go is settling on its page.
     @State private var swipeSettling = false
+    /// Where a row of circles scrolls sideways itself: a drag that begins there is the row's.
+    @State private var scrollingRows: [CGRect] = []
     /// A tablet's card follows the circle the focus is on (a PC's id or "pair"); the pill keeps the last one (Android `cardKey`).
     @State private var cardKey: String?
 
@@ -202,19 +204,23 @@ struct StartScreen: View {
             .clipShape(Rectangle().inset(by: stage.duo == nil || position == nil ? -2 * width : 0))
             #if !os(tvOS)
             .simultaneousGesture(worldSwipe(width: width))
+            .onPreferenceChange(ScrollingRows.self) { rows in Task { @MainActor in scrollingRows = rows } }
             #endif
         }
     }
 
     #if !os(tvOS)
     /// A sideways touch drag moves the pages 1:1; let go, it settles on the nearer page, or on the other one when flung
-    /// toward it (``WorldSwipe``). A drag that starts vertical is no swipe.
+    /// toward it (``WorldSwipe``). A drag that starts vertical is no swipe, nor one on a row that scrolls (StartWorldSwipe.kt:109-110).
     private func worldSwipe(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 12)
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
             .onChanged { value in
                 guard pairing == nil, !swipeSettling, !swipeRefused else { return }
                 let t = value.translation
-                if playStation.swipe == nil, abs(t.height) >= abs(t.width) { swipeRefused = true; return }
+                if playStation.swipe == nil, abs(t.height) >= abs(t.width) || scrollingRows.contains(where: { $0.contains(value.startLocation) }) {
+                    swipeRefused = true
+                    return
+                }
                 playStation.swipe = WorldSwipe.position(from: playStation.active, dx: t.width, width: width)
             }
             .onEnded { value in
@@ -269,7 +275,7 @@ struct StartScreen: View {
         return StartColumn(title: Self.title(profile?.name), sides: [pcSide, PlayStationStartContent.side(playStation)]) { plan in
             StartHeading(title: Self.title(profile?.name), sub: pcSide.sub, statusRoom: plan.fit.statusRoom)
         } circles: { plan in
-            CircleRow(beside: plan.beside, duoGap: plan.duoGap) {
+            CircleRow(beside: plan.beside, duoGap: plan.duoGap, side: plan.fit.side, item: plan.item(in: pcSide.items.count)) {
                 ForEach(Array(paired.enumerated()), id: \.element.id) { index, host in
                     let item = pcSide.items[index]
                     // Keyed by the PC (the ForEach's id): when the order changes (a PC comes online), a circle's state and
@@ -796,6 +802,8 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
         ZStack {
             if stage.duo != nil { if let duo { shown(duo.fit, plan: duo.plan) } } else if let plan { shown(plan) }
         }
+        // The column holds one row of circles: over it stands the heading, under it the pill and the notice
+        .environment(\.circlesInOneRow, true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(alignment: .topLeading) { probes.hidden().accessibilityHidden(true).allowsHitTesting(false).environment(\.duoScene, nil) }
     }
@@ -808,8 +816,8 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
 
     private var noticeWidth: Double { StartFit.noticeWidth(width, pill: Double(measured[.pill]?.width ?? 0)) }
 
-    /// iPhone Duo's clamshell, with as many circles as stand in one row over their names.
-    private var seated: Bool { pose?.pose == .clamshell && sides.allSatisfy { $0.items.count <= DuoStartFit.lowItems } }
+    /// iPhone Duo's clamshell: the circles stand in one row over their names, which scrolls where they are many.
+    private var seated: Bool { pose?.pose == .clamshell }
 
     /// The most circles on one side.
     private var most: Int { sides.map(\.items.count).max() ?? 0 }
@@ -870,6 +878,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
             circles(plan).frame(height: stage.px(fit.item), alignment: .top).padding(.vertical, stage.px(fit.gap))
             pill(plan)
         }
+        .environment(\.rowReach, RowReach((stage.width - width) / 2, stage))
         .frame(width: stage.px(width))
         .padding(.leading, stage.px((stage.width - width) / 2))
         .padding(.top, stage.px(fit.top))
@@ -899,6 +908,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
                     Spacer(minLength: 0)
                     pill(plan)
                 }
+                .environment(\.rowReach, RowReach(stage.duoSide ?? Compact.margin, stage))
                 .padding(.horizontal, stage.px(stage.duoSide ?? Compact.margin))
                 .padding(.top, stage.px(stage.contentArea().top))
                 .padding(.bottom, stage.px(DuoStartFit.lowBottom))
@@ -910,6 +920,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
                     Spacer(minLength: 0)
                     card(0)
                 }
+                .environment(\.rowReach, RowReach(stage.duoSide ?? Compact.margin, stage))
                 .padding(.horizontal, stage.px(stage.duoSide ?? Compact.margin))
                 .contentAreaPadding()
                 .entranceScope()
@@ -920,6 +931,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
             // The start screen's whole column, as the centred column: the plain fade (Controls.kt:152; whole-screen scroll no)
             FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false, room: pose == nil ? nil : CenterColumnLayout.room) {
                 blocks.padding(.vertical, stage.px(StartFit.ringRoom)).frame(maxWidth: .infinity)
+                    .environment(\.rowReach, RowReach(stage.compact ? Compact.margin : 0, stage))
             }
             .leavesFocusToItems()
             .scrollClipDisabled(pose != nil)
@@ -941,6 +953,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
         case .beside, .besideSmall, .besideNotice:
             // Its headline and circles enter one after the other; measured at its full height, it never scrolls
             blocks
+                .environment(\.rowReach, RowReach(stage.compact ? Compact.margin : 0, stage))
                 .fixedSize(horizontal: false, vertical: true)
                 // A compact stage keeps its 48 px margins
                 .padding(.horizontal, stage.px(stage.compact ? Compact.margin : 0))
@@ -1420,6 +1433,9 @@ public struct DelosRoot: View {
         .onPreferenceChange(VideoCoversBackdrop.self) { videoCoversBackdrop = $0 }
         .onPreferenceChange(DuoRailActions.self) { railActions = $0 }
         #if os(iOS)
+        #if DEBUG
+        .modifier(DemoDuoFrame())
+        #endif
         .background { DuoProbe().ignoresSafeArea() }
         // The one place where a pose becomes a layout: what stays does not move, the rest follows in this animation
         .onChange(of: DuoDevice.shared.window, initial: true) { old, now in
@@ -1612,6 +1628,7 @@ public struct DelosRoot: View {
                 await DemoHarness.waitForTarget(navigator: navigator, actions: actions)
                 if DemoHarness.streamMenu(step.command, navigator: navigator, router: router) { continue }
                 if await DemoHarness.sideDrag(step.command, router: router) { continue }
+                if await DemoHarness.duo(step.command) { continue }
                 if await DemoHarness.secondaryClick(step.command, router: router) { continue }
                 if DemoHarness.tap(step.command, navigator: navigator, router: router) { continue }
                 if DemoHarness.hover(step.command) { continue }

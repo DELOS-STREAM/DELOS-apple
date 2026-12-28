@@ -206,7 +206,8 @@ marked by a green dot and pulse. Manual address entry is available separately. A
 to three lines, with the dot before its first word (`CircleItem(sentence:)`).
 On a compact stage the step gets smaller before it scrolls (`PlayStationPairingLayout.findVariants`): first the big and the normal circles
 with and without the step line, then the labels beside the circles where the row fits so, else under smaller circles in wider places, last
-with the least gaps. The heading and the address pill stay whole.
+with the least gaps. The heading and the address pill stay whole. On iPhone Duo the circles stand in rows while those fit, then all in one row that
+scrolls, large again.
 
 The PlayStation side follows the player's theme (owner, 2026-12-27); its loader and exit stay dark in both
 ([The PlayStation side's theme](ARCHITECTURE.md#the-playstation-sides-theme)).

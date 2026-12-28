@@ -18,6 +18,13 @@ enum CenterColumnLayout {
         stage.duo == nil ? (side(stage), side(stage)) : SettingsHeaderLayout.edges(stage)
     }
 
+    /// How far a row in the column may reach over these margins: to the screen's edges, on iPhone Duo to the rail.
+    static func reach(_ stage: Stage) -> RowReach {
+        let sides = sides(stage)
+        let trailing = stage.duo == nil ? sides.right : Duo.margin
+        return RowReach(leading: sides.left, trailing: trailing, width: stage.width - sides.right + trailing)
+    }
+
     /// The scrolling column among what travels between iPhone Duo's layouts (``DuoRoom``).
     static let room = "column"
 
@@ -30,7 +37,13 @@ extension View {
     /// (L12, smaller before scrolling). Put the variants in a `ViewThatFits(in: .vertical)` from the largest down and end it with
     /// the scrolling ``CenterColumn``, used only when no variant fits.
     func compactVariant(_ stage: Stage, pad: Double = CenterColumnLayout.scrollPad) -> some View {
-        fixedSize(horizontal: false, vertical: true)
+        var reach = CenterColumnLayout.reach(stage)
+        if stage.duo == nil {
+            reach.leading += CenterColumnLayout.scrollPad
+            reach.trailing += CenterColumnLayout.scrollPad
+        }
+        return fixedSize(horizontal: false, vertical: true)
+            .environment(\.rowReach, reach)
             .entranceScope()
             .frame(maxWidth: .infinity)
             .padding(.leading, stage.px(CenterColumnLayout.sides(stage).left + (stage.duo == nil ? CenterColumnLayout.scrollPad : 0)))
@@ -41,7 +54,8 @@ extension View {
 }
 
 /// A ``CenterColumn`` of circles. On the unfolded iPhone Duo, where a long language needs more lines, the circles get smaller before the column scrolls
-/// (L12): [content] is given their factor. One structure closed and unfolded, so what fits in both glides from one to the other.
+/// (L12): [content] is given their factor. One structure closed and unfolded, so what fits in both glides from one to the other. Where their rows do not
+/// fit the area, all circles stand in one row that scrolls sideways, at their own size (lead, 2026-12-28).
 struct CircleColumn<Content: View>: View {
     /// How many circles there are: with another number they start at their own size again.
     let count: Int
@@ -64,8 +78,9 @@ struct CircleColumn<Content: View>: View {
                         self.factor = max(self.factor - 0.1, Self.least)
                     }
                     .frame(maxHeight: duo.unfolded && factor > Self.least ? stage.px(room) : nil)
+                column(1, duo).fixedSize(horizontal: false, vertical: true).environment(\.circlesInOneRow, true)
                 FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false, room: CenterColumnLayout.room) {
-                    column(factor, duo).padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
+                    column(factor, duo).padding(.vertical, stage.px(CenterColumnLayout.scrollPad)).environment(\.circlesInOneRow, true)
                 }
                 .leavesFocusToItems()
                 // Its mask cuts it, wider while its items travel in from outside
@@ -84,6 +99,7 @@ struct CircleColumn<Content: View>: View {
 
     private func column(_ factor: Double, _ duo: Duo) -> some View {
         VStack(spacing: stage.px(CenterColumnLayout.gap(48, min: duo.overBig(factor), stage))) { content(factor) }
+            .environment(\.rowReach, CenterColumnLayout.reach(stage))
             .frame(maxWidth: .infinity)
             .entranceScope()
     }
@@ -106,6 +122,7 @@ struct CenterColumn<Content: View>: View {
     var body: some View {
         if stage.compact {
             let column = VStack(spacing: stage.px(CenterColumnLayout.gap(gap, min: minGap, stage)), content: content)
+                .environment(\.rowReach, CenterColumnLayout.reach(stage))
                 .frame(maxWidth: .infinity)
                 .entranceScope()
             ViewThatFits(in: .vertical) {
