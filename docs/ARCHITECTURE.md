@@ -2506,7 +2506,7 @@ Text reads in every palette, both themes, with Material You's hues and in the Pl
 ### The theme and the system's mode
 
 The theme is Auto, Light or Dark (Android `docs/DESIGN_SYSTEM.md`, C4; owner, 2026-12-27) on iPhone, iPad, Apple TV and the Mac: each of them has
-a dark / light mode the player can change. Dark is the default. `AutoThemeTests` and `AppearanceTests` check it.
+a dark / light mode the player can change. Auto is the default (owner, 2026-12-28); a saved profile that holds Light or Dark keeps it. `AutoThemeTests` and `AppearanceTests` check it.
 
 | What | Where |
 |---|---|

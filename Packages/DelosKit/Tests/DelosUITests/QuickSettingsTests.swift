@@ -24,7 +24,7 @@ import Testing
 
     @Test func theRowsShowTheCurrentValues() {
         var appearance = Appearance()
-        appearance.dark = false
+        appearance.theme = .light
         appearance.background = .aurora
         appearance.sounds = false
         let rows = QuickSettings.rows(appearance)
@@ -46,10 +46,10 @@ import Testing
 
     @Test func steppingChangesOnlyTheRowsSetting() throws {
         let start = Appearance()
-        let light = try #require(QuickSettings.step(AppearanceForm.theme, by: -1, from: start))
+        let light = try #require(QuickSettings.step(AppearanceForm.theme, by: 1, from: start))
         #expect(light.theme == .light && light.background == start.background && light.sounds == start.sounds)
         let quiet = try #require(QuickSettings.step(AppearanceForm.sounds, by: 1, from: start))
-        #expect(!quiet.sounds && quiet.dark)
+        #expect(!quiet.sounds && quiet.theme == start.theme)
         let still = try #require(QuickSettings.step(AppearanceForm.haptics, by: -1, from: start))
         #expect(!still.haptics)
     }

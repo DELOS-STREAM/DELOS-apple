@@ -29,15 +29,15 @@ import Testing
         }
     }
 
-    /// Settings, its help beside iPhone Duo's list and the side menu name the same three, Auto first; Dark stays the default.
+    /// Settings, its help beside iPhone Duo's list and the side menu name the same three, Auto first and by default.
     @Test func everyPlaceOffersAutoLightAndDark() throws {
         let row = AppearanceForm(appearance: Appearance()).rows(.appearance)[0]
         let quick = try #require(QuickSettings.rows(Appearance()).first)
-        for value in [row.value, quick.value] { #expect(value == .choice(label: "Dark", options: ["Auto", "Light", "Dark"], selected: 2)) }
+        for value in [row.value, quick.value] { #expect(value == .choice(label: "Auto", options: ["Auto", "Light", "Dark"], selected: 0)) }
         #expect(AppearanceForm(appearance: look(.auto)).rows(.appearance)[0].help == "Auto\n" + L("settings_native_help_theme_auto"))
         #expect(AppearanceForm(appearance: Appearance()).explanations(AppearanceForm.theme)
             == [L("settings_native_help_theme_auto"), L("settings_native_help_theme_light"), L("settings_native_help_theme_dark")])
-        #expect(QuickSettings.step(AppearanceForm.theme, by: 1, from: Appearance())?.theme == .auto)
+        #expect(QuickSettings.step(AppearanceForm.theme, by: 1, from: look(.dark))?.theme == .auto)
         #expect(QuickSettings.step(AppearanceForm.theme, by: -1, from: look(.auto))?.theme == .dark)
     }
 
