@@ -1,6 +1,7 @@
 #if DELOS_XBOX
 import CryptoKit
 import Foundation
+import Synchronization
 
 /// A region host of the streaming service (2.4).
 package struct XboxRegion: Equatable, Sendable {
@@ -37,24 +38,26 @@ package final class XboxTokens: @unchecked Sendable {
     private let log: XboxLog
     private let lock = NSRecursiveLock()
     // Also here, for a device whose Keychain cannot keep it: the sign-in then lasts as long as the app
-    private var refresh: String?
+    private let kept: Mutex<String?>
+    private var refresh: String? {
+        get { kept.withLock { $0 } }
+        set { kept.withLock { $0 = newValue } }
+    }
     private var access: XboxAccessToken?
     private var grants: [XboxOffering: XboxGrant] = [:]
 
     init(_ http: any XboxHttp, _ clock: any XboxClock, _ store: any XboxStore, _ log: XboxLog) {
         (self.http, self.clock, self.store, self.log) = (http, clock, store, log)
-        refresh = store.refreshToken
+        kept = Mutex(store.refreshToken)
     }
 
-    var signedIn: Bool { lock.withLock { refresh != nil } }
+    /// Never waits for a call that runs.
+    var signedIn: Bool { refresh != nil }
 
     /// Takes the tokens of a finished sign-in. Nothing of the account before stays, also when the new one brings no refresh token.
     func signIn(_ token: XboxAccessToken) {
         lock.withLock {
-            grants = [:]
-            refresh = nil
-            store.refreshToken = nil
-            store.account = nil
+            forget()
             accept(token)
         }
     }
@@ -64,12 +67,17 @@ package final class XboxTokens: @unchecked Sendable {
     func signOut() -> @Sendable () -> Void {
         lock.withLock {
             let gone = refresh
-            refresh = nil
-            access = nil
-            grants = [:]
-            store.refreshToken = nil
+            forget()
             return { self.restore(gone) }
         }
+    }
+
+    private func forget() {
+        refresh = nil
+        access = nil
+        grants = [:]
+        store.refreshToken = nil
+        store.account = nil
     }
 
     private func restore(_ token: String?) {
@@ -98,7 +106,7 @@ package final class XboxTokens: @unchecked Sendable {
         let step = "token renewal"
         let asked = clock.now()
         let answer = try http.call(.form(step, XboxConstants.tokenURL, ["grant_type": "refresh_token", "client_id": XboxConstants.clientID,
-                                                                        "refresh_token": kept(step), "scope": XboxConstants.scope]), log)
+                                                                        "refresh_token": keptToken(step), "scope": XboxConstants.scope]), log)
         if !answer.ok, errorCode(answer.body) == "invalid_grant" {
             // Microsoft no longer accepts the kept sign-in: it goes. Any other refusal keeps it
             log.line("\(step): HTTP \(answer.code) invalid_grant, signed out")
@@ -111,7 +119,7 @@ package final class XboxTokens: @unchecked Sendable {
         return token.access
     }
 
-    private func kept(_ step: String) throws(XboxException) -> String {
+    private func keptToken(_ step: String) throws(XboxException) -> String {
         guard let refresh else { throw XboxException(.signedOut, step) }
         return refresh
     }
@@ -192,7 +200,7 @@ package final class XboxTokens: @unchecked Sendable {
             let step = "transfer token"
             let asked = clock.now()
             let answer = try http.call(.form(step, XboxConstants.transferTokenURL, ["client_id": XboxConstants.clientID, "grant_type": "refresh_token",
-                                                                                   "refresh_token": kept(step), "scope": XboxConstants.transferScope]), log)
+                                                                                   "refresh_token": keptToken(step), "scope": XboxConstants.transferScope]), log)
             // A refusal for this one purpose does not say that the sign-in is over: the next renewal tells
             _ = try answer.objectOrFail(step, log)
             guard let token = XboxSignIn.readToken(answer.body, asked) else { throw XboxException(.unreadable, step, answer.code) }

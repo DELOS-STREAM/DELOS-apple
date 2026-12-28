@@ -8,7 +8,8 @@ import Foundation
 package final class XboxLog: @unchecked Sendable {
     private let sink: @Sendable (String) -> Void
     private let lock = NSLock()
-    private var hidden: Set<String> = []
+    // The longest first: a value that contains another one goes whole
+    private var hidden: [String] = []
 
     package init(_ sink: @escaping @Sendable (String) -> Void) { self.sink = sink }
 
@@ -16,7 +17,9 @@ package final class XboxLog: @unchecked Sendable {
     func hide(_ values: String?...) {
         lock.withLock {
             // A one or two character name would only punch holes into every line; it is never written anyway
-            for case let value? in values where value.count > 2 { hidden.insert(value) }
+            for case let value? in values where value.count > 2 && !hidden.contains(value) {
+                hidden.insert(value, at: hidden.firstIndex { $0.count < value.count } ?? hidden.endIndex)
+            }
         }
     }
 
@@ -25,8 +28,7 @@ package final class XboxLog: @unchecked Sendable {
     /// `text` without anything secret.
     func clean(_ text: String) -> String {
         var result = text
-        // The longest first: a value that contains another one goes whole
-        for value in lock.withLock({ hidden.sorted { $0.count > $1.count } }) {
+        for value in lock.withLock({ hidden }) {
             result = result.replacingOccurrences(of: value, with: Self.removed, options: .caseInsensitive)
         }
         for pattern in Self.secretLooks {

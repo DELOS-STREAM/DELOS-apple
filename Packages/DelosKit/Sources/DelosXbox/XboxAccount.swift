@@ -10,6 +10,8 @@ package enum XboxSignInState: Equatable, Sendable {
     case asking
     /// Waiting until the player approved the code.
     case waiting(XboxDeviceCode)
+    /// Approved: the account is looked at. It can no longer be cancelled, since the sign-in is there.
+    case finishing
     /// The code was not used in time.
     case expired
     /// The player refused on Microsoft's page, or the account cannot be used for XBOX (`code`: the service's, when it gave one).
@@ -68,17 +70,13 @@ package final class XboxAccount {
     /// Reading the kept sign-in opens the Keychain: never asked for on the main thread.
     @ObservationIgnored private let tokens: @Sendable () -> XboxTokens
 
-    @ObservationIgnored private var job: Task<Void, Never>?
+    @ObservationIgnored private var job: XboxJob?
     /// The last sign-out: what comes after it waits for it instead of ending it, or the sign-in would stay on the device.
-    @ObservationIgnored private var signingOut: Task<Void, Never>?
+    @ObservationIgnored private var signingOut: XboxJob?
     // The profile has its own job: asking for the consoles again does not end it
-    @ObservationIgnored private var profileJob: Task<Void, Never>?
-    @ObservationIgnored private var profileRuns = false
+    @ObservationIgnored private var profileJob: XboxJob?
     @ObservationIgnored private var keptProfile: XboxKeptProfile?
     @ObservationIgnored private var profileTriedAt: Int64?
-    /// Set from the moment an approved sign-in is taken until XBOX was asked about its account: whether somebody was signed in before. Leaving the
-    /// page in that time must not leave half a sign-in.
-    @ObservationIgnored private var arriving: Bool?
 
     init(_ http: any XboxHttp, _ clock: any XboxClock, _ store: any XboxStore, _ kept: XboxConsoleStore, _ profiles: XboxProfiles,
          _ profileStore: any XboxProfileStore, _ log: XboxLog, wall: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
@@ -89,10 +87,11 @@ package final class XboxAccount {
 
     private func begin(_ work: @escaping @MainActor () async throws -> Void) {
         let before = job, out = signingOut
-        job = Task {
-            if let before, before != out { before.cancel(); await before.value }
-            await out?.value
-            if !Task.isCancelled { try? await work() }
+        job = XboxJob {
+            if before !== out { await before?.end() }
+            await out?.join()
+            try Task.checkCancellation()
+            try await work()
         }
     }
 
@@ -106,9 +105,9 @@ package final class XboxAccount {
     /// Waits until nothing runs any more (tests).
     func settled() async {
         while let now = job {
-            await now.value
-            await profileJob?.value
-            if now == job { return }
+            await now.join()
+            await profileJob?.join()
+            if now === job { return }
         }
     }
 
@@ -125,14 +124,13 @@ package final class XboxAccount {
             keptProfile = old
             state.signedIn = signedIn
             state.profile = shown
-            if signedIn { _ = try await load() }
+            if signedIn { _ = try await load() } else { await forgetMore() }
         }
     }
 
     /// Asks for a code and waits for the player; also for a new code while one is shown.
     package func signIn() {
-        // Approved already: what follows takes a moment, and a new code would be for an account that is signed in
-        if arriving != nil { return }
+        if state.signIn == .finishing { return }
         state.signIn = .asking
         begin { [self] in
             let signIn = XboxSignIn(http: http, clock: clock, log: log), tokens = tokens
@@ -140,8 +138,8 @@ package final class XboxAccount {
                 let code = try await away { () throws(XboxException) in try signIn.start() }
                 state.signIn = .waiting(code)
                 let token = try await away { () throws(XboxException) in try signIn.await(code) }
+                state.signIn = .finishing
                 let back = try await away { tokens().signedIn }
-                arriving = back
                 await forgetProfile()
                 try await away { tokens().signIn(token) }
                 state.signedIn = true
@@ -149,9 +147,15 @@ package final class XboxAccount {
                 state.failure = nil
                 state.listed = nil
                 state.profile = nil
-                try await arrived(back: back, onPage: true)
+                // An account without an XBOX profile is approved by Microsoft and refused by XBOX: that is no sign-in
+                if let refused = try await load(), !back {
+                    try await away { _ = tokens().signOut() }
+                    state = XboxAccountState(signedIn: false, signIn: .refused(code: refused.code))
+                } else {
+                    state.signIn = .idle
+                    sideShown()
+                }
             } catch let error as XboxException {
-                arriving = nil
                 log.line("sign-in ended: \(error)")
                 state.signIn = switch error.failure {
                 case .codeExpired: .expired
@@ -162,38 +166,16 @@ package final class XboxAccount {
         }
     }
 
-    /// The sign-in is on the device: looks whether XBOX takes the account. `back`: somebody was signed in before; `onPage`: the player still
-    /// looks at the sign-in.
-    private func arrived(back: Bool, onPage: Bool) async throws {
-        let refused = try await load()
-        arriving = nil
-        // An account without an XBOX profile is approved by Microsoft and refused by XBOX: that is no sign-in
-        if let refused, !back {
-            let tokens = tokens
-            try await away { _ = tokens().signOut() }
-            state = XboxAccountState(signedIn: false, signIn: onPage ? .refused(code: refused.code) : .idle)
-        } else {
-            state.signIn = .idle
-            sideShown()
-        }
-    }
-
-    /// The player left the sign-in; one that is there already stays, and what was not asked yet about it is asked now.
+    /// The player left the sign-in; one that is there already stays.
     package func cancelSignIn() {
-        if state.signIn == .idle { return }
+        if state.signIn == .idle || state.signIn == .finishing { return }
         state.signIn = .idle
-        begin { [self] in
-            guard let back = arriving else { return }
-            let tokens = tokens
-            let signedIn = try await away { tokens().signedIn }
-            state.signedIn = signedIn
-            if signedIn { try await arrived(back: back, onPage: false) } else { arriving = nil }
-        }
+        begin {}
     }
 
     /// Asks for the account's consoles again, and with `all`, the player's own wish, for his profile, whatever its age.
     package func refresh(all: Bool = true) {
-        guard state.signedIn == true, state.signIn == .idle, arriving == nil else { return }
+        guard state.signedIn == true, state.signIn == .idle else { return }
         begin { [self] in
             _ = try await load()
             if all { askProfile() }
@@ -208,13 +190,9 @@ package final class XboxAccount {
     }
 
     private func askProfile() {
-        guard state.signedIn == true, state.signIn == .idle, !profileRuns else { return }
+        guard state.signedIn == true, state.signIn == .idle, profileJob?.isActive != true else { return }
         profileTriedAt = clock.now()
-        profileRuns = true
-        profileJob = Task {
-            try? await profile()
-            profileRuns = false
-        }
+        profileJob = XboxJob { [self] in try await profile() }
     }
 
     /// Gets the profile and keeps it; without an answer the one there stays.
@@ -252,8 +230,7 @@ package final class XboxAccount {
 
     /// Ends a request for the profile and removes the kept one.
     private func forgetProfile() async {
-        profileJob?.cancel()
-        await profileJob?.value
+        await profileJob?.end()
         await forgetMore()
         keptProfile = nil
         profileTriedAt = nil
@@ -268,8 +245,14 @@ package final class XboxAccount {
         state.failure = nil
         let (http, tokens, log) = (http, tokens, log)
         do {
-            let listed = try await away { () throws(XboxException) in try XboxApi(http, tokens(), .windows, log).consoles() }
-            kept.update(listed, account: store.account)
+            let listed = try await away { () throws(XboxException) in
+                let listed = try XboxApi(http, tokens(), .windows, log).consoles()
+                // Whose consoles these are; when it cannot be learned now, the next list tells
+                do { try tokens().learnAccount() } catch { log.line("account: \(error)") }
+                return listed
+            }
+            kept.belongTo(store.account)
+            kept.update(listed)
             state.loading = false
             state.listed = listed
             state.unreachable = []
@@ -300,11 +283,10 @@ package final class XboxAccount {
         let consoles = kept.clear()
         let shown = state.profile, profile = keptProfile
         let (tokens, profileStore) = (tokens, profileStore)
-        arriving = nil
         state = XboxAccountState(signedIn: false)
         var sign: (@Sendable () -> Void)?
         begin { [self] in
-            // The sign-in first: whatever else is interrupted, it does not come back at the next start
+            // The sign-in first: the app may be closed at any moment, and the rest is worth nothing without it
             profileJob?.cancel()
             sign = try await blocking { tokens().signOut() }
             await forgetProfile()

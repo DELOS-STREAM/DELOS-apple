@@ -47,7 +47,7 @@ struct XboxLeftSessions: Sendable {
     func drop(_ left: Left) {
         Self.shared.withLock { run in
             run.running.remove(left)
-            write(all().filter { $0 != left })
+            write(all().filter { $0.address != left.address })
         }
     }
 

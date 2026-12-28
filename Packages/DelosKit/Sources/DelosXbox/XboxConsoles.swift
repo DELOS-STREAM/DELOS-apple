@@ -115,16 +115,20 @@ package final class XboxConsoleStore {
     package func clear() -> @MainActor () -> Void {
         let gone = consoles
         save([])
+        prefs.removeObject(forKey: Self.owner)
         return { [self] in if consoles.isEmpty { save(gone) } }
     }
 
-    /// A new list from the service for `account`: a console renamed on the console itself has its new name here too, and the consoles of
-    /// another account go.
-    func update(_ listed: [XboxConsole], account: String?) {
-        if let account {
-            if let owner = prefs.string(forKey: Self.owner), owner != account { clear() }
-            prefs.set(account, forKey: Self.owner)
-        }
+    /// The consoles are those of `account` (``XboxStore/account``) from now on: another one's leave the start screen.
+    func belongTo(_ account: String?) {
+        let owner = prefs.string(forKey: Self.owner)
+        guard let account, account != owner else { return }
+        if owner != nil, !consoles.isEmpty { save([]) }
+        prefs.set(account, forKey: Self.owner)
+    }
+
+    /// A new list from the service: a console renamed on the console itself has its new name here too.
+    func update(_ listed: [XboxConsole]) {
         let next = consoles.map { old in listed.first { $0.id == old.id }?.kept ?? old }
         if next != consoles { save(next) }
     }

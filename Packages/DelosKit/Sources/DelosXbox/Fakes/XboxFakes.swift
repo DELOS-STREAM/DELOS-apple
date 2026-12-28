@@ -17,14 +17,14 @@ package final class XboxFakes: XboxSource {
     @ObservationIgnored private var approve: Task<Void, Never>?
 
     /// Every state that looks different; "ready" stands for the usual one.
-    package static let states = ["ready", "setup", "code", "asking", "expired", "refused", "no_network", "loading", "searching", "found", "none", "no_console", "one", "four",
+    package static let states = ["ready", "setup", "code", "asking", "finishing", "expired", "refused", "no_network", "loading", "searching", "found", "none", "no_console", "one", "four",
                                  "six", "many", "trouble", "expired_account", "no_picture", "no_hours", "no_plan", "plan_unknown", "no_score", "bare", "late_profile"]
 
     package init(_ state: String?, walk: Bool = false) {
         (self.state, self.walk) = (state, walk)
         account = Self.accountOf(state)
         kept = switch state {
-        case "setup", "sign_in", "code", "expired", "refused", "no_network", "searching", "found", "none", "no_console", "loading": []
+        case "setup", "sign_in", "code", "asking", "finishing", "expired", "refused", "no_network", "searching", "found", "none", "no_console", "loading": []
         case "many": (Self.consoles + Self.more).map(Self.keep)
         case "six": (Self.consoles + Self.more.prefix(3)).map(Self.keep)
         case "one": Self.consoles.prefix(1).map(Self.keep)
@@ -102,6 +102,7 @@ package final class XboxFakes: XboxSource {
         case "setup", "sign_in": XboxAccountState(signedIn: false)
         case "code": XboxAccountState(signedIn: false, signIn: .waiting(code))
         case "asking": XboxAccountState(signedIn: false, signIn: .asking)
+        case "finishing": XboxAccountState(signedIn: true, signIn: .finishing, loading: true)
         case "expired": XboxAccountState(signedIn: false, signIn: .expired)
         case "refused": XboxAccountState(signedIn: false, signIn: .refused(code: nil))
         case "no_network": XboxAccountState(signedIn: false, signIn: .failed(.noNetwork))

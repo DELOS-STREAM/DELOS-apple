@@ -110,6 +110,9 @@ extension Json: CustomStringConvertible {
 
     fileprivate static func write(_ text: String, to out: inout String) {
         out += "\""
+        defer { out += "\"" }
+        // Most texts need no escape; U+2028 and U+2029 begin with E2
+        if text.utf8.allSatisfy({ $0 >= 0x20 && $0 != 0x22 && $0 != 0x5C && $0 != 0xE2 }) { out += text; return }
         for c in text.unicodeScalars {
             switch c {
             case "\"": out += "\\\""
@@ -121,7 +124,6 @@ extension Json: CustomStringConvertible {
             default: out.unicodeScalars.append(c)
             }
         }
-        out += "\""
     }
 }
 
