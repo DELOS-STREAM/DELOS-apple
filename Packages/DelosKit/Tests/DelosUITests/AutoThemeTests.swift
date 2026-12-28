@@ -94,17 +94,20 @@ import Testing
     @Test func halfwayTheTokensLieBetweenTheThemes() {
         let light = DelosColors(palette: .delos, dark: false), dark = DelosColors(palette: .rose, dark: true)
         let console = DelosColors.playStation(dark: true)
-        var fade = ThemeFade(target: dark, console: console, playStation: false)
-        #expect(fade.shown == dark)
+        var fade = ThemeFade(targets: sides(dark, console), side: .pc)
+        #expect(fade.shown(.pc) == dark)
         var way = dark.tokens - light.tokens
         way.scale(by: 0.5)
-        fade.animatableData = AnimatablePair(light.tokens + way, console.tokens)
-        #expect(abs(fade.shown.text.red - (light.text.red + dark.text.red) / 2) < 1e-9)
-        #expect(abs(fade.shown.onAccent3.blue - (light.onAccent3.blue + dark.onAccent3.blue) / 2) < 1e-9)
-        #expect(fade.shown.dark && fade.shown.baseHue == dark.baseHue)
+        fade.animatableData = ColorTokens(values: sides(light, console).enumerated().flatMap { ($0 == 0 ? light.tokens + way : $1.tokens).values })
+        #expect(abs(fade.shown(.pc).text.red - (light.text.red + dark.text.red) / 2) < 1e-9)
+        #expect(abs(fade.shown(.pc).onAccent3.blue - (light.onAccent3.blue + dark.onAccent3.blue) / 2) < 1e-9)
+        #expect(fade.shown(.pc).dark && fade.shown(.pc).baseHue == dark.baseHue)
         #expect(dark.tokens + .zero == dark.tokens && ColorTokens.zero + dark.tokens == dark.tokens)
     }
 }
+
+/// The colors of every side: the PC side's [pc], [console] for the others.
+private func sides(_ pc: DelosColors, _ console: DelosColors) -> [DelosColors] { PlatformSide.allCases.map { $0 == .pc ? pc : console } }
 
 @MainActor private final class Drawn {
     var colors: [RGBA] = []
@@ -115,7 +118,7 @@ private struct ThemeProbe: View {
     let appearance: Appearance
     let drawn: Drawn
 
-    var body: some View { Leaf(drawn: drawn).themeColors(appearance, playStation: false, playStationDark: true) }
+    var body: some View { Leaf(drawn: drawn).themeColors(sides(DelosColors(appearance), .playStation(dark: true)), side: .pc) }
 
     private struct Leaf: View {
         let drawn: Drawn

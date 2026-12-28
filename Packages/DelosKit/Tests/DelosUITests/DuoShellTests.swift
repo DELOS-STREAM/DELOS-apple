@@ -96,9 +96,9 @@ import Testing
     /// The controller never reaches the start screen's side that is not shown.
     @Test func theHiddenSideOfTheStartScreenIsOutOfReach() {
         for id in ["pair", StartFocus.pcSettings, StartScreen.pcID("a")] {
-            #expect(StartFocus.hidden(id, playStation: true) && !StartFocus.hidden(id, playStation: false))
+            #expect(StartFocus.hidden(id, side: .playStation) && !StartFocus.hidden(id, side: .pc))
         }
-        for id in ["ps-pair", StartFocus.psSettings, "ps-a"] { #expect(StartFocus.hidden(id, playStation: false) && !StartFocus.hidden(id, playStation: true)) }
-        #expect(!StartFocus.hidden("profile", playStation: true) && !StartFocus.hidden("profile", playStation: false))
+        for id in ["ps-pair", StartFocus.psSettings, "ps-a"] { #expect(StartFocus.hidden(id, side: .pc) && !StartFocus.hidden(id, side: .playStation)) }
+        #expect(!StartFocus.hidden("profile", side: .playStation) && !StartFocus.hidden("profile", side: .pc))
     }
 }

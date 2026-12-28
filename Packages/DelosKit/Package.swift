@@ -286,7 +286,7 @@ let package = Package(
             dependencies: ["DelosData", "DelosInput", "DelosMedia", "DelosPlayStation", "DelosShelf"],
             // The bundled artwork of DELOS's own entries is copied as it is (`process` would flatten the four folders of the same file names)
             resources: [.process("Resources"), .copy("Artwork")],
-            swiftSettings: strict,
+            swiftSettings: strict + xboxParts,
             // Apple TV's `UIWindow.avDisplayManager` (StreamDisplay) is an Objective-C category of AVKit: calling it references no
             // AVKit symbol, so the autolink of `import AVKit` was dropped and the process ran without AVKit, and the first
             // stream start ended in "-[UIWindow avDisplayManager]: unrecognized selector" (DELOS-apple#96, #97). iOS links
@@ -304,7 +304,7 @@ let package = Package(
         ),
         .testTarget(name: "DelosInputTests", dependencies: ["DelosInput"], swiftSettings: strict),
         .testTarget(name: "DelosShelfTests", dependencies: ["DelosShelf"], swiftSettings: strict),
-        .testTarget(name: "DelosUITests", dependencies: ["DelosUI", "DelosShelf"], exclude: ["Fixtures"], swiftSettings: strict),
+        .testTarget(name: "DelosUITests", dependencies: ["DelosUI", "DelosShelf"], exclude: ["Fixtures"], swiftSettings: strict + xboxParts),
     ] + xboxTargets,
     cxxLanguageStandard: .cxx17
 )

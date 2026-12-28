@@ -1522,7 +1522,7 @@ struct SettingSwitch: View {
         let fade = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)
         ZStack(alignment: .leading) {
             Capsule().fill(colors.surface3.color).opacity(on ? 0 : 1).animation(fade, value: on)
-            Capsule().fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+            Capsule().fill(LinearGradient(colors: [colors.fill.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
                 .opacity(on ? 1 : 0)
                 .animation(fade, value: on)
             // Where the off track is as light as the row under it, its edge shows it
@@ -1603,7 +1603,7 @@ struct SettingSlider: View {
             Capsule().fill(colors.track.color).frame(height: stage.px(10))
             if zones.isEmpty {
                 Capsule()
-                    .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [colors.fill.color, colors.progress.color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: stage.px(track * fraction), height: stage.px(10))
             } else {
                 Canvas { context, size in
@@ -1816,8 +1816,8 @@ internal struct CompactHelpDock: View {
         VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.bodyGap)) {
             HStack(spacing: 0) {
                 ZStack {
-                    Circle().fill(colors.accent.color)
-                    SymbolView(symbol: row?.icon ?? tab.icon, size: 28, color: colors.onAccent, filled: true)
+                    Circle().fill(colors.fill.color)
+                    SymbolView(symbol: row?.icon ?? tab.icon, size: 28, color: colors.onFill, filled: true)
                 }
                 .frame(width: stage.px(HelpDockLayout.disc), height: stage.px(HelpDockLayout.disc))
                 Text(row?.label ?? tab.label)
@@ -1976,8 +1976,8 @@ struct SettingsHelpPanel<Help: View, Foot: View>: View {
     var body: some View {
         let disc = shrunk ?? full
         let discView = ZStack {
-            Circle().fill(colors.accent.color)
-            SymbolView(symbol: icon, size: stage.compact ? 52 : 64, color: colors.onAccent, filled: true)
+            Circle().fill(colors.fill.color)
+            SymbolView(symbol: icon, size: stage.compact ? 52 : 64, color: colors.onFill, filled: true)
                 .scaleEffect(disc / full)
         }
         // On a compact stage (the panel beside the list, SettingsFit.beside) the disc scales with the stage, its glyph is 52;

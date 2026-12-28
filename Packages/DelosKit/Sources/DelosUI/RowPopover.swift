@@ -436,9 +436,9 @@ private struct ValueField: View {
             .accessibilityAddTraits(editing ? [] : .isButton)
             if editing {
                 Button(action: commit) {
-                    SymbolView(symbol: Symbols.check, size: 40, color: colors.onAccent)
+                    SymbolView(symbol: Symbols.check, size: 40, color: colors.onFill)
                         .frame(width: stage.px(L.touch), height: stage.px(L.touch))
-                        .background(Circle().fill(colors.accent.color))
+                        .background(Circle().fill(colors.fill.color))
                 }
                 .pressButton()
                 .accessibilityLabel(tr("row_slider_enter_value"))
@@ -580,7 +580,7 @@ private struct SliderTrackView: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(colors.track.color).frame(height: stage.px(16))
                 Capsule()
-                    .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [colors.fill.color, colors.progress.color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: knob / 2 + usable * fraction, height: stage.px(16))
                 Circle().fill(.black.opacity(0.3)).frame(width: knob, height: knob).offset(x: usable * fraction, y: stage.px(3))
                 Circle().fill(colors.text.color).frame(width: knob, height: knob).offset(x: usable * fraction)

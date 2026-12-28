@@ -59,9 +59,8 @@ import Testing
         #expect(!navigator.canGoBack)
     }
 
-    @Test(arguments: [false, true]) func settingsFromStartKeepsTheSelectedSide(playStation: Bool) {
-        let world = PlayStationWorld()
-        world.active = playStation
+    @Test(arguments: PlatformSide.shown) func settingsFromStartKeepsTheSelectedSide(shown: PlatformSide) {
+        let side = ShellSide(shown)
         let navigator = Navigator(root: .start)
         navigator.openFromNavigation(.settings)
         navigator.push(.debugInfo)
@@ -72,7 +71,7 @@ import Testing
         #expect(navigator.current == .settings)
         #expect(navigator.back())
         #expect(navigator.current == .start)
-        #expect(world.active == playStation)
+        #expect(side.active == shown)
     }
 
     @Test func settingsFromDashboardKeepsItsBackTargetThroughItsPagesAndSideMenu() {

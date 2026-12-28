@@ -119,7 +119,7 @@ struct DuoTabs<ID: Hashable>: View {
     private func content(_ tab: TabSpec<ID>, on: Bool) -> some View {
         HStack(spacing: stage.px(DuoSettings.tabIconGap)) {
             if let icon = tab.icon {
-                SymbolView(symbol: icon, size: DuoSettings.tabIcon, color: on ? colors.onAccent : colors.text2, filled: on)
+                SymbolView(symbol: icon, size: DuoSettings.tabIcon, color: on ? colors.onFill : colors.text2, filled: on)
                     .overlay(alignment: .topTrailing) {
                         // The count of the app's own values on a tab that is not named
                         if tab.badge > 0, !on { Circle().fill(colors.accent3.color).frame(width: stage.px(12), height: stage.px(12)).offset(x: stage.px(5), y: -stage.px(3)) }
@@ -128,11 +128,11 @@ struct DuoTabs<ID: Hashable>: View {
             if on {
                 MarqueeLabel(text: tab.label, active: true)
                     .font(DelosFonts.figtree(stage.tpx(DuoSettings.valueSize), .semibold))
-                    .foregroundStyle(colors.onAccent.color)
+                    .foregroundStyle(colors.onFill.color)
                 if tab.badge > 0 {
                     Text(verbatim: "\(tab.badge)")
                         .font(DelosFonts.figtree(stage.tpx(18), .bold))
-                        .foregroundStyle(colors.onAccent.color)
+                        .foregroundStyle(colors.onFill.color)
                         .fixedSize()
                 }
             }
@@ -1000,8 +1000,8 @@ private struct DuoHelpCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: stage.px(24)) {
                 ZStack {
-                    Circle().fill(colors.accent.color)
-                    SymbolView(symbol: help.icon, size: 50, color: colors.onAccent, filled: true)
+                    Circle().fill(colors.fill.color)
+                    SymbolView(symbol: help.icon, size: 50, color: colors.onFill, filled: true)
                 }
                 .frame(width: stage.px(92), height: stage.px(92))
                 DotLines(help.place.uppercased(with: .current))

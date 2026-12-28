@@ -173,7 +173,7 @@ import Testing
         // that is not selected shows its icon alone (TabRow's collapse: 5 + 18 + glyph + 18 + 5). Labels as Figtree SemiBold 25:
         // "PC" 33, "PlayStation" 138; "L1" in Bold 21: 22. The PC pill is not on this bar
         let gap = StatusBarLayout.minGap * zoom
-        let full = PsSwitchWidth.row(pc: 33, playStation: 138, shoulder: 22)
+        let full = SideSwitchWidth.row([33, 138], shoulder: 22)
         let collapsed: Double = full - 138 - 14 - 2 * (25 - 18)
         let right: Double = (StatusBarLayout.side + statusWidth(.full)) * zoom
         for stage: Double in [1080, 1099, 1191, 1280, 1488, 1803] {

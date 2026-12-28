@@ -44,15 +44,15 @@ import Testing
     /// The theme fades on each side by itself: changing the side is at once.
     @Test func changingTheSideFadesNothing() {
         let pc = DelosColors(palette: .delos, dark: false)
-        #expect(ThemeFade(target: pc, console: light, playStation: true).shown == light)
-        #expect(ThemeFade(target: pc, console: light, playStation: false).shown == pc)
-        var fade = ThemeFade(target: pc, console: light, playStation: true)
+        let targets = PlatformSide.allCases.map { $0 == .pc ? pc : light }
+        var fade = ThemeFade(targets: targets, side: .playStation)
+        #expect(fade.shown(.playStation) == light && fade.shown(.pc) == pc)
         var half = light.tokens - dark.tokens
         half.scale(by: 0.5)
-        fade.animatableData = AnimatablePair(pc.tokens, dark.tokens + half)
-        #expect(abs(fade.shown.backdropStrength - 0.5) < 1e-9)
-        #expect(abs(fade.shown.status.online.green - (light.status.online.green + dark.status.online.green) / 2) < 1e-9)
-        #expect(!fade.shown.dark)
+        fade.animatableData = ColorTokens(values: targets.indices.flatMap { ($0 == 0 ? pc.tokens : dark.tokens + half).values })
+        #expect(abs(fade.shown(.playStation).backdropStrength - 0.5) < 1e-9)
+        #expect(abs(fade.shown(.playStation).status.online.green - (light.status.online.green + dark.status.online.green) / 2) < 1e-9)
+        #expect(!fade.shown(.playStation).dark)
     }
 
     #if os(macOS)

@@ -13,14 +13,6 @@ import SwiftUI
 }
 
 @MainActor @Observable final class PlayStationWorld {
-    var active = false
-    /// Where a touch swipe between the start screen's PC and PlayStation pages is (0 PC, 1 PlayStation; past either end a
-    /// rubber band) while the finger moves it or it settles; nil otherwise. The backgrounds and the palette follow it.
-    var swipe: Double?
-    /// The world was just changed by a swipe that has already brought its background in: the root does not cross-fade it again.
-    var settledBySwipe = false
-    /// The look shown: PlayStation's from halfway through a swipe, else the active world's.
-    var showsPlayStation: Bool { swipe.map { $0 >= 0.5 } ?? active }
     /// Whether internet play is on (Android `PsInternetPlay.on`; a sign-in kept while it is off reads off), shown under the start screen's heading; nil where there is
     /// no internet play (tvOS), which shows nothing.
     var internetPlay: Bool?
@@ -31,10 +23,6 @@ import SwiftUI
         store = PlayStationPreview.store()
         // Screenshots of the internet play line: -DelosInternetPlay on|off
         if let play = UserDefaults.standard.string(forKey: "DelosInternetPlay") { internetPlay = play == "on" }
-        // A console's settings open from the PlayStation tab alone: the demo's shortcut to them shows its world too
-        active = PlayStationPreview.page != nil || UserDefaults.standard.string(forKey: "DelosScreen") == "pssettings"
-        // Screenshots of a swipe held part way: -DelosWorldSwipe 0.4
-        if UserDefaults.standard.object(forKey: "DelosWorldSwipe") != nil { swipe = UserDefaults.standard.double(forKey: "DelosWorldSwipe") }
         #else
         store = PSConsoleStore()
         #endif
@@ -86,7 +74,7 @@ struct PlayStationStartContent: View {
             items: consoles.map { console in
                 StartItem(label: console.name, meta: L("ps_console_meta", PlayStationConsoleIcon.isPS5(console) ? "PS5" : "PS4"))
             } + [StartItem(label: L("ps_pair_new"), meta: L("ps_pair_new_meta"))],
-            pill: L("ps_settings_title"), notice: L("ps_notice"),
+            pill: L("ps_settings_title"), notice: PlatformSide.playStation.notice,
             internetPlay: PlayStationInternetIndicator.shown(consoles) ? world.internetPlay : nil)
     }
 
@@ -155,30 +143,6 @@ struct PlayStationStartContent: View {
                 catch { actions.toasts.show(error.localizedDescription) }
             }
         ], below: true)
-    }
-}
-
-/// The touch swipe between the start screen's PC and PlayStation pages: where the pages are for a drag, and which page a
-/// let-go drag settles on (the same rules as DELOS for Android's start screen).
-enum WorldSwipe {
-    /// The position (0 PC, 1 PlayStation) for a drag of [dx] points across a page [width] points wide that started on the
-    /// PlayStation page or not: 1:1 with the finger, past either end a rubber band of a quarter (the gallery's).
-    static func position(from playStation: Bool, dx: Double, width: Double) -> Double {
-        guard width > 0 else { return playStation ? 1 : 0 }
-        let raw = (playStation ? 1 : 0) - dx / width
-        if raw < 0 { return raw * 0.25 }
-        if raw > 1 { return 1 + (raw - 1) * 0.25 }
-        return raw
-    }
-
-    /// The page (true: PlayStation) a swipe that began on [from] and was let go at [position] settles on (Android
-    /// `StartWorldSwipe.target`): a flick whose coast ([predictedDx], about half a second of motion) covers 0.15 of a page goes its
-    /// way (Android: 0.3 of a page a second); otherwise a drag of a fifth of a page turns it and a shorter one goes back
-    /// (owner, 2026-12-16: half a page was far too much).
-    static func target(from: Bool, position: Double, predictedDx: Double, width: Double) -> Bool {
-        if width > 0, abs(predictedDx) > width * 0.15 { return predictedDx < 0 }
-        let moved = position - (from ? 1 : 0)
-        return abs(moved) >= 0.2 - 1e-9 ? moved > 0 : from
     }
 }
 

@@ -260,10 +260,8 @@ final class VolumeDialModel {
 
 /// The dial over everything, at the approved place: centred, 864 of the stage's 1080 pixels down (bottom clearance 92).
 struct VolumeDialHost: View {
-    /// The PlayStation tab or a PlayStation stream: the dial in the PlayStation palette (Android `VolumeHud`'s `playStation`).
-    let playStation: Bool
-    /// The chosen palette's colours over the video (Android `VolumeDial`'s `palette`).
-    let palette: DelosColors
+    /// The colours of the side whose tab or stream shows (Android `VolumeDial`'s `palette`).
+    let look: VolumeDial.Look
     @State private var model = VolumeDialModel()
     @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
@@ -281,7 +279,7 @@ struct VolumeDialHost: View {
                     // not animated, so the exit dropped it 16 px in one frame and only then faded it out
                     TimelineView(.animation(paused: !model.moving)) { context in
                         let frame = model.moving ? motion.frame(at: context.date) : motion.end
-                        VolumeDial(level: model.level, initialLevel: model.initialLevel, route: model.route, look: playStation ? .playStation : .of(palette))
+                        VolumeDial(level: model.level, initialLevel: model.initialLevel, route: model.route, look: look)
                             .frame(width: side, height: side)
                             .opacity(frame.opacity)
                             .offset(y: stage.px(frame.drop))
@@ -337,11 +335,12 @@ struct VolumeDial: View {
                 badge: palette.inPalette(RGBA(red: 0x17 / 255, green: 0x23 / 255, blue: 0x35 / 255)),
                 glass: palette.inPalette(RGBA(red: 0x0A / 255, green: 0x11 / 255, blue: 0x1D / 255, alpha: 0.72)))
         }
-        static let playStation = {
-            let colors = DelosColors.playStation(dark: true)
-            return Look(text: colors.text, text2: colors.text2, accent: colors.accent, accentText: colors.overVideo.accentText,
-                        badge: colors.surface.opacity(1), glass: colors.bg.opacity(0.72))
-        }()
+        /// [side]'s dial, from its [dark] colours: a console's in its own palette, the PC side's the prototype's.
+        static func of(_ side: PlatformSide, _ dark: DelosColors) -> Look {
+            guard side != .pc else { return of(dark.overVideo) }
+            return Look(text: dark.text, text2: dark.text2, accent: dark.accent, accentText: dark.overVideo.accentText,
+                        badge: dark.surface.opacity(1), glass: dark.bg.opacity(0.72))
+        }
     }
 
     var body: some View {

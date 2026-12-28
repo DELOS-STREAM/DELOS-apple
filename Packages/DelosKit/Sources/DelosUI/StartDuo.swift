@@ -69,6 +69,7 @@ struct StartDuoSide: View {
     let actions: ShellActions
     @Environment(HostStore.self) private var hosts
     @Environment(PlayStationWorld.self) private var world
+    @Environment(ShellSide.self) private var side
     @Environment(\.duo) private var duo
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
@@ -83,7 +84,7 @@ struct StartDuoSide: View {
     static let columns = 3
 
     var body: some View {
-        let playStation = world.showsPlayStation
+        let playStation = side.preview == .playStation
         let paired = hosts.startOrder, consoles = world.store.consoles
         let pc = StartScreen.cardKey(focus.focused) ?? pcKey ?? paired.first?.id ?? "pair"
         let console = Self.consoleKey(focus.focused) ?? consoleKey ?? consoles.first?.id ?? "pair"

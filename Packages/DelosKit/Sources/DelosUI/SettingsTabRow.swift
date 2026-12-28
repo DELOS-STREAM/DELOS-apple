@@ -37,6 +37,8 @@ struct TabRow<ID: Hashable>: View {
     /// The buttons that switch the tabs, named by the badges at the row's ends: L1 / R1, or L2 / R2 for a second row of tabs
     /// (the device benchmark's frame rate, ``MenuCommand/previousSubTab``).
     var buttons = (previous: GlyphRole.leftShoulder, next: GlyphRole.rightShoulder)
+    /// Whether the row shows them: the header of three sides gives them up last (``HeaderStep/noShoulders``).
+    var badged = true
     /// The row at its natural width where its parent puts it, not placed on the stage (the device benchmark's frame rates in a
     /// heading or beside the title; Android `FrameRateTabs`, a `TabRow` in a box as wide as its tabs).
     var inline = false
@@ -74,14 +76,14 @@ struct TabRow<ID: Hashable>: View {
     private var row: some View {
         SelectionPillHost(selected: AnyHashable(selected)) {
             HStack(spacing: 0) {
-                ShoulderLabel(role: buttons.previous)
+                if badged { ShoulderLabel(role: buttons.previous) }
                 ForEach(tabs) { tab in
                     tabView(tab)
                         // What a scrolling row brings into view for the selected tab: the tab with 56 px to spare, out of the fade at the
                         // cut edges (Android `TabPill`)
                         .background { Color.clear.padding(.horizontal, -stage.px(TabRowLayout.scrollSpare)).id(TabScrollTarget(id: tab.id)) }
                 }
-                ShoulderLabel(role: buttons.next)
+                if badged { ShoulderLabel(role: buttons.next) }
             }
         }
         .fixedSize()
@@ -197,12 +199,12 @@ struct TabRow<ID: Hashable>: View {
     /// with their rest gaps, unseen and without their focus items.
     private var measuringRow: some View {
         HStack(spacing: 0) {
-            ShoulderLabel(role: buttons.previous)
+            if badged { ShoulderLabel(role: buttons.previous) }
             ForEach(tabs) { tab in
                 pillView(tab)
                     .padding(.horizontal, tabSide)
             }
-            ShoulderLabel(role: buttons.next)
+            if badged { ShoulderLabel(role: buttons.next) }
         }
         .fixedSize()
         .onGeometryChange(for: Double.self) { $0.size.width } action: { natural = $0 }
@@ -272,11 +274,11 @@ struct TabRow<ID: Hashable>: View {
         let gap = stage.px(14)
         let labelShown = on || !collapse
         return HStack(spacing: 0) {
-            if let icon = tab.icon { SymbolView(symbol: icon, size: SettingsLayout.tabIcon, color: on ? colors.onAccent : colors.text2, filled: on) }
+            if let icon = tab.icon { SymbolView(symbol: icon, size: SettingsLayout.tabIcon, color: on ? colors.onFill : colors.text2, filled: on) }
             if labelShown {
                 Text(tab.label)
                     .font(DelosFonts.figtree(stage.tpx(SettingsLayout.tabLabel), .semibold))
-                    .foregroundStyle((on ? colors.onAccent : colors.text2).color)
+                    .foregroundStyle((on ? colors.onFill : colors.text2).color)
                     .lineLimit(1)
                     .backdropInk(!on)
                     // The row takes its tabs' own widths: a label is never cut for a fraction of a point ("PC" on Apple TV's stage)
@@ -289,12 +291,12 @@ struct TabRow<ID: Hashable>: View {
             if tab.badge > 0 {
                 Text("\(tab.badge)")
                     .font(DelosFonts.figtree(stage.tpx(16), .bold))
-                    .foregroundStyle((on ? colors.onAccent : colors.accent3Text).color)
+                    .foregroundStyle((on ? colors.onFill : colors.accent3Text).color)
                     .padding(.horizontal, stage.px(9))
                     .padding(.vertical, stage.px(2))
                     .background {
                         // On the selected tab it lies on the solid accent pill: a flat tint, nothing behind it to blur
-                        if on { Capsule().fill(colors.onAccent.opacity(0.16).color) } else { GlassShape(Capsule(), tint: colors.accent3.opacity(0.22), share: 1) }
+                        if on { Capsule().fill(colors.onFill.opacity(0.16).color) } else { GlassShape(Capsule(), tint: colors.accent3.opacity(0.22), share: 1) }
                     }
                     .padding(.leading, tab.icon != nil || labelShown ? gap : 0)
                     .transition(.pop(reduced: reduceMotion))

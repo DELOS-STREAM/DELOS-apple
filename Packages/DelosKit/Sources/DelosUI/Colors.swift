@@ -143,6 +143,11 @@ public struct DelosColors: Equatable, Sendable {
     /// A mark (a tick, a switch's knob) on an ``accent2`` fill or on the gradient from ``accent`` to it (``Legibility/markOn(_:ink:hue:)``).
     public internal(set) var onAccent2: RGBA
     public internal(set) var onAccent3: RGBA
+    /// The solid fill of what is selected, on or the main action (the selected tab, a primary button, a switch): ``accent``, except where the theme
+    /// rings and fills in two colours; what sits on it, and the far end of a slider's fill, which begins in it (``accent2``).
+    public internal(set) var fill = RGBA.black
+    public internal(set) var onFill = RGBA.white
+    public internal(set) var progress = RGBA.black
     public internal(set) var glow: RGBA
     public internal(set) var scrim: RGBA
     /// The colours of states (online, fine, a warning, a problem) on this theme's own surfaces.
@@ -184,6 +189,41 @@ public struct DelosColors: Equatable, Sendable {
         glow = hsl(212, 100, 58, 0.5); scrim = hsl(222, 80, 3, 0.62)
         makeLegible()
     }
+
+    #if DELOS_XBOX
+    /// The XBOX theme (owner, 2026-12-27; `XboxColors.kt:22`), in the player's [dark] or light theme: XBOX green #107C10 fills with white ink; the
+    /// ring, the glow and progress are its highlight #9BF00B in the dark theme and the fill's own green in the light one. The surfaces are as clear as
+    /// the other sides', for the glass.
+    public static func xbox(dark: Bool) -> DelosColors { dark ? xboxDark : xboxLight }
+    private static let xboxDark = DelosColors(xbox: true)
+    private static let xboxLight = DelosColors(xbox: false)
+
+    private init(xbox dark: Bool) {
+        func hex(_ value: Int, _ alpha: Double = 1) -> RGBA {
+            RGBA(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255, alpha: alpha)
+        }
+        let green = hex(0x107C10)
+        self.dark = dark; materialYou = false
+        if dark {
+            baseHue = 115; accentHue = 82; accent2Hue = 97; accent3Hue = 82; baseSat = 9
+            bg = hex(0x050805); bg2 = hex(0x0B0F0B)
+            surface = hex(0x1D221C, 0.72); surface2 = hex(0x262B25, 0.84); surface3 = hsl(115, 8, 20, 0.94)
+            line = hsl(110, 16, 78, 0.16); text = hex(0xF5F8F4); text2 = hex(0xC6CDC4); text3 = hex(0x9AA398)
+            accent = hex(0x9BF00B); accent2 = hex(0x5DC21E); accent3 = hex(0x9BF00B); onAccent = hex(0x0A1604)
+            glow = hex(0x5DC21E, 0.42); scrim = hex(0x020402, 0.68)
+        } else {
+            baseHue = 110; accentHue = 120; accent2Hue = 120; accent3Hue = 120; baseSat = 14
+            bg = hex(0xF3F6F1); bg2 = hex(0xE7ECE4)
+            surface = hex(0xFAFCF9, 0.74); surface2 = hex(0xFDFEFC, 0.9); surface3 = hsl(110, 24, 99, 0.97)
+            line = hsl(110, 14, 26, 0.16); text = hex(0x0D140C); text2 = hex(0x374135); text3 = hex(0x525C50)
+            accent = green; accent2 = hex(0x0E700E); accent3 = hex(0x0A4F0A); onAccent = .white
+            glow = hex(0x107C10, 0.28); scrim = hsl(110, 14, 18, 0.4)
+        }
+        accentText = accent; accent2Text = accent2; accent3Text = accent3
+        onAccent2 = onAccent; onAccent3 = onAccent
+        makeLegible(fill: green, onFill: .white, progress: accent)
+    }
+    #endif
 
     /// `PsShell.kt:37 · LIGHT`.
     private init(playStationLight: Void) {
@@ -284,14 +324,21 @@ public struct DelosColors: Equatable, Sendable {
     /// ``bg`` and ``bg2``): ``text2``, ``text3`` and the accents as text are lifted, lighter in a dark theme and darker in a light one,
     /// just as far as they need, and what sits on the accent fills is the ink that reads there. A token that already passes keeps its
     /// color (`Colors.kt · legible`).
-    private mutating func makeLegible() {
+    private mutating func makeLegible(fill own: RGBA? = nil, onFill ink: RGBA? = nil, progress far: RGBA? = nil) {
+        fill = own ?? accent
+        progress = far ?? accent2
+        onFill = Legibility.inkOn(fill, ink: ink ?? onAccent, hue: accentHue)
         onAccent = Legibility.inkOn(accent, ink: onAccent, hue: accentHue)
-        onAccent2 = Legibility.markOn([accent, accent2], ink: onAccent2, hue: accentHue)
+        onAccent2 = Legibility.markOn([fill, accent2], ink: onAccent2, hue: accentHue)
         onAccent3 = Legibility.inkOn(accent3, ink: onAccent3, hue: accentHue)
         self = readable(on: [bg, bg2, surface.over(bg), surface2.over(bg), surface3.over(bg)])
         track = surface3
         backdropText3 = text3
     }
+
+    /// The disc behind a page's face or warning and its edge: a tint of the accent, or on a side with its own fill colour that fill's.
+    var faceFill: RGBA { fill == accent ? accent.opacity(0.16) : fill.opacity(0.34) }
+    var faceLine: RGBA { fill == accent ? accent.opacity(0.42) : accent2.opacity(0.5) }
 
     /// These colors for texts that stand on the side's background itself, without a card or a pill behind them (`OnBackdrop.kt · onBackdrop`):
     /// where that background is a bright moving picture, a stronger third text; elsewhere the theme's own.
