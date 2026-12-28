@@ -7,7 +7,8 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The text colors of a result (`StatusColors`, Colors.kt:64-68 of DELOS for Android), in every palette.
+/// The text colors of a result over the video (`StatusColors`, Colors.kt of DELOS for Android). The app's own screens take them from the
+/// theme (``DelosColors/status``).
 enum StatusColors {
     static let ok = RGBA(red: 0x9F / 255, green: 0xEB / 255, blue: 0xBD / 255)
     static let warn = RGBA(red: 0xFF / 255, green: 0xD0 / 255, blue: 0x8A / 255)
@@ -221,11 +222,11 @@ struct PhoneKeyView: View {
 
     private var status: some View {
         let (message, glyph, tint): (String, String?, RGBA) = switch session.state {
-        case _ where session.receiver == nil: ("phone_key_no_network", Symbols.warning, StatusColors.warn)
+        case _ where session.receiver == nil: ("phone_key_no_network", Symbols.warning, colors.status.warn)
         case .checking: ("phone_key_checking", nil, colors.text2)
-        case .saved: ("phone_key_saved", Symbols.checkCircle, StatusColors.ok)
-        case .rejected: ("phone_key_rejected", Symbols.warning, StatusColors.warn)
-        case .expired: ("phone_key_expired", Symbols.timer, StatusColors.warn)
+        case .saved: ("phone_key_saved", Symbols.checkCircle, colors.status.ok)
+        case .rejected: ("phone_key_rejected", Symbols.warning, colors.status.warn)
+        case .expired: ("phone_key_expired", Symbols.timer, colors.status.warn)
         case nil: ("phone_key_waiting", nil, colors.text2)
         }
         return VStack(spacing: stage.px(12)) {

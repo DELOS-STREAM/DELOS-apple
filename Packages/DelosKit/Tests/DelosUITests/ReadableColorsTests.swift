@@ -10,7 +10,7 @@ struct ReadableColorsTests {
     private static let themes: [(name: String, colors: DelosColors)] = [true, false].flatMap { dark in
         Palette.allCases.map { ("\($0) dark=\(dark)", DelosColors(palette: $0, dark: dark)) }
             + stride(from: 0.0, to: 360, by: 5).map { (hue: Double) in ("system \(hue) dark=\(dark)", DelosColors(palette: .delos, dark: dark, materialYou: true, systemHue: hue)) }
-    } + [("PlayStation", .playStation)]
+    } + [true, false].map { ("PlayStation dark=\($0)", .playStation(dark: $0)) }
 
     private func ratio(_ text: RGBA, _ under: RGBA) -> Double { Legibility.contrast(Legibility.luminance(text), Legibility.luminance(under)) }
 

@@ -15,8 +15,7 @@ struct NetworkWarningPill: View {
     let cellularName: String?
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
-    private static let warning = RGBA(red: 1, green: 0xD0 / 255, blue: 0x8A / 255).color
-    private static let bad = RGBA(red: 1, green: 0xCD / 255, blue: 0xD4 / 255).color
+    private var tone: Color { (problem == .noRoute ? colors.status.bad : colors.status.warn).color }
 
     /// iPhone Duo's column and the end of a line over its fold.
     private var wraps: Bool { stage.duo != nil || stage.duoSide != nil }
@@ -31,7 +30,7 @@ struct NetworkWarningPill: View {
     }
 
     @ViewBuilder private var text: some View {
-        let name = Text(verbatim: name).fontWeight(.semibold).foregroundStyle(problem == .noRoute ? Self.bad : Self.warning)
+        let name = Text(verbatim: name).fontWeight(.semibold).foregroundStyle(tone)
         let message = Text(verbatim: " · " + message).foregroundStyle(colors.text2.color)
         if wraps {
             // The narrow column shows all of it on two lines
@@ -50,7 +49,7 @@ struct NetworkWarningPill: View {
         .background { GlassShape(Capsule(), tint: colors.surface, role: .badge) }
         .overlay {
             Capsule().stroke(
-                colors.line.color.mix(with: problem == .noRoute ? Self.bad : Self.warning, by: 0.36),
+                colors.line.color.mix(with: tone, by: 0.36),
                 lineWidth: stage.px(1))
         }
         .accessibilityElement(children: .combine)

@@ -49,6 +49,7 @@ struct Wordmark: View {
             .font(DelosFonts.unbounded(stage.tpx(26)))
             .tracking(stage.tpx(26) * 0.14)
             .foregroundStyle(colors.text.color)
+            .backdropInk()
     }
 }
 
@@ -68,6 +69,7 @@ struct Heading: View {
                 .font(DelosFonts.unbounded(stage.tpx(size)))
                 .tracking(-stage.tpx(size) * 0.01)
                 .foregroundStyle(colors.text.color)
+                .backdropInk()
                 .accessibilityAddTraits(.isHeader)
                 .duoTravel("heading", wraps: true, anchor: .top)
             if let sub {
@@ -75,6 +77,7 @@ struct Heading: View {
                     .font(DelosFonts.figtree(stage.tpx(26)))
                     .foregroundStyle(colors.text2.color)
                     .lineSpacing(stage.tpx(26) * 0.4)
+                    .backdropInk()
                     .duoTravel("heading-sub", wraps: true, anchor: .top)
                     .frame(maxWidth: stage.px(stage.compact ? stage.width - (stage.duo == nil ? 144 : stage.safe.trailing + 2 * Duo.margin) : 1000))
             }
@@ -116,6 +119,9 @@ struct CircleItem: View {
     var labelSize = CircleItemText.size
     /// How far a label no word of which fits [width] may reach past it in all (a long word in a row of narrow items).
     var spill = 0.0
+    /// A list whose [meta] is a sentence: under the circle it is shown whole, up to three lines, with [metaDot] before its first word (Android
+    /// `CircleItem(sentence)`).
+    var sentence = false
     let focused: Bool
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -136,7 +142,7 @@ struct CircleItem: View {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
                 // The focused circle's label slides right for the grown ring's air, in step with the circle's growth (the focus
                 // duration with the ease-out, never the spring's overshoot; reduced motion: at once); only its label moves
-                CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: true, lit: lit)
+                CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: true, lit: lit, focused: focused)
                     .duoTravel("label-\(name)", wraps: true, pair: "circle-\(name)")
                     .labelSlide(focused, distance: CircleRowLayout.labelSlide, axis: .horizontal)
             }
@@ -147,7 +153,7 @@ struct CircleItem: View {
             // The focused circle's ring stays off its own label: the label rests its reach and 16 px under the circle and the focused
             // one slides down by ``CircleRowLayout/labelSlide`` to the focus air (Android Controls.kt `CircleItem`, L11)
             let item = max(width ?? CircleRowLayout.itemWidth, side)
-            let text = CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit,
+            let text = CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit, focused: focused, sentence: sentence,
                                        width: spill > 0 && CircleItemText.cuts([label], width: item, stage, size: labelSize) ? item + spill : item, size: labelSize)
             VStack(spacing: stage.px(labelGap ?? CircleRowLayout.labelGap(side))) {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
@@ -171,6 +177,7 @@ struct CircleItem: View {
                 DuoSurface {
                     GlassShape(Circle(), tint: colors.surface2)
                         .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                        .background { RestShadow(focused: focused) }
                 }
                 SymbolView(symbol: icon, size: iconSize, color: colors.text, filled: focused)
             }
@@ -226,6 +233,9 @@ struct CircleItem: View {
 /// the item's [width] (stage px), or [beside] it, start-aligned and at most ``CircleRowLayout/besideText`` wide. [lit]: focused or
 /// selected. A full-size label breaks at spaces and after hyphens only (``LabelWrap``). Also measured as it is drawn by the start
 /// screen's fit (``StartFit``).
+///
+/// On a bright moving background (``DelosColors/backdropStrength``) a quiet label keeps its full strength and is told from the lit one by its
+/// colour, and the labels of a row stand on one line, the selected one too, until one is focused.
 struct CircleItemText: View {
     let label: String
     var meta: String?
@@ -233,13 +243,23 @@ struct CircleItemText: View {
     var big = true
     var beside = false
     var lit = false
+    var focused = false
+    /// ``CircleItem/sentence``.
+    var sentence = false
     var width: Double = CircleRowLayout.itemWidth
     static let size = 28.0
     var size = size
     @Environment(\.duo) private var duo
-    @Environment(\.delosColors) private var colors
+    @Environment(\.delosColors) private var theme
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
+
+    private var colors: DelosColors { theme.onBackdrop }
+    /// How far the label has come down to its lit place, 0 to 1.
+    private var settled: Double {
+        let lit = lit ? 1.0 : 0, slide = focused ? 1.0 : 0
+        return lit + (slide - lit) * colors.backdropStrength
+    }
 
     var body: some View {
         if beside {
@@ -253,6 +273,7 @@ struct CircleItemText: View {
                             Text(meta)
                                 .font(DelosFonts.figtree(stage.tpx(22)))
                                 .foregroundStyle(colors.text3.color)
+                                .backdropInk()
                                 .multilineTextAlignment(.leading)
                                 .lineLimit(2).truncationMode(.tail)
                         }
@@ -265,7 +286,9 @@ struct CircleItemText: View {
                 // short (Android CircleItemText)
                 labelText(wrapped: stage.compact && duo == nil ? nil : width).multilineTextAlignment(.center)
                     .lineLimit(stage.compact && duo == nil ? 1 : CircleRowLayout.labelLines).truncationMode(.tail)
-                if let meta, breaks(meta) {
+                if let meta, sentence {
+                    sentenceText(meta)
+                } else if let meta, breaks(meta) {
                     // Its dot stays with the first part, however wide the others are
                     let parts = meta.components(separatedBy: " · ")
                     VStack(spacing: 0) {
@@ -277,6 +300,7 @@ struct CircleItemText: View {
                     }
                     .font(DelosFonts.figtree(stage.tpx(22)))
                     .foregroundStyle(colors.text3.color)
+                    .backdropInk()
                     .multilineTextAlignment(.center)
                 } else if let meta {
                     HStack(alignment: .top, spacing: stage.px(8)) {
@@ -285,6 +309,7 @@ struct CircleItemText: View {
                         Text(meta)
                             .font(DelosFonts.figtree(stage.tpx(22)))
                             .foregroundStyle(colors.text3.color)
+                            .backdropInk()
                             .multilineTextAlignment(.center)
                             // A big circle's meta always takes two lines, so the start screen's sides stand level (#179)
                             .lineLimit(2, reservesSpace: big)
@@ -292,6 +317,28 @@ struct CircleItemText: View {
                 }
             }
         }
+    }
+
+    /// [meta] whole, up to three lines, its dot a part of the first one (Android `CircleItemText(sentence)`). A big circle's keeps the room of two.
+    private func sentenceText(_ meta: String) -> some View {
+        ZStack(alignment: .top) {
+            if big { Text(verbatim: " ").lineLimit(2, reservesSpace: true).accessibilityHidden(true) }
+            Text("\(dotText)\(Text(meta))").lineLimit(3).truncationMode(.tail).fixedSize(horizontal: false, vertical: true).accessibilityLabel(meta)
+        }
+        .font(DelosFonts.figtree(stage.tpx(22)))
+        .foregroundStyle(colors.text3.color)
+        .backdropInk()
+        .multilineTextAlignment(.center)
+    }
+
+    /// The dot, 12 px across with 8 px after it, on the letters' middle.
+    private var dotText: Text {
+        guard let metaDot else { return Text(verbatim: "") }
+        let side = stage.px(12), font = DelosFonts.figtreeFont(stage.tpx(22))
+        let dot = Image(size: CGSize(width: stage.px(20), height: side)) { context in
+            context.fill(Path(ellipseIn: CGRect(x: 0, y: 0, width: side, height: side)), with: .color(metaDot.color))
+        }
+        return Text(dot).baselineOffset((CTFontGetAscent(font) - CTFontGetDescent(font) - side) / 2)
     }
 
     /// Whether [meta] breaks at its dots (``DotLines``): on the unfolded iPhone Duo and in its closed one's narrow places, where one line has no room for it.
@@ -325,9 +372,10 @@ struct CircleItemText: View {
             .font(DelosFonts.figtree(size, .semibold))
             // Its lines fit by measure; a rounding difference must not break one of them again inside a word
             .fixedSize(horizontal: wrapped != nil, vertical: false)
-            .foregroundStyle(colors.text.color)
-            .opacity(lit ? 1 : 0.55)
-            .offset(y: lit ? 0 : -stage.px(6))
+            .foregroundStyle((lit ? colors.text : colors.text.mixed(colors.text2, colors.backdropStrength)).color)
+            .backdropInk()
+            .opacity(lit ? 1 : 0.55 + 0.45 * colors.backdropStrength)
+            .offset(y: -stage.px(6) * (1 - settled))
             // `lit`: 420 ms ease-out, not the focus spring
             .animation(reduceMotion ? nil : Motion.out(Motion.focus), value: lit)
     }

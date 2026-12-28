@@ -95,7 +95,7 @@ struct PlayStationStartContent: View {
         let side = Self.side(world)
         let title = StartScreen.title(profileName)
         // Both sides' texts, measured together so both take the same layout and stand level (#179)
-        return StartColumn(title: title, sides: [StartScreen.pcSide(hosts.startOrder, defaultPC: defaultPC), side]) { plan in
+        return StartColumn(title: title, sides: [StartScreen.pcSide(hosts.startOrder, defaultPC: defaultPC, online: colors.status.online), side]) { plan in
             StartHeading(title: title, sub: side.sub, statusRoom: plan.fit.statusRoom) {
                 // Internet play's state at a glance under the heading (owner, 2026-12-12), while a PS5 is paired
                 if let on = side.internetPlay { PlayStationInternetLine(on: on).duoTravel("internet-play", wraps: true, anchor: .top).staggerEntrance(index: 1) }

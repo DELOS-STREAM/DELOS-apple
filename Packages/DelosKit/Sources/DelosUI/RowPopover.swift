@@ -578,7 +578,7 @@ private struct SliderTrackView: View {
             let knob = stage.px(L.knob)
             let usable = Swift.max(proxy.size.width - knob, 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(colors.surface3.color).frame(height: stage.px(16))
+                Capsule().fill(colors.track.color).frame(height: stage.px(16))
                 Capsule()
                     .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: knob / 2 + usable * fraction, height: stage.px(16))

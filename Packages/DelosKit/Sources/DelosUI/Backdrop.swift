@@ -316,7 +316,7 @@ private struct OverviewDepth: ViewModifier {
 
 /// The vignette over every background: radial-gradient(120% 90% at 50% 40%, transparent 55%, scrim 100%).
 /// Port of Android `ui/Backdrop.kt:286 · drawVignette` (same centre, radii and stops), drawn last as on Android (`Backdrop.kt:175`).
-private struct Vignette: View {
+struct Vignette: View {
     let scrim: Color
 
     var body: some View {

@@ -337,9 +337,11 @@ struct VolumeDial: View {
                 badge: palette.inPalette(RGBA(red: 0x17 / 255, green: 0x23 / 255, blue: 0x35 / 255)),
                 glass: palette.inPalette(RGBA(red: 0x0A / 255, green: 0x11 / 255, blue: 0x1D / 255, alpha: 0.72)))
         }
-        static let playStation = Look(
-            text: DelosColors.playStation.text, text2: DelosColors.playStation.text2, accent: DelosColors.playStation.accent, accentText: DelosColors.playStation.overVideo.accentText,
-            badge: DelosColors.playStation.surface.opacity(1), glass: DelosColors.playStation.bg.opacity(0.72))
+        static let playStation = {
+            let colors = DelosColors.playStation(dark: true)
+            return Look(text: colors.text, text2: colors.text2, accent: colors.accent, accentText: colors.overVideo.accentText,
+                        badge: colors.surface.opacity(1), glass: colors.bg.opacity(0.72))
+        }()
     }
 
     var body: some View {

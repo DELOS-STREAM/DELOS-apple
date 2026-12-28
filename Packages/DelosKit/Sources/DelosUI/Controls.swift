@@ -35,7 +35,8 @@ struct PillButton: View {
                 Capsule().fill(colors.accent.color)
             } else {
                 GlassShape(Capsule(), tint: colors.surface)
-                    .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                    .overlay(Capsule().strokeBorder(colors.pillLine.color, lineWidth: stage.px(1)))
+                    .background { RestShadow(focused: focused) }
             }
         }
         .focusLook(focused, scale: FocusSpacing.pillScale, ring: FocusSpacing.pillRing, glowBlur: 50, glowY: 18, sweep: primary)

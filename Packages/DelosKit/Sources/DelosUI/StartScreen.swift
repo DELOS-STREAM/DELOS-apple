@@ -20,6 +20,7 @@ struct StartScreen: View {
     @Environment(HostStore.self) private var hosts
     @Environment(\.stage) private var stage
     @Environment(\.duo) private var duo
+    @Environment(\.delosColors) private var colors
     @Environment(StatusBarEdges.self) private var barEdges: StatusBarEdges?
     @State private var playStation: PlayStationWorld
     @State private var pairing: PlayStationPairing?
@@ -159,7 +160,7 @@ struct StartScreen: View {
     }
 
     @ViewBuilder private var modeSwitch: some View {
-        if stage.duo != nil { duoModeSwitch } else { barModeSwitch }
+        Group { if stage.duo != nil { duoModeSwitch } else { barModeSwitch } }.onBackdrop()
     }
 
     private static var worlds: [TabSpec<Bool>] {
@@ -241,13 +242,13 @@ struct StartScreen: View {
         }
     }
 
-    /// The PC side's texts (Android `pcStartSide`): the paired PCs (online first) and "Pair a new PC".
-    static func pcSide(_ paired: [HostRecord], defaultPC: String?) -> StartSide {
+    /// The PC side's texts (Android `pcStartSide`): the paired PCs (online first, their dot [online]) and "Pair a new PC".
+    static func pcSide(_ paired: [HostRecord], defaultPC: String?, online: RGBA) -> StartSide {
         StartSide(
             sub: paired.isEmpty ? L("devices_start_pair_note") : L("devices_start_choose_note"),
             items: paired.map { host in
                 StartItem(label: host.name, meta: status(host, isDefault: host.id == defaultPC),
-                          metaDot: host.reachability == .online ? .onlineGreen : nil)
+                          metaDot: host.reachability == .online ? online : nil)
             } + [StartItem(label: L("devices_pair_new"), meta: L("devices_pair_new_meta"))],
             pill: L("devices_pc_settings"), notice: L("devices_start_notice"))
     }
@@ -264,7 +265,7 @@ struct StartScreen: View {
 
     private var circles: some View {
         let paired = hosts.startOrder
-        let pcSide = Self.pcSide(paired, defaultPC: defaultPC)
+        let pcSide = Self.pcSide(paired, defaultPC: defaultPC, online: colors.status.online)
         return StartColumn(title: Self.title(profile?.name), sides: [pcSide, PlayStationStartContent.side(playStation)]) { plan in
             StartHeading(title: Self.title(profile?.name), sub: pcSide.sub, statusRoom: plan.fit.statusRoom)
         } circles: { plan in
@@ -516,7 +517,8 @@ struct StartNotice: View {
         Text(text)
             .font(DelosFonts.figtree(stage.tpx(20)))
             .lineSpacing(stage.tpx(20) * (1.4 - 1.2))
-            .foregroundStyle(colors.text3.color)
+            .foregroundStyle(colors.onBackdrop.text3.color)
+            .backdropInk()
             .multilineTextAlignment(leading ? .leading : .center)
             .fixedSize(horizontal: false, vertical: true)
             .duoTravel("notice", wraps: true, anchor: leading ? .topLeading : .top)
@@ -1180,7 +1182,14 @@ public struct DelosRoot: View {
     private var sideProgress: Double? { router.sideDrag.engaged ? router.sideDrag.progress : nil }
 
     /// The palette's colors, or the system's with Material You colors (Mac).
-    private var colors: DelosColors { playStation.showsPlayStation ? .playStation : DelosColors(appearance) }
+    private var colors: DelosColors { playStation.showsPlayStation ? .playStation(dark: playStationDark) : DelosColors(appearance) }
+    /// The PlayStation side's theme is the player's. The scenes that lead into a console's stream and out of it (the loader, the exit) are dark
+    /// in either: the tunnel of light opens into the video (owner, 2026-12-27; `PlatformSide.kt · passageColors`). The side itself is dark under
+    /// them for as long, so its background and colors cross-fade there and back; a stream that could not start says so in the theme.
+    private var playStationDark: Bool {
+        if case .playStationStream = navigator.current, !navigator.chrome.streamResult { return true }
+        return appearance.showsDark
+    }
     /// The colors over the stream's video: the chosen palette's dark ones in either theme (`Colors.kt · overVideoColors`).
     private var overVideoPalette: DelosColors {
         var look = appearance
@@ -1243,7 +1252,7 @@ public struct DelosRoot: View {
                                                   off: actions.interfaceTest.off)
                                 }
                                 if playStationShade > 0 || playStation.active || swipe != nil || playStationFading {
-                                    PlayStationBackground().duoBackdrop().opacity(swipe ?? playStationShade)
+                                    PlayStationBackground(dark: playStationDark).duoBackdrop().opacity(swipe ?? playStationShade)
                                 }
                             }
                             .modifier(LayerBackdropBlur(active: librarySheetOpen))
@@ -1362,6 +1371,7 @@ public struct DelosRoot: View {
                                 hints: hints, note: libraryNote, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
                                 // The only tappable hint is the library's Filter: the screen's own Y
                                 onTap: { _ in _ = navigator.commandCapture?(.toastAction) })
+                                .onBackdrop()
                                 // The viewer's black ground on iPhone Duo is dark in the light theme too
                                 .overVideoColors(navigator.chrome.viewer && duo != nil)
                         }
@@ -1494,8 +1504,8 @@ public struct DelosRoot: View {
             resetFocus(in: focusScope)
         }
         #endif
-        .themeColors(appearance, playStation: playStation.showsPlayStation)
-        .environment(\.delosOverVideoColors, showsPlayStationDial ? DelosColors.playStation.overVideo : overVideoPalette)
+        .themeColors(appearance, playStation: playStation.showsPlayStation, playStationDark: playStationDark)
+        .environment(\.delosOverVideoColors, showsPlayStationDial ? DelosColors.playStation(dark: true).overVideo : overVideoPalette)
         .environment(playStation)
         .environment(statusBarEdges)
         .environment(\.networkWarning, device.networkProblem.map { NetworkWarning(problem: $0, cellularName: device.cellularName) })
@@ -1864,7 +1874,7 @@ public struct DelosRoot: View {
             } else if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {
                 PlayStationMenuDemo(focus: entry.focus)
                     .environment(\.delosColors, UserDefaults.standard.bool(forKey: "DelosCameraDemo")
-                        ? DelosColors(palette: .delos, dark: true) : .playStation)
+                        ? DelosColors(palette: .delos, dark: true) : .playStation(dark: true))
             } else {
             StreamScreen(
                 hostID: hostID, appID: appID, profileID: profiles.current?.id, settings: actions.streamSettings(hostID: hostID, appID: appID),
@@ -1890,20 +1900,20 @@ public struct DelosRoot: View {
                     hostID: "ps-\(consoleID)", appID: 0, profileID: nil,
                     settings: settings,
                     palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, playStation: target)
-                .environment(\.delosColors, .playStation)
+                .modifier(PlayStationPassage(result: navigator.chrome.streamResult))
             }
         case .playStationSettings(let ps5):
             PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, ps5: ps5, profileID: profiles.current?.id ?? "", appearance: $appearance)
-                .environment(\.delosColors, .playStation)
+                .playStationColors()
         case .playStationInternetSignIn:
             PlayStationInternetSignInScreen(focus: entry.focus, actions: actions) { go { _ = navigator.back() } }
                 .environment(playStation)
-                .environment(\.delosColors, .playStation)
+                .playStationColors()
         case .settings:
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo") {
                     PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, profileID: profiles.current?.id ?? "", appearance: $appearance)
-                        .environment(\.delosColors, .playStation).background(DelosColors.playStation.bg.color)
+                        .playStationColors().background(DelosColors.playStation(dark: appearance.showsDark).bg.color)
             } else {
                 SettingsScreen(
                     profileID: profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,

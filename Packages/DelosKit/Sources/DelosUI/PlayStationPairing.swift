@@ -291,6 +291,7 @@ struct PlayStationPairingScreen: View {
 
     private func steps(mini: Bool = false) -> some View {
         let current = model.step == .find ? 1 : model.step == .account ? 2 : 3
+        let quiet = colors.onBackdrop.text3
         return HStack(spacing: stage.px(mini ? 14 : 28)) {
             ForEach(0..<3) { index in
                 let n = index + 1
@@ -299,14 +300,15 @@ struct PlayStationPairingScreen: View {
                 HStack(spacing: stage.px(12)) {
                     Text(done ? "✓" : String(n))
                         .font(DelosFonts.figtree(stage.tpx(21), .bold))
-                        .foregroundStyle((active ? colors.onAccent : done ? colors.accent2Text : colors.text3).color)
+                        .foregroundStyle((active ? colors.onAccent : done ? colors.accent2Text : quiet).color)
                         .frame(width: stage.px(42), height: stage.px(42))
                         .background(active ? colors.accent.color : .clear, in: Circle())
                         .overlay(Circle().strokeBorder((active ? colors.accent : colors.line).color, lineWidth: stage.px(1.5)))
                     if !mini || active {
                         Text(L(Self.stepKeys[index]))
                             .font(DelosFonts.figtree(stage.tpx(23)))
-                            .foregroundStyle((active ? colors.text : done ? colors.accent2Text : colors.text3).color)
+                            .foregroundStyle((active ? colors.text : done ? colors.accent2Text : quiet).color)
+                            .backdropInk()
                             .fixedSize()
                     }
                 }
@@ -329,7 +331,7 @@ struct PlayStationPairingScreen: View {
                         }) { focused in
                             CircleItem(icon: PlayStationConsoleIcon.glyph(ps5: host.ps5), label: host.name ?? host.address, element: host.address,
                                        meta: L(host.awake ? "ps_find_on" : "ps_find_rest"),
-                                       metaDot: host.awake ? .onlineGreen : nil, big: big, pulse: host.awake, focused: focused)
+                                       metaDot: host.awake ? colors.status.online : nil, big: big, pulse: host.awake, sentence: true, focused: focused)
                         }
                     }
                     FocusItem(id: "ps-search", model: focus, action: { model.search() }) { focused in
@@ -527,6 +529,7 @@ struct PlayStationPairingScreen: View {
     private var pinEyebrow: some View {
         Text(pinEyebrowText)
             .font(DelosFonts.figtree(stage.tpx(20), .bold)).tracking(stage.tpx(20) * 0.08).foregroundStyle(colors.accent2Text.color)
+            .backdropInk()
             .fixedSize(horizontal: false, vertical: true)
             .duoTravel("pin-eyebrow", wraps: true)
     }
@@ -534,19 +537,22 @@ struct PlayStationPairingScreen: View {
     private var pinTitle: some View {
         Text(L("ps_pin_title")).font(DelosFonts.unbounded(stage.tpx(pinTitleSize), .semibold)).tracking(-stage.tpx(pinTitleSize) * 0.01)
             .foregroundStyle(colors.text.color).fixedSize(horizontal: false, vertical: true)
+            .backdropInk()
             .duoTravel("pin-title", wraps: true)
     }
 
     private var pinNote: some View {
         Text(L("ps_pin_note")).font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color)
             .fixedSize(horizontal: false, vertical: true)
+            .backdropInk()
             .duoTravel("pin-note", wraps: true)
     }
 
     private var pinLine: some View {
         Text(pinLineText).font(DelosFonts.figtree(stage.tpx(22)))
-            .foregroundStyle((model.error != nil ? colors.text : colors.text3).color)
+            .foregroundStyle((model.error != nil ? colors.text : colors.onBackdrop.text3).color)
             .fixedSize(horizontal: false, vertical: true)
+            .backdropInk()
             .duoTravel("pin-line", wraps: true)
     }
 

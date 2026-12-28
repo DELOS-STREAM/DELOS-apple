@@ -468,7 +468,7 @@ struct DeviceDuoSide: View {
                         HStack(spacing: stage.px(18)) {
                             DuoLine(icon: spec.icon, label: spec.label)
                             // What the device can do, not whether it is switched on
-                            SymbolView(symbol: on ? Symbols.checkCircle : Symbols.close, size: 34, color: on ? .onlineGreen : colors.text3)
+                            SymbolView(symbol: on ? Symbols.checkCircle : Symbols.close, size: 34, color: on ? colors.status.online : colors.text3)
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(spec.label)

@@ -164,6 +164,6 @@ let package = Package(
         ),
         .testTarget(name: "DelosInputTests", dependencies: ["DelosInput"], swiftSettings: strict),
         .testTarget(name: "DelosShelfTests", dependencies: ["DelosShelf"], swiftSettings: strict),
-        .testTarget(name: "DelosUITests", dependencies: ["DelosUI", "DelosShelf"], swiftSettings: strict),
+        .testTarget(name: "DelosUITests", dependencies: ["DelosUI", "DelosShelf"], exclude: ["Fixtures"], swiftSettings: strict),
     ]
 )

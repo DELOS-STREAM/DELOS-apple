@@ -10,6 +10,7 @@ struct PlayStationSignIn: View {
     let duid: String?
     let onCancel: @MainActor () -> Void
     let onCode: @MainActor (String) -> Void
+    @Environment(\.delosColors) private var colors
     var body: some View {
         NavigationStack {
             SonyAccountWebView(url: PSAccount.authorizeURL(duid: duid)) { code in onCode(code) }
@@ -17,7 +18,8 @@ struct PlayStationSignIn: View {
                 // An icon too: iPhone Duo stacks the bar vertically on its outer display, where a title-only item is not shown
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common_cancel"), systemImage: "xmark") { onCancel() } } }
         }
-        .background(Color.black)
+        // Until Sony's page is there the ground is the screen's it came from: a dark one would blink between two light ones
+        .background(colors.dark ? Color.black : colors.bg.color)
         .ignoresSafeArea(edges: .bottom)
     }
 }

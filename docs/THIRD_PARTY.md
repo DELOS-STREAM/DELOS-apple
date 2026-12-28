@@ -174,6 +174,13 @@ kept with their checksums. Original to DELOS, project license.
 | `frames.obu` | `af07a43a263e20c5514a74e2a66886b233eea5468bb9752df6cf22a2c654ec40` |
 | `frames-10bit.obu` | `0601e1db7791b230c89745325a100dd4392c8645ccf99478c2e5acfd41d5f2ac` |
 
+The light PlayStation background's reference picture, colors read from the approved prototype in a browser: a copy of DELOS for Android's
+`shell-desktop/src/test/resources/ps-veil-prototype.txt` at `c1810abb5`. Original to DELOS, project license.
+
+| File | SHA-256 |
+|---|---|
+| `Packages/DelosKit/Tests/DelosUITests/Fixtures/ps-veil-prototype.txt` | `4683cc024dbd70faacdfff8dac2d5e75fe57d041dfff501e5b167c9b33348614` |
+
 PlayStation Remote Play: copies of DELOS for Android's files at `865db2ea2` (project license); the interoperability constants
 were extracted from Sony's Remote Play client by third parties (owner decision 2026-11-21). `PsConstants.swift` is generated
 from the constants file by `tools/ps/gen_constants.py`, which checks each table's checksum.

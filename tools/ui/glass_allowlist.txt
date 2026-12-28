@@ -38,11 +38,10 @@ GameOverviewDock.swift | media[k].kind == .video ? Color.clear : Color.white.opa
 GameOverviewDock.swift | Circle().fill(Color.white.opacity(focused ? 0.2 : hovered ? 0.18 : 0.08)) | button disc inside the dock's glass
 GameOverviewViewer.swift | if focused { Circle().fill(Color.white.opacity(0.26)) } | the close button's focused fill inside its glass
 GameOverviewDock.swift | .background(Capsule().fill(Color.black.opacity(0.55))) | hover time label inside the dock's glass
-RowPopover.swift | Capsule().fill(colors.surface3.color) | slider track
 ShellProgressPill.swift | .background(Capsule().fill(colors.surface2.color)) | progress track inside the glass pill
 RowPopover.swift | Circle().fill(.black.opacity(0.3)) | slider knob shadow
 SettingsImpact.swift | colors.text3.opacity(0.3).color | an impact meter's empty steps
-SettingsScreen.swift | Capsule().fill(colors.surface3.color) | switch and slider tracks
+SettingsScreen.swift | Capsule().fill(colors.surface3.color) | switch track
 SettingsScreen.swift | Circle().fill(.black.opacity(0.3)) | slider knob shadow
 StreamPopover.swift | Capsule().fill(.white.opacity(0.18)) | switch and slider tracks
 

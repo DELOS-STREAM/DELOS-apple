@@ -173,6 +173,7 @@ struct PlayStationSettingsScreen: View {
                            buttonID: Self.searchID, onSelect: { select($0) },
                            title: { HeaderTitle(text: L("settings_screen_title")) },
                            button: { SearchCircle(focus: focus, id: Self.searchID, down: downFromHeader, action: openSearch) })
+                .onBackdrop()
                 .offset(y: stage.px(SettingsLayout.top(stage)))
             // The help beside a compact list where its dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
             let beside = SettingsFit.variant(stage, rowsTop: top + 14) == .beside
@@ -258,6 +259,8 @@ struct PlayStationSettingsScreen: View {
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact)
         .frame(maxWidth: .infinity)
+        // The rows stand on the side's background itself
+        .onBackdrop()
     }
     /// iPhone Duo's upright inner display, whose dock holds the autosave note too.
     private var tall: Bool { duo?.pose == .tall }
@@ -279,10 +282,11 @@ struct PlayStationSettingsScreen: View {
                                  savedNote: true)
             }
             if stage.compact && !beside && !tall {
+                let ink = colors.onBackdrop.text3
                 HStack(spacing: stage.px(8)) {
-                    SymbolView(symbol: Symbols.checkCircle, size: 18, color: colors.text3)
+                    SymbolView(symbol: Symbols.checkCircle, size: 18, color: ink)
                     Text(L("settings_game_saved_note")).font(DelosFonts.figtree(stage.tpx(17)))
-                }.foregroundStyle(colors.text3.color).padding(.horizontal, stage.px(24))
+                }.foregroundStyle(ink.color).padding(.horizontal, stage.px(24))
             }
         }
     }
@@ -775,9 +779,9 @@ struct PlayStationSettingsScreen: View {
         var row = SettingRow(id: key, tab: .stream, section: "", icon: spec.icon, label: spec.label, value: value, help: help, enabled: (key != "seekbar_bitrate_kbps" || !settings.autoBitrate) && (spec.dependency.map { settings.bool($0) } ?? true))
         if key == "seekbar_bitrate_kbps" {
             row.sliderZones = [
-                SliderZone(limit: settings.idealBitrateKbps, color: .onlineGreen),
-                SliderZone(limit: settings.autoCeilingKbps, color: RGBA(red: 1, green: 157.0 / 255, blue: 72.0 / 255)),
-                SliderZone(limit: PlayStationSettings.unlockedMaxBitrateKbps, color: RGBA(red: 1, green: 69.0 / 255, blue: 58.0 / 255))
+                SliderZone(limit: settings.idealBitrateKbps, color: colors.status.online),
+                SliderZone(limit: settings.autoCeilingKbps, color: colors.status.high),
+                SliderZone(limit: PlayStationSettings.unlockedMaxBitrateKbps, color: colors.status.over)
             ]
         }
         return row

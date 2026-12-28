@@ -359,7 +359,7 @@ private struct MenuCardHeader: View {
                     if let eyebrow {
                         HStack(spacing: stage.px(8)) {
                             if !submenu, menu.header?.running == true {
-                                Circle().fill(RGBA.onlineGreen.color).frame(width: stage.px(10), height: stage.px(10))
+                                Circle().fill(colors.status.online.color).frame(width: stage.px(10), height: stage.px(10))
                             }
                             Text(eyebrow.uppercased(with: .current))
                                 .font(DelosFonts.figtree(stage.tpx(17), .bold))

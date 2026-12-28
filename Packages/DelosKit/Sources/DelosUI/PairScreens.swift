@@ -363,6 +363,7 @@ struct PairPCScreen: View {
     let onCode: @MainActor (HostRecord) -> Void
     let onAddress: @MainActor () -> Void
     @Environment(HostStore.self) private var hosts
+    @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @State private var searching = false
     @Environment(\.duo) private var duo
@@ -409,7 +410,7 @@ struct PairPCScreen: View {
                     ) { focused in
                         CircleItem(
                             icon: Symbols.desktopWindows, label: host.name, element: host.id, meta: L(PairList.status(host)),
-                            metaDot: host.reachability == .online ? .onlineGreen : nil, selected: host.pin != nil,
+                            metaDot: host.reachability == .online ? colors.status.online : nil, selected: host.pin != nil,
                             pulse: host.reachability == .online && host.pin == nil, width: circles?.item, scale: scale, focused: focused
                         )
                     }
@@ -474,7 +475,7 @@ struct PinScreen: View {
                 if !accepted { Spinner() }
                 Text(accepted ? L(code == nil ? "pairing_pin_accepted" : "pairing_code_accepted") : L("pairing_pin_waiting"))
                     .font(DelosFonts.figtree(stage.tpx(26)))
-                    .foregroundStyle(accepted ? RGBA.onlineGreen.color : colors.text2.color)
+                    .foregroundStyle((accepted ? colors.status.online : colors.text2).color)
             }
             .duoTravel("state", anchor: .top)
             FocusItem(id: "cancel", model: focus, action: onCancel) { focused in

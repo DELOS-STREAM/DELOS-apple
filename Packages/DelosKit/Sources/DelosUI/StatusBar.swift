@@ -597,6 +597,7 @@ private struct StatusCluster: View {
                 Text(verbatim: cellularName)
                     .font(DelosFonts.figtree(stage.tpx(22), .semibold))
                     .foregroundStyle(colors.text.color)
+                    .backdropInk()
             }
             if let battery {
                 HStack(spacing: stage.px(batteryGap)) {
@@ -605,6 +606,7 @@ private struct StatusCluster: View {
                         Text(verbatim: battery.percent)
                             .font(DelosFonts.figtree(stage.tpx(22), .semibold).monospacedDigit())
                             .foregroundStyle(colors.text.color)
+                            .backdropInk()
                     }
                 }
             }
@@ -612,6 +614,7 @@ private struct StatusCluster: View {
                 Text(verbatim: StatusClock.text(context.date, format: clock, locale: .autoupdatingCurrent))
                     .font(DelosFonts.figtree(stage.tpx(24), .semibold).monospacedDigit())
                     .foregroundStyle(colors.text.color)
+                    .backdropInk()
             }
         }
         .lineLimit(1)
@@ -732,7 +735,7 @@ struct PcPill: View {
 
     var body: some View {
         HStack(spacing: stage.px(10)) {
-            Circle().fill((online ? RGBA.onlineGreen : colors.text3).color).frame(width: stage.px(10), height: stage.px(10))
+            Circle().fill((online ? colors.status.online : colors.text3).color).frame(width: stage.px(10), height: stage.px(10))
             Text(name)
                 .font(DelosFonts.figtree(stage.tpx(20)))
                 .foregroundStyle(colors.text2.color)
@@ -757,7 +760,7 @@ private struct PcDot: View {
 
     var body: some View {
         HStack(spacing: stage.px(9)) {
-            Circle().fill((online ? RGBA.onlineGreen : colors.text3).color).frame(width: stage.px(10), height: stage.px(10))
+            Circle().fill((online ? colors.status.online : colors.text3).color).frame(width: stage.px(10), height: stage.px(10))
             SymbolView(symbol: Symbols.desktopWindows, size: 24, color: colors.text2)
         }
         .padding(.horizontal, stage.px(14))

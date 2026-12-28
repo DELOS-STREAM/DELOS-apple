@@ -2492,15 +2492,16 @@ a row (`CircleRow`) share one ring that glides to the focused one over 560 ms (`
 
 ## Readable colours
 
-Text reads in every palette, both themes, with Material You's hues and in the PlayStation theme (WCAG AA, 4.5:1; Android
+Text reads in every palette, both themes, with Material You's hues and in both PlayStation themes (WCAG AA, 4.5:1; Android
 `docs/DESIGN_SYSTEM.md`, "Readable colours", C1 to C4). `ReadableColorsTests` checks all of them.
 
 | What | Where |
 |---|---|
 | `text2`, `text3` and the accents as text (`accentText`, `accent2Text`, `accent3Text`) are lifted in their own hue only where they do not read on the theme's surfaces. `accent`, `accent2`, `accent3` are for fills, rings and lines, never for a text or an icon | `DelosColors.makeLegible`, `Legibility.lifted` |
 | `onAccent`, `onAccent3`: the design's ink where it reads on the fill, else white or the dark ink. `onAccent2`: a mark on the second accent or the gradient to it, 3:1 | `Legibility.inkOn`, `markOn` |
-| Over the video always the dark variant of the player's palette (a console's stream: the PlayStation theme), with the system's dark glass; a new overlay takes it with one modifier | `View.overVideoColors()`, `\.delosOverVideoColors`, set by the root |
-| The app's own screens follow the theme, also over a stream's end: the loader, the exit scene, the result (`onScrim`) | `StreamScreen.swift` |
+| Over the video always the dark variant of the player's palette (a console's stream: the dark PlayStation theme), with the system's dark glass; a new overlay takes it with one modifier | `View.overVideoColors()`, `\.delosOverVideoColors`, set by the root |
+| The app's own screens follow the theme, also over a stream's end: the loader, the exit scene, the result (`onScrim`). One exception: a console stream's loader and exit are dark in both themes | `StreamScreen.swift`, `PlayStationPassage` |
+| A state on the app's own surfaces (online, a check's result, a slider's ranges) is a color of the theme, never a constant. Only PlayStation's light theme has its own; over the video the fixed `StatusColors` stay | `DelosColors.status` (`StatusInks`) |
 | Home's info row and Game info's header in the light theme: the greys and the accent text move towards the text colour as far as the game background under them needs, without a dark shadow | `Legibility.header`, `textShadow(themed:)` |
 
 ### The theme and the system's mode
@@ -2518,6 +2519,22 @@ a dark / light mode the player can change. Dark is the default. `AutoThemeTests`
 | The background's Metal layer is drawn within the interface's commit while the theme changes (`presentsWithTransaction`): a drawable shown by itself comes a frame before the rest, a bright flash | `AmbientRenderer.draw` |
 | A change out of sight is there with the first frame, without the fade. When DELOS leaves, the system takes its picture in both modes and shows the one of its mode on the way back; nothing may use the GPU there, so the theme that was not in sight is a cover of its background color, which fades out after three frames. Never over a stream | `Returning` |
 
+### The PlayStation side's theme
+
+The PlayStation side is blue in the player's dark or light theme (owner, 2026-12-27; Android `docs/DESIGN_SYSTEM.md`, "Platform sides"). The
+dark one and the PC side are as they were: what the light one added is nothing in any other theme. `PlayStationLightTests` checks it, the
+contrast of its states and the veil against the approved prototype's picture (`ps-veil-prototype.txt`, the same file as Android's).
+
+| What | Where |
+|---|---|
+| The two palettes. Every screen of a console takes the side's colors from the root, which fades them with the theme | `DelosColors.playStation(dark:)`, `View.playStationColors()` |
+| The background: dark, the navy with lines of light and dust; light, the "Veil": the same places and motion with light mixed in instead of added, each line the white edge of a blue sheet that falls away under it, white and blue dust over it. Reduced motion holds the light one still and without dust (the dark one is still with its dust) | `PlayStationBackground`, `PlayStationVeil` (`PlayStationVeil.metal`), `PlayStationDustRenderer` |
+| A change of the theme: the old picture fades out over the new one in the 600 ms of the colors. Each side's colors fade on their own, so changing the side is at once and its backgrounds cross-fade in 700 ms | `PlayStationBackground`, `ThemeFade` |
+| A console's stream: the loader's tunnel of light opens into the video, so it and the exit are dark in both themes. The side is dark under them for as long and cross-fades there and back; a stream that could not start says so in the player's theme | `DelosRoot.playStationDark`, `PlayStationPassage` |
+| Texts on the background itself, without a card or a pill: the second text in place of the third, a fine light shadow of the letters, a quiet label told from the lit one by its color instead of its opacity | `DelosColors.onBackdrop`, `View.onBackdrop()`, `View.backdropInk()` |
+| A control that is off has a 2 px edge (switch, tick box, dot) and a slider's track is darker: both would be white on a white row | `DelosColors.offEdge`, `track` |
+| Small glass (circles, pills) stands on a soft shadow, `0 10 26 -18`, which gives way to the focus ring; a picture made once per size. The light look has a stronger edge of the pill in its place | `RestShadow`, `DelosColors.pillLine` |
+
 ## The light look
 
 The interface has two looks (owner, 2026-12-24; the rule, the same for every platform, is in
@@ -2533,7 +2550,7 @@ one place; `-DelosLook light` or `full` forces either look in a debug build.
 | Focus glows, drop shadows | blurred | none (`softShadow`, `GlowDisc`, `PlateGlow`): ring, scale and plate show the focus |
 | A change of the theme or the palette | cross-fades in 600 ms | at once (`ThemeFade.runs`) |
 | Shadows under texts | blurred | sharp (`textShadow`), none under a dark text of the light theme |
-| The DELOS background, the PlayStation one | moves | the chosen background as one still picture, drawn once and only recoloured for another game or palette ([Backgrounds](#the-still-background)); the PlayStation one without its dust |
+| The DELOS background, the PlayStation one | moves | the chosen background as one still picture, drawn once and only recoloured for another game or palette ([Backgrounds](#the-still-background)); the PlayStation one, dark or light, without its dust |
 | Home's description and right column (tablet layout) | fade through with the focus | wait until the row has glided (`SettledDetails`, 260 ms), take the game in the same views, a frame each, and fade in; the rings are filled at once |
 | The bars while a direction is held | breathe | stand still |
 | The game background | tilts, an animated one plays | still, its first frame |
@@ -2629,7 +2646,7 @@ because it missed frames at 144 Hz (DELOS-apple#102). A display of 60 Hz, Apple 
 |---|---|---|
 | Core Animation, in the render server | `preferredFrameRateRange = .effect()` on the animation and on its group | The game background's tilt (`HeroTiltLayer`), the online and focus pulse (`PulseOutline`), the Game info hint's bob (`LayerBob`) |
 | `CADisplayLink` | the same range on the link | Animated backgrounds (`AmbientMetal`, 30 under a game background), animated covers and game backgrounds, the welcome film |
-| `TimelineView` | `.ambient()` | The battery, spinners, the stream menu's breathing ring, badges that do not fit, the PlayStation background (30) |
+| `TimelineView` | `.ambient()` | The battery, spinners, the stream menu's breathing ring, badges that do not fit, the PlayStation background in either theme (30) |
 | `TimelineView` with a clock of its own | `.animation(minimumInterval: AmbientSchedule.interval)` | The tutorial's breathing card, glyph and ghost finger, the running device benchmark, the Ambient mode preview, the portal's rings and the launch tunnel; these two go to the display's rate for their burst and opening |
 | A SwiftUI animation that repeats for ever | `.atEffectPace()` | The highlight round Play, the held bars' breathing, the PC's dot in the side menu, the dot of a running check |
 

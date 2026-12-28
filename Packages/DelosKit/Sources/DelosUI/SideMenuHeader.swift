@@ -190,7 +190,7 @@ struct SidePCDot: View {
         Group {
             switch state {
             case .online:
-                Circle().fill(RGBA.onlineGreen.color).modifier(DotGlow(color: RGBA.onlineGreen.color, radius: stage.px(5)))
+                Circle().fill(colors.status.online.color).modifier(DotGlow(color: colors.status.online.color, radius: stage.px(5)))
             case .streaming:
                 Circle().fill(colors.accent.color).modifier(DotGlow(color: colors.accent.color, radius: stage.px(beat ? 1 : 6)))
                     .scaleEffect(beat ? 0.8 : 1)

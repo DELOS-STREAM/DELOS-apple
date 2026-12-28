@@ -1198,18 +1198,28 @@ struct StreamContent: View {
     }
 }
 
-/// True while the video covers the whole screen: the animated background behind it is not drawn then, so it costs the
-/// GPU nothing during the stream.
 /// A PlayStation stream's statistics on their calmer plate (Android StreamStatsPanel.android.kt:309); a PC's keep the menu's colors.
 private struct PlayStationStatsColors: ViewModifier {
     let on: Bool
     @Environment(\.delosColors) private var colors
 
     func body(content: Content) -> some View {
-        content.environment(\.delosColors, on ? .playStationStats : colors)
+        content.environment(\.delosColors, on ? DelosColors.playStationStats : colors)
     }
 }
 
+/// A console's stream: its loader, its exit and what lies over the video are dark in either theme; its [result] has the side's own colors.
+struct PlayStationPassage: ViewModifier {
+    let result: Bool
+    @Environment(\.delosPlayStationColors) private var colors
+
+    func body(content: Content) -> some View {
+        content.environment(\.delosColors, result ? colors : .playStation(dark: true))
+    }
+}
+
+/// True while the video covers the whole screen: the animated background behind it is not drawn then, so it costs the
+/// GPU nothing during the stream.
 struct VideoCoversBackdrop: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
@@ -1373,6 +1383,7 @@ private struct StreamResultLayer: View {
             .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 42 : 52)))
             .foregroundStyle(colors.text.color)
             .multilineTextAlignment(.center)
+            .backdropInk()
             .padding(.top, stage.px(8))
         if !text.sentence.isEmpty {
             Text(text.sentence)

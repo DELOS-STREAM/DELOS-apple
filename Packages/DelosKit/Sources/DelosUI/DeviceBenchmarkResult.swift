@@ -1034,7 +1034,7 @@ private struct ResultCellView: View {
         let tone = cell.fit.tone
         HStack(spacing: stage.px(10)) {
             ToneDot(tone: tone)
-            Text(word).font(DelosFonts.figtree(stage.tpx(21), .medium)).foregroundStyle(tone.color.color).lineLimit(1).fixedSize()
+            Text(word).font(DelosFonts.figtree(stage.tpx(21), .medium)).foregroundStyle(tone.color(colors.status).color).lineLimit(1).fixedSize()
             if let ms = cell.ms, cell.fit != .tooSlow || cell.maxFps == nil {
                 Text(L("device_benchmark_ms", String(format: "%.1f", locale: .current, ms)))
                     .font(DelosFonts.figtree(stage.tpx(17))).foregroundStyle(colors.text3.color).lineLimit(1).fixedSize()

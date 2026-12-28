@@ -202,7 +202,11 @@ console's default, Lowest latency, when the settings open, and `StreamScreen` st
 decoder on this device (`FrameQueue.push`, `enqueued`), for a console as for a PC, as on Android
 (`docs/STREAM_QUALITY.md`, Fast V-Sync, in the Android repository).
 Pairing keeps a saved account as the first, primary action. Local search remains in the console row, with awake consoles
-marked by a green dot and pulse. Manual address entry is available separately.
+marked by a green dot and pulse. Manual address entry is available separately. A found console's state is a sentence: it shows whole, on up
+to three lines, with the dot before its first word (`CircleItem(sentence:)`).
+
+The PlayStation side follows the player's theme (owner, 2026-12-27); its loader and exit stay dark in both
+([The PlayStation side's theme](ARCHITECTURE.md#the-playstation-sides-theme)).
 
 During a console stream, **More → Picture scale mode** follows Rumble intensity. The existing choice row steps through
 Fit, Fill and Stretch, applies the renderer geometry immediately (including a still frame), and keeps

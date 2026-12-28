@@ -16,7 +16,8 @@ Backdrop.swift | offscreen layer | 2 | light: the game background's fade is one 
 HeroTiltLayer.swift | clock | 2 | off: HeroArt draws the plain picture while its background is still (stillHero)
 HeroTiltLayer.swift | endless animation | 1 | off: the same, no tilt
 HeroLoop.swift | endless animation | 2 | off: no animated game background is loaded (stillHero)
-PlayStationBackground.swift | clock | 1 | off: LightLook.loops, the still frame without its dust
+PlayStationBackground.swift | clock | 2 | off: LightLook.loops, the still frame without its dust; one of the two runs but while the theme cross-fades, which the light look changes at once
+PlayStationVeil.swift | shader | 1 | bounded: still in the light look and part of one texture (bakedInLightLook)
 AmbientPreview.swift | clock | 1 | off: LightLook.loops, the settled light
 AmbientPreview.swift | blur | 2 | bounded: a still picture in the help panel of the Ambient mode rows, drawn when a value changes
 

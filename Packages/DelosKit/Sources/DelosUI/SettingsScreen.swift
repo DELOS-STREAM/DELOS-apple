@@ -1525,6 +1525,10 @@ struct SettingSwitch: View {
             Capsule().fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
                 .opacity(on ? 1 : 0)
                 .animation(fade, value: on)
+            // Where the off track is as light as the row under it, its edge shows it
+            if colors.offEdge.alpha > 0 {
+                Capsule().strokeBorder(colors.offEdge.color, lineWidth: stage.px(2)).opacity(on ? 0 : 1).animation(fade, value: on)
+            }
             Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1))
             Circle()
                 .fill((on ? colors.onAccent2 : colors.text2).color)
@@ -1596,7 +1600,7 @@ struct SettingSlider: View {
         let curve = spec
         let fraction = curve.fraction(number)
         return touchable(ZStack(alignment: .leading) {
-            Capsule().fill(colors.surface3.color).frame(height: stage.px(10))
+            Capsule().fill(colors.track.color).frame(height: stage.px(10))
             if zones.isEmpty {
                 Capsule()
                     .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))

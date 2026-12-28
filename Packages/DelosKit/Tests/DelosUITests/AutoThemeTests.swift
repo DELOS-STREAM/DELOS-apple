@@ -93,11 +93,12 @@ import Testing
     /// Halfway every token lies between the two themes; what is no token is the new theme's from the start.
     @Test func halfwayTheTokensLieBetweenTheThemes() {
         let light = DelosColors(palette: .delos, dark: false), dark = DelosColors(palette: .rose, dark: true)
-        var fade = ThemeFade(target: dark, playStation: false)
+        let console = DelosColors.playStation(dark: true)
+        var fade = ThemeFade(target: dark, console: console, playStation: false)
         #expect(fade.shown == dark)
         var way = dark.tokens - light.tokens
         way.scale(by: 0.5)
-        fade.animatableData = light.tokens + way
+        fade.animatableData = AnimatablePair(light.tokens + way, console.tokens)
         #expect(abs(fade.shown.text.red - (light.text.red + dark.text.red) / 2) < 1e-9)
         #expect(abs(fade.shown.onAccent3.blue - (light.onAccent3.blue + dark.onAccent3.blue) / 2) < 1e-9)
         #expect(fade.shown.dark && fade.shown.baseHue == dark.baseHue)
@@ -114,7 +115,7 @@ private struct ThemeProbe: View {
     let appearance: Appearance
     let drawn: Drawn
 
-    var body: some View { Leaf(drawn: drawn).themeColors(appearance, playStation: false) }
+    var body: some View { Leaf(drawn: drawn).themeColors(appearance, playStation: false, playStationDark: true) }
 
     private struct Leaf: View {
         let drawn: Drawn

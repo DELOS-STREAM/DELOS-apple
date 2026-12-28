@@ -1,27 +1,27 @@
 import DelosData
 import SwiftUI
 
-/// The dot of an on / off state (Android `ui/StatusDot.kt · StatusDot`): on, `color` (online green unless a state colour of
-/// ``StatusColors`` says otherwise) with its soft glow (the side menu's PC
-/// dot draws the same); off, the muted text colour sunk into the background with a shadow under it and no glow. A change
-/// cross-fades in `Motion.fade`.
+/// The dot of an on / off state (Android `ui/StatusDot.kt · StatusDot`): on, `color` (the theme's online green unless a state colour of
+/// ``StatusInks`` says otherwise) with its soft glow (the side menu's PC
+/// dot draws the same); off, the muted text colour sunk into the background with a shadow under it and no glow, or, where a theme's off
+/// controls have an edge (``DelosColors/offEdge``), that colour, flat. A change cross-fades in `Motion.fade`.
 struct StatusDot: View {
     let on: Bool
     /// The diameter in stage pixels (Android `STATUS_DOT`).
     var diameter: Double = 14
-    /// The lit colour (StatusDot.kt:43 `color`).
-    var color: RGBA = .onlineGreen
+    /// The lit colour (StatusDot.kt:43 `color`); nil: the theme's online green.
+    var color: RGBA?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let size = stage.px(diameter)
+        let size = stage.px(diameter), color = color ?? colors.status.online, flat = colors.offEdge.alpha
         ZStack {
             // Off: the dim dot (text3 55 % into the background), its shadow a little below it, a faint light on its upper edge
             Circle().fill(Self.dim(colors).color)
-                .textShadow(color: .black.opacity(0.6), radius: size * 0.2, y: size * 0.15)
+                .textShadow(color: .black.opacity(0.6 * (1 - flat)), radius: size * 0.2, y: size * 0.15)
                 .overlay {
-                    Circle().fill(Color.white.opacity(0.1)).scaleEffect(0.7).offset(y: -size * 0.125)
+                    Circle().fill(Color.white.opacity(0.1)).scaleEffect(0.7).offset(y: -size * 0.125).opacity(1 - flat)
                 }
                 .opacity(on ? 0 : 1)
             // On: green with its glow (Android `dotGlow`, reaching 5/6 of the radius beyond the dot)
@@ -34,10 +34,11 @@ struct StatusDot: View {
         .accessibilityHidden(true)
     }
 
-    /// The off dot's colour: the muted text colour 55 % of the way into the background (Android `lerp(text3, bg, .55f)`).
+    /// The off dot's colour: the muted text colour 55 % of the way into the background (Android `lerp(text3, bg, .55f)`), or the theme's
+    /// off edge.
     static func dim(_ colors: DelosColors) -> RGBA {
-        let a = colors.text3, b = colors.bg, k = 0.55
-        return RGBA(red: a.red + (b.red - a.red) * k, green: a.green + (b.green - a.green) * k, blue: a.blue + (b.blue - a.blue) * k)
+        let sunk = colors.text3.mixed(colors.bg, 0.55)
+        return sunk.mixed(colors.offEdge.opacity(1), colors.offEdge.alpha)
     }
 }
 
@@ -58,6 +59,7 @@ struct StatusLine: View {
                 .lineSpacing(stage.tpx(20) * (1.4 - 1.2))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .backdropInk()
                 .frame(maxWidth: stage.px(stage.width - 2 * 72 - 26))
         }
         .accessibilityElement(children: .ignore)
@@ -67,21 +69,21 @@ struct StatusLine: View {
     private var text: Text {
         let head = Text(label).foregroundStyle(on ? colors.text.color : colors.text2.color)
         guard let note else { return head }
-        return Text("\(head)\(Text("  ·  \(note)").foregroundStyle(colors.text3.color))")
+        return Text("\(head)\(Text("  ·  \(note)").foregroundStyle(colors.onBackdrop.text3.color))")
     }
 }
 
-/// The state a check shows: fine, on the edge, a problem, or still being checked (``StatusColors`` ok / warn / bad / warn pulsing;
+/// The state a check shows: fine, on the edge, a problem, or still being checked (``StatusInks`` ok / warn / bad / warn pulsing;
 /// StatusDot.kt:105-106).
 enum StatusTone {
     case ok, warn, bad, busy
 
-    /// The tone's text colour (a result sentence beside its ``ToneDot``; StatusDot.kt:141-146).
-    var color: RGBA {
+    /// The tone's text colour on the theme's surfaces (a result sentence beside its ``ToneDot``; StatusDot.kt:141-146).
+    func color(_ status: StatusInks) -> RGBA {
         switch self {
-        case .ok: StatusColors.ok
-        case .warn, .busy: StatusColors.warn
-        case .bad: StatusColors.bad
+        case .ok: status.ok
+        case .warn, .busy: status.warn
+        case .bad: status.bad
         }
     }
 }
@@ -90,12 +92,13 @@ enum StatusTone {
 /// over 700 ms (a loader that something is being checked), steady with reduced motion.
 struct ToneDot: View {
     let tone: StatusTone
+    @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduceMotion
     @State private var dim = false
 
     var body: some View {
         let pulses = tone == .busy && !reduceMotion
-        StatusDot(on: true, color: tone.color)
+        StatusDot(on: true, color: tone.color(colors.status))
             // The pulse alone repeats: a place changing while it runs would swing for ever with it
             .animation(pulses ? .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.7).repeatForever(autoreverses: true).atEffectPace() : nil) {
                 $0.opacity(pulses && dim ? 0.3 : 1)
@@ -146,6 +149,7 @@ extension GpuFitState {
 /// device was tested (or is being tested, its dot pulsing), then the result in the same state colour.
 struct GpuFitHelp: View {
     let note: GpuFitNote
+    @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
@@ -154,7 +158,7 @@ struct GpuFitHelp: View {
             Text(note.text)
                 .font(DelosFonts.figtree(stage.tpx(20)))
                 .lineSpacing(stage.tpx(20) * (1.4 - 1.2))
-                .foregroundStyle(note.state.tone.color.color)
+                .foregroundStyle(note.state.tone.color(colors.status).color)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

@@ -89,26 +89,33 @@ struct PlayStationDustPopulation: Sendable {
     }
 }
 
+/// Draws the dust. In the light theme the same motes and lights stand in the same places, laid over the pale veil instead of added to the
+/// navy: white for the sharp and the violet ones, blue and cyan as deep inks, each as opaque as it is bright (`PsDust.kt`, "Light theme").
 @MainActor final class PlayStationDustRenderer {
     private typealias Population = PlayStationDustPopulation
     private let population: Population
     private var kept: [Bool], stream: [Double]
     private var frame = 0
     private var batches = [[CGPoint]](repeating: [], count: 728)
-    private let colors: [CGColor]
+    private let colors: [CGColor], inks: [CGColor]
     private let soft: CGImage
     private let bokeh: [Light]
     private struct Light {
         let z: Double, speed: Double, lane: Double, offset: Double, extent: Double, glow: Double
         let color: CGColor, glowColor: CGColor, image: CGImage
+        let ink: CGColor, glowInk: CGColor
     }
     private static let tints: [(Double, Double, Double)] = [(0.92, 0.96, 1), (0.24, 0.569, 1), (0.259, 0.909, 0.981), (0.582, 0.608, 0.978)]
+    /// The light theme's inks of the same classes, and how opaque a mote, a large light and a giant one of full brightness are.
+    static let lightInks = [RGBA.white, hsl(212, 100, 52), hsl(198, 100, 46), .white]
+    static let inkMotes = 0.9, inkLights = 0.34, inkGiants = inkLights * 1.6
     init(_ population: PlayStationDustPopulation) {
         self.population = population
         kept = .init(repeating: false, count: population.motes.count)
         stream = .init(repeating: 0, count: population.motes.count)
         for i in batches.indices { batches[i].reserveCapacity(128) }
         colors = (0..<56).map { Self.grey($0 / 14, pow(0.7, Double($0 % 14))) }
+        inks = (0..<56).map { Self.ink($0 / 14, pow(0.7, Double($0 % 14)) * Self.inkMotes) }
         soft = Self.mask(size: 128) { x, y in
             let floor = exp(-3.3 * 3.3 / 2)
             return (exp(-(x * x + y * y) * 3.3 * 3.3 / 2) - floor) / (1 - floor)
@@ -122,8 +129,10 @@ struct PlayStationDustPopulation: Sendable {
                     let rim = Population.smooth(0.72, 0.94, d) * disc
                     return (disc * 0.065 + rim * 0.05) / 0.115
                 }
+                let tint = 1 + Population.tint(rand(5)), peak = 0.115 * (0.6 + 0.4 * rand(6))
                 return Light(z: 1, speed: 6 + 6 * rand(2), lane: rand(3), offset: rand(4), extent: radius, glow: 0,
-                             color: Self.lit(1 + Population.tint(rand(5)), 0.115 * (0.6 + 0.4 * rand(6))), glowColor: Self.grey(0, 0), image: image)
+                             color: Self.lit(tint, peak), glowColor: Self.grey(0, 0), image: image,
+                             ink: Self.ink(tint, Population.tone(peak) * Self.inkGiants), glowInk: Self.ink(0, 0))
             }
             let z = Population.mix(0.35, 3.2, rand(0)), r0 = 16 + 18 * rand(1), r = r0 / z
             let blur = min(1, max(0.04, abs(1 / z - 1) * 0.9)), edge = r * (0.12 + blur * 0.8)
@@ -134,16 +143,18 @@ struct PlayStationDustPopulation: Sendable {
                 let rim = Population.smooth(r - edge * 1.6, r, d) * disc
                 return disc * (0.55 + 0.45 * rim)
             }
+            let body = bright * Population.mix(1, 0.45, blur) * min(1, max(0.22, z * z)), halo = bright * 0.35 * Population.mix(1, 0.5, blur)
             return Light(z: z, speed: (26 + 40 * rand(4)) / z, lane: rand(5), offset: rand(6), extent: r + edge, glow: (r * 2.4 + 6) * 3.3,
-                color: Self.lit(tint, bright * Population.mix(1, 0.45, blur) * min(1, max(0.22, z * z))),
-                glowColor: Self.lit(tint, bright * 0.35 * Population.mix(1, 0.5, blur)), image: image)
+                color: Self.lit(tint, body), glowColor: Self.lit(tint, halo), image: image,
+                ink: Self.ink(tint, Population.tone(body) * Self.inkLights), glowInk: Self.ink(tint, Population.tone(halo) * Self.inkLights))
         }
         for layer in population.layers { for i in layer.range { test(layer, i, 0) } }
     }
-    func draw(in graphics: inout GraphicsContext, time: Double) {
+    /// [light]: over the light theme's veil.
+    func draw(in graphics: inout GraphicsContext, time: Double, light: Bool = false) {
         graphics.withCGContext { context in
-            context.setBlendMode(.plusLighter)
-            drawLights(context, time)
+            context.setBlendMode(light ? .normal : .plusLighter)
+            drawLights(context, time, light)
             for i in batches.indices { batches[i].removeAll(keepingCapacity: true) }
             let round = frame & 31; frame &+= 1
             for layer in population.layers {
@@ -166,22 +177,23 @@ struct PlayStationDustPopulation: Sendable {
                     let twinkle = 0.5 + 0.5 * sin(time * mote.twinkleSpeed + mote.twinklePhase)
                     let bright = stream[i] * mote.brightness * twinkle
                     if mote.coreSize >= 0 { point(mote.color, mote.coreSize, mote.coreAmp * bright, x, y) }
-                    else { moteSprite(context, x, y, mote.sigma * 3.3, mote.color, Population.tone(mote.coreAmp * bright)) }
+                    else { moteSprite(context, x, y, mote.sigma * 3.3, mote.color, Population.tone(mote.coreAmp * bright), light) }
                     let halo = mote.haloAmp * bright
-                    if halo > 0.12 { moteSprite(context, x, y, mote.haloSigma * 3.3, mote.color, Population.tone(halo)) }
+                    if halo > 0.12 { moteSprite(context, x, y, mote.haloSigma * 3.3, mote.color, Population.tone(halo), light) }
                     else { point(mote.color, mote.haloInner, halo * 0.6, x, y); point(mote.color, mote.haloOuter, halo * 0.3, x, y) }
                     let flare = mote.glint * twinkle
                     if flare > 0.06 {
                         let half = min(2.5, 14 / layer.z)
-                        let light = Population.tone(flare * 0.6)
-                        context.setStrokeColor(red: 0.92 * light, green: 0.96 * light, blue: light, alpha: 1)
+                        let bright = Population.tone(flare * 0.6)
+                        if light { context.setStrokeColor(red: 1, green: 1, blue: 1, alpha: bright * Self.inkMotes) }
+                        else { context.setStrokeColor(red: 0.92 * bright, green: 0.96 * bright, blue: bright, alpha: 1) }
                         context.setLineWidth(1.4); context.beginPath()
                         context.move(to: CGPoint(x: x - half, y: y)); context.addLine(to: CGPoint(x: x + half, y: y))
                         context.move(to: CGPoint(x: x, y: y - half)); context.addLine(to: CGPoint(x: x, y: y + half)); context.strokePath()
                     }
                 }
             }
-            drawPoints(context)
+            drawPoints(context, light)
             // Diagnostics for the dust that vanishes on the iPad after a while: once every 300 drawings (10 s at 30 fps)
             if frame % 300 == 1 {
                 let kept = self.kept.lazy.filter { $0 }.count
@@ -222,15 +234,15 @@ struct PlayStationDustPopulation: Sendable {
         let position = CGPoint(x: x, y: y)
         batches[batch].append(position); batches[batch].append(position)
     }
-    private func drawPoints(_ context: CGContext) {
+    private func drawPoints(_ context: CGContext, _ light: Bool) {
         context.setLineCap(.round)
         for b in batches.indices where !batches[b].isEmpty {
             context.setLineWidth(Population.sizes[b / 14 % 13])
-            context.setStrokeColor(colors[b / (14 * 13) * 14 + b % 14])
+            context.setStrokeColor((light ? inks : colors)[b / (14 * 13) * 14 + b % 14])
             context.strokeLineSegments(between: batches[b])
         }
     }
-    private func drawLights(_ context: CGContext, _ time: Double) {
+    private func drawLights(_ context: CGContext, _ time: Double, _ onVeil: Bool) {
         for (i, light) in bokeh.enumerated() {
             let giant = i >= 12
             let span = population.width + (giant ? 980 : 680)
@@ -238,16 +250,21 @@ struct PlayStationDustPopulation: Sendable {
             let y = giant ? (140 + 800 * light.lane) / 1080 * population.height + sin(time * 0.07 + Double(i - 12) + 40) * 60
                 : light.lane * (population.height + 220) - 110 + sin(x * 0.004 / light.z + Double(i)) * 70 / light.z
                     + sin(time * 0.4 + Double(i) * 1.7) * 18 / light.z
-            if !giant { sprite(context, soft, x, y, light.glow, light.glowColor) }
-            sprite(context, light.image, x, y, light.extent, light.color)
+            if !giant { sprite(context, soft, x, y, light.glow, onVeil ? light.glowInk : light.glowColor) }
+            sprite(context, light.image, x, y, light.extent, onVeil ? light.ink : light.color)
         }
     }
-    private func moteSprite(_ context: CGContext, _ x: Double, _ y: Double, _ half: Double, _ tint: Int, _ light: Double) {
+    private func moteSprite(_ context: CGContext, _ x: Double, _ y: Double, _ half: Double, _ tint: Int, _ light: Double, _ onVeil: Bool) {
         guard light >= 0.008 else { return }
         let rect = CGRect(x: x - half, y: y - half, width: half * 2, height: half * 2)
-        let color = Self.tints[tint]
         context.saveGState(); context.clip(to: rect, mask: soft)
-        context.setFillColor(red: color.0 * light, green: color.1 * light, blue: color.2 * light, alpha: 1)
+        if onVeil {
+            let ink = Self.lightInks[tint]
+            context.setFillColor(red: ink.red, green: ink.green, blue: ink.blue, alpha: light * Self.inkMotes)
+        } else {
+            let color = Self.tints[tint]
+            context.setFillColor(red: color.0 * light, green: color.1 * light, blue: color.2 * light, alpha: 1)
+        }
         context.fill(rect); context.restoreGState()
     }
     private func sprite(_ context: CGContext, _ mask: CGImage, _ x: Double, _ y: Double, _ half: Double, _ color: CGColor) {
@@ -256,6 +273,9 @@ struct PlayStationDustPopulation: Sendable {
     }
     private static func grey(_ tint: Int, _ light: Double) -> CGColor {
         let t = tints[tint]; return CGColor(red: t.0 * light, green: t.1 * light, blue: t.2 * light, alpha: 1)
+    }
+    private static func ink(_ tint: Int, _ opaque: Double) -> CGColor {
+        let ink = lightInks[tint]; return CGColor(red: ink.red, green: ink.green, blue: ink.blue, alpha: min(max(opaque, 0), 1))
     }
     private static func lit(_ tint: Int, _ amp: Double) -> CGColor {
         let t = tints[tint]; return CGColor(red: Population.tone(t.0 * amp), green: Population.tone(t.1 * amp), blue: Population.tone(t.2 * amp), alpha: 1)

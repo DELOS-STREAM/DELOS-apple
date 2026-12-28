@@ -80,6 +80,7 @@ struct HeaderTitle: View {
 
     var body: some View {
         Text(text).font(DelosFonts.unbounded(stage.tpx(SettingsHeaderLayout.titleSize(stage)))).foregroundStyle(colors.text.color).lineLimit(1)
+            .backdropInk()
     }
 }
 

@@ -146,6 +146,7 @@ struct HintBar: View {
                             .font(DelosFonts.figtree(stage.tpx(21)))
                             .foregroundStyle(colors.text2.color)
                             .lineLimit(1)
+                            .backdropInk()
                     }
                 }
                 .allowsHitTesting(false)

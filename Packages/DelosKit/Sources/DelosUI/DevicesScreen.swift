@@ -64,6 +64,7 @@ struct DevicesScreen: View {
     let actions: ShellActions
     let onPair: @MainActor () -> Void
     @Environment(HostStore.self) private var hosts
+    @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.duo) private var duo
 
@@ -86,7 +87,7 @@ struct DevicesScreen: View {
                         CircleItem(
                             icon: Symbols.desktopWindows, label: host.name, element: host.id,
                             meta: DevicesLogic.status(host, active: active),
-                            metaDot: host.reachability == .online ? .onlineGreen : nil,
+                            metaDot: host.reachability == .online ? colors.status.online : nil,
                             selected: active, width: circles?.item, scale: scale, focused: focused)
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))

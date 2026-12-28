@@ -822,10 +822,10 @@ struct SettingsDuoSide: View {
 
     var body: some View {
         let help = DuoHelpModel.shared.help
-        // The console's settings keep the PlayStation palette in either theme
+        // The console's settings keep the PlayStation side's colours
         let console = if case .playStationSettings = actions.navigator.current { true } else { false }
         DuoHelpPanel(help: help, custom: custom)
-            .environment(\.delosColors, console ? .playStation : colors)
+            .playStationColors(console)
             .task(id: help?.id) { custom = help.map { apps(owning: $0.id) } ?? [] }
     }
 

@@ -3,8 +3,8 @@ import Testing
 @testable import DelosUI
 
 @MainActor @Suite struct PlayStationShellTests {
-    @Test func paletteMatchesConsoleContractAndDoesNotFollowThePCTheme() {
-        let colors = DelosColors.playStation
+    @Test func theDarkPaletteMatchesTheConsoleContract() {
+        let colors = DelosColors.playStation(dark: true)
         #expect(colors.dark && !colors.materialYou)
         #expect(colors.baseHue == 220 && colors.accentHue == 212 && colors.accent2Hue == 205 && colors.accent3Hue == 190)
         #expect(colors.bg == hsl(220, 85, 7))

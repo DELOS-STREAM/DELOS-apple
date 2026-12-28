@@ -1,11 +1,71 @@
 import DelosCore
 import SwiftUI
 
-/// Navy, slow blue ribbons and depth-layered dust. The still frame keeps every light under reduced motion; the light look's has no dust
-/// (as on a TV on Android).
+/// The PlayStation side's own background in the player's theme (`ps/PsBackground.kt · PlayStationBackground`): [dark], navy with slow blue
+/// ribbons and depth-layered dust; light, the same places and motion as a pale ``PlayStationVeil``. When the theme changes, the old picture
+/// fades out over the new one in the time of the colors (``ThemeFade``).
 struct PlayStationBackground: View {
+    let dark: Bool
+
+    var body: some View {
+        Pictures(dark: dark, darkness: dark ? 1 : 0).animation(ThemeFade.animation, value: dark)
+    }
+
+    /// How much of the dark picture shows ([darkness]) lies between 0 and 1 only while the theme changes.
+    private struct Pictures: View, Animatable {
+        let dark: Bool
+        var darkness: Double
+
+        nonisolated var animatableData: Double {
+            get { darkness }
+            set { darkness = newValue }
+        }
+
+        var body: some View {
+            let share = min(max(darkness, 0), 1)
+            ZStack {
+                if dark || share > 0 { PlayStationNavy().opacity(dark ? 1 : share).zIndex(dark ? 0 : 1) }
+                if !dark || share < 1 { PlayStationLightPicture().opacity(dark ? 1 - share : 1).zIndex(dark ? 1 : 0) }
+            }
+            .ignoresSafeArea().allowsHitTesting(false)
+        }
+    }
+
+    fileprivate static let epoch = Date.now
+}
+
+/// The light theme's picture: the veil, the light dust and the shell's vignette. Reduced motion and the light look show one still picture
+/// without the dust.
+private struct PlayStationLightPicture: View {
     @Environment(\.reducedMotion) private var reducedMotion
-    private static let epoch = Date.now
+    @State private var dust = PlayStationDust()
+
+    var body: some View {
+        let moves = LightLook.loops(reduced: reducedMotion)
+        ZStack {
+            TimelineView(.ambient(fps: 30, paused: !moves)) { timeline in
+                let time = moves ? timeline.date.timeIntervalSince(PlayStationBackground.epoch) : 0
+                ZStack {
+                    PlayStationVeil(time: time)
+                    if moves {
+                        Canvas { context, size in
+                            let scale = min(size.width / 1920, size.height / 1080)
+                            context.scaleBy(x: scale, y: scale)
+                            dust.draw(in: &context, time: time, width: size.width / scale, height: size.height / scale, light: true)
+                        }
+                    }
+                }
+            }
+            Vignette(scrim: DelosColors.playStation(dark: false).scrim.color)
+        }
+        .ignoresSafeArea()
+        .bakedInLightLook()
+    }
+}
+
+/// The dark theme's picture. The still frame keeps every light under reduced motion; the light look's has no dust (as on a TV on Android).
+private struct PlayStationNavy: View {
+    @Environment(\.reducedMotion) private var reducedMotion
     /// The dust follows the Canvas's own size. It used to be made in a task keyed by a size from `onGeometryChange`, which
     /// did not report again when the background came back (the second switch to the PlayStation tab, or after a stream),
     /// so the new view never got its dust.
@@ -13,7 +73,7 @@ struct PlayStationBackground: View {
     var body: some View {
         let moves = LightLook.loops(reduced: reducedMotion)
         TimelineView(.ambient(fps: 30, paused: !moves)) { timeline in
-            let time = moves ? timeline.date.timeIntervalSince(Self.epoch) : 0
+            let time = moves ? timeline.date.timeIntervalSince(PlayStationBackground.epoch) : 0
             // A paused timeline still draws again once the dust is made
             let _ = dust.made
             Canvas { context, size in
@@ -97,7 +157,8 @@ extension PlayStationDustPopulation {
     @ObservationIgnored private var rendererSize = CGSize.zero
     @ObservationIgnored private var requested = CGSize.zero
 
-    func draw(in context: inout GraphicsContext, time: Double, width: Double, height: Double) {
+    /// [light]: over the light theme's veil.
+    func draw(in context: inout GraphicsContext, time: Double, width: Double, height: Double, light: Bool = false) {
         let size = CGSize(width: width, height: height)
         if rendererSize != size, let population = PlayStationDustPopulation.cached(width: width, height: height) {
             renderer = PlayStationDustRenderer(population)
@@ -112,6 +173,6 @@ extension PlayStationDustPopulation {
             }
         }
         guard rendererSize == size else { return }
-        renderer?.draw(in: &context, time: time)
+        renderer?.draw(in: &context, time: time, light: light)
     }
 }
