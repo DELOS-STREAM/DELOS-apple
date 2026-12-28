@@ -57,6 +57,11 @@ public final class DiscordPresenceFollower {
     static func place(_ screen: Screen) -> DiscordPlace {
         switch screen {
         case .start, .devices: .start
+        #if DELOS_XBOX
+        case .xboxSettings: .settings
+        case .xbox: .pairing
+        case .xboxStream: .library
+        #endif
         case .settings, .profile, .appSettings, .playStationSettings, .playStationInternetSignIn, .oscPreview, .debugInfo, .phoneKey,
              .reportCode, .deviceDetails: .settings
         case .pair, .pin, .pairCode: .pairing

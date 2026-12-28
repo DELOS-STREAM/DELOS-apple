@@ -22,6 +22,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import import_xbox  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ROOT / "Packages/DelosKit/Sources"
 CATALOG = ROOT / "Packages/DelosKit/Sources/DelosUI/Resources/Localizable.xcstrings"
@@ -336,8 +339,13 @@ def main() -> int:
     catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
     info = json.loads(INFO_PLIST.read_text(encoding="utf-8"))
     names, templates = used_names(SOURCES)
-    found = problems(names, catalog) + unmatched(templates, catalog) + unlisted(catalog, listed_names())
-    for file, entries in ((CATALOG, catalog), (INFO_PLIST, info)):
+    # The XBOX part's texts are Swift source of their own (import_xbox.py)
+    xbox = {name: {"localizations": {language: {"stringUnit": {"value": text}} for language, text in texts.items()}}
+            for name, texts in import_xbox.read(import_xbox.FILE.read_text(encoding="utf-8")).items()}
+    twice = [f"'{name}' is in the catalog and in XboxTexts.swift" for name in sorted(set(xbox) & set(catalog["strings"]))]
+    known = {"strings": catalog["strings"] | xbox}
+    found = twice + problems(names, known) + unmatched(templates, known) + unlisted(catalog, listed_names())
+    for file, entries in ((CATALOG, catalog), (INFO_PLIST, info), (import_xbox.FILE, {"strings": xbox})):
         where = str(file.relative_to(ROOT))
         found += incomplete(entries, where) + android_only(entries, where)
     for line in found:

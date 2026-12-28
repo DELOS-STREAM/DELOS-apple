@@ -10,14 +10,27 @@ enum PlatformSide: Int, CaseIterable, Sendable {
     case pc
     /// The PlayStation consoles: DELOS in PlayStation blue, in the player's dark or light theme.
     case playStation
+    #if DELOS_XBOX
+    /// The XBOX consoles: DELOS in XBOX green, in the player's dark or light theme.
+    case xbox
+    #endif
 
     /// The sides this app shows now.
-    static var shown: [PlatformSide] { allCases }
+    static var shown: [PlatformSide] {
+        #if DELOS_XBOX && DEBUG
+        // -DelosXbox NO: the two sides of a build without the part
+        if UserDefaults.standard.object(forKey: "DelosXbox") != nil, !UserDefaults.standard.bool(forKey: "DelosXbox") { return [.pc, .playStation] }
+        #endif
+        return allCases
+    }
 
     var logo: String {
         switch self {
         case .pc: Symbols.desktopWindows
         case .playStation: Symbols.playstationMark
+        #if DELOS_XBOX
+        case .xbox: Symbols.xboxMark
+        #endif
         }
     }
 
@@ -25,6 +38,9 @@ enum PlatformSide: Int, CaseIterable, Sendable {
         switch self {
         case .pc: L("ps_mode_pc")
         case .playStation: L("ps_mode_playstation")
+        #if DELOS_XBOX
+        case .xbox: L("xbox_name")
+        #endif
         }
     }
 
@@ -32,6 +48,11 @@ enum PlatformSide: Int, CaseIterable, Sendable {
         switch self {
         case .pc: L("devices_start_notice")
         case .playStation: L("ps_notice")
+        #if DELOS_XBOX_CLOUD
+        case .xbox: L("xbox_notice")
+        #elseif DELOS_XBOX
+        case .xbox: L("xbox_notice_console")
+        #endif
         }
     }
 
@@ -42,6 +63,9 @@ enum PlatformSide: Int, CaseIterable, Sendable {
             if dark != appearance.showsDark { look.theme = dark ? .dark : .light }
             return DelosColors(look)
         case .playStation: return .playStation(dark: dark)
+        #if DELOS_XBOX
+        case .xbox: return .xbox(dark: dark)
+        #endif
         }
     }
 
@@ -50,6 +74,9 @@ enum PlatformSide: Int, CaseIterable, Sendable {
         switch self {
         case .pc: TunnelColours(colors)
         case .playStation: .playStation
+        #if DELOS_XBOX
+        case .xbox: .xbox
+        #endif
         }
     }
 
@@ -62,6 +89,9 @@ enum PlatformSide: Int, CaseIterable, Sendable {
         switch self {
         case .pc: EmptyView()
         case .playStation: PlayStationBackground(dark: dark)
+        #if DELOS_XBOX
+        case .xbox: XboxBackground(dark: dark)
+        #endif
         }
     }
 }

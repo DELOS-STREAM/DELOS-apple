@@ -1385,6 +1385,15 @@ struct SettingRowView: View {
         case .appSettings(let language):
             labelled(language, arrows: arrows)
         case .info(let text):
+            if let progress = row.progress {
+                GeometryReader { box in
+                    Capsule().fill(LinearGradient(colors: [colors.fill.color, colors.progress.color], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: box.size.width * progress)
+                }
+                .frame(width: stage.px(stage.compact ? 120 : 160), height: stage.px(10))
+                .background(Capsule().fill(colors.track.color))
+                .padding(.trailing, stage.px(8))
+            }
             Text(text)
                 .font(DelosFonts.figtree(stage.tpx(25)))
                 .foregroundStyle(colors.text2.color)

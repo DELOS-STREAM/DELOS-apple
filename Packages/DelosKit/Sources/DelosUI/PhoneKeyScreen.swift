@@ -406,6 +406,8 @@ struct PhoneKeyQRCard: View {
     let active: Bool
     /// The card's side, stage pixels (``PhoneKeyLayout/qr``, smaller in a short layout).
     let size: Double
+    /// The light air around the code, besides its own quiet zone.
+    var pad = 26.0
     @Environment(\.stage) private var stage
 
     var body: some View {
@@ -421,7 +423,7 @@ struct PhoneKeyQRCard: View {
                 } }
                 context.fill(path, with: .color(.black))
             }
-            .padding(stage.px(26))
+            .padding(stage.px(pad))
             .frame(width: side.width, height: side.height)
             .background(Color(red: 0xF4 / 255, green: 0xF1 / 255, blue: 0xEA / 255))
             .clipShape(RoundedRectangle(cornerRadius: stage.px(32), style: .continuous))

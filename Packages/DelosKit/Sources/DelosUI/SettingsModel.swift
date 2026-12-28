@@ -142,6 +142,8 @@ struct SettingRow: Identifiable, Equatable {
     /// DELOS Pearl's and DELOS Tide's rows: the background benchmark's result (the row's dot and its help's badge;
     /// NativeSettings.kt:75-76 `SettingsItem.gpuFit`).
     var gpuFit: GpuFitNote? = nil
+    /// A bar before a fact (`RowValue.Info(progress)`), 0 to 1.
+    var progress: Double? = nil
 }
 
 /// A slider segment ends at this value; the next segment starts there.

@@ -25,6 +25,9 @@ struct StartScreen: View {
     @State private var playStation: PlayStationWorld
     @State private var side: ShellSide
     @State private var pairing: PlayStationPairing?
+    #if DELOS_XBOX
+    @Environment(XboxWorld.self) private var xbox: XboxWorld?
+    #endif
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(Layers.self) private var layers
@@ -62,6 +65,9 @@ struct StartScreen: View {
         switch side.active {
         case .pc: focus.focus(initialPC)
         case .playStation: focus.focus(actions.startFocusMemory.console(playStation.store.consoles.map(\.id)))
+        #if DELOS_XBOX
+        case .xbox: if let xbox { focus.focus(XboxStart(xbox).focus.first(actions.startFocusMemory.lastXbox, xbox.console)) }
+        #endif
         }
     }
 
@@ -70,10 +76,25 @@ struct StartScreen: View {
             switch command {
             case .previousTab: pick(side.beside(-1)); return true
             case .nextTab: pick(side.beside(1)); return true
+            #if DELOS_XBOX_CLOUD
+            case .previousSubTab, .nextSubTab: return pickHalf(command == .nextSubTab)
+            #endif
             default: return false
             }
         }
     }
+
+    #if DELOS_XBOX_CLOUD
+    /// L2 / R2: the other half of the XBOX side.
+    private func pickHalf(_ cloud: Bool) -> Bool {
+        guard side.active == .xbox, let xbox, XboxStart(xbox).halves else { return false }
+        if xbox.cloud != cloud {
+            actions.feedback?.play(.tab)
+            xbox.pick(cloud, focus)
+        }
+        return true
+    }
+    #endif
 
     private var initialPC: String { actions.startFocusMemory.pc(hosts.startOrder.map(\.id)) }
 
@@ -221,6 +242,10 @@ struct StartScreen: View {
             PlayStationStartContent(focus: focus, profileName: profile?.name, defaultPC: defaultPC, actions: actions) {
                 pairing = PlayStationPairing()
             }
+        #if DELOS_XBOX
+        case .xbox:
+            if let xbox { XboxStartSide(xbox: xbox, focus: focus, title: Self.title(profile?.name), sides: sides, actions: actions) }
+        #endif
         }
     }
 
@@ -285,6 +310,11 @@ struct StartScreen: View {
         guard let id = focused as? String else { return nil }
         if id == "pair" { return id }
         return id.hasPrefix("pc-") ? String(id.dropFirst(3)) : nil
+    }
+
+    /// The PC and the PlayStation side's texts alone decide the column: a side after them takes their heights and never moves them (owner, 2026-12-27).
+    private var sides: [StartSide] {
+        [Self.pcSide(hosts.startOrder, defaultPC: defaultPC, online: colors.status.online), PlayStationStartContent.side(playStation)]
     }
 
     private var circles: some View {
@@ -446,6 +476,9 @@ extension DelosRoot {
     static func settingsBadge(_ screen: Screen) -> String? {
         switch screen {
         case .settings: L("devices_pc_settings")
+        #if DELOS_XBOX
+        case .xboxSettings: L("xbox_settings_title")
+        #endif
         case .playStationSettings(let ps5): L("ps_settings_model", ps5 ? "PlayStation 5" : "PlayStation 4")
         default: nil
         }
@@ -462,12 +495,18 @@ final class StartFocus {
     nonisolated static let psSettings = "ps-settings"
     private var lastPC: String?
     private var lastConsole: String?
+    #if DELOS_XBOX
+    var lastXbox: String?
+    #endif
 
     /// What A does on the start screen's focused element [focused] of either side, as the hint bar's label key
     /// (`DeviceScreens.kt · StartFocus.aHint`): connect to a PC or console, pair a new one, open the settings or the profiles
     /// (Steam Deck, 2026-12-19: "Connect" showed on PC settings).
     static func southLabel(_ focused: String?) -> String {
         switch focused {
+        #if DELOS_XBOX
+        case let id? where id.hasPrefix("xbox-"): XboxStartFocus.southLabel(id)
+        #endif
         case "pair", "ps-pair": "shell_hint_pair"
         case pcSettings, psSettings, "profile": "shell_hint_open"
         default: "shell_hint_connect"
@@ -481,6 +520,9 @@ final class StartFocus {
     nonisolated static func owner(_ id: AnyHashable?) -> PlatformSide? {
         guard let id = id as? String else { return nil }
         if id == "pair" || id.hasPrefix("pc-") { return .pc }
+        #if DELOS_XBOX
+        if id.hasPrefix("xbox-") { return .xbox }
+        #endif
         return id.hasPrefix("ps-") ? .playStation : nil
     }
 
@@ -492,6 +534,9 @@ final class StartFocus {
         switch Self.owner(id) {
         case .pc: lastPC = id
         case .playStation: lastConsole = id
+        #if DELOS_XBOX
+        case .xbox: lastXbox = id
+        #endif
         case nil: break
         }
     }
@@ -565,6 +610,8 @@ struct StartPill<Pill: View>: View {
     let notice: String
     let place: Int
     var plan: StartPlan?
+    /// The notice of the side this one stands level with (the PC side's, for a side that follows the others); its height counts, never the own one's.
+    var follows: String?
     @ViewBuilder let pill: () -> Pill
     @Environment(\.stage) private var stage
     @Environment(\.duo) private var duo
@@ -631,7 +678,14 @@ struct StartPill<Pill: View>: View {
                 pill().duoTravel("pill").popEntrance(index: place)
                 ZStack(alignment: .top) {
                     // On iPhone Duo's inner display a warning about the network takes the notice's place
-                    if duo?.unfolded == true, warning != nil { warningPill } else {
+                    if duo?.unfolded == true, warning != nil { warningPill } else if let follows {
+                        CappedWidth(max: stage.px(StartBlock.noticeWidth)) { StartNotice(text: follows) }.hidden()
+                            .overlay(alignment: .top) {
+                                StartNotice(text: notice).frame(width: stage.px(min(StartBlock.noticeWidth, plan?.noticeColumn ?? StartBlock.noticeWidth)))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .staggerEntrance(index: min(place + 1, Motion.staggerCap))
+                            }
+                    } else {
                         CappedWidth(max: stage.px(StartBlock.noticeWidth)) { StartNotice(text: notice) }
                             .staggerEntrance(index: min(place + 1, Motion.staggerCap))
                     }
@@ -740,6 +794,7 @@ struct StartItem: Equatable {
     let label: String
     let meta: String?
     var metaDot: RGBA?
+    var status: CircleStatus?
 }
 
 /// A start screen side's texts (the PC or the PlayStation side; Android `StartSide`): its heading's [sub], its [items] (the last is
@@ -760,6 +815,8 @@ struct StartPlan: Equatable {
     let notice: Double
     let noticeBeside: Double
     let noticeWidth: Double
+    /// The parts as measured, for a side that keeps the others' heights whatever stands in it; nil until they are known.
+    var parts: StartFit.Parts?
 
     /// The circles' scale: today's 220 px circle on this stage or a variant's beside its label (Android `StartPlan.scale`).
     var scale: Double { fit.side / CircleRowLayout.bigCircle }
@@ -779,6 +836,8 @@ struct StartPlan: Equatable {
     /// Without the rail: the width of an item on iPhone Duo (``Duo/circles(_:)``), and the pill's.
     var duoItem: Double?
     var pill = 0.0
+    /// The column's width, which the notice under the pill wraps in.
+    var noticeColumn: Double?
     /// ``item`` in a row of [count].
     func item(in count: Int) -> Double? { duo ? DuoStartFit.itemWidth(count, wide: wide) : duoItem ?? item }
 
@@ -846,7 +905,8 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
         if seated {
             // iPhone Duo above the fold: the circles over their names, the pill on the profile chip's line; the notice has no room
             let fit = StartFit.Fit(layout: .today, side: CircleRowLayout.duoLow, gapTop: 0, gapPill: 0, statusRoom: parts.status, height: 0)
-            return StartPlan(fit: fit, notice: 0, noticeBeside: 0, noticeWidth: noticeWidth, duoItem: pose?.circles(most).item, pill: Double(measured[.pill]?.width ?? 0))
+            return StartPlan(fit: fit, notice: 0, noticeBeside: 0, noticeWidth: noticeWidth, parts: parts, duoItem: pose?.circles(most).item,
+                             pill: Double(measured[.pill]?.width ?? 0))
         }
         var fit = StartFit.choose(parts, StartFit.Stage(compact: stage.compact, compactScale: stage.compactScale,
                                                         area: SettingsLayout.area(stage).height, width: stage.width))
@@ -862,7 +922,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
             }
             while fit.side > CircleRowLayout.duoBig, over(fit.side) > 0 { fit.side -= 4 }
         }
-        return StartPlan(fit: fit, notice: parts.notice, noticeBeside: parts.noticeBeside, noticeWidth: noticeWidth, duoItem: item)
+        return StartPlan(fit: fit, notice: parts.notice, noticeBeside: parts.noticeBeside, noticeWidth: noticeWidth, parts: parts, duoItem: item)
     }
 
     /// The unfolded column has room for a name the closed one cuts; the others keep their lines as the picture unfolds.
@@ -880,7 +940,9 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
                               unfolded: pose?.unfolded == true)
         let plan = StartFit.Fit(layout: .today, side: fit.side, gapTop: fit.gap, gapPill: fit.gap, statusRoom: fit.status, height: fit.height,
                                 noticeGap: fit.gap)
-        return (fit, StartPlan(fit: plan, notice: Double(notice.height), noticeBeside: 0, noticeWidth: duoNotice, duo: true,
+        return (fit, StartPlan(fit: plan, notice: Double(notice.height), noticeBeside: 0, noticeWidth: duoNotice,
+                               parts: StartFit.Parts(heading: Double(heading.height), status: Double(status.height), below: Double(below.height), beside: 0,
+                                                     notice: Double(notice.height), noticeBeside: 0), duo: true,
                                duoGap: DuoStartFit.gap(most, side: fit.side, item: DuoStartFit.itemWidth(most, wide: wideItems), unfolded: pose?.unfolded == true),
                                wide: wideItems))
     }
@@ -1092,6 +1154,9 @@ public struct DelosRoot: View {
     @State private var playStation = PlayStationWorld()
     /// The side of the start screen, whose look the whole shell has.
     @State private var side: ShellSide
+    #if DELOS_XBOX
+    @State private var xbox = XboxWorld.current
+    #endif
     /// The compact status bar's cluster edges, for the start screen's switch between them.
     @State private var statusBarEdges = StatusBarEdges()
     private let appearances = AppearanceStore()
@@ -1221,6 +1286,9 @@ public struct DelosRoot: View {
         switch navigator.current {
         case .stream: .pc
         case .playStationStream: .playStation
+        #if DELOS_XBOX
+        case .xboxStream: .xbox
+        #endif
         default: nil
         }
     }
@@ -1361,7 +1429,7 @@ public struct DelosRoot: View {
                             LayerScrim(progress: sideProgress, onTap: { router.closeSideMenu(sound: .back) })
                             SideMenu(
                                 profile: profiles.current, pc: sidePC, playtime: router.sidePlaytime, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
-                                hidden: actions.hiddenRow(pcName: connectedPC?.name), progress: sideProgress)
+                                hidden: actions.hiddenRow(pcName: connectedPC?.name), own: ownSideMenu, progress: sideProgress)
                                 .duoLayer(\.menu)
                         }
                         #if os(iOS)
@@ -1524,6 +1592,9 @@ public struct DelosRoot: View {
         .environment(\.delosPassageColors, videoColors)
         .environment(playStation)
         .environment(side)
+        #if DELOS_XBOX
+        .environment(xbox)
+        #endif
         .environment(statusBarEdges)
         .environment(\.networkWarning, device.networkProblem.map { NetworkWarning(problem: $0, cellularName: device.cellularName) })
         // The PlayStation tab's settings button and its console circles' Connect
@@ -1756,11 +1827,12 @@ public struct DelosRoot: View {
         toasts.feedback = feedback
         toasts.soundsAllowed = { [navigator] in
             switch navigator.current {
-            case .stream, .playStationStream: false
+            case let screen where screen.isStream: false
             default: true
             }
         }
         router.stepQuickSetting = { id, direction in quickStep(id, by: direction) }
+        router.firstSideRow = { ownSideMenu?.rows.first?.id ?? QuickSettings.ids()[0] }
         router.problemCard = { [navigator, layers, actions, weak router] in
             !actions.interfaceTest.running && ProblemOffers.shared.shown(
                 screen: navigator.current, layerOpen: layers.isOpen, sideMenu: router?.sideMenu != nil, portal: actions.connection.portal != nil)
@@ -1816,6 +1888,10 @@ public struct DelosRoot: View {
         navigator.cancelRepeats = { [weak input] in input?.cancelRepeats() }
         navigator.screenChanged = { DuoDevice.shared.screenChanged() }
     }
+
+    #if DELOS_XBOX
+    @ViewBuilder private func xboxStream(_ target: String, _ name: String) -> some View { EmptyView() }
+    #endif
 
     /// iPhone Duo's rail with the values of [bar].
     private func rail(_ bar: TopBar) -> some View {
@@ -1928,6 +2004,12 @@ public struct DelosRoot: View {
         case .playStationSettings(let ps5):
             PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, ps5: ps5, profileID: profiles.current?.id ?? "", appearance: $appearance)
                 .playStationColors()
+        #if DELOS_XBOX
+        case .xbox(let step): XboxPages(step: step, focus: entry.focus, actions: actions)
+        case .xboxSettings:
+            if let xbox { XboxSettingsScreen(focus: entry.focus, xbox: xbox, actions: actions, profileID: profiles.current?.id ?? "", appearance: $appearance) }
+        case .xboxStream(let target, let name): xboxStream(target, name)
+        #endif
         case .playStationInternetSignIn:
             PlayStationInternetSignInScreen(focus: entry.focus, actions: actions) { go { _ = navigator.back() } }
                 .environment(playStation)
@@ -2014,6 +2096,7 @@ public struct DelosRoot: View {
         return ShellHints.hints(ShellHints.Context(
             screen: navigator.current, layer: layer, sideMenu: sideMenu != nil,
             sideMenuAdjustable: ShellHints.adjustable(sideMenu.flatMap { side in QuickSettings.rows(appearance).first { $0.id == side.focused as? String } }),
+            sideMenuSelects: ownSideMenu != nil,
             portalCancellable: actions.connection.portal.map(\.cancellable), canGoBack: navigator.canGoBack,
             hasContextMenu: focus.focusedHasMenu, focused: focus.focused as? String, screenHints: navigator.screenHints))
     }
@@ -2064,9 +2147,24 @@ public struct DelosRoot: View {
         connectedHost.map { SidePC(name: $0.name, state: .of($0, connecting: actions.connection.isActive)) }
     }
 
+    /// The side menu's content on a side of the start screen that has its own.
+    private var ownSideMenu: SideMenu.Own? {
+        #if DELOS_XBOX
+        if navigator.current == .start, side.preview == .xbox, let xbox { return XboxSideMenu.content(xbox, actions) }
+        #endif
+        return nil
+    }
+
     /// A quick setting of the side menu stepped (the side menu's rows): applied at once and kept with the current
     /// profile's appearance. False when nothing changed.
     private func quickStep(_ id: String, by direction: Int) -> Bool {
+        if let own = ownSideMenu {
+            // Its rows run something: left and right have no value to step
+            guard direction > 0, own.rows.contains(where: { $0.id == id }) else { return false }
+            router.closeSideMenu(sound: nil)
+            own.run(id)
+            return true
+        }
         if id == SideMenu.hiddenID {
             actions.hiding.showHidden.toggle()
             return true
