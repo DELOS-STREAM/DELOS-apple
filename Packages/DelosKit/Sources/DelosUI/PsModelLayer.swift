@@ -51,6 +51,7 @@ struct PsModelLayer: View {
         .padding(.horizontal, stage.px(sizes.padX))
         .padding(.vertical, stage.px(stage.compact ? 48 : 56))
         .frame(width: stage.px(sizes.card))
+        .onGlassPanel()
         .background {
             GlassShape(shape, tint: colors.surface, role: .panel)
                 .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))

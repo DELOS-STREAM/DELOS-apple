@@ -37,6 +37,16 @@ extension EnvironmentValues {
     /// ``EdgeFadeMask``): glass in a layer of its own sees no backdrop and draws a dark grey plate whatever the theme. The root
     /// sets it for the whole shell while the interface test compares without glass and blur (``InterfaceTestEffect/glass``).
     @Entry var glassFlat = false
+    /// What is in here lies on a large glass surface (``View/onGlassPanel()``).
+    @Entry var glassPanel = false
+}
+
+extension View {
+    /// The content of a panel of large glass: a large surface in it (a list's focus plate, a card) is its tint alone, as DELOS for Android
+    /// gives its overlays no backdrop to blur (Shell.kt:1031, RowGlide.kt:322-325). Regular glass over regular glass takes the panel for its
+    /// picture and lifts its colour past white: in the light theme the side menu's focused row came out bright yellow, magenta or cyan by
+    /// palette. Put it on the content, never on the panel's own glass.
+    func onGlassPanel() -> some View { environment(\.glassPanel, true) }
 }
 
 /// A surface of Liquid Glass where DELOS for Android blurs the background (`Modifier.glass`); iOS, iPadOS and tvOS 26
@@ -59,6 +69,7 @@ struct GlassShape<S: Shape>: View {
     let part: Part
     @Environment(\.glassOverMedia) private var overMedia
     @Environment(\.glassFlat) private var flat
+    @Environment(\.glassPanel) private var onPanel
     @Environment(\.delosColors) private var colors
 
     init(_ shape: S, tint: RGBA, role: GlassRole = .control, share: Double? = nil, part: Part = .whole) {
@@ -71,7 +82,7 @@ struct GlassShape<S: Shape>: View {
 
     var body: some View {
         ZStack {
-            if #available(iOS 26, tvOS 26, macOS 26, *), !flat, !LightLook.on {
+            if #available(iOS 26, tvOS 26, macOS 26, *), !flat, !LightLook.on, !GlassDetail.stacked(role, onPanel: onPanel) {
                 if part != .tint { Color.clear.glassEffect(look.glass, in: shape) }
                 // The tint lies over the glass as a plain translucent fill. As the glass's own tint (`Glass.tint`) it turned the
                 // glass into a solid grey plate that showed nothing of the background (owner, 2026-12-15)
@@ -135,6 +146,9 @@ enum GlassDetail {
         if #available(tvOS 26, macOS 26, *) { return !LightLook.on } else { return false }
         #endif
     }()
+
+    /// Large glass on large glass, which is never drawn as glass (``View/onGlassPanel()``).
+    static func stacked(_ role: GlassRole, onPanel: Bool) -> Bool { onPanel && role.large }
 
     /// The fill of a plate for a surface with this [tint]. The tokens' alphas are meant for a flat fill, so a small plate has its own; a
     /// large one has a text to read over a picture nothing blurs, so it is at least ``readable``. Over the stream's video ([scrim]) both are

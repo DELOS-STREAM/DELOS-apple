@@ -47,4 +47,14 @@ import Testing
         let (x, y) = (light(a), light(b))
         return (max(x, y) + 0.05) / (min(x, y) + 0.05)
     }
+
+    /// Regular glass over regular glass shows the panel's colour past white (the side menu's yellow row in the light theme): on a panel a
+    /// large surface is its tint alone, small glass stays, and off a panel both are glass.
+    @Test func largeGlassIsNotDrawnOnLargeGlass() {
+        for role in [GlassRole.panel, .bar] {
+            #expect(GlassDetail.stacked(role, onPanel: true))
+            #expect(!GlassDetail.stacked(role, onPanel: false))
+        }
+        for role in [GlassRole.control, .badge] { #expect(!GlassDetail.stacked(role, onPanel: true)) }
+    }
 }

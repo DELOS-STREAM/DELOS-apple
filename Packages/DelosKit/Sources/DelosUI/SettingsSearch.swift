@@ -616,6 +616,8 @@ struct SettingsSearchView: View {
                         }
                     }
                     .glassGroupHost(KeyFace.shape(stage))
+                    // The faded ends make a layer of the row, where glass sees no backdrop: grey keys in the light theme
+                    .transformEnvironment(\.glassFlat) { $0 = $0 || !LightLook.on }
                     .padding(.horizontal, stage.px(LetterPicker.compactEdge))
                     .padding(.vertical, stage.px(LetterPicker.compactRingRoom))
                 }

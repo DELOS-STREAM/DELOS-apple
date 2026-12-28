@@ -2442,6 +2442,12 @@ Many glass surfaces side by side (the letter keys of the settings search, the st
 `GlassEffectContainer` (`GlassGroup`), so they sample the background once; glass is never animated by its blur, only by opacity,
 scale and offset.
 
+**Large glass never lies on large glass.** The content of a panel is marked with `onGlassPanel()` (the side menu, the console choice): a
+focus plate or a card in it is its tint alone, as on Android, whose overlays give their controls no backdrop to blur (`Shell.kt:1031`,
+`RowGlide.kt:322-325`). Regular glass over regular glass lifts the panel's colour past white: in the light theme the side menu's focused row
+was bright yellow, magenta or cyan by palette. Small clear glass on a panel is fine. Glass in a row whose ends always fade has no backdrop
+either and turns grey (the compact settings search's keys): it is its tint too (`glassFlat`).
+
 ### What the glass costs
 
 An interface test on an Apple TV 4K (2nd generation, A12, 4K output) drew the stream menu at 22.5 fps, and at 54.3 with glass and blur off

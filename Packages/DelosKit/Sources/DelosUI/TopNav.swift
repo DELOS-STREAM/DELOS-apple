@@ -370,6 +370,7 @@ struct SideMenu: View {
                 .padding(.vertical, -stage.px(Self.glowVertical))
                 .frame(maxHeight: .infinity)
             }
+            .onGlassPanel()
             .padding(.top, stage.px(insets.top))
             .padding(.bottom, stage.px(insets.bottom))
             .padding(.leading, stage.px(insets.leading))
