@@ -35,7 +35,7 @@ import Testing
         defer { UserDefaults().removePersistentDomain(forName: suite) }
         let store = AppearanceStore(suiteName: suite)
         var a = Appearance()
-        #expect(a.theme == .dark)
+        #expect(a.theme == .auto)
         for fixed in [ThemeChoice.light, .dark] {
             a.theme = fixed
             store.save(a, profile: "a")
@@ -49,7 +49,7 @@ import Testing
 
     /// A profile saved before Auto existed keeps its theme, and so does one with a value this version does not know.
     @Test func aProfileWithoutAutoKeepsItsTheme() throws {
-        for (json, theme) in [(#"{"dark":true}"#, ThemeChoice.dark), (#"{"dark":false}"#, .light), (#"{"dark":false,"followSystem":"sepia"}"#, .light), ("{}", .dark)] {
+        for (json, theme) in [(#"{"dark":true}"#, ThemeChoice.dark), (#"{"dark":false}"#, .light), (#"{"dark":false,"followSystem":"sepia"}"#, .light), ("{}", .auto)] {
             #expect(try JSONDecoder().decode(Appearance.self, from: Data(json.utf8)).theme == theme)
         }
     }
