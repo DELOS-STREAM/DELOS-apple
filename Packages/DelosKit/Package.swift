@@ -152,6 +152,12 @@ let xboxTargets: [Target] = !xbox ? [] : [
             .unsafeFlags(["-O2", "-Wall", "-Wextra"]),
         ]
     ),
+    // XBOX (docs/XBOX.md): its own protocol beside the PlayStation's, and its cloud's library
+    .target(
+        name: "DelosXbox", dependencies: ["DelosCore", "DelosData", "DelosHost", "DelosInput", "DelosMedia", "CDelosXbox"],
+        swiftSettings: strict + xboxParts
+    ),
+    .testTarget(name: "DelosXboxTests", dependencies: ["DelosXbox"], swiftSettings: strict + xboxParts),
 ]
 
 let package = Package(
@@ -168,7 +174,7 @@ let package = Package(
         .library(name: "DelosPlayStation", targets: ["DelosPlayStation"]),
         // The recent games of the Apple TV Top Shelf, shared by the app and its Top Shelf extension (Foundation only)
         .library(name: "DelosShelf", targets: ["DelosShelf"]),
-    ],
+    ] + (xbox ? [.library(name: "DelosXbox", targets: ["DelosXbox"])] : []),
     dependencies: [
         .package(url: "https://github.com/krzyzanowskim/OpenSSL-Package", exact: "3.6.5000"),
     ],
