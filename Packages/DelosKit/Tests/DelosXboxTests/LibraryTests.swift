@@ -125,13 +125,13 @@ extension XboxTests {
         private let lines = Lines()
         private let tokens: XboxTokens
         private let script = Script()
-        private let prefs = TestPrefs()
+        private let records = TestRecords()
         private let played: XboxPlayed
 
         init() {
             service = FakeService(clock)
             tokens = XboxTokens(service, clock, store, lines.log)
-            played = XboxPlayed(PlaytimeStore(suiteName: prefs.name))
+            played = XboxPlayed(records.again)
             service.override = { [script] r, _ throws(XboxNoAnswer) in
                 if let answer = try script.special(r) { return answer }
                 switch r.step {

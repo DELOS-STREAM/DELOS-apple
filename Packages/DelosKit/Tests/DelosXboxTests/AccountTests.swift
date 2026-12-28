@@ -31,7 +31,7 @@ extension XboxTests {
         private let clock = FakeClock()
         private let service: FakeService
         private let store = FakeStore()
-        private let prefs = TestPrefs()
+        private let records = TestRecords()
         private let kept: XboxConsoleStore
         private let lines = Lines()
         private let profileStore = FakeProfiles()
@@ -40,7 +40,7 @@ extension XboxTests {
 
         init() {
             service = FakeService(clock)
-            kept = XboxConsoleStore(prefs.defaults)
+            kept = XboxConsoleStore(records.again)
         }
 
         private func account(_ http: (any XboxHttp)? = nil) -> XboxAccount {
@@ -417,12 +417,12 @@ extension XboxTests {
 
     /// The kept sign-in and profile: in the Keychain only, and never plain text (XboxTokenStoreTest.kt).
     @Suite struct TokenStore {
-        private let kept = TestPrefs()
+        private let kept = TestRecords()
         private let secrets = FakeSecrets()
         private let lines = Lines()
 
-        private func store() -> XboxTokenStore { XboxTokenStore(prefs: kept.defaults, secret: secrets, log: lines.log) }
-        private var written: String { "\(kept.defaults.persistentDomain(forName: kept.name) ?? [:])" }
+        private func store() -> XboxTokenStore { XboxTokenStore(records: kept.again, secret: secrets, log: lines.log) }
+        private var written: String { (try? String(contentsOf: kept.file, encoding: .utf8)) ?? "" }
 
         @Test func theRefreshTokenIsKeptInTheKeychainAlone() {
             #expect(store().refreshToken == nil && !store().signedIn)
@@ -442,6 +442,21 @@ extension XboxTests {
             #expect(store().refreshToken == nil && secrets.items.isEmpty)
             #expect(store().installID == store().installID)
             #expect(Secrets.found(in: lines.text).isEmpty)
+        }
+
+        @Test func theRecordsAreInNoBackupAndAnUnreadableFileIsNotWrittenOver() throws {
+            store().refreshToken = Secrets.refresh
+            #expect(try kept.folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+            let closed = kept.folder.appending(path: "folder")
+            try FileManager.default.createDirectory(at: closed, withIntermediateDirectories: true)
+            let unreadable = XboxRecords(.file(closed))
+            unreadable["a"] = 1
+            #expect(!unreadable.readable && unreadable["a"] == nil)
+            #expect(XboxTokenStore(records: unreadable, secret: secrets, log: lines.log).refreshToken == nil)
+            #expect(secrets.items["tokens"] != nil, "the sign-in is not taken for a rest of an earlier installation")
+            let prefs = TestPrefs()
+            XboxRecords(.preferences(prefs.defaults, key: "k"))["a"] = 1
+            #expect(XboxRecords(.preferences(prefs.defaults, key: "k"))["a"] == 1)
         }
 
         @Test func aRecordOfAnEarlierInstallationGoesAndALostOneEndsTheSignIn() {

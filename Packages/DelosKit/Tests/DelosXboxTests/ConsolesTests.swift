@@ -4,6 +4,14 @@ import Foundation
 import Testing
 @testable import DelosXbox
 
+/// Records of one test in a file, gone with it; ``again``: as the next run of the app reads them.
+final class TestRecords {
+    let folder = URL.temporaryDirectory.appending(path: "delos-records-\(UUID().uuidString)", directoryHint: .isDirectory)
+    var file: URL { folder.appending(path: "a.json") }
+    var again: XboxRecords { XboxRecords(.file(file)) }
+    deinit { try? FileManager.default.removeItem(at: folder) }
+}
+
 /// Preferences of one test, gone with it.
 final class TestPrefs {
     let name = "delos-xbox-test-\(UUID().uuidString)"
@@ -15,27 +23,26 @@ final class TestPrefs {
 extension XboxTests {
     /// The consoles on the start screen: what is kept, what the service says of them, and what the side shows (XboxConsolesTest.kt).
     @MainActor @Suite struct Consoles {
-        private let kept = TestPrefs()
-        private var prefs: UserDefaults { kept.defaults }
+        private let kept = TestRecords()
 
         private func console(_ id: String, _ power: String = "On", name: String? = nil, type: String = "XboxSeriesX", away: Bool = false, wireless: Bool = false) -> XboxConsole {
             XboxConsole(id: id, name: name ?? id, type: type, power: power, awayWarning: away, wirelessWarning: wireless)
         }
-        private func names(_ store: XboxConsoleStore? = nil) -> [String] { (store ?? XboxConsoleStore(prefs)).consoles.map(\.name) }
+        private func names(_ store: XboxConsoleStore? = nil) -> [String] { (store ?? XboxConsoleStore(kept.again)).consoles.map(\.name) }
 
         @Test func theChosenConsolesSurviveARestartInTheirOrder() {
-            let store = XboxConsoleStore(prefs)
+            let store = XboxConsoleStore(kept.again)
             #expect(names(store).isEmpty)
             store.add(console("b"))
             store.add(console("a", type: "XboxOneX"))
             store.add(console("b", name: "again"))
-            #expect(names() == ["b", "a"] && XboxConsoleStore(prefs).consoles.last?.type == "XboxOneX")
-            prefs.set(#"[{"id":1"#, forKey: "consoles")
+            #expect(names() == ["b", "a"] && XboxConsoleStore(kept.again).consoles.last?.type == "XboxOneX")
+            try? Data(#"{"consoles":[{"id":1"#.utf8).write(to: kept.file)
             #expect(names().isEmpty, "a damaged list is none")
         }
 
         @Test func removingCanBeUndoneAtItsPlace() {
-            let store = XboxConsoleStore(prefs)
+            let store = XboxConsoleStore(kept.again)
             for id in ["a", "b", "c"] { store.add(console(id)) }
             let undo = store.remove("b")
             #expect(names(store) == ["a", "c"])
@@ -52,7 +59,7 @@ extension XboxTests {
         }
 
         @Test func clearingIsUndoneOnlyWhileNothingElseIsThere() {
-            let store = XboxConsoleStore(prefs)
+            let store = XboxConsoleStore(kept.again)
             store.add(console("a"))
             store.clear()()
             #expect(names(store) == ["a"])
@@ -63,7 +70,7 @@ extension XboxTests {
         }
 
         @Test func aConsoleRenamedOnItselfGetsItsNewName() {
-            let store = XboxConsoleStore(prefs)
+            let store = XboxConsoleStore(kept.again)
             store.add(console("a", name: "Old"))
             store.add(console("b"))
             store.update([console("a", name: "New"), console("other")])
@@ -71,7 +78,7 @@ extension XboxTests {
         }
 
         @Test func anotherAccountsConsolesLeaveTheStartScreen() {
-            let store = XboxConsoleStore(prefs)
+            let store = XboxConsoleStore(kept.again)
             store.add(console("a"))
             store.belongTo(nil)
             store.belongTo("one")

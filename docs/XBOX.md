@@ -30,7 +30,7 @@ Names, numbers and tests are those of DELOS for Android (`com.limelight.xbox`); 
 | `CJuice`, `CSrtp`, `CUsrsctp`, `CDataChannel` | | ICE, SRTP, SCTP and the peer connection over them, from the submodule `ThirdParty/libdatachannel`, with the app's OpenSSL for DTLS |
 | `CDelosXbox` | `xs_transport.h` | DELOS's C core: RTP to whole H.264 pictures, repeated packets, keyframe requests, the bitrate asked for, the input channel. Byte for byte the files of DELOS for Android |
 | `DelosXbox` | `XboxHttp`, `XboxClock`, `XboxStop`, `XboxJob`, `XboxJson`, `XboxLog` | Calls, time, stopping, JSON and the log that hides what is personal |
-| | `XboxSignIn`, `XboxTokens`, `XboxTokenStore`, `XboxAccount`, `XboxProfile` | Sign-in with a code, the token chain, the kept account |
+| | `XboxSignIn`, `XboxTokens`, `XboxTokenStore`, `XboxRecords`, `XboxAccount`, `XboxProfile` | Sign-in with a code, the token chain, the kept account |
 | | `XboxApi`, `XboxConsoles`, `XboxCommands`, `XboxRegions` | The account's consoles, sleep, the cloud's regions |
 | | `XboxSession`, `XboxLeftSessions` | One session from its start to its end; those the service was not yet told to end |
 | | `XboxRun`, `XboxSdp`, `XboxCandidates`, `XboxChannels`, `NativeXboxTransport` | The connected stream: offer and answer, the way to the console, the channels |

@@ -95,7 +95,7 @@ package final class LiveXbox: XboxSource {
     #endif
 
     private init(_ service: XboxService) {
-        store = XboxConsoleStore(UserDefaults(suiteName: XboxTokenStore.suite)!)
+        store = XboxConsoleStore(service.records)
         #if DELOS_XBOX_CLOUD
         let library = XboxLiveLibrary(service)
         self.library = library
