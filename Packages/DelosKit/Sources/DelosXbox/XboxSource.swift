@@ -90,14 +90,28 @@ package final class LiveXbox: XboxSource {
 
     private let store: XboxConsoleStore
     private let owner: XboxAccount
+    #if DELOS_XBOX_CLOUD
+    package let library: XboxLiveLibrary
+    #endif
 
     private init(_ service: XboxService) {
         store = XboxConsoleStore(UserDefaults(suiteName: XboxTokenStore.suite)!)
+        #if DELOS_XBOX_CLOUD
+        let library = XboxLiveLibrary(service)
+        self.library = library
+        let forgetMore: @MainActor () async -> Void = { await library.forget() }
+        #else
+        let forgetMore: @MainActor () async -> Void = {}
+        #endif
         owner = XboxAccount(service.http, SystemXboxClock(), service.store, store, service.profiles, service.profileStore, service.log,
-                            tokens: { service.tokens })
+                            forgetMore: forgetMore, tokens: { service.tokens })
         owner.open()
         // A crash may have left a session open
         XboxLeftSessions.endAtStart(service)
+        #if DELOS_XBOX_CLOUD
+        // What the last run of the app did not finish fetching for the cloud goes on
+        library.resume()
+        #endif
     }
 
     package var account: XboxAccountState { owner.state }
@@ -105,7 +119,11 @@ package final class LiveXbox: XboxSource {
 
     package var player: XboxPlayer? {
         if account.loading && account.profile == nil { return nil }
+        #if DELOS_XBOX_CLOUD
+        return XboxPlayer(account).with(library.state)
+        #else
         return XboxPlayer(account)
+        #endif
     }
 
     package func signIn() { owner.signIn() }

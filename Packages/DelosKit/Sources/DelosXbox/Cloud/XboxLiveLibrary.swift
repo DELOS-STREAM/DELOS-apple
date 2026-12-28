@@ -1,0 +1,766 @@
+#if DELOS_XBOX && DELOS_XBOX_CLOUD
+import DelosCore
+import DelosData
+import Foundation
+import Network
+import Observation
+import Synchronization
+
+/// The real ``XboxLibrary`` (XboxLiveLibrary.kt). Everything here runs on the main actor; the blocking calls and the disk elsewhere. One check at a time
+/// brings the lists up to date, and one job fetches ahead what they need: the covers (what is on the screen, then the playable games, then the rest),
+/// after them the full records. It goes on when the dashboard is left, rests while a stream plays or the network is metered, and what is missing after
+/// a restart is seen from the files that are there.
+@MainActor @Observable
+package final class XboxLiveLibrary: XboxLibrary {
+    package private(set) var state = CloudLibrary()
+
+    /// Whether a stream plays: nothing is fetched ahead then. The app's shell knows.
+    @ObservationIgnored package var streaming: @MainActor () -> Bool = { false }
+
+    /// What the library works with.
+    struct Parts {
+        let http: any XboxHttp
+        /// Opens the Keychain the first time: never asked for on the main thread.
+        let tokens: @Sendable () -> XboxTokens
+        let store: any XboxStore
+        let files: XboxLibraryStore
+        let pictures: any XboxPictures
+        var bytes: any XboxBytes = URLSessionXboxBytes()
+        let clock: any XboxClock
+        let log: XboxLog
+        /// The language of the lists, as "cs-CZ".
+        let locale: @MainActor () -> String
+        let metered: @Sendable () async -> Bool
+        let facts: XboxGameFacts
+        let played: XboxPlayed
+        var wall: @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
+        /// How many pictures or parts of a list are fetched side by side: 2933 names came in 10 s this way, 100 covers in 2 to 8 s.
+        var workers = 6
+        var rest: @Sendable (Int64) async throws -> Void = { try await Task.sleep(for: .milliseconds($0)) }
+    }
+
+    @ObservationIgnored private let http: any XboxHttp
+    @ObservationIgnored private let store: any XboxStore
+    @ObservationIgnored private let files: XboxLibraryStore
+    @ObservationIgnored private let clock: any XboxClock
+    @ObservationIgnored private let log: XboxLog
+    @ObservationIgnored private let parts: Parts
+    @ObservationIgnored private let cloud: Later<XboxCloud>
+
+    @ObservationIgnored private var opened: String?
+    @ObservationIgnored private var market = "US"
+    @ObservationIgnored private var namesAt: Int64 = 0
+    @ObservationIgnored private var opening: XboxJob?
+    @ObservationIgnored private var check: XboxJob?
+    @ObservationIgnored private var ahead: XboxJob?
+    /// Takes the lists of a sign-in away that is over.
+    @ObservationIgnored private var leaving: XboxJob?
+    @ObservationIgnored private var triedAt: Int64?
+
+    init(_ parts: Parts) {
+        self.parts = parts
+        (http, store, files, clock, log) = (parts.http, parts.store, parts.files, parts.clock, parts.log)
+        cloud = Later { XboxCloud(parts.http, parts.tokens(), parts.store, parts.clock, parts.log) }
+    }
+
+    convenience init(_ service: XboxService) {
+        let root = XboxLibraryStore.place, network = XboxNetwork()
+        self.init(Parts(
+            http: service.http, tokens: { service.tokens }, store: service.store, files: XboxLibraryStore(root, service.log), pictures: URLSessionXboxPictures(),
+            clock: SystemXboxClock(), log: service.log, locale: { Self.language(.current) }, metered: { await network.isMetered() },
+            facts: XboxGameFacts(records: MetadataStore(cache: DiskCache(directory: root.appending(path: "facts", directoryHint: .isDirectory),
+                                                                          budget: 32 * 1024 * 1024, maxEntryBytes: 1024 * 1024))),
+            played: .shared))
+    }
+
+    /// The language and the country of `locale`, "cs-CZ", or the language alone.
+    nonisolated static func language(_ locale: Locale) -> String {
+        [locale.language.languageCode?.identifier ?? "en", locale.region?.identifier].compactMap(\.self).joined(separator: "-")
+    }
+
+    /// Runs the blocking `call` elsewhere; a job that was ended meanwhile goes no further.
+    private func away<T: Sendable>(_ call: @escaping @Sendable () throws(XboxException) -> T) async throws -> T {
+        let value = try await blocking(call)
+        try Task.checkCancellation()
+        return value
+    }
+
+    // What is done for one game or picture, beside the three jobs above: it belongs to the account as well and ends with it
+    @ObservationIgnored private var work: [Int: (cancel: () -> Void, join: () async -> Void)] = [:]
+    @ObservationIgnored private var works = 0
+
+    private func start<T: Sendable>(_ call: @escaping @MainActor () async -> T) -> Task<T, Never> {
+        works += 1
+        let id = works
+        let task = Task {
+            defer { work[id] = nil }
+            return await call()
+        }
+        work[id] = ({ task.cancel() }, { _ = await task.value })
+        return task
+    }
+
+    private func endWork() async {
+        let all = Array(work.values)
+        all.forEach { $0.cancel() }
+        for one in all { await one.join() }
+    }
+
+    /// Runs `call` so that it outlives who asks and ends with the account; nil then.
+    private func own<T: Sendable>(_ call: @escaping @MainActor () async throws -> T?) async -> T? {
+        (try? await value(of: start { try? await call() })) ?? nil
+    }
+
+    /// Whether something is under way, but for the job that fetches ahead (tests).
+    var isBusy: Bool { [opening, check, leaving].contains { $0?.isActive == true } || !work.isEmpty }
+    var fetchesAhead: Bool { ahead?.isActive == true }
+
+    // MARK: - Opening and checking
+
+    package func shown() { begin(wish: false) }
+    package func refresh() { begin(wish: true) }
+
+    /// Reads what is kept and goes on fetching ahead, without asking the service for anything new: for the start of the app.
+    package func resume() {
+        if opening?.isActive == true { return }
+        opening = XboxJob { [self] in if try await open() { goAhead() } }
+    }
+
+    private func begin(wish: Bool) {
+        if opening?.isActive == true && !wish || check?.isActive == true { return }
+        let before = opening
+        opening = XboxJob { [self] in
+            await before?.join()
+            guard !Task.isCancelled, try await open() else { return }
+            if wish || due { check = XboxJob { [self] in try await runCheck() } }
+            goAhead()
+        }
+    }
+
+    /// Whether somebody is signed in; then the kept lists of the language are there.
+    private func open() async throws -> Bool {
+        let (tokens, files, store) = (parts.tokens, files, store)
+        guard try await away({ tokens().signedIn }) else { return false }
+        let now = parts.locale()
+        if opened == now { return true }
+        await check?.end()
+        await ahead?.end()
+        let kept = try await away { () -> KeptLibrary? in
+            files.open()
+            guard let kept = files.read(now) else { return nil }
+            // Another account signed in since
+            if let owner = kept.account, let account = store.account, owner != account { files.forget(); return nil }
+            return kept
+        }
+        opened = now
+        triedAt = nil
+        namesAt = kept?.namesAt ?? 0
+        if let kept { market = kept.market }
+        state = kept?.library ?? CloudLibrary()
+        return true
+    }
+
+    private var due: Bool {
+        if let checked = state.checkedAt, (0..<Self.freshMs).contains(parts.wall() - checked) { return false }
+        return triedAt.map { clock.now() - $0 >= Self.againMs } != false
+    }
+
+    private func runCheck() async throws {
+        guard let language = opened else { return }
+        let first = state.games.isEmpty
+        triedAt = clock.now()
+        func step(_ step: CloudStep, _ done: Int = 0, _ total: Int? = nil) { if first { state.opening = CloudOpening(step: step, done: done, total: total) } }
+        state.checking = !first
+        state.failure = nil
+        step(.titles)
+        let (cloud, http, log, files, tokens) = (cloud, http, log, files, parts.tokens)
+        do {
+            let logins = try await away { () throws(XboxException) in try cloud.value.logins(anew: false) }
+            let grants = logins.compactMap(\.grant)
+            if grants.isEmpty { return try await refused(logins) }
+            // One login that did not work this time must not take its games, covers and records away
+            let before = Set(state.games.map(\.target.offering))
+            if let failed = logins.first(where: { before.contains($0.offering) && $0.refusal.map(Self.definite) == false })?.refusal { throw failed }
+            market = grants.lazy.compactMap(\.market).first ?? market
+            let market = market
+            // A game in both lists is the plan's, unless only the other lets this account play it
+            var titles: [String: XboxTitle] = [:]
+            var order: [String] = []
+            for login in logins where login.grant != nil {
+                for title in try await away({ () throws(XboxException) in try cloud.value.titles(login.offering) }) where !title.productID.isEmpty {
+                    let known = titles[title.productID]
+                    if known == nil { order.append(title.productID) }
+                    if known?.playable != true { titles[title.productID] = title }
+                }
+            }
+            // Never the end of a library that was there: such an answer is a fault of the service
+            if titles.isEmpty { throw XboxException(.unreadable, "titles", 200, "none") }
+            state.access = .allowed
+
+            _ = try await optional("account", true) { () throws(XboxException) in try tokens().learnAccount(); return true }
+            let catalog = XboxCatalog(http: http, log: log, market: market, locale: language)
+            let playableFirst = order.filter { titles[$0]!.playable } + order.filter { !titles[$0]!.playable }
+            let (entries, complete) = try await names(catalog, playableFirst) { step(.names, $0, $1) }
+            let old = state
+            let games = order.compactMap { id -> CloudGame? in
+                guard let title = titles[id], let entry = entries[id] else { return nil }
+                return CloudGame(id: id, target: XboxTarget(title.offering, title.id), name: entry.name, playable: title.playable, publisher: entry.publisher,
+                                 categories: entry.categories, cover: entry.cover, touch: title.touch)
+            }
+            log.line("library: \(games.count) games of \(titles.count) titles, \(games.count(where: \.playable)) playable")
+
+            let known = Set(games.map(\.id))
+            let recent = try await optional("recent titles", old.recent) { () throws(XboxException) in
+                var played: [CloudPlayed] = [], seen: Set<String> = []
+                for login in logins where login.grant != nil {
+                    for title in try cloud.value.recent(login.offering) where known.contains(title.productID) && seen.insert(title.productID).inserted {
+                        played.append(CloudPlayed(id: title.productID, at: title.lastPlayed))
+                    }
+                }
+                return played
+            }
+            func shelf(_ id: String, _ before: [String]) async throws -> [String] {
+                try await optional("shelf", before) { () throws(XboxException) in try catalog.shelf(id).filter(known.contains) }
+            }
+            let new = try await shelf(XboxCatalog.new, old.new)
+            let leaving = try await shelf(XboxCatalog.leaving, old.leaving)
+            let popular = try await shelf(XboxCatalog.popular, old.popular)
+            let bytes = parts.bytes
+            let time = try await optional("play time", old.time) { () throws(XboxException) in try XboxPlayTime(tokens: tokens(), log: log, http: bytes).time(market) }
+            if first { try await firstCovers(games.filter(\.playable).compactMap(\.cover)) { step(.covers, $0, $1) } }
+
+            // What full records told of a game stays, also what the job that fetches ahead learned meanwhile
+            let now = state.byID
+            let whole = games.map { game in
+                var game = game
+                if let known = now[game.id] { (game.players, game.released) = (known.players, known.released) }
+                return game
+            }
+            // Names that did not come are asked for at the next showing
+            state = CloudLibrary(access: .allowed, plan: Self.plan(titles.values.reduce(into: []) { $0.formUnion($1.subscriptions) }), time: time, games: whole, recent: recent,
+                                 new: new, leaving: leaving, popular: popular, checkedAt: complete ? parts.wall() : nil, ahead: state.ahead)
+            await keep()
+            try await away {
+                files.dropCoversBut(games.compactMap(\.cover))
+                files.dropDetails(language, files.details(language).subtracting(known))
+            }
+            // The games may be others than those it works on
+            await ahead?.end()
+            try Task.checkCancellation()
+            goAhead()
+        } catch let error as XboxException {
+            log.line("library: \(error)")
+            state.opening = nil
+            state.checking = false
+            state.failure = error.failure
+            // Microsoft no longer accepts the sign-in: its lists are nobody's
+            if error.failure == .signedOut {
+                leaving = XboxJob { [self] in
+                    await forget()
+                    state = CloudLibrary(failure: .signedOut)
+                }
+            }
+        } catch {
+            state.opening = nil
+            state.checking = false
+            throw error
+        }
+    }
+
+    /// The account may not use this offer; any other refusal may be gone at the next try.
+    private static func definite(_ refusal: XboxException) -> Bool { refusal.code == "OfferingAccessDenied" || refusal.status == 404 }
+
+    /// Neither login lets the account in: its library is over. A fault of the service is thrown and changes nothing.
+    private func refused(_ logins: [XboxCloudLogin]) async throws {
+        let refusals = logins.compactMap(\.refusal)
+        if let down = refusals.first(where: { $0.failure == .serviceDown }) { throw down }
+        let access: CloudAccess
+        if refusals.contains(where: { $0.code == "OfferingAccessDenied" }) { access = .noPlan }
+        else if refusals.allSatisfy({ $0.status == 404 }) { access = .notInCountry }
+        else { throw refusals[0] }
+        await ahead?.end()
+        await endWork()
+        let files = files
+        try await away { files.forget() }
+        await parts.facts.forget()
+        try Task.checkCancellation()
+        state = CloudLibrary(access: access, checkedAt: parts.wall())
+    }
+
+    /// What a check can do without: `before` stays when it does not come.
+    private func optional<T: Sendable>(_ what: String, _ before: T, _ call: @escaping @Sendable () throws(XboxException) -> T) async throws -> T {
+        do {
+            return try await away(call)
+        } catch let error as XboxException {
+            log.line("library: \(what) not there, \(error)")
+            return before
+        }
+    }
+
+    /// Runs `body` `count` times side by side, until each of them is over.
+    private func workers(_ count: Int, _ body: @escaping @MainActor () async throws -> Void) async throws {
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<count { group.addTask { try await body() } }
+            try await group.waitForAll()
+        }
+    }
+
+    /// What the workers of one task share: what is still to do, and how it goes.
+    private final class Shared<Item> {
+        private var waiting: ArraySlice<Item>
+        var done = 0
+        var failed = 0
+        var answered = false
+        var failure: XboxException?
+        init(_ items: [Item]) { waiting = items[...] }
+        func next() -> Item? { waiting.popFirst() }
+        func clear() { waiting = [] }
+    }
+
+    private static func chunks(_ ids: [String], _ size: Int) -> [[String]] { stride(from: 0, to: ids.count, by: size).map { Array(ids[$0..<min($0 + size, ids.count)]) } }
+
+    /// The catalogue's entries of `ids`: those of new games, and once a day of all, since a name or a cover may change. `complete` is false when a part
+    /// did not come; the failure is thrown when none came and none is known.
+    private func names(_ catalog: XboxCatalog, _ ids: [String], _ progress: @escaping @MainActor (Int, Int) -> Void) async throws -> (entries: [String: CatalogEntry], complete: Bool) {
+        final class Known { var entries: [String: CatalogEntry] = [:] }
+        let known = Known()
+        for game in state.games { known.entries[game.id] = CatalogEntry(name: game.name, publisher: game.publisher, categories: game.categories, cover: game.cover) }
+        let all = !(0..<Self.namesFreshMs).contains(parts.wall() - namesAt)
+        let asked = all ? ids : ids.filter { known.entries[$0] == nil }
+        let shared = Shared(Self.chunks(asked, XboxCatalog.atOnce))
+        progress(0, asked.count)
+        try await workers(parts.workers) { [self] in
+            while let part = shared.next() {
+                do {
+                    known.entries.merge(try await away { () throws(XboxException) in try catalog.entries(part) }) { $1 }
+                    shared.answered = true
+                } catch let error as XboxException {
+                    shared.failure = error
+                    // Without a connection every other part would wait as long
+                    if error.failure == .noNetwork { shared.clear() }
+                }
+                shared.done += part.count
+                progress(shared.done, asked.count)
+            }
+        }
+        if let failure = shared.failure, !shared.answered, !ids.contains(where: { known.entries[$0] != nil }) { throw failure }
+        if all, shared.failure == nil { namesAt = parts.wall() }
+        return (known.entries, shared.failure == nil)
+    }
+
+    /// The covers the dashboard opens with, unless this is no time for that (``pause()``). One that does not come is left to the job that fetches ahead.
+    private func firstCovers(_ addresses: [String], _ progress: @escaping @MainActor (Int, Int) -> Void) async throws {
+        let shared = Shared(addresses)
+        progress(0, addresses.count)
+        try await workers(parts.workers) { [self] in
+            while shared.failed < Self.giveUp, try await pause() == nil, let address = shared.next() {
+                if case .unreached = try await fetched(address, .cover) { shared.failed += 1 }
+                shared.done += 1
+                progress(shared.done, addresses.count)
+            }
+        }
+    }
+
+    @ObservationIgnored private var keeping: Task<Void, Never>?
+
+    /// One at a time, or two would write the same file, and an older state could be the last one.
+    private func keep() async {
+        let before = keeping
+        let task = Task {
+            await before?.value
+            guard let language = opened else { return }
+            let kept = KeptLibrary(library: state, market: market, namesAt: namesAt, account: store.account), files = files
+            _ = try? await blocking { files.write(language, kept) }
+        }
+        keeping = task
+        await task.value
+    }
+
+    // MARK: - Ahead
+
+    /// Covers to fetch, in the order of the list, but for those on the screen.
+    private struct Wanted {
+        private var order: ArraySlice<String> = []
+        private var left: Set<String> = []
+        var count: Int { left.count }
+        init() {}
+        init(_ addresses: [String]) { (order, left) = (addresses[...], Set(addresses)) }
+        func contains(_ address: String) -> Bool { left.contains(address) }
+        mutating func take(_ address: String) { left.remove(address) }
+        mutating func next() -> String? {
+            while let address = order.popFirst() { if left.remove(address) != nil { return address } }
+            return nil
+        }
+    }
+
+    @ObservationIgnored private var visible: [String] = []
+    @ObservationIgnored private var wanted = Wanted()
+    @ObservationIgnored private var broken: [String: Int] = [:]
+    @ObservationIgnored private var read: Set<String> = []
+    @ObservationIgnored private var offlineUntil: Int64 = 0
+    // The covers that got no answer, one after the other: from ``giveUp`` on that is the connection, not the pictures
+    @ObservationIgnored private var unreached: [String] = []
+    /// The device could not keep what came: nothing is fetched ahead any more until the pictures are deleted or the app starts again.
+    @ObservationIgnored private var full = false
+    @ObservationIgnored private var toldAt: Int64 = 0
+
+    package func visible(_ ids: [String]) { visible = ids }
+
+    private func goAhead() {
+        if state.games.isEmpty || ahead?.isActive == true || full { return }
+        offlineUntil = 0
+        ahead = XboxJob { [self] in try await runAhead() }
+    }
+
+    private func pause() async throws -> CloudPause? {
+        if streaming() { return .stream }
+        if clock.now() < offlineUntil { return .noNetwork }
+        let metered = await parts.metered()
+        try Task.checkCancellation()
+        return metered ? .metered : nil
+    }
+
+    private func runAhead() async throws {
+        guard let language = opened else { return }
+        let games = state.games.filter(\.playable) + state.games.filter { !$0.playable }
+        var seen: Set<String> = []
+        let covers = games.compactMap(\.cover).filter { seen.insert($0).inserted }
+        while !full {
+            let pause = try await pause()
+            // Nothing changes through a whole stream
+            if pause == .stream, state.ahead?.pause == pause { try await parts.rest(Self.pauseMs); continue }
+            let missing = covers.filter { files.kept($0, .cover) == nil }
+            // A cover the host does not have is not waited for
+            wanted = Wanted(missing.filter { broken[$0, default: 0] < Self.tries })
+            let kept = covers.count - missing.count
+            let progress = CloudAhead(kept: kept, total: kept + wanted.count, pause: pause)
+            if state.ahead != progress { state.ahead = progress }
+            if pause != nil { try await parts.rest(Self.pauseMs); continue }
+            if wanted.count > 0 { try await fetchCovers(progress.total) } else if try await !records(language, games.map(\.id)) { return }
+        }
+    }
+
+    /// Fetches what is ``wanted`` until nothing is left or a pause begins.
+    private func fetchCovers(_ total: Int) async throws {
+        toldAt = clock.now()
+        try await workers(parts.workers) { [self] in
+            while !full, try await pause() == nil, let address = nextCover() {
+                switch try await fetched(address, .cover) {
+                case .kept: unreached = []
+                // The host answered, which says nothing of the connection
+                case .none(let forGood): broken[address] = forGood ? Self.tries : broken[address, default: 0] + 1
+                case .full: full = true
+                case .unreached:
+                    broken[address, default: 0] += 1
+                    unreached.append(address)
+                    if unreached.count >= Self.giveUp {
+                        unreached.forEach { broken[$0] = nil }
+                        unreached = []
+                        offlineUntil = clock.now() + Self.offlineMs
+                    }
+                }
+                if clock.now() - toldAt >= Self.tellMs {
+                    toldAt = clock.now()
+                    state.ahead = CloudAhead(kept: total - wanted.count, total: total)
+                }
+            }
+        }
+    }
+
+    /// What is on the screen first, then the order of the list.
+    private func nextCover() -> String? {
+        for id in visible {
+            if let cover = state.byID[id]?.cover, wanted.contains(cover) {
+                wanted.take(cover)
+                return cover
+            }
+        }
+        return wanted.next()
+    }
+
+    /// Fetches the full records that are missing among `ids`, until a pause begins; false when there is nothing left to do.
+    private func records(_ language: String, _ ids: [String]) async throws -> Bool {
+        let files = files
+        let there = try await away { files.details(language) }
+        // Records that were written before the lists learned of them: the app was closed in between
+        let silent = state.games.filter { $0.players == nil && $0.released == nil && there.contains($0.id) && read.insert($0.id).inserted }.map(\.id)
+        if !silent.isEmpty { await tell(try await away { silent.compactMap { files.details(language, $0)?.record } }) }
+        let parts = Self.chunks(ids.filter { !there.contains($0) && broken[$0, default: 0] < Self.tries }, XboxCatalog.detailsAtOnce)
+        if parts.isEmpty { return false }
+        let catalog = XboxCatalog(http: http, log: log, market: market, locale: language)
+        final class Found { var records: [CloudDetails] = [] }
+        let shared = Shared(parts), found = Found()
+        func take() -> [CloudDetails] {
+            defer { found.records = [] }
+            return found.records
+        }
+        try await workers(min(Self.recordWorkers, self.parts.workers)) { [self] in
+            while !full, try await pause() == nil, let part = shared.next() {
+                do {
+                    let (records, kept) = try await away { () throws(XboxException) in
+                        let records = try catalog.details(part)
+                        return (records, records.values.reduce(true) { files.write(language, $1) && $0 })
+                    }
+                    if !kept { full = true }
+                    found.records += records.values
+                    // Those without a record are not asked for in every round
+                    for id in part where records[id] == nil { broken[id] = Self.tries }
+                } catch let error as XboxException {
+                    let offline = error.failure == .noNetwork
+                    if offline { offlineUntil = clock.now() + Self.offlineMs }
+                    for id in part { broken[id] = offline ? nil : broken[id, default: 0] + 1 }
+                }
+                // The grid's filter knows more with every record, but a new list for each would keep it busy
+                if found.records.count >= Self.factsAtOnce { await tell(take()) }
+            }
+        }
+        await tell(take())
+        return true
+    }
+
+    /// Puts what the lists need of full `records` into the games.
+    private func tell(_ records: [CloudDetails]) async {
+        if records.isEmpty { return }
+        let now = Dictionary(records.map { ($0.id, $0) }) { $1 }
+        state.games = state.games.map { game in
+            guard let record = now[game.id] else { return game }
+            var game = game
+            (game.players, game.released) = (record.players, record.released)
+            return game
+        }
+        await keep()
+    }
+
+    // MARK: - One game
+
+    package func kept(_ address: String, _ kind: CloudPicture) -> URL? { files.kept(address, kind) }
+
+    /// What became of a picture that was asked for.
+    private enum Fetched: Sendable {
+        case kept(URL)
+        /// The host has none, or what it sent is no picture; not `forGood`: a fault on its side.
+        case none(forGood: Bool)
+        case unreached
+        case full
+    }
+
+    private struct Place: Hashable {
+        let address: String
+        let kind: CloudPicture
+    }
+
+    @ObservationIgnored private var loads: [Place: Task<Fetched, Never>] = [:]
+
+    package func picture(_ address: String, _ kind: CloudPicture) async -> URL? {
+        guard case .kept(let file)? = try? await fetched(address, kind) else { return nil }
+        return file
+    }
+
+    /// Several may wait for the same picture. Throws only when who asks was ended.
+    private func fetched(_ address: String, _ kind: CloudPicture) async throws -> Fetched {
+        if let file = files.kept(address, kind) { return .kept(file) }
+        let place = Place(address: address, kind: kind)
+        let load = loads[place] ?? start { [self] in
+            defer { loads[place] = nil }
+            return await load(address, kind)
+        }
+        loads[place] = load
+        return try await value(of: load)
+    }
+
+    private func load(_ address: String, _ kind: CloudPicture) async -> Fetched {
+        guard let url = XboxCatalogPictures.url(address, kind.width) else { return .none(forGood: true) }
+        let (pictures, files) = (parts.pictures, files)
+        let fetched = try? await blocking { () -> Fetched in
+            let file: XboxPictureFile?
+            do throws(XboxNoPicture) { file = try pictures.fetch(url, version: nil) } catch {
+                switch error {
+                case .answered(let code): return .none(forGood: code < 500)
+                case .unreached: return .unreached
+                }
+            }
+            guard let file, XboxCatalogPictures.isPicture(file.bytes) else { return .none(forGood: true) }
+            // Not for an account that is gone
+            if XboxStop.isStopped { return .unreached }
+            return files.keep(address, kind, file.bytes).map(Fetched.kept) ?? .full
+        }
+        return fetched ?? .unreached
+    }
+
+    package func details(_ id: String) async -> CloudDetails? { await own { [self] in try await record(id) } }
+
+    private func record(_ id: String) async throws -> CloudDetails? {
+        guard let language = opened else { return nil }
+        let files = files, catalog = XboxCatalog(http: http, log: log, market: market, locale: language)
+        let kept = try await away { files.details(language, id) }
+        if let kept, parts.wall() - kept.at < Self.recordFreshMs { return kept.record }
+        do {
+            let fresh = try await away { () throws(XboxException) in
+                let record = try catalog.details([id])[id]
+                if let record, !XboxStop.isStopped { files.write(language, record) }
+                return record
+            }
+            if let fresh { await tell([fresh]) }
+            return fresh ?? kept?.record
+        } catch is XboxException {
+            return kept?.record
+        }
+    }
+
+    package func facts(_ id: String) async -> CloudFacts? { await own { [self] in try await factsOf(id) } }
+
+    private func factsOf(_ id: String) async throws -> CloudFacts? {
+        guard let game = state.byID[id] else { return nil }
+        // The record names the studio and the year, which tell two games of one name apart
+        guard let record = try await record(id) else { return nil }
+        let facts = parts.facts
+        let ask: @Sendable () async -> CloudFacts? = { [self] in await facts.of(record) { await self.english(game) } }
+        // Kept facts at once; what is due is asked for behind them and shows the next time
+        if let kept = await facts.kept(record) {
+            _ = start { await ask() }
+            return kept
+        }
+        return await ask()
+    }
+
+    /// The sources know the English names; some games have another one here ("Zaklínač 3").
+    private func english(_ game: CloudGame) async -> String {
+        guard let opened, !opened.hasPrefix("en") else { return game.name }
+        let catalog = XboxCatalog(http: http, log: log, market: market, locale: "en-US")
+        // Without an answer the search fails for the same reason, or finds the game by the name there is
+        return (try? await away { () throws(XboxException) in try catalog.entries([game.id]) })?[game.id]?.name ?? game.name
+    }
+
+    package func played(_ id: String) -> CloudPlayTime? { XboxPlayed.key(store.account, id).flatMap(parts.played.playtime) }
+
+    package var playedChanges: Int { parts.played.changes }
+
+    package func wait(_ id: String) async -> Int? {
+        guard let target = state.byID[id]?.target else { return nil }
+        let cloud = cloud
+        return (try? await optional("wait", nil) { () throws(XboxException) in try cloud.value.wait(target).map { Int($0 / 60) } }) ?? nil
+    }
+
+    // What ``running()`` found last; nil when it could not ask
+    @ObservationIgnored private var others: [XboxOffering: [String]]?
+
+    package func running() async -> CloudRunning? {
+        if state.access != .allowed { return nil }
+        let cloud = cloud
+        let open = (try? await optional("active sessions", nil) { () throws(XboxException) -> [(XboxOffering, XboxLeftSessions.Active)]? in
+            var open: [(XboxOffering, XboxLeftSessions.Active)] = []
+            for offering in XboxCloud.cloud {
+                do throws(XboxException) { open += try cloud.value.activeSessions(offering).map { (offering, $0) } } catch {
+                    // The offering the account has no access to has no sessions either
+                    if error.failure != .refused { throw error }
+                }
+            }
+            return open
+        }) ?? nil
+        others = open.map { Dictionary(grouping: $0, by: \.0).mapValues { $0.map(\.1.address) } }
+        guard let open, let (offering, session) = open.first else { return nil }
+        let game = session.title.flatMap { title in state.games.first { $0.target == XboxTarget(offering, title) } }
+        return CloudRunning(game: game, sessions: open.count)
+    }
+
+    package func endRunning() async -> Bool {
+        guard let sessions = others else { return false }
+        let cloud = cloud
+        let over = (try? await away { sessions.reduce(true) { cloud.value.end($1.key, $1.value) && $0 } }) ?? false
+        if over { others = nil }
+        return over
+    }
+
+    // MARK: - Settings and signing out
+
+    package func picturesSize() async -> Int64 {
+        let files = files
+        return (try? await blocking { files.size() }) ?? 0
+    }
+
+    package func deletePictures() async {
+        await ahead?.end()
+        let files = files
+        try? await blocking { files.deletePictures() }
+        full = false
+        state.ahead = CloudAhead(kept: 0, total: Set(state.games.compactMap(\.cover)).count)
+    }
+
+    /// The account signs out, or another one signs in: nothing of its lists stays.
+    func forget() async {
+        await opening?.end()
+        await check?.end()
+        await ahead?.end()
+        await endWork()
+        await keeping?.value
+        // Also when who asks was ended
+        await Task { [files, facts = parts.facts] in
+            try? await blocking { files.forget() }
+            await facts.forget()
+        }.value
+        opened = nil
+        triedAt = nil
+        others = nil
+        broken = [:]
+        unreached = []
+        full = false
+        read = []
+        state = CloudLibrary()
+    }
+
+    /// The shelves may be kept for 6 to 10 minutes, by the service's word.
+    static let freshMs: Int64 = 10 * 60_000
+    /// After a failed check, when the dashboard is shown again.
+    static let againMs: Int64 = 60_000
+    static let namesFreshMs: Int64 = 24 * 60 * 60_000
+    static let recordFreshMs: Int64 = 7 * 24 * 60 * 60_000
+    private static let recordWorkers = 2
+    private static let tries = 2
+    private static let giveUp = 6
+    static let offlineMs: Int64 = 30_000
+    static let pauseMs: Int64 = 15_000
+    private static let tellMs: Int64 = 1_000
+    private static let factsAtOnce = 400
+
+    /// The plan by the codes the service gives the account; nil for one that is not known (the owner's, 2026-12-28: XGPSTARTER).
+    static func plan(_ codes: Set<String>) -> String? {
+        func any(_ parts: String...) -> Bool { codes.contains { code in parts.contains(where: code.uppercased().contains) } }
+        if any("ULTIMATE") { return "Game Pass Ultimate" }
+        if any("PREMIUM", "STANDARD") { return "Game Pass Premium" }
+        if any("ESSENTIAL", "CORE") { return "Game Pass Essential" }
+        return any("STARTER") ? "Game Pass Starter Edition" : nil
+    }
+}
+
+/// The catalogue's pictures: which address may be asked, in which size, and whether a file is one.
+enum XboxCatalogPictures {
+    private static let hosts = [".s-microsoft.com", ".xboxservices.com"]
+
+    /// `address` over HTTPS, `width` wide, as a JPEG; nil when it is not at one of Microsoft's picture hosts.
+    static func url(_ address: String, _ width: Int) -> String? {
+        guard let url = URLComponents(string: address), let host = url.host?.lowercased(), url.scheme == "https", url.user == nil, url.password == nil, url.port == nil,
+              hosts.contains(where: host.hasSuffix) else { return nil }
+        return "https://\(host)\(url.percentEncodedPath)?w=\(width)&format=jpg"
+    }
+
+    static func isPicture(_ bytes: Data) -> Bool { bytes.count > 100 && (bytes.starts(with: [0xFF, 0xD8, 0xFF]) || bytes.starts(with: [0x89, 0x50, 0x4E, 0x47])) }
+}
+
+/// Whether the network in use costs by the byte, kept up to date: asked before every picture.
+final class XboxNetwork: Sendable {
+    private let monitor = NWPathMonitor()
+    private let metered = Mutex<Bool?>(nil)
+
+    init() {
+        monitor.pathUpdateHandler = { [weak self] path in self?.metered.withLock { $0 = path.isExpensive || path.isConstrained } }
+        monitor.start(queue: DispatchQueue(label: "io.github.meitoncz.delos.xbox.network"))
+    }
+
+    deinit { monitor.cancel() }
+
+    func isMetered() async -> Bool {
+        if let known = metered.withLock({ $0 }) { return known }
+        return await NetworkPath.isMetered()
+    }
+}
+#endif
