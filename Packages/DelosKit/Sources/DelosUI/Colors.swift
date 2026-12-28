@@ -380,6 +380,8 @@ extension EnvironmentValues {
     /// The colors of everything drawn over the stream's video (``SwiftUI/View/overVideoColors()``): the root gives the dark variant of the
     /// player's palette, or the PlayStation theme's.
     @Entry var delosOverVideoColors = DelosColors(palette: .delos, dark: true).overVideo
+    /// The colours of the launch tunnel and of what stands over it: the same dark ones, as the shell has them (`PlatformSide.kt · passageColors`).
+    @Entry var delosPassageColors = DelosColors(palette: .delos, dark: true)
 }
 
 extension View {

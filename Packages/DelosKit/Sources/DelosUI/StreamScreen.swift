@@ -1082,7 +1082,7 @@ struct StreamContent: View {
             title: controller.appName, logo: logo,
             // Without a picture there is nothing to say about it
             parameters: controller.inputOnly ? "" : LaunchText.parameters(settings: settings, display: display, negotiated: controller.negotiatedVideo),
-            greeting: controller.greeting, symbols: controller.menuVariant == .playStation)
+            greeting: controller.greeting, playStation: controller.menuVariant == .playStation)
     }
 
     /// Whether the statistics overlay is wanted on screen (Android `StreamStatsPanel.wanted`).

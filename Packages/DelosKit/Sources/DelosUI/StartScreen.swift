@@ -1204,10 +1204,16 @@ public struct DelosRoot: View {
         return appearance.showsDark
     }
     /// The colors over the stream's video: the chosen palette's dark ones in either theme (`Colors.kt · overVideoColors`).
-    private var overVideoPalette: DelosColors {
+    private var overVideoPalette: DelosColors { darkPalette.overVideo }
+    /// The dark variant of the player's palette.
+    private var darkPalette: DelosColors {
         var look = appearance
         look.theme = .dark
-        return DelosColors(look).overVideo
+        return DelosColors(look)
+    }
+    /// The next start's tunnel is made ready while the player looks around, never when he starts something (Shell.kt:563-570).
+    private var tunnelAhead: Bool {
+        scenePhase == .active && !streamOnScreen && LaunchDirector.tunnels(reducedMotion: systemReduceMotion || appearance.reducedMotion)
     }
 
     #if os(macOS)
@@ -1522,6 +1528,7 @@ public struct DelosRoot: View {
         #endif
         .themeColors(appearance, playStation: playStation.showsPlayStation, playStationDark: playStationDark)
         .environment(\.delosOverVideoColors, showsPlayStationDial ? DelosColors.playStation(dark: true).overVideo : overVideoPalette)
+        .environment(\.delosPassageColors, showsPlayStationDial ? .playStation(dark: true) : darkPalette)
         .environment(playStation)
         .environment(statusBarEdges)
         .environment(\.networkWarning, device.networkProblem.map { NetworkWarning(problem: $0, cellularName: device.cellularName) })
@@ -1612,6 +1619,11 @@ public struct DelosRoot: View {
         // so Settings shows their result at once. Apple TV offers DELOS Pearl and DELOS Tide, so it gets the device benchmark too;
         // the background benchmark stays off there
         .task { await startSettled() }
+        .task(id: tunnelAhead) {
+            guard tunnelAhead, (try? await Task.sleep(for: .seconds(LaunchLook.tunnelAheadSeconds))) != nil else { return }
+            TunnelRenderer.shared.prepare(LaunchTunnels().next())
+        }
+        .onChange(of: scenePhase) { _, now in if now == .background { TunnelRenderer.shared.restSoon() } }
         #if DEBUG
         .task {
             for step in DemoHarness.script {
@@ -1884,6 +1896,8 @@ public struct DelosRoot: View {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "DelosDemo"), UserDefaults.standard.string(forKey: "DelosScreen") == "stats" {
                 StatisticsHealthPreview()
+            } else if DemoHarness.on, UserDefaults.standard.string(forKey: "DelosScreen") == "tunnel" {
+                TunnelPreview()
             } else if DemoHarness.on, UserDefaults.standard.string(forKey: "DelosScreen") == "tidedock" {
                 PlayStationMenuDemo(focus: entry.focus, variant: .pc).overVideoColors()
             } else if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {

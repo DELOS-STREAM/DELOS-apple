@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// The numbers of the launch scene: `HyperspaceConfig`, `LaunchOverlay` and `StreamLoader` of DELOS for Android
@@ -5,6 +6,8 @@ import Foundation
 enum LaunchLook {
     /// The tunnel is drawn at 0.6 of the size and scaled up (1152 × 648 at 1920 × 1080).
     static let renderScale = 0.6
+    /// How long the shell stands before the next start's tunnel is made ready (`Shell.kt · TUNNEL_AHEAD_MS`).
+    static let tunnelAheadSeconds = 2.0
     /// The exit: 2.2 s, 0.5 s with reduced motion.
     static let openingSeconds = 2.2
     static let reducedOpeningSeconds = 0.5
@@ -29,6 +32,24 @@ enum LaunchLook {
     static let accentGain = 1.5
     static let accent2Gain = 1.3
     static let accent3Gain = 0.5
+
+    /// Where the tunnel steps back behind the information: its middle and half its size, in heights of the screen from the screen's middle
+    /// (the prototype's numbers).
+    static let textPlace = SIMD4<Float>(0, 0.33, 0.46, 0.15)
+
+    /// The same for an information block at [block] in a scene of [size]. Where it stands higher than on Android (above the Cancel pill of 44 points
+    /// on a phone), the place reaches up to it; on one half of iPhone Duo it goes with the block.
+    static func textPlace(block: CGRect, in size: CGSize, half: Bool = false) -> SIMD4<Float> {
+        guard size.height > 0, block.height > 0 else { return textPlace }
+        let top = Float(block.minY / size.height - 0.5), bottom = textPlace.y + textPlace.w
+        if half {
+            return SIMD4(Float((block.midX - size.width / 2) / size.height), Float(block.midY / size.height - 0.5), textPlace.z,
+                         max(textPlace.w, Float(block.height / size.height) * 0.75))
+        }
+        guard top < textPlace.y - textPlace.w else { return textPlace }
+        let upper = top - 0.1
+        return SIMD4(0, (upper + bottom) / 2, textPlace.z, (bottom - upper) / 2)
+    }
 
     // The information block
     static let infoWidth = 1000.0
@@ -82,21 +103,39 @@ enum LaunchTravel {
     static func advance(_ travel: Double, smoothed: Double, dt: Double) -> Double {
         travel + speed(progress: smoothed) * min(max(dt, 0), maxStep)
     }
+
+    /// The exit's own surge and how fast it dies down.
+    static let openingAcceleration = 5.5
+    static let speedDecay = 3.2
+
+    /// What the exit adds to the travel up to [opening]: the integral of its own speed, which begins at that of [smoothed], surges and dies
+    /// down again. The scenes work it out themselves; the dust, which flies in them, gets it from here (`HyperspaceTravel.exit`).
+    static func exit(smoothed: Double, opening: Double) -> Double {
+        let o = LaunchLook.unit(opening), k = speedDecay
+        return LaunchLook.openingSeconds * (speed(progress: smoothed) * o + 3 * openingAcceleration * (1 - (1 + k * o) * exp(-k * o)) / (k * k))
+    }
 }
 
 /// The tunnel's state between frames: the travel integral, the smoothed progress and the last frame's time (`TunnelRun`).
 final class LaunchTunnelRun {
-    private(set) var travel = 0.0
-    private(set) var smoothed = 0.0
+    private(set) var travel: Double
+    private(set) var smoothed: Double
     private var last: Double?
 
+    init(travel: Double = 0, smoothed: Double = 0) {
+        self.travel = travel
+        self.smoothed = smoothed
+    }
+
     /// One frame at [time] seconds with the real [progress] and the exit's [opening]; the travel freezes once the exit
-    /// starts (the shader integrates the exit itself).
-    func step(time: Double, progress: Double, opening: Double) {
+    /// starts (the exit's own integral takes over: ``LaunchTravel/exit(smoothed:opening:)``).
+    @discardableResult
+    func step(time: Double, progress: Double, opening: Double) -> TunnelFrame {
         let dt = last.map { time - $0 } ?? 0
         last = time
         smoothed = LaunchTravel.follow(smoothed, toward: min(max(progress, 0), 1), dt: dt)
         if opening <= 0 { travel = LaunchTravel.advance(travel, smoothed: smoothed, dt: dt) }
+        return TunnelFrame(time: time, travel: travel, progress: smoothed, opening: LaunchLook.unit(opening))
     }
 }
 

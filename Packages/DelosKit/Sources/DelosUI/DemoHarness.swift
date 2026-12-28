@@ -21,6 +21,7 @@ import UniformTypeIdentifiers
 ///                                       streampreview (the interface test's stream menu over its moving picture, ``StreamMenuPreview``),
 ///                                       stream (a stream of the demo PC that can be left, with its own arguments: ``DemoStreamSteps``),
 ///                                       remoteinput (the same with the PC's Remote Input: no picture, ``InputOnlyMessage``)
+///                                       tunnel (one launch tunnel: ``TunnelPreview`` has its arguments)
 ///   -DelosStatsPreview compact|full     with the stats screen: offline warning/error figures, without a host connection
 ///   -DelosDemoCommands "w1 menu w1 down accept"   commands routed like a controller's: up down left right accept back menu options toast prevtab nexttab, w<seconds>;
 ///                                       over a stream: streammenu (opens or closes the stream menu, as a controller's Home tap; then
@@ -182,7 +183,7 @@ enum DemoHarness {
         }
         let screen = UserDefaults.standard.string(forKey: "DelosScreen") ?? "start"
         switch screen {
-        case "stats", "tidedock": navigator.openStream(hostID: hostID, appID: 1)
+        case "stats", "tidedock", "tunnel": navigator.openStream(hostID: hostID, appID: 1)
         // A stream of the demo PC over its library (``DemoStreamSteps``)
         case "stream":
             navigator.openHome(hostID: hostID)

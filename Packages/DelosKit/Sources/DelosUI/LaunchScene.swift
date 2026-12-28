@@ -20,6 +20,8 @@ final class LaunchDirector {
     private(set) var line: String?
     @ObservationIgnored private(set) var timeline: LaunchTimeline
     @ObservationIgnored let run = LaunchTunnelRun()
+    /// The tunnel of this start, drawn once; nil: the still scene (reduced motion, the light look; as on a TV on Android, StreamLoader.kt `still`).
+    @ObservationIgnored let tunnel: LaunchTunnel?
     /// When the scene began on the scene's clock.
     @ObservationIgnored let start = LaunchDirector.now()
     @ObservationIgnored private var lastLine: String?
@@ -35,6 +37,7 @@ final class LaunchDirector {
     /// motion, which needs none.
     init(line: String?, reducedMotion: Bool, renderer: (any VideoRenderer)? = nil, inputOnly: Bool = false) {
         timeline = LaunchTimeline(now: Self.now(), line: line, reducedMotion: reducedMotion || inputOnly)
+        tunnel = Self.tunnels(reducedMotion: reducedMotion || inputOnly) ? LaunchTunnels().take() : nil
         if inputOnly { timeline.framePresented() }
         self.line = line
         self.renderer = renderer
@@ -48,6 +51,9 @@ final class LaunchDirector {
     }
 
     isolated deinit { ticker?.cancel() }
+
+    /// Whether a start flies through a tunnel.
+    static func tunnels(reducedMotion: Bool) -> Bool { !reducedMotion && !LightLook.on }
 
     private func tick() {
         let previous = timeline.phase
@@ -95,8 +101,11 @@ struct LaunchCard {
     let parameters: String
     /// "Calling up <PC>", told before the first stage.
     let greeting: String
-    /// A PlayStation stream: the four face-button shapes fly through the tunnel (Android `HyperspaceTunnel(symbols:)`).
-    var symbols = false
+    /// A PlayStation stream: the tunnel has the side's own colours (``TunnelColours/playStation``).
+    var playStation = false
+
+    /// What the tunnel and the calm scene are painted with, where the scene wears [colors] (`PlatformSide.kt · tunnelColours`).
+    func tunnelColours(_ colors: DelosColors) -> TunnelColours { playStation ? .playStation : TunnelColours(colors) }
 }
 
 enum LaunchText {
@@ -130,7 +139,7 @@ enum LaunchText {
 }
 
 /// The loader above the stream while it connects and opens (`LaunchOverlay` and `LoaderScene` of DELOS for Android): the
-/// hyperspace tunnel (a still calm scene with reduced motion), the game's logo or title, the stream's parameters, the
+/// launch tunnel (a still calm scene with reduced motion), the game's logo or title, the stream's parameters, the
 /// connection line, the bar and its percentage. Once the game runs the information fades and the tunnel opens a soft
 /// aperture over the picture below.
 struct LaunchLoader: View {
@@ -138,6 +147,9 @@ struct LaunchLoader: View {
     let card: LaunchCard
     /// Cancels the launch (the persistent pill; B and Escape do the same through the screen). Nil: no pill.
     var onCancel: (@MainActor () -> Void)?
+    @Environment(\.delosColors) private var colors
+    @Environment(\.delosPassageColors) private var passage
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.stage) private var window
     @Environment(\.streamDuo) private var duo
     private var stage: Stage { duo.map { $0.stage(in: $0.words) } ?? window }
@@ -160,8 +172,7 @@ struct LaunchLoader: View {
                 LaunchScene(
                     card: card, line: director.line, progress: director.timeline.progress(at: now),
                     opening: director.timeline.opening(at: now), time: now - director.start, run: director.run,
-                    // The light look has the still scene, not the tunnel (as on a TV on Android, StreamLoader.kt `still`)
-                    reducedMotion: director.timeline.reducedMotion || LightLook.on, lift: lift)
+                    tunnel: director.tunnel, lift: lift)
             }
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
@@ -184,6 +195,9 @@ struct LaunchLoader: View {
             #endif
         }
         .ignoresSafeArea()
+        // The tunnels are dark in the light theme too, and so is what stands over them (`PlatformSide.kt · passageColors`)
+        .environment(\.delosColors, director.tunnel == nil ? colors : passage)
+        .environment(\.colorScheme, director.tunnel == nil ? scheme : .dark)
     }
 }
 
@@ -225,7 +239,8 @@ struct LaunchScene: View {
     /// Seconds since the scene began (the tunnel's clock).
     let time: Double
     let run: LaunchTunnelRun
-    let reducedMotion: Bool
+    /// Nil: the still scene.
+    let tunnel: LaunchTunnel?
     /// How far the information is lifted (the Cancel pill is under it), points.
     var lift: CGFloat = 0
     @Environment(\.delosColors) private var colors
@@ -233,32 +248,30 @@ struct LaunchScene: View {
     @Environment(\.streamDuo) private var duo
     private var stage: Stage { duo.map { $0.stage(in: $0.words) } ?? window }
 
+    /// Where the tunnel steps back behind the information.
+    @State private var text = LaunchLook.textPlace
+
     var body: some View {
         ZStack(alignment: .bottom) {
-            if reducedMotion {
-                calm
+            if let tunnel {
+                LaunchTunnelScene(tunnel: tunnel, run: run, time: time, progress: progress, opening: opening, colours: card.tunnelColours(colors), text: text)
             } else {
-                LaunchTunnel(run: run, time: time, progress: progress, opening: opening, symbols: card.symbols)
+                LaunchCalm(colours: card.tunnelColours(colors), opening: opening)
             }
             // On iPhone Duo whole on one side of the fold; the tunnel fills the window
             information
                 .frame(maxHeight: duo == nil ? nil : .infinity, alignment: .bottom)
                 .streamPart(duo?.words, of: duo)
         }
+        .coordinateSpace(.named(Self.space))
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0; placeText() }
     }
 
-    /// The still scene of reduced motion: the background with the third accent glowing in it, fading out with the exit.
-    private var calm: some View {
-        GeometryReader { proxy in
-            ZStack {
-                colors.bg.color
-                RadialGradient(
-                    colors: [colors.accent3.opacity(LaunchLook.calmAlpha).color, colors.bg.color], center: .center, startRadius: 0,
-                    endRadius: max(min(proxy.size.width, proxy.size.height) / 2, 1))
-            }
-        }
-        .opacity(1 - LaunchLook.unit(opening))
-    }
+    private static let space = "launch-scene"
+    @State private var size = CGSize.zero
+    @State private var block = CGRect.zero
+
+    private func placeText() { text = LaunchLook.textPlace(block: block, in: size, half: duo != nil) }
 
     private var information: some View {
         VStack(spacing: 0) {
@@ -293,6 +306,7 @@ struct LaunchScene: View {
                 .foregroundStyle(colors.text2.color)
                 .padding(.top, stage.px(12))
         }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { block = $0; placeText() }
         // Clear of the cutouts and, on a compact stage, of the edges by Compact.margin (LaunchOverlay.kt `LaunchInformation`, L2)
         .frame(width: stage.px(min(LaunchLook.infoWidth, stage.width - 2 * (max(stage.safe.leading, stage.safe.trailing)
             + (stage.compact ? Compact.margin : 0)))))
@@ -309,41 +323,6 @@ struct LaunchScene: View {
                     .fill(LinearGradient(colors: [colors.accent2.color, colors.accent.color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: width * LaunchLook.unit(progress), height: height)
             }
-    }
-}
-
-/// The hyperspace tunnel (`HyperspaceTunnel`): the Metal port of Android's AGSL shader, drawn at 0.6 of the size and scaled
-/// up. Once the opening is complete it draws nothing.
-struct LaunchTunnel: View {
-    let run: LaunchTunnelRun
-    let time: Double
-    let progress: Double
-    let opening: Double
-    var symbols = false
-    @Environment(\.delosColors) private var colors
-
-    var body: some View {
-        GeometryReader { proxy in
-            let scale = LaunchLook.renderScale
-            let size = CGSize(width: max(proxy.size.width * scale, 1), height: max(proxy.size.height * scale, 1))
-            let _ = run.step(time: time, progress: progress, opening: opening)
-            Rectangle().fill(.black)
-                .frame(width: size.width, height: size.height)
-                .colorEffect(shader(size: size))
-                .drawingGroup()
-                .scaleEffect(1 / scale, anchor: .topLeading)
-                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-        }
-    }
-
-    private func shader(size: CGSize) -> Shader {
-        func color(_ rgba: RGBA, _ gain: Double) -> Shader.Argument {
-            .float3(rgba.red * gain, rgba.green * gain, rgba.blue * gain)
-        }
-        return ShaderLibrary.bundle(.module).delosHyperspace(
-            .float2(size.width, size.height), .float(time), .float(run.smoothed), .float(opening), .float(run.travel),
-            color(colors.bg, 1), color(colors.accent, LaunchLook.accentGain), color(colors.accent2, LaunchLook.accent2Gain),
-            color(colors.accent3, LaunchLook.accent3Gain), .float(symbols ? 1 : 0))
     }
 }
 
