@@ -50,7 +50,6 @@ struct XboxCloudInfo: View {
     let model: XboxCloudModel
     let info: XboxCloudInfoSession
     @Environment(HomeArt.self) private var art
-    @Environment(\.heroLook) private var heroLook
     @Environment(\.stage) private var screenStage
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
@@ -84,7 +83,8 @@ struct XboxCloudInfo: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            OverviewBackdrop(session: session).duoBackdrop()
+            // The library's own background stays under the page. Down at the texts the dark theme's bright ribbons step back a little; the light one's need not
+            if colors.dark { CloudInfoDim().opacity(session.shown ? 1 : 0) }
             page.erased().environment(\.glassFlat, true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -221,17 +221,10 @@ struct XboxCloudInfo: View {
         return max(min(fit.compact ? 52 : 68, fit.column / (Double(word) * 0.78), 2 * fit.column / (Double(max(name.count, 1)) * 0.74)).rounded(.down), 34)
     }
 
-    /// Over a bright picture the quiet greys would not read.
-    private var headColors: DelosColors {
-        var head = Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.hero.flatMap { art.heroLumas[$0.id] })
-        (head.text2, head.text3) = (head.text, head.text2)
-        return head
-    }
-
     private var verdict: CloudStart { CloudStart.of(game, library.state, answer?.silent == true ? nil : answer) }
 
     private func header(_ fit: OverviewHeaderFit) -> some View {
-        let flat = !fit.compact && fit.cover < 340, colors = headColors
+        let flat = !fit.compact && fit.cover < 340
         // A stage about 4:3 has room for what follows: the header is no page of its own there
         let page = !fit.compact && stage.width > stage.height * 1.5
         return VStack(alignment: .leading, spacing: 0) {
@@ -290,7 +283,6 @@ struct XboxCloudInfo: View {
         .padding(.leading, stage.px(fit.side + stage.safe.leading))
         .padding(.trailing, stage.px(fit.side + stage.safe.trailing))
         .frame(minHeight: page ? stage.px(stage.height - stage.safe.bottom - OverviewSize.headerRoom) : nil, alignment: .top)
-        .environment(\.delosColors, colors)
         .erased()
     }
 
@@ -335,10 +327,10 @@ struct XboxCloudInfo: View {
 
     private func rating(_ value: Int, _ label: String, _ sub: String, _ color: KeyPath<DelosColors, RGBA>, _ delay: Double) -> some View {
         HStack(spacing: stage.px(18)) {
-            RatingRing(value: Double(value), size: 104, color: headColors[keyPath: color], active: session.ratingsOn, delay: delay)
+            RatingRing(value: Double(value), size: 104, color: colors[keyPath: color], active: session.ratingsOn, delay: delay)
             VStack(alignment: .leading, spacing: stage.px(4)) {
-                Text(label).font(DelosFonts.figtree(stage.tpx(24), .bold)).foregroundStyle(headColors.text.color).lineLimit(1)
-                Text(sub).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(headColors.text3.color).lineLimit(1)
+                Text(label).font(DelosFonts.figtree(stage.tpx(24), .bold)).foregroundStyle(colors.text.color).lineLimit(1)
+                Text(sub).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(colors.text3.color).lineLimit(1)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -353,8 +345,8 @@ struct XboxCloudInfo: View {
                                     active: session.buttonsVisible && session.shown && session.viewer == nil && model.sheet == nil, ringNamespace: ring) { model.start(game, nil) }
         let words = line.map { line in
             HStack(spacing: stage.px(9)) {
-                SymbolView(symbol: icon, size: 26, color: headColors.accentText)
-                Text(line).font(DelosFonts.figtree(stage.tpx(24))).foregroundStyle(headColors.text.color).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                SymbolView(symbol: icon, size: 26, color: colors.accentText)
+                Text(line).font(DelosFonts.figtree(stage.tpx(24))).foregroundStyle(colors.text.color).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
         }
         // One drawing of the button, whichever way they stand: two would share one focus
@@ -380,8 +372,8 @@ struct XboxCloudInfo: View {
 
     private func value(_ name: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: stage.px(2)) {
-            label(name, headColors.text2)
-            Text(text).font(DelosFonts.figtree(stage.tpx(28), .semibold)).monospacedDigit().foregroundStyle(headColors.text.color).lineLimit(1)
+            label(name, colors.text2)
+            Text(text).font(DelosFonts.figtree(stage.tpx(28), .semibold)).monospacedDigit().foregroundStyle(colors.text.color).lineLimit(1)
         }
     }
 
@@ -437,6 +429,17 @@ struct XboxCloudInfo: View {
             session.viewerMedia[i].steam = .init(thumb: old.thumb, full: file, stream: old.stream, still: old.still)
         }
     }
+}
+
+/// The background steps back once the page is scrolled.
+private struct CloudInfoDim: View {
+    @Environment(HomeArt.self) private var art
+    @Environment(\.delosColors) private var colors
+
+    /// How far, and after how many stage px.
+    private static let dim = 0.55, at = 520.0
+
+    var body: some View { colors.bg.color.opacity(Self.dim * min(max(art.overviewScroll, 0) / Self.at, 1)).ignoresSafeArea().allowsHitTesting(false) }
 }
 
 /// Its views beside each other, under each other where the row has no room.

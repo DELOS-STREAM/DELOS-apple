@@ -131,7 +131,6 @@ private struct XboxCloudDashboard: View {
                           searching: model.searching, page: state.page.number, count: state.page.games.count)
         ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
-                CloudHeadShade()
                 if split, let duo {
                     main.environment(\.stage, stage).frame(width: duo.column.width, height: duo.column.height, alignment: .topLeading).clipped().duoPlaced(duo.column, in: duo)
                     if let side = duo.side { CloudDuoPanel(model: model).environment(\.stage, duo.stage(in: side)).duoPlaced(side, in: duo) }

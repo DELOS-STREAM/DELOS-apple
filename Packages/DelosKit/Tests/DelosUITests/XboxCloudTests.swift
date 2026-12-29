@@ -264,6 +264,46 @@ private extension CloudLibrary {
     }
 }
 
+/// The focused game's picture over the wave (`XboxCloudTintTest.kt`).
+struct XboxCloudTintTests {
+    private static let area = HeroArea.standard
+    private static let whole = HeroGeometry.Layout(extended: false, left: 0, top: 0, width: area.width, height: area.height, fade: 0)
+
+    /// What a flat picture of `colour` becomes, at a share of the width and the height of the stage.
+    private func at(_ colour: UInt32, _ dark: Bool, _ x: Double, _ y: Double, _ layout: HeroGeometry.Layout = whole) -> [Double] {
+        var pixels = [UInt32](repeating: colour, count: 210 * 126)
+        XboxCloudTint.tint(&pixels, 210, 126, Self.area, 1920, 1080, layout, dark: dark)
+        let c = pixels[Int((90 + y * 1080) / 10) * 210 + Int((90 + x * 1920) / 10)]
+        return [16, 8, 0].map { Double(c >> UInt32($0) & 255) }
+    }
+
+    private func light(_ c: [Double]) -> Double { (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255 }
+
+    @Test(arguments: [true, false]) func everyColourTurnsGreenAndKeepsItsLight(_ dark: Bool) {
+        for colour in [0xFFB0_4020, 0xFF20_40C0, 0xFF80_8080, 0xFFE0_D040] as [UInt32] {
+            let green = at(colour, dark, 0.9, 0.1), own = [16, 8, 0].map { Double(colour >> UInt32($0) & 255) }
+            #expect(green[1] > green[0] && green[0] > green[2], "\(green)")
+            #expect(abs(light(own) - light(green)) < 0.02, "\(own) to \(green)")
+        }
+    }
+
+    @Test func whereThePictureIsGoneItAddsNothing() {
+        #expect(at(0x00FF_FFFF, true, 0.5, 0.5) == [0, 0, 0], "black adds nothing by screen")
+        #expect(at(0, false, 0.5, 0.5) == [255, 255, 255], "white takes nothing by multiply")
+    }
+
+    @Test(arguments: [true, false]) func itGivesWayAtTheBottomAndOnTheLeft(_ dark: Bool) {
+        func strength(_ x: Double, _ y: Double) -> Double { let l = light(at(dark ? 0xFFFF_FFFF : 0xFF00_0000, dark, x, y)); return dark ? l : 1 - l }
+        #expect(abs(strength(0.9, 0.1) - 1) < 0.01)
+        #expect(abs(strength(0, 0.1) - 0.4) < 0.02 && abs(strength(0.9, 0.995) - 0.4) < 0.03)
+    }
+
+    @Test func theDarkEdgeUnderAWidePictureIsLightInTheLightTheme() {
+        let band = HeroGeometry.Layout(extended: true, left: 0, top: 0, width: Self.area.width, height: 600, fade: HeroGeometry.fade), tint: UInt32 = 0xFF0E_1224
+        #expect(light(at(tint, false, 0.9, 0.7, band)) > light(at(tint, false, 0.9, 0.1, band)) + 0.4)
+    }
+}
+
 /// What the cloud's page keeps, and when a change of the library may move something under the player's hand (`XboxCloudStateTest.kt`).
 @MainActor struct XboxCloudStateTests {
     private static let first = CloudLibrary(games: [game("a"), game("b"), game("c")], new: ["b"])
