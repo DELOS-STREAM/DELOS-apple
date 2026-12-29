@@ -145,6 +145,8 @@ final class ScrollGlide: NSObject {
     private var lastFrame: CFTimeInterval?
     /// Where the glide has put the scroll view.
     private var offset = 0.0
+    /// Where the page and the platform scroll view were as a finger beside the scroll view took hold (``grab()``).
+    private var held: (offset: Double, native: Double)?
     /// Sets the scroll view's offset (points, along its axis) without an animation.
     var apply: (Double) -> Void = { _ in }
     /// The platform scroll view under the SwiftUI one (``View/nativeScroll(_:)``), when its content reported it: a glide frame
@@ -250,6 +252,40 @@ final class ScrollGlide: NSObject {
     func reach(_ target: Double) {
         if link == nil { native?[axis] += target - geometry.offset }
     }
+
+    /// A finger that is not on the scroll view takes hold of the page (``PagePanGesture``).
+    func grab() {
+        stop()
+        held = (geometry.offset, native?[axis] ?? geometry.offset)
+    }
+
+    /// The finger has moved the page [distance] points on since ``grab()``.
+    func drag(by distance: Double) {
+        guard let held else { return }
+        offset = min(max(held.offset + distance, 0), geometry.maxOffset)
+        if let native { native[axis] = held.native + offset - held.offset } else { apply(offset) }
+    }
+
+    /// The finger lets go at [velocity] points a second: the page runs out as a scroll view's does.
+    func release(velocity: Double) {
+        guard held != nil else { return }
+        held = nil
+        // The SwiftUI position learns where the finger left the page
+        apply(offset)
+        geometry.offset = offset
+        guard let out = Self.runOut(velocity) else { return }
+        run(to: offset + out.distance, duration: out.seconds, curve: Self.runOutCurve)
+    }
+
+    /// How far and how long a page let go at [velocity] runs (`UIScrollView.DecelerationRate.normal`: a thousandth of a second leaves 0.998 of the speed);
+    /// nil when it stands.
+    nonisolated static func runOut(_ velocity: Double) -> (distance: Double, seconds: Double)? {
+        let rate = 2.0, rest = 20.0
+        guard abs(velocity) > 5 * rest else { return nil }
+        return (velocity / rate, log(abs(velocity) / rest) / rate)
+    }
+    /// The exponential run-out, as a curve that starts with the finger's speed.
+    private static let runOutCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.16, y: 0.72), endControlPoint: UnitPoint(x: 0.42, y: 1))
 
     func stop() {
         if link != nil, let native {

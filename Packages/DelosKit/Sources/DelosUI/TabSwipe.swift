@@ -171,12 +171,14 @@ extension View {
     /// neighbouring tab (−1 previous, +1 next: the screen's own L1 / R1 step) and the content leaves the way the finger went while the
     /// new tab's comes in from the other side; a shorter drag springs back. [canStep]: whether there is a tab that way. The swipe is
     /// touch only (iPhone, iPad): never on Apple TV or with the Mac's pointer; the turn is drawn everywhere. Put it on the content's
-    /// area only (under the header), so the tabs themselves stay tappable and scrollable.
+    /// area only (under the header), so the tabs themselves stay tappable and scrollable, and around its scroll view: inside of one the
+    /// drag takes every touch from the scroll. [starts]: whether a finger put down there (global points) may swipe; a row that scrolls
+    /// sideways keeps its own.
     func tabSwipe<Tab: Hashable>(
         turn: TabTurn<Tab>, selected: Tab, place: @escaping (Tab) -> Int, count: Int, wraps: Bool = true,
-        canStep: @escaping (Int) -> Bool = { _ in true }, onStep: @escaping (Int) -> Void
+        canStep: @escaping (Int) -> Bool = { _ in true }, starts: @escaping (CGPoint) -> Bool = { _ in true }, onStep: @escaping (Int) -> Void
     ) -> some View {
-        modifier(TabSwipeModifier(turn: turn, selected: selected, place: place, count: count, wraps: wraps, canStep: canStep, onStep: onStep))
+        modifier(TabSwipeModifier(turn: turn, selected: selected, place: place, count: count, wraps: wraps, canStep: canStep, starts: starts, onStep: onStep))
     }
 }
 
@@ -187,6 +189,7 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
     let count: Int
     let wraps: Bool
     let canStep: (Int) -> Bool
+    let starts: (CGPoint) -> Bool
     let onStep: (Int) -> Void
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.stage) private var stage
@@ -209,7 +212,7 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
                 .onChanged { value in
                     let dx = value.translation.width
                     if axis == .undecided {
-                        axis = TabSwipe.controlHolds ? .other : TabSwipe.axis(dx: dx, dy: value.translation.height)
+                        axis = TabSwipe.controlHolds || !starts(value.startLocation) ? .other : TabSwipe.axis(dx: dx, dy: value.translation.height)
                     }
                     guard axis == .horizontal else { return }
                     turn.drag = TabSwipe.offset(travel: dx, width: width, canStep: canStep)

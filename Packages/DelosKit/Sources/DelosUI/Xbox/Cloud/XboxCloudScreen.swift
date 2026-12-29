@@ -177,6 +177,9 @@ private struct XboxCloudDashboard: View {
                 CloudSearchField(model: model).transition(.opacity)
             } else {
                 CloudTabs(model: model)
+                    #if os(iOS)
+                    .gesture(PagePanGesture(glide: model.scroll.row.glide))
+                    #endif
                     .staggerEntrance(index: 2)
                     .modifier(CloudStanding(scroll: model.scroll, layout: layout))
             }
@@ -258,13 +261,14 @@ private struct CloudGrid: View {
             ZStack(alignment: .topLeading) {
                 // The covers alone zoom: the head over them stands still
                 CloudSheets(model: model, page: page, scroll: scroll)
-                    // A sideways swipe over the covers turns the tab, as L1 and R1 do
-                    .tabSwipe(turn: scroll.swipe, selected: 0, place: { $0 }, count: 1, wraps: false, canStep: { !model.searching && model.state.shelf($0) != nil }) { model.turnShelf($0) }
                 if !model.searching, !model.split { CloudHead(model: model, scroll: scroll) }
             }
             .frame(width: stage.px(stage.width), height: stage.px(stage.height + end), alignment: .topLeading)
         }
         .modifier(CloudFades(scroll: scroll, layout: layout, end: end))
+        // A sideways swipe over the page turns the tab, as L1 and R1 do; over the games played last it moves their row
+        .tabSwipe(turn: scroll.swipe, selected: 0, place: { $0 }, count: 1, wraps: false, canStep: { !model.searching && model.state.shelf($0) != nil },
+                  starts: { [recents = model.recents, split = model.split] in split || !recents.glide.viewport.contains($0) }) { model.turnShelf($0) }
         #if os(iOS)
         .simultaneousGesture(MagnifyGesture().onEnded { pinch in
             if pinch.magnification > 1.15 { model.resize(-1) } else if pinch.magnification < 0.87 { model.resize(1) }
