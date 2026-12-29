@@ -1540,7 +1540,7 @@ struct SettingSwitch: View {
         let fade = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)
         ZStack(alignment: .leading) {
             Capsule().fill(colors.surface3.color).opacity(on ? 0 : 1).animation(fade, value: on)
-            Capsule().fill(LinearGradient(colors: [colors.fill.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+            Capsule().fill(LinearGradient(colors: [colors.fill.color, colors.gradientEnd.color], startPoint: .leading, endPoint: .trailing))
                 .opacity(on ? 1 : 0)
                 .animation(fade, value: on)
             // Where the off track is as light as the row under it, its edge shows it

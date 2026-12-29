@@ -340,7 +340,7 @@ struct FillBar: View {
     var body: some View {
         Capsule().fill((colors.dark ? Color.white : colors.text.color).opacity(0.1))
             .overlay(alignment: .leading) {
-                Capsule().fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+                Capsule().fill(LinearGradient(colors: [colors.accent.color, colors.gradientEnd.color], startPoint: .leading, endPoint: .trailing))
                     .scaleEffect(x: active ? Double(value) / 100 : 0, anchor: .leading)
                     .animation(reduced ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: OverviewMotion.ratings / 1000), value: active)
             }

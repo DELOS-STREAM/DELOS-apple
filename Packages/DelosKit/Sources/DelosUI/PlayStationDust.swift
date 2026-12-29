@@ -57,7 +57,8 @@ struct PlayStationDustPopulation: Sendable {
                     motes.append(Mote(x: x, y: y, threshold: rx, swayA: ry * 30, swayB: x * 0.004 + rx * 50,
                         twinkleSpeed: 1 + 3 * ry, twinklePhase: rx * 60, brightness: 0.25 + 0.5 * k + 0.25 * ry + spark,
                         coreAmp: coreAmp, sigma: sigma, haloAmp: 0.14 * (1 - 0.7 * blur) * dim, haloSigma: halo,
-                        glint: small * spark * 0.5 * dim, kind: kind, color: small >= 0.5 ? 0 : 1 + Self.tint(ry * 0.9 + 0.05),
+                        glint: small * spark * 0.5 * dim, kind: kind,
+                        color: Self.gilded(small >= 0.5 ? 0 : 1 + Self.tint(ry * 0.9 + 0.05), Self.hash(cx, cy, l * 8 + 6)),
                         coreSize: core, haloInner: Self.sizeClass(halo * 2.2), haloOuter: Self.sizeClass(halo * 4.4)))
                 }
             }
@@ -75,6 +76,8 @@ struct PlayStationDustPopulation: Sendable {
     static func tone(_ light: Double) -> Double { 1 - exp(-1.35 * light) }
     static func sizeClass(_ diameter: Double) -> Int { min(12, max(0, Int((log(diameter / 1.4) / log(1.25)).rounded()))) }
     static func tint(_ value: Double) -> Int { value < 0.45 ? 0 : value < 0.8 ? 1 : 2 }
+    /// Colour class [c] with its share of gold ([gild] 0…1; `PsDust.kt · gilded`): of the near-white motes 62 % (half pale, half deep), of the violet 60 %.
+    static func gilded(_ c: Int, _ gild: Double) -> Int { c == 0 && gild < 0.31 ? 4 : c == 0 && gild < 0.62 || c == 3 && gild < 0.6 ? 5 : c }
     static func hash(_ x: Int, _ y: Int, _ seed: Int) -> Double {
         var h = UInt32(truncatingIfNeeded: x) &* 374761393 &+ UInt32(truncatingIfNeeded: y) &* 668265263 &+ UInt32(truncatingIfNeeded: seed) &* 1274126177
         h = (h ^ (h >> 13)) &* 1274126177; h ^= h >> 16
@@ -90,13 +93,13 @@ struct PlayStationDustPopulation: Sendable {
 }
 
 /// Draws the dust. In the light theme the same motes and lights stand in the same places, laid over the pale veil instead of added to the
-/// navy: white for the sharp and the violet ones, blue and cyan as deep inks, each as opaque as it is bright (`PsDust.kt`, "Light theme").
+/// navy: white for the sharp and the violet ones, blue, cyan and gold as deep inks, each as opaque as it is bright (`PsDust.kt`, "Light theme").
 @MainActor final class PlayStationDustRenderer {
     private typealias Population = PlayStationDustPopulation
     private let population: Population
     private var kept: [Bool], stream: [Double]
     private var frame = 0
-    private var batches = [[CGPoint]](repeating: [], count: 728)
+    private var batches = [[CGPoint]](repeating: [], count: PlayStationDustRenderer.tints.count * 13 * 14)
     private let colors: [CGColor], inks: [CGColor]
     private let soft: CGImage
     private let bokeh: [Light]
@@ -105,17 +108,19 @@ struct PlayStationDustPopulation: Sendable {
         let color: CGColor, glowColor: CGColor, image: CGImage
         let ink: CGColor, glowInk: CGColor
     }
-    private static let tints: [(Double, Double, Double)] = [(0.92, 0.96, 1), (0.24, 0.569, 1), (0.259, 0.909, 0.981), (0.582, 0.608, 0.978)]
+    /// The colour classes: the sharp motes' near-white, then the three tints (PlayStation blue, cyan, white-violet), a pale and a deep gold.
+    private static let tints: [(Double, Double, Double)] = [(0.92, 0.96, 1), (0.24, 0.569, 1), (0.259, 0.909, 0.981), (0.582, 0.608, 0.978),
+                                                             (1, 0.80, 0.40), (1, 0.62, 0.16)]
     /// The light theme's inks of the same classes, and how opaque a mote, a large light and a giant one of full brightness are.
-    static let lightInks = [RGBA.white, hsl(212, 100, 52), hsl(198, 100, 46), .white]
+    static let lightInks = [RGBA.white, hsl(212, 100, 52), hsl(198, 100, 46), .white, RGBA(red: 0.80, green: 0.60, blue: 0.18), RGBA(red: 0.66, green: 0.46, blue: 0.08)]
     static let inkMotes = 0.9, inkLights = 0.34, inkGiants = inkLights * 1.6
     init(_ population: PlayStationDustPopulation) {
         self.population = population
         kept = .init(repeating: false, count: population.motes.count)
         stream = .init(repeating: 0, count: population.motes.count)
         for i in batches.indices { batches[i].reserveCapacity(128) }
-        colors = (0..<56).map { Self.grey($0 / 14, pow(0.7, Double($0 % 14))) }
-        inks = (0..<56).map { Self.ink($0 / 14, pow(0.7, Double($0 % 14)) * Self.inkMotes) }
+        colors = (0..<Self.tints.count * 14).map { Self.grey($0 / 14, pow(0.7, Double($0 % 14))) }
+        inks = (0..<Self.tints.count * 14).map { Self.ink($0 / 14, pow(0.7, Double($0 % 14)) * Self.inkMotes) }
         soft = Self.mask(size: 128) { x, y in
             let floor = exp(-3.3 * 3.3 / 2)
             return (exp(-(x * x + y * y) * 3.3 * 3.3 / 2) - floor) / (1 - floor)
@@ -185,8 +190,13 @@ struct PlayStationDustPopulation: Sendable {
                     if flare > 0.06 {
                         let half = min(2.5, 14 / layer.z)
                         let bright = Population.tone(flare * 0.6)
-                        if light { context.setStrokeColor(red: 1, green: 1, blue: 1, alpha: bright * Self.inkMotes) }
-                        else { context.setStrokeColor(red: 0.92 * bright, green: 0.96 * bright, blue: bright, alpha: 1) }
+                        if light {
+                            let ink = Self.lightInks[mote.color]
+                            context.setStrokeColor(red: ink.red, green: ink.green, blue: ink.blue, alpha: bright * Self.inkMotes)
+                        } else {
+                            let tint = Self.tints[mote.color]
+                            context.setStrokeColor(red: tint.0 * bright, green: tint.1 * bright, blue: tint.2 * bright, alpha: 1)
+                        }
                         context.setLineWidth(1.4); context.beginPath()
                         context.move(to: CGPoint(x: x - half, y: y)); context.addLine(to: CGPoint(x: x + half, y: y))
                         context.move(to: CGPoint(x: x, y: y - half)); context.addLine(to: CGPoint(x: x, y: y + half)); context.strokePath()

@@ -1181,7 +1181,7 @@ private struct DuoDial: View {
         return ZStack {
             Circle().trim(from: 0, to: Self.arc).stroke(colors.text.opacity(0.12).color, style: StrokeStyle(lineWidth: line, lineCap: .round)).rotationEffect(.degrees(135)).padding(line)
             Circle().trim(from: 0, to: max(Self.arc * spec.fraction(spec.value), 0.001))
-                .stroke(LinearGradient(colors: [colors.accent2.color, colors.accent.color], startPoint: .top, endPoint: .bottom), style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .stroke(LinearGradient(colors: [colors.gradientEnd.color, colors.accent.color], startPoint: .top, endPoint: .bottom), style: StrokeStyle(lineWidth: line, lineCap: .round))
                 .rotationEffect(.degrees(135))
                 .padding(line)
                 .animation(reduced ? nil : Motion.out(160), value: spec.value)

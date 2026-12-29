@@ -573,7 +573,7 @@ private struct PopoverSwitch: View {
         let fade = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)
         ZStack(alignment: .leading) {
             Capsule().fill(.white.opacity(0.18)).opacity(on ? 0 : 1).animation(fade, value: on)
-            Capsule().fill(LinearGradient(colors: [colors.fill.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+            Capsule().fill(LinearGradient(colors: [colors.fill.color, colors.gradientEnd.color], startPoint: .leading, endPoint: .trailing))
                 .opacity(on ? 1 : 0)
                 .animation(fade, value: on)
             Circle()
@@ -611,7 +611,7 @@ private struct PopoverSlider: View {
         ZStack(alignment: .leading) {
             Capsule().fill(.white.opacity(0.18)).frame(height: stage.px(M.sliderHeight))
             Capsule()
-                .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+                .fill(LinearGradient(colors: [colors.accent.color, colors.gradientEnd.color], startPoint: .leading, endPoint: .trailing))
                 .frame(width: width * fraction, height: stage.px(M.sliderHeight))
             ZStack {
                 if focused { Circle().fill(colors.accent3.opacity(0.40).color).frame(width: knob + stage.px(14) * 1.18) }

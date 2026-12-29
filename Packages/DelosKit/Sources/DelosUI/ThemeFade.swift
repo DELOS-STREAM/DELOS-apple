@@ -71,7 +71,7 @@ struct ColorTokens: VectorArithmetic, Sendable {
 extension DelosColors {
     private static let faded: [WritableKeyPath<DelosColors, RGBA> & Sendable] = [
         \.bg, \.bg2, \.surface, \.surface2, \.surface3, \.line, \.text, \.text2, \.text3, \.accent, \.accent2, \.accent3, \.onAccent, \.glow,
-        \.scrim, \.accentText, \.accent2Text, \.accent3Text, \.onAccent2, \.onAccent3, \.fill, \.onFill, \.progress,
+        \.scrim, \.accentText, \.accent2Text, \.accent3Text, \.onAccent2, \.onAccent3, \.fill, \.onFill, \.gradientEnd, \.progress,
         \.status.online, \.status.ok, \.status.warn, \.status.bad, \.status.high, \.status.over,
         \.offEdge, \.track, \.restShadow, \.backdropShadow, \.backdropText3,
     ]

@@ -104,22 +104,37 @@ private struct PlayStationNavy: View {
                         ribbon.addLine(to: CGPoint(x: x, y: y0 + sin(x * 0.0026 + time * speed + Double(lane) * 2.1) * 104
                             + sin(x * 0.0055 - time * speed * 1.4) * 32))
                     }
-                    let hue = lane == 0 ? 196.0 : 186.0
-                    let line = Self.lit(hsl(hue, lane == 0 ? 85 : 80, lane == 0 ? 64 : 60), 0.62)
-                    let glow = Self.lit(hsl(hue, lane == 0 ? 85 : 80, lane == 0 ? 60 : 58), 0.1)
+                    let glow = lane == 0 ? Self.lit(hsl(196, 85, 60), 0.1) : Self.lit(RGBA(red: 1, green: 0.68, blue: 0.3), 0.12)
                     context.stroke(ribbon, with: .linearGradient(Gradient(colors: [.clear, glow, .clear]),
                         startPoint: .zero, endPoint: CGPoint(x: w, y: 0)), lineWidth: 14)
-                    context.stroke(ribbon, with: .linearGradient(Gradient(colors: [.clear, line, .clear]),
-                        startPoint: .zero, endPoint: CGPoint(x: w, y: 0)), lineWidth: 2.8)
+                    if lane == 0 {
+                        context.stroke(ribbon, with: .linearGradient(Gradient(colors: [.clear, Self.lit(hsl(196, 85, 64), 0.62), .clear]),
+                            startPoint: .zero, endPoint: CGPoint(x: w, y: 0)), lineWidth: 2.8)
+                    } else {
+                        // The second line is gold: it covers what is under it, for gold added to the blue turns white
+                        context.blendMode = .normal
+                        context.stroke(ribbon, with: .linearGradient(Gradient(stops: [
+                            .init(color: Self.gold.opacity(0), location: 0), .init(color: Self.gold, location: 0.435),
+                            .init(color: Self.gold, location: 0.565), .init(color: Self.gold.opacity(0), location: 1)]),
+                            startPoint: .zero, endPoint: CGPoint(x: w, y: 0)), lineWidth: 3.2)
+                        context.blendMode = .plusLighter
+                        // Its wide soft light, stronger towards the middle of the screen
+                        let light = Self.litParts(RGBA(red: 0.97, green: 0.7, blue: 0.3))
+                        context.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .shader(ShaderLibrary.bundle(.module).delosGoldLight(
+                            .float(w), .float4(y0, time * speed + Double(lane) * 2.1, time * speed * 1.4, 0.34), .float2(24, 300),
+                            .float3(light.red, light.green, light.blue))))
+                    }
                 }
                 if !LightLook.on { dust.draw(in: &context, time: time, width: w, height: h) }
             }
         }
         .ignoresSafeArea().allowsHitTesting(false)
     }
-    private static func lit(_ color: RGBA, _ strength: Double = 1) -> Color {
+    private static let gold = Color(.sRGB, red: 0.97, green: 0.77, blue: 0.38, opacity: 0.85)
+    private static func lit(_ color: RGBA, _ strength: Double = 1) -> Color { litParts(color, strength).color }
+    private static func litParts(_ color: RGBA, _ strength: Double = 1) -> RGBA {
         let gain = -1.35 * 0.82 * strength
-        return Color(.sRGB, red: 1 - exp(gain * color.red), green: 1 - exp(gain * color.green), blue: 1 - exp(gain * color.blue))
+        return RGBA(red: 1 - exp(gain * color.red), green: 1 - exp(gain * color.green), blue: 1 - exp(gain * color.blue))
     }
 }
 

@@ -343,7 +343,7 @@ struct LaunchScene: View {
             .frame(width: width, height: height)
             .overlay(alignment: .leading) {
                 Capsule()
-                    .fill(LinearGradient(colors: [colors.accent2.color, colors.accent.color], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [colors.gradientEnd.color, colors.accent.color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: width * LaunchLook.unit(progress), height: height)
             }
     }

@@ -86,7 +86,7 @@ struct CheckBox: View {
         ZStack {
             let rest = colors.text3.opacity(0.75).mixed(colors.offEdge.opacity(1), colors.offEdge.alpha)
             shape.strokeBorder((focused ? colors.accent : rest).color, lineWidth: stage.px(2)).opacity(checked ? 0 : 1)
-            shape.fill(LinearGradient(colors: [colors.fill.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+            shape.fill(LinearGradient(colors: [colors.fill.color, colors.gradientEnd.color], startPoint: .leading, endPoint: .trailing))
                 .opacity(checked ? 1 : 0)
             CheckMark().trim(from: 0, to: drawn)
                 .stroke(colors.onAccent2.color, style: StrokeStyle(lineWidth: stage.px(4), lineCap: .round, lineJoin: .round))
