@@ -28,6 +28,14 @@ final class LaunchDirector {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     /// Draws the picture's arrival when the exit begins (``LaunchTimeline/arrivalSeconds(since:)``).
     @ObservationIgnored private let renderer: (any VideoRenderer)?
+    /// The game is not heard before it is seen.
+    @ObservationIgnored private let sound = LaunchSound.hold()
+    /// Of the opening, where the stream's picture is first seen: a tunnel ends in the dark before it; every other scene gives way from the start
+    /// (`LaunchOverlay.kt · launchPictureFrom`).
+    private var pictureFrom: Double { tunnel == nil ? 0 : LaunchLook.opensAt }
+    /// When each step of the start came, for the log (`LaunchOpening.kt · line`).
+    @ObservationIgnored private var connectedAt: Double?
+    @ObservationIgnored private var openedAt: Double?
     @ObservationIgnored var onOpening: (@MainActor () -> Void)?
 
     /// Seconds on the clock the scene runs on.
@@ -50,7 +58,7 @@ final class LaunchDirector {
         }
     }
 
-    isolated deinit { ticker?.cancel() }
+    isolated deinit { stop() }
 
     /// Whether a start flies through a tunnel.
     static func tunnels(reducedMotion: Bool) -> Bool { !reducedMotion && !LightLook.on }
@@ -60,8 +68,10 @@ final class LaunchDirector {
         timeline.update(at: Self.now())
         if case .opening = timeline.phase, case .awaitingStream = previous {
             opens = true
+            openedAt = Self.now()
             onOpening?()
         }
+        if opens { sound.opening(timeline.opening(at: Self.now()), from: pictureFrom) }
         if let seconds = timeline.arrivalSeconds(since: previous) { renderer?.startArrival(duration: seconds) }
         if line != timeline.currentLine { line = timeline.currentLine }
         if !timeline.isActive { stop() }
@@ -76,6 +86,8 @@ final class LaunchDirector {
 
     /// The connection stands; whether pictures run is another question (``streamRuns()``).
     func gameRuns() {
+        connectedAt = connectedAt ?? Self.now()
+        sound.connected()
         timeline.gameRuns(at: Self.now())
     }
 
@@ -88,8 +100,18 @@ final class LaunchDirector {
     func stop() {
         ticker?.cancel()
         ticker = nil
+        guard isActive else { return }
         isActive = false
-        if timeline.isActive { renderer?.cancelArrival() }
+        if timeline.isActive {
+            renderer?.cancelArrival()
+            sound.ends()
+        } else {
+            sound.full()
+        }
+        guard let connectedAt else { return }
+        func step(_ at: Double?) -> String { at.map { "+\(Int((($0 - connectedAt) * 1000).rounded()))" } ?? "never" }
+        DiagLog.i("Stream", "Start: connected after \(Int(((connectedAt - start) * 1000).rounded())) ms, opened \(step(openedAt)), "
+            + "full sound \(step(timeline.isActive ? nil : Self.now()))")
     }
 }
 
