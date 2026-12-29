@@ -13,6 +13,8 @@ import SwiftUI
     var shown = false
     /// The focused game's picture; nil: the wave alone.
     var picture: CloudTinted?
+    /// The stage the background is drawn on, stage px; zero until it is there. Behind a closed iPhone Duo that is the open one's, wider than the page's.
+    fileprivate(set) var size = CGSize.zero
 
     /// It comes and goes with the page over this time, and turns to another game's over that, seconds.
     static let comes = 0.7, turns = 0.9
@@ -37,6 +39,7 @@ struct CloudPictures: View {
             }
         }
         .clipped()
+        .onChange(of: CGSize(width: stage.width, height: stage.height), initial: true) { _, size in backdrop.size = size }
         .opacity(backdrop.shown ? XboxCloudTint.strength : 0)
         .animation(moves ? .easeInOut(duration: XboxCloudBackdrop.turns) : nil, value: backdrop.picture)
         .animation(moves ? .easeInOut(duration: XboxCloudBackdrop.comes) : nil, value: backdrop.shown)
@@ -51,7 +54,6 @@ struct CloudHero: View {
     let game: CloudGame?
     let appearance: Appearance
     @Environment(HomeArt.self) private var art
-    @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
 
     /// The focus rests this long before the background follows it, milliseconds.
@@ -60,10 +62,10 @@ struct CloudHero: View {
     private struct Key: Hashable { let id: String?; let shown, dark: Bool; let width, height: Double }
 
     var body: some View {
-        let dark = colors.dark, width = stage.width, height = stage.height
+        let dark = colors.dark, size = XboxCloudBackdrop.shared.size, width = size.width, height = size.height
         Color.clear.frame(width: 0, height: 0).allowsHitTesting(false).accessibilityHidden(true)
             .task(id: Key(id: game?.id, shown: appearance.heroBackground, dark: dark, width: width, height: height)) {
-                guard let game else { return }
+                guard let game, width > 0 else { return }
                 try? await Task.sleep(for: .milliseconds(Self.rests))
                 guard !Task.isCancelled else { return }
                 var tinted: CloudTinted?
