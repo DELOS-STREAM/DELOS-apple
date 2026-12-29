@@ -67,7 +67,7 @@ typedef struct {
     size_t size;
     const uint8_t *sps, *pps; // an IDR picture's, each with its start code; otherwise NULL
     size_t sps_size, pps_size;
-    xs_sps format;       // of the newest parameter set
+    xs_sps format;       // of its parameter set; of a picture between keyframes, the newest
     bool idr;
     uint32_t number;     // from 1; the numbers left out were lost
     int64_t first_us, complete_us; // std::chrono::steady_clock: on Android the same as System.nanoTime, elsewhere not every clock of the platform is
