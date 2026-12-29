@@ -311,6 +311,14 @@ private extension CloudLibrary {
         #expect(state.focused == "b")
     }
 
+    @Test func theNextAccountStartsAfresh() async {
+        let state = state()
+        state.filter { $0.shelf = .new }
+        state.focused = "b"
+        await state.take(CloudLibrary(failure: .signedOut)) { false }
+        #expect(state.page.games.isEmpty && state.filter == CloudFilter() && state.focused == nil && !state.changes.any)
+    }
+
     @Test func theSearchLooksEverywhereAndGivesTheListBack() {
         let state = state(Self.first.with { $0.games.append(game("d", playable: false)) })
         state.look(for: "game d")
@@ -482,6 +490,34 @@ private extension CloudLibrary {
         model.play(game)
         while sheet.busy { try await Task.sleep(for: .milliseconds(20)) }
         #expect(launcher.started == [game.target.text])
+    }
+
+    /// The page of a failed start leads back to what it was about.
+    @Test func theProblemPagesButtonStartsTheSameAgain() throws {
+        let world = XboxWorld(XboxFakes("ready")), navigator = fx.actions.navigator
+        func again(_ problem: XboxProblemPage, _ target: String?) { XboxHandOver.again(problem, target, "Any", world, launcher, fx.actions) }
+        let console = XboxTarget.console("one").text, title = XboxLibraryFake("ready").state.games[0].target.text
+        again(.unreachable, console)
+        #expect(launcher.started == [console] && navigator.current == .start)
+        again(.cloud, title)
+        #expect(launcher.started == [console, title] && navigator.current == .xboxCloud)
+        again(.running, title)
+        #expect(launcher.started.count == 2, "what runs elsewhere is said first")
+        #expect(navigator.current == .xboxCloud)
+        again(.service, nil)
+        #expect(launcher.started.count == 2 && navigator.current == .start, "nothing was started before")
+        again(.signIn, title)
+        #expect(navigator.current == .xbox(.code(.cloud)))
+    }
+
+    @Test func aGameThatWasAskedForOpensItsCard() {
+        let fake = XboxLibraryFake("ready"), state = XboxCloudState(fake, locale: Locale(identifier: "en")), game = fake.state.playable[3]
+        state.asked = game.id
+        let model = XboxCloudModel(XboxWorld(XboxFakes("ready")), state, focus: FocusModel(initial: nil), actions: fx.actions)
+        model.configure(stage(1920, 1080, .standard), keyboard: 0, split: false)
+        model.open()
+        guard case .start(let shown, _)? = model.sheet?.kind else { Issue.record("no card"); return }
+        #expect(shown.id == game.id && state.asked == nil)
     }
 
     /// Closed while the other game is being ended: nothing starts.
