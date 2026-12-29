@@ -170,7 +170,7 @@ private extension CloudLibrary {
 
     @Test func withoutGamesPlayedLastTheTabsFollowTheStrip() {
         let layout = XboxCloudLayout(Self.shapes[0].stage, hasRecent: false)
-        #expect(abs(layout.top + layout.stripHeight + layout.gap - layout.tabsY) < 0.01)
+        #expect(abs(layout.top + layout.stripHeight + layout.gap - 2 - layout.tabsY) < 0.01, "the pill stands 2 inside its row")
     }
 
     @Test func thePageRestsWithTheFocusedRowClearOfTheFades() {
@@ -214,7 +214,7 @@ private extension CloudLibrary {
                     guard recent, layout.boxHeight > 0 else { continue }
                     let card = XboxCloudLayout.cardReach(layout.cardHeight)
                     #expect(layout.cardY - card - layout.boxTitleHeight >= air - 1, "\(what): under the title")
-                    #expect(layout.boxHeight - layout.cardY - layout.cardHeight >= card - 1, "\(what): the ring is in its block")
+                    #expect(layout.tabsY - layout.top - layout.boxY - layout.boxHeight - card >= air - 1, "\(what): from a focused card to the tabs")
                     #expect(XboxCloudLayout.cardGap >= air + XboxCloudLayout.cardReach(layout.cardWidth) - 1 || layout.narrow, "\(what): between cards of \(layout.cardWidth)")
                 }
             }

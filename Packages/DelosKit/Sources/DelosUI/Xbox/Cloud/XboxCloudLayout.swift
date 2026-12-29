@@ -66,15 +66,18 @@ struct XboxCloudLayout: Equatable {
         let top = area.top
         // The covers are gone at the content area's end, and over a keyboard with its own room
         let bottom = min(stage.height - area.bottom, keyboard > 0 ? stage.height - keyboard - FocusSpacing.air : .infinity)
-        let gap = tight || narrow ? FocusSpacing.air : 32
+        // The blocks are parted by room alone (owner, 2026-12-29)
+        let gap = tight ? 44.0 : 52
 
         // The games played last: half a card always looks out at the row's end, so it reads as one that goes on
         let boxTitleHeight = tight ? 34.0 : 38
+        /// From the title's box to the top of its capitals, so the room over it is measured to what is seen.
+        let capitals = tight ? 8.0 : 7
         func card(_ shown: Double) -> Double { (width - shown.rounded(.down) * Self.cardGap) / shown }
-        /// The box with cards that high: its title, the air to a focused card, and that card's reach.
+        /// The box with cards that high: its title, the air to a focused card, and the card.
         func box(_ cards: Double) -> (cardY: Double, height: Double) {
             let high = (card(cards) * 9 / 16).rounded(), ring = Self.cardReach(high), y = (boxTitleHeight + FocusSpacing.air + ring).rounded(.up)
-            return (y, (y + high + ring).rounded(.up))
+            return (y, y + high)
         }
 
         // How the head gives way on a stage too short for it: smaller cards first, then no strip; a part of the first covers always shows
@@ -83,14 +86,14 @@ struct XboxCloudLayout: Equatable {
         let strip = stripRows ? 136.0 : tight ? 60 : 72
         let heads: [(Double, Double)] = bare ? [(cards, 0)] : [(cards, strip), (cards + 1, strip), (cards + 1, 0)]
         func fits(_ cards: Double, _ strip: Double) -> Bool {
-            let head: Double = (strip > 0 ? strip + gap : 0) + (hasRecent ? box(cards).height + gap : 0)
+            let head: Double = (strip > 0 ? strip + gap : 0) + (hasRecent ? box(cards).height + gap - (strip > 0 ? capitals : 0) : 0)
             return top + head + Self.tabsHeight + 2 * FocusSpacing.air + Self.leastCovers <= bottom
         }
         let head = heads.first { fits($0.0, $0.1) } ?? heads[heads.count - 1]
         let stripHeight = head.1, cardWidth = card(head.0), cardHeight = (cardWidth * 9 / 16).rounded()
-        let boxY = stripHeight > 0 ? stripHeight + gap : 0, cardY = box(head.0).cardY, boxHeight = hasRecent ? box(head.0).height : 0
+        let boxY = stripHeight > 0 ? stripHeight + gap - capitals : 0, cardY = box(head.0).cardY, boxHeight = hasRecent ? box(head.0).height : 0
         let headHeight = hasRecent ? boxY + boxHeight : stripHeight
-        let tabsY = top + headHeight + (headHeight > 0 ? gap : 0)
+        let tabsY = top + headHeight + (headHeight > 0 ? gap - 2 : 0)
 
         // Between the tabs and a focused cover's ring there is the focus's air; how far the ring reaches depends on the covers this leaves room for
         var ring = Self.reach(330), choices = 6...6, count = 6, coverWidth = 0.0, coverHeight = 0.0, pinnedY = 0.0, gridY = 0.0
@@ -101,8 +104,8 @@ struct XboxCloudLayout: Equatable {
             let view = bottom - (searching ? gridY : pinnedY) - ring
             let tallest = max(200, view - 2 * Self.fades.least) / Self.coverRatio
             let can = Self.columnRange.filter { let cover = Self.fitted($0, width); return cover >= Self.smallest && min(cover, tallest) >= 0.74 * cover }
-            // A stage too narrow for three keeps three: two covers a row are no grid
-            choices = can.isEmpty ? (stripRows ? 3...3 : 6...6) : can[0]...can[can.count - 1]
+            // A stage too narrow for three keeps three: two covers a row are no grid; low as well, it has four
+            choices = can.isEmpty ? (!stripRows ? 6...6 : tallest >= 0.74 * Self.fitted(3, width) ? 3...3 : 4...4) : can[0]...can[can.count - 1]
             let found = max(min(330, view), 120)
             count = searching ? max(3, Int(((width + 36) / (found / Self.coverRatio + 36)).rounded(.down)))
                 : min(max(columns ?? (stripRows ? 3 : narrow ? 4 : compact && !flat ? 5 : 6), choices.lowerBound), choices.upperBound)

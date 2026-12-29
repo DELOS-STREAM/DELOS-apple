@@ -565,10 +565,11 @@ private struct CloudDuoPanel: View {
     var body: some View {
         let layout = XboxCloudLayout(stage, hasRecent: false), area = stage.contentArea(.statusBar, .hintBar), upper = area.top
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: stage.px(24)) {
+            VStack(alignment: .leading, spacing: 0) {
                 CloudPlayerStrip(player: model.player, library: model.state.library.state, layout: layout).edgeDissolveItem()
                 if !model.recentGames.isEmpty {
                     Text(L("xbox_cloud_continue")).font(DelosFonts.unbounded(stage.tpx(26), .semibold)).foregroundStyle(colors.text.color).edgeDissolveItem()
+                        .padding(.top, stage.px(layout.gap)).padding(.bottom, stage.px(FocusSpacing.air + XboxCloudLayout.cardReach(layout.width / 2)))
                     let columns = layout.width > 1100 ? 3 : layout.width > 800 ? 2 : 1, width = (layout.width - Double(columns - 1) * XboxCloudLayout.cardGap) / Double(columns)
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(stage.px(width)), spacing: stage.px(XboxCloudLayout.cardGap)), count: columns), alignment: .leading,
                               spacing: stage.px(XboxCloudLayout.cardGap)) {
