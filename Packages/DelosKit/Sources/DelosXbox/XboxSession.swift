@@ -161,7 +161,7 @@ final class XboxSession: @unchecked Sendable {
                 try provision(limit)
                 break
             } catch {
-                if isCloud, Self.regionRefusals.contains(error.failure), error.code != Self.otherSession, let refusing = try api.leaveRegion() {
+                if isCloud, XboxRegions.refusals.contains(error.failure), error.code != Self.otherSession, let refusing = try api.leaveRegion() {
                     log.line("start: the chosen region refused (\(error)), now the service's default")
                     refused = refusing
                     delete()
@@ -455,8 +455,6 @@ final class XboxSession: @unchecked Sendable {
         if !ended { notEnded() }
     }
 
-    /// What may only be true of a region that was chosen: the service's default gets a try.
-    private static let regionRefusals: Set<XboxFailure> = [.refused, .cannotStart, .serviceDown, .unreadable]
     private static let play = "session start"
     private static let state = "session state"
     private static let connect = "session connect"

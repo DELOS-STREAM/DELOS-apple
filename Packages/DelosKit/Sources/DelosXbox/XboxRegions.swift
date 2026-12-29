@@ -7,6 +7,8 @@ import Synchronization
 /// refuses a start is left alone for ``refusedMs``, and the default plays; that is known for this run of the app only.
 enum XboxRegions {
     static let refusedMs: Int64 = 30 * 60_000
+    /// What may only be true of a region that was chosen: the service's default gets a try.
+    static let refusals: Set<XboxFailure> = [.refused, .cannotStart, .serviceDown, .unreadable]
     private static let refused = Mutex<[String: Int64]>([:])
 
     static func home(_ regions: [XboxRegion]) -> XboxRegion { regions.first(where: \.isDefault) ?? regions[0] }

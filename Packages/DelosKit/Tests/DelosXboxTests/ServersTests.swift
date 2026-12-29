@@ -140,6 +140,24 @@ extension XboxTests {
             #expect(!now.failed && now.ms.count == names.count)
         }
 
+        /// The device slept past the login's end and wakes before its Wi-Fi: the round from before is worth nothing.
+        @Test func aLoginThatFailsAfterAWholeRoundIsMadeUpFor() async throws {
+            for opens in [true, false] {
+                login(names)
+                await servers.measure()
+                #expect(now.ms.count == names.count)
+                try clock.sleep(15_000_000)
+                offline()
+                await servers.measure()
+                #expect(now == CloudServers(failed: true))
+                login(names)
+                if opens { await servers.refresh() } else { await servers.measure() }
+                #expect(Set(now.servers) == Set(names) && Set(now.ms.keys) == Set(names), "the servers and all their numbers")
+                #expect(now.servers.first == "WESTEUROPE", "in their order")
+                servers.leave()
+            }
+        }
+
         @Test func aFaultOfOneLoginLeavesTheOthersServers() async throws {
             let names = names
             for broken in ["free cloud login", "cloud login"] {

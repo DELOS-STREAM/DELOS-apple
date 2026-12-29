@@ -108,7 +108,7 @@ The list is sorted once, when all numbers are in, and the focused entry stays wh
 again in their places when the list opens. The choice is kept for each account and stands in the list without a network too. A server that is not
 offered any more, or that refused a start, does not play: Automatic does, and the row's help says why. A refusal counts, for 30 minutes, only once
 Automatic started the same game (`XboxSession.start`); the stream then says it. A game that runs elsewhere is looked for on the chosen server and
-on Microsoft's own.
+on Microsoft's own. Where the chosen one refuses, the start card asks Microsoft's own what runs and how long the wait is, since the start goes there.
 
 A session belongs to the account that started it: its last grant is kept in memory and ends it, also after that account signed out. A console's start
 that the player leaves goes on without him, and the session it makes is ended.

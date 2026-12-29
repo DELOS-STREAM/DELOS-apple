@@ -178,7 +178,8 @@ package struct CloudServers: Equatable, Sendable {
         guard let regions, !regions.isEmpty else {
             var none = CloudServers(failed: true)
             show(&none)
-            state = none
+            // The numbers go, and the round that brought them is none any more
+            (state, roundAt) = (none, nil)
             return false
         }
         var next = state, seen = Set<String>()

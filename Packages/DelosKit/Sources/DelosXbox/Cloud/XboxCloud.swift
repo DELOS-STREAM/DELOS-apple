@@ -171,15 +171,21 @@ final class XboxCloud: Sendable {
     }
 
     /// The whole wait the service expects for `target` now, in seconds.
+    /// Where the chosen server refuses the question, the service's own is asked: a start would go there.
     func wait(_ target: XboxTarget) throws(XboxException) -> Int64? {
-        let api = apis[target.offering]!
-        try api.cloudBase()
-        return try Self.wait(api, target.id, log)
+        let api = apis[target.offering]!, bases = try api.cloudBases()
+        var here: Int64?, refused = false
+        do throws(XboxException) { here = try Self.wait(api, target.id, log, bases[0], &refused) } catch {
+            guard bases.count > 1, XboxRegions.refusals.contains(error.failure) else { throw error }
+            refused = true
+        }
+        var ignored = false
+        return refused && bases.count > 1 ? try Self.wait(api, target.id, log, bases[bases.count - 1], &ignored) : here
     }
 
     /// The cloud sessions of this account that DELOS did not end, on whichever device they play.
-    func active(_ offering: XboxOffering) throws(XboxException) -> [String] { try left.active(offering) }
-    func activeSessions(_ offering: XboxOffering) throws(XboxException) -> [XboxLeftSessions.Active] { try left.activeSessions(offering) }
+    func active(_ offering: XboxOffering) throws(XboxException) -> [String] { try activeSessions(offering).map(\.address) }
+    func activeSessions(_ offering: XboxOffering) throws(XboxException) -> [XboxLeftSessions.Active] { try left.activeSessions(offering, lenient: true) }
 
     /// Ends `sessions`, which the player agreed to; false when one could not be ended.
     func end(_ offering: XboxOffering, _ sessions: [String]) -> Bool {
@@ -193,10 +199,17 @@ final class XboxCloud: Sendable {
     static let forAll: Set<XboxFailure> = [.noNetwork, .signedOut, .cancelled]
 
     static func wait(_ api: XboxApi, _ titleID: String, _ log: XboxLog) throws(XboxException) -> Int64? {
+        let base = if let base = api.base { base } else { try api.cloudBase() }
+        var refused = false
+        return try wait(api, titleID, log, base, &refused)
+    }
+
+    /// Asks the host `base`; `refused`: it answered with a refusal.
+    private static func wait(_ api: XboxApi, _ titleID: String, _ log: XboxLog, _ base: String, _ refused: inout Bool) throws(XboxException) -> Int64? {
         let step = "waiting time"
         let id = XboxRequest.encoded(titleID).replacingOccurrences(of: "+", with: "%20")
-        let base = if let base = api.base { base } else { try api.cloudBase() }
         let answer = try api.send(step, "GET", "\(base)/v1/waittime/\(id)")
+        refused = !answer.ok
         let o = answer.ok ? parseObject(answer.body) : nil
         log.line("\(step): HTTP \(answer.code) \(o.map { XboxLog.fields($0, codes: false) } ?? errorCode(answer.body) ?? "")")
         return o?.long("estimatedTotalWaitTimeInSeconds")

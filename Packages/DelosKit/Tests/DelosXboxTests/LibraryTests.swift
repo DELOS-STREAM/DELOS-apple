@@ -752,6 +752,38 @@ extension XboxTests {
             #expect(await library.endRunning() == false, "nobody knows whether one runs")
         }
 
+        /// The start card must know what the stream will meet once it goes to the service's own server (`XboxSession.start`).
+        @Test func aChosenServerThatRefusesDoesNotHideWhatRunsOnTheDefault() async throws {
+            let library = await shown()
+            defer { store.server = nil }
+            store.server = "Second"
+            let runs = FakeService.ok(["results": [["sessionPath": "v5/sessions/cloud/tv", "titleId": "TGAME3"]]])
+            @Sendable func chosen(_ r: XboxRequest) -> Bool { r.url.contains("second.xboxlive.com") }
+            for status in [401, 403, 500, 503] {
+                script.special = { r in chosen(r) ? HttpsAnswer(code: status, body: "") : r.step == "active sessions" && r.url.contains("/cloud/") ? runs : nil }
+                let running = await library.running()
+                #expect(running?.game?.id == "GAME3" && running?.sessions == 1, "HTTP \(status)")
+                #expect(await library.wait("GAME1") == 6, "HTTP \(status): the wait where it will play")
+            }
+            #expect(await library.endRunning(), "and it can be ended")
+            #expect(service.requests.last { $0.step == "session end" }?.url == "https://first.xboxlive.com/v5/sessions/cloud/tv")
+            // Nothing runs, and the start is offered
+            script.special = { r in chosen(r) ? HttpsAnswer(code: 500, body: "") : nil }
+            let none = await library.running(), wait = await library.wait("GAME1")
+            #expect(none?.sessions == 0 && wait == 6)
+            #expect(try tokens.region(.cloud).name == "Second", "the chosen one is not blamed for a look")
+            // Neither server answers: nobody knows the wait
+            script.special = { r in r.step == "waiting time" ? HttpsAnswer(code: 500, body: "") : nil }
+            #expect(await library.wait("GAME1") == nil)
+            // The stream does not go elsewhere without a network, so the card does not promise it
+            script.special = { r throws(XboxNoAnswer) in if chosen(r) { throw XboxNoAnswer(reason: "offline") } else { nil } }
+            let offline = await library.running(), unknown = await library.wait("GAME1")
+            #expect(offline == nil && unknown == nil)
+            // A chosen server that answers without a number is not corrected by another one's
+            script.special = { r in chosen(r) && r.step == "waiting time" ? FakeService.ok([:]) : nil }
+            #expect(await library.wait("GAME1") == nil)
+        }
+
         @Test func ratingsAndTimeToBeatOfTheOneGameThatIsLookedAt() async {
             script.entries = [MetadataCandidate(id: 7, name: "GAME GAME1", year: 2026), MetadataCandidate(id: 8, name: "Game GAME1 II", year: 2026)]
             let library = await shown()

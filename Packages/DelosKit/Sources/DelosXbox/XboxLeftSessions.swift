@@ -173,9 +173,16 @@ struct XboxLeftSessions: Sendable {
         let title: String?
     }
 
-    func activeSessions(_ offering: XboxOffering) throws(XboxException) -> [Active] {
+    /// ``active(_:)`` with what plays. `lenient`: where the chosen server refuses, the list of the service's own counts alone, since a start would go there
+    /// (``XboxSession/start(_:locale:timezoneOffsetMinutes:asleep:)``); else the refusal is thrown.
+    func activeSessions(_ offering: XboxOffering, lenient: Bool = false) throws(XboxException) -> [Active] {
         let api = api(offering), bases = try api.cloudBases()
-        var found = try listed(api, offering, bases[0])
+        var found: [Active]
+        do throws(XboxException) { found = try listed(api, offering, bases[0]) } catch {
+            guard lenient, bases.count > 1, XboxRegions.refusals.contains(error.failure) else { throw error }
+            log.line("\(Self.active): the chosen region refused (\(error)), the service's default counts")
+            return try listed(api, offering, bases[bases.count - 1])
+        }
         // Both may list the same one
         func path(_ session: Active) -> Substring { session.address.range(of: "/v5/").map { session.address[$0.upperBound...] } ?? session.address[...] }
         // With a server the player chose: what a device started on the service's own is there. A look that fails keeps no start back
