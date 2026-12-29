@@ -62,8 +62,8 @@ final class TouchTests: XCTestCase {
             ("a gap", { CGPoint(x: (self.button(self.firstCover).frame.maxX + self.button(self.secondCover).frame.minX) / 2, y: self.middle(self.button(self.firstCover)).y) }),
             ("the tabs", { self.middle(self.button("New")) }),
         ]
-        // On a bent iPhone Duo the player and the row stand on the other half, which scrolls by itself
-        if any("Klára").frame.maxY < button(firstCover).frame.minY, any("Klára").exists { starts.append(("the player", { self.middle(self.any("Klára")) })) }
+        // On a bent iPhone Duo the player and the row stand on the other half, which scrolls by itself; in the tent there is no player
+        if any("Klára").exists, any("Klára").frame.maxY < button(firstCover).frame.minY { starts.append(("the player", { self.middle(self.any("Klára")) })) }
         if any("Continue playing").frame.maxY < button(firstCover).frame.minY {
             starts += [("the heading", { self.middle(self.any("Continue playing")) }), ("the row", { self.middle(self.card) })]
         }
@@ -100,18 +100,36 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(button("New").isSelected, "the covers turn the tab")
     }
 
-    /// Two fingers change the number of covers a row.
+    /// Two fingers change the number of covers a row, where there is more than one.
     func testAPinchZoomsTheCovers() throws {
         library()
-        let cover = button(firstCover), before = cover.frame.width
-        cover.pinch(withScale: 0.5, velocity: -2)
+        let pose = ProcessInfo.processInfo.environment["DELOS_ARGUMENTS"] ?? ""
+        try XCTSkipIf(app.frame.height < 500 || pose.hasSuffix(" closed") || pose.hasSuffix(" book"), "one number of covers here")
+        let page = app.scrollViews.firstMatch
+        // In a low window a cover keeps its size and only the gaps change: from one cover to the next tells both
+        func step() -> Double { button(secondCover).frame.midX - button(firstCover).frame.midX }
+        page.pinch(withScale: 0.5, velocity: -2)
         rest(1.5)
-        let smaller = button(firstCover).frame.width
-        button(firstCover).pinch(withScale: 2, velocity: 2)
+        let smaller = step()
+        page.pinch(withScale: 2, velocity: 2)
         rest(1.5)
-        let larger = button(firstCover).frame.width
-        try XCTSkipIf(smaller == before && larger == before && window.height < 500, "one number of covers here")
-        XCTAssertNotEqual(smaller, larger, accuracy: 4, "the covers have another size")
+        XCTAssertGreaterThan(step(), smaller + 8, "the covers stand further apart")
+    }
+
+    /// The filter's chips scroll from a chip and from the room between them, where they do not all fit.
+    func testTheFilterScrollsFromItsGapsToo() throws {
+        for gap in [false, true] {
+            library()
+            at(middle(button("Filter"))).tap()
+            let last = any("A to Z"), chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Leaving soon, '")).firstMatch
+            XCTAssertTrue(chip.waitForExistence(timeout: 5))
+            rest(1)
+            try XCTSkipIf(window.contains(CGPoint(x: last.frame.midX, y: last.frame.maxY + 60)), "all of it fits")
+            let before = chip.frame
+            drag(gap ? CGPoint(x: before.maxX + 6, y: before.midY) : middle(chip), y: -before.midY * 0.6)
+            rest(1)
+            XCTAssertGreaterThan(risen(chip, since: before), 20, gap ? "a finger beside a chip" : "a finger on a chip")
+        }
     }
 
     /// The first tap brings a cover the focus, the second its card; a long press opens its menu.
