@@ -549,7 +549,7 @@ struct XboxCloudTintTests {
         model.sheet?.shown = true
         model.searchFromFilter()
         #expect(model.searching && model.state.zone == .search)
-        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<500 where model.sheet != nil { try await Task.sleep(for: .milliseconds(10)) }
         #expect(model.sheet == nil && model.focus.focused == AnyHashable(XboxCloudIDs.field))
     }
 
