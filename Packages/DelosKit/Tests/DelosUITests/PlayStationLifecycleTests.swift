@@ -208,6 +208,26 @@ private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFrames
         #expect(sessions == 1)
     }
 
+    /// Away before the first picture: nothing is shown there, so the wait for it begins anew with the return.
+    @Test func aSessionParkedBeforeItsFirstPictureWaitsForItAfterTheReturn() async {
+        let calls = ConsoleCalls()
+        let controller = StreamController { ConsoleSteps(calls) }
+        controller.menuVariant = .playStation
+        controller.playStationActions = ConsoleActions(calls)
+        controller.backgroundGrace = FakeGrace(.seconds(30))
+        controller.presentedFrames = { 0 }
+        controller.noFrameDeadline = .milliseconds(200)
+        controller.start(display: display)
+        await eventually { controller.phase == .streaming }
+        _ = controller.enteredBackground()
+        try? await Task.sleep(for: .milliseconds(500))
+        #expect(controller.phase == .streaming && controller.consoleParked)
+        controller.returnedToForeground()
+        #expect(controller.phase == .streaming)
+        await eventually { controller.phase == .failed(StreamText.noVideoFrame()) }
+        #expect(controller.phase == .failed(StreamText.noVideoFrame()))
+    }
+
     /// The park ends before the system's time does: the session is closed as without a park and the time given back.
     @Test func aParkThatRunsOutClosesTheSessionAndGivesTheTimeBack() async {
         let calls = ConsoleCalls()

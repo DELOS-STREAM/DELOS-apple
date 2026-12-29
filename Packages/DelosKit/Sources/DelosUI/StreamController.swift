@@ -628,19 +628,22 @@ final class StreamController {
         watchFirstFrame(attemptID)
     }
 
+    @ObservationIgnored private var firstFrameWatch: Task<Void, Never>?
+
     /// The connection runs, but a decoder that rejects every frame would leave the player in front of a black stream: with no
     /// presented frame ``noFrameDeadline`` after the connection started, the start fails with the result of a video decoder that
     /// could not start and the attempt stops (`firstFrameDeadline`, DelosStreamActivity.java:246-261 of DELOS for Android). The
     /// connection's own watchdog only covers the network. After Lee's (@waspsoton) NO_VIDEO readiness rule. An input-only stream never
-    /// shows a frame and stays; a lost connection still ends it on its own path.
+    /// shows a frame and stays; a lost connection still ends it on its own path. A parked console session shows nothing: its wait
+    /// begins anew once it is taken back.
     private func watchFirstFrame(_ id: Int) {
         guard !inputOnly, let presentedFrames else { return }
         let deadline = noFrameDeadline
-        Task { [weak self] in
-            try? await Task.sleep(for: deadline)
-            guard let self, self.isCurrent(id), self.phase == .streaming, !self.suspended else { return }
+        firstFrameWatch?.cancel()
+        firstFrameWatch = Task { [weak self] in
+            guard (try? await Task.sleep(for: deadline)) != nil, let self, self.isCurrent(id), self.phase == .streaming, !self.suspended else { return }
             let frames = await presentedFrames()
-            guard self.isCurrent(id), self.phase == .streaming, frames <= self.firstFrameBaseline else { return }
+            guard !Task.isCancelled, self.isCurrent(id), self.phase == .streaming, frames <= self.firstFrameBaseline else { return }
             DiagLog.e("Stream", "No video frame was shown \(StreamController.noFrameMs / 1000) s after the connection started")
             self.fail(StreamText.noVideoFrame())
             // The stream test may have started its next attempt already
@@ -2044,6 +2047,7 @@ final class StreamController {
             return false
         }
         consoleParked = true
+        firstFrameWatch?.cancel()
         hideMenu()
         restoreBrightness()
         actions.park()
@@ -2081,6 +2085,7 @@ final class StreamController {
         DiagLog.i("PlayStation", "Parked session taken back")
         if let brightnessChosen { brightness?.set(brightnessChosen) }
         playStationActions?.takeBack()
+        watchFirstFrame(attemptID)
         focusGained()
     }
 
