@@ -36,9 +36,9 @@ import Testing
         seekbar_ambient_blur checkbox_ambient_remove_letterbox checkbox_remember_zoom_pan checkbox_enable_pip \
         checkbox_geranos list_geranos_layout list_geranos_pins list_geranos_main list_geranos_camera seekbar_geranos_sensitivity \
         checkbox_geranos_invert seekbar_geranos_dead_zone seekbar_geranos_size seekbar_geranos_opacity checkbox_geranos_toggle checkbox_geranos_haptics \
-        checkbox_show_onscreen_controls checkbox_hide_osc_when_has_gamepad checkbox_vibrate_osc checkbox_only_show_L3R3 \
-        checkbox_show_guide_button seekbar_osc_opacity checkbox_enable_analog_stick_new seekbar_osc_free_analog_stick_opacity \
-        option_reset_osc_preference checkbox_enable_keyboard checkbox_enable_clear_default_special_button checkbox_vibrate_keyboard \
+        \
+        \
+        checkbox_enable_keyboard checkbox_enable_clear_default_special_button checkbox_vibrate_keyboard \
         keyboard_axi_list checkbox_enable_keyboard_square option_reset_osc import_keyboard_file export_keyboard_file \
         checkbox_enable_touch_sensitivity checkbox_enable_global_touch_sensitivity checkbox_enable_touch_sensitivity_rotation_auto \
         seekbar_touch_sensitivity_opacity_x seekbar_touch_sensitivity_opacity_y seekbar_touchpad_sensitivity_opacity \
@@ -82,8 +82,8 @@ import Testing
             .gamepadEnableBatteryReport: .bool(true), .touchMode: .text("0"),
             .smartClipboardSyncToast: .bool(true), .hideClipboardContent: .bool(true), .keyboardOpacity: .int(90),
             .onscreenKeyboardHeight: .int(200), .onscreenKeyboardWidth: .int(1000), .onscreenKeyboardAlignMode: .text("center"),
-            .enableStickyModifierKeyVirtualKeyboard: .bool(true), .oscOpacity: .int(90),
-            .statsPosition: .text("TOP_LEFT"), .freeAnalogStickOpacity: .int(20),
+            .enableStickyModifierKeyVirtualKeyboard: .bool(true), .geranosOpacity: .int(75),
+            .statsPosition: .text("TOP_LEFT"),
         ]
         for (key, value) in defaults { #expect(key.defaultValue == value, "\(key.rawValue)") }
         #expect(SettingKey.deadzone.range == -20...20)
@@ -219,11 +219,11 @@ import Testing
     @Test func hardwareHidesItsRows() {
         let phoneIDs = Set(StreamSettingsForm(settings: StreamSettings(), device: phone).rows(.controls).map(\.id))
         let macIDs = Set(StreamSettingsForm(settings: StreamSettings(), device: mac).rows(.controls).map(\.id))
-        #expect(phoneIDs.isSuperset(of: ["checkbox_gamepad_motion_fallback", "seekbar_osc_opacity", "checkbox_vibrate_keyboard"]))
-        #expect(macIDs.isDisjoint(with: ["checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_osc_opacity",
+        #expect(phoneIDs.isSuperset(of: ["checkbox_gamepad_motion_fallback", "checkbox_geranos", "checkbox_vibrate_keyboard"]))
+        #expect(macIDs.isDisjoint(with: ["checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "checkbox_geranos",
                                          "checkbox_vibrate_keyboard", "checkbox_enable_clear_default_special_button"]))
         // The touch-mouse and on-screen gamepad rows show on a touchscreen (issue #143 of DELOS for Android)
-        #expect(phoneIDs.isSuperset(of: ["mouse_mode_list", "checkbox_show_onscreen_controls", "checkbox_absolute_mouse_mode",
+        #expect(phoneIDs.isSuperset(of: ["mouse_mode_list", "checkbox_absolute_mouse_mode",
                                          "seekbar_trackpad_sensitivity_x", "checkbox_enable_touch_sensitivity"]))
         #expect(!phoneIDs.contains("checkbox_remember_mouse_mode"))
         #expect(macIDs.contains("seekbar_gyro_smoothing") && macIDs.contains("checkbox_gamepad_motion_sensors"))

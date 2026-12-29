@@ -259,7 +259,7 @@ struct StreamDevice: Equatable, Sendable {
             return !touchscreen && !trackpad
         // Rumble intensity scales the controller's rumble, not the device's motor: shown everywhere (Android)
         case "checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_enable_device_rumble", "list_rumble_feel",
-             SettingKey.vibrateOsc.rawValue, SettingKey.vibrateKeyboard.rawValue, SettingKey.geranosHaptics.rawValue:
+             SettingKey.vibrateKeyboard.rawValue, SettingKey.geranosHaptics.rawValue:
             return !haptics
         default: return false
         }
@@ -267,8 +267,7 @@ struct StreamDevice: Equatable, Sendable {
 }
 
 /// The rows of the preference catalog over one profile's ``StreamSettings`` (Stream, Display, Audio, Controls and the
-/// catalog's Appearance rows), the profile's own shell rows (stream menu swipe, on-screen controls opacity, statistics
-/// position), and the changes the controller and touch make to them. Everything a row shows and does is here; the view
+/// catalog's Appearance rows), the profile's own shell rows (stream menu swipe, statistics position), and the changes the controller and touch make to them. Everything a row shows and does is here; the view
 /// only draws it.
 struct StreamSettingsForm: Equatable {
     var settings: StreamSettings
@@ -319,10 +318,8 @@ struct StreamSettingsForm: Equatable {
     static let hostAudio = "checkbox_host_audio"
     static let perfOverlay = "checkbox_enable_perf_overlay"
     static let perfOverlayLite = "checkbox_enable_perf_overlay_lite"
-    static let oscOpacity = "seekbar_osc_opacity"
     static let statsPosition = SettingKey.statsPosition.rawValue
-    /// The profile's shell rows (`nativeSettings`): stream menu buttons and swipe, on-screen controls opacity,
-    /// statistics position.
+    /// The profile's shell rows (`nativeSettings`): stream menu buttons and swipe, statistics position.
     static let menuButtons = "ui_stream_menu_buttons"
     static let menuSwipe = "ui_stream_menu_swipe"
     /// The buttons that open the stream menu beside Select + Start, none by default.
@@ -398,32 +395,19 @@ struct StreamSettingsForm: Equatable {
     func nativeRows(_ tab: SettingsTab) -> [SettingRow] {
         switch tab {
         case .controls:
-            // The other on-screen controls settings are phone-only; the opacity and the preview show wherever there is a
-            // touchscreen (DELOS Geranos has an opacity of its own)
-            streamMenuRows(tab) + (device.touchscreen ? (settings.bool(.geranos) ? [] : [oscOpacityRow]) + [oscPreviewRow] : [])
+            streamMenuRows(tab) + (device.touchscreen && settings.bool(.geranos) ? [oscPreviewRow] : [])
         case .display: [statsPositionRow]
         default: []
         }
     }
 
-    /// The on-screen controls' opacity (`OscOpacity`): 0 to 100 % in steps of 5, the stream menu's More slider too.
-    static let oscOpacityStep = 5
-
-    private var oscOpacityRow: SettingRow {
-        SettingRow(
-            id: Self.oscOpacity, tab: .controls, section: L("category_on_screen_controls_settings"), icon: Symbols.opacity,
-            label: L("settings_native_osc_opacity_title"),
-            value: .slider(value: settings.int(.oscOpacity), range: 0...100, step: Self.oscOpacityStep, divisor: 1, unit: " %"),
-            help: L("summary_osc_opacity"))
-    }
-
     /// "Preview on-screen controls" (Android's Debug info → On-screen controls → `osc_preview`; DELOS for Apple has no Debug
-    /// screen, so it sits with the on-screen controls' opacity): the controls without a stream (``OnScreenControlsPreview``).
+    /// screen, so it is the last of the touch controls' rows): the controls without a stream (``OnScreenControlsPreview``).
     static let oscPreview = "osc_preview"
 
     private var oscPreviewRow: SettingRow {
         SettingRow(
-            id: Self.oscPreview, tab: .controls, section: L("category_on_screen_controls_settings"), icon: Symbols.joystick,
+            id: Self.oscPreview, tab: .controls, section: L("subtitle_geranos"), icon: Symbols.joystick,
             label: L("debug_osc_label"), value: .action(label: nil), help: L("debug_osc_description"))
     }
 
@@ -1074,7 +1058,6 @@ struct StreamSettingsForm: Equatable {
             settings.statisticsOverlay = settings.statisticsOverlay == .compact ? .full : .compact
         case Self.menuSwipe: settings.streamMenuSwipe.toggle()
         case SettingKey.backGameBar.rawValue: settings.set(.backGameBar, .bool(!settings.bool(.backGameBar)))
-        case Self.oscOpacity: setSlider(.oscOpacity, settings.int(.oscOpacity) + direction * Self.oscOpacityStep, step: Self.oscOpacityStep)
         case Self.statsPosition:
             settings.set(.statsPosition, .text(Self.next(settings.statsPosition, in: StatsPosition.allCases, direction).rawValue))
         default:
@@ -1118,7 +1101,6 @@ struct StreamSettingsForm: Equatable {
     mutating func slide(_ id: String, to value: Int) {
         switch id {
         case Self.bitrate: setBitrate(value)
-        case Self.oscOpacity: setSlider(.oscOpacity, value, step: Self.oscOpacityStep)
         case Self.rumbleStrength: settings.rumble.deviceStrength = value
         case Self.rumbleIntensity: settings.rumble.controllerIntensity = value / 5 * 5
         default:

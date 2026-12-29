@@ -2011,8 +2011,7 @@ the compact form with the running row as its second line, on that side in the to
 stays where it fits, then the gaps shrink, the labels get short and readings leave (at least one stays). A change of place is a fade-through
 (`StatsSpot.beside`), so they cross no control; with reduced motion it is at once. A finger on them belongs to DELOS Geranos.
 
-The text and the player's size stay. What stays over the open stream menu, which covers the controls, has its own place there. The free layout
-changes nothing. `StatsPlaceTests` checks every layout, size and corner on the iPhones and iPads.
+The text and the player's size stay. What stays over the open stream menu, which covers the controls, has its own place there. `StatsPlaceTests` checks every layout, size and corner on the iPhones and iPads.
 
 `StatsMotion` is Android's `StatsPresence` and `StatsRoll` on one clock: the overlay appears once the launch scene has
 handed over to the picture and goes with the overlay (Compact grows out of its centre on the popover spring, its readings
@@ -2057,7 +2056,7 @@ PC order is Display (Zoom, Screen brightness), Visuals (Ambient mode, style, opa
 Input (Mouse mode, Touch sensitivity, On-screen controls, opacity, system keyboard, Send keys),
 PC (Send clipboard, Get clipboard, Commands, Task manager). PlayStation order is Console (Create, Microphone),
 Display (Video scale mode, Zoom), Visuals (Ambient mode, style, opacity, blur, Remove letterboxing), Controller (Rumble feel, controller rumble intensity, Gyro aiming, left/right,
-up/down, Gyro smoothing), Input (Touch sensitivity, On-screen controls, opacity; the last two away while DELOS Geranos is on). Existing platform and session visibility
+up/down, Gyro smoothing), Input (Touch sensitivity). Existing platform and session visibility
 conditions remain: empty categories are omitted. Category rows reuse ordinary action icons and chevrons; as in
 `StreamMenuRoot.kt:607-615`, their help is the first visible child's help. Categories use the existing morphing popover.
 Back restores focus to the category on More. Send keys and Mouse mode return to Input, Commands to PC, and
@@ -2251,7 +2250,7 @@ handlers), so both work; `commandCapture` decides who uses the commands.
 
 ### DELOS Geranos, the touch controls
 
-A Beta beside the free on-screen controls, on iPhone and iPad, ported one for one from DELOS for Android, whose
+The one touch gamepad (Beta), on iPhone and iPad, ported one for one from DELOS for Android, whose
 `docs/gui/GERANOS.md` is the specification (layouts, touch rules, the camera's owed turn, settings, the stream menu's page).
 
 | File | Android | What |
@@ -2261,15 +2260,24 @@ A Beta beside the free on-screen controls, on iPhone and iPad, ported one for on
 | `GeranosPrefs.swift` | `GeranosPrefs.kt` | The rows of Settings → Controls → Touch controls and when each shows |
 | `GeranosControls.swift` | `GeranosControls.kt` | The overlay: `CADisplayLink` frames while something moves, sending (with three repeats 25 ms apart), `GeranosCanvas` in the style of `OscStyle` |
 
-`StreamController.touches` gives it every finger that neither the free controls nor the menu's edge swipe took. While it is on,
-the free controls are off. Its size comes from the panel's millimetres per point (`PanelSize`). Differences from Android:
+`StreamController.touches` gives it every finger that the menu's edge swipe did not take. Its size comes from the panel's millimetres per point (`PanelSize`). Differences from Android:
 
 - iOS reports the same safe area on both sides of a landscape iPhone, so the free band goes only to the side the interface
   orientation puts the camera cutout on (`GeranosCanvas.cutout`).
 - An iPad has no Taptic Engine: Vibrate on touch is hidden there.
-- Settings → Controls → Preview on-screen controls shows it while it is on.
+- Settings → Controls → Preview on-screen controls, the last of its rows, shows it without a stream.
+- It has no key grid beside it, so nothing of the old gamepad's opacity and floating sticks goes elsewhere.
 
-Verified by `GeranosTests` (Android's tests ported) and `OnScreenControlsStreamTests`. How the camera feels in real games is not
+The free on-screen gamepad, its editor and its stored layouts are gone (owner, 2026-12-29). `GeranosMigration` runs once, before the profiles are read, over
+every profile, every game's own settings and each console's settings:
+
+| Stored for the old gamepad | Becomes |
+|---|---|
+| On or off, in a profile, for one game or on a console | DELOS Geranos on or off, unless that is stored already |
+| Opacity and vibration the player had changed (a game's own always count) | DELOS Geranos' opacity and vibration, unless stored already or DELOS Geranos was on |
+| Hide with a gamepad, only L3 and R3, Guide button, free sticks and their opacity, moved buttons | Deleted |
+
+Verified by `GeranosTests` (Android's tests ported) and `GeranosStreamTests`. How the camera feels in real games is not
 verified.
 
 ### Frame rate
@@ -3452,7 +3460,7 @@ The game menu's App settings opens `GameSettingsScreen` (Android's `GameSettings
 row of Settings' Stream, Display, Audio and Controls tabs, with Settings' sections, order, hardware rules and dependencies,
 less the app-wide rows (`GameSettingsModel.appWide`, Android's `APP_WIDE`: interface sounds and haptics, the stream menu
 buttons, swipe and Back game bar, Use external display (it describes the device, not a game), the link test rows, Import
-custom keys, the custom keys help, Reset on-screen controls and DELOS for Apple's own Preview on-screen controls). The
+custom keys, the custom keys help and DELOS for Apple's own Preview on-screen controls). The
 per-game keys are `GameSettingsOverride.Key` (`stream`, `display`,
 `audio`, `controls`), stored per profile, PC and app (`GameSettingsStore`, UserDefaults, only what the app overrides). Android
 keys with no setting here are left out: `pref_low_latency_frame_balance`,
@@ -3483,7 +3491,7 @@ note in one scrolling body. A row the profile sets then keeps only the bitrate's
 
 The stream menu saves where the value comes from (`MenuSaveRule`, DelosData; Android's MenuAutoSave.kt:16-32): a key the
 app already has its own value for is written as the app's override, any other key to the profile, so Settings shows it.
-It covers the touchscreen mode, the statistics overlay, on-screen controls show/hide and opacity, touch sensitivity, the
+It covers the touchscreen mode, the statistics overlay, touch sensitivity, the
 local cursor, the upscaler, frame generation and gyro smoothing (the last three debounced by `MenuAutoSave`), rumble feel
 and rumble intensity (`StreamScreen` wires them to `ShellActions.keepStreamSettings`). A PlayStation stream keeps writing
 its PlayStation settings.

@@ -11,7 +11,7 @@ public final class PlayStationSettings {
     @ObservationIgnored private let streamStore: StreamSettingsStore
     private var revision = 0
 
-    public init(defaults: UserDefaults = UserDefaults(suiteName: "ps_settings")!,
+    public init(defaults: UserDefaults = PlayStationSettings.defaults(ps5: true),
                 profileID: String? = ProfileStore().current?.id, streamStore: StreamSettingsStore = StreamSettingsStore()) {
         self.defaults = defaults
         self.profileID = profileID
@@ -50,7 +50,9 @@ public final class PlayStationSettings {
 
     /// The PS5's store (`ps_settings`, every console's before #180) or the PS4's (`ps_settings_ps4`), which starts as a copy
     /// of the PS5's with a PS4's picture: 720p (1080p needs a PS4 Pro), H.264, no HDR, the 720p bitrate (Android `seedPs4`).
-    public static func defaults(ps5: Bool, ps5Suite: String = "ps_settings", ps4Suite: String = "ps_settings_ps4") -> UserDefaults {
+    nonisolated public static func defaults(ps5: Bool, ps5Suite: String = "ps_settings", ps4Suite: String = "ps_settings_ps4") -> UserDefaults {
+        GeranosMigration.run(suite: ps5Suite)
+        if !ps5 { GeranosMigration.run(suite: ps4Suite) }
         guard !ps5 else { return UserDefaults(suiteName: ps5Suite)! }
         let ps4 = UserDefaults(suiteName: ps4Suite)!
         // Its own stored values only: the registered defaults are the whole process's

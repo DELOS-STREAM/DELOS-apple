@@ -399,12 +399,6 @@ import Testing
                 }
             }
         }
-        let bar = Int(fold.lowerBound * 3)...Int((fold.upperBound * 3).rounded(.up))
-        let panel = OscPanel(width: Int(window.width * 3), height: Int(window.height * 3), fold: bar)
-        for (id, slot) in OscDefaultLayout.compute(panel, onlyL3R3: false, showGuide: true) {
-            #expect(slot.right <= bar.lowerBound || slot.left >= bar.upperBound, "\(id)")
-            #expect(OscDefaultLayout.isDefault(id, slot, on: panel))
-        }
     }
 
     // MARK: The keyboard
@@ -436,26 +430,24 @@ import Testing
 
     private final class States { var sent: [ControllerState] = [] }
 
-    /// A running stream with DELOS Geranos ([on]) or the free layout, divided as in [pose].
-    private static func playing(_ pose: DuoPose, geranos on: Bool = true) async -> Playing {
+    /// A running stream with DELOS Geranos, divided as in [pose].
+    private static func playing(_ pose: DuoPose) async -> Playing {
         var values = StreamSettings()
-        values.set(.geranos, .bool(on))
+        values.set(.geranos, .bool(true))
         let geranos = GeranosControls(values: values), states = States(), steps = DuoSteps()
-        let free = OnScreenControls(options: OscOptions(), enabled: !on, followsGamepad: true)
-        let controller = StreamController(onScreenControls: free, geranos: geranos) { steps }
+        let controller = StreamController(geranos: geranos) { steps }
         let send = geranos.output.send
         geranos.output.send = { states.sent.append($0); send($0) }
         controller.touchPicture = TouchPicture(width: 1920, height: 1080, fit: .fill)
         controller.start(display: DisplayInfo(pixelWidth: 2034, pixelHeight: 1398, maxFramesPerSecond: 60))
         for _ in 0..<500 where controller.phase != .streaming { try? await Task.sleep(for: .milliseconds(2)) }
         controller.loaderEnded()
-        divide(controller, geranos, free, pose)
+        divide(controller, geranos, pose)
         return Playing(controller: controller, geranos: geranos, sink: steps.sink, states: states)
     }
 
-    private static func divide(_ controller: StreamController, _ geranos: GeranosControls, _ free: OnScreenControls?, _ pose: DuoPose) {
+    private static func divide(_ controller: StreamController, _ geranos: GeranosControls, _ pose: DuoPose) {
         let duo = duo(pose)
-        controller.geranosStandsIn(pose == .clamshell && free?.visible == true)
         controller.divide(duo)
         geranos.layOut(size: (duo.controls ?? duo.duo.window).size, insets: EdgeInsets(), mmPerPoint: 25.4 * 3 / 460)
         controller.surfaceLaidOut(area(duo))
@@ -514,24 +506,6 @@ import Testing
         #expect(play.controller.menuOpen && play.geranos.state == ControllerState())
     }
 
-    /// The free layout gives its place to DELOS Geranos in the clamshell, and has it back after.
-    @Test func geranosStandsInForTheFreeLayout() async throws {
-        let play = await Self.playing(.closed, geranos: false)
-        #expect(!play.geranos.visible)
-        Self.divide(play.controller, play.geranos, play.controller.onScreen, .clamshell)
-        #expect(play.geranos.visible && play.geranos.active && play.controller.touchControlsOn)
-        let button = try Self.place(.a, play.geranos)
-        play.controller.controlTouch(1, .began, at: button, height: 455, scale: 3, time: 1)
-        _ = play.geranos.step(at: 1.2)
-        #expect(play.geranos.state.buttons == .a)
-        // A controller takes its place too
-        play.geranos.setGamepadInUse(true)
-        #expect(!play.geranos.visible && play.geranos.state == ControllerState())
-        play.geranos.setGamepadInUse(false)
-        Self.divide(play.controller, play.geranos, play.controller.onScreen, .tall)
-        #expect(!play.geranos.visible && !play.geranos.active && play.controller.onScreen?.visible == true)
-    }
-
     /// A fold lets every held control go once; the finger that is still down does nothing after it, and the stream goes on.
     @Test func aFoldReleasesWhatIsHeldOnce() async throws {
         let play = await Self.playing(.closed), duo = Self.duo(.closed), button = try Self.place(.x, play.geranos)
@@ -544,7 +518,7 @@ import Testing
         try await Task.sleep(for: .milliseconds(150))
         play.states.sent.removeAll()
         play.controller.releaseTouches()
-        Self.divide(play.controller, play.geranos, nil, .open)
+        Self.divide(play.controller, play.geranos, .open)
         #expect(play.states.sent == [ControllerState()] && play.sink.touches == 2)
         play.controller.controlTouch(2, .moved, at: button, height: 400, scale: 3, time: 1.4)
         play.controller.touch(1, .moved, at: at, area: Self.area(Self.duo(.open)), time: 1.4)

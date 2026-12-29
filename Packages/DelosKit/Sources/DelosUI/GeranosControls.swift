@@ -40,8 +40,6 @@ final class GeranosControls {
     /// They hide while a controller is connected, until the stream menu's switch brings them up.
     private(set) var followsGamepad = true
     private(set) var gamepadInUse = false
-    /// They stand in for the free layout while that is up (iPhone Duo's clamshell).
-    private(set) var standsIn = false
     /// Where the controls that show stand, points of the view, the sticks at rest too: what else lies on their part of the window keeps clear
     /// of them (``StreamDuoStrip``).
     private(set) var places: [CGRect] = []
@@ -108,13 +106,8 @@ final class GeranosControls {
         return settings
     }
 
-    var visible: Bool { visible(standingIn: standsIn) }
-
-    /// Whether they show, or would while they stand in for the free layout.
-    func visible(standingIn: Bool) -> Bool { (enabled || standingIn) && !(followsGamepad && gamepadInUse) }
-
-    /// They are the PC's controller 0.
-    var active: Bool { enabled || standsIn }
+    /// Whether they show.
+    var visible: Bool { enabled && !(followsGamepad && gamepadInUse) }
 
     var opacity: Double { Double(min(max(values.int(.geranosOpacity), 0), 100)) / 100 }
 
@@ -125,12 +118,6 @@ final class GeranosControls {
         let was = visible
         gamepadInUse = inUse
         if was, !visible { release() }
-    }
-
-    /// Stand in for the free layout, or make way for it again; what the fingers hold comes up first.
-    func standIn(_ on: Bool) {
-        if standsIn { release() }
-        standsIn = on
     }
 
     /// The stream menu's page: a row's new [value], at once. Its switch puts the controls over the stream, also with a gamepad
@@ -500,9 +487,9 @@ struct GeranosCanvas: View {
         let center = CGPoint(x: CGFloat(stick.held ? stick.baseX : spot.x) * mm, y: CGFloat(stick.held ? stick.baseY : spot.y) * mm), radius = CGFloat(spot.radius) * mm
         let travel = CGFloat(GeranosStick.travel) * mm
         style.stick(
-            &g, center: center, outer: radius, deadZone: 0,
+            &g, center: center, outer: radius,
             knob: CGPoint(x: center.x + CGFloat(stick.x) * k * travel, y: center.y + CGFloat(stick.y) * k * travel), knobRadius: radius / 2,
-            active: stick.held, clicked: false, opacity: opacity)
+            active: stick.held, opacity: opacity)
     }
 }
 

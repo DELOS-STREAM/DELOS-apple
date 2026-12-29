@@ -209,7 +209,7 @@ struct StreamScreen: View {
             inputOnly: inputOnly, brightness: Self.deviceBrightness, statisticsOverlay: settings.statisticsOverlay, statisticsSize: settings.int(.statsSize),
             playtime: playtime,
             menuButtons: MenuShortcuts.additional(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,
-            onScreenControls: makeOnScreenControls(), geranos: makeGeranos(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan),
+            geranos: makeGeranos(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan),
             frameGeneration: StreamFrameGeneration(renderer: renderer), stops: .shared
         ) { [hosts, hostID, appID, settings, toasts, playStation, console, bridge, test, consoleActions] in
             if let console {
@@ -329,7 +329,6 @@ struct StreamScreen: View {
                 keepSettings(Dictionary(uniqueKeysWithValues: values.map { ($0.key.rawValue, $0.value) }))
             }
             controller.statisticsChosen = { keepSettings(MenuSaveRule.values($0)) }
-            controller.onScreenOpacityChosen = { keepSettings([SettingKey.oscOpacity.rawValue: .int($0)]) }
             // The Rumble feel page's whole preset (`RumblePreferences.applyPreset` on `MenuSaveRule.target`)
             controller.rumblePresetChosen = { keepSettings([GameSettingsOverride.Key.rumbleFeel.rawValue: .text($0.rawValue)]) }
             controller.rumbleIntensityChosen = { keepSettings([SettingKey.controllerRumbleIntensity.rawValue: .int($0)]) }
@@ -337,7 +336,6 @@ struct StreamScreen: View {
         if isConsole {
             controller.playStationSettings = consoleSettings
             controller.statisticsChosen = { consoleSettings.keepStatisticsOverlay($0) }
-            controller.onScreenOpacityChosen = { consoleSettings.set(SettingKey.oscOpacity.rawValue, $0) }
             controller.rumblePresetChosen = { consoleSettings.set("list_rumble_feel", $0.rawValue) }
             controller.rumbleIntensityChosen = { consoleSettings.set("controller_rumble_intensity", $0) }
             controller.videoScaleModeChosen = { [weak controller] mode in
@@ -524,24 +522,6 @@ struct StreamScreen: View {
         nil
         #endif
     }
-
-    /// The on-screen controls of this stream on iPhone and iPad (`initVirtualController`): up when the profile shows them
-    /// (`checkbox_show_onscreen_controls`), hidden while a controller is in use when it says so
-    /// (`checkbox_hide_osc_when_has_gamepad`). Apple TV and the Mac have no touchscreen and no on-screen controls.
-    private func makeOnScreenControls() -> OnScreenControls? {
-        #if os(iOS)
-        var output = OscOutput()
-        if let profileID { output.storing(profile: profileID) }
-        output.announce = { [toasts] text in toasts?.show(text, icon: Symbols.settings) }
-        let haptics = OscPressHaptics()
-        output.vibrate = { haptics.play($0) }
-        return OnScreenControls(
-            options: OscOptions(settings), enabled: settings.bool(.showOnscreenControls) && !settings.bool(.geranos),
-            followsGamepad: settings.bool(.hideOscWhenHasGamepad), output: output)
-        #else
-        nil
-        #endif
-    }
 }
 
 extension StreamScreen {
@@ -611,12 +591,8 @@ struct StreamContent: View {
                          topAligned: settings.bool(.enableViewTopCenter), beside: controller.besideCutout, camera: DuoDevice.shared.window?.cameraBottom ?? 0)
     }
 
-    /// The free layout is up; in the clamshell DELOS Geranos stands in for it.
-    private var freeLayoutShown: Bool { controller.onScreen?.visible == true }
     private var clamshell: Bool { window?.pose == .clamshell }
-    private var touchShown: Bool {
-        clamshell ? controller.geranos?.visible(standingIn: freeLayoutShown) == true : controller.touchControlsOn || freeLayoutShown
-    }
+    private var touchShown: Bool { controller.touchControlsOn }
 
     /// The clamshell without touch controls: the statistics and the menu's tiles stay on its lower half.
     private var menuStays: Bool { clamshell && !touchShown && controller.phase == .streaming && statsArrived }
@@ -631,7 +607,6 @@ struct StreamContent: View {
             .onChange(of: window?.pose) { old, now in
                 if old != nil, now != nil { controller.releaseTouches() }
             }
-            .onChange(of: clamshell && freeLayoutShown, initial: true) { _, now in controller.geranosStandsIn(now) }
             .onChange(of: duo, initial: true) { _, now in controller.divide(now) }
             .onAppear { DuoDevice.shared.stream = true }
             .onDisappear { DuoDevice.shared.stream = false }
@@ -727,13 +702,6 @@ struct StreamContent: View {
             }
             // The on-screen controls over the picture, under the launch scene and the menu; blurred with the picture behind
             // the menu. Their touches come from the video surface (``StreamController/touch(_:_:at:area:time:)``)
-            if let onScreen = controller.onScreen, controller.phase == .streaming {
-                OnScreenControlsCanvas(controls: onScreen, fold: duo?.foldX)
-                    .ignoresSafeArea(edges: duo?.canvas == nil ? .all : [])
-                    .streamPart(duo?.canvas, of: duo)
-                    .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp ? stage.px(StreamDockLayout.videoBlur) : 0)
-                    .opacity(duo?.clamshell == true ? 0 : 1)
-            }
             if let geranos = controller.geranos, controller.phase == .streaming {
                 GeranosCanvas(controls: geranos, besideCutout: controller.besideCutout && duo == nil,
                               apart: duo?.canvas != nil, fold: duo?.foldX)
@@ -843,8 +811,6 @@ struct StreamContent: View {
         }
         .task { await loadLogo() }
         .task(id: controller.phase == .streaming) { await watchFirstFrame() }
-        // The on-screen controls hide while a controller is the input in use (`checkbox_hide_osc_when_has_gamepad`)
-        .onChange(of: ControllerGlyphs.shared.kind, initial: true) { _, kind in controller.onScreen?.setGamepadInUse(kind == .controller) }
         // DELOS Geranos hides while a gamepad is connected
         .onChange(of: ControllerGlyphs.shared.hasGamepad, initial: true) { _, connected in controller.geranos?.setGamepadInUse(connected) }
         // DELOS Geranos makes room for the compact statistics before anything is drawn there, and goes back once they have gone
@@ -964,7 +930,7 @@ struct StreamContent: View {
         let stage = duo.flatMap { duo in room.map { duo.stage(in: $0) } } ?? stage
         return InputOnlyMessage(
             shown: controller.phase == .streaming && statsArrived && (stays || !controller.menuOpen), part: part,
-            controls: controlPlaces(duo).map { box in
+            controls: controlPlaces.map { box in
                 let box = box.offsetBy(dx: -(room?.minX ?? 0), dy: -(room?.minY ?? 0))
                 return HintBox(left: box.minX / stage.scale, top: box.minY / stage.scale, right: box.maxX / stage.scale, bottom: box.maxY / stage.scale)
             },
@@ -977,15 +943,9 @@ struct StreamContent: View {
     }
 
     /// Where the touch controls that show stand, points of the window.
-    private func controlPlaces(_ duo: StreamDuo?) -> [CGRect] {
-        if let geranos = controller.geranos, geranos.visible {
-            return geranos.places.map { $0.offsetBy(dx: geranos.origin.x, dy: geranos.origin.y) }
-        }
-        guard let onScreen = controller.onScreen else { return [] }
-        let origin = duo?.canvas?.origin ?? .zero
-        return onScreen.places.map {
-            CGRect(x: $0.minX / displayScale + origin.x, y: $0.minY / displayScale + origin.y, width: $0.width / displayScale, height: $0.height / displayScale)
-        }
+    private var controlPlaces: [CGRect] {
+        guard let geranos = controller.geranos else { return [] }
+        return geranos.shownPlaces.map { $0.offsetBy(dx: geranos.origin.x, dy: geranos.origin.y) }
     }
 
     #if os(iOS)
@@ -1039,7 +999,7 @@ struct StreamContent: View {
         let scale = statsScale, own = stage.zoomed(by: scale)
         return StatsPlace.of(
             position: settings.statsPosition, stage: own, air: StatsPlace.air / scale,
-            taken: controlPlaces(nil).map {
+            taken: controlPlaces.map {
                 StageBox(left: $0.minX / own.scale, top: $0.minY / own.scale, right: $0.maxX / own.scale, bottom: $0.maxY / own.scale)
             },
             fullHeight: StatsPlace.fullHeight(Set(StatsMetric.allCases.filter { statsApplicable($0, statistics, encrypted: statistics.encryption != nil) })),

@@ -25,7 +25,7 @@ private final class PagesSteps: StreamSteps {
             (.display, ["more-zoom", "brightness-screen"]),
             (.visuals, ["more-ambient", "more-ambient-style", "more-ambient-opacity", "more-ambient-blur", "more-ambient-remove-letterbox"]),
             (.controller, ["more-rumble", "controller_rumble_intensity", "more-gyro-smoothing"]),
-            (.input, ["more-mouse-mode", "more-touch-sensitivity", "more-onscreen-controls", "more-osc-opacity", "more-system-keyboard", "more-keys"]),
+            (.input, ["more-mouse-mode", "more-touch-sensitivity", "more-system-keyboard", "more-keys"]),
             (.pc, ["more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager"])
         ]
         let psGroups: [(StreamMoreSection, [String])] = [
@@ -33,7 +33,7 @@ private final class PagesSteps: StreamSteps {
             (.display, ["list_video_scale_mode", "more-zoom"]),
             (.visuals, ["more-ambient", "more-ambient-style", "more-ambient-opacity", "more-ambient-blur", "more-ambient-remove-letterbox"]),
             (.controller, ["more-rumble", "controller_rumble_intensity", "ps-gyro", "ps-gyro-h", "ps-gyro-v", "more-gyro-smoothing"]),
-            (.input, ["more-touch-sensitivity", "more-onscreen-controls", "more-osc-opacity"])
+            (.input, ["more-touch-sensitivity"])
         ]
         for (ps, groups) in [(false, pcGroups), (true, psGroups)] {
             let rows = groups.flatMap(\.1).reversed().map {

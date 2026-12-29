@@ -80,7 +80,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         /// `AUDIO_KEYS`: Stream audio.
         public static let audio: [Key] = [Key("list_audio_config"), Key("checkbox_sound_on_device"), .hostAudio]
 
-        /// `CONTROLS_KEYS`: DELOS Geranos, Controllers, Rumble, Motion, Mouse and touch, On-screen controls, Physical keyboard, On-screen
+        /// `CONTROLS_KEYS`: DELOS Geranos, Controllers, Rumble, Motion, Mouse and touch, Physical keyboard, On-screen
         /// keyboard, Send keys, Clipboard.
         public static let controls: [Key] = [
             Key("checkbox_geranos"), Key("list_geranos_layout"), Key("list_geranos_pins"), Key("list_geranos_main"), Key("list_geranos_camera"),
@@ -98,9 +98,6 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
             Key("seekbar_touch_sensitivity_opacity_y"), Key("seekbar_touchpad_sensitivity_opacity"),
             Key("seekbar_touchpad_sensitivity_y_opacity"), Key("checkbox_remember_zoom_pan"), Key("checkbox_gamepad_touchpad_as_mouse"),
             Key("checkbox_mouse_local_cursor"), Key("checkbox_mouse_nav_buttons"), Key("checkbox_multi_touch_gestures"),
-            Key("checkbox_show_onscreen_controls"), Key("seekbar_osc_opacity"), Key("checkbox_hide_osc_when_has_gamepad"),
-            Key("checkbox_vibrate_osc"), Key("checkbox_only_show_L3R3"), Key("checkbox_show_guide_button"),
-            Key("checkbox_enable_analog_stick_new"), Key("seekbar_osc_free_analog_stick_opacity"),
             Key("checkbox_right_alt_as_meta"), Key("checkbox_enable_commit_text"),
             Key("onscreen_keyboard_autofit"), Key("seekbar_onscreen_keyboard_height"), Key("seekbar_onscreen_keyboard_width"),
             Key("list_onscreen_keyboard_align_mode"), Key("seekbar_keyboard_axi_opacity"), Key("checkbox_vibrate_keyboard"),

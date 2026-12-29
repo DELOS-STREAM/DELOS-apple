@@ -384,38 +384,11 @@ enum SettingsCatalog {
                 id: "checkbox_geranos_haptics", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosHaptics,
                 label: L("title_checkbox_geranos_haptics"), help: L("help_checkbox_geranos_haptics"), kind: .toggle),
             CatalogSpec(
-                id: "checkbox_show_onscreen_controls", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.joystick,
-                label: L("title_checkbox_show_onscreen_controls"), help: L("help_checkbox_show_onscreen_controls"), kind: .toggle),
-            CatalogSpec(
-                id: "checkbox_hide_osc_when_has_gamepad", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.visibilityOff,
-                label: L("title_hide_osc_when_has_gamepad"), help: L("summary_hide_osc_when_has_gamepad"), kind: .toggle, dependency: "checkbox_show_onscreen_controls"),
-            CatalogSpec(
-                id: "checkbox_vibrate_osc", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.oscHaptics,
-                label: L("title_checkbox_vibrate_osc"), help: L("help_checkbox_vibrate_osc"), kind: .toggle, dependency: "checkbox_show_onscreen_controls"),
-            CatalogSpec(
-                id: "checkbox_only_show_L3R3", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.buttonL3r3,
-                label: L("title_only_l3r3"), help: L("help_checkbox_only_show_L3R3"), kind: .toggle, dependency: "checkbox_show_onscreen_controls"),
-            CatalogSpec(
-                id: "checkbox_show_guide_button", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.guideButton,
-                label: L("title_show_guide_button"), help: L("help_checkbox_show_guide_button"), kind: .toggle, dependency: "checkbox_show_onscreen_controls"),
-            CatalogSpec(
-                id: "seekbar_osc_opacity", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.opacity,
-                label: L("dialog_title_osc_opacity"), help: L("help_seekbar_osc_opacity"), kind: .slider(range: 0...100, step: 1, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity"))), dependency: "checkbox_show_onscreen_controls", phoneOnly: true),
-            CatalogSpec(
-                id: "checkbox_enable_analog_stick_new", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.freeStick,
-                label: L("title_free_analog_stick"), help: L("help_checkbox_enable_analog_stick_new"), kind: .toggle, dependency: "checkbox_show_onscreen_controls"),
-            CatalogSpec(
-                id: "seekbar_osc_free_analog_stick_opacity", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.opacity,
-                label: L("title_free_analog_stick_opacity"), help: L("help_seekbar_osc_free_analog_stick_opacity"), kind: .slider(range: 0...100, step: 1, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity"))), dependency: "checkbox_enable_analog_stick_new"),
-            CatalogSpec(
-                id: "option_reset_osc_preference", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.reset,
-                label: L("title_reset_osc"), help: L("help_option_reset_osc_preference"), kind: .action(url: nil)),
-            CatalogSpec(
                 id: "checkbox_enable_clear_default_special_button", tab: .controls, category: "category_special_key_layout", section: L("title_special_key_layout"), icon: Symbols.clearDefaults,
                 label: L("title_clear_default_special_button"), help: L("help_checkbox_enable_clear_default_special_button"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_vibrate_keyboard", tab: .controls, category: "category_special_key_layout", section: L("title_special_key_layout"), icon: Symbols.keyboardHaptics,
-                label: L("title_checkbox_vibrate_osc"), help: L("help_checkbox_vibrate_keyboard"), kind: .toggle),
+                label: L("title_checkbox_vibrate_keyboard"), help: L("help_checkbox_vibrate_keyboard"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_enable_touch_sensitivity", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.touchSensitivity,
                 label: L("title_touch_sensitivity"), help: L("help_checkbox_enable_touch_sensitivity"), kind: .toggle),

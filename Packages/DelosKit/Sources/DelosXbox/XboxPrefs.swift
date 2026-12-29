@@ -53,7 +53,10 @@ package enum XboxPrefs {
     package static let pacingModes = PlayStationSettings.framePacingChoices
 
     /// The settings, with what a console streams written the first time (the classic keys' own defaults are a PC's).
-    package static func prefs() -> UserDefaults { prepared(UserDefaults(suiteName: suite)!) }
+    package static func prefs() -> UserDefaults {
+        GeranosMigration.run(suite: suite)
+        return prepared(UserDefaults(suiteName: suite)!)
+    }
 
     static func prepared(_ prefs: UserDefaults) -> UserDefaults {
         if prefs.object(forKey: size) == nil {

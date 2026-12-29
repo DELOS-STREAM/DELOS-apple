@@ -19,7 +19,7 @@ import Synchronization
 ///   -DelosDemoStreamFails <seconds>            the connection breaks that long after it started: the result screen
 ///   -DelosDemoStreamLuma <16...235>            how bright the grey picture is (default 90; 235 is white), for what is drawn over it
 ///   -DelosDemoStreamSettings "<key>=<value> ..."  stream settings by their stored keys, over the demo profile's
-///                                              ("checkbox_geranos=true", "checkbox_show_onscreen_controls=true")
+///                                              ("checkbox_geranos=true")
 ///   -DelosDemoStreamStats off|compact|full     the statistics overlay at its start
 @MainActor
 final class DemoStreamSteps: StreamSteps {

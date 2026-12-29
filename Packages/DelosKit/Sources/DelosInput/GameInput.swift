@@ -881,7 +881,7 @@ public final class GameInput {
 
     // MARK: On-screen controls
 
-    /// The on-screen controls' state (``OnScreenControls`` in DelosUI); nil turns them off. Sent at once as controller 0,
+    /// The on-screen controls' state (`GeranosControls` in DelosUI); nil turns them off. Sent at once as controller 0,
     /// fused with the physical controllers of number 0 (``GamepadMapping/fuse(_:)``).
     public func setOnScreenControls(_ state: ControllerState?) {
         let wasOn = onScreen != nil

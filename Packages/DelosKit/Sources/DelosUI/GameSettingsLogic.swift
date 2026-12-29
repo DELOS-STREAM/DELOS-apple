@@ -38,7 +38,7 @@ final class GameSettingsModel {
         "ui_sounds", "ui_haptics", StreamSettingsForm.menuButtons, StreamSettingsForm.menuSwipe, SettingKey.backGameBar.rawValue,
         SettingKey.externalDisplayFullscreen.rawValue, SettingKey.systemTextKeyboard.rawValue,
         LinkGuidanceRows.testID, LinkGuidanceRows.useID, "import_special_button_file", "option_help_custom_keys",
-        "option_reset_osc_preference", StreamSettingsForm.oscPreview,
+        StreamSettingsForm.oscPreview,
     ]
 
     /// A tab's per-game keys (`GameSettingsStore.rowKeys`).

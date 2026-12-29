@@ -342,15 +342,14 @@ import Testing
             kind: .gamepad, camera: .mouse, main: .rt, pins: [.lb, .rb, .dpad], sensitivity: 2.5, invert: true, size: 0.8, floor: 0.4, toggles: false))
     }
 
-    @Test func onItHidesTheFreeLayoutAndOffOnlyItsSwitchShows() {
+    @Test func offOnlyItsSwitchShows() {
         let phone = StreamDevice(pixelWidth: 2796, pixelHeight: 1290, maxFramesPerSecond: 120, decodable: [], touchscreen: true, haptics: true)
-        let own = Set(GeranosPrefs.keys.map(\.rawValue)), free: Set = ["checkbox_show_onscreen_controls", "seekbar_osc_opacity", "checkbox_vibrate_osc"]
+        let own = Set(GeranosPrefs.keys.map(\.rawValue) + [StreamSettingsForm.oscPreview])
         func rows(_ values: [SettingKey: StoredSetting]) -> [String] {
-            StreamSettingsForm(settings: settings(values), device: phone).rows(.controls).map(\.id)
+            StreamSettingsForm(settings: settings(values), device: phone).rows(.controls).groupedBySection().map(\.id).filter(own.contains)
         }
-        let off = rows([:]), on = rows([.geranos: .bool(true)])
-        #expect(own.intersection(off) == ["checkbox_geranos"] && free.isSubset(of: off))
-        #expect(on.filter(own.contains) == GeranosPrefs.keys.map(\.rawValue) && free.isDisjoint(with: on))
+        #expect(rows([:]) == ["checkbox_geranos"])
+        #expect(rows([.geranos: .bool(true)]) == GeranosPrefs.keys.map(\.rawValue) + [StreamSettingsForm.oscPreview])
     }
 
     @Test func aRowShowsOnlyWhereItDoesSomething() {
@@ -402,9 +401,6 @@ import Testing
         #expect(!controls.places.isEmpty && controls.shownPlaces == controls.places)
         controls.set(.geranos, .bool(false))
         #expect(!controls.places.isEmpty && controls.shownPlaces.isEmpty)
-        controls.standIn(true)
-        #expect(controls.shownPlaces == controls.places)
-        controls.standIn(false)
         controls.set(.geranos, .bool(true))
         #expect(controls.shownPlaces == controls.places)
         let off = GeranosControls(values: StreamSettings())

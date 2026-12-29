@@ -157,13 +157,13 @@ enum StreamMoreSection: String, CaseIterable, Sendable {
         (.display, ["list_video_scale_mode", "more-zoom"]),
         (.visuals, visualRows),
         (.controller, ["more-rumble", "controller_rumble_intensity", "ps-gyro", "ps-gyro-h", "ps-gyro-v", "more-gyro-smoothing"]),
-        (.input, ["more-touch-sensitivity", "more-onscreen-controls", "more-osc-opacity"])
+        (.input, ["more-touch-sensitivity"])
     ]
     private static let pcGroups: [(StreamMoreSection, [String])] = [
         (.display, ["more-zoom", "brightness-screen"]),
         (.visuals, visualRows),
         (.controller, ["more-rumble", "controller_rumble_intensity", "more-gyro-smoothing"]),
-        (.input, ["more-mouse-mode", "more-touch-sensitivity", "more-onscreen-controls", "more-osc-opacity", "more-system-keyboard", "more-keys"]),
+        (.input, ["more-mouse-mode", "more-touch-sensitivity", "more-system-keyboard", "more-keys"]),
         (.pc, ["more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager"])
     ]
 

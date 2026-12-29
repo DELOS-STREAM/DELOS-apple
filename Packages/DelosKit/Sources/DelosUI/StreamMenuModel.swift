@@ -133,8 +133,6 @@ enum MenuRowID: String, Sendable {
     case taskManager = "more-task-manager"
     case zoom = "more-zoom"
     case mouseMode = "more-mouse-mode"
-    case onScreenControls = "more-onscreen-controls"
-    case onScreenOpacity = "more-osc-opacity"
     case systemKeyboard = "more-system-keyboard"
     case touchSensitivity = "more-touch-sensitivity"
     case rumble = "more-rumble"

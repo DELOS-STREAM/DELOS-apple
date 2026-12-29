@@ -48,7 +48,7 @@ enum SettingsSections {
         Section(titleKey: "subtitle_geranos", keys: [
             "checkbox_geranos", "list_geranos_layout", "list_geranos_pins", "list_geranos_main", "list_geranos_camera",
             "seekbar_geranos_sensitivity", "checkbox_geranos_invert", "seekbar_geranos_dead_zone", "seekbar_geranos_size",
-            "seekbar_geranos_opacity", "checkbox_geranos_toggle", "checkbox_geranos_haptics",
+            "seekbar_geranos_opacity", "checkbox_geranos_toggle", "checkbox_geranos_haptics", "osc_preview",
         ]),
         Section(titleKey: "settings_section_controllers", keys: [
             "checkbox_multi_controller", "seekbar_deadzone", "checkbox_flip_face_buttons", "checkbox_usb_driver", "checkbox_usb_bind_all",
@@ -70,11 +70,6 @@ enum SettingsSections {
             "seekbar_touch_sensitivity_opacity_x", "seekbar_touch_sensitivity_opacity_y", "seekbar_touchpad_sensitivity_opacity",
             "seekbar_touchpad_sensitivity_y_opacity", "checkbox_remember_zoom_pan", "checkbox_gamepad_touchpad_as_mouse",
             "checkbox_mouse_local_cursor", "checkbox_mouse_nav_buttons", "checkbox_multi_touch_gestures",
-        ]),
-        Section(titleKey: "debug_section_osc", keys: [
-            "checkbox_show_onscreen_controls", "seekbar_osc_opacity", "osc_preview", "checkbox_hide_osc_when_has_gamepad",
-            "checkbox_vibrate_osc", "checkbox_only_show_L3R3", "checkbox_show_guide_button", "checkbox_enable_analog_stick_new",
-            "seekbar_osc_free_analog_stick_opacity", "option_reset_osc_preference",
         ]),
         Section(titleKey: "settings_section_physical_keyboard", keys: [
             "checkbox_force_qwerty", "checkbox_right_alt_as_meta", "checkbox_ignore_synth_events", "checkbox_enable_commit_text",

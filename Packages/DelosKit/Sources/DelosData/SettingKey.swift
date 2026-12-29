@@ -104,14 +104,6 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case geranosOpacity = "seekbar_geranos_opacity"
     case geranosToggles = "checkbox_geranos_toggle"
     case geranosHaptics = "checkbox_geranos_haptics"
-    case showOnscreenControls = "checkbox_show_onscreen_controls"
-    case hideOscWhenHasGamepad = "checkbox_hide_osc_when_has_gamepad"
-    case vibrateOsc = "checkbox_vibrate_osc"
-    case onlyShowL3R3 = "checkbox_only_show_L3R3"
-    case showGuideButton = "checkbox_show_guide_button"
-    case oscOpacity = "seekbar_osc_opacity"
-    case freeAnalogStick = "checkbox_enable_analog_stick_new"
-    case freeAnalogStickOpacity = "seekbar_osc_free_analog_stick_opacity"
     case enableClearDefaultSpecialButton = "checkbox_enable_clear_default_special_button"
     case vibrateKeyboard = "checkbox_vibrate_keyboard"
     case enableTouchSensitivity = "checkbox_enable_touch_sensitivity"
@@ -213,14 +205,6 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .geranosSensitivity, .geranosSize: .int(100)
         case .geranosDeadZone: .int(25)
         case .geranosOpacity: .int(75)
-        case .showOnscreenControls: .bool(false)
-        case .hideOscWhenHasGamepad: .bool(true)
-        case .vibrateOsc: .bool(true)
-        case .onlyShowL3R3: .bool(false)
-        case .showGuideButton: .bool(true)
-        case .oscOpacity: .int(90)
-        case .freeAnalogStick: .bool(false)
-        case .freeAnalogStickOpacity: .int(20)
         case .enableClearDefaultSpecialButton: .bool(false)
         case .vibrateKeyboard: .bool(false)
         case .enableTouchSensitivity: .bool(false)
@@ -274,9 +258,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .geranosDeadZone: 0...40
         case .geranosSize: Self.geranosSizes
         case .geranosOpacity: 0...100
-        case .oscOpacity: 0...100
         case .statsSize: StatsSize.min...StatsSize.max
-        case .freeAnalogStickOpacity: 0...100
         case .touchSensitivityOpacityX: 10...300
         case .touchSensitivityOpacityY: 10...300
         case .touchpadSensitivityOpacity: 10...300

@@ -169,14 +169,14 @@ import Testing
         #expect(Set(keys).count == keys.count)
         #expect(GameSettingsOverride.Key.stream.first?.rawValue == SettingKey.aspectRatio.rawValue
             && GameSettingsOverride.Key.audio.map(\.rawValue) == ["list_audio_config", "checkbox_sound_on_device", "checkbox_host_audio"])
-        for key in ["list_audio_config", "checkbox_flip_face_buttons", "seekbar_osc_opacity", "controller_rumble_intensity", "ui_stats_position",
+        for key in ["list_audio_config", "checkbox_flip_face_buttons", "seekbar_geranos_opacity", "controller_rumble_intensity", "ui_stats_position",
                     "mouse_mode_list", "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "list_rumble_feel"] {
             #expect(GameSettingsOverride.Key(rawValue: key) != nil, "\(key)")
         }
         // App-wide: sounds, haptics, how the stream menu opens, actions and links, the Appearance tab, and the device's
         // external display (GameSettingsTest.kt:463-468)
         for key in ["ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe", "checkbox_back_game_bar", "link_test",
-                    "link_use_recommended", "import_special_button_file", "option_help_custom_keys", "option_reset_osc_preference",
+                    "link_use_recommended", "import_special_button_file", "option_help_custom_keys", 
                     "checkbox_disable_warnings", "checkbox_enable_fullexdisplay"] {
             #expect(GameSettingsOverride.Key(rawValue: key) == nil, "\(key)")
         }
@@ -211,7 +211,7 @@ import Testing
         var after = profile
         after.set(.audioConfiguration, .text("71"))
         after.set(.flipFaceButtons, .bool(true))
-        after.set(.oscOpacity, .int(40))
+        after.set(.geranosOpacity, .int(40))
         after.set(.controllerRumbleIntensity, .int(55))
         after.set(.statsPosition, .text(StatsPosition.bottomRight.rawValue))
         var game = GameSettingsOverride()
@@ -219,7 +219,7 @@ import Testing
         store.save(game, profile: "p", hostID: "pc", appID: 7)
         // What a launch reads (ShellActions.streamSettings): the profile's settings with the app's laid over them
         let launch = store.load(profile: "p", hostID: "pc", appID: 7).merged(onto: profile)
-        #expect(launch.text(.audioConfiguration) == "71" && launch.bool(.flipFaceButtons) && launch.int(.oscOpacity) == 40)
+        #expect(launch.text(.audioConfiguration) == "71" && launch.bool(.flipFaceButtons) && launch.int(.geranosOpacity) == 40)
         #expect(launch.rumble.controllerIntensity == 55 && launch.statsPosition == .bottomRight)
         let other = store.load(profile: "p", hostID: "pc", appID: 8).merged(onto: profile)
         #expect(other == profile)
@@ -265,15 +265,15 @@ import Testing
         let suite = "delos.tests.\(UUID().uuidString)"
         let games = GameSettingsStore(suiteName: suite), streams = StreamSettingsStore(suiteName: suite)
         MenuSaveRule.save([
-            SettingKey.touchMode.rawValue: .text("1"), SettingKey.oscOpacity.rawValue: .int(70), SettingKey.upscaler.rawValue: .bool(true),
+            SettingKey.touchMode.rawValue: .text("1"), SettingKey.geranosOpacity.rawValue: .int(70), SettingKey.upscaler.rawValue: .bool(true),
             SettingKey.upscalerSharpness.rawValue: .int(80),
         ].merging(MenuSaveRule.values(.full)) { a, _ in a }, profile: "p", hostID: "pc", appID: 7, streams: streams, games: games)
         let kept = games.load(profile: "p", hostID: "pc", appID: 7)
-        #expect(kept.values[SettingKey.oscOpacity.rawValue] == .int(70) && kept.values[SettingKey.upscaler.rawValue] == .bool(true))
+        #expect(kept.values[SettingKey.geranosOpacity.rawValue] == .int(70) && kept.values[SettingKey.upscaler.rawValue] == .bool(true))
         #expect(kept.values[SettingKey.touchMode.rawValue] == .text("1") && kept.values[SettingKey.upscalerSharpness.rawValue] == .int(80))
         #expect(kept.values["checkbox_enable_perf_overlay"] == .bool(true))
         let profile = streams.load(profile: "p")
-        #expect(profile.text(.touchMode) == SettingKey.touchMode.defaultValue.text && profile.int(.oscOpacity) == SettingKey.oscOpacity.defaultValue.int)
+        #expect(profile.text(.touchMode) == SettingKey.touchMode.defaultValue.text && profile.int(.geranosOpacity) == SettingKey.geranosOpacity.defaultValue.int)
         #expect(!profile.bool(.upscaler) && profile.statisticsOverlay == .off)
         // Another app stays untouched; a stream without its app writes the profile
         MenuSaveRule.save([SettingKey.gyroSmoothing.rawValue: .int(20)], profile: "p", hostID: nil, appID: nil, streams: streams, games: games)

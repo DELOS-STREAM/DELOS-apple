@@ -10310,71 +10310,6 @@
         }
       }
     },
-    "category_on_screen_controls_settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nastavení ovládání na obrazovce"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einstellungen der Bildschirmsteuerung"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On-screen Controls Settings"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajustes de los controles en pantalla"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réglages des commandes à l’écran"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面上のコントロール設定"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 컨트롤 설정"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configurações dos controles na tela"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Налаштування екранних елементів керування"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "屏幕按键设置"
-          }
-        }
-      }
-    },
     "category_perf_monitor_settings": {
       "extractionState": "manual",
       "localizations": {
@@ -10826,266 +10761,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "开启"
-          }
-        }
-      }
-    },
-    "configuration_mode_disable_enable_buttons": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Režim zapínání a vypínání tlačítek"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modus: Tasten aktivieren/deaktivieren"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enable/Disable buttons mode"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modo de activar/desactivar botones"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mode activation/désactivation des boutons"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ボタン有効/無効モード"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "버튼 켜기/끄기 모드"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modo de ativar/desativar botões"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Режим вмикання/вимикання кнопок"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "启用/禁用按键模式"
-          }
-        }
-      }
-    },
-    "configuration_mode_exiting": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukončuji režim úprav"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Konfigurationsmodus wird beendet"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exiting configuration mode"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saliendo del modo de configuración"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sortie du mode configuration"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "設定モードを終了しています"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "구성 모드를 종료하는 중"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saindo do modo de configuração"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вихід із режиму налаштування"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在退出配置模式"
-          }
-        }
-      }
-    },
-    "configuration_mode_move_buttons": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Režim přesouvání tlačítek"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modus: Tasten verschieben"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move buttons mode"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modo de mover botones"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mode déplacement des boutons"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ボタン移動モード"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "버튼 이동 모드"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modo de mover botões"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Режим переміщення кнопок"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移动按键模式"
-          }
-        }
-      }
-    },
-    "configuration_mode_resize_buttons": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Režim změny velikosti tlačítek"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modus: Tastengröße ändern"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resize buttons mode"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modo de cambiar tamaño de botones"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mode redimensionnement des boutons"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ボタンサイズ変更モード"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "버튼 크기 조절 모드"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modo de redimensionar botões"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Режим зміни розміру кнопок"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "调整按键大小模式"
           }
         }
       }
@@ -16605,61 +16280,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tvoje ovládání na obrazovce bez streamu: vyzkoušej každé tlačítko, D-pad i sticky, nic se neodesílá. Ozubené kolo v rohu upravuje rozložení stejně jako ve streamu."
+            "value": "Tvoje ovládání na obrazovce bez streamu: vyzkoušej každé tlačítko, D-pad i sticky, nic se neodesílá."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine Bildschirmsteuerung ohne Stream: Probiere jede Taste, das Steuerkreuz und die Sticks aus, es wird nichts gesendet. Das Zahnrad in der Ecke bearbeitet das Layout, wie im Stream."
+            "value": "Deine Bildschirmsteuerung ohne Stream: Probiere jede Taste, das Steuerkreuz und die Sticks aus, es wird nichts gesendet."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your on-screen controls without a stream: try every button, the D-pad and the sticks, nothing is sent. The gear in the corner edits the layout, as in a stream."
+            "value": "Your on-screen controls without a stream: try every button, the D-pad and the sticks, nothing is sent."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tus controles en pantalla sin un stream: prueba cada botón, la cruceta y los sticks; no se envía nada. El engranaje de la esquina edita la distribución, como en un stream."
+            "value": "Tus controles en pantalla sin un stream: prueba cada botón, la cruceta y los sticks; no se envía nada."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tes commandes à l’écran sans stream : essaie chaque bouton, la croix directionnelle et les sticks, rien n’est envoyé. L’engrenage dans le coin modifie la disposition, comme pendant un stream."
+            "value": "Tes commandes à l’écran sans stream : essaie chaque bouton, la croix directionnelle et les sticks, rien n’est envoyé."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ストリームなしで画面上のコントロールを試せます。すべてのボタン、十字キー、スティックを試せますが、何も送信されません。隅の歯車で、ストリーム中と同様にレイアウトを編集できます。"
+            "value": "ストリームなしで画面上のコントロールを試せます。すべてのボタン、十字キー、スティックを試せますが、何も送信されません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "스트림 없이 화면 컨트롤을 써 볼 수 있어요. 모든 버튼, 방향 패드, 스틱을 시험해 보세요. 아무것도 전송되지 않아요. 모서리의 톱니바퀴로 스트림에서처럼 레이아웃을 편집해요."
+            "value": "스트림 없이 화면 컨트롤을 써 볼 수 있어요. 모든 버튼, 방향 패드, 스틱을 시험해 보세요. 아무것도 전송되지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seus controles na tela sem um stream: teste cada botão, o direcional e os analógicos, nada é enviado. A engrenagem no canto edita o layout, como em um stream."
+            "value": "Seus controles na tela sem um stream: teste cada botão, o direcional e os analógicos, nada é enviado."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Твої екранні елементи керування без стріму: пробуй кожну кнопку, D-pad і стіки, нічого не надсилається. Шестерня в кутку змінює розкладку, як у стрімі."
+            "value": "Твої екранні елементи керування без стріму: пробуй кожну кнопку, D-pad і стіки, нічого не надсилається."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不串流也能使用你的屏幕按键：试试每个按键、方向键和摇杆，不会发送任何内容。角落的齿轮可编辑布局，与串流中一致。"
+            "value": "不串流也能使用你的屏幕按键：试试每个按键、方向键和摇杆，不会发送任何内容。"
           }
         }
       }
@@ -31122,71 +30797,6 @@
         }
       }
     },
-    "dialog_title_osc_opacity": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Změnit neprůhlednost"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deckkraft ändern"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Change opacity"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cambiar opacidad"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changer l’opacité"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不透明度を変更"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "투명도 변경"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alterar opacidade"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Змінити непрозорість"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更改不透明度"
-          }
-        }
-      }
-    },
     "discord_presence_description": {
       "extractionState": "manual",
       "localizations": {
@@ -41938,71 +41548,6 @@
         }
       }
     },
-    "help_checkbox_enable_analog_stick_new": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Umožní, aby se střed každé virtuální páčky posouval v její oblasti, místo aby zůstal pevný. Použij to, pokud ti palec přirozeně dopadá na různá místa."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erlaubt, dass sich die Mitte jedes virtuellen Sticks innerhalb seines Bereichs verschiebt, statt fest zu bleiben. Nutze es, wenn dein Daumen natürlich an unterschiedlichen Stellen landet."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allows each virtual stick's center to move within its control area rather than remain fixed. Use it if your thumb naturally lands in different places."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permite que el centro de cada stick virtual se mueva dentro de su zona de control en lugar de quedarse fijo. Úsalo si tu pulgar suele caer en sitios distintos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permet au centre de chaque stick virtuel de se déplacer dans sa zone de commande au lieu de rester fixe. Utile si ton pouce ne se pose pas toujours au même endroit."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "各仮想スティックの中心を固定せず、操作エリア内で移動できるようにします。親指を置く位置が毎回異なる場合に使用してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "각 가상 스틱의 중심이 고정되지 않고 컨트롤 영역 안에서 움직일 수 있게 해요. 엄지가 자연스럽게 닿는 위치가 매번 다르면 사용해 보세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permite que o centro de cada analógico virtual se mova dentro da sua área de controle, em vez de ficar fixo. Use se seu polegar costuma pousar em lugares diferentes."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Дозволяє центру кожного віртуального стіка переміщатися в межах його зони, а не лишатися нерухомим. Використовуй, якщо великий палець щоразу опиняється в різних місцях."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允许每个虚拟摇杆的中心在其控制区域内移动，而不是固定不动。如果拇指落点经常不同，可以使用此项。"
-          }
-        }
-      }
-    },
     "help_checkbox_enable_clear_default_special_button": {
       "extractionState": "manual",
       "localizations": {
@@ -42919,61 +42464,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prohodí A s B a X s Y pro vstup do hry a ovládání na obrazovce podle rozložení tlačítek Nintendo. Navigace v menu aplikace DELOS se nemění."
+            "value": "Prohodí A s B a X s Y pro vstup do hry podle rozložení tlačítek Nintendo. Navigace v menu aplikace DELOS ani dotykové ovládání se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tauscht A mit B und X mit Y für Spieleingaben und die Bildschirmsteuerung, passend zur Nintendo-Tastenanordnung. Die Navigation in den DELOS-Menüs bleibt unverändert."
+            "value": "Tauscht A mit B und X mit Y für Spieleingaben, passend zur Nintendo-Tastenanordnung. Die Navigation in den DELOS-Menüs und die Touch-Steuerung bleiben unverändert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swaps A with B and X with Y for game input and on-screen controls, matching the Nintendo button arrangement. Navigation in DELOS menus is unchanged."
+            "value": "Swaps A with B and X with Y for game input, matching the Nintendo button arrangement. Navigation in DELOS menus and the touch controls are unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Intercambia A con B y X con Y en la entrada del juego y los controles en pantalla, según la disposición de botones de Nintendo. La navegación por los menús de DELOS no cambia."
+            "value": "Intercambia A con B y X con Y en la entrada del juego, según la disposición de botones de Nintendo. La navegación por los menús de DELOS y los controles táctiles no cambian."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inverse A et B ainsi que X et Y pour les entrées de jeu et les commandes à l'écran, selon la disposition des boutons Nintendo. La navigation dans les menus de l'app DELOS ne change pas."
+            "value": "Inverse A et B ainsi que X et Y pour les entrées de jeu, selon la disposition des boutons Nintendo. La navigation dans les menus de l'app DELOS et les commandes tactiles ne changent pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ゲーム入力と画面上のコントロールでAとB、XとYを入れ替え、Nintendo のボタン配置に合わせます。 DELOS のメニュー操作は変わりません。"
+            "value": "ゲーム入力でAとB、XとYを入れ替え、Nintendo のボタン配置に合わせます。 DELOS のメニュー操作とタッチコントロールは変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "게임 입력과 화면 컨트롤에서 A와 B, X와 Y를 바꿔 Nintendo 버튼 배치에 맞춰요. DELOS 메뉴 탐색은 바뀌지 않아요."
+            "value": "게임 입력에서 A와 B, X와 Y를 바꿔 Nintendo 버튼 배치에 맞춰요. DELOS 메뉴 탐색과 터치 컨트롤은 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Troca A por B e X por Y na entrada do jogo e nos controles na tela, seguindo o layout de botões da Nintendo. A navegação nos menus do app DELOS não muda."
+            "value": "Troca A por B e X por Y na entrada do jogo, seguindo o layout de botões da Nintendo. A navegação nos menus do app DELOS e os controles por toque não mudam."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Міняє місцями A з B та X з Y для ігрового введення й екранного керування, як у розкладці кнопок Nintendo. Навігація в меню DELOS не змінюється."
+            "value": "Міняє місцями A з B та X з Y для ігрового введення, як у розкладці кнопок Nintendo. Навігація в меню DELOS і сенсорне керування не змінюються."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在游戏输入和屏幕按键中交换A与B、X与Y，以符合Nintendo的按键布局。 DELOS 菜单中的导航不受影响。"
+            "value": "在游戏输入中交换A与B、X与Y，以符合Nintendo的按键布局。 DELOS 菜单中的导航和触摸控制不受影响。"
           }
         }
       }
@@ -43309,61 +42854,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nové dotykové ovládání pro hraní na telefonu nebo tabletu. Stick se objeví pod levým palcem, tah vpravo otáčí kamerou a tah přes tlačítko ho nikdy nezmáčkne. Nahrazuje gamepad na obrazovce a schová se, když je připojený skutečný gamepad."
+            "value": "Dotykové ovládání (beta): stick a tlačítka na obrazovce pro hraní bez gamepadu. Stick se objeví pod levým palcem, tah vpravo otáčí kamerou a tah přes tlačítko ho nikdy nezmáčkne. Schová se, když je připojený gamepad; ukázat nebo schovat ho můžeš i v menu streamu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Neue Touch-Steuerung zum Spielen auf dem Telefon oder Tablet. Der Stick erscheint unter dem linken Daumen, ein Wisch auf der rechten Seite dreht die Kamera, und ein Wisch über eine Taste drückt sie nie. Sie ersetzen die Bildschirmsteuerung und werden ausgeblendet, solange ein Controller angeschlossen ist."
+            "value": "Touch-Steuerung (Beta): ein Stick und Tasten auf dem Bildschirm zum Spielen ohne Controller. Der Stick erscheint unter dem linken Daumen, ein Wisch auf der rechten Seite dreht die Kamera, und ein Wisch über eine Taste drückt sie nie. Sie wird ausgeblendet, solange ein Controller angeschlossen ist; im Stream-Menü lässt sie sich ein- und ausblenden."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New touch controls made for playing on a phone or a tablet. The stick appears under your left thumb, a swipe on the right turns the camera, and a swipe over a button never presses it. They replace the on-screen gamepad and hide while a controller is connected."
+            "value": "Touch controls (beta): a stick and buttons on the screen for playing without a gamepad. The stick appears under your left thumb, a swipe on the right turns the camera, and a swipe over a button never presses it. They hide while a controller is connected; the stream menu can show or hide them."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nuevos controles táctiles para jugar en el teléfono o en una tablet. El stick aparece bajo el pulgar izquierdo, un deslizamiento en el lado derecho gira la cámara y un deslizamiento sobre un botón nunca lo pulsa. Reemplazan al mando en pantalla y se ocultan mientras hay un mando conectado."
+            "value": "Controles táctiles (beta): un stick y botones en la pantalla para jugar sin mando. El stick aparece bajo el pulgar izquierdo, un deslizamiento en el lado derecho gira la cámara y un deslizamiento sobre un botón nunca lo pulsa. Se ocultan mientras hay un mando conectado; el menú del stream permite mostrarlos u ocultarlos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nouvelles commandes tactiles pour jouer sur un téléphone ou une tablette. Le stick apparaît sous le pouce gauche, un glissement du côté droit tourne la caméra et un glissement sur un bouton ne l’appuie jamais. Elles remplacent la manette à l’écran et se masquent tant qu’une manette est connectée."
+            "value": "Commandes tactiles (bêta) : un stick et des boutons à l’écran pour jouer sans manette. Le stick apparaît sous le pouce gauche, un glissement du côté droit tourne la caméra et un glissement sur un bouton ne l’appuie jamais. Elles se masquent tant qu’une manette est connectée ; le menu du stream peut les afficher ou les masquer."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "スマートフォンやタブレットでのプレイ向けの新しいタッチコントロールです。スティックは左の親指の下に現れ、右側をスワイプするとカメラが回ります。ボタンの上をスワイプしてもボタンは押されません。画面上のコントローラーを置き換え、コントローラーを接続している間は隠れます。"
+            "value": "タッチコントロール（ベータ版）：コントローラーなしで遊ぶための画面上のスティックとボタンです。スティックは左の親指の下に現れ、右側をスワイプするとカメラが回ります。ボタンの上をスワイプしてもボタンは押されません。コントローラーを接続している間は隠れます。ストリームメニューで表示と非表示を切り替えられます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "휴대폰이나 태블릿에서 플레이하기 위한 새로운 터치 컨트롤이에요. 스틱은 왼쪽 엄지 아래에 나타나고, 화면 오른쪽을 스와이프하면 카메라가 돌아가요. 버튼 위를 스와이프해도 버튼은 눌리지 않아요. 화면 게임패드를 대신하며, 컨트롤러가 연결되어 있는 동안 숨겨져요."
+            "value": "터치 컨트롤(베타): 컨트롤러 없이 플레이하기 위한 화면의 스틱과 버튼이에요. 스틱은 왼쪽 엄지 아래에 나타나고, 화면 오른쪽을 스와이프하면 카메라가 돌아가요. 버튼 위를 스와이프해도 버튼은 눌리지 않아요. 컨트롤러가 연결되어 있는 동안 숨겨지며, 스트림 메뉴에서 표시하거나 숨길 수 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Novos controles por toque para jogar no celular ou em um tablet. O analógico aparece sob o polegar esquerdo, um deslize no lado direito gira a câmera e um deslize sobre um botão nunca o pressiona. Eles substituem o controle na tela e ficam ocultos enquanto um controle está conectado."
+            "value": "Controles por toque (beta): um analógico e botões na tela para jogar sem controle. O analógico aparece sob o polegar esquerdo, um deslize no lado direito gira a câmera e um deslize sobre um botão nunca o pressiona. Eles ficam ocultos enquanto um controle está conectado; o menu do stream pode mostrá-los ou ocultá-los."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нове сенсорне керування для гри на телефоні чи планшеті. Стік з’являється під лівим великим пальцем, свайп у правій частині екрана повертає камеру, а свайп по кнопці ніколи її не натискає. Воно замінює екранний контролер і ховається, доки підключено контролер."
+            "value": "Сенсорне керування (бета): стік і кнопки на екрані для гри без контролера. Стік з’являється під лівим великим пальцем, свайп у правій частині екрана повертає камеру, а свайп по кнопці ніколи її не натискає. Воно ховається, доки підключено контролер; показати або сховати його можна в меню стріму."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "专为在手机或平板上游玩打造的全新触摸控制。摇杆出现在左手拇指下方，在屏幕右侧滑动可转动视角，在按钮上滑动则不会按下它。它们取代屏幕手柄，并在连接控制器时隐藏。"
+            "value": "触摸控制（测试版）：屏幕上的摇杆和按键，无需手柄即可游玩。摇杆出现在左手拇指下方，在屏幕右侧滑动可转动视角，在按钮上滑动则不会按下它。连接手柄时会隐藏；也可以在串流菜单中显示或隐藏。"
           }
         }
       }
@@ -43494,6 +43039,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "向上滑动看向下方，向下滑动看向上方。"
+          }
+        }
+      }
+    },
+    "help_checkbox_geranos_rumble": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Když hraješ dotykem, přehrává vibrace ze hry tohle zařízení. S připojeným gamepadem vibruje místo něj gamepad."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Gerät vibriert für das Spiel, während du per Touch spielst. Ist ein Gamepad verbunden, vibriert stattdessen das Gamepad."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device vibrates for the game while you play with the touch controls. With a gamepad connected, the gamepad vibrates instead."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo vibra con el juego mientras juegas con los controles táctiles. Con un mando conectado, vibra el mando."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet appareil vibre pour le jeu quand tu joues avec les commandes tactiles. Avec une manette connectée, c’est la manette qui vibre."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タッチコントロールで遊んでいる間、ゲームの振動をこのデバイスで再現します。コントローラーを接続しているときは、コントローラーが振動します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터치 컨트롤로 플레이하는 동안 게임의 진동이 이 기기에서 울려요. 게임패드가 연결되어 있으면 게임패드가 대신 진동해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo vibra com o jogo enquanto você joga com os controles por toque. Com um controle conectado, é o controle que vibra."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей пристрій вібрує за гру, поки ти граєш із сенсорним керуванням. Якщо підключено контролер, вібрує контролер."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用触摸控制游玩时，此设备会随游戏震动。连接手柄后，改由手柄震动。"
           }
         }
       }
@@ -43953,71 +43563,6 @@
         }
       }
     },
-    "help_checkbox_only_show_L3R3": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nahradí celý virtuální gamepad jen tlačítky L3 a R3 (stisk páček). Hodí se, když tato tlačítka potřebuješ na obrazovce, ale k pohybu používáš jiné ovládání."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ersetzt das vollständige virtuelle Gamepad durch nur L3 und R3, die Stick-Klick-Tasten. Praktisch, wenn du diese Tasten auf dem Bildschirm brauchst, dich aber anders fortbewegst."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Replaces the full virtual gamepad with only L3 and R3, the stick-click buttons. Useful when you need these buttons on screen but use other controls for movement."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sustituye el mando virtual completo por solo L3 y R3, los botones de pulsar los sticks. Útil si necesitas estos botones en pantalla pero usas otros controles para moverte."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remplace la manette virtuelle complète par seulement L3 et R3, les boutons de clic des sticks. Pratique si tu as besoin de ces boutons à l'écran mais utilises d'autres commandes pour te déplacer."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "フルの仮想コントローラーの代わりに、スティック押し込みボタンのL3とR3のみを表示します。これらのボタンを画面に置きたいが、移動には他の操作方法を使う場合に便利です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "전체 가상 게임패드 대신 스틱 클릭 버튼인 L3과 R3만 표시해요. 이 버튼은 화면에 필요하지만 이동에는 다른 컨트롤을 쓸 때 유용해요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Substitui o controle virtual completo apenas por L3 e R3, os botões de clique dos analógicos. Útil quando você precisa desses botões na tela, mas usa outros controles para se mover."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Замінює повний віртуальний геймпад лише кнопками L3 і R3 (натискання стіків). Зручно, коли ці кнопки потрібні на екрані, а для руху використовуєш інші елементи керування."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用仅含 L3 和 R3（摇杆按下键）的按键替代完整虚拟手柄。适合需要在屏幕上使用这两个键、但用其他方式控制移动的情况。"
-          }
-        }
-      }
-    },
     "help_checkbox_prevent_packet_loss": {
       "extractionState": "manual",
       "localizations": {
@@ -44274,136 +43819,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在此设备上用我们自己开发的超分 DELOS Pearl 放大较低分辨率的串流。我们亲自训练的小型神经网络 Nacre 会根据画面的每个部分和串流码率进行调整：清除压缩痕迹，同时保持纹理清晰。会占用 GPU。在串流菜单中的更改会为该应用保存。"
-          }
-        }
-      }
-    },
-    "help_checkbox_show_guide_button": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Přidá na virtuální gamepad tlačítko Guide/Home. Co otevře, záleží na PC a platformě; nezaručuje dostupnost konkrétního overlaye."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fügt dem virtuellen Gamepad eine Guide-/Home-Taste hinzu. Was die Taste öffnet, hängt vom PC und der Plattform ab; ein bestimmtes Overlay ist damit nicht garantiert verfügbar."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adds a Guide/Home button to the virtual gamepad. What the button opens depends on the host and platform; it does not guarantee that a particular overlay is available."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añade un botón Guide/Home al mando virtual. Lo que abre depende del host y la plataforma; no garantiza que haya disponible una superposición concreta."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajoute un bouton Guide/Accueil à la manette virtuelle. Ce que le bouton ouvre dépend de l'hôte et de la plateforme ; il ne garantit pas qu'un overlay particulier soit disponible."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仮想コントローラーにGuide/Homeボタンを追加します。ボタンで開くものはホストとプラットフォームによって異なり、特定のオーバーレイが使えるとは限りません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가상 게임패드에 Guide/Home 버튼을 추가해요. 버튼으로 열리는 항목은 PC와 플랫폼에 따라 달라지며, 특정 오버레이를 사용할 수 있다는 보장은 없어요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adiciona um botão Guide/Home ao controle virtual. O que o botão abre depende do PC e da plataforma; não há garantia de que uma sobreposição específica esteja disponível."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Додає до віртуального геймпада кнопку Guide/Home. Що вона відкриває, залежить від ПК і платформи; це не гарантує наявності певного оверлея."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在虚拟手柄上添加 Guide/Home 按键。按键打开的内容取决于电脑和平台；不保证某个特定浮层可用。"
-          }
-        }
-      }
-    },
-    "help_checkbox_show_onscreen_controls": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí nad videem virtuální gamepad pro hraní dotykem. Toto ovládání lze během hraní zobrazit nebo skrýt i v menu streamu."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigt ein virtuelles Gamepad über dem Video für das Spielen per Touch. Über das Stream-Menü kannst du diese Steuerung auch während des Spielens ein- oder ausblenden."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Displays a virtual gamepad over the video for touch play. The stream menu can also show or hide these controls during play."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra un mando virtual sobre el vídeo para jugar con la pantalla táctil. El menú del stream también puede mostrar u ocultar estos controles durante la partida."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affiche une manette virtuelle par-dessus la vidéo pour jouer au tactile. Le menu du stream permet aussi d'afficher ou de masquer ces commandes en cours de partie."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "タッチ操作用に、映像の上に仮想コントローラーを表示します。プレイ中はストリームメニューからも表示・非表示を切り替えられます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "터치 플레이를 위해 영상 위에 가상 게임패드를 표시해요. 플레이 중에 스트림 메뉴에서도 이 컨트롤을 표시하거나 숨길 수 있어요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exibe um controle virtual sobre o vídeo para jogar pelo toque. O menu do stream também pode mostrar ou ocultar esses controles durante o jogo."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показує віртуальний геймпад поверх відео для гри дотиками. Меню стріму також може показувати або приховувати ці елементи під час гри."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在画面上显示虚拟手柄，用于触控游玩。游玩时也可以通过串流菜单显示或隐藏这些按键。"
           }
         }
       }
@@ -44859,71 +44274,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "点按屏幕键盘按键时，通过此设备的振动马达提供触感反馈。不会改变游戏震动或实体键盘输入。"
-          }
-        }
-      }
-    },
-    "help_checkbox_vibrate_osc": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Při stisku tlačítek virtuálního gamepadu dává odezvu vibračním motorem tohoto zařízení. Neovládá vibrace posílané hrou."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gibt beim Drücken von Tasten des virtuellen Gamepads haptisches Feedback über den Vibrationsmotor dieses Geräts. Das steuert nicht die Vibration, die das Spiel sendet."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gives touch feedback through this device's vibration motor when you press virtual gamepad buttons. This does not control rumble sent by the game."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Da respuesta táctil con el motor de vibración de este dispositivo al pulsar botones del mando virtual. No controla la vibración enviada por el juego."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Donne un retour tactile via le moteur de vibration de cet appareil quand tu appuies sur les boutons de la manette virtuelle. Cela ne contrôle pas les vibrations envoyées par le jeu."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仮想コントローラーのボタンを押したときに、このデバイスの振動モーターでタッチフィードバックを返します。ゲームから送られる振動は制御しません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가상 게임패드 버튼을 누르면 이 기기의 진동 모터로 터치 피드백을 줘요. 게임이 보내는 럼블은 제어하지 않아요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dá resposta tátil pelo motor de vibração deste dispositivo ao pressionar botões do controle virtual. Isso não controla a vibração enviada pelo jogo."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Дає тактильний відгук через вібромотор цього пристрою, коли ти натискаєш кнопки віртуального геймпада. Це не керує вібрацією, яку надсилає гра."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按下虚拟手柄按键时，通过此设备的振动马达提供触感反馈。这不控制游戏发送的震动。"
           }
         }
       }
@@ -52468,71 +51818,6 @@
         }
       }
     },
-    "help_option_reset_osc_preference": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Okamžitě vrátí velikosti a pozice virtuálního gamepadu v tomto profilu na výchozí hodnoty. Ostatní profily zůstanou beze změny. Použij to, pokud se upravené rozložení stalo těžko použitelným."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Setzt Größe und Position der virtuellen Gamepad-Elemente dieses Profils sofort auf die Standardwerte zurück. Andere Profile bleiben unverändert. Nutze das, wenn ein angepasstes Layout schwer bedienbar geworden ist."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Immediately resets this profile's virtual gamepad sizes and positions to their defaults. Other profiles are unaffected; use this if a customized layout has become difficult to use."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restablece de inmediato los tamaños y posiciones del mando virtual de este perfil a sus valores predeterminados. Los demás perfiles no se ven afectados; úsalo si un diseño personalizado se ha vuelto difícil de usar."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réinitialise immédiatement la taille et la position des commandes de la manette virtuelle de ce profil. Les autres profils ne sont pas modifiés. Utilise cette option si une disposition personnalisée est devenue difficile à utiliser."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このプロフィールの仮想コントローラーのサイズと位置をすぐに初期設定に戻します。ほかのプロフィールには影響しません。カスタマイズしたレイアウトが使いにくくなった場合に使用してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 프로필의 가상 게임패드 크기와 위치를 즉시 기본값으로 초기화해요. 다른 프로필에는 영향이 없어요. 사용자 지정 레이아웃이 사용하기 어려워졌을 때 사용하세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redefine imediatamente os tamanhos e posições do controle virtual deste perfil para os padrões. Outros perfis não são afetados; use isto se um layout personalizado ficou difícil de usar."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Одразу скидає розміри й розташування віртуального геймпада цього профілю до типових. Інші профілі не змінюються; скористайся цим, якщо налаштованим макетом стало важко користуватися."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "立即将此个人资料的虚拟手柄大小和位置恢复为默认值。其他个人资料不受影响；如果自定义布局变得难以使用，可使用此项。"
-          }
-        }
-      }
-    },
     "help_pref_debug_info": {
       "extractionState": "manual",
       "localizations": {
@@ -53439,136 +52724,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "启用手动键盘尺寸时，设置完整键盘的宽度。加宽可增大按键间距，缩窄可让按键更易触及。"
-          }
-        }
-      }
-    },
-    "help_seekbar_osc_free_analog_stick_opacity": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Určuje, jak viditelné je pozadí plovoucí páčky, když se jí nedotýkáš. Nižší hodnoty nechají víc obrazu volného; vyšší usnadní nalezení oblasti páčky."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Legt fest, wie sichtbar der Hintergrund des schwebenden Sticks ist, wenn du ihn nicht berührst. Niedrigere Werte lassen mehr vom Bild frei; höhere machen den Stick-Bereich leichter auffindbar."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sets how visible the floating stick background is when you are not touching it. Lower values leave more of the picture clear; higher values make the stick area easier to find."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Define lo visible que es el fondo del stick flotante cuando no lo tocas. Los valores bajos dejan más imagen despejada; los altos hacen que la zona del stick se encuentre mejor."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Définit la visibilité du fond du stick flottant quand tu ne le touches pas. Une valeur faible dégage davantage l'image ; une valeur élevée rend la zone du stick plus facile à repérer."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "フローティングスティックの背景が、触れていないときにどの程度見えるかを設定します。低くすると映像が見やすくなり、高くするとスティックの位置が見つけやすくなります。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "터치하지 않을 때 플로팅 스틱 배경이 얼마나 보일지 설정해요. 값이 낮으면 화면이 더 잘 보이고, 높으면 스틱 영역을 찾기 쉬워요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Define a visibilidade do fundo do analógico flutuante quando você não está tocando nele. Valores menores deixam mais da imagem livre; valores maiores facilitam encontrar a área do analógico."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Визначає, наскільки помітне тло плаваючого стіка, коли ти його не торкаєшся. Менші значення лишають більше зображення відкритим; більші роблять зону стіка помітнішою."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置未触摸时浮动摇杆背景的可见程度。数值越低，画面越清晰；越高，摇杆区域越容易找到。"
-          }
-        }
-      }
-    },
-    "help_seekbar_osc_opacity": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Určuje neprůhlednost virtuálního gamepadu nad videem. Nižší hodnoty ukážou víc hry; vyšší usnadní hledání tlačítek. Neprůhlednost celé klávesnice se nastavuje zvlášť."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Legt fest, wie deckend das virtuelle Gamepad über dem Video erscheint. Niedrigere Werte zeigen mehr vom Spiel; höhere machen die Tasten leichter auffindbar. Die Deckkraft der vollständigen Tastatur ist separat einstellbar."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sets how opaque the virtual gamepad looks over the video. Lower values reveal more of the game; higher values make buttons easier to find. Full-keyboard opacity is separate."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Define la opacidad del mando virtual sobre el vídeo. Los valores bajos dejan ver más el juego; los altos hacen que los botones se encuentren mejor. La opacidad del teclado completo es independiente."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Définit l'opacité de la manette virtuelle par-dessus la vidéo. Une valeur faible laisse mieux voir le jeu ; une valeur élevée rend les boutons plus faciles à repérer. L'opacité du clavier complet se règle séparément."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "映像に重ねて表示する仮想コントローラーの不透明度を設定します。低くするとゲームがよく見え、高くするとボタンが見つけやすくなります。フルキーボードの不透明度は別の設定です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "영상 위에 표시되는 가상 게임패드의 불투명도를 설정해요. 값이 낮으면 게임이 더 많이 보이고, 높으면 버튼을 찾기 쉬워요. 전체 키보드 불투명도는 따로 설정해요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Define a opacidade do controle virtual sobre o vídeo. Valores menores mostram mais do jogo; valores maiores deixam os botões mais fáceis de encontrar. A opacidade do teclado completo é separada."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Визначає непрозорість віртуального геймпада поверх відео. Менші значення показують більше гри; більші роблять кнопки помітнішими. Непрозорість повної клавіатури налаштовується окремо."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置虚拟手柄在画面上的不透明度。数值越低，越能看到游戏；越高，按键越容易找到。完整键盘的不透明度单独设置。"
           }
         }
       }
@@ -96011,71 +95166,6 @@
         }
       }
     },
-    "settings_actions_osc_reset": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ovládání na obrazovce obnoveno"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildschirmsteuerung zurückgesetzt"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On-screen controls reset"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controles en pantalla restablecidos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Commandes à l’écran réinitialisées"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面上のコントロールをリセットしました"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 컨트롤을 초기화했어요"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controles na tela redefinidos"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Екранні елементи керування скинуто"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "屏幕按键已重置"
-          }
-        }
-      }
-    },
     "settings_actions_save": {
       "extractionState": "manual",
       "localizations": {
@@ -104420,71 +103510,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "需要关闭 Material You 配色。"
-          }
-        }
-      }
-    },
-    "settings_native_osc_opacity_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neprůhlednost ovládání na obrazovce"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deckkraft der Bildschirmsteuerung"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On-screen controls opacity"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opacidad de los controles en pantalla"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opacité des commandes à l’écran"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面上のコントロールの不透明度"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 컨트롤 투명도"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opacidade dos controles na tela"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Непрозорість екранних елементів керування"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "屏幕按键不透明度"
           }
         }
       }
@@ -125697,61 +124722,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Další ovládání streamu: schránka, příkazy PC, kombinace kláves, přiblížení, dotyk a ovládání na obrazovce. Akce se provedou hned."
+            "value": "Další ovládání streamu: schránka, příkazy PC, kombinace kláves, přiblížení a dotyk. Akce se provedou hned."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Weitere Steuerung: Zwischenablage, Host-Befehle, Tastenkürzel, Zoom, Touch, Bildschirmsteuerung. Wirkt sofort."
+            "value": "Weitere Steuerung: Zwischenablage, Host-Befehle, Tastenkürzel, Zoom und Touch. Wirkt sofort."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "More stream controls: clipboard, host commands, key combinations, zoom, touch and on-screen controls. Actions run at once."
+            "value": "More stream controls: clipboard, host commands, key combinations, zoom and touch. Actions run at once."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Más controles del stream: portapapeles, comandos del host, combinaciones de teclas, zoom, táctil y controles en pantalla. Las acciones se ejecutan al instante."
+            "value": "Más controles del stream: portapapeles, comandos del host, combinaciones de teclas, zoom y táctil. Las acciones se ejecutan al instante."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Presse-papiers, commandes PC, raccourcis, zoom, tactile et commandes à l’écran. Actions immédiates."
+            "value": "Presse-papiers, commandes PC, raccourcis, zoom et tactile. Actions immédiates."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ストリームのその他の操作：クリップボード、ホストコマンド、キーの組み合わせ、ズーム、タッチ、画面上のコントロール。操作はすぐに実行されます。"
+            "value": "ストリームのその他の操作：クリップボード、ホストコマンド、キーの組み合わせ、ズーム、タッチ。操作はすぐに実行されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "더 많은 스트림 컨트롤: 클립보드, 호스트 명령, 키 조합, 확대, 터치, 화면 컨트롤. 동작은 바로 실행돼요."
+            "value": "더 많은 스트림 컨트롤: 클립보드, 호스트 명령, 키 조합, 확대, 터치. 동작은 바로 실행돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Área de transferência, comandos do PC, atalhos, zoom, toque e controles virtuais. Ações imediatas."
+            "value": "Área de transferência, comandos do PC, atalhos, zoom e toque. Ações imediatas."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Більше елементів керування стрімом: буфер обміну, команди хоста, комбінації клавіш, масштаб, сенсор і екранні елементи керування. Дії виконуються одразу."
+            "value": "Більше елементів керування стрімом: буфер обміну, команди хоста, комбінації клавіш, масштаб і сенсор. Дії виконуються одразу."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更多串流控制：剪贴板、电脑端命令、组合键、缩放、触摸和屏幕按键。操作会立即执行。"
+            "value": "更多串流控制：剪贴板、电脑端命令、组合键、缩放和触摸。操作会立即执行。"
           }
         }
       }
@@ -125882,136 +124907,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "每个游戏帧显示的帧数：2× 让 30 fps 变成 60，4× 变成 120。"
-          }
-        }
-      }
-    },
-    "stream_help_on_screen_controls": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí nebo skryje virtuální gamepad; zůstane i příště. Neprůhlednost a rozložení se nastavují na záložce Ovládání."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Virtuelles Gamepad umschalten; gespeichert. Deckkraft und Layout unter Steuerung."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shows or hides the virtual gamepad; kept for later streams. Opacity and layout are set under Controls."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra u oculta el mando virtual; se guarda. La opacidad y la distribución se ajustan en Controles."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bascule la manette virtuelle ; gardé. Taille et opacité dans Commandes."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仮想コントローラーを表示または非表示にし、次回も保持します。不透明度とレイアウトは「操作」で設定します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가상 게임패드를 표시하거나 숨기며 저장돼요. 투명도와 레이아웃은 컨트롤에서 설정해요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra/oculta o controle virtual e salva. Ajuste aparência em Controles."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показує або ховає віртуальний контролер; зберігається. Прозорість і розкладка задаються в розділі «Керування»."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示或隐藏虚拟手柄，并保留设置。不透明度和布局在控制中设置。"
-          }
-        }
-      }
-    },
-    "stream_help_on_screen_controls_opacity": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neprůhlednost ovládání na obrazovce. Platí hned a uloží se, stejná hodnota jako v Nastavení."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deckkraft der Bildschirmsteuerung. Gilt sofort und speichert denselben Wert wie Einstellungen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opacity of the on-screen controls. Applies at once and is saved, the same value as in Settings."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opacidad de los controles en pantalla. Se aplica al instante y se guarda, el mismo valor que en Ajustes."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visibilité des commandes tactiles ; immédiate, gardée comme dans les Réglages."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面上のコントロールの不透明度です。すぐに反映され、保存されます。設定と同じ値です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 컨트롤의 투명도예요. 바로 적용되고 저장돼요. 설정과 같은 값이에요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transparência dos controles virtuais. Aplica e salva o mesmo valor de Configurações."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Непрозорість екранних елементів керування. Діє одразу й зберігається, те саме значення, що в налаштуваннях."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "屏幕按键的不透明度。立即生效并保存，与设置中的数值相同。"
           }
         }
       }
@@ -133292,71 +132187,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "神经模型"
-          }
-        }
-      }
-    },
-    "stream_menu_row_onscreen_controls": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ovládání na obrazovce"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildschirmsteuerung"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On-screen controls"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controles en pantalla"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Commandes à l’écran"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面上のコントロール"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 컨트롤"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controles na tela"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Екранні елементи керування"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "屏幕按键"
           }
         }
       }
@@ -142331,136 +141161,6 @@
         }
       }
     },
-    "summary_hide_osc_when_has_gamepad": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skryje ovládání na obrazovce, když je připojený fyzický gamepad"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Blendet die Bildschirmsteuerung aus, wenn ein physischer Controller verbunden ist"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide OSC when a physical controller is connected"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oculta los controles en pantalla cuando hay un mando físico conectado"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Masque l’OSC quand une manette physique est connectée"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "物理コントローラーが接続されているときはOSCを隠します"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "물리 컨트롤러가 연결되면 화면 컨트롤을 숨겨요"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oculta os controles na tela quando um controle físico está conectado"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ховати OSC, коли підключено фізичний контролер"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接实体手柄时隐藏屏幕按键"
-          }
-        }
-      }
-    },
-    "summary_osc_opacity": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Udělá ovládání na obrazovce víc nebo míň průhledné"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Macht die Bildschirmsteuerung mehr oder weniger transparent"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Make the on-screen controls more/less transparent"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hace los controles en pantalla más o menos transparentes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rend les commandes à l’écran plus ou moins transparentes"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面上のコントロールの透明度を調整します"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 컨트롤을 더 투명하게 또는 덜 투명하게 해요"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deixe os controles na tela mais ou menos transparentes"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Зроби екранні елементи керування більш або менш прозорими"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "调整屏幕按键的透明程度"
-          }
-        }
-      }
-    },
     "summary_pearl_net": {
       "extractionState": "manual",
       "localizations": {
@@ -147271,6 +145971,71 @@
         }
       }
     },
+    "title_checkbox_geranos_rumble": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrace ze hry"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielvibration"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game vibration"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibración del juego"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrations du jeu"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲームの振動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임 진동"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibração do jogo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вібрація гри"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "游戏震动"
+          }
+        }
+      }
+    },
     "title_checkbox_geranos_toggle": {
       "extractionState": "manual",
       "localizations": {
@@ -147921,71 +146686,6 @@
         }
       }
     },
-    "title_checkbox_show_onscreen_controls": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazit ovládání na obrazovce"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildschirmsteuerung anzeigen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show on-screen controls"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar controles en pantalla"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afficher les commandes à l’écran"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面上のコントロールを表示"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 컨트롤 표시"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar controles na tela"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показувати екранні елементи керування"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示屏幕按键"
-          }
-        }
-      }
-    },
     "title_checkbox_sound_on_device": {
       "extractionState": "manual",
       "localizations": {
@@ -148246,7 +146946,7 @@
         }
       }
     },
-    "title_checkbox_vibrate_osc": {
+    "title_checkbox_vibrate_keyboard": {
       "extractionState": "manual",
       "localizations": {
         "cs": {
@@ -149221,136 +147921,6 @@
         }
       }
     },
-    "title_free_analog_stick": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plovoucí sticky"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schwebende Sticks"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Floating sticks"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sticks flotantes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sticks flottants"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "フローティングスティック"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "플로팅 스틱"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analógicos flutuantes"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Плаваючі стіки"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "浮动摇杆"
-          }
-        }
-      }
-    },
-    "title_free_analog_stick_opacity": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pozadí plovoucího sticku"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hintergrund schwebender Sticks"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Floating stick background"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fondo del stick flotante"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fond du stick flottant"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "フローティングスティックの背景"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "플로팅 스틱 배경"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fundo do analógico flutuante"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тло плаваючого стіка"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "浮动摇杆背景"
-          }
-        }
-      }
-    },
     "title_full_range": {
       "extractionState": "manual",
       "localizations": {
@@ -149607,71 +148177,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "隐藏剪贴板预览"
-          }
-        }
-      }
-    },
-    "title_hide_osc_when_has_gamepad": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skrýt s gamepadem"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mit Controller ausblenden"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide with a controller"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar con un mando"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Masquer avec une manette"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コントローラー接続中は隠す"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "컨트롤러 연결 시 숨기기"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar com controle conectado"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ховати з контролером"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接手柄时隐藏"
           }
         }
       }
@@ -150261,71 +148766,6 @@
         }
       }
     },
-    "title_only_l3r3": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jen L3 a R3"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur L3 und R3"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only L3 and R3"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo L3 y R3"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seulement L3 et R3"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L3とR3のみ"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L3와 R3만"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apenas L3 e R3"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Лише L3 і R3"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅 L3 和 R3"
-          }
-        }
-      }
-    },
     "title_onscreen_keyboard_align_mode": {
       "extractionState": "manual",
       "localizations": {
@@ -150777,71 +149217,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "PyroWave 色彩细节"
-          }
-        }
-      }
-    },
-    "title_reset_osc": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resetovat ovládání na obrazovce"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildschirmsteuerung zurücksetzen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reset on-screen controls"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restablecer los controles en pantalla"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réinitialiser les commandes à l’écran"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面上のコントロールをリセット"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 컨트롤 초기화"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redefinir controles na tela"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скинути екранні елементи керування"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重置屏幕按键"
           }
         }
       }
@@ -151947,71 +150322,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "超采样质量"
-          }
-        }
-      }
-    },
-    "title_show_guide_button": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tlačítko Guide"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guide-Taste"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guide button"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Botón Guide"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bouton Guide"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ガイドボタン"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가이드 버튼"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Botão Guide"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Кнопка Guide"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guide 键"
           }
         }
       }
