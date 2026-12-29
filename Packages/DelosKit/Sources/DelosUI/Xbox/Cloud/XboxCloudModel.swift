@@ -152,7 +152,9 @@ enum XboxCloudIDs {
     private var library: any XboxLibrary { state.library }
     var player: XboxPlayer { world.source.player ?? XboxPlayer(world.source.account) }
     var games: [CloudGame] { state.page.games }
-    var recentGames: [CloudGame] { state.catalog.recentGames }
+    /// The games of the box "Continue playing", none where a low stage needs its room for the message of an empty list.
+    var recentGames: [CloudGame] { boxed ? state.catalog.recentGames : [] }
+    private var boxed = true
     var searching: Bool { state.search != nil }
     private var feedback: Feedback? { actions.layers.feedback }
     /// Nothing glides on Apple TV or with reduced motion: the page stands where it goes.
@@ -180,7 +182,10 @@ enum XboxCloudIDs {
     }
 
     func configure(_ stage: Stage, keyboard: Double, split: Bool) {
-        let layout = XboxCloudLayout(stage, hasRecent: !recentGames.isEmpty, columns: state.columns(XboxCloudLayout.kind(stage)), searching: searching, keyboard: keyboard, bare: split)
+        let recent = !state.catalog.recentGames.isEmpty
+        let layout = XboxCloudLayout.of(stage, recent: recent, empty: games.isEmpty, columns: state.columns(XboxCloudLayout.kind(stage)), searching: searching, keyboard: keyboard, bare: split)
+        let boxed = split || !recent || layout.hasRecent
+        if boxed != self.boxed { self.boxed = boxed }
         let turned = layout != self.layout || stage != self.stage
         // A check may have put other games before the one under the focus
         if case .recent(let id)? = XboxCloudIDs.place(focus.focused), let at = recentGames.firstIndex(where: { $0.id == id }) { state.recent = at }
@@ -428,7 +433,7 @@ enum XboxCloudIDs {
     }
 
     func pick(_ shelf: CloudShelf) {
-        let tabs = state.catalog.shelves, from = tabs.firstIndex(of: state.filter.shelf) ?? 0
+        let tabs = state.catalog.shelves(everything: state.filter.everything), from = tabs.firstIndex(of: state.filter.shelf) ?? 0
         guard shelf != state.filter.shelf else { return }
         let keep = scroll.y >= layout.fold - 1 ? layout.fold : 0
         state.focused = nil

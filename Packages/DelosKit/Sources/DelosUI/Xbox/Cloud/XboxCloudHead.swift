@@ -70,7 +70,7 @@ struct CloudPlayerStrip: View {
         if let time = library.time {
             let low = !time.unlimited && time.leftMinutes < cloudLowMinutes
             let title = time.unlimited ? L(layout.narrow ? "xbox_cloud_hours_free_short" : "xbox_cloud_hours_free")
-                // The words have no room there: "0 h 0 min" in the warning's colour
+                // The words have no room there: "0 min" in the warning's colour
                 : layout.narrow ? xboxTime(time.leftMinutes) : time.leftMinutes <= 0 ? L("xbox_cloud_hours_none") : L("xbox_cloud_hours_left", xboxTime(time.leftMinutes))
             part(title, color: low ? StatusColors.warnText(colors.dark) : colors.text) {
                 if let renewal = cloudRenewal(time, narrow: layout.narrow) { note(L(renewal)) }

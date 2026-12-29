@@ -1470,6 +1470,8 @@ public struct DelosRoot: View {
                     // Downloading artwork or looking up metadata: above the button hints on every screen (`ArtworkProgressBar`)
                     ShellProgressPill(shown: ShellProgress.shown(
                         artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress))
+                        // The cloud's covers have nothing to do with it
+                        .opacity(navigator.current == .xboxCloud ? 0 : 1)
                         // iPhone Duo: over the hints, in the clamshell too; what is open there has its place
                         .duoLayer { $0.lower ?? $0.layer }
                         .opacity(duo != nil && (librarySheetOpen || sideMenu != nil || layers.isOpen) ? 0 : 1)

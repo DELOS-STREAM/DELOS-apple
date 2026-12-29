@@ -136,7 +136,7 @@ private struct XboxCloudDashboard: View {
 
     var body: some View {
         let stage = stage, state = model.state
-        let shape = Shape(stage: stage, keyboard: keyboard, split: split, columns: state.columns(XboxCloudLayout.kind(stage)), recent: !model.recentGames.isEmpty,
+        let shape = Shape(stage: stage, keyboard: keyboard, split: split, columns: state.columns(XboxCloudLayout.kind(stage)), recent: !state.catalog.recentGames.isEmpty,
                           searching: model.searching, page: state.page.number, count: state.page.games.count)
         ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
@@ -660,7 +660,7 @@ private struct CloudTabs: View {
 
     var body: some View {
         let state = model.state, layout = model.layout, filter = state.filter, catalog = state.catalog
-        let tabs = catalog.shelves.filter(\.tab), scope = L(layout.narrow ? "xbox_cloud_only_mine_short" : "xbox_cloud_only_mine")
+        let tabs = catalog.shelves(everything: filter.everything).filter(\.tab), scope = L(layout.narrow ? "xbox_cloud_only_mine_short" : "xbox_cloud_only_mine")
         let padding = layout.narrow ? 16.0 : 24, count = groupedNumber(catalog.count(filter))
         let counted = !layout.compact
         // The tabs are never cut: where they need the room the badges go, then the switch's words, then they scroll
@@ -669,7 +669,7 @@ private struct CloudTabs: View {
                 : counted ? 10 + width(groupedNumber(catalog.count(filter.with { $0.shelf = shelf }))) : 0) + tabGap
         }
         let rest = 24 + (railed ? 0.0 : 2 * (FocusSpacing.air + 60)), words = 48 + 42 + width(scope), shoulders = 130.0
-        let badges = badges && row + shoulders + rest + words <= layout.width
+        let badges = badges && tabs.count > 1 && row + shoulders + rest + words <= layout.width
         let worded = row + rest + words <= layout.width
         let room = layout.width - rest - (worded ? words : 60)
         HStack(spacing: 0) {
@@ -677,7 +677,8 @@ private struct CloudTabs: View {
                 if row > room { ScrollView(.horizontal, showsIndicators: false) { pills(tabs, padding, count, badges) }.scrollEdgeFade(.horizontal, .tabs, growth: .row) }
                 else { pills(tabs, padding, count, badges) }
             }
-            .offset(x: badges ? -stage.px(ShoulderLabel.outset) : 0)
+            // The badge's border stands on the content's edge, on Apple TV the first tab's pill, inside the room its focus keeps
+            .offset(x: -stage.px(badges ? ShoulderLabel.outset : tabGap / 2))
             Spacer(minLength: stage.px(16))
             FocusRow(gap: FocusSpacing.air, anchor: .end) {
                 tool(XboxCloudIDs.scope, filter.everything ? Symbols.cloud : Symbols.check, scope, on: !filter.everything, words: worded) { state.filter { $0.everything.toggle() } }
@@ -796,7 +797,9 @@ private struct CloudNothing: View {
         if state.search?.allSatisfy(\.isWhitespace) != true {
             let top = model.searching ? layout.pinnedY : layout.gridY
             VStack(spacing: stage.px(16)) {
-                Text(model.searching ? L("xbox_cloud_search_none") : state.filter.shelf != .all ? L("xbox_cloud_empty_shelf", state.filter.shelf.label) : L("xbox_cloud_empty"))
+                Text(model.searching ? L("xbox_cloud_search_none") : state.filter.shelf != .all ? L("xbox_cloud_empty_shelf", state.filter.shelf.label)
+                    // Nothing was asked for: the account itself has none
+                    : L(!state.filter.everything && state.filter.count == 0 ? "xbox_cloud_empty_plan" : "xbox_cloud_empty"))
                     .font(DelosFonts.unbounded(stage.tpx(38), .semibold)).foregroundStyle(colors.text.color)
                 if model.searching || outside > 0 {
                     Text(model.searching ? L("xbox_cloud_search_none_note") : XP("xbox_cloud_empty_outside", outside, groupedNumber(outside)))
@@ -809,8 +812,10 @@ private struct CloudNothing: View {
                                 PillButton(label: L("xbox_cloud_show_others"), icon: Symbols.cloud, primary: true, focused: $0)
                             }
                         }
-                        FocusItem(id: XboxCloudIDs.clear, model: model.focus, action: { state.filter { $0 = $0.cleared() } }) {
-                            PillButton(label: L("xbox_cloud_clear"), icon: Symbols.refresh, primary: outside == 0, focused: $0)
+                        if outside == 0 || state.filter != state.filter.cleared() {
+                            FocusItem(id: XboxCloudIDs.clear, model: model.focus, action: { state.filter { $0 = $0.cleared() } }) {
+                                PillButton(label: L("xbox_cloud_clear"), icon: Symbols.refresh, primary: outside == 0, focused: $0)
+                            }
                         }
                     }
                     Group { if layout.stripRows { FocusColumn(gap: 24) { buttons } } else { FocusRow(gap: 24) { buttons } } }
@@ -826,13 +831,18 @@ private struct CloudNothing: View {
 
 // MARK: What the shell knows of the page
 
-/// A check that failed is tried again while the page is open (the library itself waits a minute between two tries).
+/// A check that failed, or in which not every offering answered, is tried again while the page is open (the library itself waits a minute between two tries).
 private struct CloudAgain: ViewModifier {
     let library: any XboxLibrary
 
+    private var again: Bool {
+        let state = library.state
+        return state.failure.map { $0 != .signedOut } ?? (state.checkedAt == nil && state.opening == nil && !state.games.isEmpty)
+    }
+
     func body(content: Content) -> some View {
-        content.task(id: library.state.failure) {
-            guard let failure = library.state.failure, failure != .signedOut else { return }
+        content.task(id: again) {
+            guard again else { return }
             while (try? await Task.sleep(for: .seconds(30))) != nil { library.shown() }
         }
     }
@@ -844,7 +854,7 @@ private struct CloudTakes: ViewModifier {
     let model: XboxCloudModel
 
     func body(content: Content) -> some View {
-        let state = model.state, now = state.library.state, rests = model.scroll.top && state.zone != .grid
+        let state = model.state, now = state.library.state, rests = model.scroll.top && state.zone != .grid && state.info == nil
         content
             .task(id: now) { await state.take(now) { model.scroll.top && state.zone != .grid } }
             .onChange(of: rests) { _, rests in if rests { state.settle() } }

@@ -139,7 +139,8 @@ private struct CloudOrbit: View {
         let share = total > 0 ? min(Double(opening?.done ?? 0) / Double(total), 1) : 0
         ZStack {
             // Counted steps fill the ring; before the first count the ring turns
-            if opening?.total == nil, ended == nil {
+            // Apple TV and reduced motion turn nothing this large: their ring stands empty, the steps under it say what goes on
+            if opening?.total == nil, ended == nil, !reduced, !LightLook.on {
                 CloudTurningRing()
             } else {
                 CloudShareRing(share: share, colors: colors, unit: stage.scale)

@@ -443,7 +443,7 @@ final class StreamController {
                 var ports: UInt32 = 0
                 if case let .stageFailed(stage, _) = error, self.menuVariant == .pc { ports = PortTest.ports(stage: stage) }
                 let test = ports == 0 ? PortTest.Result.passed : await steps.testPorts(ports)
-                if self.isCurrent(id), let text = StreamText.startFailure(error, ports: Self.describe(ports), blocked: test.blocked, pcName: steps.pcName) {
+                if self.isCurrent(id), let text = StreamText.startFailure(error, ports: Self.describe(ports), blocked: test.blocked, pcName: steps.pcName, cloud: self.leavingQuits) {
                     self.fail(text)
                 }
             }
@@ -552,7 +552,7 @@ final class StreamController {
             // Leave streaming immediately; the diagnostic may finish later (DelosStreamActivity.java:1700-1722).
             #if DELOS_XBOX
             if menuVariant == .xbox {
-                if let text = StreamText.consoleTermination(termination) { fail(text.adding(steps.failureDetail)) }
+                if let text = StreamText.consoleTermination(termination, cloud: leavingQuits) { fail(text.adding(steps.failureDetail)) }
                 return
             }
             #endif
@@ -571,7 +571,7 @@ final class StreamController {
         case .connectionStatus(let status):
             // Without a picture there is no bitrate to lower
             guard phase == .streaming, !inputOnly else { return }
-            connectionNotice = StreamWarnings.connection(status, bitrateKbps: currentBitrateKbps, disabled: warningsDisabled)
+            connectionNotice = StreamWarnings.connection(status, bitrateKbps: currentBitrateKbps, disabled: warningsDisabled, cloud: leavingQuits)
         case let .rumble(controller, low, high):
             input?.rumble(controller: controller, low: low, high: high)
         case let .hapticsRumble(controller, low, high):

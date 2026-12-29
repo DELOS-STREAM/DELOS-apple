@@ -112,14 +112,14 @@ enum StreamText {
 
     /// A failed `StreamSession.start`; nil when it was cancelled (the player left). A failed video stage is the decoder's
     /// (Android blames it when its surface was still valid, DelosStreamActivity.java:1676; the stream's surface always is here).
-    static func startFailure(_ error: StreamError, ports: String? = nil, blocked: Bool = false, pcName: String = "") -> ResultText? {
+    static func startFailure(_ error: StreamError, ports: String? = nil, blocked: Bool = false, pcName: String = "", cloud: Bool = false) -> ResultText? {
         switch error {
         case .cancelled:
             return nil
         #if DELOS_XBOX
         case let .consoleFailed(stage, detail):
-            // Nothing about a PC (`describeConsoleStreamFailure`)
-            return ResultText(title: L("stream_result_start_title"), sentence: L("stream_result_connecting_console"),
+            // Nothing about a PC (`describeConsoleStreamFailure`), and for a game of the cloud nothing about a console
+            return ResultText(title: L("stream_result_start_title"), sentence: L(cloud ? "xbox_problem_cloud" : "stream_result_connecting_console"),
                               details: L("stream_result_failed_stage", stage, -1) + "\n\n" + detail)
         #else
         case .consoleFailed: return nil
@@ -156,11 +156,11 @@ enum StreamText {
     }
 
     #if DELOS_XBOX
-    /// A console's running stream that was lost (`describeConsoleStreamFailure` without a stage); nil for a normal end.
-    static func consoleTermination(_ termination: StreamTermination) -> ResultText? {
+    /// A console's running stream, or one of the `cloud`, that was lost (`describeConsoleStreamFailure` without a stage); nil for a normal end.
+    static func consoleTermination(_ termination: StreamTermination, cloud: Bool = false) -> ResultText? {
         if termination == .graceful { return nil }
         guard let text = self.termination(termination) else { return nil }
-        return ResultText(title: L("stream_result_lost_title"), sentence: L("stream_result_ended_console"), details: text.details)
+        return ResultText(title: L("stream_result_lost_title"), sentence: L(cloud ? "xbox_cloud_ended" : "stream_result_ended_console"), details: text.details)
     }
     #endif
 

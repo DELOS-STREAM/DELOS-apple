@@ -68,8 +68,7 @@ struct CloudCatalog: Sendable {
     let library: CloudLibrary
     /// The games played last that can still be played, for the box over the tabs.
     let recentGames: [CloudGame]
-    /// The shelves that have a game at all, the first with everything. A shelf the service did not give is not there.
-    let shelves: [CloudShelf]
+    private let shelves: (playable: [CloudShelf], everything: [CloudShelf])
     private let locale: Locale
     private let recent: [String: Int], popular: [String: Int]
     private let new: Set<String>, leaving: Set<String>
@@ -93,16 +92,23 @@ struct CloudCatalog: Sendable {
             }
         }.map(\.1)
         folded = byName.map { Self.fold($0.name) }
-        shelves = CloudShelf.allCases.filter { shelf in
-            switch shelf {
-            case .all: true
-            case .new: library.games.contains { new.contains($0.id) }
-            case .leaving: library.games.contains { leaving.contains($0.id) }
-            case .popular: library.games.contains { popular[$0.id] != nil }
-            case .recent: library.games.contains { recent[$0.id] != nil }
+        func shelves(_ playable: Bool) -> [CloudShelf] {
+            CloudShelf.allCases.filter { shelf in
+                func some(_ on: (String) -> Bool) -> Bool { library.games.contains { (!playable || $0.playable) && on($0.id) } }
+                return switch shelf {
+                case .all: true
+                case .new: some(new.contains)
+                case .leaving: some(leaving.contains)
+                case .popular: some { popular[$0] != nil }
+                case .recent: some { recent[$0] != nil }
+                }
             }
         }
+        self.shelves = (shelves(true), shelves(false))
     }
+
+    /// The shelves with a game, of the whole catalogue (`everything`) or of what the account may play; the first with all of them.
+    func shelves(everything: Bool) -> [CloudShelf] { everything ? shelves.everything : shelves.playable }
 
     func isNew(_ id: String) -> Bool { new.contains(id) }
     func isLeaving(_ id: String) -> Bool { leaving.contains(id) }

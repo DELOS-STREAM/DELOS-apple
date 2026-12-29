@@ -107,7 +107,8 @@ struct CloudFilterSheet: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
-    private static let gap = 24.0
+    /// From a chip to the row under it and to its heading: the focus air beside the focused one.
+    private static let gap = (FocusSpacing.air + GlideLook.chip.reach(width: 60)).rounded(.up)
 
     var body: some View {
         let filter = state.filter, catalog = state.catalog, count = state.page.games.count
@@ -126,9 +127,10 @@ struct CloudFilterSheet: View {
                             chip(XboxCloudSheetIDs.scope(false), L("xbox_cloud_scope_mine"), !filter.everything, count: filter.with { $0.everything = false }) { $0.everything = false }
                             chip(XboxCloudSheetIDs.scope(true), L("xbox_cloud_scope_all"), filter.everything, count: filter.with { $0.everything = true }) { $0.everything = true }
                         }
-                        if catalog.shelves.count > 1 {
+                        let shelves = catalog.shelves(everything: filter.everything)
+                        if shelves.count > 1 {
                             group(Symbols.sparkle, "xbox_cloud_filter_shelf") {
-                                ForEach(catalog.shelves, id: \.self) { shelf in
+                                ForEach(shelves, id: \.self) { shelf in
                                     chip("cloud-filter-shelf-\(shelf)", shelf.label, shelf == filter.shelf, count: filter.with { $0.shelf = shelf }) {
                                         $0.shelf = $0.shelf == shelf ? .all : shelf
                                     }
@@ -206,7 +208,7 @@ struct CloudFilterSheet: View {
                 Text(L(title)).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(colors.text2.color)
             }
             .edgeDissolveItem()
-            WrapLayout(spacing: stage.px(Self.gap)) { chips() }
+            WrapLayout(spacing: stage.px(GlideLook.chipGap), lineSpacing: stage.px(Self.gap)) { chips() }
         }
     }
 

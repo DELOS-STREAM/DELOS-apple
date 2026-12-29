@@ -99,7 +99,9 @@ struct XboxCloudLayout: Equatable {
         // How the head gives way on a stage too short for it: smaller cards first, then no strip; a part of the first covers always shows
         let stripRows = width < Self.oneRow
         let shown = stripRows ? 1.5 : narrow ? 2.5 : flat ? 6.5 : compact ? 3.5 : 4.5
-        let strip = stripRows ? 136.0 : tight ? 60 : 72
+        // Both lines of a part whole, also where the smallest text size makes them higher than its picture
+        let part = max(tight ? 60 : 72, ((stage.textStagePx(tight ? 25 : 28) + stage.textStagePx(tight ? 22 : 24)) * 1.2 + 4).rounded(.up))
+        let strip = stripRows ? 2 * part + 16 : part
         let heads: [(Double, Double)] = bare ? [(shown, 0)] : [(shown, strip), (shown + 1, strip), (shown + 1, 0)]
         func fits(_ shown: Double, _ strip: Double) -> Bool {
             let head: Double = (strip > 0 ? strip + gap : 0) + (hasRecent ? box(shown).height + gap - (strip > 0 ? capitals : 0) : 0)
@@ -148,6 +150,16 @@ struct XboxCloudLayout: Equatable {
         (self.coverWidth, self.coverHeight) = (coverWidth, coverHeight)
         self.gapX = searching ? min(gapX, 46) : gapX
         gapY = FocusSpacing.gap(reach: Self.reach(coverHeight)).rounded(.up)
+    }
+
+    /// What an empty list needs: its title on two lines, the note and a button with its focus.
+    private static let messageRoom = 260.0
+
+    /// The page's layout; where "Continue playing" would leave no room for the message of an `empty` list, it goes.
+    static func of(_ stage: Stage, recent: Bool, empty: Bool, columns: Int?, searching: Bool, keyboard: Double, bare: Bool) -> XboxCloudLayout {
+        let whole = XboxCloudLayout(stage, hasRecent: recent, columns: columns, searching: searching, keyboard: keyboard, bare: bare)
+        guard whole.hasRecent, empty, !searching, whole.bottom - whole.gridY < messageRoom else { return whole }
+        return XboxCloudLayout(stage, hasRecent: false, columns: columns, bare: bare)
     }
 
     /// The content's side: the bar's own, iPhone Duo's beside its rail.

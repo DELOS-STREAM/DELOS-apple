@@ -301,6 +301,8 @@ private struct XboxCodePage: View {
         .onDisappear { xbox.source.cancelSignIn() }
         .onChange(of: account.signIn, initial: true) { _, now in
             if now != .idle { asked = true } else if asked, xbox.source.account.signedIn == true {
+                // Straight to what he signed in for
+                if xbox.offersCloud { xbox.cloud = want == .cloud }
                 go { actions.navigator.toStart(then: want == .console ? .xbox(.consoles) : nil) }
             }
         }

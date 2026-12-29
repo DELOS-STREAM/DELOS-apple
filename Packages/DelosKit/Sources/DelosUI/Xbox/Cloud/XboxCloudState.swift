@@ -71,7 +71,8 @@ final class XboxCloudState {
             catalog = next
             // The same games with what the check learned of them: a new cover, another offer
             if search == nil { turn(0) }
-        } else if before.games.isEmpty || atTop() {
+        } else if before.games.isEmpty || info == nil && atTop() {
+            // Under a game's open page nothing moves: the player does not see it
             adopt(next)
         } else {
             waiting = next
@@ -87,22 +88,27 @@ final class XboxCloudState {
     }
 
     /// The player is at the top again, or turns to another list: what waited takes its place.
-    func settle() { if let waiting { adopt(waiting) } }
+    func settle() { if info == nil, let waiting { adopt(waiting) } }
 
-    private func adopt(_ next: CloudCatalog) {
+    private func adopt(_ next: CloudCatalog, _ travel: Int = 0, _ scroll: Double = 0) {
         waiting = nil
         changes = CloudChanges()
         catalog = next
-        if !catalog.shelves.contains(filter.shelf) { filter.shelf = .all }
-        if search == nil { turn(0) }
+        filter = offered(filter)
+        if search == nil { turn(travel, scroll) }
+    }
+
+    /// A shelf without a game is not offered; its place takes the list of all.
+    private func offered(_ filter: CloudFilter) -> CloudFilter {
+        catalog.shelves(everything: filter.everything).contains(filter.shelf) ? filter : filter.with { $0.shelf = .all }
     }
 
     /// Shows what `change` makes of the filter; `travel`: the side the new list comes from. `scroll`: where it starts, stage px.
     func filter(travel: Int = 0, scroll: Double = 0, _ change: (inout CloudFilter) -> Void) {
-        let next = filter.with(change)
+        let next = offered(filter.with(change))
         guard next != filter else { return }
         filter = next
-        if waiting != nil { settle() } else { turn(travel, scroll) }
+        if let waiting { adopt(waiting, travel, scroll) } else { turn(travel, scroll) }
     }
 
     private func turn(_ travel: Int, _ scroll: Double = 0) {
@@ -129,7 +135,7 @@ final class XboxCloudState {
     }
 
     func shelf(_ step: Int) -> CloudShelf? {
-        let tabs = catalog.shelves.filter(\.tab), to = (tabs.firstIndex(of: filter.shelf) ?? 0) + step
+        let tabs = catalog.shelves(everything: filter.everything).filter(\.tab), to = (tabs.firstIndex(of: filter.shelf) ?? 0) + step
         return tabs.indices.contains(to) ? tabs[to] : nil
     }
 

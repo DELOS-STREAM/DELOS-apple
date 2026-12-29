@@ -54,8 +54,9 @@ enum StreamWarnings {
     /// The notice over a running stream while the core judges the connection poor (`connectionStatusUpdate`,
     /// DelosStreamActivity.java:1731-1752): "slow" above 5 Mbps, where a lower bitrate helps, else "poor". Nil when okay or
     /// when the profile turned warnings off.
-    static func connection(_ status: ConnectionStatus, bitrateKbps: Int, disabled: Bool) -> String? {
+    static func connection(_ status: ConnectionStatus, bitrateKbps: Int, disabled: Bool, cloud: Bool = false) -> String? {
         guard status == .poor, !disabled else { return nil }
+        if cloud { return L(bitrateKbps > 5000 ? "xbox_cloud_slow_connection" : "xbox_cloud_poor_connection") }
         return bitrateKbps > 5000 ? L("slow_connection_msg") : L("poor_connection_msg")
     }
 }

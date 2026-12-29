@@ -505,13 +505,15 @@ struct RatingsFlow: Layout {
 /// Lays its children out in rows that wrap, keeping the group's gap on both axes.
 struct WrapLayout: Layout {
     var spacing: CGFloat
+    /// Between its lines; nil: ``spacing``.
+    var lineSpacing: CGFloat?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
         for view in subviews {
             let size = view.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width { y += line + spacing; x = 0; line = 0 }
+            if x > 0, x + size.width > width { y += line + (lineSpacing ?? spacing); x = 0; line = 0 }
             x += size.width + spacing
             line = max(line, size.height)
             widest = max(widest, x - spacing)
@@ -538,7 +540,7 @@ struct WrapLayout: Layout {
                 view.place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: ProposedViewSize(size))
                 x += size.width + spacing
             }
-            y += row.height + spacing
+            y += row.height + (lineSpacing ?? spacing)
         }
     }
 }

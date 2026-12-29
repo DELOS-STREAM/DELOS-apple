@@ -68,9 +68,13 @@ private extension CloudLibrary {
     }
 
     @Test func anEmptyShelfIsNotOffered() {
-        #expect(!catalog.shelves.contains(.leaving))
-        #expect(catalog.shelves.contains(.new) && catalog.shelves.contains(.recent))
-        #expect(CloudCatalog(CloudLibrary(), Locale(identifier: "en")).shelves == [.all])
+        let shelves = catalog.shelves(everything: false)
+        #expect(!shelves.contains(.leaving))
+        #expect(shelves.contains(.new) && shelves.contains(.recent))
+        #expect(CloudCatalog(CloudLibrary(), Locale(identifier: "en")).shelves(everything: true) == [.all])
+        // One whose games the account may not play is there only with the whole catalogue
+        let leaving = CloudCatalog(library.with { $0.leaving = ["d"] }, Locale(identifier: "cs"))
+        #expect(!leaving.shelves(everything: false).contains(.leaving) && leaving.shelves(everything: true).contains(.leaving))
     }
 
     @Test func genresCountWithTheRestOfTheFilterAndAChosenOneStays() {
@@ -165,6 +169,14 @@ private extension CloudLibrary {
             let layout = XboxCloudLayout(stage, hasRecent: true)
             #expect(layout.bottom - layout.gridY >= 59 || name == "short", "\(name) shows \(layout.bottom - layout.gridY)")
             #expect(layout.tabsY + XboxCloudLayout.tabsHeight <= layout.bottom, "\(name): the tabs end above the hints")
+        }
+    }
+
+    @Test func theMessageOfAnEmptyListHasRoomOnEveryShape() {
+        for (name, stage) in Self.shapes where name != "short" {
+            let layout = XboxCloudLayout.of(stage, recent: true, empty: true, columns: nil, searching: false, keyboard: 0, bare: false)
+            #expect(layout.bottom - layout.gridY >= 240, "\(name) has \(layout.bottom - layout.gridY)")
+            #expect(XboxCloudLayout.of(stage, recent: true, empty: false, columns: nil, searching: false, keyboard: 0, bare: false).hasRecent, "\(name)")
         }
     }
 
@@ -342,6 +354,32 @@ struct XboxCloudTintTests {
         await state.take(Self.first.with { $0.games.append(game("d", playable: false)) }) { false }
         state.filter { $0.everything = true }
         #expect(shown(state) == "abcd")
+    }
+
+    @Test func nothingSettlesUnderAnOpenInfo() async {
+        let state = state()
+        state.info = state.page.games[0]
+        await state.take(Self.first.with { $0.games.append(game("d")) }) { true }
+        state.settle()
+        #expect(shown(state) == "abc")
+        state.info = nil
+        state.settle()
+        #expect(shown(state) == "abcd")
+    }
+
+    @Test func anotherShelfWithAWaitingChangeStillSlidesAndKeepsItsPlace() async {
+        let state = state()
+        await state.take(Self.first.with { $0.games.append(game("d")); $0.new = ["b", "d"] }) { false }
+        state.filter(travel: 1, scroll: 340) { $0.shelf = .new }
+        #expect(shown(state) == "bd" && state.page.travel == 1 && state.page.start == 340)
+    }
+
+    @Test func aShelfWithoutAGameToPlayGivesWayToAllOfThem() {
+        let state = state(Self.first.with { $0.games.append(game("d", playable: false)); $0.leaving = ["d"] })
+        state.filter { $0.everything = true; $0.shelf = .leaving }
+        #expect(shown(state) == "d")
+        state.filter { $0.everything = false }
+        #expect(state.filter.shelf == .all && shown(state) == "abc")
     }
 
     @Test func aShelfThatIsGoneGivesAllGames() async {

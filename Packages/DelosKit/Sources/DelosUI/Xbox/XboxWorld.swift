@@ -10,7 +10,7 @@ final class XboxWorld {
     /// The side with the cloud's half and texts.
     let offersCloud: Bool
     /// The half on show (`XboxHalves`): the player's consoles or the cloud.
-    private(set) var cloud = false
+    var cloud = false
     /// The focus id of the console (or "Add console") the focus was on last: the consoles' half comes back to it.
     @ObservationIgnored var console: String?
     /// The element of the line left last: Up from the settings goes back there.
