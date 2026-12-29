@@ -58,6 +58,11 @@ try streampage 20 -DelosScreen stream -DelosDemoCommands "w7 streammenu w2 right
 input=touch
 try geranos 18 -DelosScreen stream -DelosDemoStreamSettings "checkbox_geranos=true"
 input=controller
+# Built in Debug only (docs/XBOX.md)
+try xboxcloud 9 -DelosScreen xboxcloud
+try xboxcloud-start 11 -DelosScreen xboxcloud -DelosDemoCommands "w4 accept"
+try xboxcloud-filter 11 -DelosScreen xboxcloud -DelosDemoCommands "w4 toast"
+try xboxcloud-info 13 -DelosScreen xboxcloud -DelosDemoCommands "w4 x w3 down down"
 try psdock 12 -DelosScreen psdock -DelosPlayStationDemo YES -DelosPlayStationDock YES
 [ $failed = 0 ] && echo "== every screen fits half a device's stack"
 exit $failed

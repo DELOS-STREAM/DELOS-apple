@@ -56,13 +56,26 @@ sides go round with L1 and R1 and with a swipe, two end at each other as before.
 | `XboxHandOver`, `XboxLauncher` | Everything that starts a console or opens the library goes through here |
 | `XboxLiveStream`, `ConsoleStreamTarget` | A stream as `StreamSteps` for `StreamScreen`, with the menu's Sleep mode or Quit game (`StreamMenuVariant.xbox`) |
 | `XboxWave`, `XboxBackground` | The wave behind the side at 30 pictures a second in a layer of its own; one still picture with reduced motion and in the light look |
+| `Cloud/XboxCloudScreen`, `XboxCloudModel`, `XboxCloudState` | The cloud's page: the player, the games played last, the tabs and the covers; what the commands and the focus do; the filter, the list and the focus while the app runs |
+| `Cloud/XboxCloudLayout`, `XboxCloudCatalog` | Where everything stands on a stage, from its content area; the lists, the filter, the search and what a check changed |
+| `Cloud/XboxCloudHead`, `XboxCloudCovers`, `XboxCloudPictures`, `XboxCloudBackdrop` | The page's parts, the decoded pictures, and the focused game's picture under the wave |
+| `Cloud/XboxCloudOpening`, `XboxCloudSheets`, `XboxCloudInfo` | The first opening with its real counts, the filter and the start card, a game's own page (Game info's parts) |
 | `XboxTexts`, `XboxGlyphs`, `XboxWave.program` | Texts, icons and the shader as Swift source: SwiftPM cannot leave a resource out by configuration, so a resource would be in every product |
 
 `XboxTexts.swift` is written by `python3 tools/l10n/import_xbox.py <DELOS-android>` from its ten languages and `XboxGlyphs.swift` by
 `python3 tools/fonts/xbox_glyphs.py <DELOS-android>`; `--check` compares them. `L()` looks for a text there first.
 
 A console is asked to sleep before its stream ends: one that refuses keeps it. A game of the cloud has no Disconnect, since leaving quits it. A
-start that fails, or a stream that ends by itself, opens the page that explains it where there is one, else the stream's general result.
+start that fails, or a stream that ends by itself, opens the page that explains it where there is one, else the stream's general result. The button
+of that page starts the same console or game again; a game that runs elsewhere leads to its start card, which says what ends there first.
+
+The cloud's page shows what is on the device at once and checks the service behind it. A check changes no list under the player's hand: the hint
+bar says what came or goes, and it settles when the page is at its top. The covers move in one scroll view with the head, so on Apple TV, whose
+focus engine looks inside the scroll view of the focus first, the tabs are in it too. An active fold of iPhone Duo has the covers on one half, the
+player and the games played last on the other. Only the rows in sight are made; their pictures are asked for first.
+
+A start asks the service first what runs and how long the wait is. A session that runs, also one of the same game, is only ended after the card said
+so and the player pressed again.
 
 What Debug builds take (with `-DelosDemo YES`; [BUILDING.md](BUILDING.md) has the arguments of every screen):
 
@@ -72,6 +85,7 @@ What Debug builds take (with `-DelosDemo YES`; [BUILDING.md](BUILDING.md) has th
 | `-DelosXboxHalf cloud`, `-DelosXboxCloud NO`, `-DelosXboxWalk YES` | The cloud's half; a build without the cloud; a sign-in that goes on by itself |
 | `-DelosXbox NO` | The two sides of a build without this part |
 | `-DelosScreen xbox-notice`, `xbox-code`, `xbox-consoles`, `xbox-settings`, `xbox-problem` | One page (`-DelosXboxProblem <case>`) |
+| `-DelosScreen xboxcloud` | The cloud's page, `-DelosXboxLibrary <state>` its library (`XboxLibraryFake`: `ready`, `opening`, `failed`, `offline`, `no_plan`, `hours_none`, `wait_long`, `other_game`, `same_game`, …) |
 | `-DelosScreen xbox-stream` | A stream without a console (`XboxStreamDemo`: `-DelosXboxStream`, `-DelosXboxStreamCloud`, `-DelosXboxStreamRests`) |
 
 ## Threads
@@ -97,6 +111,6 @@ on the Mac with the address and undefined-behaviour sanitizers, a whole stream o
 - No real console and no cloud session has been streamed to an Apple device yet.
 - The licence texts of the libraries ([THIRD_PARTY.md](THIRD_PARTY.md)) are not shown in the app. A build that ships this part has to show
   them: libdatachannel and libjuice are under MPL-2.0, the others under BSD and MIT licences.
-- The cloud's half shows the account, its hours and what is wrong with it. The library is not built yet: pressing the account does nothing.
+- The cloud's page was tried with invented libraries only, not with a real account.
 - An asleep iPhone, iPad or Apple TV ends the stream; there is no kept session in the background as with a PlayStation.
 - Video is H.264 without HDR, sound is stereo: the service offers nothing else to this kind of client.

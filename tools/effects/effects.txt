@@ -22,6 +22,9 @@ Xbox/XboxBackground.swift | clock | 2 | off: LightLook.loops, the link stands st
 Xbox/XboxBackground.swift | shader | 1 | light: drawn once for a theme and size, none at rest
 Xbox/XboxStartSide.swift | clock | 1 | off: LightLook.loops, the ghosts of the consoles that load keep one strength
 Xbox/XboxPages.swift | clock | 1 | bounded: one text once a second while a sign-in code is valid
+Xbox/Cloud/XboxCloudInfo.swift | mask | 1 | bounded: the page's fade as Game info's, one pass while it scrolls
+Xbox/Cloud/XboxCloudScreen.swift | mask | 1 | light: the plain fade of the covers' ends instead of the dissolve; the page jumps there, so it is drawn again only then
+Xbox/Cloud/XboxCloudOpening.swift | clock | 1 | bounded: a thin ring that turns while the first opening waits for its first count
 AmbientPreview.swift | clock | 1 | off: LightLook.loops, the settled light
 AmbientPreview.swift | blur | 2 | bounded: a still picture in the help panel of the Ambient mode rows, drawn when a value changes
 
