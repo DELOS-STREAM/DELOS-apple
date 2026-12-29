@@ -949,12 +949,16 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
                                wide: wideItems))
     }
 
+    /// The circles and the pill as wide as the stage for the remote's focus engine: Up from the profile's chip in the corner finds what stands in the middle.
+    private func row(_ plan: StartPlan) -> some View { circles(plan).tvFocusSection() }
+    private func foot(_ plan: StartPlan) -> some View { pill(plan).tvFocusSection() }
+
     /// One column from the switch down to the footer: both sides measured together, so the heading, the circles and the pill stand level.
     private func shown(_ fit: DuoStartFit, plan: StartPlan) -> some View {
         VStack(spacing: 0) {
             heading(plan).frame(height: stage.px(fit.headingHeight), alignment: .top)
-            circles(plan).frame(height: stage.px(fit.item), alignment: .top).padding(.vertical, stage.px(fit.gap))
-            pill(plan)
+            row(plan).frame(height: stage.px(fit.item), alignment: .top).padding(.vertical, stage.px(fit.gap))
+            foot(plan)
         }
         .environment(\.rowReach, RowReach((stage.width - width) / 2, stage))
         .frame(width: stage.px(width))
@@ -968,23 +972,23 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
         let fit = plan.fit
         let blocks = VStack(spacing: 0) {
             heading(plan)
-            circles(plan).padding(.top, stage.px(fit.gapTop)).padding(.bottom, stage.px(fit.gapPill))
-            pill(plan)
+            row(plan).padding(.top, stage.px(fit.gapTop)).padding(.bottom, stage.px(fit.gapPill))
+            foot(plan)
         }
         switch fit.layout {
         case .today:
             let column = VStack(spacing: stage.px(fit.gapTop)) {
                 heading(plan)
-                circles(plan)
-                pill(plan)
+                row(plan)
+                foot(plan)
             }
             if seated {
                 VStack(spacing: 0) {
                     heading(plan)
                     Spacer(minLength: 0)
-                    circles(plan)
+                    row(plan)
                     Spacer(minLength: 0)
-                    pill(plan)
+                    foot(plan)
                 }
                 .environment(\.rowReach, RowReach(stage.duoSide ?? Compact.margin, stage))
                 .padding(.horizontal, stage.px(stage.duoSide ?? Compact.margin))
@@ -1020,9 +1024,9 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
             // The column's gap (a tablet's notice keeps it too), the card of the focused PC, the pill; it never scrolls
             VStack(spacing: 0) {
                 heading(plan)
-                circles(plan).padding(.top, stage.px(fit.gapTop)).padding(.bottom, stage.px(fit.noticeGap))
+                row(plan).padding(.top, stage.px(fit.gapTop)).padding(.bottom, stage.px(fit.noticeGap))
                 card(fit.cardCover).frame(height: stage.px(StartFit.cardHeight(fit.cardCover)))
-                pill(plan).padding(.top, stage.px(fit.gapPill))
+                foot(plan).padding(.top, stage.px(fit.gapPill))
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

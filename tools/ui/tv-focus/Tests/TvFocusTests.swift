@@ -280,4 +280,26 @@ final class TvFocusTests: XCTestCase {
         press(.down)
         expectFocus("Nightglass", "Down into the shelf")
     }
+
+    /// The profile's chip stands in the corner, beside everything else: the remote reaches it on every tab of the start screen, stays on it, and Up leads
+    /// back by the settings to the tabs.
+    func testTheProfileChipIsNoDeadEndOnAnyTab() {
+        for (step, tab) in ["PC", "PlayStation", "XBOX"].enumerated() {
+            launch("-DelosScreen", "startscreen")
+            RunLoop.current.run(until: .now + 5)
+            for _ in 0..<4 { press(.up) }
+            expectFocus("PC", "Up to the tabs")
+            for _ in 0..<step { press(.right) }
+            expectFocus(tab, "Right in the tabs")
+            press(.select)
+            RunLoop.current.run(until: .now + 1.5)
+            for _ in 0..<4 { press(.down) }
+            expectFocus("Player", "\(tab): down to the chip")
+            press(.up)
+            expectFocus("\(tab) settings", "\(tab): up from the chip")
+            for _ in 0..<3 { press(.up) }
+            expectFocus(tab, "\(tab): up to the tabs")
+            tearDown()
+        }
+    }
 }
