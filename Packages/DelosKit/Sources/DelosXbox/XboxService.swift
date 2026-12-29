@@ -9,6 +9,8 @@ package final class XboxService: Sendable {
 
     let log = XboxLog { DiagLog.i("XBOX", $0) }
     let http: any XboxHttp = URLSessionXboxHttp()
+    /// What is kept of the account: one object for all who write to it.
+    let records = XboxRecords("account")
     let store: XboxTokenStore
     let profiles: XboxProfiles
     let profileStore: XboxProfileCache
@@ -19,8 +21,7 @@ package final class XboxService: Sendable {
 
     private init() {
         let (log, http) = (log, http)
-        // UserDefaults may be used from any thread
-        let store = XboxTokenStore(prefs: UserDefaults(suiteName: XboxTokenStore.suite)!, log: log)
+        let store = XboxTokenStore(records: records, log: log)
         self.store = store
         profiles = XboxProfiles(http: http, pictures: URLSessionXboxPictures(), log: log)
         profileStore = XboxProfileCache(folder: URL.cachesDirectory.appending(path: "xbox", directoryHint: .isDirectory), log: log)

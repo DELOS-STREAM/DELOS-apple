@@ -82,32 +82,33 @@ struct XboxGameFacts: Sendable {
     }
 }
 
-/// DELOS's own count of the cloud's streams, by the PC side's rules and code (``DelosData/PlaytimeStore``) in a file of its own, per account and game.
+/// DELOS's own count of the cloud's streams, by the PC side's rules (``DelosData/PlaytimeStore``), per account and game in records of its own, since those
+/// of a PC go into the device's backups.
 @MainActor @Observable
 package final class XboxPlayed {
-    package static let shared = XboxPlayed(PlaytimeStore(suiteName: "xbox_playtime"))
+    package static let shared = XboxPlayed(XboxRecords("playtime"))
 
     /// Counts every addition: who shows a time reads it again when this changes.
     package private(set) var changes = 0
-    @ObservationIgnored private let store: PlaytimeStore
+    @ObservationIgnored private let records: XboxRecords
 
-    init(_ store: PlaytimeStore) { self.store = store }
+    init(_ records: XboxRecords) { self.records = records }
 
     /// What a game's time is kept under; nil while the `account` (``XboxStore/account``) or the game is not known.
     static func key(_ account: String?, _ id: String?) -> String? {
         guard let account, let id, !account.isEmpty, !id.isEmpty else { return nil }
-        return "xbox-cloud/\(account)/\(id)"
+        return "\(account)/\(id)"
     }
 
     func playtime(_ key: String) -> CloudPlayTime? {
-        let time = store.playtime(profile: "", hostID: key, appID: 0)
-        if time.totalSeconds <= 0 { return nil }
-        return CloudPlayTime(millis: Int64((time.totalSeconds * 1000).rounded()), lastAt: Int64(((time.lastStreamed?.timeIntervalSince1970 ?? 0) * 1000).rounded()))
+        guard let kept = records[key]?.object, let millis = kept.long("millis"), millis > 0 else { return nil }
+        return CloudPlayTime(millis: millis, lastAt: kept.long("lastAt") ?? 0)
     }
 
     func add(_ seconds: Double, _ key: String, at now: Date = Date()) {
-        if seconds <= 0 { return }
-        store.add(seconds, profile: "", hostID: key, appID: 0, at: now)
+        let millis = Int64((seconds * 1000).rounded())
+        if millis <= 0 { return }
+        records[key] = ["millis": .number((playtime(key)?.millis ?? 0) + millis), "lastAt": .number(Int64(now.timeIntervalSince1970 * 1000))]
         changes += 1
     }
 

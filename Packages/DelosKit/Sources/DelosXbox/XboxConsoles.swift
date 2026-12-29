@@ -80,15 +80,15 @@ package func xboxEntries(_ kept: [XboxKept], listed: [XboxConsole]?, unreachable
 /// The consoles the player put on the start screen, in his order, so that they are there before Microsoft's list is. They go with the sign-in.
 @MainActor @Observable
 package final class XboxConsoleStore {
-    @ObservationIgnored private let prefs: UserDefaults
+    @ObservationIgnored private let records: XboxRecords
     package private(set) var consoles: [XboxKept] = []
 
     private static let key = "consoles"
     private static let owner = "consoles_account"
 
-    package init(_ prefs: UserDefaults) {
-        self.prefs = prefs
-        consoles = (prefs.string(forKey: Self.key).flatMap(Json.init(parsing:))?.list ?? []).compactMap { entry in
+    init(_ records: XboxRecords) {
+        self.records = records
+        consoles = (records[Self.key]?.list ?? []).compactMap { entry in
             guard let o = entry.object, let id = o.text("id"), let name = o.text("name"), let type = o.text("type") else { return nil }
             return XboxKept(id: id, name: name, type: type)
         }
@@ -118,16 +118,16 @@ package final class XboxConsoleStore {
     package func clear() -> @MainActor () -> Void {
         let gone = consoles
         save([])
-        prefs.removeObject(forKey: Self.owner)
+        records[Self.owner] = nil
         return { [self] in if consoles.isEmpty { save(gone) } }
     }
 
     /// The consoles are those of `account` (``XboxStore/account``) from now on: another one's leave the start screen.
     func belongTo(_ account: String?) {
-        let owner = prefs.string(forKey: Self.owner)
+        let owner = records[Self.owner]?.string
         guard let account, account != owner else { return }
         if owner != nil, !consoles.isEmpty { save([]) }
-        prefs.set(account, forKey: Self.owner)
+        records[Self.owner] = .text(account)
     }
 
     /// A new list from the service: a console renamed on the console itself has its new name here too.
@@ -137,7 +137,7 @@ package final class XboxConsoleStore {
     }
 
     private func save(_ list: [XboxKept]) {
-        prefs.set(Json.list(list.map { ["id": .text($0.id), "name": .text($0.name), "type": .text($0.type)] }).description, forKey: Self.key)
+        records[Self.key] = .list(list.map { ["id": .text($0.id), "name": .text($0.name), "type": .text($0.type)] })
         consoles = list
     }
 }

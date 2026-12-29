@@ -15,30 +15,30 @@ protocol XboxStore: AnyObject, Sendable {
     var installID: String { get }
 }
 
-/// ``XboxStore`` over the app's preferences and the Keychain, whose item stays on this device: it is in no backup and is not synchronized. A
+/// ``XboxStore`` over ``XboxRecords`` and the Keychain, whose item stays on this device: neither is in a backup or synchronized. A
 /// record that cannot be read counts as signed out, never as plain text.
 final class XboxTokenStore: XboxStore, @unchecked Sendable {
-    /// The preferences and the Keychain service of everything that goes with the account.
-    static let suite = "xbox"
+    /// The Keychain service of everything that goes with the account.
     static let keychain = "io.github.meitoncz.delos.xbox"
     private static let item = "tokens"
     private static let kept = "signed_in"
 
-    private let prefs: UserDefaults
+    private let records: XboxRecords
     private let secret: any SecretStorage
     private let log: XboxLog
     private let lock = NSLock()
 
-    init(prefs: UserDefaults, secret: any SecretStorage = KeychainStorage(service: XboxTokenStore.keychain), log: XboxLog) {
-        (self.prefs, self.secret, self.log) = (prefs, secret, log)
+    init(records: XboxRecords, secret: any SecretStorage = KeychainStorage(service: XboxTokenStore.keychain), log: XboxLog) {
+        (self.records, self.secret, self.log) = (records, secret, log)
     }
 
     /// Whether a sign-in is kept; does not open it.
-    var signedIn: Bool { prefs.bool(forKey: Self.kept) }
+    var signedIn: Bool { records[Self.kept] == .flag(true) }
 
     var refreshToken: String? {
         get {
             lock.withLock {
+                guard records.readable else { return nil }
                 // The Keychain outlives a deleted app: a record of an earlier installation goes
                 guard signedIn else { try? secret.delete(account: Self.item); return nil }
                 do {
@@ -59,7 +59,7 @@ final class XboxTokenStore: XboxStore, @unchecked Sendable {
                 log.hide(newValue)
                 do {
                     try secret.write(Data(newValue.utf8), account: Self.item)
-                    prefs.set(true, forKey: Self.kept)
+                    records[Self.kept] = true
                 } catch {
                     log.line("the sign-in cannot be kept in the Keychain")
                     forget()
@@ -70,25 +70,25 @@ final class XboxTokenStore: XboxStore, @unchecked Sendable {
 
     private func forget() {
         try? secret.delete(account: Self.item)
-        prefs.removeObject(forKey: Self.kept)
-        prefs.removeObject(forKey: "account")
+        records[Self.kept] = nil
+        records["account"] = nil
     }
 
     var account: String? {
-        get { prefs.string(forKey: "account") }
-        set { if newValue != account { prefs.set(newValue, forKey: "account") } }
+        get { records["account"]?.string }
+        set { records["account"] = newValue.map(Json.text) }
     }
 
     var pendingSession: String? {
-        get { prefs.string(forKey: "pending_session") }
-        set { prefs.set(newValue, forKey: "pending_session") }
+        get { records["pending_session"]?.string }
+        set { records["pending_session"] = newValue.map(Json.text) }
     }
 
     var installID: String {
         lock.withLock {
-            if let id = prefs.string(forKey: "install_id") { return id }
+            if let id = records["install_id"]?.string { return id }
             let id = UUID().uuidString.lowercased()
-            prefs.set(id, forKey: "install_id")
+            records["install_id"] = .text(id)
             return id
         }
     }
