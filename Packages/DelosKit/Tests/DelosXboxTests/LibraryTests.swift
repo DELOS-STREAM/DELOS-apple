@@ -286,6 +286,50 @@ extension XboxTests {
 
         // MARK: - What can go wrong
 
+        @Test func theStartScreenLearnsThePlanAndTheHoursWithoutTheCatalogue() async {
+            let library = library()
+            await done(library) { $0.glance() }
+            #expect(library.state.access == .allowed && library.state.plan == "Game Pass Starter Edition")
+            #expect(library.state.games.isEmpty && library.state.opening == nil, "no loader for it")
+            for step in ["title names", "game details", "shelf"] { #expect(service.count(step) == 0, "\(step)") }
+            let asked = service.requests.count
+            await done(library) { $0.glance() }
+            #expect(service.requests.count == asked, "not again within the minute")
+            await done(library) { $0.shown() }
+            #expect(library.state.games.count == 4, "the dashboard still opens it all")
+        }
+
+        @Test func aDashboardOpenedRightAfterTheStartScreenIsNotForgotten() async throws {
+            let library = library()
+            await done(library) { library in
+                library.resume()
+                library.glance()
+                library.shown()
+            }
+            #expect(library.state.games.count == 4)
+            var known = library.state
+            try later(11 * 60_000)
+            script.special = { r throws(XboxNoAnswer) in if r.step == "titles" { throw XboxNoAnswer(reason: "offline") } else { nil } }
+            await done(library) { $0.glance() }
+            var now = library.state
+            (known.ahead, now.ahead) = (nil, nil)
+            #expect(now == known, "without a connection all stays, and nothing says otherwise")
+        }
+
+        /// Back from a game: the hours and the games played last, however young the last check is, and no catalogue.
+        @Test func afterAGameTheHoursAndTheGamesPlayedLastAreAskedAgain() async {
+            script.time = (200, Self.playTime(left: 592 * 60, most: 36_000))
+            let library = await shown(), names = service.count("title names")
+            #expect(library.state.time?.leftMinutes == 592 && library.state.recent.map(\.id) == ["GAME3"])
+            script.time = (200, Self.playTime(left: 470 * 60, most: 36_000))
+            script.recent = ["GAME1", "GAME3"]
+            await done(library) { $0.shown() }
+            #expect(library.state.time?.leftMinutes == 592, "the last check is young")
+            await done(library) { $0.played() }
+            #expect(library.state.time?.leftMinutes == 470 && library.state.recent.map(\.id) == ["GAME1", "GAME3"])
+            #expect(service.count("title names") == names)
+        }
+
         @Test func aFailedOpeningSaysSoAndTheWishTriesAgain() async {
             script.special = { r throws(XboxNoAnswer) in if r.step == "titles" { throw XboxNoAnswer(reason: "offline") } else { nil } }
             let library = await shown()
@@ -498,7 +542,7 @@ extension XboxTests {
             #expect(await library.running() == nil)
             await done(library) { $0.shown() }
             #expect(await library.wait("GAME1") == 6, "400 s")
-            #expect(await library.running() == nil)
+            #expect(await library.running() == CloudRunning(game: nil, sessions: 0), "none is an answer")
             func session(_ title: String?) -> HttpsAnswer {
                 var one: JsonObject = ["sessionPath": "v5/sessions/cloud/only-here"]
                 one["titleId"] = title.map(Json.text)
@@ -520,7 +564,7 @@ extension XboxTests {
             #expect(await library.running()?.sessions ?? 0 >= 2, "all of them are told")
             offline()
             #expect(await library.wait("GAME1") == nil)
-            #expect(await library.running() == nil)
+            #expect(await library.running() == nil, "no answer is none")
             #expect(await library.endRunning() == false, "nobody knows whether one runs")
         }
 

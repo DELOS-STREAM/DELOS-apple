@@ -21,7 +21,7 @@ import UniformTypeIdentifiers
 /// none, and full records with the name alone. `no_pictures`: no picture ever comes.
 @MainActor @Observable
 package final class XboxLibraryFake: XboxLibrary {
-    package private(set) var state: CloudLibrary
+    package var state: CloudLibrary
     package let playedChanges = 0
     @ObservationIgnored private let name: String?
     @ObservationIgnored private let games = (0..<160).map(XboxLibraryFake.game)
@@ -37,6 +37,8 @@ package final class XboxLibraryFake: XboxLibrary {
     }
 
     package func shown() {}
+    package func glance() {}
+    package func played() {}
     package func refresh() {
         guard name == "failed" || name == "offline" else { return }
         state.failure = nil
@@ -140,7 +142,8 @@ package final class XboxLibraryFake: XboxLibrary {
     }
 
     package func facts(_ id: String) async -> CloudFacts? {
-        await Self.rest(400)
+        // As in life: some time after the page is there
+        await Self.rest(1_500)
         guard let n = index(id), name != "bare", name != "offline" else { return nil }
         // As in life: some have no match, some only one of the three
         return switch n % 6 {
@@ -169,7 +172,8 @@ package final class XboxLibraryFake: XboxLibrary {
 
     package func running() async -> CloudRunning? {
         await Self.rest(300)
-        return other ? CloudRunning(game: name == "other_game" ? games[7] : nil) : nil
+        if name == "offline" { return nil }
+        return other ? CloudRunning(game: name == "other_game" ? games[7] : nil) : CloudRunning(game: nil, sessions: 0)
     }
 
     package func endRunning() async -> Bool {

@@ -123,7 +123,7 @@ package final class XboxFakes: XboxSource {
         case "no_plan": player.subscribed = false
         case "plan_unknown": break
         default:
-            player.plan = "Game Pass Premium"
+            player.plan = "Game Pass Starter Edition"
             player.subscribed = true
             if state != "no_hours" { player.playtime = XboxPlaytime(left: 680, total: 900) }
         }

@@ -155,7 +155,7 @@ package struct CloudTime: Hashable, Sendable {
 /// in the lists.
 package struct CloudRunning: Hashable, Sendable {
     package let game: CloudGame?
-    /// How many run; ``XboxLibrary/endRunning()`` ends them all.
+    /// How many run, 0: none; ``XboxLibrary/endRunning()`` ends them all.
     package var sessions = 1
 }
 
@@ -257,6 +257,12 @@ package protocol XboxLibrary: AnyObject, Observable {
     /// The dashboard is on the screen: opens the library, and checks it when the last check is some minutes old.
     func shown()
 
+    /// The start screen shows the account: asks for its plan and hours alone, without the catalogue, when they are not known or some minutes old.
+    func glance()
+
+    /// The player is back from a game: asks for the hours and the games played last, whatever the age of the last check.
+    func played()
+
     /// The player's own wish for a check, whatever the age of the last one. Also the way out of a failed first opening.
     func refresh()
 
@@ -285,7 +291,7 @@ package protocol XboxLibrary: AnyObject, Observable {
     /// The wait the service expects for game `id` now, in whole minutes; 0: none, or less than a minute; nil: not known.
     func wait(_ id: String) async -> Int?
 
-    /// The session that a start would end; nil when there is none or that is not known.
+    /// The sessions a start would end, none among them (`sessions` is 0 then); nil when the service gave no answer.
     func running() async -> CloudRunning?
 
     /// Ends the sessions ``running()`` told of, which the player agreed to; a start is refused while one runs. False when one could not be ended.

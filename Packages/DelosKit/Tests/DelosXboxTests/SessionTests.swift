@@ -207,7 +207,7 @@ extension XboxTests {
             #expect(await fake.wait(game.id) == 0)
             #expect(await fake.running()?.game?.id == fake.state.games[7].id)
             #expect(await fake.endRunning())
-            #expect(await fake.running() == nil)
+            #expect(await fake.running()?.sessions == 0)
             #expect(fake.played(fake.state.recent[0].id) != nil && fake.played(fake.state.recent[9].id) == nil)
             await fake.deletePictures()
             #expect(await fake.picturesSize() == 0 && fake.kept(game.cover!, .cover) == nil)

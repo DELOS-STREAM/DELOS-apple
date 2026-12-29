@@ -56,6 +56,9 @@ package final class XboxLiveLibrary: XboxLibrary {
     /// Takes the lists of a sign-in away that is over.
     @ObservationIgnored private var leaving: XboxJob?
     @ObservationIgnored private var triedAt: Int64?
+    /// ``opening`` only reads what is kept: the dashboard does not take it for its own.
+    @ObservationIgnored private var light = false
+    @ObservationIgnored private var glancedAt: Int64?
 
     init(_ parts: Parts) {
         self.parts = parts
@@ -123,12 +126,63 @@ package final class XboxLiveLibrary: XboxLibrary {
     /// Reads what is kept and goes on fetching ahead, without asking the service for anything new: for the start of the app.
     package func resume() {
         if opening?.isActive == true { return }
+        light = true
         opening = XboxJob { [self] in if try await open() { goAhead() } }
     }
 
-    private func begin(wish: Bool) {
-        if opening?.isActive == true && !wish || check?.isActive == true { return }
+    package func glance() {
+        if opening?.isActive == true && !light || check?.isActive == true { return }
         let before = opening
+        light = true
+        opening = XboxJob { [self] in
+            await before?.join()
+            guard !Task.isCancelled, try await open(), due, glancedAt.map({ clock.now() - $0 >= Self.againMs }) != false else { return }
+            glancedAt = clock.now()
+            _ = start { [self] in await planAndHours() }
+        }
+    }
+
+    package func played() {
+        let before = opening
+        opening = XboxJob { [self] in
+            await before?.join()
+            guard !Task.isCancelled, try await open() else { return }
+            _ = start { [self] in await planAndHours(recent: true) }
+        }
+        light = true
+    }
+
+    /// What the account may do and how long, for the start screen; a failure says nothing there, the dashboard's own check tells of it.
+    private func planAndHours(recent: Bool = false) async {
+        let (cloud, log, tokens, bytes) = (cloud, log, parts.tokens, parts.bytes)
+        do {
+            let logins = try await away { () throws(XboxException) in try cloud.value.logins(anew: false) }
+            let open = logins.filter { $0.grant != nil }
+            if open.isEmpty {
+                if state.games.isEmpty { try await refused(logins) }
+                return
+            }
+            var subscriptions: Set<String> = []
+            for login in open {
+                for title in try await away({ () throws(XboxException) in try cloud.value.titles(login.offering) }) { subscriptions.formUnion(title.subscriptions) }
+            }
+            let market = open.lazy.compactMap { $0.grant?.market }.first ?? market
+            let time = try await optional("play time", state.time) { () throws(XboxException) in try XboxPlayTime(tokens: tokens(), log: log, http: bytes).time(market) }
+            let known = Set(state.byID.keys)
+            let played = recent ? try await optional("recent titles", state.recent) { () throws(XboxException) in try Self.recent(cloud.value, open.map(\.offering), known) } : state.recent
+            state.access = .allowed
+            state.plan = Self.plan(subscriptions) ?? state.plan
+            state.time = time
+            state.recent = played
+        } catch let error as XboxException {
+            log.line("library: plan not there, \(error)")
+        } catch {}
+    }
+
+    private func begin(wish: Bool) {
+        if opening?.isActive == true && !light && !wish || check?.isActive == true { return }
+        let before = opening
+        light = false
         opening = XboxJob { [self] in
             await before?.join()
             guard !Task.isCancelled, try await open() else { return }
@@ -210,15 +264,8 @@ package final class XboxLiveLibrary: XboxLibrary {
             log.line("library: \(games.count) games of \(titles.count) titles, \(games.count(where: \.playable)) playable")
 
             let known = Set(games.map(\.id))
-            let recent = try await optional("recent titles", old.recent) { () throws(XboxException) in
-                var played: [CloudPlayed] = [], seen: Set<String> = []
-                for login in logins where login.grant != nil {
-                    for title in try cloud.value.recent(login.offering) where known.contains(title.productID) && seen.insert(title.productID).inserted {
-                        played.append(CloudPlayed(id: title.productID, at: title.lastPlayed))
-                    }
-                }
-                return played
-            }
+            let offerings = logins.filter { $0.grant != nil }.map(\.offering)
+            let recent = try await optional("recent titles", old.recent) { () throws(XboxException) in try Self.recent(cloud.value, offerings, known) }
             func shelf(_ id: String, _ before: [String]) async throws -> [String] {
                 try await optional("shelf", before) { () throws(XboxException) in try catalog.shelf(id).filter(known.contains) }
             }
@@ -285,6 +332,17 @@ package final class XboxLiveLibrary: XboxLibrary {
         await parts.facts.forget()
         try Task.checkCancellation()
         state = CloudLibrary(access: access, checkedAt: parts.wall())
+    }
+
+    /// The games played last by every login, the newest of each first; `known`: those the library has.
+    private nonisolated static func recent(_ cloud: XboxCloud, _ offerings: [XboxOffering], _ known: Set<String>) throws(XboxException) -> [CloudPlayed] {
+        var played: [CloudPlayed] = [], seen: Set<String> = []
+        for offering in offerings {
+            for title in try cloud.recent(offering) where known.contains(title.productID) && seen.insert(title.productID).inserted {
+                played.append(CloudPlayed(id: title.productID, at: title.lastPlayed))
+            }
+        }
+        return played
     }
 
     /// What a check can do without: `before` stays when it does not come.
@@ -658,7 +716,8 @@ package final class XboxLiveLibrary: XboxLibrary {
             return open
         }) ?? nil
         others = open.map { Dictionary(grouping: $0, by: \.0).mapValues { $0.map(\.1.address) } }
-        guard let open, let (offering, session) = open.first else { return nil }
+        guard let open else { return nil }
+        guard let (offering, session) = open.first else { return CloudRunning(game: nil, sessions: 0) }
         let game = session.title.flatMap { title in state.games.first { $0.target == XboxTarget(offering, title) } }
         return CloudRunning(game: game, sessions: open.count)
     }
