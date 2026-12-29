@@ -788,7 +788,7 @@ struct StreamContent: View {
                     // corner rolled up to its header, Compact at the top where it touches no part of the menu) is sharp there
                     // and never hands over between windows (Android `StreamStatsPanel.menuOpening`)
                     ZStack {
-                        if let statistics = controller.statistics, strip != nil || duo?.clamshell != true && !controlsOnPicture {
+                        if let statistics = controller.statistics, strip != nil || duo?.clamshell != true && !stripOnPicture {
                             statisticsLayer(statistics, duo)
                         }
                     }
@@ -847,6 +847,10 @@ struct StreamContent: View {
         .onChange(of: ControllerGlyphs.shared.kind, initial: true) { _, kind in controller.onScreen?.setGamepadInUse(kind == .controller) }
         // DELOS Geranos hides while a gamepad is connected
         .onChange(of: ControllerGlyphs.shared.hasGamepad, initial: true) { _, connected in controller.geranos?.setGamepadInUse(connected) }
+        // DELOS Geranos makes room for the compact statistics before anything is drawn there, and goes back once they have gone
+        .onChange(of: compactRoom, initial: true) { _, room in
+            controller.geranos?.makeRoom(room.want, least: room.least, glide: !reducedMotion)
+        }
         .onChange(of: controller.line) { _, line in
             if !line.isEmpty { director?.stage(line) }
         }
@@ -1017,37 +1021,61 @@ struct StreamContent: View {
             .modifier(PlayStationStatsColors(on: controller.menuVariant == .playStation))
             // Drawn on its own stage zoomed by its size (Android `StreamStatsPanel.Hosted`, `StageMetrics.zoomed`)
             .modifier(StatsStage(scale: statsScale, compact: statsCompact, strip: strip))
-            .streamPart(controlsOnPicture ? duo?.duo.window : duo?.statistics(compact: statsCompact, position: settings.statsPosition), of: duo)
+            .streamPart(stripOnPicture ? duo?.duo.window : duo?.statistics(compact: statsCompact, position: settings.statsPosition), of: duo)
             // What fades out at its old place keeps the layout of that place
             .environment(\.streamDuo, duo)
-            .id(StatsSpot(pose: window?.pose, onPicture: controlsOnPicture, displaced: strip?.displaced == true, rect: reducedMotion ? strip?.rect : nil,
+            .id(StatsSpot(pose: window?.pose, onPicture: stripOnPicture, displaced: strip?.displaced == true, rect: reducedMotion ? strip?.rect : nil,
                           place: reducedMotion ? nil : place))
             .transition(duo == nil ? StatsSpot.beside : StatsSpot.change)
             .animation(reducedMotion ? .easeOut(duration: Motion.fade / 1000) : DuoMotion.turn.animation, value: strip)
             // The fingers there are the controls'
-            .allowsHitTesting(!controlsStand && !controlsOnPicture && place == nil)
+            .allowsHitTesting(!controlsStand && !stripOnPicture && place == nil)
     }
 
-    /// Where the statistics stand beside the controls of DELOS Geranos on ordinary iPhones and iPads, which never move for them (design system,
-    /// L19); nil at their own place. The open menu lies over the controls: what stays over it has its own place there.
+    /// Where the full statistics stand beside the controls of DELOS Geranos on ordinary iPhones and iPads (design system, L19); nil at their own
+    /// place, as the compact ones always are (``compactRoom``). The open menu lies over the controls: what stays over it has its own place there.
     private func statsPlace(_ statistics: StreamStatistics) -> StatsPlace? {
-        guard duo == nil, controller.geranos?.visible == true, !(controller.menuOpen && statsStaysInMenu) else { return nil }
+        guard duo == nil, !statsCompact, controller.geranos?.visible == true, !(controller.menuOpen && statsStaysInMenu) else { return nil }
         let scale = statsScale, own = stage.zoomed(by: scale)
         return StatsPlace.of(
-            compact: statsCompact, position: settings.statsPosition, stage: own, air: StatsPlace.air / scale,
+            position: settings.statsPosition, stage: own, air: StatsPlace.air / scale,
             taken: controlPlaces(nil).map {
                 StageBox(left: $0.minX / own.scale, top: $0.minY / own.scale, right: $0.maxX / own.scale, bottom: $0.maxY / own.scale)
             },
             fullHeight: StatsPlace.fullHeight(Set(StatsMetric.allCases.filter { statsApplicable($0, statistics, encrypted: statistics.encryption != nil) })),
-            words: StatsPlace.Words(sign: L("stats_overlay_sign"), long: StatsMetric.pins.map { StreamStatsOverlay.name($0) },
-                                    short: CompactStatsFit.shortLabels, tide: statistics.gameFPS != nil && statistics.renderingFPS != nil))
+            words: statsWords(tide: statistics.gameFPS != nil && statistics.renderingFPS != nil))
+    }
+
+    private func statsWords(tide: Bool = false) -> StatsPlace.Words {
+        StatsPlace.Words(sign: L("stats_overlay_sign"), long: StatsMetric.pins.map { StreamStatsOverlay.name($0) }, short: CompactStatsFit.shortLabels, tide: tide)
+    }
+
+    /// The upper part of DELOS Geranos' view, points.
+    private struct CompactRoom: Equatable {
+        var want: CGFloat = 0, least: CGFloat = 0
+    }
+
+    /// What the compact statistics take at the top edge of DELOS Geranos' view, which makes room for them (design system, L19), while they show or are about
+    /// to: also under the open menu, so nothing moves behind it.
+    private var compactRoom: CompactRoom {
+        guard statsCompact, controller.statisticsOverlay == .compact || statsMotion.shown || statsMotion.running, let geranos = controller.geranos else { return CompactRoom() }
+        if let duo, duo.clamshell {
+            // In the row of the menu's button under the fold
+            let stage = duo.stage(in: duo.bottom), bottom = StreamDuoStrip.button.midY + StreamDuoStrip.height(lines: 1, scale: max(statsScale, 1) * StreamDuo.statisticsZoom) / 2
+            return CompactRoom(want: stage.px(bottom + StatsPlace.air), least: stage.px(bottom + StatsPlace.leastAir))
+        }
+        let part = duo?.statistics(compact: true, position: settings.statsPosition), stage = duo.flatMap { duo in part.map { duo.stage(in: $0) } } ?? stage
+        let scale = duo?.statisticsScale(statsScale, compact: true, width: stage.width) ?? statsScale, own = stage.zoomed(by: scale)
+        let room = StatsPlace.compactRoom(stage: own, scale: scale, words: statsWords()), top = (part?.minY ?? 0) - geranos.origin.y
+        return CompactRoom(want: max(top + own.px(room.want), 0), least: max(top + own.px(room.least), 0))
     }
 
     private var geranosAway: Bool { clamshell && (controller.menuOpen || controller.fullKeyboard.open) }
     /// The clamshell's touch controls are up: the menu, its pages and the full keyboard take their place.
     private var controlsStand: Bool { clamshell && touchShown && !controller.menuOpen && !controller.fullKeyboard.open }
 
-    /// DELOS Geranos lies on iPhone Duo's picture: its controls stay where they are and the statistics stand between them (design system, L19).
+    /// DELOS Geranos lies on iPhone Duo's picture and the full statistics stand between its controls; for the compact ones they make room (design system, L19).
+    private var stripOnPicture: Bool { controlsOnPicture && !statsCompact }
     private var controlsOnPicture: Bool { duo?.controlsOnPicture == true && controller.geranos?.shownPlaces.isEmpty == false }
 
     /// Where the statistics stand on the clamshell's lower half, and between DELOS Geranos' controls on the picture; nil everywhere else.
@@ -1056,9 +1084,9 @@ struct StreamContent: View {
         func pinWidths(_ stage: Stage) -> (Double) -> [Double] {
             { CompactStatsFit.pinWidths(CompactStatsFit.shortLabels, size: stage.textStagePx(16 * $0) / $0, tide: statistics.gameFPS != nil) }
         }
-        if controlsOnPicture {
+        if stripOnPicture {
             let stage = duo.stage(in: duo.duo.window)
-            return StreamDuoStrip(full: !statsCompact, size: statsScale, stage: stage, taken: duo.taken(controller.geranos?.shownPlaces ?? [], stage: stage), centred: true,
+            return StreamDuoStrip(full: true, size: statsScale, stage: stage, taken: duo.taken(controller.geranos?.shownPlaces ?? [], stage: stage), centred: true,
                                   pinWidths: pinWidths(stage))
         }
         guard duo.clamshell else { return nil }
@@ -1084,7 +1112,8 @@ struct StreamContent: View {
     /// Where the menu's button stands on the clamshell's lower half: in its corner, beside DELOS Geranos' controls where they have it.
     private func menuButtonPlace(_ stage: Stage) -> CGRect {
         guard controlsStand, let geranos = controller.geranos, !geranos.places.isEmpty else { return StreamDuoStrip.button }
-        return StreamDuoStrip.button(beside: geranosPlaces(stage), row: geranos.top / stage.scale)
+        // The compact statistics have the row under the fold, and the button with them
+        return StreamDuoStrip.button(beside: geranosPlaces(stage), row: compactRoom.want > 0 ? StreamDuoStrip.button.midY : geranos.top / stage.scale)
     }
 
     static let sinkID = "stream-sink"

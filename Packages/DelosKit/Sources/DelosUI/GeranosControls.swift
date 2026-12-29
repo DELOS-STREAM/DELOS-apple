@@ -18,6 +18,15 @@ struct GeranosOutput {
     var tick: @MainActor () -> Void = {}
 }
 
+/// Where a control is drawn, mm.
+struct GeranosSpot: Equatable {
+    var x: Float, y: Float, radius: Float
+
+    func toward(_ to: GeranosSpot, _ share: Float) -> GeranosSpot {
+        GeranosSpot(x: x + (to.x - x) * share, y: y + (to.y - y) * share, radius: radius + (to.radius - radius) * share)
+    }
+}
+
 /// DELOS Geranos over a stream (`GeranosControls` of DELOS for Android; docs/gui/GERANOS.md there): it owns every finger that no one
 /// else took (``GeranosTouch``) and holds what ``GeranosCanvas`` draws. Touches come in points of the view it is laid out on.
 @MainActor
@@ -58,6 +67,11 @@ final class GeranosControls {
     @ObservationIgnored private(set) var size = CGSize.zero
     @ObservationIgnored private var insets = EdgeInsets()
     @ObservationIgnored private var fold: ClosedRange<CGFloat>?
+    /// What ``makeRoom(_:least:glide:)`` was asked for, points of the view.
+    @ObservationIgnored private var room: (want: CGFloat, least: CGFloat) = (0, 0)
+    /// Where the controls glide from, then the sticks, mm; [glided] of 1 on their way.
+    @ObservationIgnored private var from: [GeranosSpot] = []
+    @ObservationIgnored private var glided = 1.0
     /// The state the controls hold, as the PC gets it.
     @ObservationIgnored private(set) var state = ControllerState()
     @ObservationIgnored private var retransmit: Task<Void, Never>?
@@ -150,10 +164,8 @@ final class GeranosControls {
         release()
         guard size.width > 0, size.height > 0 else { return }
         insetLeft = insets.leading
-        let layout = GeranosLayout(
-            width: Float((size.width - insets.leading - insets.trailing) / pointsPerMm), height: Float((size.height - insets.bottom) / pointsPerMm),
-            settings: settings,
-            fold: fold.map { Float(($0.lowerBound - insets.leading) / pointsPerMm)...Float(($0.upperBound - insets.leading) / pointsPerMm) })
+        glided = 1
+        let layout = layout()
         top = CGFloat(layout.top) * pointsPerMm
         let next = GeranosTouch(layout) { [weak self] _ in
             guard let self, values.bool(.geranosHaptics) else { return }
@@ -166,7 +178,49 @@ final class GeranosControls {
         frame &+= 1
     }
 
-    /// Only once another control shows (the drawer): the views that read ``places`` are not drawn anew at every touch.
+    private func layout() -> GeranosLayout {
+        GeranosLayout(
+            width: Float((size.width - insets.leading - insets.trailing) / pointsPerMm), height: Float((size.height - insets.bottom) / pointsPerMm),
+            settings: settings,
+            fold: fold.map { Float(($0.lowerBound - insets.leading) / pointsPerMm)...Float(($0.upperBound - insets.leading) / pointsPerMm) },
+            room: GeranosRoom(want: Float(room.want / pointsPerMm), least: Float(room.least / pointsPerMm)))
+    }
+
+    /// The compact statistics have the upper [want] points of the view, in need no more than [least]; 0: none. The controls make room for them (design
+    /// system, L19) and have their new ``places`` at once; they are drawn on the way there, without [glide] not. A held one stays held.
+    func makeRoom(_ want: CGFloat, least: CGFloat, glide: Bool) {
+        guard want != room.want || least != room.least else { return }
+        room = (want, least)
+        guard let touch else { return }
+        let drawn = spots, next = layout()
+        touch.move(to: next)
+        top = CGFloat(next.top) * pointsPerMm
+        guard Self.rests(next) != drawn else { return }
+        from = drawn
+        glided = glide && visible ? 0 : 1
+        placed = 0
+        findPlaces()
+        frame &+= 1
+        wake()
+    }
+
+    /// Where the controls of [layout] stand, then its sticks at rest.
+    private static func rests(_ layout: GeranosLayout) -> [GeranosSpot] {
+        let stick = GeranosLayout.stick * layout.scale
+        return layout.controls.map { GeranosSpot(x: $0.x, y: $0.y, radius: $0.radius) }
+            + [GeranosSpot(x: layout.stickX, y: layout.stickY, radius: stick), GeranosSpot(x: layout.rightX, y: layout.rightY, radius: stick)]
+    }
+
+    /// Where they are drawn now, mm: on their way after ``makeRoom(_:least:glide:)``. A held stick is where the thumb has it.
+    var spots: [GeranosSpot] {
+        guard let touch else { return [] }
+        let to = Self.rests(touch.layout)
+        guard glided < 1, from.count == to.count else { return to }
+        let share = Float(Motion.easeOut(glided))
+        return zip(from, to).map { $0.toward($1, share) }
+    }
+
+    /// Only once another control shows (the drawer) or they moved: the views that read ``places`` are not drawn anew at every touch.
     private func findPlaces() {
         guard let touch else { return }
         let layout = touch.layout
@@ -249,7 +303,8 @@ final class GeranosControls {
         touch.tick(seconds, now: Int(timestamp * 1000))
         send()
         findPlaces()
-        var moving = false
+        var moving = glided < 1
+        if moving { glided = min(glided + Double(seconds) * 1000 / Motion.fade, 1) }
         for (i, control) in touch.layout.controls.enumerated() {
             let goal: Float = touch.shown(control) ? 1 : 0
             guard shown[i] != goal else { continue }
@@ -412,13 +467,14 @@ struct GeranosCanvas: View {
         let style = OscStyle(colors: colors, stroke: 1)
         let mm = controls.pointsPerMm
         let opacity = controls.opacity
+        let spots = controls.spots
         g.translateBy(x: controls.insetLeft, y: 0)
         for (i, control) in touch.layout.controls.enumerated() {
             let shown = CGFloat(controls.shown[i])
             guard shown > 0 else { continue }
             let on = touch.isDown(control.button) || (control.button == .more && touch.open)
-            let radius = CGFloat(control.radius) * mm * (0.7 + 0.3 * shown) * (on ? 0.94 : 1)
-            let center = CGPoint(x: CGFloat(control.x) * mm, y: CGFloat(control.y) * mm)
+            let radius = CGFloat(spots[i].radius) * mm * (0.7 + 0.3 * shown) * (on ? 0.94 : 1)
+            let center = CGPoint(x: CGFloat(spots[i].x) * mm, y: CGFloat(spots[i].y) * mm)
             var layer = g
             layer.translateBy(x: center.x - radius, y: center.y - radius)
             style.button(&layer, width: radius * 2, height: radius * 2,
@@ -432,19 +488,20 @@ struct GeranosCanvas: View {
             }
             if touch.isLatched(control.button) { style.latch(&g, center: center, radius: radius, opacity: opacity) }
         }
-        stick(&g, touch.left, scale: CGFloat(touch.layout.scale), style: style, opacity: opacity)
-        if let right = touch.right { stick(&g, right, scale: CGFloat(touch.layout.scale), style: style, opacity: opacity) }
+        let count = touch.layout.controls.count
+        stick(&g, touch.left, at: spots[count], style: style, opacity: opacity)
+        if let right = touch.right { stick(&g, right, at: spots[count + 1], style: style, opacity: opacity) }
     }
 
-    private func stick(_ g: inout GraphicsContext, _ stick: GeranosStick, scale: CGFloat, style: OscStyle, opacity: Double) {
+    private func stick(_ g: inout GraphicsContext, _ stick: GeranosStick, at spot: GeranosSpot, style: OscStyle, opacity: Double) {
         let mm = controls.pointsPerMm
         let reach = hypot(stick.x, stick.y)
         let k = CGFloat(reach > 1 ? 1 / reach : 1)
-        let center = CGPoint(x: CGFloat(stick.baseX) * mm, y: CGFloat(stick.baseY) * mm)
+        let center = CGPoint(x: CGFloat(stick.held ? stick.baseX : spot.x) * mm, y: CGFloat(stick.held ? stick.baseY : spot.y) * mm), radius = CGFloat(spot.radius) * mm
         let travel = CGFloat(GeranosStick.travel) * mm
         style.stick(
-            &g, center: center, outer: CGFloat(GeranosLayout.stick) * scale * mm, deadZone: 0,
-            knob: CGPoint(x: center.x + CGFloat(stick.x) * k * travel, y: center.y + CGFloat(stick.y) * k * travel), knobRadius: 5 * scale * mm,
+            &g, center: center, outer: radius, deadZone: 0,
+            knob: CGPoint(x: center.x + CGFloat(stick.x) * k * travel, y: center.y + CGFloat(stick.y) * k * travel), knobRadius: radius / 2,
             active: stick.held, clicked: false, opacity: opacity)
     }
 }

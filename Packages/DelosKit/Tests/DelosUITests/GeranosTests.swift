@@ -229,6 +229,46 @@ import Testing
         #expect(held(touch).isEmpty && !touch.busy && touch.left.y == 0)
     }
 
+    @Test func aHeldControlKeepsItsFingerWhereverItGoes() {
+        let settings = GeranosSettings(kind: .gamepad), touch = GeranosTouch(GeranosLayout(width: 140, height: 75, settings: settings)), lt = at(touch, .lt)
+        touch.down(1, lt.x, lt.y, now: 0)
+        touch.down(2, touch.layout.stickX + 5, touch.layout.stickY, now: 0)
+        let next = GeranosLayout(width: 140, height: 75, settings: settings, room: GeranosRoom(want: 6, least: 6))
+        touch.move(to: next)
+        #expect(at(touch, .lt).y > lt.y)
+        touch.tick(0.1, now: 500)
+        touch.move(1, lt.x + 0.5, lt.y, now: 510)
+        #expect(touch.isDown(.lt) && touch.left.x > 0)
+        touch.up(1, now: 600)
+        touch.tick(0.1, now: 700)
+        #expect(!touch.isDown(.lt))
+        // The next finger finds it at its new place
+        down(touch, .lt, 800, id: 3)
+        #expect(touch.isDown(.lt))
+    }
+
+    @Test func aRestingThumbKeepsItsButtonWhenTheLayoutShrinksUnderIt() {
+        var settings = GeranosSettings(kind: .gamepad)
+        let touch = touch(settings), a = at(touch, .a)
+        down(touch, .a, 0)
+        touch.tick(0.008, now: 1)
+        settings.size = 0.8
+        let small = GeranosLayout(width: 140, height: 65, settings: settings)
+        #expect(small.at(a.x, a.y, shown: touch.shown)?.button == .x, "the thumb now rests on another button")
+        touch.move(to: small)
+        touch.move(1, a.x + 0.3, a.y - 0.3, now: 100)
+        touch.tick(0.008, now: 200)
+        #expect(held(touch) == [.a])
+        // Once it moves by itself it slides as ever
+        let y = at(touch, .y)
+        touch.move(1, y.x, y.y, now: 300)
+        touch.tick(0.008, now: 400)
+        #expect(held(touch) == [.y])
+        touch.up(1, now: 500)
+        touch.tick(0.008, now: 600)
+        #expect(held(touch).isEmpty)
+    }
+
     @Test func aCancelledFingerPressesNothing() {
         let touch = touch()
         down(touch, .y, 0)
@@ -395,6 +435,21 @@ import Testing
         controls.release()
         #expect(sent.states.last == ControllerState())
         #expect(!controls.touch(1, .moved, at: CGPoint(x: 40, y: 30), time: 1020))
+    }
+
+    @Test func theUpperRowMakesRoomAtOnceAndNothingHeldIsLetGo() {
+        let sent = Sent(), controls = controls(sent, [.geranosLayout: .text("gamepad")]), before = controls.places, drawn = controls.spots
+        controls.touch(1, .began, at: point(controls, .lt), time: 1000)
+        #expect(sent.states.last?.leftTrigger == 0xFF)
+        controls.makeRoom(8, least: 8, glide: true)
+        #expect(controls.places.map(\.minY).min()! >= 7.99 && controls.spots == drawn, "the new places at once, drawn on the way")
+        for i in 1...40 { _ = controls.step(at: 1 + Double(i) / 60) }
+        #expect(controls.spots != drawn && sent.states.allSatisfy { $0.leftTrigger == 0xFF }, "held across the change")
+        controls.touch(1, .ended, at: point(controls, .lt), time: 2000)
+        _ = controls.step(at: 2.2)
+        #expect(sent.states.last == ControllerState())
+        controls.makeRoom(0, least: 0, glide: false)
+        #expect(controls.places == before && controls.spots == drawn, "back where they were")
     }
 
     @Test func aGamepadHidesThemUntilTheMenuBringsThemUp() {

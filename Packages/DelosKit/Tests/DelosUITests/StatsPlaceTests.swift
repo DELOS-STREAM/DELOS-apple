@@ -26,9 +26,19 @@ import Testing
                           sizing: StageSizing(mmPerPoint: mm))
         }
 
+        func layout(_ settings: GeranosSettings, _ room: GeranosRoom = .none) -> GeranosLayout {
+            GeranosLayout(width: Float((width - side) * mm), height: Float(height * mm), settings: settings, room: room)
+        }
+
+        /// What the compact statistics at [scale] ask for, as the stream's screen does.
+        func room(_ scale: Double, _ words: StatsPlace.Words) -> GeranosRoom {
+            let own = stage.zoomed(by: scale), room = StatsPlace.compactRoom(stage: own, scale: scale, words: words)
+            return GeranosRoom(want: Float(own.px(room.want) * mm), least: Float(own.px(room.least) * mm))
+        }
+
         /// The controls that show, as ``GeranosControls/places`` tells them.
-        func controls(_ settings: GeranosSettings, drawer: Bool) -> [StageBox] {
-            let layout = GeranosLayout(width: Float((width - side) * mm), height: Float(height * mm), settings: settings), touch = GeranosTouch(layout)
+        func controls(_ settings: GeranosSettings, drawer: Bool, room: GeranosRoom = .none) -> [StageBox] {
+            let layout = layout(settings, room), touch = GeranosTouch(layout)
             if drawer, let more = layout.controls.first(where: { $0.button == .more }) { touch.down(1, more.x, more.y, now: 0) }
             let unit = 1 / (mm * stage.scale), inset = islandLeft ? side / stage.scale : 0
             func box(_ x: Float, _ y: Float, _ r: Float) -> StageBox {
@@ -69,10 +79,10 @@ import Testing
         }
     }
 
-    private static func place(_ stage: Stage, compact: Bool, _ position: StatsPosition, _ taken: [StageBox], scale: Double = 1,
+    private static func place(_ stage: Stage, _ position: StatsPosition, _ taken: [StageBox], scale: Double = 1,
                               words: StatsPlace.Words = words("en"), height: Double = fullHeight) -> StatsPlace? {
         StatsPlace.of(
-            compact: compact, position: position, stage: stage.zoomed(by: scale), air: StatsPlace.air / scale,
+            position: position, stage: stage.zoomed(by: scale), air: StatsPlace.air / scale,
             taken: taken.map { StageBox(left: $0.left / scale, top: $0.top / scale, right: $0.right / scale, bottom: $0.bottom / scale) },
             fullHeight: height, words: words)
     }
@@ -95,26 +105,26 @@ import Testing
             + (place.sign ? CompactStatsFit.signWidth(words.sign) + (place.twoLines ? 0 : CompactStatsFit.run) : 0)
     }
 
-    @Test(arguments: screens.indices) func theStatisticsNeverComeNearAControl(_ index: Int) {
+    @Test(arguments: screens.indices) func theFullStatisticsNeverComeNearAControl(_ index: Int) {
         let screen = Self.screens[index], stage = screen.stage
         let languages = [Self.words("en"), Self.words("en", tide: true), Self.words("de"), Self.words("uk"), Self.words("ja")]
         for (settings, drawer) in Self.layouts {
             let taken = screen.controls(settings, drawer: drawer)
-            for compact in [true, false] {
+            do {
                 for scale in [0.8, 1, 1.2] {
-                    for position in compact ? [StatsPosition.topLeft] : StatsPosition.allCases {
+                    for position in StatsPosition.allCases {
                         for words in languages {
-                            let place = Self.place(stage, compact: compact, position, taken, scale: scale, words: words)
-                            let own = place?.box ?? Self.home(stage.zoomed(by: scale), compact: compact, position, words: words)
+                            let place = Self.place(stage, position, taken, scale: scale, words: words)
+                            let own = place?.box ?? Self.home(stage.zoomed(by: scale), compact: false, position, words: words)
                             let box = StageBox(left: own.left * scale, top: own.top * scale, right: own.right * scale, bottom: own.bottom * scale)
                             let ok = !taken.contains { box.near($0, air: StatsPlace.air - 0.05) }
                                 && box.left >= stage.safe.leading && box.top >= stage.safe.top && box.right <= stage.width && box.bottom <= stage.height
                                 && (place.map { place in
-                                    (place.full || place.pins >= 1) && !(compact && (place.full || place.twoLines))
+                                    (place.full || place.pins >= 1)
                                         && (place.full || Self.readings(place, words) <= place.box.right - place.box.left + 0.05)
                                 } ?? true)
                             if !ok {
-                                Issue.record("\(screen.name) \(settings.kind) \(settings.size) touchpad=\(settings.touchpad) drawer=\(drawer) compact=\(compact) \(scale) \(position) \(words.sign): \(box) \(String(describing: place))")
+                                Issue.record("\(screen.name) \(settings.kind) \(settings.size) touchpad=\(settings.touchpad) drawer=\(drawer) \(scale) \(position) \(words.sign): \(box) \(String(describing: place))")
                             }
                         }
                     }
@@ -123,20 +133,89 @@ import Testing
         }
     }
 
-    /// At its usual size Compact keeps at least three readings beside every layout at rest, on every device.
-    @Test func compactKeepsItsReadings() throws {
-        for screen in Self.screens {
-            for kind in GeranosKind.allCases {
-                let place = try #require(Self.place(screen.stage, compact: true, .topLeft, screen.controls(GeranosSettings(kind: kind), drawer: false)), "\(screen.name) \(kind)")
-                #expect(place.pins >= 3, "\(screen.name) \(kind): \(place)")
+    private static let upper: Set<GeranosButton> = [.back, .guide, .start, .touchpad, .more, .l3, .r3], corners: Set<GeranosButton> = [.lt, .lb, .rt, .rb]
+
+    /// The controls and the sticks at rest.
+    private static func discs(_ layout: GeranosLayout) -> [GeranosSpot] {
+        let stick = GeranosLayout.stick * layout.scale
+        return layout.controls.map { GeranosSpot(x: $0.x, y: $0.y, radius: $0.radius) } + [GeranosSpot(x: layout.stickX, y: layout.stickY, radius: stick)]
+            + (layout.look ? [] : [GeranosSpot(x: layout.rightX, y: layout.rightY, radius: stick)])
+    }
+
+    private static func closest(_ layout: GeranosLayout) -> Float {
+        let all = discs(layout)
+        return all.indices.flatMap { i in all[..<i].map { hypot(all[i].x - $0.x, all[i].y - $0.y) - all[i].radius - $0.radius } }.min()!
+    }
+
+    @Test(arguments: screens.indices) func theCompactStatisticsStandAsWithoutTouchControlsEverywhere(_ index: Int) {
+        let screen = Self.screens[index], stage = screen.stage
+        for (settings, drawer) in Self.layouts {
+            let before = screen.layout(settings)
+            for scale in [0.8, 1, 1.2] {
+                for words in [Self.words("en"), Self.words("de"), Self.words("uk"), Self.words("ja")] {
+                    let name: Comment = "\(screen.name) \(settings.kind) \(settings.size) touchpad=\(settings.touchpad) drawer=\(drawer) \(scale) \(words.sign)"
+                    let room = screen.room(scale, words), after = screen.layout(settings, room)
+                    // The place without touch controls, and at least the least air below it
+                    let box = Self.home(stage.zoomed(by: scale), compact: true, .topLeft, words: words)
+                    #expect(screen.controls(settings, drawer: drawer, room: room).allSatisfy { $0.top >= box.bottom * scale + StatsPlace.leastAir - 0.1 }, name)
+                    // Nothing gets too close to anything, and nothing leaves the screen
+                    #expect(Self.closest(after) >= min(GeranosLayout.closest, Self.closest(before) * after.scale / before.scale) - 0.01, name)
+                    #expect(Self.discs(after).allSatisfy { $0.x - $0.radius >= 0 && $0.x + $0.radius <= after.width && $0.y + $0.radius <= after.height }, name)
+                    guard after.scale == before.scale else {
+                        #expect(after.scale < before.scale, name)
+                        continue
+                    }
+                    // In the same size only what stood in the way goes, straight down
+                    #expect(zip(before.controls, after.controls).allSatisfy { a, b in
+                        let may = a.y < before.height / 2 && (Self.upper.contains(a.button) || settings.kind == .gamepad && Self.corners.contains(a.button))
+                        return a.button == b.button && a.x == b.x && a.radius == b.radius && (may ? b.y >= a.y : b.y == a.y)
+                    }, name)
+                    #expect(before.stickX == after.stickX && before.stickY == after.stickY && before.rightX == after.rightX && before.rightY == after.rightY, name)
+                }
             }
         }
+    }
+
+    /// At the usual sizes of both the controls keep their size on nearly every device.
+    @Test func theLayoutGetsSmallerOnlyWhereNothingElseHelps() {
+        var smaller: [String: Int] = [:]
+        for screen in Self.screens {
+            for kind in GeranosKind.allCases {
+                let settings = GeranosSettings(kind: kind), before = screen.layout(settings).scale, after = screen.layout(settings, screen.room(1, Self.words("en"))).scale
+                if after < before { smaller["\(screen.name) \(kind)"] = Int(((1 - after / before) * 1000).rounded()) }
+            }
+        }
+        // Only on the smallest iPhones, by a fortieth at most
+        #expect(smaller.allSatisfy { ($0.key.hasPrefix("iPhone SE") || $0.key.hasPrefix("iPhone 13 mini")) && $0.value < 25 }, "\(smaller)")
+    }
+
+    /// Like a gamepad on a 20:9 phone: a higher one takes an earlier step.
+    @Test func theStepsForTheStatisticsFollowEachOther() {
+        func y(_ layout: GeranosLayout, _ button: GeranosButton) -> GeranosControl { layout.controls.first { $0.button == button }! }
+        func gap(_ a: GeranosControl, _ b: GeranosControl) -> Float { hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius }
+        var steps: [Int] = []
+        for mm in stride(from: Float(55), through: 75, by: 0.05) {
+            let settings = GeranosSettings(kind: .gamepad), room = GeranosRoom(want: 88 * mm / 1080, least: 76 * mm / 1080)
+            let layout = GeranosLayout(width: mm * 20 / 9, height: mm, settings: settings, room: room)
+            let rt = y(layout, .rt), rb = y(layout, .rb)
+            if layout.scale < GeranosLayout(width: layout.width, height: mm, settings: settings).scale {
+                steps.append(4)
+            } else if rt.y - rt.radius < room.want - 0.01 {
+                steps.append(3)
+            } else if rb.y - rt.y < 12 * layout.scale - 0.01 {
+                steps.append(2)
+                #expect(abs(gap(rb, rt) - gap(rb, y(layout, .y))) < 0.01 && gap(rb, rt) >= 1.29, "\(mm)")
+            } else {
+                steps.append(1)
+            }
+        }
+        #expect(Set(steps) == [1, 2, 3, 4] && steps == steps.sorted(by: >), "each only where the one before does not do")
     }
 
     @Test func withoutControlsNothingMoves() {
         for screen in Self.screens {
             for position in StatsPosition.allCases {
-                #expect(Self.place(screen.stage, compact: true, position, []) == nil && Self.place(screen.stage, compact: false, position, []) == nil)
+                #expect(Self.place(screen.stage, position, []) == nil)
             }
         }
     }
@@ -145,14 +224,13 @@ import Testing
 
     @Test func aFreePlaceIsKeptAndTheSmallestMoveIsMadeInTheChosenHalf() throws {
         let far = StageBox(left: 900, top: 1000, right: 1000, bottom: 1070)
-        #expect(Self.place(Self.plain, compact: false, .topLeft, [far], height: 700) == nil)
-        #expect(Self.place(Self.plain, compact: true, .topLeft, [far]) == nil)
+        #expect(Self.place(Self.plain, .topLeft, [far], height: 700) == nil)
         let corner = StageBox(left: 0, top: 0, right: 120, bottom: 100)
-        let moved = try #require(Self.place(Self.plain, compact: false, .topLeft, [corner], height: 500))
+        let moved = try #require(Self.place(Self.plain, .topLeft, [corner], height: 500))
         #expect(moved.full && moved.box == StageBox(left: 46, top: 124, right: 706, bottom: 624))
         let corners = [(0.0, 0.0), (1860, 0), (0, 1020), (1860, 1020)].map { StageBox(left: $0.0, top: $0.1, right: $0.0 + 60, bottom: $0.1 + 60) }
         for position in StatsPosition.allCases {
-            let box = try #require(Self.place(Self.plain, compact: false, position, corners, height: 500)).box
+            let box = try #require(Self.place(Self.plain, position, corners, height: 500)).box
             #expect(position.leading ? box.right <= 960 : box.left >= 960, "\(position) \(box)")
         }
     }
@@ -161,7 +239,7 @@ import Testing
         // The middle of the height is taken on both sides: no room for a panel, a free band above it
         let taken = [StageBox(left: 0, top: 300, right: 1920, bottom: 800), StageBox(left: 930, top: 0, right: 990, bottom: 60)]
         for position in StatsPosition.allCases {
-            let place = try #require(Self.place(Self.plain, compact: false, position, taken, height: 500))
+            let place = try #require(Self.place(Self.plain, position, taken, height: 500))
             #expect(place.twoLines && !place.full && place.pins == 4, "\(position)")
             #expect(position.leading ? place.box.left == 46 : place.box.right == 1874, "\(position) \(place.box)")
         }
@@ -170,7 +248,7 @@ import Testing
     @Test func gapsShrinkBeforeReadingsLeave() throws {
         /// The top edge is free for [width] beside the left margin, and nothing else is.
         func beside(_ width: Double) throws -> StatsPlace {
-            try #require(Self.place(Self.plain, compact: true, .topLeft, [
+            try #require(Self.place(Self.plain, .topLeft, [
                 StageBox(left: 46 + width + 24, top: 0, right: 1920, bottom: 1080), StageBox(left: 0, top: 88, right: 1920, bottom: 1080),
             ]))
         }

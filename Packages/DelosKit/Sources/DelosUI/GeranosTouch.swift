@@ -95,8 +95,8 @@ struct OwedTurn {
 /// An on-screen stick, lengths in mm (`GeranosStick`): [floating] ones appear under the thumb and follow it lazily, fixed ones
 /// stay at their home.
 struct GeranosStick {
-    private let homeX: Float
-    private let homeY: Float
+    private var homeX: Float
+    private var homeY: Float
     private let floating: Bool
     private(set) var baseX: Float
     private(set) var baseY: Float
@@ -118,6 +118,13 @@ struct GeranosStick {
         self.floating = floating
         baseX = homeX
         baseY = homeY
+    }
+
+    /// It rests elsewhere from now on; a held one stays where the thumb has it.
+    mutating func moveHome(_ x: Float, _ y: Float) {
+        homeX = x
+        homeY = y
+        if !held { (baseX, baseY) = (x, y) }
     }
 
     mutating func start(_ px: Float, _ py: Float) {
@@ -185,6 +192,8 @@ final class GeranosTouch {
         var heldX: Float = 0
         var heldY: Float = 0
         var edge = false
+        /// Where it rested as the layout moved under it, until it moves by itself.
+        var rest: (x: Float, y: Float)?
 
         init(_ x: Float, _ y: Float, at: Int) {
             self.x = x
@@ -219,7 +228,7 @@ final class GeranosTouch {
     /// A finger this close to the screen's edge may only be holding the phone.
     private static let grip: Float = 3
 
-    let layout: GeranosLayout
+    private(set) var layout: GeranosLayout
     private let onPress: (GeranosButton) -> Void
     private var settings: GeranosSettings { layout.settings }
     private var fingers: [Int: Finger] = [:]
@@ -262,6 +271,17 @@ final class GeranosTouch {
     func takeMouse(_ dx: Float, _ dy: Float) {
         mouseX -= dx
         mouseY -= dy
+    }
+
+    /// The same controls stand elsewhere from now on. Every finger keeps what it holds.
+    func move(to next: GeranosLayout) {
+        for finger in fingers.values {
+            if let held = finger.control?.button { finger.control = next.controls.first { $0.button == held } }
+            finger.rest = (finger.x, finger.y)
+        }
+        left.moveHome(next.stickX, next.stickY)
+        right?.moveHome(next.rightX, next.rightY)
+        layout = next
     }
 
     /// Lets everything go (the stream menu, a lost window).
@@ -321,6 +341,9 @@ final class GeranosTouch {
         if finger.waiting, !settle(finger, now) { return }
         let control = finger.control
         if finger.role == .button, let control, control.slide {
+            // Under a resting finger may lie another button since the layout moved: only its own way takes it there
+            if let rest = finger.rest, hypot(x - rest.x, y - rest.y) <= Self.holdMm { return }
+            finger.rest = nil
             if let next = layout.at(x, y, shown: shown), next.button != control.button, next.slide {
                 release(control, now)
                 finger.control = next

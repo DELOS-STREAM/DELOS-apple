@@ -232,10 +232,11 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   control that shows (`GeranosControls.places`, the open drawer's too): it goes to the topmost row with room, Full gives way to Compact and Compact to
   fewer readings; the gaps between the readings shrink before one leaves, and a size over 100 % gets its room from the last pinned reading,
   while Full's text grows only as far as the readings' names have room. The menu's round button has the half's top left corner.
-  While DELOS Geranos shows it stands on the middle of Geranos' top row, and with the gamepad layout right of LT (`StreamDuoStrip.button(beside:row:)`):
+  With Compact DELOS Geranos makes room for it here too: the strip and the button have the row under the fold, the controls stand under it.
+  With Full the button stands on the middle of Geranos' top row while that shows, and with the gamepad layout right of LT (`StreamDuoStrip.button(beside:row:)`):
   the controls keep the layout they have on every screen, and the button glides back to the corner when the menu or the keyboard takes their place (L19).
   On the open display and in the book DELOS Geranos, while it shows (`GeranosControls.shownPlaces`), lies on the picture
-  (`StreamDuo.controlsOnPicture`): there the same strip stands between its controls and beside an active fold, Full in two lines, and lets every finger through. The controls never move for it (design system, L19).
+  (`StreamDuo.controlsOnPicture`): there Full is the same strip in two lines between its controls and beside an active fold, and lets every finger through. The controls move for Compact only, which hangs from the top edge as without them (design system, L19).
   The strip glides between its places in one pose. In another pose, and where controls take its row (`displaced`), the statistics fade out at the
   old place, plate and text as one, and in at the new one once the picture has all but arrived and the controls have gone (`StatsSpot`).
 - **The picture and the pose.** The stream's drawable gets its new size after the layer's frame is committed (`MetalRenderer.resize`): a picture is presented at
@@ -1994,19 +1995,24 @@ pill says Off, On or Compact (`StatisticsOverlay`). `StreamStatsOverlay` is DELO
   (`StatsShift` takes the offset once the row is measured), so nothing in view jumps. One that was not measured shows "—", never 0,
   and one the stream cannot have is left out (`statsApplicable`). The drawn FPS, the 1 % low, the round trip and the loss take the status colours (`StatisticsHealth`).
 
-While DELOS Geranos shows on an iPhone or iPad, the statistics keep 24 stage px to every control that shows, the sticks at rest and the open
-drawer included (`StatsPlace.of`, design system L19, `docs/gui/GERANOS.md` of DELOS for Android); the controls never move for them. iPhone Duo
-has `StreamDuoStrip` for it. Where their own place is not free:
+While DELOS Geranos shows on an iPhone or iPad, the **Compact statistics** stand at the very top over the full width, exactly as without touch controls,
+and the controls make room (owner, 2026-12-29; design system L19, `docs/gui/GERANOS.md` of DELOS for Android; `GeranosLayout.withRoom`). Each step goes
+only as far as needed, and the next one follows only where it does not do: the controls at the top edge go straight down, 24 stage px under the
+statistics (like a gamepad the shoulders with them); RT and RB close up; the air shrinks to 12; the whole layout gets smaller (at the usual sizes of
+both only on an iPhone SE and a mini, by about 2 %). What the thumbs hold stays. The room comes from the statistics alone (`StatsPlace.compactRoom`,
+`StreamScreen.compactRoom`), never from where the controls are, also in every pose of iPhone Duo. The controls move when the statistics come,
+change their size or go (they return once the statistics have gone), gliding over `Motion.fade`, at once with reduced motion. A finger finds them at the
+new place from the first frame, a held control stays held (`GeranosTouch.move(to:)`), and a resting finger keeps its button until its own 2 mm. The
+running row can be swiped, as without touch controls.
 
-| Statistics | What they do, in this order |
-|---|---|
-| Compact | The topmost free row in the upper half that holds three or four pinned readings, at the top edge still as the notch, lower down as a plate that is round on every side. The sign and the running row stay where they fit; then the gaps shrink, the labels get short and readings leave (at least one stays) |
-| Full | The nearest free place in its corner's half of the screen, else the compact form with the running row as its second line, on that side where the row has room |
+The **Full statistics** move no control. They keep 24 stage px to every one that shows, the sticks at rest and the open drawer included
+(`StatsPlace.of`; iPhone Duo has `StreamDuoStrip` for it). Where their corner is not free they take the nearest free place in its half of the screen, else
+the compact form with the running row as its second line, on that side in the topmost free row that holds three or four pinned readings; there the sign
+stays where it fits, then the gaps shrink, the labels get short and readings leave (at least one stays). A change of place is a fade-through
+(`StatsSpot.beside`), so they cross no control; with reduced motion it is at once. A finger on them belongs to DELOS Geranos.
 
-The text and the player's size stay. A change of place is a fade-through (`StatsSpot.beside`), so the statistics cross no control; with reduced
-motion it is at once. A finger on them belongs to DELOS Geranos, so the running row cannot be swiped meanwhile. What stays over the open stream
-menu, which covers the controls, has its own place there. The free layout changes nothing. `StatsPlaceTests` checks every layout, size and corner
-on the iPhones and iPads.
+The text and the player's size stay. What stays over the open stream menu, which covers the controls, has its own place there. The free layout
+changes nothing. `StatsPlaceTests` checks every layout, size and corner on the iPhones and iPads.
 
 `StatsMotion` is Android's `StatsPresence` and `StatsRoll` on one clock: the overlay appears once the launch scene has
 handed over to the picture and goes with the overlay (Compact grows out of its centre on the popover spring, its readings

@@ -105,6 +105,19 @@ import Testing
         }
     }
 
+    /// The compact statistics have the row of the menu's button under the fold, and every control stands under it in its own size.
+    @Test func geranosMakesRoomForTheCompactStripInTheClamshell() throws {
+        let duo = Self.duo(.clamshell), controls = try #require(duo.controls), mm = 25.4 * 3 / 460, unit = mm * duo.duo.unit
+        let bottom = StreamDuoStrip.button.midY + StreamDuoStrip.height(lines: 1, scale: StreamDuo.statisticsZoom) / 2
+        for kind in GeranosKind.allCases {
+            let settings = GeranosSettings(kind: kind)
+            func layout(_ room: GeranosRoom) -> GeranosLayout { GeranosLayout(width: Float(controls.width * mm), height: Float(controls.height * mm), settings: settings, room: room) }
+            let made = layout(GeranosRoom(want: Float((bottom + StatsPlace.air) * unit), least: Float((bottom + StatsPlace.leastAir) * unit)))
+            #expect(made.scale == layout(.none).scale, "\(kind)")
+            #expect(made.controls.allSatisfy { Double($0.y - $0.radius) / unit >= bottom + StatsPlace.leastAir - 0.1 })
+        }
+    }
+
     // MARK: The menu
 
     /// The menu is whole on one side of an active fold, and its row scrolls there as on every other device.
@@ -263,7 +276,7 @@ import Testing
         #expect(full.lines == 2 && !full.displaced && compact.lines == 1 && compact.pins == 4 && !compact.displaced)
     }
 
-    /// On the open display and in the book DELOS Geranos keeps the layout of its research, and the statistics stand between its controls and beside an
+    /// On the open display and in the book DELOS Geranos keeps the layout of its research, and the full statistics stand between its controls and beside an
     /// active fold (design system, L19).
     @Test func theStatisticsStandBetweenGeranosControls() throws {
         for pose in [DuoPose.open, .book] {
@@ -278,18 +291,12 @@ import Testing
                     let places = layout.controls.map {
                         CGRect(x: Double($0.x - $0.radius) / mm, y: Double($0.y - $0.radius) / mm, width: Double($0.radius) * 2 / mm, height: Double($0.radius) * 2 / mm)
                     }
-                    // The drawer's controls are hidden at rest
                     let taken = duo.taken(places, stage: stage)
-                    let resting = duo.taken(zip(layout.controls, places).filter { !$0.0.extra }.map(\.1), stage: stage)
-                    if pose == .open, kind == .clean, size == 1 {
-                        let strip = try #require(StreamDuoStrip(full: false, size: 1, stage: stage, taken: resting, centred: true, pinWidths: Self.pins()))
-                        #expect(abs(strip.rect.midX - stage.width / 2) < 0.01 && strip.pins == 4)
-                    }
-                    for full in [false, true] {
-                        let strip = try #require(StreamDuoStrip(full: full, size: 1, stage: stage, taken: taken, centred: true, pinWidths: Self.pins()), "\(pose) \(kind) \(size)")
-                        #expect(strip.pins >= 3 && strip.grid == nil, "\(pose) \(kind) \(size) \(full): \(strip.pins)")
+                    do {
+                        let strip = try #require(StreamDuoStrip(full: true, size: 1, stage: stage, taken: taken, centred: true, pinWidths: Self.pins()), "\(pose) \(kind) \(size)")
+                        #expect(strip.pins >= 3 && strip.grid == nil, "\(pose) \(kind) \(size): \(strip.pins)")
                         for box in taken {
-                            #expect(!strip.rect.insetBy(dx: -StreamDuoStrip.air + 0.01, dy: -StreamDuoStrip.air + 8).intersects(box), "\(pose) \(kind) \(size) \(full)")
+                            #expect(!strip.rect.insetBy(dx: -StreamDuoStrip.air + 0.01, dy: -StreamDuoStrip.air + 8).intersects(box), "\(pose) \(kind) \(size)")
                         }
                     }
                 }
