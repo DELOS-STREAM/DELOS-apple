@@ -1301,6 +1301,11 @@ public struct DelosRoot: View {
     /// The side the volume dial and what lies over a stream's video take their palette from (`PlatformSide.kt · videoColors`): the stream's own, else
     /// the one shown.
     private var videoSide: PlatformSide { .overVideo(stream: streamSide, shown: side.preview) }
+    /// The PC library's artwork and metadata on their way; the cloud's covers have nothing to do with it.
+    private var libraryProgress: (progress: ShellProgress, label: String)? {
+        guard !navigator.current.isXboxCloud else { return nil }
+        return ShellProgress.shown(artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress)
+    }
     /// Its dark colors in either theme.
     private var videoColors: DelosColors { videoSide.colors(appearance, dark: true) }
     /// The next start's tunnel is made ready while the player looks around, never when he starts something (Shell.kt:563-570).
@@ -1465,10 +1470,7 @@ public struct DelosRoot: View {
                     MacUpdateHost(router: router)
                     #endif
                     // Downloading artwork or looking up metadata: above the button hints on every screen (`ArtworkProgressBar`)
-                    ShellProgressPill(shown: ShellProgress.shown(
-                        artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress))
-                        // The cloud's covers have nothing to do with it
-                        .opacity(navigator.current == .xboxCloud ? 0 : 1)
+                    ShellProgressPill(shown: libraryProgress)
                         // iPhone Duo: over the hints, in the clamshell too; what is open there has its place
                         .duoLayer { $0.lower ?? $0.layer }
                         .opacity(duo != nil && (librarySheetOpen || sideMenu != nil || layers.isOpen) ? 0 : 1)
