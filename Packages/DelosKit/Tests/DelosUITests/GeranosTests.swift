@@ -262,7 +262,7 @@ import Testing
 
     @Test func nothingOverlapsOrLeavesTheScreenOnAnyShape() {
         for (w, h) in [(Float(100), Float(50)), (118, 60), (132, 61), (140, 65), (155, 87), (197, 148), (262, 197)] {
-            for kind in GeranosKind.allCases { for main in [GeranosButton.a, .x, .rt] { for size in [Float(0.8), 1, 1.3] {
+            for kind in GeranosKind.allCases { for main in [GeranosButton.a, .x, .rt] { for size in [Float(0.8), 1, 1.3, 1.6, 1.9, 2.2] {
                 let name = "\(kind) \(main) \(w)x\(h) \(size)"
                 let layout = GeranosLayout(width: w, height: h, settings: GeranosSettings(kind: kind, main: main, size: size, touchpad: true))
                 let controls = layout.controls

@@ -59,7 +59,7 @@ import Testing
     private static let fullHeight = StatsPlace.fullHeight(Set(StatsMetric.allCases))
 
     private static let layouts: [(settings: GeranosSettings, drawer: Bool)] = GeranosKind.allCases.flatMap { kind in
-        [Float(0.8), 1, 1.3].flatMap { size in
+        [Float(0.8), 1, 1.3, 1.6, 1.9, 2.2].flatMap { size in
             [false, true].flatMap { touchpad -> [(settings: GeranosSettings, drawer: Bool)] in
                 let settings = GeranosSettings(kind: kind, size: size, touchpad: touchpad)
                 var pinned = settings

@@ -373,7 +373,7 @@ enum SettingsCatalog {
                 label: L("title_seekbar_geranos_dead_zone"), help: L("help_seekbar_geranos_dead_zone"), kind: .slider(range: 0...40, step: 1, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity")))),
             CatalogSpec(
                 id: "seekbar_geranos_size", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosSize,
-                label: L("title_seekbar_geranos_size"), help: L("help_seekbar_geranos_size"), kind: .slider(range: 80...130, step: 5, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity")))),
+                label: L("title_seekbar_geranos_size"), help: L("help_seekbar_geranos_size"), kind: .slider(range: SettingKey.geranosSize.range ?? 80...130, step: 5, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity")))),
             CatalogSpec(
                 id: "seekbar_geranos_opacity", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.opacity,
                 label: L("title_seekbar_geranos_opacity"), help: L("help_seekbar_geranos_opacity"), kind: .slider(range: 0...100, step: 5, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity")))),
