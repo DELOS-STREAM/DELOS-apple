@@ -52,7 +52,7 @@ enum XboxLine: CaseIterable {
 
     /// The line as a circle shows it.
     func status(_ colors: DelosColors) -> CircleStatus {
-        CircleStatus(text: text, icon: icon, filled: self == .asleep, dot: online ? colors.status.online : nil, color: warns ? colors.status.warn : nil)
+        CircleStatus(text: text, icon: icon, filled: self == .asleep, dot: online ? colors.status.online : nil, color: warns ? StatusColors.warnText(colors.dark) : nil)
     }
 }
 

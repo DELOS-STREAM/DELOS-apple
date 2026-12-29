@@ -13,6 +13,10 @@ enum StatusColors {
     static let ok = RGBA(red: 0x9F / 255, green: 0xEB / 255, blue: 0xBD / 255)
     static let warn = RGBA(red: 0xFF / 255, green: 0xD0 / 255, blue: 0x8A / 255)
     static let bad = RGBA(red: 0xFF / 255, green: 0xCD / 255, blue: 0xD4 / 255)
+    #if DELOS_XBOX
+    /// ``warn`` as a text on a theme's own background: a dark amber in a light theme (`Colors.kt · warnText`).
+    static func warnText(_ dark: Bool) -> RGBA { dark ? warn : RGBA(red: 0x8A / 255, green: 0x52 / 255, blue: 0) }
+    #endif
     /// A setting that is risky to turn on ("Ignore benchmark limits"): the strong red-orange of its row's tint and ring, and of its
     /// focus ring and glow (owner, 2026-12-14; Colors.kt:69-73 `danger`). A row's frame only, never text.
     static let danger = RGBA(red: 0xFF / 255, green: 0x6A / 255, blue: 0x4D / 255)

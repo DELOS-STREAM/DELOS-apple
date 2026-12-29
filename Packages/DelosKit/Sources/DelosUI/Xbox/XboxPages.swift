@@ -28,6 +28,8 @@ private enum PageSize {
     /// The code carries its own quiet zone, so the whole card is the code's.
     static let qr = 360.0, qrLow = 280.0, qrLeast = 220.0
     static let steps = 900.0, stepsLeast = 560.0
+    /// In iPhone Duo's tent: under the code its steps would need scrolling.
+    static let stepsLeastTent = 500.0
     /// The narrowest steps card whose code stands under the steps' texts; narrower, it starts at the numbers.
     static let stepsIndent = 660.0
     static let cardsGap = 56.0
@@ -42,6 +44,8 @@ private enum PageSize {
     /// The least air inside a card (`FocusSpacing.AIR`).
     static let air = FocusSpacing.air
     static let problemFace = 200.0
+    /// The furthest a page makes its blocks smaller.
+    static let shrinkMost = 140.0
 }
 
 struct XboxPages: View {
@@ -75,7 +79,7 @@ private struct Page<Content: View>: View {
     @ViewBuilder let content: (Double) -> Content
     @Environment(\.stage) private var stage
 
-    private static var steps: [Double] { [0, 20, 44, 72, 100, 140] }
+    private static var steps: [Double] { [0, 20, 44, 72, 100, PageSize.shrinkMost] }
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -228,7 +232,7 @@ private struct FactsPanel: View {
         let width = min(PageSize.facts, stage.pageWidth)
         let shape = RoundedRectangle(cornerRadius: stage.px(34)), line = colors.line.color
         let password = fact(Symbols.public, colors.accent2Text, L("xbox_fact_password"), L("xbox_fact_password_text"))
-        let risk = fact(Symbols.warning, colors.status.warn, L("xbox_fact_risk"), L("xbox_fact_risk_text"))
+        let risk = fact(Symbols.warning, StatusColors.warnText(colors.dark), L("xbox_fact_risk"), L("xbox_fact_risk_text"))
         Group {
             if width >= (stage.height < PageSize.tightStage ? PageSize.factsBesideTight : PageSize.factsBeside) {
                 HStack(alignment: .top, spacing: 0) {
@@ -325,18 +329,23 @@ private struct CodeCards: View {
     let onBack: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
+    @State private var stepsHeight = 0.0
 
     var body: some View {
         let low = stage.height < PageSize.lowStage, width = stage.pageWidth
         Page { over in
             if want == .console, !low, over == 0 { StepLine(current: 1) }
-            Heading(title: L("xbox_code_title"), small: true).staggerEntrance(index: 1)
+            // The tent has no room for the title beside what the steps say themselves
+            if duo?.pose != .tent || over < PageSize.shrinkMost { Heading(title: L("xbox_code_title"), small: true).staggerEntrance(index: 1) }
             let qr = max((low ? PageSize.qrLow : PageSize.qr) - over, PageSize.qrLeast)
             let beside = width - qr - PageSize.cardsGap
-            if beside >= PageSize.stepsLeast {
+            if beside >= (duo?.pose == .tent ? PageSize.stepsLeastTent : PageSize.stepsLeast) {
                 HStack(spacing: stage.px(PageSize.cardsGap)) {
-                    card(qr)
-                    CodeSteps(code: code, fixed: fixed, width: min(PageSize.steps, beside), low: low).frame(minHeight: stage.px(qr))
+                    // Both cards are as tall as the taller one
+                    card(max(qr, min(stepsHeight, qr + PageSize.gapLeast)))
+                    CodeSteps(code: code, fixed: fixed, width: min(PageSize.steps, beside), low: low, height: qr)
+                        .onGeometryChange(for: Double.self) { $0.size.height } action: { stepsHeight = $0 / stage.scale }
                 }
             } else {
                 VStack(spacing: stage.px(PageSize.gapLeast)) {
@@ -362,6 +371,8 @@ private struct CodeSteps: View {
     let fixed: Bool
     let width: Double
     let low: Bool
+    /// The least height, beside the code.
+    var height = 0.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -392,6 +403,7 @@ private struct CodeSteps: View {
         .padding(.horizontal, stage.px(width < PageSize.steps ? 36 : 52))
         .padding(.vertical, stage.px(tight ? 16 : low ? PageSize.air : 44))
         .frame(width: stage.px(width), alignment: .leading)
+        .frame(minHeight: stage.px(height))
         .background { GlassShape(shape, tint: colors.surface2, role: .panel).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
         .staggerEntrance(index: 3)
     }

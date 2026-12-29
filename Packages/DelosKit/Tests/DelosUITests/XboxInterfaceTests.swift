@@ -203,7 +203,7 @@ import Testing
         for dark in [true, false] {
             let c = DelosColors.xbox(dark: dark)
             #expect(c.dark == dark)
-            for text in [c.text, c.text2, c.text3, c.accentText] { #expect(ratio(text, c.bg) >= Legibility.minContrast, "\(text) on \(c.bg)") }
+            for text in [c.text, c.text2, c.text3, c.accentText, StatusColors.warnText(dark)] { #expect(ratio(text, c.bg) >= Legibility.minContrast, "\(text) on \(c.bg)") }
             #expect(ratio(c.onFill, c.fill) >= Legibility.minContrast && ratio(c.onAccent, c.accent) >= Legibility.minContrast)
         }
     }

@@ -403,7 +403,7 @@ enum DemoHarness {
             return true
         }
         guard name == "streammenu" else { return false }
-        if case .stream = navigator.current { router.route(.options, repeatCount: 0, fromRemote: true) }
+        if navigator.current.isStream { router.route(.options, repeatCount: 0, fromRemote: true) }
         return true
     }
 

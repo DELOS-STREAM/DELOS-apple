@@ -179,7 +179,8 @@ struct StartScreen: View {
             // A compact stage's tabs are lower than the row: in its middle they stand on the logo's and the clock's centre line (Android `TabRow(height)`)
             .frame(height: stage.px(SettingsLayout.tabsHeight))
             .padding(.top, stage.px(stage.safe.top + (Compact.statusBar * BarZoom.factor - SettingsLayout.tabsHeight) / 2))
-            .onChange(of: need, initial: true) { _, now in barEdges?.tabs = now }
+            // On iPhone Duo the switch of the pose before leaves after this one came, and takes its own tabs away
+            .onChange(of: barEdges?.tabs == need, initial: true) { _, told in if !told { barEdges?.tabs = need } }
             .onDisappear { barEdges?.tabs = nil }
     }
 
@@ -1321,6 +1322,10 @@ public struct DelosRoot: View {
             } ?? DiscordPresenceInput.Stream(id: "\(hostID)/\(appID)", game: "DELOS", steamAppID: nil)
         case let .playStationStream(consoleID):
             DiscordPresenceInput.Stream(id: "ps-\(consoleID)", game: "DELOS", steamAppID: nil)
+        #if DELOS_XBOX
+        case let .xboxStream(target, _):
+            DiscordPresenceInput.Stream(id: "xbox-\(target)", game: "DELOS", steamAppID: nil)
+        #endif
         default:
             nil
         }
@@ -1331,10 +1336,7 @@ public struct DelosRoot: View {
 
     /// A stream (or the interface test's menu over its picture) is on screen: a toast lies over the video.
     private var streamOnScreen: Bool {
-        switch navigator.current {
-        case .stream, .playStationStream, .streamMenuPreview: true
-        default: false
-        }
+        navigator.current.isStream || navigator.current == .streamMenuPreview
     }
 
     /// Cut into parts with ``erased()``: as one type it does not fit the main thread's stack of a device.
@@ -1658,11 +1660,7 @@ public struct DelosRoot: View {
             feedback?.play(.padDisconnect)
         }
         .onChange(of: navigator.current) { old, next in
-            switch (old, next) {
-            case (.stream, .stream), (.playStationStream, .playStationStream): break
-            case (.stream, _), (.playStationStream, _): feedback?.play(.streamEnd)
-            default: break
-            }
+            if old.isStream, !next.isStream { feedback?.play(.streamEnd) }
         }
         .onChange(of: links.pending, initial: true) { openLink() }
         .onChange(of: profiles.isFirstRun) { openLink() }
@@ -1801,12 +1799,7 @@ public struct DelosRoot: View {
         duoFaded = false
     }
 
-    private var shellInFront: Bool {
-        switch navigator.current {
-        case .stream, .playStationStream: false
-        default: true
-        }
-    }
+    private var shellInFront: Bool { !navigator.current.isStream }
 
     /// The sounds, and the controllers' and keyboards' commands (on tvOS only the ones the system has no event for).
     private func startInput() {
