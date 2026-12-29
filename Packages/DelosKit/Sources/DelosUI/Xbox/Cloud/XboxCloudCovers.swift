@@ -168,11 +168,16 @@ struct CloudRecentCard: View {
     let onInfo: () -> Void
     @Environment(\.stage) private var stage
 
+    /// How wide `text` stands in the line under the name, stage px.
+    private func wide(_ text: String) -> Double { Double(DelosFonts.width(text, DelosFonts.figtreeFont(stage.tpx(22)))) / stage.scale }
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(CloudCover.corner), style: .continuous), hue = GameArt.cloudHue(game.id)
         let quiet = Color(.sRGB, red: 0xDF / 255, green: 0xE5 / 255, blue: 0xDC / 255)
         // The chip says its words where they leave the day free; on a small card with a long word for the day it keeps the cap alone
-        let day = Double(DelosFonts.width(played ?? "", DelosFonts.figtreeFont(stage.tpx(22)))) / stage.scale
+        let day = wide(played ?? "")
+        // The day is never cut for the time: that goes whole where both have no room
+        let timed = 2 * FocusSpacing.air + day + wide(played == nil ? time ?? "" : " · \(time ?? "")") <= width
         let words = 2 * FocusSpacing.air + day + 16 + CloudInfoHint.width(stage) <= width
         ZStack(alignment: .bottomLeading) {
             CloudPictureView(library: library, address: XboxCloudRecords.shared[game.id]?.wide, kind: .wide, size: CGSize(width: stage.px(width), height: stage.px(height))) {
@@ -183,7 +188,7 @@ struct CloudRecentCard: View {
                 HStack(spacing: 0) {
                     if let played { Text(played).foregroundStyle(quiet) }
                     // The time makes way for the chip; the day stays free beside it
-                    if let time {
+                    if let time, timed || played == nil {
                         Text(played == nil ? time : " · \(time)").foregroundStyle(quiet).opacity(focused ? 0 : 1)
                             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: focused)
                     }
