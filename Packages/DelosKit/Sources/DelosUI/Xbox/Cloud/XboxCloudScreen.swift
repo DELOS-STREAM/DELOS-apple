@@ -644,6 +644,9 @@ private struct CloudTabs: View {
         #endif
     }
 
+    /// A layer or a game's page is open over it. A `Button` stays readable when only the page around it is hidden: its label hides.
+    private var covered: Bool { model.info != nil || model.sheet != nil }
+
     /// A focused tab's room on Apple TV.
     private var tabGap: Double {
         #if os(tvOS)
@@ -709,7 +712,7 @@ private struct CloudTabs: View {
                     }
                     .padding(.horizontal, stage.px(6))
                     #else
-                    Button { model.actions.layers.feedback?.play(.tab); model.pick(shelf) } label: { pill(shelf, on, note, padding).contentShape(Capsule()).edgeDissolveItem() }
+                    Button { model.actions.layers.feedback?.play(.tab); model.pick(shelf) } label: { pill(shelf, on, note, padding).accessibilityHidden(covered).contentShape(Capsule()).edgeDissolveItem() }
                         .pressButton()
                         .focusable(false)
                     #endif
@@ -734,13 +737,13 @@ private struct CloudTabs: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(shelf.label)
         .accessibilityValue(note ?? "")
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func tool(_ id: String, _ icon: String, _ label: String, on: Bool = false, words: Bool = false, count: Int = 0, cue: Cue? = .select, action: @escaping @MainActor () -> Void) -> some View {
         Group {
             if model.skips {
-                Button { if let cue { model.actions.layers.feedback?.play(cue) }; action() } label: { CloudTool(icon: icon, label: label, on: on, words: words, count: count, focused: false) }
+                Button { if let cue { model.actions.layers.feedback?.play(cue) }; action() } label: { CloudTool(icon: icon, label: label, on: on, words: words, count: count, focused: false).accessibilityHidden(covered) }
                     .pressButton()
                     .focusable(false)
             } else {

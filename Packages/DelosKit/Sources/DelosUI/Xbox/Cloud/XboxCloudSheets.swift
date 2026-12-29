@@ -114,7 +114,7 @@ struct CloudFilterSheet: View {
     var body: some View {
         let filter = state.filter, catalog = state.catalog, count = state.page.games.count
         let top = (stage.compact ? 24.0 : 40) + stage.safe.top, foot = stage.duo == nil || ControllerGlyphs.shared.kind != .touch ? ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom) : stage.safe.bottom
-        let width = min(layout.flat ? 760 : 690, stage.width - 60)
+        let width = min(layout.flat ? 760 : 690, XboxCloudLayout(stage, hasRecent: false).width)
         VStack(alignment: .leading, spacing: stage.px(14)) {
             HStack(spacing: 0) {
                 Text(L("shell_hint_filter")).font(DelosFonts.unbounded(stage.tpx(38), .semibold)).foregroundStyle(colors.text.color).lineLimit(1).fixedSize()

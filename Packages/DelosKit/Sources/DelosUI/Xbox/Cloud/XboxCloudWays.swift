@@ -256,7 +256,7 @@ struct CloudWaysCard<Cover: View>: View {
                     CloudWayRow(way: way, text: text, asking: asks, busy: busy, fit: m.fit, height: m.row, focused: focused)
                 }
             } else {
-                CloudWayRow(way: way, text: text, asking: asks, busy: busy, fit: m.fit, height: m.row, focused: false).accessibilityElement(children: .combine)
+                CloudWayRow(way: way, text: text, asking: asks, busy: busy, fit: m.fit, height: m.row, focused: false)
             }
         }
         .edgeDissolveItem()
@@ -321,6 +321,8 @@ private struct CloudWayRow: View {
         .contentShape(shape)
         .scaleEffect(pressed ? 0.985 : 1)
         .animation(.focusScale(pressed: pressed, reduced: reduced), value: pressed)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([text.title, text.first, text.second].compactMap(\.self).joined(separator: ", "))
     }
 
     private func label(_ ink: RGBA) -> some View {

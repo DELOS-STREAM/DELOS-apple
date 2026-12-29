@@ -19,7 +19,7 @@ final class TouchTests: XCTestCase {
 
     override func tearDown() { app.terminate() }
 
-    private func launch(_ screen: String, _ arguments: String...) {
+    private func launch(_ screen: String, _ arguments: [String] = []) {
         let pose = (ProcessInfo.processInfo.environment["DELOS_ARGUMENTS"] ?? "").split(separator: " ").map(String.init)
         app.launchArguments = [
             "-DelosDemo", "YES", "-DelosMuteMedia", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-gpuFit.deviceBenchmarkSeen", "YES",
@@ -28,8 +28,8 @@ final class TouchTests: XCTestCase {
         app.launch()
     }
 
-    private func library() {
-        launch("xboxcloud")
+    private func library(_ arguments: String...) {
+        launch("xboxcloud", arguments)
         XCTAssertTrue(button(firstCover).waitForExistence(timeout: 20), "the library is there")
         rest(2)
     }
@@ -138,10 +138,73 @@ final class TouchTests: XCTestCase {
         at(middle(button(secondCover))).tap()
         rest(1)
         at(middle(button(secondCover))).tap()
-        XCTAssertTrue(button("Play from the cloud").waitForExistence(timeout: 5), "the card is there")
+        XCTAssertTrue(any("Play from the cloud").waitForExistence(timeout: 5), "the card is there")
         library()
         at(middle(button(secondCover))).press(forDuration: 1)
         XCTAssertTrue(any("XBOX settings").waitForExistence(timeout: 5), "the menu is there")
+    }
+
+    /// The buttons that begin with [start], without what lies outside the window.
+    private func buttons(_ start: String) -> [XCUIElement] {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).allElementsBoundByIndex.filter { $0.frame.intersects(window) }
+    }
+
+    /// The start card has a row for each way to play: a tap acts at once, and a finger on a row scrolls them where they do not all fit.
+    func testARowOfTheStartCardTakesOneTapAndScrolls() {
+        library("-DelosXboxInstalled", "mixed")
+        at(middle(button(secondCover))).tap()
+        rest(1)
+        at(middle(button(secondCover))).tap()
+        XCTAssertTrue(any("Play from the console").waitForExistence(timeout: 5), "the card has its rows")
+        rest(1)
+        // The rows begin at the way that was used last: up to their end first, then down
+        let row = any("Play from the console"), before = row.frame
+        drag(middle(row), y: -window.height * 0.25)
+        rest(1)
+        let low = row.frame
+        drag(middle(row), y: window.height * 0.25)
+        rest(1)
+        XCTAssertTrue(row.exists, "a drag presses nothing")
+        if window.height < 500 { XCTAssertGreaterThan(row.frame.minY - low.minY, 10, "the rows scroll from \(before)") }
+        let pressed = buttons("Play from the console").last { window.contains(self.middle($0)) }
+        at(middle(pressed ?? row)).tap()
+        rest(1.5)
+        XCTAssertFalse(any("Play from the console").exists, "one tap starts and closes the card")
+    }
+
+    /// On a game's own page the first tap brings a way to play the focus, the second starts; a finger on it scrolls the page.
+    func testTheWaysOfAGamesPageTakeTwoTapsAndScroll() {
+        library("-DelosXboxInstalled", "mixed", "-DelosXboxLibrary", "other_game")
+        at(middle(button(secondCover))).press(forDuration: 1)
+        XCTAssertTrue(any("Game info").waitForExistence(timeout: 5))
+        rest(1)
+        at(middle(any("Game info"))).tap()
+        XCTAssertTrue(any("Play from the console").waitForExistence(timeout: 5), "the page has its buttons")
+        rest(1.5)
+        at(middle(any("Play from the console"))).tap()
+        rest(1)
+        let cloud = any("Play from the cloud")
+        at(middle(cloud)).tap()
+        rest(1)
+        XCTAssertFalse(any("What is not saved is lost").exists, "the first tap only focuses")
+        at(middle(cloud)).tap()
+        rest(1.5)
+        XCTAssertGreaterThan(buttons("Play from the cloud").count + buttons("Closes").count, 0)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// The search is in the filter's title line too.
+    func testTheFiltersTitleLineOpensTheSearch() {
+        library()
+        at(middle(button("Filter"))).tap()
+        XCTAssertTrue(any("Leaving soon").waitForExistence(timeout: 5))
+        rest(1)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == 'Search'")).count, 1, "what lies under the filter is hidden")
+        XCTAssertFalse(button("New").exists, "the tabs too")
+        at(middle(button("Search"))).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the field is there and takes text")
     }
 
     /// The chip shares the start screen's focus with the side: a tap opens the profiles' menu on every side, not the menu of a console.
