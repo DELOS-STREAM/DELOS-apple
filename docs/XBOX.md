@@ -16,7 +16,7 @@ be started from a shell that has them), and reach the code as `#if DELOS_XBOX` a
 
 In a Release build without the variable the C targets are still compiled, since SwiftPM cannot leave out a target by configuration.
 Nothing calls them, and the package has the linker drop them (`-dead_strip`); what stays is a handful of libdatachannel's constants and their
-initializers, no address and nothing of DELOS. A build for anybody else therefore sets `DELOS_XBOX=0`, as the release scripts and the
+initializers, no address, and of DELOS the module's name alone. A build for anybody else therefore sets `DELOS_XBOX=0`, as the release scripts and the
 release job of the CI do, and `tools/xbox/check_absent.py` reads every file of the product: a release that holds the module, one of the
 libraries, an address of the service or a text key that starts with `xbox_` fails. `--present` checks the other way round that a Debug build
 has all of them, so the list cannot go out of date unnoticed.
