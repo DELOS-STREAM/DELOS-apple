@@ -178,7 +178,7 @@ let package = Package(
         .library(name: "DelosShelf", targets: ["DelosShelf"]),
     ] + (xbox ? [.library(name: "DelosXbox", targets: ["DelosXbox"])] : []),
     dependencies: [
-        .package(url: "https://github.com/krzyzanowskim/OpenSSL-Package", exact: "3.6.5000"),
+        .package(url: "https://github.com/krzyzanowskim/OpenSSL-Package", exact: "4.1.1000"),
     ],
     targets: [
         .target(name: "DelosCore", dependencies: ["CDelosCommon"], swiftSettings: strict),

@@ -306,5 +306,5 @@ corresponding Android client tests in their Swift test files.
 
 | Package | Origin | Version | Pin |
 |---|---|---|---|
-| OpenSSL-Package (binary OpenSSL for the C core) | [krzyzanowskim/OpenSSL-Package](https://github.com/krzyzanowskim/OpenSSL-Package) | 3.6.5000 (exact, `Packages/DelosKit/Package.swift`) | revision `4ac3f9a68731cb3cf736a591814bad9a7a2008c8`; its binary target `OpenSSL.xcframework.zip` (from [krzyzanowskim/OpenSSL](https://github.com/krzyzanowskim/OpenSSL/releases/tag/3.6.5000)) has SHA-256 `f50188506490c643715489217d32e458d06cee5579399ff616f0ce2038169fea`, which SwiftPM verifies |
+| OpenSSL-Package (binary OpenSSL for the C core) | [krzyzanowskim/OpenSSL-Package](https://github.com/krzyzanowskim/OpenSSL-Package) | 4.1.1000 (exact, `Packages/DelosKit/Package.swift`); OpenSSL 4.1.1 | revision `173c1571c0fc950f2e28ea69c7523073f28aace1`; [OpenSSL.xcframework.zip](https://github.com/krzyzanowskim/OpenSSL/releases/tag/4.1.1000) SHA-256 `ddd170787481af63534baaef56ed26839eccbb022d1eb8580dd9d2847fc5fcec`, verified by SwiftPM |
 
