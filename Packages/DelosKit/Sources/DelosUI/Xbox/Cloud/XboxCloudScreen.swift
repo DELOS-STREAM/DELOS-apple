@@ -189,6 +189,12 @@ private struct XboxCloudDashboard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    private func startCard(_ sheet: XboxCloudSheet, _ game: CloudGame, _ from: CGRect?) -> some View {
+        CloudStartCard(state: model.state, sheet: sheet, game: game, from: from, onPlay: { model.play(game) }, onAsk: { model.ask(game, sheet) },
+                       onSimilar: { model.closeSheet(nil); model.closeInfo(); model.similar(game) },
+                       onConsoles: { model.closeSheet(nil); XboxHandOver.toConsoles(model.world, model.actions) }, onBack: { model.closeSheet() })
+    }
+
     @ViewBuilder private func layer(_ sheet: XboxCloudSheet) -> some View {
         ZStack {
             if sheet.shown { LayerScrim(onTap: { model.closeSheet() }) }
@@ -199,9 +205,12 @@ private struct XboxCloudDashboard: View {
                         .transition(.asymmetric(insertion: reduced ? .opacity : .offset(x: 120).combined(with: .opacity), removal: reduced ? .opacity : .offset(x: 80).combined(with: .opacity)))
                 }
             case .start(let game, let from):
-                CloudStartCard(state: model.state, sheet: sheet, game: game, from: from, onPlay: { model.play(game) }, onAsk: { model.ask(game, sheet) },
-                               onSimilar: { model.closeSheet(nil); model.closeInfo(); model.similar(game) },
-                               onConsoles: { model.closeSheet(nil); XboxHandOver.toConsoles(model.world, model.actions) }, onBack: { model.closeSheet() })
+                #if os(tvOS)
+                // Nothing flies here, and the focus engine passes over what is not seen: the card comes whole
+                if sheet.shown { startCard(sheet, game, from).transition(.opacity) }
+                #else
+                startCard(sheet, game, from)
+                #endif
             }
         }
         .duoLayer()

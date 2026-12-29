@@ -218,6 +218,14 @@ struct CloudStartCard: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
 
+    /// The place of the buttons among what comes in. Apple TV's focus engine passes over what is not seen yet, so there they come with the card.
+    private static let buttonsEnter: Int? = {
+        #if os(tvOS)
+        nil
+        #else
+        4
+        #endif
+    }()
     /// A wait longer than this many minutes is said to come from many players.
     private static let busyFrom = 9
 
@@ -243,7 +251,7 @@ struct CloudStartCard: View {
                         .fixedSize(horizontal: false, vertical: true).staggerEntrance(index: 2, base: Motion.menuDelay)
                 }
                 if verdict.starts, let time = library.time { hours(time).staggerEntrance(index: 3, base: Motion.menuDelay) }
-                buttons(verdict, small: layout.narrow, stacked: stacked, room: card - 2 * (layout.narrow ? 30 : 40) - cover - (layout.narrow ? 30 : 44)).padding(.top, stage.px(16)).staggerEntrance(index: 4, base: Motion.menuDelay)
+                buttons(verdict, small: layout.narrow, stacked: stacked, room: card - 2 * (layout.narrow ? 30 : 40) - cover - (layout.narrow ? 30 : 44)).padding(.top, stage.px(16)).staggerEntrance(index: Self.buttonsEnter, base: Motion.menuDelay)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .opacity(sheet.shown ? 1 : 0)
@@ -269,7 +277,7 @@ struct CloudStartCard: View {
                 RingSpinner(size: 30)
             }
         }
-        .frame(minHeight: stage.px(40))
+        .frame(maxWidth: .infinity, minHeight: stage.px(40), alignment: .leading)
     }
 
     /// The one session there is plays this very game, on another device.
