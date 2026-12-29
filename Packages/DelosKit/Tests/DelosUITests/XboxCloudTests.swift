@@ -580,11 +580,14 @@ struct XboxCloudTintTests {
         model.start(game, nil)
         let sheet = try #require(model.sheet)
         sheet.shown = true
+        var now = ContinuousClock.now
+        sheet.now = { now }
         model.ask(game, sheet)
         _ = await sheet.asking?.value
+        now += XboxCloudSheet.settles - .milliseconds(1)
         model.play(game)
         #expect(!sheet.busy, "the button has only just changed")
-        try await Task.sleep(for: XboxCloudSheet.settles + .milliseconds(20))
+        now += .milliseconds(1)
         #expect(sheet.mayEnd)
         model.play(game)
         #expect(sheet.busy)
@@ -596,10 +599,13 @@ struct XboxCloudTintTests {
         model.start(game, nil)
         let sheet = try #require(model.sheet)
         sheet.shown = true
+        var now = ContinuousClock.now
+        sheet.now = { now }
         model.ask(game, sheet)
         _ = await sheet.asking?.value
-        try await Task.sleep(for: XboxCloudSheet.settles)
+        now += XboxCloudSheet.settles
         model.play(game)
+        #expect(sheet.busy)
         model.closeSheet()
         while sheet.busy { try await Task.sleep(for: .milliseconds(20)) }
         #expect(launcher.started.isEmpty)

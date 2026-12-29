@@ -22,6 +22,8 @@ import SwiftUI
     @ObservationIgnored private var endsSince: ContinuousClock.Instant?
     /// So long the button takes no press after that change.
     static let settles = Duration.milliseconds(700)
+    /// The clock of that; a test sets its own.
+    @ObservationIgnored var now: () -> ContinuousClock.Instant = { .now }
     @ObservationIgnored var asking: Task<CloudAnswer, Never>?
     /// The service is asked, or another game is being closed, before the start.
     var busy = false
@@ -37,11 +39,11 @@ import SwiftUI
     func tell(_ answer: CloudAnswer?, _ game: CloudGame, _ library: CloudLibrary) {
         let before = CloudStart.of(game, library, self.answer)
         self.answer = answer
-        if CloudStart.of(game, library, answer) != .other { endsSince = nil } else if before != .other { endsSince = .now }
+        if CloudStart.of(game, library, answer) != .other { endsSince = nil } else if before != .other { endsSince = now() }
     }
 
     /// The button has said for a while that it ends another game.
-    var mayEnd: Bool { endsSince.map { ContinuousClock.now - $0 >= Self.settles } ?? false }
+    var mayEnd: Bool { endsSince.map { now() - $0 >= Self.settles } ?? false }
 
     /// How long it leaves, milliseconds.
     static let leaves = 240
