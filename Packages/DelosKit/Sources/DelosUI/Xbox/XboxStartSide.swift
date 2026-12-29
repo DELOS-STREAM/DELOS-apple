@@ -101,7 +101,8 @@ struct XboxStartSide: View {
         }
         // Again only where the focused element is gone from both halves, never for the player's own moves
         .onChange(of: Content(phase: start.content.phase, gone: order.gone(focus.focused as? String))) { _, _ in
-            guard side?.swipe == nil else { return }
+            // On the profile's chip or a tab the player has left the side's own elements: a list that has loaded takes the focus from nobody
+            guard side?.swipe == nil, focus.focused == nil || StartFocus.owner(focus.focused) != nil else { return }
             focus.focus(order.first(actions.startFocusMemory.lastXbox, xbox.console))
         }
         // Also when the app comes back to the front, from another one or from a stream; behind a stream it asks nobody

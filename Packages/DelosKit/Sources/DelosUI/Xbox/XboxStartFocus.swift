@@ -44,9 +44,10 @@ struct XboxStartFocus {
         last.flatMap { line.contains($0) || always.contains($0) ? $0 : nil } ?? landing(cloud: cloud, console)
     }
 
-    /// [focused] when it is in neither half any more, so that the focus needs a new place; nil while it is fine.
+    /// [focused] when it is in neither half any more, so that the focus needs a new place; nil while it is fine, and for what is not this side's
+    /// (the profile's chip, a tab): the start screen has one focus for all of it.
     func gone(_ focused: String?) -> String? {
-        focused.flatMap { circles.contains($0) || always.contains($0) || $0 == Self.card && halves ? nil : $0 }
+        focused.flatMap { StartFocus.owner($0) != .xbox || circles.contains($0) || always.contains($0) || $0 == Self.card && halves ? nil : $0 }
     }
 
     /// The neighbour of [id] in the line, [step] places on; nil at its ends.

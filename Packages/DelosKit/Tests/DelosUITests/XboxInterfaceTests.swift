@@ -118,7 +118,9 @@ import Testing
 
     @Test func onlyAnElementOfNeitherHalfIsGone() {
         let focus = focus()
-        #expect(focus.gone("removed") == "removed")
+        #expect(focus.gone(F.console("removed")) == F.console("removed"))
+        // The profile's chip and the tabs share the start screen's focus: a tap on them must not send it back into the line
+        #expect(["profile", "side-pc", "pc-1", "ps-pair"].allSatisfy { focus.gone($0) == nil })
         #expect([a, F.settings, F.card, nil].allSatisfy { focus.gone($0) == nil })
         #expect(self.focus(offered: false).gone(F.card) == F.card)
     }
