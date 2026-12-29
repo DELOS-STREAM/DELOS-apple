@@ -863,7 +863,8 @@ private struct ViewerImage: View {
                 }
             }
         }
-        .task(id: item.id) {
+        // A larger file of the same picture may come while it shows
+        .task(id: [item.id, item.steam?.full?.absoluteString]) {
             image = Self.cached(item, tall: tall, maxPixels: maxPixels)
             // Keep the tile's own still through the flight; the poster is only a failed-still fallback.
             if let still = item.steam?.still {

@@ -31,14 +31,13 @@ package final class XboxLibraryFake: XboxLibrary {
 
     package init(_ name: String?) {
         self.name = name
-        other = name == "other_game" || name == "other_unknown"
+        other = ["other_game", "other_unknown", "other_several", "same_game"].contains(name)
         folder = URL.cachesDirectory.appending(path: "xbox-library-fake", directoryHint: .isDirectory)
         state = Self.library(name, games)
     }
 
     package func shown() {}
     package func glance() {}
-    package func played() {}
     package func refresh() {
         guard name == "failed" || name == "offline" else { return }
         state.failure = nil
@@ -173,7 +172,7 @@ package final class XboxLibraryFake: XboxLibrary {
     package func running() async -> CloudRunning? {
         await Self.rest(300)
         if name == "offline" { return nil }
-        return other ? CloudRunning(game: name == "other_game" ? games[7] : nil) : CloudRunning(game: nil, sessions: 0)
+        return other ? CloudRunning(game: name == "other_game" ? games[7] : name == "same_game" ? games[0] : nil, sessions: name == "other_several" ? 2 : 1) : CloudRunning(game: nil, sessions: 0)
     }
 
     package func endRunning() async -> Bool {

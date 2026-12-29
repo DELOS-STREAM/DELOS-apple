@@ -17,6 +17,8 @@ struct ConsoleStreamTarget {
     let settings: StreamSettings
     /// Where what the stream menu changes is kept.
     let store: PlayStationSettings
+    /// Where the time of the stream goes; nil: nobody counts it.
+    var played: (@MainActor (Double) -> Void)?
     let make: @MainActor (any VideoRenderer) -> Steps
 }
 

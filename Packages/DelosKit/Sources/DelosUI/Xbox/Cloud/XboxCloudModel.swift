@@ -45,6 +45,8 @@ enum XboxCloudIDs {
     @ObservationIgnored private var count = 0
     @ObservationIgnored private var unit = 1.0
     @ObservationIgnored private var target: Double?
+    /// The covers under a finger that turns the tab (``TabSwipe``).
+    let swipe = TabTurn(0)
 
     init(start: Double = 0) {
         self.start = start
@@ -179,6 +181,11 @@ enum XboxCloudIDs {
         if state.zone == nil || state.zone == .box { state.zone = recentGames.isEmpty || searching ? .grid : .box }
         if state.zone == .grid, let index = index(of: state.focused) { scroll.rest(at: layout.rest(index / layout.columns, scroll.y, games.count), glides: false) }
         focus.focus(landing)
+        if let asked = state.asked {
+            state.asked = nil
+            state.info = nil
+            if let game = state.catalog.library.byID[asked] { return start(game, nil) }
+        }
         if let game = state.info { info = XboxCloudInfoSession(game, from: nil, instant: true) }
     }
 
@@ -285,6 +292,8 @@ enum XboxCloudIDs {
     func turned() {
         guard opened, sheet == nil, info == nil, state.zone == .grid || state.zone == .message else { return }
         focus.focus(games.isEmpty ? message : cover(0))
+        // The focus may keep its game, whose row is another one now
+        if follows, let index = index(of: state.focused) { scroll.rest(at: layout.rest(index / layout.columns, scroll.resting, games.count), glides: false) }
     }
 
     // MARK: What the player does
@@ -408,7 +417,7 @@ enum XboxCloudIDs {
         guard game.playable else { return }
         sheet.answer = nil
         sheet.asking = Task {
-            let answer = await CloudAnswer.of(library, game)
+            let answer = await CloudAnswer.of(library, game) { sheet.answer = $0 }
             sheet.answer = answer
             return answer
         }
@@ -421,7 +430,7 @@ enum XboxCloudIDs {
         Task {
             defer { sheet.busy = false }
             let seen = CloudStart.of(game, library.state, sheet.answer)
-            if sheet.answer == nil { _ = await sheet.asking?.value }
+            if sheet.answer?.asking != false { _ = await sheet.asking?.value }
             let verdict = CloudStart.of(game, library.state, sheet.answer)
             guard verdict.starts, verdict != .other || seen == .other else { return }
             let ended = verdict == .other ? await library.endRunning() : true
@@ -432,7 +441,6 @@ enum XboxCloudIDs {
                 return
             }
             closeSheet(nil)
-            state.started = true
             XboxHandOver.start(game, world, launcher, actions)
         }
     }
@@ -470,7 +478,7 @@ enum XboxCloudIDs {
         case .options:
             // X, and any other way to the options of what has none
             guard navigator.commandFromX || !focus.focusedHasMenu else { return false }
-            if searching { return true }
+            if searching, state.zone != .grid || games.isEmpty { return true }
             if !inBar, state.zone == .grid || state.zone == .box, let current { openInfo(current, focus.focused) } else { openSearch() }
         case .toastAction:
             guard !searching, actions.toasts.current?.action == nil else { return false }

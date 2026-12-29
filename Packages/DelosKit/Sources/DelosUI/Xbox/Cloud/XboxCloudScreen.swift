@@ -26,7 +26,8 @@ struct CloudBar: Equatable, Sendable {
     private static var last: XboxCloudState?
 
     static func of(_ library: any XboxLibrary) -> XboxCloudState {
-        if let last, last.library === library { return last }
+        // Another account has a page of its own
+        if let last, last.library === library, last.catalog.library.games.isEmpty || !library.state.games.isEmpty { return last }
         let state = XboxCloudState(library)
         last = state
         return state
@@ -69,14 +70,11 @@ struct XboxCloudScreen: View {
         }
         .onChange(of: now) { _, now in if !ready { waited = now } }
         .task(id: now) { if !ready { await state.take(now) { true } } }
-        // Back from a game the hours and the games played last are old, however young the last check is
         .task(id: scene == .background) {
             guard scene != .background else { return }
             state.library.shown()
-            if state.started {
-                state.started = false
-                state.library.played()
-            }
+            // What a check changed settles while nobody looks
+            if model.info == nil, model.sheet == nil { state.settle() }
         }
         .modifier(CloudAgain(library: state.library))
         .onChange(of: reduced, initial: true) { _, now in model.reduced = now }
@@ -160,30 +158,34 @@ private struct XboxCloudDashboard: View {
         .modifier(CloudRail(model: model))
     }
 
+    /// What comes over the covers later than the page itself.
+    private struct Coming: Equatable { let search, nothing: Bool }
+
     @ViewBuilder private var main: some View {
         let layout = model.layout, state = model.state
         ZStack(alignment: .topLeading) {
             #if os(tvOS)
             CloudGrid(model: model).erased()
-            if model.searching { CloudSearchField(model: model) }
+            if model.searching { CloudSearchField(model: model).transition(.opacity) }
             #else
             FadeThrough(identity: state.page.number, travel: reduced || LightLook.on ? 0 : state.page.travel) {
                 CloudGrid(model: model, page: state.page, scroll: model.scroll(of: state.page))
             }
             .erased()
             if model.searching {
-                CloudSearchField(model: model)
+                CloudSearchField(model: model).transition(.opacity)
             } else {
                 CloudTabs(model: model)
                     .staggerEntrance(index: 2)
                     .modifier(CloudStanding(scroll: model.scroll, layout: layout))
             }
             #endif
-            if state.page.games.isEmpty { CloudNothing(model: model) }
+            if state.page.games.isEmpty { CloudNothing(model: model).transition(.opacity) }
             CloudScrollbar(scroll: model.scroll, layout: layout, count: state.page.games.count)
             CloudLetter(letter: model.letter)
         }
         .entranceScope()
+        .animation(LightLook.on ? nil : .easeOut(duration: Motion.fade / 1000), value: Coming(search: model.searching, nothing: state.page.games.isEmpty))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
@@ -244,8 +246,10 @@ private struct CloudGrid: View {
         let layout = model.layout, end = layout.end(page.games.count)
         CloudScrollHost(scroll: scroll, stage: stage) {
             ZStack(alignment: .topLeading) {
-                if !model.searching, !model.split { CloudHead(model: model, scroll: scroll) }
                 CloudCovers(model: model, page: page, scroll: scroll)
+                    // A sideways swipe over the covers turns the tab, as L1 and R1 do
+                    .tabSwipe(turn: scroll.swipe, selected: 0, place: { $0 }, count: 1, wraps: false, canStep: { !model.searching && model.state.shelf($0) != nil }) { model.turnShelf($0) }
+                if !model.searching, !model.split { CloudHead(model: model, scroll: scroll) }
             }
             .frame(width: stage.px(stage.width), height: stage.px(stage.height + end), alignment: .topLeading)
         }
@@ -355,7 +359,7 @@ private struct CloudCell: View {
         let state = model.state, id = XboxCloudIDs.game(game.id), place = layout.place(index)
         FocusItem(id: id, model: model.focus, menu: { model.menu(game, id) }, clickCue: nil, action: { model.start(game, id) }) { focused in
             CloudCover(library: state.library, game: game, mark: .of(game.id, state.catalog, state.changes), width: layout.coverWidth, height: layout.coverHeight, focused: focused,
-                       hint: !model.searching, onInfo: { model.openInfo(game, id) })
+                       hint: true, onInfo: { model.openInfo(game, id) })
         }
         .focusingOnFirstTap()
         .environment(\.anchoredRow, scroll.row)
@@ -385,11 +389,13 @@ private struct CloudStanding: ViewModifier {
     @Environment(\.stage) private var stage
 
     func body(content: Content) -> some View {
-        let y = stage.px(max(layout.top, layout.tabsY - scroll.y))
         #if os(tvOS)
+        // Inside the scroll view, whose content goes along with the page
+        let y = stage.px(max(layout.top + scroll.y, layout.tabsY))
         // The focus engine looks for a section where the layout puts it, not where an offset shows it; the page moves at once here
         content.padding(.top, y)
         #else
+        let y = stage.px(max(layout.top, layout.tabsY - scroll.y))
         content.offset(y: y)
         #endif
     }
@@ -885,7 +891,7 @@ private struct XboxCloudChrome: ViewModifier {
         let games = XP("xbox_cloud_games", count, groupedNumber(count))
         if let failure = library.failure {
             // Only a missing network is one
-            let text = failure == .noNetwork ? "xbox_cloud_offline_note" : failure == .signedOut ? "xbox_problem_sign_in_title" : "xbox_problem_service_title"
+            let text = failure == .noNetwork ? "xbox_cloud_offline_note" : failure == .signedOut ? "xbox_problem_sign_in_title" : "xbox_cloud_failed_note"
             return CloudNote(text: L(text), icon: failure == .noNetwork ? Symbols.wifiOff : Symbols.warning, warns: true)
         }
         if let ahead = library.ahead, !ahead.finished, ahead.pause != .stream, ahead.pause != .metered {

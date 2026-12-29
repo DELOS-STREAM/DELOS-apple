@@ -14,8 +14,9 @@ public enum XboxStep: Hashable, Sendable {
     case code(XboxWant)
     /// The account's consoles, to put on the start screen.
     case consoles
-    /// A start that failed or a stream that ended by itself; [console]: which one, [details]: the technical line.
-    case problem(XboxProblemPage, console: String, details: String?)
+    /// A start that failed or a stream that ended by itself; [console]: which one, [details]: the technical line; [target]: what it wanted to start
+    /// (``DelosXbox/XboxTarget``), for another try; nil: nothing was started.
+    case problem(XboxProblemPage, console: String, details: String?, target: String? = nil)
 }
 
 /// The pages' numbers (`XboxPages.kt · PageSize`), stage px.
@@ -63,8 +64,8 @@ struct XboxPages: View {
                 case .notice(let want): XboxNoticePage(want: want, focus: focus, actions: actions)
                 case .code(let want): XboxCodePage(want: want, xbox: xbox, focus: focus, actions: actions)
                 case .consoles: XboxConsolesPage(xbox: xbox, focus: focus, actions: actions)
-                case .problem(let problem, let console, let details):
-                    XboxProblemView(problem: problem, console: console, details: details, xbox: xbox, focus: focus, actions: actions)
+                case .problem(let problem, let console, let details, let target):
+                    XboxProblemView(problem: problem, console: console, details: details, target: target, xbox: xbox, focus: focus, actions: actions)
                 }
             }
         }
@@ -542,11 +543,12 @@ private struct XboxProblemView: View {
     let problem: XboxProblemPage
     let console: String
     let details: String?
+    var target: String?
     let xbox: XboxWorld
     let focus: FocusModel
     let actions: ShellActions
     var onRetry: (@MainActor () -> Void)?
-    @Environment(\.stage) private var stage
+    @Environment(\.xboxLauncher) private var launcher
 
     var body: some View {
         let action = problem.action
@@ -557,15 +559,7 @@ private struct XboxProblemView: View {
     }
 
     private func again() {
-        if problem == .signIn {
-            go { actions.navigator.toStart(then: .xbox(.code(.console)), focus: XboxPages.first) }
-        } else if let onRetry {
-            onRetry()
-        } else {
-            // The next answer of the service decides whether the console can be tried
-            xbox.source.refresh(all: false)
-            go { actions.navigator.toStart() }
-        }
+        if problem != .signIn, let onRetry { onRetry() } else { XboxHandOver.again(problem, target, console, xbox, launcher, actions) }
     }
 }
 #endif

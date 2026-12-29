@@ -341,11 +341,18 @@ private extension CloudLibrary {
 /// Where a direction leads on the page, and what B and X do there (`XboxCloudScreen.kt`).
 @MainActor struct XboxCloudModelTests {
     private let fx = ShellFixture()
+    private let launcher = Launcher()
+
+    @MainActor private final class Launcher: XboxLauncher {
+        var started: [String] = []
+        func start(target: String, name: String) { started.append(target) }
+    }
 
     private func model(_ library: String = "ready", split: Bool = false) -> XboxCloudModel {
         let fake = XboxLibraryFake(library)
         let state = XboxCloudState(fake, columns: XboxCloudColumns(defaults: UserDefaults(suiteName: "xbox-cloud-tests-\(UUID().uuidString)")!), locale: Locale(identifier: "en"))
-        let model = XboxCloudModel(XboxWorld(XboxFakes("ready"), preview: true), state, focus: FocusModel(initial: nil), actions: fx.actions)
+        let model = XboxCloudModel(XboxWorld(XboxFakes("ready")), state, focus: FocusModel(initial: nil), actions: fx.actions)
+        model.launcher = launcher
         model.reduced = true
         model.configure(stage(1920, 1080, .standard), keyboard: 0, split: split)
         model.open()
@@ -438,12 +445,12 @@ private extension CloudLibrary {
         model.ask(game, sheet)
         sheet.shown = true
         model.play(game)
-        while sheet.busy || sheet.answer == nil { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(model.sheet === sheet && !model.state.started, "the card says what runs")
+        while sheet.busy || sheet.answer?.asking != false { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.sheet === sheet && launcher.started.isEmpty, "the card says what runs")
         #expect(CloudStart.of(game, model.state.library.state, sheet.answer) == .other)
         model.play(game)
         while sheet.busy { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(model.state.started)
+        #expect(launcher.started == [game.target.text])
     }
 
     /// Closed while the other game is being ended: nothing starts.
@@ -457,7 +464,7 @@ private extension CloudLibrary {
         model.play(game)
         model.closeSheet()
         while sheet.busy { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(!model.state.started)
+        #expect(launcher.started.isEmpty)
     }
 
     /// The glide's end is known, so the rows on its way are made before it gets there.

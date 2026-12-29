@@ -43,7 +43,7 @@ struct XboxCloudOpening: View {
             switch self {
             case .works: nil
             case .signedOut: Symbols.accountCircle
-            case .failed: Symbols.wifiOff
+            case .failed: Symbols.warning
             case .noPlan, .notHere, .empty: Symbols.plan
             }
         }
@@ -52,7 +52,7 @@ struct XboxCloudOpening: View {
     var body: some View {
         let layout = XboxCloudLayout(stage, hasRecent: false), face = Face(library), step = library.opening?.step ?? .titles
         VStack(spacing: stage.px(layout.flat || layout.narrow ? 18 : 30)) {
-            CloudOrbit(library: library, side: layout.flat ? 250 : 330, ended: face.icon)
+            CloudOrbit(library: library, side: layout.flat ? 250 : 330, ended: offline && face == .failed ? Symbols.wifiOff : face.icon)
             VStack(spacing: stage.px(10)) {
                 Text(title(face, step)).font(DelosFonts.unbounded(stage.tpx(layout.flat ? 34 : 40), .semibold)).foregroundStyle(colors.text.color)
                 // Its line is kept, so the ring does not move from step to step
@@ -79,11 +79,14 @@ struct XboxCloudOpening: View {
         .onChange(of: face, initial: true) { _, now in if now != .works { focus.focus(Self.first) } }
     }
 
+    /// Only a missing network is one.
+    private var offline: Bool { library.failure == .noNetwork }
+
     private func title(_ face: Face, _ step: CloudStep) -> String {
         switch face {
         case .works: step.label
         case .signedOut: L("xbox_problem_sign_in_title")
-        case .failed: L("xbox_cloud_failed")
+        case .failed: L(offline ? "xbox_cloud_failed" : "xbox_sign_in_failed_title")
         case .noPlan: L("xbox_plan_none")
         case .notHere: L("xbox_cloud_not_here")
         case .empty: L("xbox_cloud_no_games")
@@ -94,9 +97,7 @@ struct XboxCloudOpening: View {
         switch face {
         case .works: step == .titles ? L("xbox_cloud_asking") : nil
         case .signedOut: L("xbox_problem_sign_in")
-        case .failed:
-            if let opening = library.opening, let total = opening.total, opening.done > 0 { L("xbox_cloud_failed_kept", groupedNumber(opening.done), groupedNumber(total)) }
-            else { L("xbox_sign_in_failed") }
+        case .failed: L("xbox_sign_in_failed")
         case .noPlan: L("xbox_plan_none_note")
         case .notHere: L("xbox_cloud_not_here_note")
         case .empty: L("xbox_cloud_no_games_note")

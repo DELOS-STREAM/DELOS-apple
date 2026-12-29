@@ -118,7 +118,7 @@ struct XboxLeftSessions: Sendable {
 
     #if DELOS_XBOX_CLOUD
     /// The start of `title` got no answer: the service may have a session for it. It is looked for in the service's list, only in this run and only
-    /// for some minutes, since by its title alone it could later be the player's game on another device.
+    /// for half a minute, since by its title alone it could later be the player's game on another device.
     func unanswered(_ offering: XboxOffering, _ title: String) {
         let start = Unanswered(offering: offering, title: title, account: store.account, at: clock.now())
         Self.shared.withLock { $0.unanswered.append(start) }
@@ -139,8 +139,8 @@ struct XboxLeftSessions: Sendable {
                 XboxStop.uncancelled {
                     do throws(XboxException) {
                         // No session was there before the start, or it would not have been made; the list may lag behind, so an empty one is
-                        // asked for again
-                        let made = try activeSessions(start.offering).filter { $0.title == nil || $0.title == start.title }
+                        // asked for again. One whose title the list does not say may be the player's on another device: it is never ended
+                        let made = try activeSessions(start.offering).filter { $0.title == start.title }
                         var over = !made.isEmpty
                         for session in made { over = try delete(start.offering, session.address) && over }
                         if over { forget() }
@@ -204,7 +204,7 @@ struct XboxLeftSessions: Sendable {
     }
     private static let asking = Mutex(())
     private static let active = "active sessions"
-    private static let unansweredMs: Int64 = 5 * 60_000
+    private static let unansweredMs: Int64 = 30_000
     #else
     private typealias Unanswered = Never
     #endif
@@ -230,7 +230,12 @@ struct XboxLeftSessions: Sendable {
     /// At the start of the app: a crash may have left a session open. Asks nobody anything when none is written down.
     static func endAtStart(_ service: XboxService) {
         if service.store.pendingSession == nil { return }
-        _ = XboxThread("xbox-left", qos: .utility) { of(service).endAll() }
+        _ = XboxThread("xbox-left", qos: .utility) {
+            let left = of(service)
+            left.endAll()
+            // The network may not be there yet
+            if left.any { endLater(service) }
+        }
     }
 
     private static func of(_ service: XboxService) -> XboxLeftSessions {

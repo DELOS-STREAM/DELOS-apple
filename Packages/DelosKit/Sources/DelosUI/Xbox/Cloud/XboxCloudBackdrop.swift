@@ -82,6 +82,8 @@ struct CloudHero: View {
                 art.hero = picture.map { GameArt(id: key, hue: GameArt.cloudHue(game.id), icon: Symbols.cloud, image: $0) }
                 XboxCloudBackdrop.shared.game = key
             }
+            // The picture of a PC's game is not the cloud's
+            .onAppear { if art.hero?.id.hasPrefix(GameArt.cloudKey("")) == false { art.hero = nil } }
             .onDisappear { XboxCloudBackdrop.shared.appearance = nil }
     }
 }

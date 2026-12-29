@@ -188,12 +188,14 @@ import Testing
         let english = XboxTexts.texts("en")
         #expect(english.count >= 100)
         func places(_ text: String) -> [String] { text.matches(of: /%(\d\$)?[@d]/).map { String($0.output.0) }.sorted() }
+        func name(_ key: String) -> String { String(key.prefix { $0 != "#" }) }
         for language in DockLabelsTests.languages {
             let texts = XboxTexts.texts(language)
-            #expect(Set(texts.keys) == Set(english.keys), "\(language)")
+            // A language has plural forms of its own, `name#form`
+            #expect(Set(texts.keys.map(name)) == Set(english.keys.map(name)), "\(language)")
             for (key, text) in texts {
                 #expect(!text.isEmpty && !text.contains("Xbox"), "\(language) \(key): \(text)")
-                #expect(places(text) == places(english[key] ?? ""), "\(language) \(key): \(text)")
+                #expect(places(text) == places(english[key] ?? english["\(name(key))#other"] ?? ""), "\(language) \(key): \(text)")
             }
         }
     }

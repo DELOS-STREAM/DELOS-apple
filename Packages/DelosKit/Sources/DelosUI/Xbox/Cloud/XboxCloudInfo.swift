@@ -62,10 +62,13 @@ struct XboxCloudInfo: View {
     @State private var answer: CloudAnswer?
     @State private var time: CloudPlayTime?
     @State private var media: [OverviewContent.Media] = []
+    /// The pictures' addresses by the media's ids.
+    @State private var addresses: [String: String] = [:]
     @State private var globalTop = 0.0
 
     private var session: OverviewSession { info.page }
-    private var game: CloudGame { info.game }
+    /// As the last check knows it.
+    private var game: CloudGame { library.state.byID[info.game.id] ?? info.game }
     private var library: any XboxLibrary { model.state.library }
     private var details: CloudDetails? { XboxCloudRecords.shared[game.id] }
     /// Nothing flies or fades across the screen.
@@ -103,9 +106,10 @@ struct XboxCloudInfo: View {
             session.ratingsOn = true
         }
         .task(id: details) { await loadMedia() }
+        .task(id: session.viewer) { await loadLarge() }
         .task(id: game.id) {
             guard game.playable else { return }
-            answer = await CloudAnswer.of(library, game)
+            answer = await CloudAnswer.of(library, game) { answer = $0 }
         }
     }
 
@@ -353,10 +357,8 @@ struct XboxCloudInfo: View {
                 Text(line).font(DelosFonts.figtree(stage.tpx(24))).foregroundStyle(headColors.text.color).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
         }
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: stage.px(46)) { button.fixedSize(); words }
-            VStack(alignment: .leading, spacing: stage.px(20)) { button; words }
-        }
+        // One drawing of the button, whichever way they stand: two would share one focus
+        return CloudBeside(gap: stage.px(46), under: stage.px(20)) { button.fixedSize(); words }
     }
 
     /// How long it was streamed here, when it was played last and how long it takes; nothing where neither is known.
@@ -395,30 +397,79 @@ struct XboxCloudInfo: View {
         }
     }
 
-    /// The trailers, then the pictures, as the media row and the viewer take them; their large pictures come after the small ones.
+    /// The trailers, then the pictures, as the media row and the viewer take them; each shows as soon as it is there.
     private func loadMedia() async {
         guard let details else { return }
+        let game = game, library = library
         let trailers = details.trailers.map { (address: $0.poster, trailer: Optional($0)) }, shots = details.screenshots.map { (address: Optional($0), trailer: CloudTrailer?.none) }
         let all = trailers + shots
-        func files(_ kind: CloudPicture) async -> [URL?] {
-            let addresses = all.map(\.address), library = library
-            let loads = addresses.map { address in Task { @MainActor in if let address { await library.picture(address, kind) } else { URL?.none } } }
-            var files: [URL?] = []
-            for load in loads { files.append(await load.value) }
-            return files
-        }
-        func show(_ small: [URL?], _ large: [URL?]) {
+        addresses = Dictionary(uniqueKeysWithValues: all.enumerated().compactMap { i, item in item.address.map { ("\(game.id)-\(i)", $0) } })
+        var small = [URL?](repeating: nil, count: all.count)
+        func show() {
             media = all.enumerated().compactMap { i, item in
                 guard small[i] != nil || item.trailer != nil else { return nil }
                 return .init(kind: item.trailer == nil ? .screenshot : .video, id: "\(game.id)-\(i)", name: item.trailer?.title,
-                             steam: .init(thumb: small[i], full: (large.indices.contains(i) ? large[i] : nil) ?? small[i], stream: item.trailer.flatMap { URL(string: $0.stream) }))
+                             steam: .init(thumb: small[i], full: small[i], stream: item.trailer.flatMap { URL(string: $0.stream) }))
             }
         }
-        let small = await files(.shot)
-        guard !Task.isCancelled else { return }
-        show(small, [])
-        let large = await files(.shotLarge)
-        if !Task.isCancelled { show(small, large) }
+        for (i, item) in all.enumerated() { small[i] = item.address.flatMap { library.kept($0, .shot) } }
+        if small.contains(where: { $0 != nil }) { show() }
+        let (files, feed) = AsyncStream.makeStream(of: (Int, URL?).self)
+        let missing = all.indices.filter { small[$0] == nil && all[$0].address != nil }
+        for i in missing { Task { @MainActor [address = all[i].address!] in feed.yield((i, await library.picture(address, .shot))) } }
+        var left = missing.count
+        if left == 0 { feed.finish() }
+        for await (i, file) in files {
+            small[i] = file
+            if file != nil { show() }
+            left -= 1
+            if left == 0 { feed.finish() }
+        }
+        if !Task.isCancelled { show() }
+    }
+
+    /// The large pictures are for the viewer alone: the one it shows, then its neighbours.
+    private func loadLarge() async {
+        guard let index = session.viewer else { return }
+        for i in [index, index + 1, index - 1] where session.viewerMedia.indices.contains(i) {
+            guard let address = addresses[session.viewerMedia[i].id], let file = await library.picture(address, .shotLarge), !Task.isCancelled,
+                  session.viewerMedia.indices.contains(i), let old = session.viewerMedia[i].steam, old.full != file else { continue }
+            session.viewerMedia[i].steam = .init(thumb: old.thumb, full: file, stream: old.stream, still: old.still)
+        }
+    }
+}
+
+/// Its views beside each other, under each other where the row has no room.
+private struct CloudBeside: Layout {
+    let gap: Double, under: Double
+
+    private func row(_ proposal: ProposedViewSize, _ subviews: Subviews) -> [CGSize]? {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        return sizes.reduce(gap * Double(max(sizes.count - 1, 0))) { $0 + $1.width } <= (proposal.width ?? .infinity) ? sizes : nil
+    }
+
+    private func column(_ proposal: ProposedViewSize, _ subviews: Subviews) -> [CGSize] { subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) } }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let gaps = Double(max(subviews.count - 1, 0))
+        if let sizes = row(proposal, subviews) { return CGSize(width: sizes.reduce(gap * gaps) { $0 + $1.width }, height: sizes.map(\.height).max() ?? 0) }
+        let sizes = column(proposal, subviews)
+        return CGSize(width: sizes.map(\.width).max() ?? 0, height: sizes.reduce(under * gaps) { $0 + $1.height })
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var (x, y) = (bounds.minX, bounds.minY)
+        if let sizes = row(ProposedViewSize(bounds.size), subviews) {
+            for (view, size) in zip(subviews, sizes) {
+                view.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
+                x += size.width + gap
+            }
+        } else {
+            for (view, size) in zip(subviews, column(ProposedViewSize(bounds.size), subviews)) {
+                view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                y += size.height + under
+            }
+        }
     }
 }
 

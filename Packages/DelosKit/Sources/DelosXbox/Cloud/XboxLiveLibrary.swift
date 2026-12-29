@@ -58,6 +58,13 @@ package final class XboxLiveLibrary: XboxLibrary {
     @ObservationIgnored private var triedAt: Int64?
     /// ``opening`` only reads what is kept: the dashboard does not take it for its own.
     @ObservationIgnored private var light = false
+    @ObservationIgnored private var glancing: XboxJob?
+    /// Asks for what a game changed (``afterGame()``).
+    @ObservationIgnored private var counting: XboxJob?
+    /// The last glance was answered: it holds as long as a check does.
+    @ObservationIgnored private var glanced = false
+    /// How often DELOS had counted a game's time when the hours were asked for last (``XboxPlayed/changes``).
+    @ObservationIgnored private lazy var countedAt = parts.played.changes
     @ObservationIgnored private var glancedAt: Int64?
 
     init(_ parts: Parts) {
@@ -115,12 +122,15 @@ package final class XboxLiveLibrary: XboxLibrary {
     }
 
     /// Whether something is under way, but for the job that fetches ahead (tests).
-    var isBusy: Bool { [opening, check, leaving].contains { $0?.isActive == true } || !work.isEmpty }
+    var isBusy: Bool { [opening, check, leaving].contains { $0?.isActive == true } || glancing?.isActive == true || !work.isEmpty }
     var fetchesAhead: Bool { ahead?.isActive == true }
 
     // MARK: - Opening and checking
 
-    package func shown() { begin(wish: false) }
+    package func shown() {
+        begin(wish: false)
+        afterGame()
+    }
     package func refresh() { begin(wish: true) }
 
     /// Reads what is kept and goes on fetching ahead, without asking the service for anything new: for the start of the app.
@@ -136,30 +146,49 @@ package final class XboxLiveLibrary: XboxLibrary {
         light = true
         opening = XboxJob { [self] in
             await before?.join()
-            guard !Task.isCancelled, try await open(), due, glancedAt.map({ clock.now() - $0 >= Self.againMs }) != false else { return }
+            guard !Task.isCancelled, try await open(), due, glancedAt.map({ clock.now() - $0 >= (glanced ? Self.freshMs : Self.againMs) }) != false else { return }
             glancedAt = clock.now()
-            _ = start { [self] in await planAndHours() }
+            glanced = false
+            // Not among ``work``: a refusal ends that
+            glancing = XboxJob { [self] in await planAndHours() }
         }
     }
 
-    package func played() {
-        let before = opening
-        opening = XboxJob { [self] in
+    /// Asks for what a stream changed, however old the last check is; the service counts the time a moment later.
+    private func afterGame() {
+        if parts.played.changes == countedAt { return }
+        countedAt = parts.played.changes
+        let opening = opening, before = counting
+        before?.cancel()
+        counting = XboxJob { [self] in
             await before?.join()
-            guard !Task.isCancelled, try await open() else { return }
-            _ = start { [self] in await planAndHours(recent: true) }
+            do {
+                repeat { try await parts.rest(Self.countedMs) } while streaming()
+                await opening?.join()
+                await check?.join()
+                guard opened != nil else { return }
+                let (cloud, log, tokens, bytes, market) = (cloud, log, parts.tokens, parts.bytes, market)
+                let offerings = try await away { () throws(XboxException) in try cloud.value.logins(anew: false) }.filter { $0.grant != nil }.map(\.offering)
+                let time = try await optional("play time", state.time) { () throws(XboxException) in try XboxPlayTime(tokens: tokens(), log: log, http: bytes).time(market) }
+                let known = Set(state.byID.keys)
+                let recent = try await optional("recent titles", state.recent) { () throws(XboxException) in try Self.recent(cloud.value, offerings, known) }
+                state.time = time
+                state.recent = recent
+                await keep()
+            } catch let error as XboxException {
+                log.line("library: nothing new after the game, \(error)")
+            } catch {}
         }
-        light = true
     }
 
     /// What the account may do and how long, for the start screen; a failure says nothing there, the dashboard's own check tells of it.
-    private func planAndHours(recent: Bool = false) async {
+    private func planAndHours() async {
         let (cloud, log, tokens, bytes) = (cloud, log, parts.tokens, parts.bytes)
         do {
             let logins = try await away { () throws(XboxException) in try cloud.value.logins(anew: false) }
             let open = logins.filter { $0.grant != nil }
             if open.isEmpty {
-                if state.games.isEmpty { try await refused(logins) }
+                if state.games.isEmpty { try await refused(logins); glanced = true }
                 return
             }
             var subscriptions: Set<String> = []
@@ -168,12 +197,10 @@ package final class XboxLiveLibrary: XboxLibrary {
             }
             let market = open.lazy.compactMap { $0.grant?.market }.first ?? market
             let time = try await optional("play time", state.time) { () throws(XboxException) in try XboxPlayTime(tokens: tokens(), log: log, http: bytes).time(market) }
-            let known = Set(state.byID.keys)
-            let played = recent ? try await optional("recent titles", state.recent) { () throws(XboxException) in try Self.recent(cloud.value, open.map(\.offering), known) } : state.recent
             state.access = .allowed
             state.plan = Self.plan(subscriptions) ?? state.plan
             state.time = time
-            state.recent = played
+            glanced = true
         } catch let error as XboxException {
             log.line("library: plan not there, \(error)")
         } catch {}
@@ -185,7 +212,12 @@ package final class XboxLiveLibrary: XboxLibrary {
         light = false
         opening = XboxJob { [self] in
             await before?.join()
-            guard !Task.isCancelled, try await open() else { return }
+            guard !Task.isCancelled else { return }
+            guard try await open() else {
+                // Signed out meanwhile: the page would wait for good
+                state = CloudLibrary(failure: .signedOut)
+                return
+            }
             if wish || due { check = XboxJob { [self] in try await runCheck() } }
             goAhead()
         }
@@ -288,16 +320,19 @@ package final class XboxLiveLibrary: XboxLibrary {
                                  new: new, leaving: leaving, popular: popular, checkedAt: complete ? parts.wall() : nil, ahead: state.ahead)
             await keep()
             try await away {
+                // A game whose name did not come this time is still there
+                guard complete else { return }
                 files.dropCoversBut(games.compactMap(\.cover))
                 files.dropDetails(language, files.details(language).subtracting(known))
             }
-            // The games may be others than those it works on
+            // The games may be others than those it works on, and what had a fault gets another chance
             await ahead?.end()
+            broken = broken.filter { $0.value == Self.never }
             try Task.checkCancellation()
             goAhead()
         } catch let error as XboxException {
             log.line("library: \(error)")
-            state.opening = nil
+            // The step it stopped at stays
             state.checking = false
             state.failure = error.failure
             // Microsoft no longer accepts the sign-in: its lists are nobody's
@@ -314,13 +349,17 @@ package final class XboxLiveLibrary: XboxLibrary {
         }
     }
 
+    /// How long the picture host is left alone when it gives nothing; longer each time.
+    @ObservationIgnored private var awayMs = offlineMs
+
     /// The account may not use this offer; any other refusal may be gone at the next try.
     private static func definite(_ refusal: XboxException) -> Bool { refusal.code == "OfferingAccessDenied" || refusal.status == 404 }
 
     /// Neither login lets the account in: its library is over. A fault of the service is thrown and changes nothing.
     private func refused(_ logins: [XboxCloudLogin]) async throws {
         let refusals = logins.compactMap(\.refusal)
-        if let down = refusals.first(where: { $0.failure == .serviceDown }) { throw down }
+        // One offer's word is not the other's: the plan is only known when both gave theirs
+        if let unsure = refusals.first(where: { !Self.definite($0) }) { throw unsure }
         let access: CloudAccess
         if refusals.contains(where: { $0.code == "OfferingAccessDenied" }) { access = .noPlan }
         else if refusals.allSatisfy({ $0.status == 404 }) { access = .notInCountry }
@@ -504,17 +543,20 @@ package final class XboxLiveLibrary: XboxLibrary {
         try await workers(parts.workers) { [self] in
             while !full, try await pause() == nil, let address = nextCover() {
                 switch try await fetched(address, .cover) {
-                case .kept: unreached = []
+                case .kept:
+                    unreached = []
+                    awayMs = Self.offlineMs
                 // The host answered, which says nothing of the connection
-                case .none(let forGood): broken[address] = forGood ? Self.tries : broken[address, default: 0] + 1
+                case .none(forGood: true): broken[address] = Self.never
                 case .full: full = true
-                case .unreached:
+                case .unreached, .none:
                     broken[address, default: 0] += 1
                     unreached.append(address)
                     if unreached.count >= Self.giveUp {
                         unreached.forEach { broken[$0] = nil }
                         unreached = []
-                        offlineUntil = clock.now() + Self.offlineMs
+                        offlineUntil = clock.now() + awayMs
+                        awayMs = min(awayMs * 2, Self.awayMostMs)
                     }
                 }
                 if clock.now() - toldAt >= Self.tellMs {
@@ -562,7 +604,7 @@ package final class XboxLiveLibrary: XboxLibrary {
                     if !kept { full = true }
                     found.records += records.values
                     // Those without a record are not asked for in every round
-                    for id in part where records[id] == nil { broken[id] = Self.tries }
+                    for id in part where records[id] == nil { broken[id] = Self.never }
                 } catch let error as XboxException {
                     let offline = error.failure == .noNetwork
                     if offline { offlineUntil = clock.now() + Self.offlineMs }
@@ -633,7 +675,8 @@ package final class XboxLiveLibrary: XboxLibrary {
             let file: XboxPictureFile?
             do throws(XboxNoPicture) { file = try pictures.fetch(url, version: nil) } catch {
                 switch error {
-                case .answered(let code): return .none(forGood: code < 500)
+                // A host that asks for a pause has the picture all the same
+                case .answered(let code): return .none(forGood: code == 404 || code == 410)
                 case .unreached: return .unreached
                 }
             }
@@ -651,17 +694,37 @@ package final class XboxLiveLibrary: XboxLibrary {
         guard let language = opened else { return nil }
         let files = files, catalog = XboxCatalog(http: http, log: log, market: market, locale: language)
         let kept = try await away { files.details(language, id) }
-        if let kept, parts.wall() - kept.at < Self.recordFreshMs { return kept.record }
-        do {
+        func ask() async throws -> CloudDetails? {
             let fresh = try await away { () throws(XboxException) in
                 let record = try catalog.details([id])[id]
                 if let record, !XboxStop.isStopped { files.write(language, record) }
                 return record
             }
-            if let fresh { await tell([fresh]) }
-            return fresh ?? kept?.record
-        } catch is XboxException {
-            return kept?.record
+            if let fresh { tellSoon(fresh) }
+            return fresh
+        }
+        guard let kept else { return try? await ask() }
+        // What is kept shows at once; an old record is asked for anew behind it, once in a run
+        if parts.wall() - kept.at >= Self.recordFreshMs, refreshed.insert(id).inserted {
+            _ = start { do { _ = try await ask() } catch { self.refreshed.remove(id) } }
+        }
+        return kept.record
+    }
+
+    /// Old records asked for anew in this run.
+    @ObservationIgnored private var refreshed: Set<String> = []
+    @ObservationIgnored private var toTell: [CloudDetails] = []
+    @ObservationIgnored private var telling: XboxJob?
+
+    /// The lists learn of single records together: each time all games are gone through and written.
+    private func tellSoon(_ record: CloudDetails) {
+        toTell.append(record)
+        guard toTell.count == 1 else { return }
+        telling = XboxJob { [self] in
+            try? await parts.rest(Self.togetherMs)
+            let records = toTell
+            toTell = []
+            if !Task.isCancelled { await tell(records) }
         }
     }
 
@@ -749,6 +812,10 @@ package final class XboxLiveLibrary: XboxLibrary {
     func forget() async {
         await opening?.end()
         await check?.end()
+        await glancing?.end()
+        await counting?.end()
+        await telling?.end()
+        toTell = []
         await ahead?.end()
         await endWork()
         await keeping?.value
@@ -759,6 +826,8 @@ package final class XboxLiveLibrary: XboxLibrary {
         }.value
         opened = nil
         triedAt = nil
+        glancedAt = nil
+        refreshed = []
         others = nil
         broken = [:]
         unreached = []
@@ -775,9 +844,16 @@ package final class XboxLiveLibrary: XboxLibrary {
     static let recordFreshMs: Int64 = 7 * 24 * 60 * 60_000
     private static let recordWorkers = 2
     private static let tries = 2
+    /// There is none, however often it is asked for (``broken``).
+    private static let never = Int.max
     private static let giveUp = 6
     static let offlineMs: Int64 = 30_000
     static let pauseMs: Int64 = 15_000
+    /// A picture host that gives nothing is left alone this long at most.
+    private static let awayMostMs: Int64 = 8 * 60_000
+    /// After a stream, before its time is asked for.
+    static let countedMs: Int64 = 5_000
+    static let togetherMs: Int64 = 3_000
     private static let tellMs: Int64 = 1_000
     private static let factsAtOnce = 400
 

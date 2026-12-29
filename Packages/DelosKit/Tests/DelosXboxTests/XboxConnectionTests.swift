@@ -390,6 +390,9 @@ extension XboxTests {
             #expect(of(.endedByService, "KickForBeingIdle") == nil)
             #expect(of(.endedByService, "KickForOutOfStreamingTime", cloud: true) == .playtime)
             #expect(of(.decoder) == nil)
+            #expect(of(.refused, cloud: true) == .cloud && of(.cannotStart, "NoPlaytime", cloud: true) == .cloud)
+            #expect(of(.refused, "other_session", cloud: true) == .running)
+            #expect(of(.refused) == nil && of(.refused, started: true, cloud: true) == nil)
         }
 
         @Test func theChosenPictureIsAskedForAfterTheAuthorization() throws {

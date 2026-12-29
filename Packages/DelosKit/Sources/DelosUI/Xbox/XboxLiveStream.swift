@@ -212,10 +212,16 @@ extension ConsoleStreamTarget {
         // Every decoder here takes the largest picture there is
         let size = stream.resolution ?? StreamResolution(width: 1920, height: 1080)
         let mode = XboxVideoMode(width: size.width, height: size.height, framesPerSecond: settings.framesPerSecond)
-        return ConsoleStreamTarget(name: name, side: .xbox, settings: stream, store: settings) { renderer in
+        #if DELOS_XBOX_CLOUD
+        let game = LiveXbox.shared.library.state.games.first { $0.target == target }?.id
+        let played = XboxPlayed.shared.ofStream(target, game)
+        #else
+        let played: (@MainActor (Double) -> Void)? = nil
+        #endif
+        return ConsoleStreamTarget(name: name, side: .xbox, settings: stream, store: settings, played: played) { renderer in
             let steps = XboxLiveStream(target, name: name, mode: mode, settings: settings, renderer: renderer)
             return Steps(steps: steps, actions: steps) { [weak steps] in
-                steps?.explained.map { .xbox(.problem($0, console: name, details: steps?.failureDetail)) }
+                steps?.explained.map { .xbox(.problem($0, console: name, details: steps?.failureDetail, target: target.text)) }
             }
         }
     }

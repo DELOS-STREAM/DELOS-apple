@@ -226,6 +226,7 @@ struct CloudStartCard: View {
         let verdict = CloudStart.of(game, library, sheet.answer)
         let still = reduced || LightLook.on, stacked = layout.stripRows
         let cover = stacked ? 170.0 : layout.narrow ? 200 : layout.flat ? 210 : 250, pad = stage.px(layout.narrow ? 30 : 40)
+        let card = min(layout.narrow ? 900 : 1010, stage.width - (stacked ? 2 * Duo.margin : 80))
         let arrange = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(24))) : AnyLayout(HStackLayout(spacing: stage.px(layout.narrow ? 30 : 44)))
         arrange {
             CloudCoverArt(library: state.library, game: game, width: cover)
@@ -242,14 +243,14 @@ struct CloudStartCard: View {
                         .fixedSize(horizontal: false, vertical: true).staggerEntrance(index: 2, base: Motion.menuDelay)
                 }
                 if verdict.starts, let time = library.time { hours(time).staggerEntrance(index: 3, base: Motion.menuDelay) }
-                buttons(verdict, small: layout.narrow, stacked: stacked).padding(.top, stage.px(16)).staggerEntrance(index: 4, base: Motion.menuDelay)
+                buttons(verdict, small: layout.narrow, stacked: stacked, room: card - 2 * (layout.narrow ? 30 : 40) - cover - (layout.narrow ? 30 : 44)).padding(.top, stage.px(16)).staggerEntrance(index: 4, base: Motion.menuDelay)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .opacity(sheet.shown ? 1 : 0)
             .animation(fade, value: sheet.shown)
         }
         .padding(pad)
-        .frame(width: stage.px(min(layout.narrow ? 900 : 1010, stage.width - (stacked ? 2 * Duo.margin : 80))))
+        .frame(width: stage.px(card))
         .background { CloudLayerPanel().opacity(sheet.shown ? 1 : 0).animation(fade, value: sheet.shown) }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentAreaPadding()
@@ -264,20 +265,23 @@ struct CloudStartCard: View {
             if let title = title(verdict) {
                 SymbolView(symbol: verdict.icon, size: 34, color: verdict.warns ? colors.status.warn : colors.accentText)
                 Text(title).font(DelosFonts.figtree(stage.tpx(28), .semibold)).foregroundStyle(colors.text.color).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            } else if sheet.answer == nil {
+            } else if sheet.answer?.asking != false {
                 RingSpinner(size: 30)
             }
         }
         .frame(minHeight: stage.px(40))
     }
 
+    /// The one session there is plays this very game, on another device.
+    private var same: Bool { sheet.answer?.running.map { $0.sessions == 1 && $0.game?.id == game.id } ?? false }
+
     private func title(_ verdict: CloudStart) -> String? {
         let running = sheet.answer?.running
         return switch verdict {
         case .outside: L("xbox_cloud_outside_title")
         case .noHours: L("xbox_problem_playtime_title")
-        case .offline: L("xbox_cloud_offline")
-        case .other: (running?.sessions ?? 0) > 1 ? L("xbox_cloud_other_several") : running?.game.map { L("xbox_cloud_other", $0.name) } ?? L("xbox_cloud_other_unknown")
+        case .offline: L("xbox_sign_in_failed_title")
+        case .other: (running?.sessions ?? 0) > 1 ? L("xbox_cloud_other_several") : same ? L("xbox_cloud_same") : running?.game.map { L("xbox_cloud_other", $0.name) } ?? L("xbox_cloud_other_unknown")
         case .wait: sheet.answer?.wait.map { L("xbox_cloud_queue", $0) }
         case .now: L("xbox_cloud_no_wait")
         case .unknown: nil
@@ -288,8 +292,8 @@ struct CloudStartCard: View {
         switch verdict {
         case .outside: L("xbox_cloud_outside_text")
         case .noHours: L(time?.resets == .monthly ? "xbox_cloud_none_text" : "xbox_cloud_none_text_unknown")
-        case .offline: L("xbox_cloud_offline_text")
-        case .other: L((sheet.answer?.running?.sessions ?? 0) > 1 ? "xbox_cloud_other_several_text" : "xbox_cloud_other_text")
+        case .offline: L("xbox_sign_in_failed")
+        case .other: L((sheet.answer?.running?.sessions ?? 0) > 1 ? "xbox_cloud_other_several_text" : same ? "xbox_cloud_same_text" : "xbox_cloud_other_text")
         case .wait: (sheet.answer?.wait ?? 0) > Self.busyFrom ? L("xbox_cloud_wait_text") : nil
         case .now, .unknown: nil
         }
@@ -304,22 +308,29 @@ struct CloudStartCard: View {
         }
     }
 
-    private func buttons(_ verdict: CloudStart, small: Bool, stacked: Bool) -> some View {
-        // Long words in some languages have no room beside each other
-        ViewThatFits(in: .horizontal) {
-            if !stacked { FocusRow(gap: 20, anchor: .start) { choices(verdict, small: small) } }
-            FocusColumn(gap: 20, alignment: .leading) { choices(verdict, small: small) }
+    private func buttons(_ verdict: CloudStart, small: Bool, stacked: Bool, room: Double) -> some View {
+        // Long words in some languages have no room beside each other. Measured, not tried out: two drawings of a button would share one focus
+        let font = DelosFonts.figtreeFont(stage.tpx(small ? 24 : 26), weight: 600)
+        let labels = [lead(verdict)?.label, L("shell_hint_back")].compactMap(\.self)
+        let row = labels.reduce(20.0 * Double(labels.count - 1)) { $0 + Double(DelosFonts.width($1, font)) / stage.scale + (small ? 98 : 126) }
+        return Group {
+            if !stacked, row <= room { FocusRow(gap: 20, anchor: .start) { choices(verdict, small: small) } }
+            else { FocusColumn(gap: 20, alignment: .leading) { choices(verdict, small: small) } }
         }
     }
 
-    @ViewBuilder private func choices(_ verdict: CloudStart, small: Bool) -> some View {
-        let lead: (label: String, icon: String, run: @MainActor () -> Void)? = switch verdict {
+    private func lead(_ verdict: CloudStart) -> (label: String, icon: String, run: @MainActor () -> Void)? {
+        switch verdict {
         case .outside: game.categories.isEmpty ? nil : (L("xbox_cloud_similar_mine"), Symbols.sportsEsports, onSimilar)
         case .noHours: (L("xbox_problem_playtime_action"), Symbols.consoleXbox, onConsoles)
         case .offline: (L("stream_result_try_again"), Symbols.refresh, onAsk)
         case .other: (L("xbox_cloud_other_go"), Symbols.playArrow, onPlay)
         default: (L("xbox_cloud_start"), Symbols.playArrow, onPlay)
         }
+    }
+
+    @ViewBuilder private func choices(_ verdict: CloudStart, small: Bool) -> some View {
+        let lead = lead(verdict)
         if let lead {
             FocusItem(id: XboxCloudSheetIDs.start, model: sheet.focus, clickCue: verdict.starts ? nil : .select, action: lead.run) { focused in
                 PillButton(label: lead.label, icon: lead.icon, primary: true, focused: focused, compact: small)

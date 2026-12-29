@@ -12,20 +12,25 @@ import SwiftUI
         init(_ image: CGImage, _ pixels: Int) { (self.image, self.pixels) = (image, pixels) }
     }
 
-    private static let memory: NSCache<NSString, Decoded> = {
+    private static func cache(_ megabytes: Int) -> NSCache<NSString, Decoded> {
         let cache = NSCache<NSString, Decoded>()
-        cache.totalCostLimit = 96 * 1024 * 1024
+        cache.totalCostLimit = megabytes * 1024 * 1024
         return cache
-    }()
+    }
+    private static let covers = cache(96)
+    /// The backgrounds and the wide cards: a few of them would take the covers' whole room.
+    private static let wide = cache(48)
+
+    private static func memory(_ kind: CloudPicture) -> NSCache<NSString, Decoded> { kind == .cover ? covers : wide }
 
     private static func key(_ address: String, _ kind: CloudPicture) -> NSString { "\(kind.rawValue) \(address)" as NSString }
 
     /// What is decoded of the picture at `address`, maybe smaller than it is wanted: the first frame has that.
-    static func cached(_ address: String, _ kind: CloudPicture) -> CGImage? { memory.object(forKey: key(address, kind))?.image }
+    static func cached(_ address: String, _ kind: CloudPicture) -> CGImage? { memory(kind).object(forKey: key(address, kind))?.image }
 
     /// The picture at `address`, its longer side no longer than `pixels`; nil when it cannot be had.
     static func load(_ library: any XboxLibrary, _ address: String, _ kind: CloudPicture, pixels: Int) async -> CGImage? {
-        if let known = memory.object(forKey: key(address, kind)), known.pixels >= pixels { return known.image }
+        if let known = memory(kind).object(forKey: key(address, kind)), known.pixels >= pixels { return known.image }
         var file = library.kept(address, kind)
         if file == nil {
             // A cover that only passes by is not asked for
@@ -37,12 +42,12 @@ import SwiftUI
             guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }
             return await HomeArt.decode(data, maxPixels: pixels)
         }).value else { return nil }
-        memory.setObject(Decoded(image, pixels), forKey: key(address, kind), cost: image.bytesPerRow * image.height)
+        memory(kind).setObject(Decoded(image, pixels), forKey: key(address, kind), cost: image.bytesPerRow * image.height)
         return image
     }
 
     /// What the memory holds goes with the files.
-    static func forget() { memory.removeAllObjects() }
+    static func forget() { [covers, wide].forEach { $0.removeAllObjects() } }
 }
 
 /// The full records asked for while the app runs; one that could not be had is asked for again the next time.

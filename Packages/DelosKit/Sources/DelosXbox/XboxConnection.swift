@@ -33,8 +33,8 @@ package enum XboxNotice: Equatable, Sendable {
 /// The page of the XBOX side that explains why a stream did not start or ended.
 package enum XboxProblem: Sendable {
     case unreachable, service, signIn, otherDevice
-    /// Only of a game from the cloud.
-    case idle, playtime
+    /// Only of a game from the cloud; `running`: another session of the account has to end first.
+    case idle, playtime, cloud, running
 }
 
 /// What the picture may be on this device.
@@ -405,6 +405,7 @@ package final class XboxConnection: @unchecked Sendable {
         case .signedOut: .signIn
         case .consoleOffline, .remoteFeaturesOff, .consoleBusy: cloud ? nil : .unreachable
         case .noNetwork, .serviceDown: started ? nil : .service
+        case .refused, .cannotStart: started || !cloud ? nil : e.code == "other_session" ? .running : .cloud
         case .endedByService:
             switch e.code {
             case "KickByNewSession": .otherDevice

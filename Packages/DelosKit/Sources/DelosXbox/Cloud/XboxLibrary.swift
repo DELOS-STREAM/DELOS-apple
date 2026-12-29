@@ -254,14 +254,12 @@ package enum CloudPicture: String, Sendable, CaseIterable {
 package protocol XboxLibrary: AnyObject, Observable {
     var state: CloudLibrary { get }
 
-    /// The dashboard is on the screen: opens the library, and checks it when the last check is some minutes old.
+    /// The dashboard is on the screen: opens the library, and checks it when the last check is some minutes old. After a game the hours and the games
+    /// played last are asked for whatever its age.
     func shown()
 
     /// The start screen shows the account: asks for its plan and hours alone, without the catalogue, when they are not known or some minutes old.
     func glance()
-
-    /// The player is back from a game: asks for the hours and the games played last, whatever the age of the last check.
-    func played()
 
     /// The player's own wish for a check, whatever the age of the last one. Also the way out of a failed first opening.
     func refresh()

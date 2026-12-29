@@ -201,7 +201,7 @@ struct StreamScreen: View {
         let playtime = profileID.map { profile in
             let store = PlaytimeStore()
             return PlaytimeTracker(sink: { [hostID, appID] in store.add($0, profile: profile, hostID: hostID, appID: appID) })
-        }
+        } ?? console?.played.map { PlaytimeTracker(sink: $0) }
         // The stream fills this display's panel (beside a camera cutout, the panel without its band): the Upscaler page names
         // the sizes the upscaler uses on it
         let sizePlan = UpscalerSizePlan(

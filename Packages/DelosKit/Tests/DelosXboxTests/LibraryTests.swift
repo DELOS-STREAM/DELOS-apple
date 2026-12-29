@@ -206,6 +206,14 @@ extension XboxTests {
             await quiet(library)
         }
 
+        private func until(_ holds: () -> Bool) async {
+            let from = ContinuousClock.now
+            while !holds() {
+                if ContinuousClock.now - from > .seconds(20) { Issue.record("it never comes: \(lines.text)"); return }
+                try? await Task.sleep(for: .milliseconds(1))
+            }
+        }
+
         private func later(_ ms: Int64) throws {
             script.wall += ms
             try clock.sleep(ms)
@@ -316,6 +324,20 @@ extension XboxTests {
             #expect(now == known, "without a connection all stays, and nothing says otherwise")
         }
 
+        @Test func aStartScreenWhoseLoginsAreBothRefusedSaysSoAndForgetsItsGlanceWithTheAccount() async throws {
+            var known: String?
+            script.special = { r throws(XboxNoAnswer) in ["cloud login", "free cloud login"].contains(r.step) ? FakeService.error(403, "OfferingAccessDenied") : nil }
+            let library = library()
+            await done(library) { $0.glance() }
+            #expect(library.state.access == .noPlan)
+            known = store.account
+            await library.forget()
+            store.account = known
+            normal()
+            await done(library) { $0.glance() }
+            #expect(library.state.access == .allowed, "another account is asked at once")
+        }
+
         /// Back from a game: the hours and the games played last, however young the last check is, and no catalogue.
         @Test func afterAGameTheHoursAndTheGamesPlayedLastAreAskedAgain() async {
             script.time = (200, Self.playTime(left: 592 * 60, most: 36_000))
@@ -325,15 +347,24 @@ extension XboxTests {
             script.recent = ["GAME1", "GAME3"]
             await done(library) { $0.shown() }
             #expect(library.state.time?.leftMinutes == 592, "the last check is young")
-            await done(library) { $0.played() }
-            #expect(library.state.time?.leftMinutes == 470 && library.state.recent.map(\.id) == ["GAME1", "GAME3"])
+            played.add(600, XboxPlayed.key(store.account, "GAME1")!)
+            script.streaming = true
+            await done(library) { $0.shown() }
+            await until { pauses.some }
+            pauses.end()
+            await until { pauses.some }
+            #expect(library.state.time?.leftMinutes == 592, "the stream still ends")
+            script.streaming = false
+            pauses.end()
+            await until { library.state.time?.leftMinutes == 470 }
+            #expect( library.state.recent.map(\.id) == ["GAME1", "GAME3"])
             #expect(service.count("title names") == names)
         }
 
         @Test func aFailedOpeningSaysSoAndTheWishTriesAgain() async {
             script.special = { r throws(XboxNoAnswer) in if r.step == "titles" { throw XboxNoAnswer(reason: "offline") } else { nil } }
             let library = await shown()
-            #expect(library.state.failure == .noNetwork && library.state.opening == nil)
+            #expect(library.state.failure == .noNetwork && library.state.opening?.step == .titles, "the step it stopped at stays")
             await done(library) { $0.shown() }
             #expect(service.count("titles") == 1, "not at every showing")
             normal()

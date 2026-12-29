@@ -1123,7 +1123,7 @@ enum XboxTexts {
             xbox_cloud_empty_outside#other There are %1$@ games outside your plan.
             xbox_cloud_empty_shelf %1$@: nothing for you
             xbox_cloud_failed The connection dropped
-            xbox_cloud_failed_kept %1$@ of %2$@ games are here already and will stay.
+            xbox_cloud_failed_note Microsoft does not answer. You see the games as they were last.
             xbox_cloud_filter_columns Covers per row
             xbox_cloud_filter_controls Controls
             xbox_cloud_filter_genre Genre
@@ -1145,8 +1145,10 @@ enum XboxTexts {
             xbox_cloud_hours_none No hours left
             xbox_cloud_hours_renew renews every month
             xbox_cloud_hours_renew_day renews every day
+            xbox_cloud_hours_renew_day_short daily
             xbox_cloud_hours_renew_short renews monthly
             xbox_cloud_hours_renew_week renews every week
+            xbox_cloud_hours_renew_week_short weekly
             xbox_cloud_in_catalogue in the whole catalogue
             xbox_cloud_in_plan in your plan
             xbox_cloud_last_played Last played
@@ -1162,9 +1164,7 @@ enum XboxTexts {
             xbox_cloud_not_in_plan Not in your plan
             xbox_cloud_of#one of %1$@ game
             xbox_cloud_of#other of %1$@ games
-            xbox_cloud_offline No internet
             xbox_cloud_offline_note No internet. You can browse the games, they start once you are connected.
-            xbox_cloud_offline_text A game from the cloud needs a connection.
             xbox_cloud_only_mine Only what I can play
             xbox_cloud_only_mine_short Playable
             xbox_cloud_other You are still playing %1$@
@@ -1185,6 +1185,10 @@ enum XboxTexts {
             xbox_cloud_players_online Online with others
             xbox_cloud_players_solo Single player
             xbox_cloud_queue About %1$d min of waiting
+            xbox_cloud_running Only one game at a time runs from the cloud, on all your devices together. Go on to close the other one and play.
+            xbox_cloud_running_title A game is still running from the cloud
+            xbox_cloud_same This game is running on another device
+            xbox_cloud_same_text It will be closed there, and what is not saved in it is lost.
             xbox_cloud_scope_all Whole catalogue
             xbox_cloud_scope_mine I can play
             xbox_cloud_search_all Searches the whole catalogue
@@ -1277,7 +1281,7 @@ enum XboxTexts {
             xbox_cloud_empty_outside#other Mimo tvůj plán je tu %1$@ her.
             xbox_cloud_empty_shelf %1$@: nic pro tebe
             xbox_cloud_failed Spojení vypadlo
-            xbox_cloud_failed_kept %1$@ z %2$@ her už je tady a zůstanou.
+            xbox_cloud_failed_note Microsoft neodpovídá. Vidíš hry, jak byly naposledy.
             xbox_cloud_filter_columns Obalů na řadě
             xbox_cloud_filter_controls Ovládání
             xbox_cloud_filter_genre Žánr
@@ -1303,8 +1307,10 @@ enum XboxTexts {
             xbox_cloud_hours_none Hodiny došly
             xbox_cloud_hours_renew obnoví se každý měsíc
             xbox_cloud_hours_renew_day obnoví se každý den
+            xbox_cloud_hours_renew_day_short denně
             xbox_cloud_hours_renew_short obnova měsíčně
             xbox_cloud_hours_renew_week obnoví se každý týden
+            xbox_cloud_hours_renew_week_short týdně
             xbox_cloud_in_catalogue v celém katalogu
             xbox_cloud_in_plan ve tvém plánu
             xbox_cloud_last_played Naposledy hráno
@@ -1322,9 +1328,7 @@ enum XboxTexts {
             xbox_cloud_of#few z %1$@ her
             xbox_cloud_of#many z %1$@ hry
             xbox_cloud_of#other z %1$@ her
-            xbox_cloud_offline Bez internetu
             xbox_cloud_offline_note Bez internetu. Hry uvidíš, spustit půjdou až po připojení.
-            xbox_cloud_offline_text Hra z cloudu potřebuje připojení.
             xbox_cloud_only_mine Jen co můžu hrát
             xbox_cloud_only_mine_short Hratelné
             xbox_cloud_other Hraješ ještě %1$@
@@ -1347,6 +1351,10 @@ enum XboxTexts {
             xbox_cloud_players_online Online s ostatními
             xbox_cloud_players_solo Jeden hráč
             xbox_cloud_queue Čekání asi %1$d min
+            xbox_cloud_running Z cloudu běží vždy jen jedna hra, na všech zařízeních dohromady. Pokračuj, ukonči tu druhou a hraj.
+            xbox_cloud_running_title Z cloudu ještě běží hra
+            xbox_cloud_same Tahle hra ti běží na jiném zařízení
+            xbox_cloud_same_text Ukončí se tam a co v ní není uložené, přijde vniveč.
             xbox_cloud_scope_all Celý katalog
             xbox_cloud_scope_mine Můžu hrát
             xbox_cloud_search_all Hledá se v celém katalogu
@@ -1435,7 +1443,7 @@ enum XboxTexts {
             xbox_cloud_empty_outside#other Außerhalb deines Abos gibt es %1$@ Spiele.
             xbox_cloud_empty_shelf %1$@: nichts für dich
             xbox_cloud_failed Die Verbindung ist weg
-            xbox_cloud_failed_kept %1$@ von %2$@ Spielen sind schon da und bleiben.
+            xbox_cloud_failed_note Microsoft antwortet nicht. Du siehst die Spiele vom letzten Mal.
             xbox_cloud_filter_columns Cover pro Reihe
             xbox_cloud_filter_controls Steuerung
             xbox_cloud_filter_genre Genre
@@ -1457,8 +1465,10 @@ enum XboxTexts {
             xbox_cloud_hours_none Keine Stunden mehr
             xbox_cloud_hours_renew erneuert sich jeden Monat
             xbox_cloud_hours_renew_day erneuert sich jeden Tag
+            xbox_cloud_hours_renew_day_short täglich
             xbox_cloud_hours_renew_short monatlich neu
             xbox_cloud_hours_renew_week erneuert sich jede Woche
+            xbox_cloud_hours_renew_week_short wöchentlich
             xbox_cloud_in_catalogue im ganzen Katalog
             xbox_cloud_in_plan in deinem Abo
             xbox_cloud_last_played Zuletzt gespielt
@@ -1474,9 +1484,7 @@ enum XboxTexts {
             xbox_cloud_not_in_plan Nicht in deinem Abo
             xbox_cloud_of#one von %1$@ Spiel
             xbox_cloud_of#other von %1$@ Spielen
-            xbox_cloud_offline Kein Internet
             xbox_cloud_offline_note Kein Internet. Du siehst die Spiele, starten kannst du sie wieder mit Verbindung.
-            xbox_cloud_offline_text Ein Spiel aus der Cloud braucht eine Verbindung.
             xbox_cloud_only_mine Nur was ich spielen kann
             xbox_cloud_only_mine_short Spielbar
             xbox_cloud_other Du spielst noch %1$@
@@ -1497,6 +1505,10 @@ enum XboxTexts {
             xbox_cloud_players_online Online mit anderen
             xbox_cloud_players_solo Ein Spieler
             xbox_cloud_queue Etwa %1$d Min. Wartezeit
+            xbox_cloud_running Aus der Cloud läuft immer nur ein Spiel, auf allen Geräten zusammen. Mach weiter, um das andere zu beenden und zu spielen.
+            xbox_cloud_running_title Es läuft noch ein Spiel aus der Cloud
+            xbox_cloud_same Dieses Spiel läuft auf einem anderen Gerät
+            xbox_cloud_same_text Es wird dort beendet, und was nicht gespeichert ist, geht verloren.
             xbox_cloud_scope_all Ganzer Katalog
             xbox_cloud_scope_mine Kann ich spielen
             xbox_cloud_search_all Sucht im ganzen Katalog
@@ -1587,7 +1599,7 @@ enum XboxTexts {
             xbox_cloud_empty_outside#other Hay %1$@ juegos fuera de tu plan.
             xbox_cloud_empty_shelf %1$@: nada para ti
             xbox_cloud_failed Se cortó la conexión
-            xbox_cloud_failed_kept %1$@ de %2$@ juegos ya están aquí y se quedan.
+            xbox_cloud_failed_note Microsoft no responde. Ves los juegos de la última vez.
             xbox_cloud_filter_columns Carátulas por fila
             xbox_cloud_filter_controls Controles
             xbox_cloud_filter_genre Género
@@ -1611,8 +1623,10 @@ enum XboxTexts {
             xbox_cloud_hours_none Sin horas
             xbox_cloud_hours_renew se renueva cada mes
             xbox_cloud_hours_renew_day se renueva cada día
+            xbox_cloud_hours_renew_day_short cada día
             xbox_cloud_hours_renew_short cada mes
             xbox_cloud_hours_renew_week se renueva cada semana
+            xbox_cloud_hours_renew_week_short cada semana
             xbox_cloud_in_catalogue en todo el catálogo
             xbox_cloud_in_plan en tu plan
             xbox_cloud_last_played Última vez
@@ -1629,9 +1643,7 @@ enum XboxTexts {
             xbox_cloud_of#one de %1$@ juego
             xbox_cloud_of#many de %1$@ juegos
             xbox_cloud_of#other de %1$@ juegos
-            xbox_cloud_offline Sin internet
             xbox_cloud_offline_note Sin internet. Puedes ver los juegos; se inician cuando te conectes.
-            xbox_cloud_offline_text Un juego de la nube necesita conexión.
             xbox_cloud_only_mine Solo lo que puedo jugar
             xbox_cloud_only_mine_short Jugables
             xbox_cloud_other Aún estás jugando a %1$@
@@ -1653,6 +1665,10 @@ enum XboxTexts {
             xbox_cloud_players_online En línea con otros
             xbox_cloud_players_solo Un jugador
             xbox_cloud_queue Unos %1$d min de espera
+            xbox_cloud_running Desde la nube solo funciona un juego a la vez, entre todos tus dispositivos. Continúa para cerrar el otro y jugar.
+            xbox_cloud_running_title Aún hay un juego de la nube en marcha
+            xbox_cloud_same Este juego está en marcha en otro dispositivo
+            xbox_cloud_same_text Se cerrará allí y se perderá lo que no esté guardado.
             xbox_cloud_scope_all Todo el catálogo
             xbox_cloud_scope_mine Puedo jugar
             xbox_cloud_search_all Busca en todo el catálogo
@@ -1743,7 +1759,7 @@ enum XboxTexts {
             xbox_cloud_empty_outside#other Il y a %1$@ jeux hors de ton offre.
             xbox_cloud_empty_shelf %1$@ : rien pour toi
             xbox_cloud_failed La connexion a été coupée
-            xbox_cloud_failed_kept %1$@ jeux sur %2$@ sont déjà là et le resteront.
+            xbox_cloud_failed_note Microsoft ne répond pas. Tu vois les jeux de la dernière fois.
             xbox_cloud_filter_columns Jaquettes par ligne
             xbox_cloud_filter_controls Commandes
             xbox_cloud_filter_genre Genre
@@ -1767,8 +1783,10 @@ enum XboxTexts {
             xbox_cloud_hours_none Plus d’heures
             xbox_cloud_hours_renew renouvelé chaque mois
             xbox_cloud_hours_renew_day renouvelé chaque jour
+            xbox_cloud_hours_renew_day_short chaque jour
             xbox_cloud_hours_renew_short chaque mois
             xbox_cloud_hours_renew_week renouvelé chaque semaine
+            xbox_cloud_hours_renew_week_short par semaine
             xbox_cloud_in_catalogue dans tout le catalogue
             xbox_cloud_in_plan dans ton offre
             xbox_cloud_last_played Dernière partie
@@ -1785,9 +1803,7 @@ enum XboxTexts {
             xbox_cloud_of#one sur %1$@ jeu
             xbox_cloud_of#many sur %1$@ jeux
             xbox_cloud_of#other sur %1$@ jeux
-            xbox_cloud_offline Pas d’internet
             xbox_cloud_offline_note Pas d’internet. Tu vois les jeux, ils démarrent une fois connecté.
-            xbox_cloud_offline_text Un jeu du cloud a besoin d’une connexion.
             xbox_cloud_only_mine Seulement mes jeux jouables
             xbox_cloud_only_mine_short Jouables
             xbox_cloud_other Tu joues encore à %1$@
@@ -1809,6 +1825,10 @@ enum XboxTexts {
             xbox_cloud_players_online En ligne à plusieurs
             xbox_cloud_players_solo Un joueur
             xbox_cloud_queue Environ %1$d min d’attente
+            xbox_cloud_running Un seul jeu à la fois tourne depuis le cloud, tous appareils confondus. Continue pour fermer l’autre et jouer.
+            xbox_cloud_running_title Un jeu du cloud tourne encore
+            xbox_cloud_same Ce jeu tourne sur un autre appareil
+            xbox_cloud_same_text Il sera fermé là-bas, et ce qui n’est pas sauvegardé sera perdu.
             xbox_cloud_scope_all Tout le catalogue
             xbox_cloud_scope_mine Je peux jouer
             xbox_cloud_search_all Cherche dans tout le catalogue
@@ -1895,7 +1915,7 @@ enum XboxTexts {
             xbox_cloud_empty_outside#other プラン対象外のゲームが%1$@本あります。
             xbox_cloud_empty_shelf %1$@：該当なし
             xbox_cloud_failed 接続が切れました
-            xbox_cloud_failed_kept %2$@件中%1$@件は取得済みで、そのまま残ります。
+            xbox_cloud_failed_note Microsoftが応答しません。前回のゲームを表示しています。
             xbox_cloud_filter_columns 1行のカバー数
             xbox_cloud_filter_controls 操作
             xbox_cloud_filter_genre ジャンル
@@ -1915,8 +1935,10 @@ enum XboxTexts {
             xbox_cloud_hours_none 残り時間なし
             xbox_cloud_hours_renew 毎月更新
             xbox_cloud_hours_renew_day 毎日更新
+            xbox_cloud_hours_renew_day_short 毎日更新
             xbox_cloud_hours_renew_short 毎月更新
             xbox_cloud_hours_renew_week 毎週更新
+            xbox_cloud_hours_renew_week_short 毎週更新
             xbox_cloud_in_catalogue カタログ全体
             xbox_cloud_in_plan プラン対象
             xbox_cloud_last_played 最終プレイ
@@ -1931,9 +1953,7 @@ enum XboxTexts {
             xbox_cloud_not_here_note お住まいの国ではまだ提供されていません。自分の本体からは遊べます。
             xbox_cloud_not_in_plan プラン対象外
             xbox_cloud_of#other / %1$@本
-            xbox_cloud_offline インターネットなし
             xbox_cloud_offline_note インターネットなし。ゲームは見られます。起動は接続後にできます。
-            xbox_cloud_offline_text クラウドのゲームには接続が必要です。
             xbox_cloud_only_mine プレイできるものだけ
             xbox_cloud_only_mine_short プレイ可
             xbox_cloud_other %1$@をまだプレイ中です
@@ -1953,6 +1973,10 @@ enum XboxTexts {
             xbox_cloud_players_online オンラインでみんなと
             xbox_cloud_players_solo 1人用
             xbox_cloud_queue 待ち時間 約%1$d分
+            xbox_cloud_running クラウドで実行できるゲームは、すべてのデバイスを合わせて1本だけです。続けると、もう一方を終了してプレイできます。
+            xbox_cloud_running_title クラウドのゲームがまだ実行中です
+            xbox_cloud_same このゲームは別のデバイスで実行中です
+            xbox_cloud_same_text そちらで終了し、保存していない内容は失われます。
             xbox_cloud_scope_all カタログ全体
             xbox_cloud_scope_mine プレイできる
             xbox_cloud_search_all カタログ全体を検索
@@ -2039,7 +2063,7 @@ enum XboxTexts {
             xbox_cloud_empty_outside#other 요금제에 없는 게임이 %1$@개 있습니다.
             xbox_cloud_empty_shelf %1$@: 해당 없음
             xbox_cloud_failed 연결이 끊어졌습니다
-            xbox_cloud_failed_kept 게임 %2$@개 중 %1$@개는 이미 받았고 그대로 유지됩니다.
+            xbox_cloud_failed_note Microsoft가 응답하지 않습니다. 마지막으로 확인한 게임이 표시됩니다.
             xbox_cloud_filter_columns 줄당 표지 수
             xbox_cloud_filter_controls 조작
             xbox_cloud_filter_genre 장르
@@ -2059,8 +2083,10 @@ enum XboxTexts {
             xbox_cloud_hours_none 남은 시간 없음
             xbox_cloud_hours_renew 매월 갱신
             xbox_cloud_hours_renew_day 매일 갱신
+            xbox_cloud_hours_renew_day_short 매일 갱신
             xbox_cloud_hours_renew_short 매월 갱신
             xbox_cloud_hours_renew_week 매주 갱신
+            xbox_cloud_hours_renew_week_short 매주 갱신
             xbox_cloud_in_catalogue 전체 카탈로그
             xbox_cloud_in_plan 내 요금제
             xbox_cloud_last_played 마지막 플레이
@@ -2075,9 +2101,7 @@ enum XboxTexts {
             xbox_cloud_not_here_note 아직 이 국가에서 제공되지 않습니다. 내 콘솔에서는 플레이할 수 있습니다.
             xbox_cloud_not_in_plan 요금제에 없음
             xbox_cloud_of#other / %1$@개
-            xbox_cloud_offline 인터넷 없음
             xbox_cloud_offline_note 인터넷 없음. 게임은 볼 수 있고 연결되면 시작할 수 있습니다.
-            xbox_cloud_offline_text 클라우드 게임에는 연결이 필요합니다.
             xbox_cloud_only_mine 플레이 가능한 것만
             xbox_cloud_only_mine_short 플레이 가능
             xbox_cloud_other 아직 %1$@ 플레이 중입니다
@@ -2097,6 +2121,10 @@ enum XboxTexts {
             xbox_cloud_players_online 온라인 함께하기
             xbox_cloud_players_solo 1인용
             xbox_cloud_queue 약 %1$d분 대기
+            xbox_cloud_running 클라우드에서는 모든 기기를 합쳐 한 번에 게임 하나만 실행됩니다. 계속하면 다른 게임을 종료하고 플레이할 수 있습니다.
+            xbox_cloud_running_title 클라우드 게임이 아직 실행 중입니다
+            xbox_cloud_same 이 게임이 다른 기기에서 실행 중입니다
+            xbox_cloud_same_text 그 기기에서 종료되며 저장하지 않은 내용은 사라집니다.
             xbox_cloud_scope_all 전체 카탈로그
             xbox_cloud_scope_mine 플레이 가능
             xbox_cloud_search_all 전체 카탈로그에서 검색
@@ -2187,7 +2215,7 @@ enum XboxTexts {
             xbox_cloud_empty_outside#other Há %1$@ jogos fora do seu plano.
             xbox_cloud_empty_shelf %1$@: nada para você
             xbox_cloud_failed A conexão caiu
-            xbox_cloud_failed_kept %1$@ de %2$@ jogos já estão aqui e ficam.
+            xbox_cloud_failed_note A Microsoft não responde. Você vê os jogos da última vez.
             xbox_cloud_filter_columns Capas por linha
             xbox_cloud_filter_controls Controles
             xbox_cloud_filter_genre Gênero
@@ -2211,8 +2239,10 @@ enum XboxTexts {
             xbox_cloud_hours_none Sem horas
             xbox_cloud_hours_renew renova todo mês
             xbox_cloud_hours_renew_day renova todo dia
+            xbox_cloud_hours_renew_day_short todo dia
             xbox_cloud_hours_renew_short todo mês
             xbox_cloud_hours_renew_week renova toda semana
+            xbox_cloud_hours_renew_week_short por semana
             xbox_cloud_in_catalogue no catálogo inteiro
             xbox_cloud_in_plan no seu plano
             xbox_cloud_last_played Última vez
@@ -2229,9 +2259,7 @@ enum XboxTexts {
             xbox_cloud_of#one de %1$@ jogo
             xbox_cloud_of#many de %1$@ jogos
             xbox_cloud_of#other de %1$@ jogos
-            xbox_cloud_offline Sem internet
             xbox_cloud_offline_note Sem internet. Você vê os jogos; eles iniciam quando houver conexão.
-            xbox_cloud_offline_text Um jogo da nuvem precisa de conexão.
             xbox_cloud_only_mine Só o que posso jogar
             xbox_cloud_only_mine_short Jogáveis
             xbox_cloud_other Você ainda está jogando %1$@
@@ -2253,6 +2281,10 @@ enum XboxTexts {
             xbox_cloud_players_online Online com outros
             xbox_cloud_players_solo Um jogador
             xbox_cloud_queue Cerca de %1$d min de espera
+            xbox_cloud_running Só um jogo por vez roda pela nuvem, somando todos os dispositivos. Continue para encerrar o outro e jogar.
+            xbox_cloud_running_title Um jogo da nuvem ainda está em execução
+            xbox_cloud_same Este jogo está em execução em outro dispositivo
+            xbox_cloud_same_text Ele será encerrado lá, e o que não foi salvo se perde.
             xbox_cloud_scope_all Catálogo completo
             xbox_cloud_scope_mine Posso jogar
             xbox_cloud_search_all Busca no catálogo inteiro
@@ -2345,7 +2377,7 @@ enum XboxTexts {
             xbox_cloud_empty_outside#other Поза твоїм планом є %1$@ гри.
             xbox_cloud_empty_shelf %1$@: нічого для тебе
             xbox_cloud_failed Зв’язок обірвався
-            xbox_cloud_failed_kept %1$@ із %2$@ ігор уже тут і залишаться.
+            xbox_cloud_failed_note Microsoft не відповідає. Ти бачиш ігри з останнього разу.
             xbox_cloud_filter_columns Обкладинок у ряду
             xbox_cloud_filter_controls Керування
             xbox_cloud_filter_genre Жанр
@@ -2371,8 +2403,10 @@ enum XboxTexts {
             xbox_cloud_hours_none Години закінчилися
             xbox_cloud_hours_renew оновлюється щомісяця
             xbox_cloud_hours_renew_day оновлюється щодня
+            xbox_cloud_hours_renew_day_short щодня
             xbox_cloud_hours_renew_short щомісяця
             xbox_cloud_hours_renew_week оновлюється щотижня
+            xbox_cloud_hours_renew_week_short щотижня
             xbox_cloud_in_catalogue в усьому каталозі
             xbox_cloud_in_plan у твоєму плані
             xbox_cloud_last_played Востаннє
@@ -2390,9 +2424,7 @@ enum XboxTexts {
             xbox_cloud_of#few із %1$@ ігор
             xbox_cloud_of#many із %1$@ ігор
             xbox_cloud_of#other із %1$@ гри
-            xbox_cloud_offline Немає інтернету
             xbox_cloud_offline_note Немає інтернету. Ігри видно, запустити їх можна після підключення.
-            xbox_cloud_offline_text Гра з хмари потребує підключення.
             xbox_cloud_only_mine Лише доступні мені
             xbox_cloud_only_mine_short Доступні
             xbox_cloud_other Ти ще граєш у %1$@
@@ -2415,6 +2447,10 @@ enum XboxTexts {
             xbox_cloud_players_online Онлайн з іншими
             xbox_cloud_players_solo Один гравець
             xbox_cloud_queue Чекати приблизно %1$d хв
+            xbox_cloud_running З хмари працює лише одна гра на всіх пристроях разом. Продовж, щоб закрити іншу й грати.
+            xbox_cloud_running_title З хмари ще працює гра
+            xbox_cloud_same Ця гра вже працює на іншому пристрої
+            xbox_cloud_same_text Її буде закрито там, а незбережене втратиться.
             xbox_cloud_scope_all Увесь каталог
             xbox_cloud_scope_mine Доступні мені
             xbox_cloud_search_all Шукає в усьому каталозі
@@ -2501,7 +2537,7 @@ enum XboxTexts {
             xbox_cloud_empty_outside#other 套餐外有 %1$@ 款游戏。
             xbox_cloud_empty_shelf %1$@：没有适合你的
             xbox_cloud_failed 连接已中断
-            xbox_cloud_failed_kept %2$@ 款游戏中已有 %1$@ 款，会保留。
+            xbox_cloud_failed_note Microsoft 没有响应。显示的是上次的游戏。
             xbox_cloud_filter_columns 每行封面数
             xbox_cloud_filter_controls 操作方式
             xbox_cloud_filter_genre 类型
@@ -2521,8 +2557,10 @@ enum XboxTexts {
             xbox_cloud_hours_none 时长已用完
             xbox_cloud_hours_renew 每月更新
             xbox_cloud_hours_renew_day 每天更新
+            xbox_cloud_hours_renew_day_short 每天更新
             xbox_cloud_hours_renew_short 每月更新
             xbox_cloud_hours_renew_week 每周更新
+            xbox_cloud_hours_renew_week_short 每周更新
             xbox_cloud_in_catalogue 整个目录中
             xbox_cloud_in_plan 在你的套餐内
             xbox_cloud_last_played 上次游玩
@@ -2537,9 +2575,7 @@ enum XboxTexts {
             xbox_cloud_not_here_note Microsoft 尚未在你所在的国家/地区提供。你可以从自己的主机游玩。
             xbox_cloud_not_in_plan 不在你的套餐内
             xbox_cloud_of#other / %1$@ 款
-            xbox_cloud_offline 无网络
             xbox_cloud_offline_note 无网络。可以浏览游戏，联网后即可启动。
-            xbox_cloud_offline_text 云端游戏需要网络连接。
             xbox_cloud_only_mine 仅可玩的游戏
             xbox_cloud_only_mine_short 可玩
             xbox_cloud_other 你还在玩 %1$@
@@ -2559,6 +2595,10 @@ enum XboxTexts {
             xbox_cloud_players_online 在线多人
             xbox_cloud_players_solo 单人
             xbox_cloud_queue 约需等待 %1$d 分钟
+            xbox_cloud_running 所有设备合计同时只能运行一款云端游戏。继续即可关闭另一款并开始游玩。
+            xbox_cloud_running_title 仍有云端游戏在运行
+            xbox_cloud_same 这款游戏正在另一台设备上运行
+            xbox_cloud_same_text 它将在那台设备上关闭，未保存的内容会丢失。
             xbox_cloud_scope_all 全部目录
             xbox_cloud_scope_mine 我可以玩
             xbox_cloud_search_all 搜索整个目录

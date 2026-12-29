@@ -39,8 +39,8 @@ final class XboxCloudState {
     @ObservationIgnored private var waiting: CloudCatalog?
     /// What the player looks for; nil: he does not.
     private(set) var search: String?
-    /// A game was started from here: the hours and the games played last are old when the player is back.
-    @ObservationIgnored var started = false
+    /// The game whose start card opens as soon as the page is there.
+    @ObservationIgnored var asked: String?
     /// The game whose page is open.
     var info: CloudGame?
     /// The cover that is on its way into a layer: its place in the grid is empty.
@@ -57,6 +57,7 @@ final class XboxCloudState {
     /// The library changed to `now`; `atTop`: nothing would move under the player's hand.
     func take(_ now: CloudLibrary, atTop: () -> Bool) async {
         let before = catalog.library
+        if now.games.isEmpty, !before.games.isEmpty { return reset(CloudCatalog(now, locale)) }
         // The state also changes with every cover that comes: the same lists need no new order
         if now.games == before.games, now.recent == before.recent, now.new == before.new, now.leaving == before.leaving, now.popular == before.popular { return }
         let locale = locale
@@ -75,6 +76,13 @@ final class XboxCloudState {
             waiting = next
             changes = .between(before, now)
         }
+    }
+
+    /// The account is gone, and with it what its player chose and looked for.
+    private func reset(_ next: CloudCatalog) {
+        (waiting, changes, catalog, filter) = (nil, CloudChanges(), next, CloudFilter())
+        (search, info, focused, zone, lent, asked, recent, scrolled) = (nil, nil, nil, nil, nil, nil, 0, 0)
+        turn(0)
     }
 
     /// The player is at the top again, or turns to another list: what waited takes its place.
@@ -160,8 +168,9 @@ enum CloudStart: Int, Sendable {
         if !game.playable { return .outside }
         if let time = library.time, !time.unlimited, time.leftMinutes <= 0 { return .noHours }
         guard let answer else { return .unknown }
-        if answer.silent { return .offline }
         if (answer.running?.sessions ?? 0) > 0 { return .other }
+        if answer.asking { return .unknown }
+        if answer.silent { return .offline }
         guard let wait = answer.wait else { return .unknown }
         return wait > 0 ? .wait : .now
     }
@@ -182,18 +191,21 @@ enum CloudStart: Int, Sendable {
     }
 }
 
-/// What the service says of a start now: the wait and what runs.
+/// What the service says of a start now: what runs, and then the wait, while `asking`.
 struct CloudAnswer: Equatable {
     let wait: Int?
     /// Nil: no answer; none running has no sessions in it.
     let running: CloudRunning?
+    var asking = false
 
     /// Neither question was answered.
-    var silent: Bool { wait == nil && running == nil }
+    var silent: Bool { !asking && wait == nil && running == nil }
 
-    @MainActor static func of(_ library: any XboxLibrary, _ game: CloudGame) async -> CloudAnswer {
-        // What runs decides more than the wait
+    /// `first`: takes what runs while the wait is still asked for.
+    @MainActor static func of(_ library: any XboxLibrary, _ game: CloudGame, first: (CloudAnswer) -> Void) async -> CloudAnswer {
+        // The sessions first: they decide whether a start is possible at all
         let running = await library.running()
+        first(CloudAnswer(wait: nil, running: running, asking: true))
         return CloudAnswer(wait: await library.wait(game.id), running: running)
     }
 }
@@ -213,8 +225,8 @@ func cloudStory(_ details: CloudDetails?) -> String? {
 func cloudRenewal(_ time: CloudTime, narrow: Bool) -> String? {
     if time.unlimited { return "xbox_cloud_hours_month" }
     return switch time.resets {
-    case .daily: "xbox_cloud_hours_renew_day"
-    case .weekly: "xbox_cloud_hours_renew_week"
+    case .daily: narrow ? "xbox_cloud_hours_renew_day_short" : "xbox_cloud_hours_renew_day"
+    case .weekly: narrow ? "xbox_cloud_hours_renew_week_short" : "xbox_cloud_hours_renew_week"
     case .monthly: narrow ? "xbox_cloud_hours_renew_short" : "xbox_cloud_hours_renew"
     case nil: nil
     }

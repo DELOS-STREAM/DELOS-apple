@@ -218,9 +218,10 @@ extension XboxTests {
                 return r.step == "active sessions" && service.count("session start") > 0 ? HttpsAnswer(code: 200, body: list.description) : nil
             } }
             func ends() -> [String] { service.requests.filter { $0.step == "session end" }.map(\.url) }
-            active([["sessionPath": "v5/sessions/cloud/lost-1", "titleId": .text(Secrets.title)], ["sessionPath": "v5/sessions/cloud/tv", "titleId": "ANOTHER"]])
+            active([["sessionPath": "v5/sessions/cloud/lost-1", "titleId": .text(Secrets.title)], ["sessionPath": "v5/sessions/cloud/tv", "titleId": "ANOTHER"],
+                    ["sessionPath": "v5/sessions/cloud/silent"]])
             #expect(play()?.failure == .noNetwork)
-            #expect(ends() == ["https://first.xboxlive.com/v5/sessions/cloud/lost-1"], "a game of another title is another device's")
+            #expect(ends() == ["https://first.xboxlive.com/v5/sessions/cloud/lost-1"], "one of another title, or of none, is another device's")
             #expect(store.pendingSession == nil)
             // Still offline at the end: asked again
             service.override = { r, _ throws(XboxNoAnswer) in
@@ -229,7 +230,7 @@ extension XboxTests {
             }
             play()
             #expect(store.pendingSession == nil, "nothing for the next start of the app, when it may play somewhere else")
-            answer(["active sessions": FakeService.ok(["path": "v5/sessions/cloud/lost-2"])])
+            answer(["active sessions": FakeService.ok(["path": "v5/sessions/cloud/lost-2", "titleId": .text(Secrets.title)])])
             cloud.endLeft()
             #expect(ends().last == "https://first.xboxlive.com/v5/sessions/cloud/lost-2")
             let asked = service.count("active sessions")
@@ -237,12 +238,12 @@ extension XboxTests {
             #expect(service.count("active sessions") == asked, "and then it is over")
         }
 
-        @Test func anUnansweredStartIsForgottenAfterMinutesAndByAnotherAccount() throws {
+        @Test func anUnansweredStartIsForgottenSoonAndByAnotherAccount() throws {
             let later = FakeService.ok(["sessionPath": "v5/sessions/cloud/later", "titleId": .text(Secrets.title)])
             answer(["session start": HttpsAnswer?.none])
             play()
             answer(["active sessions": later])
-            try clock.sleep(6 * 60_000)
+            try clock.sleep(40_000)
             cloud.endLeft()
             #expect(service.count("session end") == 0, "the same game, on the TV by now")
             store.account = "a"

@@ -245,13 +245,10 @@ package final class XboxAccount {
         state.failure = nil
         let (http, tokens, log) = (http, tokens, log)
         do {
-            let listed = try await away { () throws(XboxException) in
-                let listed = try XboxApi(http, tokens(), .windows, log).consoles()
-                // Whose consoles these are; when it cannot be learned now, the next list tells
-                do { try tokens().learnAccount() } catch { log.line("account: \(error)") }
-                return listed
-            }
+            // Whose consoles these are: another account's go even when this one's do not come. When it cannot be learned now, the next list tells
+            try await away { do { try tokens().learnAccount() } catch { log.line("account: \(error)") } }
             kept.belongTo(store.account)
+            let listed = try await away { () throws(XboxException) in try XboxApi(http, tokens(), .windows, log).consoles() }
             kept.update(listed)
             state.loading = false
             state.listed = listed
