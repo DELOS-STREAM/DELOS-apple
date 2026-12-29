@@ -80,6 +80,11 @@ by the owner:
 
 Any other exception needs the owner's approval.
 
+## Touch is proven by a real touch
+
+A page that scrolls or takes taps is finished only when a real touch (`tools/touch.sh`) has dragged it from an item, a gap and its header. Router
+commands prove nothing about touch.
+
 ## CI
 
 The only workflow runs when a release tag (`vX.Y.Z` or `vX.Y.Z-rc.N`) is pushed. Nothing runs on a push or a pull
