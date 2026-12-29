@@ -685,7 +685,7 @@ struct StartPill<Pill: View>: View {
                     if duo?.unfolded == true, warning != nil { warningPill } else if let follows {
                         CappedWidth(max: stage.px(StartBlock.noticeWidth)) { StartNotice(text: follows) }.hidden()
                             .overlay(alignment: .top) {
-                                StartNotice(text: notice).frame(width: stage.px(min(StartBlock.noticeWidth, plan?.noticeColumn ?? StartBlock.noticeWidth)))
+                                StartNotice(text: notice).frame(width: stage.px(min(StartBlock.noticeWidth, stage.width - 2 * StatusBarLayout.side - stage.safe.leading - stage.safe.trailing)))
                                     .fixedSize(horizontal: false, vertical: true)
                                     .staggerEntrance(index: min(place + 1, Motion.staggerCap))
                             }
@@ -840,8 +840,6 @@ struct StartPlan: Equatable {
     /// Without the rail: the width of an item on iPhone Duo (``Duo/circles(_:)``), and the pill's.
     var duoItem: Double?
     var pill = 0.0
-    /// The column's width, which the notice under the pill wraps in.
-    var noticeColumn: Double?
     /// ``item`` in a row of [count].
     func item(in count: Int) -> Double? { duo ? DuoStartFit.itemWidth(count, wide: wide) : duoItem ?? item }
 

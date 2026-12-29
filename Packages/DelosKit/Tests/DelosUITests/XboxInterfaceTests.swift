@@ -153,6 +153,45 @@ import Testing
         #expect(target.side == .xbox && target.settings.codec == .h264 && !target.settings.hdr && target.name == "Living room")
     }
 
+    // MARK: The sides, the settings and the side menu
+
+    @Test func threeSidesGoRound() {
+        guard PlatformSide.shown.count == 3 else { return }
+        #expect(ShellSide(.pc).beside(-1) == .xbox && ShellSide(.xbox).beside(1) == .pc && ShellSide(.playStation).beside(1) == .xbox)
+    }
+
+    private func world(_ state: String) -> XboxWorld { XboxWorld(XboxFakes(state, walk: false), preview: true, cloud: true) }
+
+    @Test func theSettingsLeaveOutWhatAnXboxCannotDo() throws {
+        let suite = "xbox-settings-test-\(UUID())", defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let fixture = ShellFixture(), settings = PlayStationSettings(defaults: defaults)
+        let kind = XboxSettings.kind(world("ready"), settings, defaults, fixture.actions)
+        let keys = kind.tabs.flatMap(\.sections).flatMap(\.keys)
+        #expect(XboxSettings.leftOut.isDisjoint(with: keys) && Set(keys).count == keys.count)
+        #expect(kind.tabs.count == ConsoleSettingsKind.playStation.tabs.count + 1 && kind.tabs.last?.saves == false)
+        // The slider ends at 30 Mbit/s, locked or not, and its zones lie within it
+        #expect(kind.bitrate.most(false) == 30_000 && kind.bitrate.most(true) == 30_000)
+        for lines in [720, 1080, 1440] {
+            #expect(kind.bitrate.sure(lines) <= kind.bitrate.reported(lines) && kind.bitrate.reported(lines) <= 30_000, "\(lines)")
+        }
+        // Signed in there is the player and the way out, else only the way in
+        #expect(kind.own(XboxSettings.who) != nil && kind.own(XboxSettings.signOut) != nil && kind.own(XboxSettings.signIn) == nil)
+        let out = XboxSettings.kind(world("setup"), settings, defaults, fixture.actions)
+        #expect(out.own(XboxSettings.who) == nil && out.own(XboxSettings.signOut) == nil && out.own(XboxSettings.signIn) != nil)
+        #if DELOS_XBOX_CLOUD
+        #expect(kind.own(XboxSettings.hours)?.progress != nil && out.own(XboxSettings.plan) == nil)
+        #endif
+        // The PlayStation's screen keeps its rows
+        #expect(ConsoleSettingsKind.playStation.tabs.flatMap(\.sections).flatMap(\.keys).contains("ps_unlock_bitrate"))
+    }
+
+    @Test func theSideMenuOffersTheAccountsOwnActions() {
+        let fixture = ShellFixture()
+        #expect(XboxSideMenu.content(world("ready"), fixture.actions).rows.map(\.id) == ["xbox-side-refresh", "xbox-side-settings", "xbox-side-sign-out"])
+        #expect(XboxSideMenu.content(world("setup"), fixture.actions).rows.map(\.id) == ["xbox-side-sign-in", "xbox-side-settings"])
+    }
+
     // MARK: The stream menu
 
     @Test func theMenuSpeaksOfThisConsole() {
