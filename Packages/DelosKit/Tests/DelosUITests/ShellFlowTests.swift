@@ -146,8 +146,12 @@ import Testing
         await shell.waitFor("pair")
         shell.press(.right)
         #expect(shell.focused == "pair")
-        shell.press(.previousTab)
-        #expect(shell.focused == "pair", "L1 on the PC tab must not move the focus to the PC")
+        // Two sides end at each other; three go round (XboxInterfaceTests)
+        let ends = PlatformSide.shown.count == 2
+        if ends {
+            shell.press(.previousTab)
+            #expect(shell.focused == "pair", "L1 on the PC tab must not move the focus to the PC")
+        }
         shell.press(.nextTab)
         #expect(shell.focused?.hasPrefix("ps-") == true, "R1 switches to PlayStation")
         await shell.waitFor("ps-settings")
@@ -155,8 +159,10 @@ import Testing
         await shell.host.until { shell.navigator.focus.registeredFrames["pair"] == nil }
         shell.press(.down)
         #expect(shell.focused == "ps-settings")
-        shell.press(.nextTab)
-        #expect(shell.focused == "ps-settings", "R1 on the PlayStation tab must not move the focus")
+        if ends {
+            shell.press(.nextTab)
+            #expect(shell.focused == "ps-settings", "R1 on the PlayStation tab must not move the focus")
+        }
         shell.press(.previousTab)
         await shell.waitFor("pair")
         #expect(shell.focused == "pair", "L1 back to PC puts the focus back where it was there (StartFocus): \(String(describing: shell.focused))")
