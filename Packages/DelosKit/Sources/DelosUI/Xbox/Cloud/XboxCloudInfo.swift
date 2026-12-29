@@ -129,7 +129,7 @@ struct XboxCloudInfo: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .overviewRingHost(session.sideRing, hidden: session.viewer != nil || !session.shown)
             }
-            .scrollEdgeFade(.vertical, FadeEdges(start: FadeEdge(solid: 46), end: .overHints(half)))
+            .scrollEdgeFade(.vertical, FadeEdges(start: FadeEdge(solid: 46), end: .overHints(half)), dissolve: false)
             .modifier(PageLeave(shown: session.shown))
             .environment(\.stage, half).environment(\.overviewLayout, Self.fit(half)).duoPlaced(side, in: duo)
         } else {
@@ -246,7 +246,7 @@ struct XboxCloudInfo: View {
                     .animation(still ? nil : session.shown ? .easeOut(duration: XboxCloudInfoSession.opens / 1000)
                                : .timingCurve(0.65, 0, 0.35, 1, duration: Double(XboxCloudInfoSession.leaves) / 1000), value: session.shown)
                     .zIndex(1)
-                VStack(alignment: .leading, spacing: stage.px(flat ? 17 : 24)) {
+                VStack(alignment: .leading, spacing: stage.px(flat ? 18 : 24)) {
                     let year = (details?.released ?? game.released).map { String($0.year) }
                     let eyebrow = [year, details?.developer ?? details?.publisher ?? game.publisher].compactMap(\.self).joined(separator: " · ")
                     if !eyebrow.isEmpty {
@@ -257,7 +257,7 @@ struct XboxCloudInfo: View {
                     tags.modifier(rise(2))
                     VStack(alignment: .leading, spacing: 0) {
                         if !fit.compact { CloudAwaited(waiting: looking, reserve: Self.ratingsRow + 24) { ratings.padding(.bottom, stage.px(24)) } }
-                        play.padding(.vertical, stage.px(14)).modifier(rise(4))
+                        play.padding(.vertical, stage.px(18)).modifier(rise(4))
                     }
                     if !fit.compact { times.modifier(rise(5)) }
                 }
@@ -267,7 +267,7 @@ struct XboxCloudInfo: View {
             }
             .erased()
             if page {
-                Spacer(minLength: 0)
+                Spacer(minLength: stage.px(FocusSpacing.air))
                 HStack(spacing: stage.px(12)) {
                     SymbolView(symbol: Symbols.expandMore, size: 24, color: colors.accentText, filled: true)
                     Text([L("overview_section_about"), media.isEmpty ? nil : L("overview_cue_media")].compactMap(\.self).joined(separator: " · "))

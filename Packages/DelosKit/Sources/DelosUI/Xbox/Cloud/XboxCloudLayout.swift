@@ -2,13 +2,13 @@
 import Foundation
 
 /// Where everything of the cloud's page stands on a stage, in stage px (owner, 2026-12-28; prototype C; `XboxCloudLayout.kt`): the player's strip, the
-/// box with the games played last, the tabs and the grid of 2:3 covers. The strip and the box scroll away with the covers; the tabs stop at the content
+/// row of games played last, the tabs and the grid of 2:3 covers. The strip and the box scroll away with the covers; the tabs stop at the content
 /// area's top.
 struct XboxCloudLayout: Equatable {
     static let columnRange = 3...6
     static let tabsHeight = 64.0, cardGap = 37.0, coverRatio = 1.5
-    /// The covers' fade under the standing tabs.
-    static let fade = 104.0
+    /// The covers' fades under the standing tabs and over the hints at their longest, and the least a stage without room for them has.
+    private static let fades = (head: 104.0, foot: 84.0, least: 24.0)
     private static let smallest = 158.0, leastCovers = 60.0, flatHeight = 960.0
     /// A stage narrower than this is about square (`Compact.NARROW_STAGE`).
     static let narrowStage = 1280.0
@@ -20,15 +20,17 @@ struct XboxCloudLayout: Equatable {
     /// Held upright: what stands beside another thing has too little room.
     let upright: Bool
     let left: Double, width: Double, top: Double
-    /// Where the covers end, above the hint bar's glyphs.
+    /// Where the covers are gone: the content area's end.
     let bottom: Double
     let gap: Double
+    /// How long the covers' fades are here: never so long that a focused row in the middle lies in one.
+    let fade: Double, foot: Double
     let hasRecent: Bool
     /// 0: there is no strip.
     let stripHeight: Double
     /// The strip's parts stand in two rows.
     let stripRows: Bool
-    let boxPad: Double, boxTitleHeight: Double, boxTitleY: Double, cardY: Double, cardWidth: Double, cardHeight: Double
+    let boxTitleHeight: Double, cardY: Double, cardWidth: Double, cardHeight: Double
     let boxY: Double, boxHeight: Double
     /// The tabs' top while nothing is scrolled; scrolled they stand at ``top``.
     let tabsY: Double
@@ -40,6 +42,12 @@ struct XboxCloudLayout: Equatable {
     let coverWidth: Double, coverHeight: Double, gapX: Double, gapY: Double
 
     var pitch: Double { coverHeight + gapY }
+    /// The covers' fades on a stage that high: from the line under the standing tabs, and to the content area's end.
+    func fades(_ height: Double) -> FadeEdges {
+        let clear = min(pinnedY, gridY) - Self.reach(coverHeight)
+        return FadeEdges(start: FadeEdge(solid: clear + fade, clear: clear), end: FadeEdge(solid: height - bottom + foot, clear: height - bottom))
+    }
+
     /// How far the page scrolls until the tabs stand still.
     var fold: Double { max(gridY - pinnedY, 0) }
 
@@ -56,54 +64,64 @@ struct XboxCloudLayout: Equatable {
         let left = Self.edge(stage, stage.safe.leading), width = stage.width - left - Self.edge(stage, stage.safe.trailing)
         let area = stage.contentArea(.statusBar, .hintBar)
         let top = area.top
-        // Beside iPhone Duo's rail there is no hint bar under the covers
-        let foot = stage.duo == nil ? ScreenInsets.footerContent(stage.footerless ? .edge : .hintBar, safeBottom: stage.safe.bottom) : stage.safe.bottom + DuoRailLayout.footer
-        let bottom = min(stage.height - foot - 10, keyboard > 0 ? stage.height - keyboard - 14 : .infinity)
-        let gap = flat ? 16.0 : narrow ? 18 : 24
+        // The covers are gone at the content area's end, and over a keyboard with its own room
+        let bottom = min(stage.height - area.bottom, keyboard > 0 ? stage.height - keyboard - FocusSpacing.air : .infinity)
+        let gap = tight || narrow ? FocusSpacing.air : 32
 
-        // The box: half a card always looks out at its end, so it reads as a row that goes on
-        let boxPad = tight ? 34.0 : 40, boxAir = tight ? 22.0 : 28
-        let boxTitleHeight = tight ? 34.0 : 38, boxTitleY = boxAir - 8, cardY = boxTitleY + boxTitleHeight + 32
-        func card(_ shown: Double) -> Double { (width - boxPad - shown.rounded(.down) * Self.cardGap) / shown }
+        // The games played last: half a card always looks out at the row's end, so it reads as one that goes on
+        let boxTitleHeight = tight ? 34.0 : 38
+        func card(_ shown: Double) -> Double { (width - shown.rounded(.down) * Self.cardGap) / shown }
+        /// The box with cards that high: its title, the air to a focused card, and that card's reach.
+        func box(_ cards: Double) -> (cardY: Double, height: Double) {
+            let high = (card(cards) * 9 / 16).rounded(), ring = Self.cardReach(high), y = (boxTitleHeight + FocusSpacing.air + ring).rounded(.up)
+            return (y, (y + high + ring).rounded(.up))
+        }
 
         // How the head gives way on a stage too short for it: smaller cards first, then no strip; a part of the first covers always shows
         let stripRows = width < Self.oneRow
         let cards = stripRows ? 1.5 : narrow ? 2.5 : flat ? 5.5 : compact ? 3.5 : 4.5
-        let strip = stripRows ? 176.0 : flat ? 84 : narrow ? 100 : 112
+        let strip = stripRows ? 136.0 : tight ? 60 : 72
         let heads: [(Double, Double)] = bare ? [(cards, 0)] : [(cards, strip), (cards + 1, strip), (cards + 1, 0)]
         func fits(_ cards: Double, _ strip: Double) -> Bool {
-            let box: Double = hasRecent ? cardY + card(cards) * 9 / 16 + 10 + boxAir + gap : 0
-            let head: Double = (strip > 0 ? strip + gap : 0) + box
-            return top + head + Self.tabsHeight + 30 + Self.leastCovers <= bottom
+            let head: Double = (strip > 0 ? strip + gap : 0) + (hasRecent ? box(cards).height + gap : 0)
+            return top + head + Self.tabsHeight + 2 * FocusSpacing.air + Self.leastCovers <= bottom
         }
         let head = heads.first { fits($0.0, $0.1) } ?? heads[heads.count - 1]
         let stripHeight = head.1, cardWidth = card(head.0), cardHeight = (cardWidth * 9 / 16).rounded()
-        let boxY = stripHeight > 0 ? stripHeight + gap : 0, boxHeight = hasRecent ? cardY + cardHeight + 10 + boxAir : 0
+        let boxY = stripHeight > 0 ? stripHeight + gap : 0, cardY = box(head.0).cardY, boxHeight = hasRecent ? box(head.0).height : 0
         let headHeight = hasRecent ? boxY + boxHeight : stripHeight
         let tabsY = top + headHeight + (headHeight > 0 ? gap : 0)
-        let pinnedY = top + Self.tabsHeight + 30
-        let gridY = searching ? (keyboard > 0 ? top + 20 : pinnedY) : headHeight > 0 ? tabsY + Self.tabsHeight + (flat ? 24 : 30) : pinnedY
 
-        let view = bottom - (searching ? gridY : pinnedY) - 10
-        let tallest = max(200, view - 24) / Self.coverRatio
-        let can = Self.columnRange.filter { let cover = Self.fitted($0, width); return cover >= Self.smallest && min(cover, tallest) >= 0.74 * cover }
-        // A stage too narrow for three keeps three: two covers a row are no grid
-        let choices = can.isEmpty ? (stripRows ? 3...3 : 6...6) : can[0]...can[can.count - 1]
-        let found = max(min(330, view - 14), 120)
-        let count = searching ? max(3, Int(((width + 36) / (found / Self.coverRatio + 36)).rounded(.down)))
-            : min(max(columns ?? (stripRows ? 3 : narrow ? 4 : compact && !flat ? 5 : 6), choices.lowerBound), choices.upperBound)
-        let coverWidth = min(Self.fitted(count, width), searching ? found / Self.coverRatio : tallest).rounded(.down)
-        let coverHeight = (coverWidth * Self.coverRatio).rounded()
+        // Between the tabs and a focused cover's ring there is the focus's air; how far the ring reaches depends on the covers this leaves room for
+        var ring = Self.reach(330), choices = 6...6, count = 6, coverWidth = 0.0, coverHeight = 0.0, pinnedY = 0.0, gridY = 0.0
+        for _ in 0..<3 {
+            let under = Self.tabsHeight + FocusSpacing.air + ring
+            pinnedY = top + under
+            gridY = searching ? (keyboard > 0 ? top + ring : pinnedY) : headHeight > 0 ? tabsY + under : pinnedY
+            let view = bottom - (searching ? gridY : pinnedY) - ring
+            let tallest = max(200, view - 2 * Self.fades.least) / Self.coverRatio
+            let can = Self.columnRange.filter { let cover = Self.fitted($0, width); return cover >= Self.smallest && min(cover, tallest) >= 0.74 * cover }
+            // A stage too narrow for three keeps three: two covers a row are no grid
+            choices = can.isEmpty ? (stripRows ? 3...3 : 6...6) : can[0]...can[can.count - 1]
+            let found = max(min(330, view), 120)
+            count = searching ? max(3, Int(((width + 36) / (found / Self.coverRatio + 36)).rounded(.down)))
+                : min(max(columns ?? (stripRows ? 3 : narrow ? 4 : compact && !flat ? 5 : 6), choices.lowerBound), choices.upperBound)
+            coverWidth = min(Self.fitted(count, width), searching ? found / Self.coverRatio : tallest).rounded(.down)
+            coverHeight = (coverWidth * Self.coverRatio).rounded()
+            ring = Self.reach(coverHeight)
+        }
+        let free = max((bottom - pinnedY - coverHeight - ring) / 2, Self.fades.least)
+        (fade, foot) = (min(Self.fades.head, free), min(Self.fades.foot, free))
         let gapX = (width - Double(count) * coverWidth) / Double(count - 1)
 
         (self.compact, self.narrow, self.flat, upright) = (compact, narrow, flat, stage.height > stage.width)
         (self.left, self.width, self.top, self.bottom, self.gap, self.hasRecent) = (left, width, top, bottom, gap, hasRecent)
-        (self.stripHeight, self.stripRows, self.boxPad, self.boxTitleHeight, self.boxTitleY) = (stripHeight, stripRows, boxPad, boxTitleHeight, boxTitleY)
+        (self.stripHeight, self.stripRows, self.boxTitleHeight) = (stripHeight, stripRows, boxTitleHeight)
         (self.cardY, self.cardWidth, self.cardHeight, self.boxY, self.boxHeight) = (cardY, cardWidth, cardHeight, boxY, boxHeight)
         (self.tabsY, self.pinnedY, self.gridY, self.choices, self.columns) = (tabsY, pinnedY, gridY, choices, count)
         (self.coverWidth, self.coverHeight) = (coverWidth, coverHeight)
         self.gapX = searching ? min(gapX, 46) : gapX
-        gapY = (2 * Self.reach(coverHeight) + 8).rounded(.up)
+        gapY = FocusSpacing.gap(reach: Self.reach(coverHeight)).rounded(.up)
     }
 
     /// The content's side: the bar's own, iPhone Duo's beside its rail.
@@ -114,13 +132,16 @@ struct XboxCloudLayout: Equatable {
         var gap = 40.0, cover = 0.0
         for _ in 0..<4 {
             cover = (width - Double(n - 1) * gap) / Double(n)
-            gap = (2 * reach(cover) + 8).rounded(.up)
+            gap = FocusSpacing.gap(reach: reach(cover)).rounded(.up)
         }
         return cover
     }
 
     /// How far a focused cover of this size reaches past itself: its growth, its ring and the ring's distance.
     static func reach(_ size: Double) -> Double { 0.0275 * size + 10.55 }
+
+    /// The same of a focused card that high in the row of games played last (``CloudRecentCard``).
+    static func cardReach(_ size: Double) -> Double { FocusSpacing.reach(size: size, scale: 1.03, outset: 3, ring: 4, ringScales: true) }
 
     /// The kind of a stage: the player's own number of covers belongs to it.
     static func kind(_ stage: Stage) -> String {
@@ -135,15 +156,15 @@ struct XboxCloudLayout: Equatable {
     }
 
     /// The furthest the page of `count` games scrolls: the last row stands whole above the hints.
-    func end(_ count: Int) -> Double { max(0, gridY + Double(rows(count)) * pitch - gapY + Self.reach(coverHeight) + 8 - bottom) }
+    func end(_ count: Int) -> Double { max(0, gridY + Double(rows(count)) * pitch - gapY + Self.reach(coverHeight) - bottom) }
 
     /// Where the page rests with the focus in `row`, coming from `y` of a grid with `count` games: the shortest way to a place where the row clears the
     /// fade under the tabs and the next row's, centred where there is only room for one. The first row goes back to the page's top only where it fits
     /// there; below it the tabs always stand at the top, so the page never rests half folded.
     func rest(_ row: Int, _ y: Double, _ count: Int) -> Double {
         let ring = Self.reach(coverHeight)
-        if row == 0, gridY + coverHeight + ring <= bottom + 6 { return 0 }
-        let top0 = gridY + Double(row) * pitch, high = pinnedY + Self.fade - 26, low = bottom - coverHeight - ring - 26
+        if row == 0, gridY + coverHeight + ring <= bottom - foot { return 0 }
+        let top0 = gridY + Double(row) * pitch, high = pinnedY + fade, low = bottom - foot - ring - coverHeight
         let to = low - high < pitch * 0.75 ? top0 - (low > high ? (high + low) / 2 : max(pinnedY, low)) : min(max(y, top0 - low), top0 - high)
         return min(max(to, fold), end(count))
     }

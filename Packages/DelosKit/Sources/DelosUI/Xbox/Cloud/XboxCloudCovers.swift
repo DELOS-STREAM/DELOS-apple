@@ -19,7 +19,7 @@ struct CloudCoverArt: View {
         CloudPictureView(library: library, address: game.cover, kind: .cover, size: CGSize(width: stage.px(width), height: stage.px(width * XboxCloudLayout.coverRatio)),
                          onImage: { art.analyzeCover(GameArt.cloudKey(game.id), $0) }) {
             PlaceholderArt(hue: hue, hue2: (hue + 40).truncatingRemainder(dividingBy: 360), icon: Symbols.cloud, glyphSize: width * 0.9, glyphRight: -width * 0.1,
-                           title: game.name, titleSize: small ? 22 : 24, titleInset: small ? 16 : 22, titleBottom: (lifted ? 50 : 0) + (small ? 16 : 22), titleFit: true)
+                           title: game.name, titleSize: small ? 22 : 24, titleInset: small ? 16 : 22, titleBottom: (lifted ? 60 : 0) + (small ? 16 : 22), titleFit: true)
                 .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: lifted)
         }
     }
@@ -57,7 +57,7 @@ struct CloudCover: View {
             }
             .padding(stage.px(12))
             CloudInfoHint(shown: focused && hint && !focusRun, words: width >= Self.words, onOpen: onInfo)
-                .padding(.bottom, stage.px(14))
+                .padding(.bottom, stage.px(FocusSpacing.air))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
         .frame(width: stage.px(width), height: stage.px(height))
@@ -173,7 +173,7 @@ struct CloudRecentCard: View {
         let quiet = Color(.sRGB, red: 0xDF / 255, green: 0xE5 / 255, blue: 0xDC / 255)
         // The chip says its words where they leave the day free; on a small card with a long word for the day it keeps the cap alone
         let day = Double(DelosFonts.width(played ?? "", DelosFonts.figtreeFont(stage.tpx(22)))) / stage.scale
-        let words = 20 + day + 16 + CloudInfoHint.width(stage) + 14 <= width
+        let words = 2 * FocusSpacing.air + day + 16 + CloudInfoHint.width(stage) <= width
         ZStack(alignment: .bottomLeading) {
             CloudPictureView(library: library, address: XboxCloudRecords.shared[game.id]?.wide, kind: .wide, size: CGSize(width: stage.px(width), height: stage.px(height))) {
                 PlaceholderArt(hue: hue, hue2: (hue + 40).truncatingRemainder(dividingBy: 360), icon: Symbols.cloud, glyphSize: height)
@@ -193,7 +193,7 @@ struct CloudRecentCard: View {
                 // As high as the chip that comes beside it at the line's end: a clear gap stays under the name
                 .frame(height: stage.px(Self.chip))
             }
-            .padding(EdgeInsets(top: stage.px(54), leading: stage.px(20), bottom: stage.px(13), trailing: stage.px(20)))
+            .padding(EdgeInsets(top: stage.px(54), leading: stage.px(FocusSpacing.air), bottom: stage.px(FocusSpacing.air), trailing: stage.px(FocusSpacing.air)))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 let ink = Color(.sRGB, red: 4 / 255, green: 7 / 255, blue: 4 / 255)
@@ -201,8 +201,8 @@ struct CloudRecentCard: View {
                                startPoint: .top, endPoint: .bottom)
             }
             CloudInfoHint(shown: focused, words: words, height: Self.chip, onOpen: onInfo)
-                .padding(.trailing, stage.px(14))
-                .padding(.bottom, stage.px(13))
+                .padding(.trailing, stage.px(FocusSpacing.air))
+                .padding(.bottom, stage.px(FocusSpacing.air))
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .frame(width: stage.px(width), height: stage.px(height))

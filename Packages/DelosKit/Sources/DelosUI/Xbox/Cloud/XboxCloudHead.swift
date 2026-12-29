@@ -3,23 +3,6 @@ import DelosInput
 import DelosXbox
 import SwiftUI
 
-extension View {
-    /// The large glass of the page's two surfaces: the player's strip and the box (`XboxCloudHead.kt · cloudPanel`).
-    func cloudPanel() -> some View { modifier(CloudPanel()) }
-}
-
-private struct CloudPanel: ViewModifier {
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
-        content.background {
-            GlassShape(shape, tint: colors.surface3, role: .panel).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-        }
-    }
-}
-
 /// Who plays, on which plan and how much time is left (`CloudPlayerStrip`). What the service did not give is not there. It takes no focus: A would have
 /// nothing to do on it, and one press up from the games leads to the bar's buttons.
 struct CloudPlayerStrip: View {
@@ -44,9 +27,7 @@ struct CloudPlayerStrip: View {
                 HStack(spacing: 0) { who; plan(first: false); hours }
             }
         }
-        .padding(.horizontal, stage.px(small ? 18 : 20))
         .frame(width: stage.px(layout.width), height: stage.px(layout.stripHeight))
-        .cloudPanel()
         .accessibilityElement(children: .combine)
     }
 
@@ -75,7 +56,7 @@ struct CloudPlayerStrip: View {
             let title = time.unlimited ? L(layout.narrow ? "xbox_cloud_hours_free_short" : "xbox_cloud_hours_free")
                 // The words have no room there: "0 h 0 min" in the warning's colour
                 : layout.narrow ? xboxTime(time.leftMinutes) : time.leftMinutes <= 0 ? L("xbox_cloud_hours_none") : L("xbox_cloud_hours_left", xboxTime(time.leftMinutes))
-            part(first: false, title, color: low ? colors.status.warn : colors.text) {
+            part(first: false, title, color: low ? StatusColors.warnText(colors.dark) : colors.text) {
                 if let renewal = cloudRenewal(time, narrow: layout.narrow) { note(L(renewal)) }
             } mark: {
                 if time.unlimited { mark(Symbols.cloud) } else { CloudTimeRing(time: time, low: low).frame(width: stage.px(disc), height: stage.px(disc)) }
@@ -86,7 +67,7 @@ struct CloudPlayerStrip: View {
     private func part(first: Bool, _ title: String, color: RGBA? = nil, @ViewBuilder note: () -> some View, @ViewBuilder mark: () -> some View) -> some View {
         HStack(spacing: 0) {
             if !first {
-                Rectangle().fill(colors.text.opacity(0.15).color).frame(width: stage.px(1.5), height: stage.px(52)).padding(.horizontal, stage.px(layout.stripRows ? 8 : small ? 18 : 28))
+                Rectangle().fill(colors.text.opacity(0.15).color).frame(width: stage.px(1.5), height: stage.px(52)).padding(.horizontal, stage.px(layout.stripRows ? 12 : 24))
             }
             HStack(spacing: stage.px(small ? 14 : 20)) {
                 mark()
@@ -120,7 +101,7 @@ struct CloudTimeRing: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let line = proxy.size.width * 0.1, warn = colors.status.warn
+            let line = proxy.size.width * 0.1, warn = StatusColors.warnText(colors.dark)
             ZStack {
                 Circle().inset(by: line / 2).stroke((low ? warn.opacity(0.4) : colors.text.opacity(0.16)).color, lineWidth: line)
                 if let total = time.totalMinutes, total > 0, time.leftMinutes > 0 {

@@ -38,6 +38,9 @@ enum XboxCloudIDs {
     /// Far enough down for "To the top".
     private(set) var deep = false
     private(set) var top = true
+    /// How much of the fades under the tabs and over the hints shows, 0 to 1.
+    private(set) var head = 0.0
+    private(set) var more = 0.0
     @ObservationIgnored let row = RowAnchor()
     @ObservationIgnored let start: Double
     @ObservationIgnored private var layout: XboxCloudLayout?
@@ -84,6 +87,10 @@ enum XboxCloudIDs {
         let (from, to) = (min(y, target ?? y), max(y, target ?? y))
         let shown = layout.shown(from, height + to - from, count)
         if shown != rows { rows = shown }
+        // The head's fade comes as the tabs reach their place, the foot's leaves over its own height before the end
+        let head = min(max((y - layout.fold + (layout.fold > 0 ? 40 : 0)) * 1.4 / 104, 0), 1), more = min(max((layout.end(count) - y) / layout.foot, 0), 1)
+        if abs(head - self.head) >= 0.01 || head != self.head && (head == 0 || head == 1) { self.head = head }
+        if abs(more - self.more) >= 0.01 || more != self.more && (more == 0 || more == 1) { self.more = more }
         if (y > 40) != deep { deep = y > 40 }
         if (y < 1) != top { top = y < 1 }
     }

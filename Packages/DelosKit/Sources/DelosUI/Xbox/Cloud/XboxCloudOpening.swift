@@ -69,7 +69,8 @@ struct XboxCloudOpening: View {
                     }
                     FocusItem(id: Self.back, model: focus, clickCue: .back, action: onBack) { PillButton(label: L("shell_hint_back"), icon: Symbols.arrowBack, focused: $0) }
                 }
-                if layout.stripRows { FocusColumn(gap: 24) { buttons } } else { FocusRow(gap: 24) { buttons } }
+                Group { if layout.stripRows { FocusColumn(gap: 24) { buttons } } else { FocusRow(gap: 24) { buttons } } }
+                    .padding(.top, stage.px(max(FocusSpacing.pillLineGap - (layout.flat || layout.narrow ? 18 : 30), 0)))
             }
         }
         .multilineTextAlignment(.center)

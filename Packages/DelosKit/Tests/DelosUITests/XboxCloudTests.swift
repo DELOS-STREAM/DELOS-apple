@@ -190,6 +190,37 @@ private extension CloudLibrary {
         }
     }
 
+    /// The rules' floors, with the focus's reach (docs/DESIGN_SYSTEM.md of the design system: L1, L2, L3, L4, L11), on every shape and interface size.
+    @Test func everyGapKeepsTheFocusClear() {
+        let air = FocusSpacing.air
+        for (name, stage) in Self.shapes {
+            let area = stage.contentArea(.statusBar, .hintBar)
+            for recent in [true, false] {
+                for columns in [nil, 3, 6] as [Int?] {
+                    let layout = XboxCloudLayout(stage, hasRecent: recent, columns: columns), ring = XboxCloudLayout.reach(layout.coverHeight), what = "\(name) \(recent) \(columns ?? 0)"
+                    #expect(layout.top == area.top && layout.bottom == stage.height - area.bottom, "\(what): its own insets")
+                    #expect(layout.pinnedY - ring - (layout.top + XboxCloudLayout.tabsHeight) >= air - 1, "\(what): the standing tabs")
+                    #expect(layout.gridY - ring - (layout.tabsY + XboxCloudLayout.tabsHeight) >= air - 1, "\(what): the tabs")
+                    #expect(layout.gap >= air)
+                    // A row in the middle of the page is whole: its ring lies in neither fade
+                    let y = layout.rest(7, 0, 97), at = layout.gridY + 7 * layout.pitch - y, shown = layout.fades(stage.height)
+                    #expect(at - ring >= shown.start.solid - 1 && at + layout.coverHeight + ring <= stage.height - shown.end.solid + 1, "\(what): the focused row fades")
+                    #expect(min(layout.gapX, layout.gapY) >= FocusSpacing.gap(reach: XboxCloudLayout.reach(layout.coverWidth)) - 1, "\(what): between covers \(layout.gapX) \(layout.gapY)")
+                    #expect(layout.gapY >= FocusSpacing.gap(reach: ring) - 1, "\(what): between rows")
+                    let last = layout.gridY + Double(layout.rows(97) - 1) * layout.pitch - layout.end(97) + layout.coverHeight + ring
+                    #expect(last <= layout.bottom + 1, "\(what): the last row ends at \(last)")
+                    let fades = layout.fades(stage.height)
+                    #expect(abs(fades.end.clear - area.bottom) < 0.01, "\(what): gone at the footer's limit")
+                    guard recent, layout.boxHeight > 0 else { continue }
+                    let card = XboxCloudLayout.cardReach(layout.cardHeight)
+                    #expect(layout.cardY - card - layout.boxTitleHeight >= air - 1, "\(what): under the title")
+                    #expect(layout.boxHeight - layout.cardY - layout.cardHeight >= card - 1, "\(what): the ring is in its block")
+                    #expect(XboxCloudLayout.cardGap >= air + XboxCloudLayout.cardReach(layout.cardWidth) - 1 || layout.narrow, "\(what): between cards of \(layout.cardWidth)")
+                }
+            }
+        }
+    }
+
     @Test func aRowThatIsAlreadyClearDoesNotMoveThePage() {
         let layout = XboxCloudLayout(stage(1920, 2400, .tall), hasRecent: true, columns: 6), y = layout.rest(4, 0, 200)
         #expect(layout.rest(3, y, 200) == y, "one row back stays")

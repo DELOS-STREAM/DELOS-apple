@@ -303,6 +303,7 @@ private struct CloudHead: View {
         let layout = model.layout
         if layout.stripHeight > 0 {
             CloudPlayerStrip(player: model.player, library: model.state.library.state, layout: layout)
+                .environment(\.scrollDissolve, nil)
                 .staggerEntrance(index: 0)
                 .modifier(CloudLeaving(scroll: scroll, y: 0, height: layout.stripHeight))
                 .offset(x: stage.px(layout.left), y: stage.px(layout.top))
@@ -410,7 +411,7 @@ private struct CloudStanding: ViewModifier {
     }
 }
 
-/// The covers fade under the tabs once they stand still, and over the hints while more of them follow.
+/// The covers dissolve under the tabs once they stand still, and over the hints while more of them follow. On Apple TV they only fade.
 private struct CloudFades: ViewModifier {
     let scroll: XboxCloudScroll
     let layout: XboxCloudLayout
@@ -418,34 +419,18 @@ private struct CloudFades: ViewModifier {
     @Environment(\.stage) private var stage
 
     func body(content: Content) -> some View {
+        let fades = layout.fades(stage.height), start = fades.start.points(stage), foot = fades.end.points(stage)
         #if os(tvOS)
-        // Inside the scroll view it goes along with the page
-        content.mask(alignment: .topLeading) { CloudFadeMask(scroll: scroll, layout: layout, end: end).offset(y: stage.px(scroll.y)) }
-        #else
-        content.mask { CloudFadeMask(scroll: scroll, layout: layout, end: end).ignoresSafeArea() }
-        #endif
-    }
-}
-
-private struct CloudFadeMask: View {
-    let scroll: XboxCloudScroll
-    let layout: XboxCloudLayout
-    let end: Double
-    @Environment(\.stage) private var stage
-
-    var body: some View {
-        let from = min(layout.pinnedY, layout.gridY) - XboxCloudLayout.reach(layout.coverHeight) - 8, until = layout.bottom + 12
-        let head = min(max((scroll.y - layout.fold + (layout.fold > 0 ? 40 : 0)) * 1.4 / XboxCloudLayout.fade, 0), 1)
-        let more = scroll.y < end - 1
-        VStack(spacing: 0) {
-            Color.black.opacity(1 - head).frame(height: stage.px(max(from, 0)))
-            LinearGradient(colors: [.black.opacity(1 - head), .black], startPoint: .top, endPoint: .bottom).frame(height: stage.px(XboxCloudLayout.fade))
-            Color.black
-            LinearGradient(colors: [.black, .black.opacity(more ? 0 : 1)], startPoint: .top, endPoint: .bottom).frame(height: stage.px(84))
-            Color.black.opacity(more ? 0 : 1).frame(height: stage.px(max(stage.height - until, 0)))
+        // Inside the scroll view the fade goes along with the page
+        content.mask(alignment: .topLeading) {
+            Color.black.modifier(EdgeFadeMask(hiddenStart: scroll.head * start.solid, hiddenEnd: scroll.more * foot.solid, axis: .vertical, start: start, end: foot, dissolve: false))
+                .frame(width: stage.px(stage.width), height: stage.px(stage.height))
+                .offset(y: stage.px(scroll.y))
         }
-        .frame(width: stage.px(stage.width), height: stage.px(stage.height))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        #else
+        content.modifier(EdgeFadeMask(hiddenStart: scroll.head * start.solid, hiddenEnd: scroll.more * foot.solid, axis: .vertical, start: start, end: foot,
+                                      outset: stage.px(400), items: true))
+        #endif
     }
 }
 
@@ -498,7 +483,7 @@ private struct CloudLetter: View {
 
 // MARK: The box
 
-/// The large box with the games played last as wide pictures (`XboxCloudHead.kt · CloudRecentBox`).
+/// The row of games played last as wide pictures (`XboxCloudHead.kt · CloudRecentBox`).
 struct CloudRecentBox: View {
     let model: XboxCloudModel
     let layout: XboxCloudLayout
@@ -510,19 +495,20 @@ struct CloudRecentBox: View {
     private static let room = 30.0
 
     var body: some View {
+        let side = layout.left, end = stage.width - layout.left - layout.width
         ZStack(alignment: .topLeading) {
             Text(L("xbox_cloud_continue")).font(DelosFonts.unbounded(stage.tpx(layout.compact || layout.flat ? 26 : 30), .semibold)).foregroundStyle(colors.text.color).lineLimit(1)
                 .frame(height: stage.px(layout.boxTitleHeight))
-                .offset(x: stage.px(layout.boxPad), y: stage.px(layout.boxTitleY))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: stage.px(XboxCloudLayout.cardGap)) {
                     ForEach(Array(model.recentGames.enumerated()), id: \.element.id) { i, game in
                         CloudRecentCell(model: model, game: game, width: layout.cardWidth, height: layout.cardHeight)
-                            .environment(\.focusPlace, CGRect(x: stage.px(layout.boxPad + Double(i) * (layout.cardWidth + XboxCloudLayout.cardGap)), y: stage.px(Self.room),
+                            .environment(\.focusPlace, CGRect(x: stage.px(side + Double(i) * (layout.cardWidth + XboxCloudLayout.cardGap)), y: stage.px(Self.room),
                                                               width: stage.px(layout.cardWidth), height: stage.px(layout.cardHeight)))
                     }
                 }
-                .padding(.horizontal, stage.px(layout.boxPad))
+                .padding(.leading, stage.px(side))
+                .padding(.trailing, stage.px(end))
                 .padding(.vertical, stage.px(Self.room))
                 .anchoredRowContent(model.recents)
             }
@@ -530,12 +516,12 @@ struct CloudRecentBox: View {
             #if os(tvOS)
             .scrollDisabled(true)
             #endif
-            .scrollEdgeFade(.horizontal, FadeEdges(start: FadeEdge(solid: RowFade.start), end: FadeEdge(solid: layout.cardWidth * 0.5)), growth: .row)
-            .frame(width: stage.px(layout.width), height: stage.px(layout.cardHeight + 2 * Self.room))
-            .offset(y: stage.px(layout.cardY - Self.room))
+            // The row runs from edge to edge of the stage, so the card at its start has room for its ring; what goes on is gone at the content's end
+            .scrollEdgeFade(.horizontal, FadeEdges(start: FadeEdge(solid: side - XboxCloudLayout.cardReach(layout.cardWidth)), end: FadeEdge(solid: end + layout.cardWidth * 0.5, clear: end)), growth: .row)
+            .frame(width: stage.px(stage.width), height: stage.px(layout.cardHeight + 2 * Self.room))
+            .offset(x: -stage.px(side), y: stage.px(layout.cardY - Self.room))
         }
         .frame(width: stage.px(layout.width), height: stage.px(layout.boxHeight), alignment: .topLeading)
-        .cloudPanel()
         // The focus comes back into the box to the card it left
         .onChange(of: model.recentGames.map(\.id), initial: true) { _, ids in model.focus.restoreFocus(in: "cloud-recents", items: ids.map { AnyHashable(XboxCloudIDs.recent($0)) }) }
         #if os(tvOS)
@@ -580,9 +566,9 @@ private struct CloudDuoPanel: View {
         let layout = XboxCloudLayout(stage, hasRecent: false), area = stage.contentArea(.statusBar, .hintBar), upper = area.top
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(24)) {
-                CloudPlayerStrip(player: model.player, library: model.state.library.state, layout: layout)
+                CloudPlayerStrip(player: model.player, library: model.state.library.state, layout: layout).edgeDissolveItem()
                 if !model.recentGames.isEmpty {
-                    Text(L("xbox_cloud_continue")).font(DelosFonts.unbounded(stage.tpx(26), .semibold)).foregroundStyle(colors.text.color)
+                    Text(L("xbox_cloud_continue")).font(DelosFonts.unbounded(stage.tpx(26), .semibold)).foregroundStyle(colors.text.color).edgeDissolveItem()
                     let columns = layout.width > 1100 ? 3 : layout.width > 800 ? 2 : 1, width = (layout.width - Double(columns - 1) * XboxCloudLayout.cardGap) / Double(columns)
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(stage.px(width)), spacing: stage.px(XboxCloudLayout.cardGap)), count: columns), alignment: .leading,
                               spacing: stage.px(XboxCloudLayout.cardGap)) {
@@ -639,7 +625,7 @@ private struct CloudTabs: View {
             sum + width(shelf.label) + 2 * padding + (shelf == (filter.shelf.tab ? filter.shelf : .all) ? 10 + width(count)
                 : counted ? 10 + width(groupedNumber(catalog.count(filter.with { $0.shelf = shelf }))) : 0) + tabGap
         }
-        let rest = 24 + (railed ? 0.0 : 2 * (12 + 60)), words = 48 + 42 + width(scope), shoulders = 130.0
+        let rest = 24 + (railed ? 0.0 : 2 * (FocusSpacing.air + 60)), words = 48 + 42 + width(scope), shoulders = 130.0
         let badges = badges && row + shoulders + rest + words <= layout.width
         let worded = row + rest + words <= layout.width
         let room = layout.width - rest - (worded ? words : 60)
@@ -650,7 +636,7 @@ private struct CloudTabs: View {
             }
             .offset(x: badges ? -stage.px(ShoulderLabel.outset) : 0)
             Spacer(minLength: stage.px(16))
-            FocusRow(gap: layout.narrow ? 12 : 16, anchor: .end) {
+            FocusRow(gap: FocusSpacing.air, anchor: .end) {
                 tool(XboxCloudIDs.scope, filter.everything ? Symbols.cloud : Symbols.check, scope, on: !filter.everything, words: worded) { state.filter { $0.everything.toggle() } }
                 if !railed {
                     tool(XboxCloudIDs.search, Symbols.search, L("shell_hint_search"), cue: nil) { model.openSearch() }
@@ -679,7 +665,7 @@ private struct CloudTabs: View {
                     }
                     .padding(.horizontal, stage.px(6))
                     #else
-                    Button { model.actions.layers.feedback?.play(.tab); model.pick(shelf) } label: { pill(shelf, on, note, padding).contentShape(Capsule()) }
+                    Button { model.actions.layers.feedback?.play(.tab); model.pick(shelf) } label: { pill(shelf, on, note, padding).contentShape(Capsule()).edgeDissolveItem() }
                         .pressButton()
                         .focusable(false)
                     #endif
@@ -736,7 +722,7 @@ private struct CloudSearchField: View {
                 Button { model.closeSearch() } label: { CloudTool(icon: Symbols.close, label: L("shell_hint_back"), focused: false) }.pressButton().focusable(false)
             }
         }
-        .offset(x: stage.px(layout.left), y: stage.px(layout.top - 10))
+        .offset(x: stage.px(layout.left), y: stage.px(layout.top))
         .onAppear { text = model.state.search ?? "" }
         .task {
             try? await Task.sleep(for: .milliseconds(80))
@@ -784,7 +770,8 @@ private struct CloudNothing: View {
                             PillButton(label: L("xbox_cloud_clear"), icon: Symbols.refresh, primary: outside == 0, focused: $0)
                         }
                     }
-                    if layout.stripRows { FocusColumn(gap: 24) { buttons } } else { FocusRow(gap: 24) { buttons } }
+                    Group { if layout.stripRows { FocusColumn(gap: 24) { buttons } } else { FocusRow(gap: 24) { buttons } } }
+                        .padding(.top, stage.px(FocusSpacing.pillLineGap - 16))
                 }
             }
             .multilineTextAlignment(.center)

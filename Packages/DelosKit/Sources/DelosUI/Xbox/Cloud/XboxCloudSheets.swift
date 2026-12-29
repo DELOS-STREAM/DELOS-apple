@@ -94,9 +94,9 @@ struct CloudFilterSheet: View {
                 Text(XP("xbox_cloud_games", count, groupedNumber(count))).font(DelosFonts.figtree(stage.tpx(24), .semibold))
                     .foregroundStyle((filter.count > 0 ? colors.accentText : colors.text2).color).lineLimit(1)
             }
-            FocusScroll(axis: .vertical, fades: FadeEdges(46), outset: 60, dissolve: false) {
+            FocusScroll(axis: .vertical, fades: FadeEdges(46), outset: 60, dissolves: .items) {
                 ChipGlideHost {
-                    VStack(alignment: .leading, spacing: stage.px(26)) {
+                    VStack(alignment: .leading, spacing: stage.px(36)) {
                         group(Symbols.cloud, "xbox_cloud_filter_scope") {
                             chip(XboxCloudSheetIDs.scope(false), L("xbox_cloud_scope_mine"), !filter.everything, count: filter.with { $0.everything = false }) { $0.everything = false }
                             chip(XboxCloudSheetIDs.scope(true), L("xbox_cloud_scope_all"), filter.everything, count: filter.with { $0.everything = true }) { $0.everything = true }
@@ -157,7 +157,7 @@ struct CloudFilterSheet: View {
                 }
             }
         }
-        .padding(EdgeInsets(top: stage.px(32), leading: stage.px(38), bottom: stage.px(26), trailing: stage.px(38)))
+        .padding(EdgeInsets(top: stage.px(32), leading: stage.px(38), bottom: stage.px(38), trailing: stage.px(38)))
         .frame(width: stage.px(min(layout.flat ? 760 : 690, stage.width - 60)), height: stage.px(stage.height - top - foot - 20))
         .background { CloudLayerPanel() }
         .padding(.top, stage.px(top))
@@ -175,11 +175,12 @@ struct CloudFilterSheet: View {
     }
 
     private func group(_ icon: String, _ title: String, @ViewBuilder chips: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: stage.px(14)) {
+        VStack(alignment: .leading, spacing: stage.px(Self.gap)) {
             HStack(spacing: stage.px(12)) {
                 SymbolView(symbol: icon, size: 27, color: colors.accent2Text)
                 Text(L(title)).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(colors.text2.color)
             }
+            .edgeDissolveItem()
             WrapLayout(spacing: stage.px(Self.gap)) { chips() }
         }
     }
@@ -226,6 +227,8 @@ struct CloudStartCard: View {
         4
         #endif
     }()
+    /// A focused button keeps its air to the card's edge.
+    private static func pad(_ layout: XboxCloudLayout) -> Double { layout.narrow ? 36 : 40 }
     /// A wait longer than this many minutes is said to come from many players.
     private static let busyFrom = 9
 
@@ -233,7 +236,7 @@ struct CloudStartCard: View {
         let layout = XboxCloudLayout(stage, hasRecent: false), library = state.library.state
         let verdict = CloudStart.of(game, library, sheet.answer)
         let still = reduced || LightLook.on, stacked = layout.stripRows
-        let cover = stacked ? 170.0 : layout.narrow ? 200 : layout.flat ? 210 : 250, pad = stage.px(layout.narrow ? 30 : 40)
+        let cover = stacked ? 170.0 : layout.narrow ? 200 : layout.flat ? 210 : 250, pad = stage.px(Self.pad(layout))
         let card = min(layout.narrow ? 900 : 1010, stage.width - (stacked ? 2 * Duo.margin : 80))
         let arrange = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(24))) : AnyLayout(HStackLayout(spacing: stage.px(layout.narrow ? 30 : 44)))
         arrange {
@@ -251,7 +254,7 @@ struct CloudStartCard: View {
                         .fixedSize(horizontal: false, vertical: true).staggerEntrance(index: 2, base: Motion.menuDelay)
                 }
                 if verdict.starts, let time = library.time { hours(time).staggerEntrance(index: 3, base: Motion.menuDelay) }
-                buttons(verdict, small: layout.narrow, stacked: stacked, room: card - 2 * (layout.narrow ? 30 : 40) - cover - (layout.narrow ? 30 : 44)).padding(.top, stage.px(16)).staggerEntrance(index: Self.buttonsEnter, base: Motion.menuDelay)
+                buttons(verdict, small: layout.narrow, stacked: stacked, room: card - 2 * Self.pad(layout) - cover - (layout.narrow ? 30 : 44)).padding(.top, stage.px(20)).staggerEntrance(index: Self.buttonsEnter, base: Motion.menuDelay)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .opacity(sheet.shown ? 1 : 0)
@@ -271,7 +274,7 @@ struct CloudStartCard: View {
     private func verdictLine(_ verdict: CloudStart) -> some View {
         HStack(spacing: stage.px(12)) {
             if let title = title(verdict) {
-                SymbolView(symbol: verdict.icon, size: 34, color: verdict.warns ? colors.status.warn : colors.accentText)
+                SymbolView(symbol: verdict.icon, size: 34, color: verdict.warns ? StatusColors.warnText(colors.dark) : colors.accentText)
                 Text(title).font(DelosFonts.figtree(stage.tpx(28), .semibold)).foregroundStyle(colors.text.color).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             } else if sheet.answer?.asking != false {
                 RingSpinner(size: 30)
@@ -308,7 +311,7 @@ struct CloudStartCard: View {
     }
 
     private func hours(_ time: CloudTime) -> some View {
-        let low = !time.unlimited && time.leftMinutes < cloudLowMinutes, ink = low ? colors.status.warn : colors.text2
+        let low = !time.unlimited && time.leftMinutes < cloudLowMinutes, ink = low ? StatusColors.warnText(colors.dark) : colors.text2
         return HStack(spacing: stage.px(12)) {
             SymbolView(symbol: Symbols.timer, size: 30, color: ink)
             Text(time.unlimited ? L("xbox_cloud_hours_free") : L(time.resets == .monthly ? "xbox_cloud_hours_left_month" : "xbox_cloud_hours_left", xboxTime(time.leftMinutes)))
@@ -320,10 +323,10 @@ struct CloudStartCard: View {
         // Long words in some languages have no room beside each other. Measured, not tried out: two drawings of a button would share one focus
         let font = DelosFonts.figtreeFont(stage.tpx(small ? 24 : 26), weight: 600)
         let labels = [lead(verdict)?.label, L("shell_hint_back")].compactMap(\.self)
-        let row = labels.reduce(20.0 * Double(labels.count - 1)) { $0 + Double(DelosFonts.width($1, font)) / stage.scale + (small ? 98 : 126) }
+        let row = labels.reduce(FocusSpacing.air * Double(labels.count - 1)) { $0 + Double(DelosFonts.width($1, font)) / stage.scale + (small ? 98 : 126) }
         return Group {
-            if !stacked, row <= room { FocusRow(gap: 20, anchor: .start) { choices(verdict, small: small) } }
-            else { FocusColumn(gap: 20, alignment: .leading) { choices(verdict, small: small) } }
+            if !stacked, row <= room { FocusRow(gap: FocusSpacing.air, anchor: .start) { choices(verdict, small: small) } }
+            else { FocusColumn(gap: FocusSpacing.air, alignment: .leading) { choices(verdict, small: small) } }
         }
     }
 
