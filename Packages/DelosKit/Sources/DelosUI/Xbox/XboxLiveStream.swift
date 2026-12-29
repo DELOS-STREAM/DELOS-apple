@@ -20,6 +20,9 @@ final class XboxLiveStream: StreamSteps, PlayStationStreamActions {
     var input: (any StreamInputSink)? { connection?.input }
     var statisticsSource: (any StreamReadings)? { readings }
     var bitrateKbps: Int? { nil }
+    var askedPicture: LaunchVideo.Size? {
+        connection?.wantedPicture.map { LaunchVideo.Size(width: $0.width, height: $0.height) } ?? LaunchVideo.Size()
+    }
 
     private let target: XboxTarget
     private let mode: XboxVideoMode

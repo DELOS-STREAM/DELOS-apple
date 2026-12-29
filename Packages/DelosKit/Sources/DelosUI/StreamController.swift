@@ -55,6 +55,9 @@ protocol StreamSteps: AnyObject {
     var bitrateKbps: Int? { get }
     /// The video format and size the PC set up, once ``connect()`` returned; nil before and without a real session.
     var negotiatedVideo: NegotiatedVideo? { get }
+    /// Of a console that starts its video again right after the first pictures: the size asked of it, zero for its own choice; nil for every other
+    /// stream (``LaunchFlow``).
+    var askedPicture: LaunchVideo.Size? { get }
     /// The core's connection test of [ports] (``PortTest``).
     func testPorts(_ ports: UInt32) async -> PortTest.Result
 }
@@ -74,6 +77,7 @@ extension StreamSteps {
     var warnings: [String] { [] }
     var bitrateKbps: Int? { nil }
     var negotiatedVideo: NegotiatedVideo? { nil }
+    var askedPicture: LaunchVideo.Size? { nil }
     /// Without the network the test cannot tell anything.
     func testPorts(_ ports: UInt32) async -> PortTest.Result { .inconclusive }
 }
@@ -210,6 +214,7 @@ final class StreamController {
     /// then, when nothing draws with it.
     @ObservationIgnored var prepareAttempt: (@MainActor () -> Void)?
     private(set) var firstFrameBaseline = 0
+    var askedPicture: LaunchVideo.Size? { steps.askedPicture }
     /// The stop of the attempts that ended. The core runs one connection at a time, so the next attempt launches only
     /// once this is over.
     @ObservationIgnored private var cleanup: Task<Void, Never>?

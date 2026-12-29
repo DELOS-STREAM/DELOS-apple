@@ -153,45 +153,32 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
         #expect(t.currentLine == "platform")
     }
 
-    @Test func theRevealWaitsForTheFirstFrameThenFillsTheBarThenOpens() {
+    @Test func theTunnelFliesOnUntilTheStreamRunsThenOpensInOneGo() {
         var t = timeline()
         t.gameRuns(at: 101)
-        t.update(at: 101.5)
-        #expect(t.phase == .awaitingFrame(since: 101))
-        t.framePresented()
-        t.update(at: 101.6)
-        #expect(t.phase == .finishing(until: 101.85))
-        #expect(abs(t.progress(at: 101.85) - 1) < 1e-9)
-        t.update(at: 101.8)
-        #expect(t.opening(at: 101.8) == 0)
-        t.update(at: 101.85)
-        #expect(t.phase == .opening(since: 101.85))
-        #expect(abs(t.opening(at: 101.85 + 1.1) - 0.5) < 1e-9)
-        t.update(at: 101.85 + 2.19)
+        t.update(at: 109)
+        #expect(t.phase == .awaitingStream && t.opening(at: 109) == 0 && abs(t.progress(at: 109) - 0.3) < 1e-9)
+        t.streamRuns()
+        t.update(at: 110)
+        #expect(t.phase == .opening(since: 110))
+        #expect(abs(t.opening(at: 110 + 1.1) - 0.5) < 1e-9)
+        // The line reaches its end as the opening begins, before it has faded
+        #expect(t.progress(at: 110 + 2.2 * 0.1) < 1 && abs(t.progress(at: 110 + 2.2 * LaunchLook.lineFullAt) - 1) < 1e-9)
+        t.update(at: 110 + 2.19)
         #expect(t.isActive)
-        t.update(at: 101.85 + 2.2)
+        t.update(at: 110 + 2.2)
         #expect(t.phase == .done && !t.isActive)
         #expect(t.opening(at: 200) == 1)
-    }
-
-    @Test func aFrameThatNeverComesIsWaitedForThreeSeconds() {
-        var t = timeline()
-        t.gameRuns(at: 101)
-        t.update(at: 103.9)
-        #expect(t.phase == .awaitingFrame(since: 101))
-        t.update(at: 104)
-        #expect(t.phase == .finishing(until: 104.25))
     }
 
     @Test func reducedMotionOpensInHalfASecond() {
         var t = timeline(reduced: true)
         t.gameRuns(at: 101)
-        t.framePresented()
+        t.streamRuns()
         t.update(at: 101)
-        t.update(at: 101.25)
-        #expect(t.phase == .opening(since: 101.25))
-        #expect(abs(t.opening(at: 101.5) - 0.5) < 1e-9)
-        t.update(at: 101.75)
+        #expect(t.phase == .opening(since: 101))
+        #expect(abs(t.opening(at: 101.25) - 0.5) < 1e-9)
+        t.update(at: 101.5)
         #expect(t.phase == .done)
     }
 
@@ -206,9 +193,8 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
         }
         t.gameRuns(at: 101)
         update(101.1)
-        t.framePresented()
-        update(101.2)
         #expect(starts.isEmpty)
+        t.streamRuns()
         update(101.5)
         #expect(t.phase == .opening(since: 101.5))
         #expect(starts == [2.2])
@@ -221,7 +207,7 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
     @Test func reducedMotionHasNoArrival() {
         var t = timeline(reduced: true)
         t.gameRuns(at: 101)
-        t.framePresented()
+        t.streamRuns()
         for now in stride(from: 101.0, through: 102, by: 0.05) {
             let previous = t.phase
             t.update(at: now)
@@ -248,9 +234,8 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
 
     @Test func theNumbersAreAndroids() {
         #expect(LaunchLook.openingSeconds == 2.2 && LaunchLook.reducedOpeningSeconds == 0.5)
-        #expect(LaunchLook.lineSeconds == 1.2 && LaunchLook.frameWaitSeconds == 3)
+        #expect(LaunchLook.lineSeconds == 1.2)
         #expect(LaunchLook.renderScale == 0.6)
-        #expect(LaunchLook.accentGain == 1.5 && LaunchLook.accent2Gain == 1.3 && LaunchLook.accent3Gain == 0.5)
     }
 }
 
@@ -363,13 +348,13 @@ private final class ArrivalRecorder: VideoRenderer, @unchecked Sendable {
         while !done(), LaunchDirector.now() < end { try await Task.sleep(for: .milliseconds(10)) }
     }
 
-    /// The director starts the renderer's arrival once, when the exit begins (0.25 s after the first frame), and leaves
+    /// The director starts the renderer's arrival once, when the exit begins, and leaves
     /// its end to the renderer's clock: a scene that ends normally cancels nothing.
     @Test func theExitStartsTheRenderersArrivalOnce() async throws {
         let renderer = ArrivalRecorder()
         let director = LaunchDirector(line: nil, reducedMotion: false, renderer: renderer)
         director.gameRuns()
-        director.framePresented()
+        director.streamRuns()
         try await wait(upTo: 600) { !director.isActive }
         #expect(!director.isActive)
         #expect(renderer.recorded == ["start 2.2"])
@@ -387,7 +372,7 @@ private final class ArrivalRecorder: VideoRenderer, @unchecked Sendable {
         let renderer = ArrivalRecorder()
         let director = LaunchDirector(line: nil, reducedMotion: true, renderer: renderer)
         director.gameRuns()
-        director.framePresented()
+        director.streamRuns()
         try await wait(upTo: 600) { !director.isActive }
         #expect(!director.isActive)
         #expect(renderer.recorded.isEmpty)

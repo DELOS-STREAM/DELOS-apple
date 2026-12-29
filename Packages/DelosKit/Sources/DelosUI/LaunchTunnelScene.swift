@@ -15,7 +15,7 @@ struct LaunchTunnelScene: View {
     let progress: Double
     let opening: Double
     let colours: TunnelColours
-    var text = LaunchLook.textPlace
+    var text: TunnelText?
     @State private var covered = false
 
     var body: some View {
@@ -52,14 +52,12 @@ private struct TunnelSurface {
     let progress: Double
     let opening: Double
     let colours: TunnelColours
-    let text: SIMD4<Float>
+    let text: TunnelText?
     /// The tunnel covers the calm scene under it.
     let onCovered: @MainActor () -> Void
 
     @MainActor fileprivate func update(_ view: TunnelView) {
-        var frame = run.step(time: time, progress: progress, opening: opening)
-        frame.text = run.place(text, at: time)
-        view.show(tunnel, frame, colours, onCovered: onCovered)
+        view.show(tunnel, run.step(time: time, progress: progress, opening: opening, text: text), colours, onCovered: onCovered)
     }
 }
 

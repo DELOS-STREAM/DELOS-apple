@@ -1848,49 +1848,53 @@ specification is docs/LAUNCH_TRANSITION.md of that repository). `LaunchTimeline`
 | Information | 100 px from the bottom, 1000 px wide: the game's SteamGridDB logo (440 × 124) or its title in Unbounded 58, "1920 × 1080 · Auto · 60 FPS" in Figtree 17 (the profile's choice: the codec is the setting, not the negotiated one), the connection line in Figtree 23, a 360 × 3 bar from the second to the main accent and its percentage |
 | Progress | 0 → 30 % over 0.7 s when the scene appears, then each stage adds 8 % up to 92 % over 0.6 s |
 | Lines | `LaunchStageQueue` (a port, with Android's contract tests): each line is told at least 1.2 s, in order; once the game runs the lines still queued are dropped |
-| Reveal | Once `connectionStarted` arrives the scene waits for the renderer's first presented frame (`presentationCounters`, polled every 50 ms), at most 3 s; the bar fills to 100 % in 0.25 s; then the exit: 2.2 s (0.5 s with reduced motion) in which the information fades during the first 34 %, the tunnel zooms and a soft aperture opens from 68 to 88 % over the real picture; the input is live meanwhile |
+| Reveal | Once `connectionStarted` arrives the tunnel flies on until the stream really runs (`LaunchFlow`, a port with its tests): three pictures in a row, or one and 100 ms of quiet from a PC whose desktop stands still; a console that starts its video again right after its first pictures needs 250 ms without a gap in the size asked for, one second in another. At most 1.5 s (4 s) after the first picture any fresh one opens it. `StreamScreen.watchStart` asks every 8 ms. A stream without any picture is ended by `StreamController`. Then the exit, in one go: 2.2 s (0.5 s with reduced motion) in which the information fades during the first 34 % and the bar fills up in 24 %, the flight and the zoom only ever grow, and the real picture opens out of the black far end from 36 % to the end; the input is live meanwhile |
 | Arrival | When the exit begins, `LaunchDirector` calls the renderer's `startArrival(duration:)` with the exit's 2.2 s (`LaunchTimeline.arrivalSeconds(since:)`), and the Metal renderer draws the live picture through the arrival pass on its own clock ([The Metal renderer](#the-metal-renderer)): from 55 % of the exit, under the still opaque tunnel, the picture waits at 118 % and blurred, and from 68 %, as the aperture opens, it springs in to 100 %. The pass needs no preparation, so the exit has no readiness wait at 60 %. A scene that goes away early (`stop()`) cancels it. Reduced motion has no arrival: the picture is shown as it is under the plain fades. The display layer, the fallback where Metal cannot start, draws no effects and shows the picture as it is too, the behaviour for a GPU pass that is unavailable |
 
 #### The launch tunnels
 
-The owner's six (2026-12-28; Android `docs/gui/START_AND_HOME.md` 6.1, prototype `build/loader-proto` there): the classic one, brighter;
-divided gates of light; a honeycomb; a roller coaster; an equalizer; a neon spiral. All fly at the same pace through one timeline, with one
-vignette, a black far end and 3250 to 4250 particles that are fixed points of the tunnel: they move, bend and streak with it, are hidden by
-what stands in front and take the light around them.
+The owner's six (2026-12-28; the look of 2026-12-29: prototype `build/tunely-1` of DELOS for Android, its `docs/gui/START_AND_HOME.md` 6.1): the
+classic one; divided gates of light; a honeycomb; a roller coaster; an equalizer; a neon spiral. A point of the wall passes at the same speed in
+all of them (`TunnelRecipe.pace`), through one timeline, one light, one vignette, a black far end and 11 000 particles that belong to a place in
+the tunnel: they fly with it and have a small motion of their own, are hidden by what stands in front and take the light around them.
 
 - **Which one** (`LaunchTunnel.swift · LaunchTunnels`, a port of `LaunchTunnel.kt`): drawn at random for every start, on every side alike, never
   the same twice in a row, also not after a restart (`launch_tunnel.last` and `.next` in the user defaults). There is no setting. `LaunchDirector`
   takes it once, where the start begins; Android's hand-over between two windows is not needed, one scene shows the whole start here.
 - **Drawing** (`TunnelRenderer`, `Tunnels.metal`; OpenGL ES 3 on Android): on a queue of its own into a `CAMetalLayer`. The scene at
   `LaunchLook.renderScale` 0.6 of the resolution (at least 480 wide) into a picture and a depth, the picture's small levels, then the picture and
-  the particles over it at the full resolution. The frames are premultiplied and the particles only add light, so the video shows through the opening.
+  the particles over it at the full resolution. The frames are premultiplied and the particles only add light, so the video shows through the opening;
+  the few that are glints cover what lies under them.
 - **The scenes' maths** is Android's GLSL (`TunnelScenes.android.kt`) number for number; GLSL's globals are the members of two structs, and a
   function constant picks the scene. A change of a scene's speed or bends must be made in the particles' `Dust::place()` too, and on Android.
-- **Colours** are given by role (`TunnelColours`): a PC's come from the player's palette, PlayStation has blues of its own. The tunnels are dark in
+  The random numbers are whole numbers of 32 bits (`random`, `TunnelHash`), which every GPU works out alike.
+- **Colours** are given by role (`TunnelColours`): a PC's come from the player's palette, PlayStation has blues of its own and
+  gold as its glint, a rare flash or one thin line. The tunnels are dark in
   the light theme too, and so is what stands over them (`delosPassageColors`, Android's `PlatformSide.passageColors`).
 - **Behind the information** the tunnel steps back and the text never changes: every line keeps 4.5:1 over the brightest pixel behind it, particles
-  included. The scene's luminance Y becomes Y / (1 + Y / ceiling) after the tone curve, so what is dim stays and what is bright nears the ceiling;
-  the ceiling is what the dimmest line (the second text) needs, less .055 of white for the particles, which keep 2.5 % of their light there
-  (`LaunchLook.textCeiling`, `textDust`). The place is the measured block, .46 of the screen's height to each side, with a soft edge of .16 (`textPlace`,
-  `behindText` in Tunnels.metal); it follows a change of the block softly and goes with the text as the exit begins. Measured by
-  `theInformationIsLegibleOverTheBrightestMoment` on four shapes, both sides and every palette: 4.58:1 (coaster) to 5.12:1 (honeycomb).
+  included. The scene is darkened there as a whole, its white down to the ceiling that the dimmest line (the second text) needs, less .026 of white
+  for the particles, which keep .8 % of their light (`TunnelText`). The place is the measured block and has no edge to see: whole under the lines,
+  eased out over .30 of the screen's height to the sides, .26 down and .085 up, where the tunnel's heart is (`textShade` in Tunnels.metal). It
+  follows a change of the block softly and goes with the text as the exit begins. Measured by `theInformationIsLegibleOverTheBrightestMoment` on
+  four shapes, every side and palette: 4.85:1 (coaster) to 5.44:1 (spiral).
 - **Ready ahead:** making a pipeline never happens in a frame of the window. The next tunnel is made ready two seconds after the shell is up or back
   (`DelosRoot.tunnelAhead`). A start that comes earlier shows the still scene until its tunnel is there; one later than 120 ms fades in over it.
   Everything goes 5 s after the last use, so nothing of it stays during a stream.
 - **Looking at one:** `-DelosDemo YES -DelosScreen tunnel -DelosTunnel <name>` holds it at one moment or flies a whole start (`TunnelPreview`).
-  `DELOS_TUNNEL_SHOTS=<folder>` and `DELOS_TUNNEL_BENCH=1` with `swift test --filter TunnelRendererTests` write the pictures at the moments of
-  Android's reference and measure the GPU's time per frame on the Mac.
+  With `swift test --filter TunnelRendererTests`, `DELOS_TUNNEL_SHOTS=<folder> DELOS_TUNNEL_FRAMES=<frames.json>` draws the prototype's reference
+  pictures and `DELOS_TUNNEL_BENCH=1` measures the GPU's time per frame on the Mac.
 
-GPU time per frame at full speed, tunnel and particles, on the build Mac (Apple M6, 2026-12-28; average, ms; no iPhone or iPad measured yet):
+GPU time per frame at full speed, tunnel and particles, on the build Mac (Apple M6, 2026-12-29; average, ms; no iPhone or iPad measured yet). Android
+draws fewer particles where a device cannot keep up (`TunnelBudget`); nothing here has shown that need.
 
 | Tunnel | 1920 × 1080 | 2868 × 1320 | 2752 × 2064 | 3840 × 2160 |
 |---|---|---|---|---|
-| Classic | 2.48 | 4.49 | 6.30 | 9.67 |
-| Gates | 1.76 | 3.16 | 4.53 | 6.75 |
-| Honeycomb | 0.29 | 0.48 | 0.75 | 1.05 |
-| Roller coaster | 1.04 | 1.81 | 2.81 | 3.90 |
-| Equalizer | 0.94 | 1.47 | 2.52 | 3.51 |
-| Spiral | 0.27 | 0.49 | 0.79 | 1.07 |
+| Classic | 1.47 | 2.58 | 3.89 | 5.48 |
+| Gates | 0.67 | 1.05 | 1.72 | 2.77 |
+| Honeycomb | 0.36 | 0.60 | 0.93 | 1.92 |
+| Roller coaster | 0.63 | 0.93 | 1.61 | 2.77 |
+| Equalizer | 0.74 | 1.17 | 2.02 | 3.31 |
+| Spiral | 0.35 | 0.58 | 0.93 | 1.41 |
 
 The library's own part of the launch is the screen transition (Android's 0.3 s fade of the overlay over the library).
 The parameters line names the profile's codec choice (Auto until the PC picks one) while the stream connects and, once

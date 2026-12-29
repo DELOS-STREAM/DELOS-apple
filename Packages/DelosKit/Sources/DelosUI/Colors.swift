@@ -431,6 +431,11 @@ extension EnvironmentValues {
     @Entry var delosPassageColors = DelosColors(palette: .delos, dark: true)
 }
 
+extension RGBA {
+    /// The second colour of the PlayStation side's palette in the dark theme, and its tunnel's glint and calm light (`PsShell.kt:27 · GOLD`).
+    static let playStationGold = RGBA(red: 0xF7 / 255, green: 0xCF / 255, blue: 0x78 / 255)
+}
+
 extension View {
     /// Draws the view in the PlayStation side's colors, in the theme they have now.
     func playStationColors(_ on: Bool = true) -> some View { modifier(PlayStationColors(on: on)) }

@@ -17,6 +17,16 @@ enum LaunchLook {
     static let lineSeconds = 1.2
     /// The information block fades during the first 34 % of the exit.
     static let infoFadeEnd = 0.34
+    /// The progress line is full here, before it has faded.
+    static let lineFullAt = 0.24
+    /// The way into the stream, the same for every tunnel and its particles (`zoomOf`, `speedOf` of Tunnels.metal): the flight's speed and the zoom
+    /// only ever grow.
+    static let exitZoom = 2.65
+    static let exitSurge = 8.0
+    /// Of the exit, where the picture begins to open out of the black far end; how it grows, and half its soft edge in heights of the screen.
+    static let opensAt = 0.36
+    static let opensPower = 1.8
+    static let openingEdge = 0.16
     /// How far the ring fills in the library's own part of the launch before the stream takes over, and how long that takes.
     static let handoffProgress = 0.3
     static let handoffSeconds = 0.7
@@ -24,39 +34,6 @@ enum LaunchLook {
     static let stageStep = 0.08
     static let stageCap = 0.92
     static let progressSeconds = 0.6
-    /// The progress fills up this fast once the game runs.
-    static let finishSeconds = 0.25
-    /// The longest the reveal waits for the first presented frame.
-    static let frameWaitSeconds = 3.0
-    /// The weights of the palette's accents in the tunnel.
-    static let accentGain = 1.5
-    static let accent2Gain = 1.3
-    static let accent3Gain = 0.5
-
-    /// Where the tunnel steps back behind the information: the block's middle and half its size, in heights of the screen from the screen's middle.
-    /// Until the block is measured: a title, the lines, the bar and the percentage on a 1920 × 1080 stage.
-    static let textPlace = SIMD4<Float>(0, 0.312, 0.46, 0.11)
-
-    /// The same for an information block at [block] in a scene of [size]. As wide as the column may be (the lines change), or, on one [half] of
-    /// iPhone Duo, as the block is.
-    static func textPlace(block: CGRect, in size: CGSize, half: Bool = false) -> SIMD4<Float> {
-        guard size.height > 0, block.height > 0 else { return textPlace }
-        let middle = SIMD2(Float((block.midX - size.width / 2) / size.height), Float(block.midY / size.height - 0.5))
-        let extent = SIMD2(Float(block.width / size.height) / 2, Float(block.height / size.height) / 2) + SIMD2(repeating: 0.015)
-        return SIMD4(middle.x, middle.y, half ? extent.x : max(textPlace.z, extent.x), extent.y)
-    }
-
-    /// The contrast of every line over the tunnel, what a particle keeps of its light there, and what the scene leaves for the particles that lie
-    /// over each other (a share of white, as the screen's values count it).
-    static let textContrast = 4.5
-    static let textDust = 0.025
-    static let textDustRoom = 0.055
-
-    /// The brightest the scene may be behind the information, so that its dimmest line [ink] keeps ``textContrast`` with particles on top.
-    static func textCeiling(_ ink: RGBA) -> Double {
-        let whole = max((Legibility.luminance(ink) + 0.05) / textContrast - 0.05, 0)
-        return pow(max(pow(whole, 1 / 2.2) - textDustRoom, 0.05), 2.2)
-    }
 
     // The information block
     static let infoWidth = 1000.0
@@ -82,6 +59,29 @@ enum LaunchLook {
     /// The information block's opacity at the exit's [opening] (0…1).
     static func infoAlpha(opening: Double) -> Double {
         1 - unit(unit(opening) / infoFadeEnd)
+    }
+
+    /// The progress line goes from where the connection left it to its end as the opening begins, never before (`HyperspaceTimeline.line`).
+    static func line(progress: Double, opening: Double) -> Double {
+        progress + (1 - progress) * smootherstep(unit(opening) / lineFullAt)
+    }
+
+    static func smootherstep(_ value: Double) -> Double {
+        let x = unit(value)
+        return x * x * x * (x * (x * 6 - 15) + 10)
+    }
+
+    /// How much larger than at rest the tunnel is at [opening] (`zoomOf` of Tunnels.metal).
+    static func zoom(opening: Double) -> Double { exp(exitZoom * pow(unit(opening), 2)) }
+
+    /// How much of the tunnel still covers the stream [radius] heights from the middle of a screen of [aspect] (`picture` of Tunnels.metal).
+    static func cover(opening: Double, radius: Double, aspect: Double) -> Double {
+        let o = unit(opening)
+        guard o < 1 else { return 0 }
+        let from = -openingEdge - 0.001
+        let aperture = from + (hypot(aspect, 1) / 2 + openingEdge + 0.005 - from) * pow(unit((o - opensAt) / (1 - opensAt)), opensPower)
+        let x = unit((radius - aperture + openingEdge) / (2 * openingEdge))
+        return x * x * (3 - 2 * x)
     }
 
     static func unit(_ value: Double) -> Double { value.isNaN ? 0 : min(max(value, 0), 1) }
@@ -111,15 +111,11 @@ enum LaunchTravel {
         travel + speed(progress: smoothed) * min(max(dt, 0), maxStep)
     }
 
-    /// The exit's own surge and how fast it dies down.
-    static let openingAcceleration = 5.5
-    static let speedDecay = 3.2
-
-    /// What the exit adds to the travel up to [opening]: the integral of its own speed, which begins at that of [smoothed], surges and dies
-    /// down again. The scenes work it out themselves; the dust, which flies in them, gets it from here (`HyperspaceTravel.exit`).
+    /// What the exit adds to the travel up to [opening]: the integral of its own speed, which begins at that of [smoothed] and only grows. The
+    /// scenes work it out themselves; the particles, which fly in them, get it from here (`HyperspaceTravel.exit`).
     static func exit(smoothed: Double, opening: Double) -> Double {
-        let o = LaunchLook.unit(opening), k = speedDecay
-        return LaunchLook.openingSeconds * (speed(progress: smoothed) * o + 3 * openingAcceleration * (1 - (1 + k * o) * exp(-k * o)) / (k * k))
+        let o = LaunchLook.unit(opening)
+        return LaunchLook.openingSeconds * (speed(progress: smoothed) * o + LaunchLook.exitSurge * o * o * o / 3)
     }
 }
 
@@ -134,26 +130,19 @@ final class LaunchTunnelRun {
         self.smoothed = smoothed
     }
 
-    private var text: (place: SIMD4<Float>, at: Double)?
-
-    /// Where the tunnel steps back at [time]: it follows the information ([target]) softly when a line or the logo changes its size.
-    func place(_ target: SIMD4<Float>, at time: Double) -> SIMD4<Float> {
-        guard let now = text else { text = (target, time); return target }
-        let share = Float(1 - exp(-min(max(time - now.at, 0), LaunchTravel.maxStep) / 0.15))
-        let next = now.place + (target - now.place) * share
-        text = (next, time)
-        return next
-    }
+    private var place: TunnelText?
 
     /// One frame at [time] seconds with the real [progress] and the exit's [opening]; the travel freezes once the exit
-    /// starts (the exit's own integral takes over: ``LaunchTravel/exit(smoothed:opening:)``).
+    /// starts (the exit's own integral takes over: ``LaunchTravel/exit(smoothed:opening:)``). [text]: where the information stands, nil while it
+    /// is not measured; the place follows a line or a logo that changes the block softly.
     @discardableResult
-    func step(time: Double, progress: Double, opening: Double) -> TunnelFrame {
+    func step(time: Double, progress: Double, opening: Double, text: TunnelText? = nil) -> TunnelFrame {
         let dt = last.map { time - $0 } ?? 0
         last = time
         smoothed = LaunchTravel.follow(smoothed, toward: min(max(progress, 0), 1), dt: dt)
         if opening <= 0 { travel = LaunchTravel.advance(travel, smoothed: smoothed, dt: dt) }
-        return TunnelFrame(time: time, travel: travel, progress: smoothed, opening: LaunchLook.unit(opening))
+        if let text { place = place?.towards(text, TunnelText.follow(dt)) ?? text }
+        return TunnelFrame(time: time, travel: travel, progress: smoothed, opening: LaunchLook.unit(opening), text: place ?? .usual)
     }
 }
 
@@ -229,16 +218,15 @@ struct LaunchTween: Equatable {
 }
 
 /// The launch scene's choreography (`LoaderScene` of Android's StreamLoader.kt) as a value that the tests step: the ring
-/// fills to the stage's progress, the connection lines are told in turn, and once the game runs and its first frame is
-/// presented (at most 3 s) the bar fills up, the information fades and the tunnel opens over the picture.
+/// fills to the stage's progress, the connection lines are told in turn, and once the stream really runs (``LaunchFlow``) the bar
+/// fills up, the information fades and the tunnel opens over the picture in one go. A stream that never shows a picture is ended by
+/// ``StreamController``, not opened.
 struct LaunchTimeline {
     enum Phase: Equatable {
         /// Connecting: the progress follows the stages, the lines are told.
         case connecting
-        /// The game runs; waiting for the first presented frame, at most ``LaunchLook/frameWaitSeconds``.
-        case awaitingFrame(since: Double)
-        /// The bar fills up to 100 %.
-        case finishing(until: Double)
+        /// The connection stands; waiting until pictures really run, while the tunnel flies on.
+        case awaitingStream
         /// The exit: the tunnel opens (plain fades with reduced motion).
         case opening(since: Double)
         case done
@@ -249,7 +237,7 @@ struct LaunchTimeline {
     let reducedMotion: Bool
     private var progress: LaunchTween
     private var target = LaunchLook.handoffProgress
-    private var firstFrame = false
+    private var running = false
 
     /// - Parameters:
     ///   - now: the clock in seconds when the scene appears.
@@ -278,22 +266,19 @@ struct LaunchTimeline {
     mutating func gameRuns(at now: Double) {
         guard phase == .connecting else { return }
         queue.dropPending()
-        phase = .awaitingFrame(since: now)
+        phase = .awaitingStream
     }
 
-    /// The renderer presented a frame.
-    mutating func framePresented() {
-        firstFrame = true
+    /// Pictures run (``LaunchFlow``), or none will come (an input-only stream).
+    mutating func streamRuns() {
+        running = true
     }
 
     /// One frame at [now].
     mutating func update(at now: Double) {
         if phase == .connecting { queue.advance(at: Self.nanos(now)) }
         switch phase {
-        case .awaitingFrame(let since) where firstFrame || now - since >= LaunchLook.frameWaitSeconds:
-            progress.move(to: 1, at: now, over: LaunchLook.finishSeconds)
-            phase = .finishing(until: now + LaunchLook.finishSeconds)
-        case .finishing(let until) where now >= until:
+        case .awaitingStream where running:
             phase = .opening(since: now)
         case .opening(let since) where now - since >= openingSeconds:
             phase = .done
@@ -315,7 +300,7 @@ struct LaunchTimeline {
     }
 
     /// The ring's progress, 0…1.
-    func progress(at now: Double) -> Double { progress.value(at: now) }
+    func progress(at now: Double) -> Double { LaunchLook.line(progress: progress.value(at: now), opening: opening(at: now)) }
 
     /// The exit's opening, 0…1: linear over its time (the two legs of Android's exit add up to it).
     func opening(at now: Double) -> Double {

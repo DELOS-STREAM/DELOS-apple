@@ -138,6 +138,9 @@ package final class XboxConnection: @unchecked Sendable {
         state = Mutex(State(mode: mode))
     }
 
+    /// The size of the picture asked for; nil: the console's own choice.
+    package var wantedPicture: (width: Int, height: Int)? { state.withLock { $0.wanted.map { ($0.width, $0.height) } } }
+
     package func start() {
         state.withLock {
             $0.running = true

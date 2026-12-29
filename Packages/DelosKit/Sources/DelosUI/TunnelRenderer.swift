@@ -9,8 +9,7 @@ import simd
 /// TunnelFrame`).
 struct TunnelFrame: Equatable, Sendable {
     let time, travel, progress, opening: Double
-    /// ``LaunchLook/textPlace(block:in:half:)``.
-    var text = LaunchLook.textPlace
+    var text = TunnelText.usual
 }
 
 /// Draws the launch tunnels (Tunnels.metal) on a queue of its own (`TunnelRenderer.android.kt`, OpenGL ES there): the scene at
@@ -28,12 +27,12 @@ final class TunnelRenderer: @unchecked Sendable {
 
     /// Mirrors `SceneUniforms` of Tunnels.metal.
     struct SceneUniforms {
-        var resolution, flight, ground, accent, body, deep, p0, p1, p2, p3, pw, text, ceiling: SIMD4<Float>
+        var resolution, flight, p0, p1, p2, p3, pw, pg, text, ceiling: SIMD4<Float>
     }
 
     /// Mirrors `DustUniforms` of Tunnels.metal.
     struct DustUniforms {
-        var size, flight, stream, kinds, r, p1, p2, p3, pw: SIMD4<Float>
+        var size, flight, stream, kinds, r, glints, p1, p2, p3, pw, pg: SIMD4<Float>
     }
 
     /// Mirrors `DustTextUniforms` of Tunnels.metal.
@@ -128,7 +127,7 @@ final class TunnelRenderer: @unchecked Sendable {
             self.commands = commands
             library = try device.makeDefaultLibrary(bundle: .module)
             copy = try Self.pipeline(device, library, "delosTunnelVertex", library.makeFunction(name: "delosTunnelCopy"), [TunnelRenderer.pixelFormat])
-            // Light alone: it adds up and covers nothing, also over the opening
+            // Light adds up and covers nothing, also over the opening (its alpha is 0); only a glint covers what lies under it
             dust = try Self.pipeline(device, library, "delosTunnelDust", library.makeFunction(name: "delosTunnelDustLight"),
                                      [TunnelRenderer.pixelFormat], adds: true)
         }
@@ -145,9 +144,9 @@ final class TunnelRenderer: @unchecked Sendable {
                 guard adds else { continue }
                 attachment.isBlendingEnabled = true
                 attachment.sourceRGBBlendFactor = .one
-                attachment.destinationRGBBlendFactor = .one
+                attachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
                 attachment.sourceAlphaBlendFactor = .one
-                attachment.destinationAlphaBlendFactor = .one
+                attachment.destinationAlphaBlendFactor = .oneMinusSourceAlpha
             }
             return try device.makeRenderPipelineState(descriptor: descriptor)
         }
@@ -248,7 +247,8 @@ final class TunnelRenderer: @unchecked Sendable {
                         _ buffer: any MTLCommandBuffer) throws {
         let size = Self.sceneSize(width: target.width, height: target.height)
         let targets = try world.targets(width: size.width, height: size.height), shades = colours.shades
-        func light(_ c: RGBA, _ gain: Double = 1) -> SIMD4<Float> { SIMD4(Float(c.red * gain), Float(c.green * gain), Float(c.blue * gain), 1) }
+        let recipe = TunnelRecipe(tunnel), text = frame.text.vector
+        func light(_ c: RGBA) -> SIMD4<Float> { SIMD4(Float(c.red), Float(c.green), Float(c.blue), 1) }
 
         let scene = MTLRenderPassDescriptor()
         for (index, texture) in [targets.picture, targets.depth].enumerated() {
@@ -259,12 +259,10 @@ final class TunnelRenderer: @unchecked Sendable {
         guard let encoder = buffer.makeRenderCommandEncoder(descriptor: scene) else { throw Failure.noDevice }
         encoder.setRenderPipelineState(try world.scene(tunnel))
         var uniforms = SceneUniforms(
-            resolution: SIMD4(Float(size.width), Float(size.height), 0, 0),
+            resolution: SIMD4(Float(size.width), Float(size.height), Float(recipe.pace), Float(recipe.gain * colours.gain)),
             flight: SIMD4(Float(frame.time), Float(frame.progress), Float(frame.opening), Float(frame.travel)),
-            ground: light(colours.ground), accent: light(colours.accent, colours.accentGain), body: light(colours.body, colours.bodyGain),
-            deep: light(colours.deep, colours.deepGain),
-            p0: light(shades.deep), p1: light(shades.main), p2: light(shades.accent), p3: light(shades.third), pw: light(shades.white), text: frame.text,
-            ceiling: SIMD4(Float(LaunchLook.textCeiling(colours.ink)), 0, 0, 0))
+            p0: light(shades.deep), p1: light(shades.main), p2: light(shades.accent), p3: light(shades.third), pw: light(shades.white),
+            pg: light(shades.glint), text: text, ceiling: SIMD4(Float(TunnelText.ceiling(colours.ink)), 0, 0, 0))
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<SceneUniforms>.stride, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
@@ -287,21 +285,21 @@ final class TunnelRenderer: @unchecked Sendable {
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         guard frame.opening < 1 else { return }
 
-        let dust = TunnelDust(tunnel)
         encoder.setRenderPipelineState(world.dust)
         var flying = DustUniforms(
-            size: SIMD4(full.x, full.y, full.y / 1080, dust.mode),
+            size: SIMD4(full.x, full.y, full.y / 1080, recipe.mode),
             flight: SIMD4(Float(frame.time), Float(frame.progress), Float(frame.opening),
-                          Float(frame.travel + LaunchTravel.exit(smoothed: frame.progress, opening: frame.opening))),
-            stream: SIMD4(dust.streams, dust.spread, dust.helix, 0), kinds: SIMD4(dust.mote, dust.glint, dust.sliver, dust.square),
-            r: SIMD4(dust.from, dust.to, 1, dust.bend),
-            p1: light(shades.main), p2: light(shades.accent), p3: light(shades.third), pw: light(shades.white))
+                          Float((frame.travel + LaunchTravel.exit(smoothed: frame.progress, opening: frame.opening)) * recipe.pace)),
+            stream: SIMD4(recipe.streams, recipe.spread, recipe.helix, 0),
+            kinds: SIMD4(TunnelRecipe.motes, TunnelRecipe.glints, TunnelRecipe.slivers, 0),
+            r: SIMD4(recipe.from, recipe.to, Float(recipe.pace), recipe.bend), glints: SIMD4(Float(colours.glints), 0, 0, 0),
+            p1: light(shades.main), p2: light(shades.accent), p3: light(shades.third), pw: light(shades.white), pg: light(shades.glint))
         encoder.setVertexBytes(&flying, length: MemoryLayout<DustUniforms>.stride, index: 0)
-        var behind = DustTextUniforms(size: SIMD4(full.x, full.y, Float(frame.opening), Float(LaunchLook.textDust)), text: frame.text)
+        var behind = DustTextUniforms(size: SIMD4(full.x, full.y, Float(frame.opening), 0), text: text)
         encoder.setFragmentBytes(&behind, length: MemoryLayout<DustTextUniforms>.stride, index: 0)
         encoder.setVertexTexture(targets.picture, index: 0)
         encoder.setVertexTexture(targets.depth, index: 1)
-        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: dust.count)
+        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: TunnelRecipe.dust)
     }
 
     /// The scene's own size for a window of [width] × [height] pixels (`TunnelRenderer.android.kt · draw`).

@@ -38,7 +38,7 @@ final class LaunchDirector {
     init(line: String?, reducedMotion: Bool, renderer: (any VideoRenderer)? = nil, inputOnly: Bool = false) {
         timeline = LaunchTimeline(now: Self.now(), line: line, reducedMotion: reducedMotion || inputOnly)
         tunnel = Self.tunnels(reducedMotion: reducedMotion || inputOnly) ? LaunchTunnels().take() : nil
-        if inputOnly { timeline.framePresented() }
+        if inputOnly { timeline.streamRuns() }
         self.line = line
         self.renderer = renderer
         lastLine = line
@@ -58,7 +58,7 @@ final class LaunchDirector {
     private func tick() {
         let previous = timeline.phase
         timeline.update(at: Self.now())
-        if case .opening = timeline.phase, case .finishing = previous {
+        if case .opening = timeline.phase, case .awaitingStream = previous {
             opens = true
             onOpening?()
         }
@@ -74,13 +74,14 @@ final class LaunchDirector {
         timeline.stage(line: line, at: Self.now())
     }
 
-    /// The connection is up: the picture comes next.
+    /// The connection stands; whether pictures run is another question (``streamRuns()``).
     func gameRuns() {
         timeline.gameRuns(at: Self.now())
     }
 
-    func framePresented() {
-        timeline.framePresented()
+    /// Pictures run (``LaunchFlow``).
+    func streamRuns() {
+        timeline.streamRuns()
     }
 
     /// The scene goes away at once (the stream failed, or is being left); an arrival still running ends with it.
@@ -140,7 +141,7 @@ enum LaunchText {
 
 /// The loader above the stream while it connects and opens (`LaunchOverlay` and `LoaderScene` of DELOS for Android): the
 /// launch tunnel (a still calm scene with reduced motion), the game's logo or title, the stream's parameters, the
-/// connection line, the bar and its percentage. Once the game runs the information fades and the tunnel opens a soft
+/// connection line, the bar and its percentage. Once the stream runs the information fades and the tunnel opens a soft
 /// aperture over the picture below.
 struct LaunchLoader: View {
     let director: LaunchDirector
@@ -249,7 +250,7 @@ struct LaunchScene: View {
     private var stage: Stage { duo.map { $0.stage(in: $0.words) } ?? window }
 
     /// Where the tunnel steps back behind the information.
-    @State private var text = LaunchLook.textPlace
+    @State private var text: TunnelText?
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -271,7 +272,7 @@ struct LaunchScene: View {
     @State private var size = CGSize.zero
     @State private var block = CGRect.zero
 
-    private func placeText() { text = LaunchLook.textPlace(block: block, in: size, half: duo != nil) }
+    private func placeText() { text = block.isEmpty ? nil : TunnelText(block: block, in: size) }
 
     private var information: some View {
         VStack(spacing: 0) {
