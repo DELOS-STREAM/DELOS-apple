@@ -425,7 +425,9 @@ extension XboxTests {
             #expect(of(.noNetwork) == .service)
             #expect(of(.noNetwork, started: true) == nil, "a lost network during play is a lost connection")
             #expect(of(.consoleBusy) == .unreachable)
-            #expect(of(.consoleBusy, cloud: true) == nil)
+            #expect(of(.consoleBusy, cloud: true) == .cloud, "a game of the cloud never speaks of a console")
+            #expect(of(.timedOut, cloud: true) == .cloud && of(.timedOut) == nil)
+            #expect(of(.consoleBusy, started: true, cloud: true) == nil && of(.decoder, cloud: true) == nil)
             #expect(of(.endedByService, "KickForNoClientConnection") == nil)
             #expect(of(.endedByService, "KickForBeingIdle", cloud: true) == .idle)
             #expect(of(.endedByService, "KickForBeingIdle") == nil)
@@ -509,6 +511,32 @@ extension XboxTests {
         }
 
         #if DELOS_XBOX_CLOUD
+        private func asked(at size: String, cloud: Bool, _ lines: @escaping @Sendable (Int) -> Int) throws -> [String] {
+            XboxPrefs.setSize(prefs, size)
+            play.value = { $0.lines = lines }
+            untilItEnds(try connection(cloud ? XboxTarget(.cloud, Secrets.title) : .console(Secrets.consoleID)))
+            return control()
+        }
+
+        @Test func aCloudThatStaysLargerThan720IsAskedForThePlainTierOnceMore() throws {
+            #expect(try asked(at: "720", cloud: true) { _ in 1080 } == ["720", "720HQ", "720"])
+            #expect(lines.all.filter { $0.hasPrefix("quality:") } == ["quality: asked for 720HQ, a larger picture came: 1920 × 1080, 6 s after the request; now 720 alone",
+                                                                      "quality: asked for 720, a larger picture came: 1920 × 1080, 10 s after the request"])
+            #expect(lines.all.contains { $0.hasPrefix("channels: asked for 720, then 720HQ, 1280 × 720 at") })
+        }
+
+        @Test func aCloudThatTakes720IsNotAskedAgainWhateverComesLater() throws {
+            #expect(try asked(at: "720", cloud: true) { (4...30).contains($0) ? 720 : 1080 } == ["720", "720HQ"])
+        }
+
+        @Test func aConsoleIsAskedFor720OnceAndForThePlainTierOnlyWhenItStaysLarger() throws {
+            #expect(try asked(at: "720", cloud: false) { $0 < 4 ? 1080 : 720 } == ["720HQ"])
+        }
+
+        @Test func aConsoleThatStaysLargerThan720GetsThePlainTierToo() throws { #expect(try asked(at: "720", cloud: false) { _ in 1080 } == ["720HQ", "720"]) }
+
+        @Test func theLargerSizesAreAskedForAloneAndOnceInTheCloud() throws { #expect(try asked(at: "1080", cloud: true) { _ in 1440 } == ["1080HQ"]) }
+
         @Test func aLongQueueSaysSoAgain() throws {
             service.states = Array(repeating: FakeService.state("WaitingForResources"), count: 40) + [FakeService.state("Provisioned")]
             untilItEnds(try connection(XboxTarget(.cloud, Secrets.title)))
@@ -542,7 +570,7 @@ extension XboxTests {
             #expect(connection.leavingQuits)
             #expect(await !connection.rest())
             untilItEnds(connection)
-            #expect(control() == ["720HQ"], "the size of the settings, alone")
+            #expect(control().prefix(2) == ["720", "720HQ"], "the plain tier first, for the regions that ignore the other")
             #expect(setups() == ["setup 2560×1440@60"])
             #expect(service.count("console list") == 0)
             #expect(heard.all.value.filter { $0.hasPrefix("queue") } == ["\(XboxNotice.queue(minutes: 7))"])

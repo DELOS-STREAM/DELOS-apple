@@ -52,7 +52,7 @@ final class XboxRun: @unchecked Sendable {
                                            settings: settings)
         guard let opened = transports(request, media, { [inbox] in inbox.put($0) }) else { throw XboxException(.transport, "transport") }
         defer { opened.close() }
-        channels = XboxChannels(opened, store.installID, uuid, log, settings.picture)
+        channels = XboxChannels(opened, store.installID, uuid, log, settings.picture, cloud: session.isCloud)
         if settings.withInput { channels.controller(0, present: true) }
         lock.withLock {
             transport = opened
@@ -231,7 +231,10 @@ final class XboxRun: @unchecked Sendable {
     private func second(_ second: XboxSecond) throws(XboxException) {
         report.add(second)
         channels.again()
-        if channels.ready { quality.second(second.picture) }
+        if channels.ready, let plain = quality.second(second.picture) {
+            channels.askTier(plain.alias)
+            report.asked.append(plain)
+        }
         if second.keyframeRequestsTotal > keyframeRequests { channels.requestKeyframe() }
         keyframeRequests = second.keyframeRequestsTotal
         if second.number == 1 || second.number % 10 == 0 {

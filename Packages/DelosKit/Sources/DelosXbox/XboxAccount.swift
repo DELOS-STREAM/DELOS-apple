@@ -184,6 +184,8 @@ package final class XboxAccount {
 
     /// The XBOX side is on the screen: asks for the profile when the kept one, or the last try, is more than some minutes old.
     package func sideShown() {
+        // Microsoft ended the sign-in in the cloud library or a stream: the side learns it now, as from its own calls
+        if state.signedIn == true, !tokens().signedIn { return refresh(all: false) }
         if let keptProfile, (0..<Self.profileFreshMs).contains(wall() - keptProfile.at) { return }
         if let profileTriedAt, clock.now() - profileTriedAt < Self.profileFreshMs { return }
         askProfile()

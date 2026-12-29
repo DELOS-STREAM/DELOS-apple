@@ -61,7 +61,7 @@ struct XboxLeftSessions: Sendable {
     /// Ends every session of the account that is left and that no session of this run plays.
     func endAll() {
         #if DELOS_XBOX_CLOUD
-        endUnanswered()
+        endUnanswered(patient: false)
         #endif
         for left in all() where !plays(left) {
             let account = store.account
@@ -83,10 +83,13 @@ struct XboxLeftSessions: Sendable {
     /// Whether a session is left that no session of this run plays.
     private var any: Bool { Self.shared.withLock { !$0.unanswered.isEmpty } || all().contains { !plays($0) } }
 
-    /// Ends what is left as soon as the service can be reached, trying for some minutes. Blocking.
-    func endInTime() {
-        for wait in Self.againMs {
-            guard (try? clock.sleep(wait)) != nil else { return }
+    /// Ends what is left as soon as the service can be reached, trying for some minutes. `rest` waits so many ms and says whether it was woken because there
+    /// is a new reason to try: then the waits start over; nil: the thread was stopped. Blocking.
+    func endInTime(_ rest: ((Int64) -> Bool?)? = nil) {
+        var next = 0
+        while next < Self.againMs.count {
+            guard let woken = rest.map({ $0(Self.againMs[next]) }) ?? ((try? clock.sleep(Self.againMs[next])).map { false }) else { return }
+            next = woken ? 0 : next + 1
             endAll()
             if !any { return }
         }
@@ -125,10 +128,18 @@ struct XboxLeftSessions: Sendable {
     }
 
     /// A new start takes the place of an unanswered one, and its own session must not be taken for that one's.
-    func starting() { Self.asking.withLock { _ in Self.shared.withLock { $0.unanswered = [] } } }
+    func starting() throws(XboxException) { try asking(patient: false) { Self.shared.withLock { $0.unanswered = [] } } }
 
-    func endUnanswered() {
-        Self.asking.withLock { _ in
+    /// One at a time. Not `patient`: a stop of the thread ends the wait for another one's network calls.
+    private func asking(patient: Bool, _ work: () -> Void) throws(XboxException) {
+        while Self.asked.wait(timeout: .now() + .milliseconds(50)) == .timedOut { if !patient, XboxStop.isStopped { throw XboxException(.cancelled, Self.active) } }
+        defer { Self.asked.signal() }
+        work()
+    }
+
+    /// `patient`: the end of a start, which has to be done; else the player waits for what comes after it.
+    func endUnanswered(patient: Bool = true) {
+        try? asking(patient: patient) {
             for start in Self.shared.withLock({ $0.unanswered }) {
                 func forget() { Self.shared.withLock { $0.unanswered.removeAll { $0 == start } } }
                 if !(0..<Self.unansweredMs).contains(clock.now() - start.at) || start.account != nil && store.account != nil && store.account != start.account {
@@ -202,7 +213,7 @@ struct XboxLeftSessions: Sendable {
         let account: String?
         let at: Int64
     }
-    private static let asking = Mutex(())
+    private static let asked = DispatchSemaphore(value: 1)
     private static let active = "active sessions"
     private static let unansweredMs: Int64 = 30_000
     #else
@@ -221,6 +232,7 @@ struct XboxLeftSessions: Sendable {
     }
     private static let shared = Mutex(Run())
 
+    private static let wake = BlockingQueue<Void>()
     private static let againMs: [Int64] = [3_000, 5_000, 10_000, 20_000, 40_000, 80_000, 160_000]
     private static let oldMs: Int64 = 24 * 60 * 60_000
     private static let delete = "session end"
@@ -244,12 +256,19 @@ struct XboxLeftSessions: Sendable {
 
     /// The end of a session was not confirmed, mostly because the network is gone, which ended the stream as well: tried again until it is back.
     static func endLater(_ service: XboxService) {
+        // One that sleeps between its tries wakes: another session was left, or the network may be there again
+        wake.put(())
         guard shared.withLock({ run in
             defer { run.later = true }
             return !run.later
         }) else { return }
         _ = XboxThread("xbox-left", qos: .utility) {
-            of(service).endInTime()
+            while wake.poll() != nil {}
+            of(service).endInTime { wait in
+                let woken = wake.poll(ms: wait) != nil
+                if woken { while wake.poll() != nil {} }
+                return XboxStop.isStopped ? nil : woken
+            }
             shared.withLock { $0.later = false }
         }
     }

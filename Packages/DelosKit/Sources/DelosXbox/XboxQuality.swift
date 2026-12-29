@@ -2,8 +2,8 @@
 import Synchronization
 
 /// The console's quality tiers (8.2; XboxQuality.kt). The tier, not the bitrate asked for, sets the most it sends: about 12 Mbit/s for the plain
-/// 1080 lines, 18 for the high quality ones, 30 for 1440. So DELOS asks for the high quality one, and for that alone: one client got the plain
-/// tier when it had asked for it first.
+/// 1080 lines, 18 for the high quality ones, 30 for 1440. So DELOS asks for the high quality one, and at 1080 for that alone: one client got
+/// the plain tier when it had asked for it first. 720 in the cloud is the exception, see ``requests(_:cloud:)``.
 package enum XboxQuality {
     /// Every tier with its lines, for the comparison on the test screen.
     package static let tiers: [(tier: String, lines: Int)] = [("720", 720), ("720HQ", 720), ("1080", 1080), ("1080HQ", 1080), ("1440", 1440)]
@@ -16,6 +16,14 @@ package enum XboxQuality {
         default: size
         }
     }
+
+    /// What is sent for `picture`, in this order and without a pause. Some regions of the cloud ignore "720HQ" and stay at 1080 lines, but take "720"; so
+    /// that one goes first there, and the high quality one replaces it where it is given. A tier under ``trial`` is asked for alone.
+    static func requests(_ picture: XboxWantedPicture, cloud: Bool) -> [String] {
+        cloud && trial == nil && picture.alias == "720HQ" ? [plain720, picture.alias] : [picture.alias]
+    }
+
+    static let plain720 = "720"
 
     private static let chosen = Mutex<String?>(nil)
 
@@ -52,25 +60,48 @@ package enum XboxQuality {
     }
 }
 
-/// Tells once, some seconds after a tier was asked for, what the console made of it.
+/// Tells once, some seconds after a tier was asked for, what the console made of it. When 720 lines were asked for and the pictures stay larger, it asks
+/// for the plain tier alone, once for each request.
 struct XboxQualityWatch {
     private var asked: XboxWantedPicture?
     private let log: XboxLog
     private var waited = 0
+    /// Seconds with a larger picture than asked for.
+    private var larger = 0
+    /// The size came once, or the plain tier was asked for: nothing more is sent.
+    private var settled = false
 
     init(_ asked: XboxWantedPicture?, _ log: XboxLog) { (self.asked, self.log) = (asked, log) }
 
     mutating func ask(_ picture: XboxWantedPicture) {
         asked = picture
-        waited = 0
+        (waited, larger, settled) = (0, 0, false)
     }
 
-    /// A second of the stream since the request went out, with the size of its pictures.
-    mutating func second(_ came: XboxPicture?) {
-        guard let asked else { return }
+    /// A second of the stream since the request went out, with the size of its pictures. Returns what to ask for now, alone; nil: nothing.
+    mutating func second(_ came: XboxPicture?) -> XboxWantedPicture? {
+        guard let asked else { return nil }
         waited += 1
+        if let came, !settled {
+            if came.height <= asked.height {
+                settled = true
+            } else {
+                larger += 1
+                if larger == Self.patience, asked.height == 720, XboxQuality.trial == nil {
+                    log.line("quality: \(XboxQuality.outcome(asked, came)), \(waited) s after the request; now \(XboxQuality.plain720) alone")
+                    let plain = XboxWantedPicture(width: asked.width, height: asked.height, framesPerSecond: asked.framesPerSecond, alias: XboxQuality.plain720)
+                    ask(plain)
+                    settled = true
+                    return plain
+                }
+            }
+        }
         if waited == Self.seconds { log.line("quality: \(XboxQuality.outcome(asked, came)), \(Self.seconds) s after the request") }
+        return nil
     }
+
+    /// So many seconds a larger picture is waited out: a console changed its size after three.
+    static let patience = 6
 
     /// The console changed its size within a few seconds in every run.
     static let seconds = 10

@@ -24,7 +24,7 @@ extension XboxTests {
 
         deinit {
             XboxRegions.chosen = nil
-            left.starting()
+            try? left.starting()
         }
 
         private var left: XboxLeftSessions {
@@ -127,7 +127,7 @@ extension XboxTests {
 
         private let waits = Box<[XboxQueue]>([])
 
-        private func session(notEnded: @escaping () -> Void = {}) -> XboxSession {
+        private func session(notEnded: @escaping @Sendable () -> Void = {}) -> XboxSession {
             XboxSession(XboxApi(service, tokens, .windows, log, .cloud), tokens, store, clock, log, notEnded: notEnded) { [waits] queue in waits.value.append(queue) }
         }
 
@@ -272,11 +272,107 @@ extension XboxTests {
         @Test func anEndThatWasNotConfirmedIsTriedUntilItIs() {
             states("Provisioned")
             service.override = { r, before throws(XboxNoAnswer) in if r.step == "session end", before < 3 { throw XboxNoAnswer(reason: "offline") } else { nil } }
-            var told = 0
-            #expect(play(session { told += 1 }) == nil)
-            #expect(told == 1)
+            let told = Box(0)
+            #expect(play(session { told.value += 1 }) == nil)
+            #expect(told.value == 1)
             left.endInTime()
             #expect(store.pendingSession == nil && service.count("session end") == 4)
+        }
+
+        /// Signed out, or another account in its place, while a game plays: its session is ended with the token it was started with, never with another's.
+        @Test func aSessionThatPlaysIsEndedWithItsOwnAccountAfterASignOut() throws {
+            states("Provisioned")
+            let signIn = XboxSignIn(http: service, clock: clock, log: log)
+            for another in [false, true] {
+                service.override = { _, _ in nil }
+                if !tokens.signedIn || another { tokens.signIn(try signIn.await(signIn.start())) }
+                let failure = play { _ throws(XboxException) in
+                    tokens.signOut()
+                    guard another else { return }
+                    let live = FakeService.ok(["Token": .text(Secrets.xsts), "DisplayClaims": ["xui": [["uhs": .text(Secrets.hash), "gtg": .text(Secrets.gamertag), "xid": "2533274899999999"]]]])
+                    answer(["user token": live, "web token": live, "streaming token": live, "cloud login": FakeService.ok(["gsToken": "another account's", "offeringSettings": [
+                        "regions": [["name": "First", "baseUri": "https://first.xboxlive.com/", "isDefault": true]]]])])
+                    tokens.signIn(try signIn.await(signIn.start()))
+                    #expect(try tokens.streaming(.cloud).token == "another account's")
+                }
+                #expect(failure == nil)
+                #expect(service.requests.last { $0.step == "session end" }?.headers["Authorization"] == "Bearer \(Secrets.gsToken)xgpuweb")
+                #expect(store.pendingSession == nil)
+            }
+            #expect(service.count("session end") == 2)
+        }
+
+        /// A network that is back after minutes: the tries start over instead of sleeping on.
+        @Test func aNewReasonStartsTheWaitsOver() {
+            states("Provisioned")
+            answer(["session end": HttpsAnswer?.none])
+            play()
+            let waits = Box<[Int64]>([])
+            left.endInTime { [service] wait in
+                waits.value.append(wait)
+                if waits.value.count == 5 { service.override = { _, _ in nil } }
+                return waits.value.count == 5
+            }
+            #expect(waits.value == [3_000, 5_000, 10_000, 20_000, 40_000], "woken in the fifth wait, done at once")
+            #expect(store.pendingSession == nil)
+            answer(["session end": HttpsAnswer?.none])
+            play()
+            waits.value = []
+            left.endInTime { waits.value.append($0); return waits.value.count == 5 }
+            #expect(waits.value[5..<7] == [3_000, 5_000], "then from the start")
+        }
+
+        /// The clean-up of an unanswered start may ask for half a minute: a player who starts the next game and leaves again must get away.
+        @Test func aStartThatWaitsForAnothersCleanUpCanBeLeft() throws {
+            let asked = DispatchSemaphore(value: 0), go = DispatchSemaphore(value: 0), over = DispatchSemaphore(value: 0)
+            _ = try tokens.streaming(.cloud)
+            left.unanswered(.cloud, Secrets.title)
+            service.override = { r, before in
+                guard r.step == "active sessions", before == 0 else { return nil }
+                asked.signal()
+                go.wait()
+                return FakeService.ok(["results": []])
+            }
+            let left = left
+            Thread.detachNewThread { left.endUnanswered(); over.signal() }
+            asked.wait()
+            let failure = Box<XboxFailure?>(nil), session = session(), title = Secrets.title
+            let next = XboxThread("next") {
+                do throws(XboxException) { try session.start(XboxTarget(.cloud, title), locale: "cs-CZ", timezoneOffsetMinutes: 60) } catch { failure.value = error.failure }
+            }
+            next.stop.stop()
+            #expect(next.join(ms: 5_000), "it does not wait")
+            #expect(failure.value == .cancelled)
+            go.signal()
+            over.wait()
+        }
+
+        /// B while the console's start is under way: its session is ended all the same, though nobody waits for the answer.
+        @Test func aConsoleStartThatWasLeftIsEndedWhenItIsAnswered() throws {
+            let asked = DispatchSemaphore(value: 0), go = DispatchSemaphore(value: 0), over = DispatchSemaphore(value: 0)
+            let api = XboxApi(service, tokens, .windows, log)
+            _ = try api.consoles()
+            service.override = { r, _ in
+                if r.step == "session end" { over.signal(); return HttpsAnswer(code: 202, body: "") }
+                guard r.step == "session start" else { return nil }
+                asked.signal()
+                go.wait()
+                return HttpsAnswer(code: 202, body: #"{"sessionPath":"v5/sessions/home/\#(Secrets.session)"}"#)
+            }
+            let failure = Box<XboxFailure?>(nil), session = XboxSession(api, tokens, store, clock, log)
+            let player = XboxThread("player") {
+                do throws(XboxException) { try session.start(.console(Secrets.consoleID), locale: "cs-CZ", timezoneOffsetMinutes: 60) } catch { failure.value = error.failure }
+                session.close()
+            }
+            asked.wait()
+            player.stop.stop()
+            #expect(player.join(ms: 5_000), "the player waits for nothing")
+            #expect(failure.value == .cancelled && service.count("session end") == 0)
+            go.signal()
+            #expect(over.wait(timeout: .now() + 5) == .success)
+            let from = ContinuousClock.now
+            while store.pendingSession != nil, ContinuousClock.now - from < .seconds(5) { usleep(2_000) }
+            #expect(store.pendingSession == nil, "and forgotten")
         }
 
         @Test func oneLostAnswerGivesNoPlaceInTheQueueAway() {

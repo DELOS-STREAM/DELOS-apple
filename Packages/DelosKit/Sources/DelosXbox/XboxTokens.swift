@@ -43,6 +43,14 @@ package final class XboxTokens: @unchecked Sendable {
         get { kept.withLock { $0 } }
         set { kept.withLock { $0 = newValue } }
     }
+    /// Which sign-in this is, for ``belongs(_:_:)``: counts the ends of the ones before.
+    private let ends = Mutex(0)
+    var signInNumber: Int { ends.withLock { $0 } }
+    var account: String? { store.account }
+
+    /// Whether the tokens are still those of the sign-in `number`, or again of its `account` (``XboxStore/account``).
+    func belongs(_ number: Int, _ account: String?) -> Bool { number == signInNumber || account != nil && account == store.account }
+
     private var access: XboxAccessToken?
     private var grants: [XboxOffering: XboxGrant] = [:]
 
@@ -73,6 +81,7 @@ package final class XboxTokens: @unchecked Sendable {
     }
 
     private func forget() {
+        ends.withLock { $0 += 1 }
         refresh = nil
         access = nil
         grants = [:]

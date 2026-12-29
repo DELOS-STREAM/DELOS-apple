@@ -428,11 +428,12 @@ package final class XboxConnection: @unchecked Sendable {
 
     /// The page of the XBOX side that explains `e`; nil: the general one of a stream that failed.
     static func problem(of e: XboxException, started: Bool, cloud: Bool) -> XboxProblem? {
-        switch e.failure {
+        let page: XboxProblem? = switch e.failure {
         case .signedOut: .signIn
+        // A game of the cloud has no console to look at
         case .consoleOffline, .remoteFeaturesOff, .consoleBusy: cloud ? nil : .unreachable
         case .noNetwork, .serviceDown: started ? nil : .service
-        case .refused, .cannotStart: started || !cloud ? nil : e.code == "other_session" ? .running : .cloud
+        case .refused where cloud && !started && e.code == "other_session": .running
         case .endedByService:
             switch e.code {
             case "KickByNewSession": .otherDevice
@@ -442,6 +443,8 @@ package final class XboxConnection: @unchecked Sendable {
             }
         default: nil
         }
+        // One that did not start is the cloud's, whatever the reason; only the decoder's is this device's
+        return page ?? (cloud && !started && e.failure != .decoder && e.failure != .cancelled ? .cloud : nil)
     }
 }
 #endif

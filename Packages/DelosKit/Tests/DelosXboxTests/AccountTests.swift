@@ -279,6 +279,20 @@ extension XboxTests {
             silent()
         }
 
+        /// Microsoft ends the sign-in in the cloud library or a stream, with the same tokens: the start side must not go on as signed in.
+        @Test func aSignInThatEndedElsewhereEndsHereWhenTheSideShows() async throws {
+            store.refreshToken = Secrets.refresh
+            let tokens = XboxTokens(service, clock, store, lines.log)
+            let account = XboxAccount(service, clock, store, kept, XboxProfiles(http: service, pictures: pictures, log: lines.log) { _ in nil }, profileStore, lines.log, tokens: { tokens })
+            await done(account) { $0.open() }
+            service.override = { r, _ in r.step == "token renewal" ? FakeService.error(400, "invalid_grant") : nil }
+            try clock.sleep(5 * 60 * 60_000)
+            #expect(end { () throws(XboxException) in _ = try tokens.web() }?.failure == .signedOut)
+            #expect(account.state.signedIn == true, "nobody told it yet")
+            await done(account) { $0.sideShown() }
+            #expect(account.state.signedIn == false && account.state.failure == .signedOut && account.state.profile == nil)
+        }
+
         @Test func aChangedPictureIsThereAfterFiveMinutesAndOnThePlayersOwnRefreshAtOnce() async throws {
             let account = await signedIn()
             await done(account) { $0.sideShown() }

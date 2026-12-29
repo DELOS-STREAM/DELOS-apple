@@ -288,6 +288,8 @@ final class FakeTransport: XboxTransport, @unchecked Sendable {
     private(set) var textsBeforeInput = -1
     private(set) var candidates: [XboxCandidate] = []
     var secondsToSend = 180
+    /// The lines of the pictures of a second.
+    var lines: @Sendable (Int) -> Int = { _ in 1080 }
     /// The seconds in which nothing comes.
     var silent = 0..<0
     private(set) var closed = false
@@ -315,7 +317,7 @@ final class FakeTransport: XboxTransport, @unchecked Sendable {
             for label in ["input", "message", "control", "chat"] { events(.channelOpen(label)) }
         }
         for n in stride(from: 1, through: secondsToSend, by: 1) {
-            clock.after(200 + Int64(n) * 1000) { [self] in events(.second(Self.second(silent.contains(n) ? silent.lowerBound - 1 : n))) }
+            clock.after(200 + Int64(n) * 1000) { [self] in events(.second(Self.second(silent.contains(n) ? silent.lowerBound - 1 : n, lines(n)))) }
         }
     }
 
@@ -369,8 +371,8 @@ final class FakeTransport: XboxTransport, @unchecked Sendable {
     }
 
     /// Second `n` of a steady 1080p stream: 60 pictures and 2,500,000 bytes.
-    static func second(_ n: Int) -> XboxSecond {
-        let size = XboxPicture(width: 1920, height: 1080)
+    static func second(_ n: Int, _ lines: Int = 1080) -> XboxSecond {
+        let size = XboxPicture(width: lines * 16 / 9, height: lines)
         return XboxSecond(number: n, frames: 60, videoBytes: 2_500_000, audioPackets: 50, audioPacketsTotal: n * 50, keyframeRequestsTotal: 1, packetsTotal: n * 2000,
                           bytesTotal: n * 2_500_000, framesTotal: n * 60, keyframesTotal: 1, firstPicture: size, picture: size, profile: 77, level: 42,
                           input: XboxInputCounts(metadata: 1, reports: n * 3, heartbeats: n * 4, times: n), rttMs: 5, bitsAsked: 20_000_000, picturesTotal: n * 60,

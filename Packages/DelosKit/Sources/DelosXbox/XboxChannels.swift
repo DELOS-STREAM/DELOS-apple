@@ -20,6 +20,7 @@ final class XboxChannels {
     private let uuid: () -> String
     private let log: XboxLog
     private var picture: XboxWantedPicture?
+    private let cloud: Bool
     private var open: Set<String> = []
     private var handshakeSent = false
     private var acknowledged = false
@@ -33,8 +34,8 @@ final class XboxChannels {
     /// Why the server ended the stream; nil while it did not.
     private(set) var endReason: String?
 
-    init(_ port: any XboxChannelPort, _ installID: String, _ uuid: @escaping () -> String, _ log: XboxLog, _ picture: XboxWantedPicture? = nil) {
-        (self.port, self.installID, self.uuid, self.log, self.picture) = (port, installID, uuid, log, picture)
+    init(_ port: any XboxChannelPort, _ installID: String, _ uuid: @escaping () -> String, _ log: XboxLog, _ picture: XboxWantedPicture? = nil, cloud: Bool = false) {
+        (self.port, self.installID, self.uuid, self.log, self.picture, self.cloud) = (port, installID, uuid, log, picture, cloud)
     }
 
     func opened(_ label: String) {
@@ -96,9 +97,13 @@ final class XboxChannels {
         let size: Json = ["width": .number(picture.width), "height": .number(picture.height)]
         send(Self.control, ["message": "VideoPreference", "type": "VideoPreference", "resolution": size, "dimensions": size,
                             "maxFPS": .number(picture.framesPerSecond)])
-        send(Self.control, ["message": "userRequestedResolutionUpdate", "resolutionAlias": .text(picture.alias)])
-        log.line("channels: asked for \(picture.alias), \(picture.width) × \(picture.height) at \(picture.framesPerSecond)")
+        let tiers = XboxQuality.requests(picture, cloud: cloud)
+        tiers.forEach(askTier)
+        log.line("channels: asked for \(tiers.joined(separator: ", then ")), \(picture.width) × \(picture.height) at \(picture.framesPerSecond)")
     }
+
+    /// Asks for the quality `tier` alone; the size and the rate stay as they were asked for.
+    func askTier(_ tier: String) { send(Self.control, ["message": "userRequestedResolutionUpdate", "resolutionAlias": .text(tier)]) }
 
     private func announce(_ index: Int, _ added: Bool) {
         send(Self.control, ["message": "gamepadChanged", "gamepadIndex": .number(index), "wasAdded": .flag(added)])

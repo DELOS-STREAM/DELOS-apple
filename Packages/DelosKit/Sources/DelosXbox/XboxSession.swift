@@ -96,14 +96,14 @@ final class XboxSession: @unchecked Sendable {
     private let clock: any XboxClock
     private let log: XboxLog
     /// The service did not confirm the end: somebody has to try again.
-    private let notEnded: () -> Void
+    private let notEnded: @Sendable () -> Void
     private let waiting: (XboxQueue) -> Void
     private let left: XboxLeftSessions
     private var kept: XboxLeftSessions.Left?
     private var title = ""
     /// A start of this session got no answer.
     private var lost = false
-    private var isCloud: Bool { api.offering.isCloud }
+    var isCloud: Bool { api.offering.isCloud }
 
     /// Region host and session path, and what the keepalive found; it runs on its own thread.
     private let shared = Mutex<(address: String?, ended: String?)>((nil, nil))
@@ -123,7 +123,7 @@ final class XboxSession: @unchecked Sendable {
     /// Set by the keepalive when the service no longer has the session, or says why it ended it.
     var ended: String? { shared.withLock { $0.ended } }
 
-    init(_ api: XboxApi, _ tokens: XboxTokens, _ store: any XboxStore, _ clock: any XboxClock, _ log: XboxLog, notEnded: @escaping () -> Void = {},
+    init(_ api: XboxApi, _ tokens: XboxTokens, _ store: any XboxStore, _ clock: any XboxClock, _ log: XboxLog, notEnded: @escaping @Sendable () -> Void = {},
          waiting: @escaping (XboxQueue) -> Void = { _ in }) {
         (self.api, self.tokens, self.clock, self.log, self.notEnded, self.waiting) = (api, tokens, clock, log, notEnded, waiting)
         left = XboxLeftSessions(store: store, log: log, clock: clock, api: { api.at($0) })
@@ -172,11 +172,13 @@ final class XboxSession: @unchecked Sendable {
         states.append("play")
         guard let base = api.base else { throw XboxException(.unreadable, Self.play) }
         #if DELOS_XBOX_CLOUD
-        if isCloud { left.starting() }
+        if isCloud { try left.starting() }
         #endif
         let answer: HttpsAnswer
         do {
-            answer = try api.send(Self.play, "POST", "\(base)/v5/sessions/\(api.offering.sessions)/play", Self.playBody(target, api.identity, locale, timezoneOffsetMinutes))
+            let api = api, url = "\(base)/v5/sessions/\(api.offering.sessions)/play", body = Self.playBody(target, api.identity, locale, timezoneOffsetMinutes)
+            let start = { @Sendable () throws(XboxException) in try api.send(Self.play, "POST", url, body) }
+            answer = isCloud ? try start() : try finished(base, start)
         } catch {
             #if DELOS_XBOX_CLOUD
             if isCloud { left.unanswered(api.offering, title); lost = true }
@@ -193,6 +195,35 @@ final class XboxSession: @unchecked Sendable {
         log.hide(o.text("sessionId"))
         guard let path = o.text("sessionPath")?.trimmingCharacters(in: ["/"]), !path.isEmpty else { throw XboxException(.unreadable, Self.play, answer.code, "no_session_path") }
         address = keep("\(base)/\(path)")
+        // It is this account's until its end, whoever signs out or in meanwhile
+        try api.keepAccount()
+    }
+
+    /// The answer of `start`, a console's. The service has no list to look its session up in, so a player who leaves meanwhile does not cut the request
+    /// off: it goes on without him, and the session it made is ended.
+    private func finished(_ base: String, _ start: @escaping @Sendable () throws(XboxException) -> HttpsAnswer) throws(XboxException) -> HttpsAnswer {
+        let (left, log, offering, notEnded) = (left, log, api.offering, notEnded)
+        let answer = BlockingQueue<Result<HttpsAnswer, XboxException>>(), gone = Mutex(false)
+        _ = XboxThread("xbox-play") {
+            let result: Result<HttpsAnswer, XboxException>
+            do throws(XboxException) { result = .success(try start()) } catch { result = .failure(error) }
+            // Handed over, or nobody waits any more
+            if !gone.withLock({ gone in if !gone { answer.put(result) }; return gone }) { return }
+            guard case .success(let late) = result, late.ok, let path = parseObject(late.body)?.text("sessionPath")?.trimmingCharacters(in: ["/"]), !path.isEmpty else { return }
+            log.line("\(Self.play): answered after the player left, ending it")
+            let made = left.left(offering, "\(base)/\(path)")
+            left.keep(made)
+            let ended = left.end(made)
+            left.release(made)
+            if !ended { notEnded() }
+        }
+        // The call has a limit of its own
+        if let result = answer.poll(ms: .max / 2_000_000) { return try result.get() }
+        if let result = gone.withLock({ gone in gone = true; return answer.poll() }) {
+            // Answered in the last moment: the usual way on, which ends it
+            return try result.get()
+        }
+        throw XboxException(.cancelled, Self.play)
     }
 
     private func keep(_ address: String) -> String {

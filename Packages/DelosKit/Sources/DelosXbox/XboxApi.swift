@@ -67,12 +67,43 @@ final class XboxApi: @unchecked Sendable {
         return region?.name != refusing.name
     }
 
+    private struct Owner { let number: Int, account: String?, grant: XboxGrant }
+    private var owned: Owner?
+    private var owner: Owner? {
+        get { lock.withLock { owned } }
+        set { lock.withLock { owned = newValue } }
+    }
+
+    /// A session was started: from now on every call here is made for the account that is signed in now, also after it signed out or another one signed in.
+    /// Its last grant, good for hours, then ends the session; it is kept in memory only.
+    func keepAccount() throws(XboxException) { owner = Owner(number: tokens.signInNumber, account: tokens.account, grant: try tokens.streaming(offering)) }
+
+    /// Nil when a renewed one is wanted (`anyway`) and the account is no longer there to renew it.
+    private func grant(anyway: Bool = false) throws(XboxException) -> XboxGrant? {
+        guard let mine = owner else { return try tokens.streaming(offering, anyway: anyway) }
+        func there() -> Bool { tokens.belongs(mine.number, mine.account) }
+        if there() {
+            do throws(XboxException) {
+                let now = try tokens.streaming(offering, anyway: anyway)
+                if there() {
+                    owner = Owner(number: mine.number, account: mine.account ?? tokens.account, grant: now)
+                    return now
+                }
+            } catch {
+                if error.failure != .signedOut { throw error }
+            }
+        }
+        return anyway ? nil : mine.grant
+    }
+
     /// One call to a region host; a refused token (401, 403) is renewed and the call repeated once.
     func send(_ step: String, _ method: String, _ url: String, _ body: JsonObject? = nil, limitMs: Int64 = 15_000) throws(XboxException) -> HttpsAnswer {
-        let answer = try http.call(request(step, method, url, body, tokens.streaming(offering).token, limitMs), log)
+        guard let now = try grant() else { throw XboxException(.signedOut, step) }
+        let answer = try http.call(request(step, method, url, body, now.token, limitMs), log)
         if answer.code != 401 && answer.code != 403 { return answer }
-        log.line("\(step): HTTP \(answer.code), renewing the token once")
-        return try http.call(request(step, method, url, body, tokens.streaming(offering, anyway: true).token, limitMs), log)
+        guard let renewed = try grant(anyway: true) else { return answer }
+        log.line("\(step): HTTP \(answer.code), renewed the token once")
+        return try http.call(request(step, method, url, body, renewed.token, limitMs), log)
     }
 
     /// The account's consoles: from the default region, else from the first other region that has some (that region is kept), else from XBOX's

@@ -73,7 +73,7 @@ start that fails, or a stream that ends by itself, opens the page that explains 
 of that page starts the same console or game again; a game that runs elsewhere leads to its start card, which says what ends there first.
 
 The cloud's page shows what is on the device at once and checks the service behind it. A check changes no list under the player's hand: the hint
-bar says what came or goes, and it settles when the page is at its top. The covers move in one scroll view with the head, so on Apple TV, whose
+bar says what came or goes, and it settles when the page is at its top and no game's page is open over it. The covers move in one scroll view with the head, so on Apple TV, whose
 focus engine looks inside the scroll view of the focus first, the tabs are in it too. An active fold of iPhone Duo has the covers on one half, the
 player and the games played last on the other. Only the rows in sight are made; their pictures are asked for first.
 
@@ -85,12 +85,19 @@ What does not go stays in its place, says why and takes no focus. The focus begi
 hash of the console, not its id), else on the first way that goes. The form is chosen for every answer a console can give, so nothing moves
 when it comes. A console is only said to lack a game when it answered so: without an answer the way says "Play from the console". The console opens the
 game once the connection stands (`XboxTarget.open`), behind the loader; a start that failed before has sent nothing, and Try again after
-that only connects. On iPhone Duo's narrow parts the rows stand under the cover and the name, in the tent beside them, where more of them show.
+that only connects. On iPhone Duo's narrow parts the rows stand under the cover and the name, in the tent beside them, where more of them show. The
+buttons of a game's page stand under its cover where the column beside it is too narrow for them or the stage too low.
 
 The plan's hours are DELOS's own count while a game runs (`XboxHours`): what Microsoft said last, less what was played since. Opening the stream menu
 asks Microsoft, at most every three minutes. After a game the count stays until Microsoft has counted it as well: the library and the start
 screen ask 30 s after the end and once more after 90 s, while they are on the screen (`awaitCount`). An answer that names the same moment of
 counting as before does not know the game yet and never sets the time back; after half an hour the service's word stands.
+
+The cloud is asked for 720 lines as "720" and then as "720HQ", because some regions ignore the second (`XboxQuality.requests`); a picture that stays
+larger for six seconds is asked for as "720" once more, on a console too.
+
+A session belongs to the account that started it: its last grant is kept in memory and ends it, also after that account signed out. A console's start
+that the player leaves goes on without him, and the session it makes is ended.
 
 What Debug builds take (with `-DelosDemo YES`; [BUILDING.md](BUILDING.md) has the arguments of every screen):
 

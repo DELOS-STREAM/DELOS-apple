@@ -341,10 +341,15 @@ package final class XboxLiveLibrary: XboxLibrary {
             market = grants.lazy.compactMap(\.market).first ?? market
             let market = market
             // A game in both lists is the plan's, unless only the other lets this account play it
+            // Whether every offering said what it has: a login that did not work this time, or an empty list, says nothing of its games
+            let answered = !logins.contains { $0.refusal.map(Self.definite) == false }
+            var told = answered
             var titles: [String: XboxTitle] = [:]
             var order: [String] = []
             for login in logins where login.grant != nil {
-                for title in try await away({ () throws(XboxException) in try cloud.value.titles(login.offering) }) where !title.productID.isEmpty {
+                let listed = try await away { () throws(XboxException) in try cloud.value.titles(login.offering) }
+                if listed.isEmpty { told = false }
+                for title in listed where !title.productID.isEmpty {
                     let known = titles[title.productID]
                     if known == nil { order.append(title.productID) }
                     if known?.playable != true { titles[title.productID] = title }
@@ -387,11 +392,12 @@ package final class XboxLiveLibrary: XboxLibrary {
             }
             // Names that did not come are asked for at the next showing
             state = CloudLibrary(access: .allowed, plan: Self.plan(titles.values.reduce(into: []) { $0.formUnion($1.subscriptions) }), time: time, games: whole, recent: recent,
-                                 new: new, leaving: leaving, popular: popular, checkedAt: complete ? parts.wall() : nil, ahead: state.ahead)
+                                 new: new, leaving: leaving, popular: popular, checkedAt: complete && answered ? parts.wall() : nil, ahead: state.ahead)
             await keep()
+            let allTold = complete && told
             try await away {
-                // A game whose name did not come this time is still there
-                guard complete else { return }
+                // Neither do names that did not come say anything of their covers, nor offerings that did not
+                guard allTold else { return }
                 files.dropCoversBut(games.compactMap(\.cover))
                 files.dropDetails(language, files.details(language).subtracting(known))
             }

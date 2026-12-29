@@ -330,9 +330,9 @@ extension XboxTests {
         @Test func theLogSaysOnceWhatBecameOfATier() {
             let lines = Lines(), asked = XboxWantedPicture(width: 1920, height: 1080, framesPerSecond: 60, alias: "1080HQ")
             var watch = XboxQualityWatch(nil, lines.log)
-            watch.second(nil)
+            _ = watch.second(nil)
             watch.ask(asked)
-            for _ in 0..<20 { watch.second(XboxPicture(width: 1280, height: 720)) }
+            for _ in 0..<20 { #expect(watch.second(XboxPicture(width: 1280, height: 720)) == nil) }
             #expect(lines.all == ["quality: asked for 1080HQ, a smaller picture came: 1280 × 720, 10 s after the request"])
             #expect(XboxQuality.outcome(asked, nil).hasSuffix("no picture came"))
             #expect(XboxQuality.outcome(asked, XboxPicture(width: 2560, height: 1440)).contains("a larger picture came"))

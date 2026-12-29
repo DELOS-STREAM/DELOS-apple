@@ -536,6 +536,30 @@ extension XboxTests {
             #expect(library.kept(library.state.games[0].cover!, .cover) != nil)
         }
 
+        /// Another language: the covers are there, its lists are not. A login that did not work this once must not cost the covers of its games.
+        @Test func aLoginWithAFaultDeletesNoCoversWithoutListsEither() async throws {
+            let covers = await shown().state.games.map { $0.cover! }
+            script.games.append(Game("FREE"))
+            script.special = { r in
+                switch r.step {
+                case "cloud login": HttpsAnswer(code: 503, body: "")
+                case "free cloud login": FakeService.ok(["gsToken": .text(Secrets.gsToken), "market": "CZ", "durationInSeconds": 14_400,
+                                                         "offeringSettings": ["regions": [["name": "First", "baseUri": "https://first.xboxlive.com/", "isDefault": true]]]])
+                case "titles": FakeService.ok(["results": [.object(Game("FREE").title())]])
+                default: nil
+                }
+            }
+            try clock.sleep(5 * 60 * 60_000)
+            script.language = "de-DE"
+            let library = await shown()
+            #expect(library.state.games.map(\.id) == ["FREE"] && library.state.checkedAt == nil, "not the whole library: it is asked for again soon")
+            #expect(covers.allSatisfy { library.kept($0, .cover) != nil })
+            normal()
+            try later(XboxLiveLibrary.againMs)
+            await done(library) { $0.shown() }
+            #expect(library.state.games.count == 5 && library.state.checkedAt != nil)
+        }
+
         @Test func aSignInThatIsOverTakesItsListsAlong() async throws {
             let library = await shown()
             try clock.sleep(5 * 60 * 60_000)
