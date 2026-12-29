@@ -37,7 +37,7 @@ NAME = re.compile(r"[a-z0-9_]+")
 HOLE = "\x00"
 ANDROID_ONLY = re.compile(r"Android|Snapdragon|SGSR|MediaCodec|Vulkan|Adreno|Qualcomm", re.IGNORECASE)
 # The lookups themselves: the name is their first argument
-LOOKUPS = {"L": {0}, "LPlural": {0}}
+LOOKUPS = {"L": {0}, "LPlural": {0}, "XP": {0}}
 
 
 @dataclass
