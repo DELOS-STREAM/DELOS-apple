@@ -14,6 +14,8 @@ struct GeranosOutput {
     var send: @MainActor (ControllerState) -> Void = { _ in }
     /// The camera's mouse movement, in counts.
     var mouse: @MainActor (Int16, Int16) -> Void = { _, _ in }
+    /// A finger on the console's touchpad and its place from 0 to 1 over the pad.
+    var touchpad: @MainActor (TouchEventType, Float, Float) -> Void = { _, _, _ in }
     /// A press on the screen.
     var tick: @MainActor () -> Void = {}
 }
@@ -72,6 +74,8 @@ final class GeranosControls {
     @ObservationIgnored private var glided = 1.0
     /// The state the controls hold, as the PC gets it.
     @ObservationIgnored private(set) var state = ControllerState()
+    /// Where the console knows a finger on its touchpad.
+    @ObservationIgnored private var padSent: (x: Float, y: Float)?
     @ObservationIgnored private var retransmit: Task<Void, Never>?
     #if os(iOS)
     @ObservationIgnored private var link: GeranosLink?
@@ -312,6 +316,17 @@ final class GeranosControls {
             output.mouse(Int16(clamping: Int(dx)), Int16(clamping: Int(dy)))
             touch.takeMouse(dx / Self.countsPerMm, dy / Self.countsPerMm)
         }
+        // The finger is on the pad before its click and leaves it after
+        if touch.padHeld, padSent == nil || padSent! != (touch.padX, touch.padY) {
+            output.touchpad(padSent == nil ? .down : .move, touch.padX, touch.padY)
+            padSent = (touch.padX, touch.padY)
+        }
+        defer {
+            if !touch.padHeld, let at = padSent {
+                padSent = nil
+                output.touchpad(.up, at.x, at.y)
+            }
+        }
         let next = Self.state(touch, playStation: playStation)
         guard next != state else { return }
         state = next
@@ -459,7 +474,7 @@ struct GeranosCanvas: View {
         for (i, control) in touch.layout.controls.enumerated() {
             let shown = CGFloat(controls.shown[i])
             guard shown > 0 else { continue }
-            let on = touch.isDown(control.button) || (control.button == .more && touch.open)
+            let on = touch.isDown(control.button) || (control.button == .more && touch.open) || (control.button == .touchpad && touch.padHeld)
             let radius = CGFloat(spots[i].radius) * mm * (0.7 + 0.3 * shown) * (on ? 0.94 : 1)
             let center = CGPoint(x: CGFloat(spots[i].x) * mm, y: CGFloat(spots[i].y) * mm)
             var layer = g

@@ -174,7 +174,7 @@ struct GeranosStick {
 /// without any drawing. Lengths in mm, times in ms. A finger on a button near the camera's area first shows what it wants: a tap
 /// or a hold presses, a swipe only turns the camera.
 final class GeranosTouch {
-    private enum Role { case none, stick, right, look, button }
+    private enum Role { case none, stick, right, look, button, pad }
 
     private final class Finger {
         var x: Float
@@ -219,6 +219,8 @@ final class GeranosTouch {
     /// Farther than this is a swipe at once; after the wait already farther than [holdMm].
     private static let tapMm: Float = 3.5
     private static let holdMm: Float = 2
+    /// A finger on the touchpad that lifts sooner has tapped it; one that still rests then holds the click.
+    static let padTapMs = 250
     static let drawerMs = 4000
     static let minPressMs = 60
     private static let toggleMs = 300
@@ -245,6 +247,13 @@ final class GeranosTouch {
     private(set) var mouseX: Float = 0
     private(set) var mouseY: Float = 0
 
+    /// A finger lies on the console's touchpad (``GeranosButton/touchpad``) at ([padX], [padY]), 0 to 1 over it; it stays there until its click has ended.
+    private(set) var padHeld = false
+    private(set) var padX: Float = 0
+    private(set) var padY: Float = 0
+    /// The button as the finger landed on it: a layout that moves meanwhile does not move the finger over the pad.
+    private var pad: GeranosControl?
+
     init(_ layout: GeranosLayout, onPress: @escaping (GeranosButton) -> Void = { _ in }) {
         self.layout = layout
         self.onPress = onPress
@@ -265,6 +274,7 @@ final class GeranosTouch {
     /// An extra button shows in the open drawer, pinned, or while it is down.
     func shown(_ control: GeranosControl) -> Bool {
         !control.extra || open || settings.pins.contains { $0.buttons.contains(control.button) } || isDown(control.button)
+            || (padHeld && control.button == .touchpad)
     }
 
     /// Takes what was sent as mouse movement off; a fraction of a count stays for the next time.
@@ -295,6 +305,7 @@ final class GeranosTouch {
         mouseX = 0
         mouseY = 0
         open = false
+        padHeld = false
         lookedAt = Self.longAgo
     }
 
@@ -310,6 +321,16 @@ final class GeranosTouch {
                 open.toggle()
                 onPress(.more)
                 return
+            }
+            if control.button == .touchpad {
+                // One finger at a time
+                guard !used(.pad) else { return }
+                finger.role = .pad
+                finger.control = control
+                finger.waiting = true
+                pad = control
+                padHeld = true
+                return onPad(x, y)
             }
             finger.role = .button
             finger.control = control
@@ -336,6 +357,12 @@ final class GeranosTouch {
         if finger.role == .stick { return left.move(x, y) }
         if finger.role == .right {
             right?.move(x, y)
+            return
+        }
+        if finger.role == .pad {
+            onPad(x, y)
+            // A swipe never clicks
+            if hypot(x - finger.startX, y - finger.startY) > Self.holdMm { finger.waiting = false }
             return
         }
         if finger.waiting, !settle(finger, now) { return }
@@ -368,6 +395,12 @@ final class GeranosTouch {
         switch finger.role {
         case .stick: left.end()
         case .right: right?.end()
+        case .pad:
+            if let control = finger.control {
+                if finger.waiting, !canceled { press(control, now) }
+                release(control, now)
+            }
+            endPad()
         case .button:
             if finger.waiting, canceled { break }
             if finger.waiting { commit(finger, now) }
@@ -383,12 +416,21 @@ final class GeranosTouch {
 
     /// Moves the time on by [seconds]: waiting fingers, ending presses, the drawer and the camera's stick.
     func tick(_ seconds: Float, now: Int) {
-        if open, now - usedAt > Self.drawerMs, !used(.button) { open = false }
+        if open, now - usedAt > Self.drawerMs, !used(.button), !used(.pad) { open = false }
         for (id, finger) in fingers {
+            if finger.role == .pad {
+                // A finger that rests holds the click, as pressing the pad down does
+                if finger.waiting, now - finger.at >= Self.padTapMs, let control = finger.control {
+                    finger.waiting = false
+                    press(control, now)
+                }
+                continue
+            }
             if finger.waiting, settle(finger, now) { move(id, finger.x, finger.y, now: now) }
             if finger.looking, finger.heldX != 0 || finger.heldY != 0, now - finger.at >= Self.buttonHoldMs { look(finger, 0, 0, now) }
         }
         for (button, press) in pressed where press.upAt <= now { pressed[button] = nil }
+        endPad()
         if layout.look, settings.camera == .stick { owed.tick(seconds, now: now) }
     }
 
@@ -451,6 +493,15 @@ final class GeranosTouch {
         if held.count <= 0 { held.upAt = max(now, held.at + Self.minPressMs) }
         pressed[control.button] = held
     }
+
+    private func onPad(_ x: Float, _ y: Float) {
+        guard let pad else { return }
+        padX = min(max((x - pad.x) / pad.radius / 2 + 0.5, 0), 1)
+        padY = min(max((y - pad.y) / pad.radius / 2 + 0.5, 0), 1)
+    }
+
+    /// The finger leaves the pad once it has lifted and its click is over: a game may ask where the click was.
+    private func endPad() { if !used(.pad), pressed[.touchpad] == nil { padHeld = false } }
 
     private func used(_ role: Role) -> Bool { fingers.values.contains { $0.role == role } }
 

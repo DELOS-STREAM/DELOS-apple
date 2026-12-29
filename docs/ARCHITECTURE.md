@@ -2260,7 +2260,13 @@ The one touch gamepad (Beta), on iPhone and iPad, ported one for one from DELOS 
 | `GeranosPrefs.swift` | `GeranosPrefs.kt` | The rows of Settings → Controls → Touch controls and when each shows |
 | `GeranosControls.swift` | `GeranosControls.kt` | The overlay: `CADisplayLink` frames while something moves, sending (with three repeats 25 ms apart), `GeranosCanvas` in the style of `OscStyle` |
 
-`StreamController.touches` gives it every finger that the menu's edge swipe did not take. Its size comes from the panel's millimetres per point (`PanelSize`). Differences from Android:
+`StreamController.touches` gives it every finger that the menu's edge swipe did not take. Its size comes from the panel's millimetres per point (`PanelSize`).
+
+On a PlayStation stream the touchpad's button is the console's whole touchpad, as wide as the button. The finger reaches the console with the touch and moves
+there with it (`GameInput.touchpadContact`): a tap under 250 ms clicks as it lifts, a finger that rests holds the click, one that has moved more than 2 mm
+never clicks. The finger leaves the pad after its click. One finger at a time.
+
+Differences from Android:
 
 - iOS reports the same safe area on both sides of a landscape iPhone, so the free band goes only to the side the interface
   orientation puts the camera cutout on (`GeranosCanvas.cutout`).

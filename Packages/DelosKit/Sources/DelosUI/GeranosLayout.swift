@@ -43,7 +43,7 @@ struct GeranosSettings: Equatable, Sendable {
     var carry: Float = 0.2
     /// LT, LB and L3 stay down after a tap until the next one: two thumbs cannot hold them and play.
     var toggles = true
-    /// A PlayStation stream: a button for the touchpad's click.
+    /// A PlayStation stream: a button that is the touchpad, for its click and a finger's swipe.
     var touchpad = false
 }
 

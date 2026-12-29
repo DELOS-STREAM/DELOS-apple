@@ -360,6 +360,7 @@ final class StreamController {
             guard let self, self.geranos?.enabled == true else { return }
             input?.setOnScreenControls(state)
         }
+        geranos?.output.touchpad = { [weak self] type, x, y in self?.input?.touchpadContact(type, x: x, y: y) }
         geranos?.output.mouse = { [weak self] dx, dy in self?.input?.moveMouse(deltaX: dx, deltaY: dy) }
         fullKeyboard.host = self
         // It has only some of the menu's tiles: the tour waits for a stream with all of them

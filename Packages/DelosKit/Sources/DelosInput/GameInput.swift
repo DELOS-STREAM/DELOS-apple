@@ -895,6 +895,16 @@ public final class GameInput {
         }
     }
 
+    /// A finger on the touch controls' touchpad button, from 0 to 1 over a console's touchpad.
+    public func touchpadContact(_ type: TouchEventType, x: Float, y: Float) {
+        // One that lifts goes out always: nothing may stay on the pad
+        guard running, !paused || type == .up else { return }
+        try? sink.sendControllerTouch(number: 0, type, pointerID: Self.touchpadFinger, x: x, y: y, pressure: type == .up ? 0 : 1)
+    }
+
+    /// Away from the fingers of a pad's own touchpad and of the stream, both from 0.
+    private static let touchpadFinger: UInt32 = 0x60
+
     /// Mouse movement of the touch controls' camera, in counts, as it is.
     public func moveMouse(deltaX: Int16, deltaY: Int16) {
         guard running, !paused else { return }

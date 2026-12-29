@@ -247,6 +247,60 @@ import Testing
         #expect(touch.isDown(.lt))
     }
 
+    /// A PlayStation's touchpad on its button.
+    private func pad() -> (GeranosTouch, GeranosControl) {
+        let touch = touch(with { $0.touchpad = true })
+        return (touch, at(touch, .touchpad))
+    }
+
+    @Test func aTapOnTheTouchpadClicksWhereItWas() {
+        let (touch, pad) = pad()
+        touch.down(1, pad.x + pad.radius / 2, pad.y, now: 0)
+        #expect(touch.padHeld && abs(touch.padX - 0.75) < 0.01 && touch.padY == 0.5 && !touch.isDown(.touchpad), "the finger first")
+        touch.up(1, now: 100)
+        #expect(touch.isDown(.touchpad) && touch.padHeld, "the click while the finger is still there")
+        touch.tick(0.008, now: 100 + GeranosTouch.minPressMs)
+        #expect(!touch.isDown(.touchpad) && !touch.padHeld)
+    }
+
+    @Test func aFingerThatRestsHoldsTheClickAndASwipeNeverClicks() {
+        let (touch, pad) = pad()
+        touch.down(1, pad.x, pad.y, now: 0)
+        touch.tick(0.008, now: GeranosTouch.padTapMs - 1)
+        #expect(!touch.isDown(.touchpad))
+        touch.tick(0.008, now: GeranosTouch.padTapMs)
+        #expect(touch.isDown(.touchpad))
+        touch.move(1, pad.x - 20, pad.y, now: 300)
+        #expect(touch.isDown(.touchpad) && touch.padX == 0, "held while it moves, never past the pad's edge")
+        touch.up(1, now: 400)
+        touch.tick(0.008, now: 500)
+        #expect(!touch.isDown(.touchpad) && !touch.padHeld)
+        touch.down(1, pad.x, pad.y, now: 1000)
+        touch.move(1, pad.x + 2.5, pad.y, now: 1050)
+        touch.move(1, pad.x, pad.y, now: 1090)
+        touch.tick(0.008, now: 1400)
+        #expect(!touch.isDown(.touchpad))
+        touch.up(1, now: 1410)
+        #expect(!touch.isDown(.touchpad) && !touch.padHeld)
+    }
+
+    @Test func thePadHasOneFingerAndALostOneClicksNothing() {
+        let (touch, pad) = pad()
+        touch.down(1, pad.x, pad.y, now: 0)
+        touch.down(2, pad.x + 3, pad.y, now: 10)
+        #expect(touch.padX == 0.5)
+        touch.up(2, now: 20)
+        #expect(touch.padHeld && !touch.isDown(.touchpad))
+        // A layout that moves meanwhile does not move the finger over the pad
+        var settings = action
+        settings.touchpad = true
+        touch.move(to: GeranosLayout(width: 140, height: 75, settings: settings, room: GeranosRoom(want: 8, least: 8)))
+        touch.move(1, pad.x, pad.y, now: 30)
+        #expect(touch.padX == 0.5 && touch.padY == 0.5)
+        touch.up(1, now: 40, canceled: true)
+        #expect(!touch.isDown(.touchpad) && !touch.padHeld)
+    }
+
     @Test func aRestingThumbKeepsItsButtonWhenTheLayoutShrinksUnderIt() {
         var settings = GeranosSettings(kind: .gamepad)
         let touch = touch(settings), a = at(touch, .a)
@@ -463,6 +517,19 @@ import Testing
         #expect(controls.settings.camera == .stick && controls.settings.touchpad)
         controls.touch(1, .began, at: point(controls, .back), time: 0)
         #expect(sent.states.last?.buttons == .misc)
+    }
+
+    @Test func theTouchpadsFingerIsThereBeforeItsClickAndLeavesAfterIt() {
+        var order: [String] = []
+        let sent = Sent(), controls = controls(sent, [.geranosLayout: .text("action")], playStation: true)
+        controls.output.touchpad = { type, _, _ in order.append("\(type)") }
+        controls.output.send = { order.append($0.buttons == .touchpad ? "click" : "free") }
+        let at = point(controls, .touchpad)
+        controls.touch(1, .began, at: at, time: 1000)
+        controls.touch(1, .moved, at: CGPoint(x: at.x + 1, y: at.y), time: 1020)
+        controls.touch(1, .ended, at: CGPoint(x: at.x + 1, y: at.y), time: 1050)
+        _ = controls.step(at: 1.2)
+        #expect(order == ["down", "move", "click", "free", "up"])
     }
 
     @Test func theMouseCameraSendsWholeCountsAndKeepsTheRest() {
