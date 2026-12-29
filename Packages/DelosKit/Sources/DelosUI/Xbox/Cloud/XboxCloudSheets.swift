@@ -18,8 +18,10 @@ import SwiftUI
     var shown = false
     /// What the service says of a start now; nil while it is asked.
     var answer: CloudAnswer?
-    /// Since when its button ends another device's game: a press meant for "Play" must not, when the answer comes under the thumb.
-    @ObservationIgnored private var endsSince: ContinuousClock.Instant?
+    /// What its button does now, and since when it does something else than play: a press meant for "Play" must neither end another device's game nor lead
+    /// elsewhere, when the answer comes under the thumb.
+    @ObservationIgnored private var verdict = CloudStart.unknown
+    @ObservationIgnored private var turnedAt: ContinuousClock.Instant?
     /// So long the button takes no press after that change.
     static let settles = Duration.milliseconds(700)
     /// The clock of that; a test sets its own.
@@ -37,13 +39,19 @@ import SwiftUI
 
     /// The service says `answer` of a start of `game`.
     func tell(_ answer: CloudAnswer?, _ game: CloudGame, _ library: CloudLibrary) {
-        let before = CloudStart.of(game, library, self.answer)
         self.answer = answer
-        if CloudStart.of(game, library, answer) != .other { endsSince = nil } else if before != .other { endsSince = now() }
+        turns(to: CloudStart.of(game, library, answer))
     }
 
-    /// The button has said for a while that it ends another game.
-    var mayEnd: Bool { endsSince.map { now() - $0 >= Self.settles } ?? false }
+    /// The card says `verdict` now, by an answer or as the plan's hours ran out.
+    func turns(to verdict: CloudStart) {
+        guard verdict != self.verdict else { return }
+        self.verdict = verdict
+        turnedAt = verdict.starts && verdict != .other ? nil : now()
+    }
+
+    /// The button takes a press: it plays, or has said for a while what it does instead.
+    var settled: Bool { turnedAt.map { now() - $0 >= Self.settles } ?? true }
 
     /// How long it leaves, milliseconds.
     static let leaves = 240
@@ -281,6 +289,7 @@ struct CloudStartCard: View {
         .background { CloudLayerPanel().opacity(sheet.shown ? 1 : 0).animation(fade, value: sheet.shown) }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentAreaPadding()
+        .onChange(of: verdict) { _, now in sheet.turns(to: now) }
         .onAppear(perform: onAsk)
     }
 
@@ -359,7 +368,7 @@ struct CloudStartCard: View {
     @ViewBuilder private func choices(_ verdict: CloudStart, small: Bool) -> some View {
         let lead = lead(verdict)
         if let lead {
-            FocusItem(id: XboxCloudSheetIDs.start, model: sheet.focus, clickCue: verdict.starts ? nil : .select, action: lead.run) { focused in
+            FocusItem(id: XboxCloudSheetIDs.start, model: sheet.focus, clickCue: verdict.starts ? nil : .select, action: { if sheet.settled { lead.run() } }) { focused in
                 PillButton(label: lead.label, icon: lead.icon, primary: true, focused: focused, compact: small)
                     .overlay(alignment: .trailing) {
                         if sheet.busy { RingSpinner(size: 28, color: colors.onFill).padding(.trailing, stage.px(small ? 12 : 20)) }

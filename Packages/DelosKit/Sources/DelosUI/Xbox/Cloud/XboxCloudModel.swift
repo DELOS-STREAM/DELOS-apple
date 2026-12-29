@@ -488,7 +488,7 @@ enum XboxCloudIDs {
 
     /// Starts `game` once the service said what runs; what it says then and the player did not see yet, he sees first.
     func play(_ game: CloudGame) {
-        guard let sheet, sheet.shown, !sheet.busy, CloudStart.of(game, library.state, sheet.answer) != .other || sheet.mayEnd else { return }
+        guard let sheet, sheet.shown, !sheet.busy, sheet.settled else { return }
         sheet.busy = true
         Task {
             defer { sheet.busy = false }

@@ -588,9 +588,27 @@ struct XboxCloudTintTests {
         model.play(game)
         #expect(!sheet.busy, "the button has only just changed")
         now += .milliseconds(1)
-        #expect(sheet.mayEnd)
+        #expect(sheet.settled)
         model.play(game)
         #expect(sheet.busy)
+    }
+
+    /// Neither does it lead elsewhere: the card's button is another one for a moment, whatever changed it, and "Play" at once again.
+    @Test func aButtonThatTurnedTakesNoPressForAMoment() throws {
+        let model = model(), game = model.recentGames[0]
+        model.start(game, nil)
+        let sheet = try #require(model.sheet)
+        var now = ContinuousClock.now
+        sheet.now = { now }
+        #expect(sheet.settled, "it plays")
+        sheet.tell(CloudAnswer(wait: nil, running: nil), game, model.state.library.state)
+        #expect(!sheet.settled, "it tries again")
+        now += XboxCloudSheet.settles
+        #expect(sheet.settled)
+        sheet.turns(to: .noHours)
+        #expect(!sheet.settled, "it leads to the consoles")
+        sheet.turns(to: .now)
+        #expect(sheet.settled, "it plays")
     }
 
     /// Closed while the other game is being ended: nothing starts.
