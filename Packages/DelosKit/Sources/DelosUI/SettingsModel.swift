@@ -259,7 +259,8 @@ struct StreamDevice: Equatable, Sendable {
             return !touchscreen && !trackpad
         // Rumble intensity scales the controller's rumble, not the device's motor: shown everywhere (Android)
         case "checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_enable_device_rumble", "list_rumble_feel",
-             SettingKey.vibrateKeyboard.rawValue, SettingKey.geranosHaptics.rawValue:
+             SettingKey.vibrateKeyboard.rawValue, SettingKey.geranosHaptics.rawValue,
+             SettingKey.geranosRumble.rawValue:
             return !haptics
         default: return false
         }
@@ -395,9 +396,19 @@ struct StreamSettingsForm: Equatable {
     func nativeRows(_ tab: SettingsTab) -> [SettingRow] {
         switch tab {
         case .controls:
-            streamMenuRows(tab) + (device.touchscreen && settings.bool(.geranos) ? [oscPreviewRow] : [])
+            streamMenuRows(tab) + (device.touchscreen && settings.bool(.geranos) ? geranosRumbleRows + [oscPreviewRow] : [])
         case .display: [statsPositionRow]
         default: []
+        }
+    }
+
+    /// Rumble feel and Device rumble strength once more, after the touch controls' Game vibration.
+    private var geranosRumbleRows: [SettingRow] {
+        guard device.haptics else { return [] }
+        return [GeranosPrefs.feelRow, GeranosPrefs.strengthRow].filter { GeranosPrefs.shows($0, settings) }.compactMap { id in
+            guard let row = rumbleRows.first(where: { $0.id == GeranosPrefs.setting(id) }) else { return nil }
+            return SettingRow(id: id, tab: row.tab, section: L("subtitle_geranos"), icon: row.icon, label: row.label, value: row.value, help: row.help,
+                              enabled: settings.rumble.enabled)
         }
     }
 
@@ -843,6 +854,8 @@ struct StreamSettingsForm: Equatable {
         case SettingKey.frameGeneration.rawValue:
             if !device.upscaler || RendererChoice.current == .layer { return false }
         case SettingKey.asyncDecode.rawValue: if pyro { return false }
+        // With Gamepad rumble off nothing of a game vibrates
+        case SettingKey.geranosRumble.rawValue: if !settings.rumble.enabled { return false }
         // 4:4:4 is PyroWave's alone and is never offered with HDR
         case SettingKey.pyroWaveChroma.rawValue: if !pyro || settings.hdr { return false }
         case SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.upscalerSharpness.rawValue:
@@ -1060,6 +1073,8 @@ struct StreamSettingsForm: Equatable {
         case SettingKey.backGameBar.rawValue: settings.set(.backGameBar, .bool(!settings.bool(.backGameBar)))
         case Self.statsPosition:
             settings.set(.statsPosition, .text(Self.next(settings.statsPosition, in: StatsPosition.allCases, direction).rawValue))
+        case GeranosPrefs.strengthRow where settings.rumble.enabled: settings.rumble.deviceStrength += direction
+        case GeranosPrefs.feelRow: stepRumble(Self.rumbleFeel, by: direction)
         default:
             guard let spec = SettingsCatalog.spec(id), let key = spec.key else { stepRumble(id, by: direction); break }
             switch spec.kind {
@@ -1085,7 +1100,7 @@ struct StreamSettingsForm: Equatable {
         case Self.codec: if codecOptions.indices.contains(index) { setCodec(codecOptions[index].value) }
         case Self.framePacing: if framePacingOptions.indices.contains(index) { settings.framePacing = framePacingOptions[index].value }
         case Self.statsPosition: if StatsPosition.allCases.indices.contains(index) { settings.set(.statsPosition, .text(StatsPosition.allCases[index].rawValue)) }
-        case Self.rumbleFeel where settings.rumble.enabled:
+        case Self.rumbleFeel where settings.rumble.enabled, GeranosPrefs.feelRow where settings.rumble.enabled:
             if RumblePreset.allCases.indices.contains(index) { settings.rumble.applyPreset(RumblePreset.allCases[index]) }
         // "Not set"; "Record buttons" is the screen's (it opens the recording)
         case Self.menuButtons: if index == 0 { settings.streamMenuButtons = [] }
@@ -1101,7 +1116,7 @@ struct StreamSettingsForm: Equatable {
     mutating func slide(_ id: String, to value: Int) {
         switch id {
         case Self.bitrate: setBitrate(value)
-        case Self.rumbleStrength: settings.rumble.deviceStrength = value
+        case Self.rumbleStrength, GeranosPrefs.strengthRow: settings.rumble.deviceStrength = value
         case Self.rumbleIntensity: settings.rumble.controllerIntensity = value / 5 * 5
         default:
             guard let spec = SettingsCatalog.spec(id), let key = spec.key,

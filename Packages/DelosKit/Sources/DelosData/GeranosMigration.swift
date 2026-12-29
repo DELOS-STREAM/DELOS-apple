@@ -22,7 +22,11 @@ package enum GeranosMigration {
         if !on, stored[SettingKey.geranos.rawValue]?.bool != true {
             if let on = stored[shown]?.bool { take(.geranos, .bool(on)) }
             if let percent = stored[opacity]?.int.map({ min(max($0, 0), 100) }), game || percent != opacityDefault { take(.geranosOpacity, .int(percent)) }
-            if let vibrates = stored[vibration]?.bool, game || !vibrates { take(.geranosHaptics, .bool(vibrates)) }
+            if let vibrates = stored[vibration]?.bool, game || !vibrates {
+                // One switch was both the tick of a button and the game's rumble
+                take(.geranosHaptics, .bool(vibrates))
+                take(.geranosRumble, .bool(vibrates))
+            }
         }
         for key in old where stored[key] != nil { changes.updateValue(nil, forKey: key) }
         return changes

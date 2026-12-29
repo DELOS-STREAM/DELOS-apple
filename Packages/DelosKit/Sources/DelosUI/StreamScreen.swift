@@ -332,12 +332,14 @@ struct StreamScreen: View {
             // The Rumble feel page's whole preset (`RumblePreferences.applyPreset` on `MenuSaveRule.target`)
             controller.rumblePresetChosen = { keepSettings([GameSettingsOverride.Key.rumbleFeel.rawValue: .text($0.rawValue)]) }
             controller.rumbleIntensityChosen = { keepSettings([SettingKey.controllerRumbleIntensity.rawValue: .int($0)]) }
+            controller.rumbleStrengthChosen = { keepSettings([GameSettingsOverride.Key.rumbleStrength.rawValue: .int($0)]) }
         }
         if isConsole {
             controller.playStationSettings = consoleSettings
             controller.statisticsChosen = { consoleSettings.keepStatisticsOverlay($0) }
             controller.rumblePresetChosen = { consoleSettings.set("list_rumble_feel", $0.rawValue) }
             controller.rumbleIntensityChosen = { consoleSettings.set("controller_rumble_intensity", $0) }
+            controller.rumbleStrengthChosen = { consoleSettings.set("seekbar_vibrate_fallback_strength", $0) }
             controller.videoScaleModeChosen = { [weak controller] mode in
                 renderer.setScaleMode(controller?.shownScaleMode ?? mode)
                 consoleSettings.set(SettingKey.videoScaleMode.rawValue, mode.rawValue)

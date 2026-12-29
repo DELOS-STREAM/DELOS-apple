@@ -227,7 +227,7 @@ private struct PopoverContent: View {
         case .frameGeneration: L("title_frame_generation")
         case .touch: L("title_checkbox_geranos")
         case .mouse: L("stream_menu_title_mouse")
-        case .rumble: L("stream_menu_title_rumble")
+        case .rumble, .touchRumble: L("stream_menu_title_rumble")
         case .main: ""
         }
     }

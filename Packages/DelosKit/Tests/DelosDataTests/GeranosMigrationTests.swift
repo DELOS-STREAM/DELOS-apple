@@ -5,7 +5,7 @@ import Testing
 /// What comes over from the free on-screen gamepad (`GeranosMigrationTest` of DELOS for Android).
 @Suite struct GeranosMigrationTests {
     private static let shown = "checkbox_show_onscreen_controls", opacity = "seekbar_osc_opacity", vibration = "checkbox_vibrate_osc"
-    private static let on = "checkbox_geranos", newOpacity = "seekbar_geranos_opacity", tick = "checkbox_geranos_haptics"
+    private static let on = "checkbox_geranos", newOpacity = "seekbar_geranos_opacity", tick = "checkbox_geranos_haptics", rumble = "checkbox_geranos_rumble"
 
     /// The [stored] settings after the change.
     private func after(_ stored: [String: StoredSetting], game: Bool = false, on: Bool = false) -> [String: StoredSetting] {
@@ -16,7 +16,7 @@ import Testing
     }
 
     @Test func whoHadItOnGetsGeranosAndWhoTurnedItOffDoesNot() {
-        #expect(after([Self.shown: .bool(true), Self.opacity: .int(40), Self.vibration: .bool(false)]) == [Self.on: .bool(true), Self.newOpacity: .int(40), Self.tick: .bool(false)])
+        #expect(after([Self.shown: .bool(true), Self.opacity: .int(40), Self.vibration: .bool(false)]) == [Self.on: .bool(true), Self.newOpacity: .int(40), Self.tick: .bool(false), Self.rumble: .bool(false)])
         #expect(after([Self.shown: .bool(false)]) == [Self.on: .bool(false)])
         #expect(after([Self.opacity: .int(90), Self.vibration: .bool(true)]).isEmpty, "the old defaults are no choice")
         #expect(after(["video_format": .text("auto")]) == ["video_format": .text("auto")], "never set, nothing changes")
@@ -28,7 +28,7 @@ import Testing
     }
 
     @Test func aGamesOwnValuesAlwaysCount() {
-        #expect(after([Self.opacity: .int(90), Self.vibration: .bool(true)], game: true) == [Self.newOpacity: .int(90), Self.tick: .bool(true)])
+        #expect(after([Self.opacity: .int(90), Self.vibration: .bool(true)], game: true) == [Self.newOpacity: .int(90), Self.tick: .bool(true), Self.rumble: .bool(true)])
         #expect(after([Self.shown: .bool(false), Self.opacity: .int(20)], game: true, on: true).isEmpty, "over a profile with DELOS Geranos on")
     }
 

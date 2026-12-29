@@ -105,8 +105,8 @@ final class GameSettingsModel {
             var row = row
             let rowHint = row.id == StreamSettingsForm.bitrate ? hint : nil
             func joined(_ line: String) -> String { rowHint.map { L("settings_screen_dot_join", line, $0) } ?? line }
-            if let key = GameSettingsOverride.Key(rawValue: row.id), custom.contains(key) {
-                row.customLine = joined(L("settings_game_profile_line", profileRows[row.id].map(Self.valueLabel) ?? ""))
+            if let key = GameSettingsOverride.Key(rawValue: GeranosPrefs.setting(row.id)), custom.contains(key) {
+                row.customLine = joined(L("settings_game_profile_line", (profileRows[row.id] ?? profileRows[GeranosPrefs.setting(row.id)]).map(Self.valueLabel) ?? ""))
             } else {
                 row.note = compact ? rowHint : joined(L("settings_game_from_profile"))
             }
@@ -118,7 +118,7 @@ final class GameSettingsModel {
     var rows: [SettingRow] { Self.tabs.flatMap { rows($0) } }
 
     func isCustom(_ id: String) -> Bool {
-        GameSettingsOverride.Key(rawValue: id).map(overrides.isCustom) ?? false
+        GameSettingsOverride.Key(rawValue: GeranosPrefs.setting(id)).map(overrides.isCustom) ?? false
     }
 
     /// How many settings of [tab] the app overrides (`customCount` over `rowKeys`).
@@ -192,7 +192,7 @@ final class GameSettingsModel {
     /// The row follows the profile again; returns what was there, for the Undo.
     func reset(_ id: String) -> GameSettingsOverride {
         let backup = overrides
-        if let key = GameSettingsOverride.Key(rawValue: id) { overrides.reset(key) }
+        if let key = GameSettingsOverride.Key(rawValue: GeranosPrefs.setting(id)) { overrides.reset(key) }
         save()
         return backup
     }

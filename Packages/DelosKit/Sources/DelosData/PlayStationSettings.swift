@@ -31,7 +31,7 @@ public final class PlayStationSettings {
             "ps_audio_buffer": "low", "ps_gyro_aim": "off",
             "ps_gyro_aim_h": 100, "ps_gyro_aim_v": 180, "ps_touchscreen_touchpad": true,
             "frame_pacing": "latency", "checkbox_enable_rumble": true, "list_rumble_feel": "ORIGINAL",
-            "checkbox_vibrate_fallback": true, "ps_sound_on_device": true,
+            "checkbox_vibrate_fallback": true, "seekbar_vibrate_fallback_strength": 100, "ps_sound_on_device": true,
             "ps_metered_bitrate": Self.meteredBitrateDefaultKbps, "ps_metered_auto_bitrate": true, "ps_internet_handover": false
         ])
         if let old = defaults.string(forKey: "ps_gyro_aim_sensitivity") {
@@ -212,6 +212,7 @@ public final class PlayStationSettings {
         stream.rumble.profile = RumblePreset(rawValue: string("list_rumble_feel")) ?? .original
         stream.rumble.controllerIntensity = integer("controller_rumble_intensity")
         stream.rumble.deviceFallback = bool("checkbox_vibrate_fallback")
+        stream.rumble.deviceStrength = integer("seekbar_vibrate_fallback_strength")
         stream.set(.touchMode, .text(String(TouchMode.multiTouch.rawValue)))
         return stream
     }

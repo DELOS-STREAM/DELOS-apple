@@ -60,8 +60,11 @@ enum DeviceHardware {
     }
 
     /// A vibration motor the app can play (iPhone; iPad has none).
-    static var haptics: Bool {
-        #if os(iOS)
+    nonisolated static var haptics: Bool {
+        #if os(iOS) && targetEnvironment(simulator)
+        // It has no motor, but a simulated iPhone shows the rows of an iPhone
+        ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"]?.hasPrefix("iPhone") == true
+        #elseif os(iOS)
         CHHapticEngine.capabilitiesForHardware().supportsHaptics
         #else
         false

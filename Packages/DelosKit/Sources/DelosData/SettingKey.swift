@@ -104,6 +104,8 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case geranosOpacity = "seekbar_geranos_opacity"
     case geranosToggles = "checkbox_geranos_toggle"
     case geranosHaptics = "checkbox_geranos_haptics"
+    /// The game's rumble on this device while no gamepad is there.
+    case geranosRumble = "checkbox_geranos_rumble"
     case enableClearDefaultSpecialButton = "checkbox_enable_clear_default_special_button"
     case vibrateKeyboard = "checkbox_vibrate_keyboard"
     case enableTouchSensitivity = "checkbox_enable_touch_sensitivity"
@@ -197,7 +199,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .rememberZoomPan: .bool(false)
         case .enablePip: .bool(false)
         case .geranos, .geranosInvert: .bool(false)
-        case .geranosToggles, .geranosHaptics: .bool(true)
+        case .geranosToggles, .geranosHaptics, .geranosRumble: .bool(true)
         case .geranosLayout: .text("clean")
         case .geranosPins: .text("none")
         case .geranosMain: .text("a")

@@ -2266,6 +2266,13 @@ On a PlayStation stream the touchpad's button is the console's whole touchpad, a
 there with it (`GameInput.touchpadContact`): a tap under 250 ms clicks as it lifts, a finger that rests holds the click, one that has moved more than 2 mm
 never clicks. The finger leaves the pad after its click. One finger at a time.
 
+**Vibration** (owner, 2026-12-29), the last rows, the same in Settings, in an app's settings and in the stream menu, only on a device with a haptic motor (an
+iPad has none): **Vibrate on touch** is the tick of a button alone, **Game vibration** the game's rumble on this device while no gamepad is there. While it is
+on, **Rumble feel** and **Device rumble strength** follow it: the settings of the vibration section themselves, one stored value in two places
+(`GeranosPrefs.places`). With Gamepad rumble off they rest. `DeviceRumble` decides what this device plays for player 1; a change of the switch, the feel or the
+strength reaches a rumble the game holds at once, and it ends when nobody asks for it any more, also when player 1's last gamepad goes. A tick does not end
+the game's rumble: the two are players of their own in the system.
+
 Differences from Android:
 
 - iOS reports the same safe area on both sides of a landscape iPhone, so the free band goes only to the side the interface
@@ -2280,7 +2287,7 @@ every profile, every game's own settings and each console's settings:
 | Stored for the old gamepad | Becomes |
 |---|---|
 | On or off, in a profile, for one game or on a console | DELOS Geranos on or off, unless that is stored already |
-| Opacity and vibration the player had changed (a game's own always count) | DELOS Geranos' opacity and vibration, unless stored already or DELOS Geranos was on |
+| Opacity and vibration the player had changed (a game's own always count) | DELOS Geranos' opacity, and vibration on touch and of the game, unless stored already or DELOS Geranos was on |
 | Hide with a gamepad, only L3 and R3, Guide button, free sticks and their opacity, moved buttons | Deleted |
 
 Verified by `GeranosTests` (Android's tests ported) and `GeranosStreamTests`. How the camera feels in real games is not

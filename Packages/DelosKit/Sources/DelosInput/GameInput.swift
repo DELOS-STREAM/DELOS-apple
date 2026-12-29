@@ -96,7 +96,7 @@ public final class GameInput {
         didSet {
             pads.values.forEach { $0.haptics.configuration = rumbleConfiguration }
             deviceHaptics.configuration = rumbleConfiguration
-            if !rumbleConfiguration.deviceFallback && !rumbleConfiguration.deviceEnabled { deviceHaptics.stop() }
+            refreshDeviceRumble()
         }
     }
     public var rumbleProblem: RumbleProblem? {
@@ -125,9 +125,10 @@ public final class GameInput {
     /// The on-screen controls' state while they are on (controller 0, `defaultContext` of Android's `ControllerHandler`):
     /// fused with the physical controllers of number 0, if any, and counted in the mask. Nil: off.
     private var onScreen: ControllerState?
-    /// Whether the host's rumble of controller 0 with no physical controller 0 plays on this device (the on-screen controls
-    /// are on, more than L3 and R3 show, `checkbox_vibrate_osc`).
-    public var onScreenRumble = false
+    /// Whether the host's rumble of controller 0 with no physical controller 0 plays on this device while the on-screen controls are on
+    /// (`checkbox_geranos_rumble`).
+    public var onScreenRumble = false { didSet { if onScreenRumble != oldValue { refreshDeviceRumble() } } }
+    private var deviceRumble = DeviceRumble()
     /// The first rumble with a strength is logged with where it goes (once per input session).
     private var loggedRumbleRoute = false
     private var loggedWaveformRoute = false
@@ -266,6 +267,7 @@ public final class GameInput {
             guard paused, !oldValue else { return }
             pads.values.forEach { $0.forgetGestures() }
             releaseAll()
+            deviceRumble.stop()
             deviceHaptics.stop()
             pads.values.forEach { $0.haptics.stop() }
         }
@@ -391,13 +393,21 @@ public final class GameInput {
                 + "enabled \(rumbleConfiguration.enabled ? "yes" : "no"), feel \(rumbleConfiguration.profile.rawValue)"
                 + "\(rumbleConfiguration.custom == nil ? "" : " (custom)"), controller intensity \(rumbleConfiguration.controllerIntensity) %")
         }
-        if matching.isEmpty, number == 0, onScreenRumble {
-            // The on-screen controls triggered it: the device vibrates at full strength (Android's rumbleSingleVibrator); a
-            // device without a Taptic Engine (an iPad) has nothing to vibrate
-            if ControllerHaptics.deviceAvailable { deviceHaptics.rumble(low: low, high: high, strength: 100) }
-        } else if rumbleConfiguration.usesDevice(controllerCanRumble: supports, controllerNumber: number) {
-            deviceHaptics.rumble(low: low, high: high)
-        }
+        guard number == 0 else { return }
+        (deviceRumble.low, deviceRumble.high, deviceRumble.hasPad, deviceRumble.padRumbles) = (low, high, !matching.isEmpty, supports)
+        playDeviceRumble()
+    }
+
+    /// Plays player 1's rumble on this device where the settings ask for it; where they no longer do, the rumble that still plays ends. Its feel and
+    /// strength are ``rumbleConfiguration``'s. A device without a Taptic Engine (an iPad) has nothing to vibrate.
+    private func playDeviceRumble() {
+        guard let next = deviceRumble.next(rumbleConfiguration, touch: onScreen == nil ? nil : onScreenRumble), ControllerHaptics.deviceAvailable else { return }
+        deviceHaptics.rumble(low: next.low, high: next.high)
+    }
+
+    /// The stream menu changed what this device vibrates for: a rumble the game holds follows at once.
+    private func refreshDeviceRumble() {
+        if running, !paused, deviceRumble.held { playDeviceRumble() }
     }
 
     /// One unit of DualSense haptics PCM (signed 16-bit little-endian stereo at [sampleRate]: a console's 6 kHz, a PC's
@@ -616,7 +626,11 @@ public final class GameInput {
         releaseEmulatedMouseButtons(pad)
         pad.batteryTimer?.cancel()
         pad.haptics.stop()
-        if pad.number == 0 { deviceHaptics.stop() }
+        if pad.number == 0, pads(0).isEmpty {
+            // With player 1's last gamepad goes the rumble this device played in its place: the host may never send its end
+            deviceRumble = DeviceRumble()
+            deviceHaptics.stop()
+        }
         pad.controller.extendedGamepad?.valueChangedHandler = nil
         pad.touchpads.forEach { $0.valueChangedHandler = nil }
         switch pad.motionSource {

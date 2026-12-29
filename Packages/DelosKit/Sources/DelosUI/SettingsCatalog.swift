@@ -384,6 +384,9 @@ enum SettingsCatalog {
                 id: "checkbox_geranos_haptics", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosHaptics,
                 label: L("title_checkbox_geranos_haptics"), help: L("help_checkbox_geranos_haptics"), kind: .toggle),
             CatalogSpec(
+                id: "checkbox_geranos_rumble", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.vibration,
+                label: L("title_checkbox_geranos_rumble"), help: L("help_checkbox_geranos_rumble"), kind: .toggle),
+            CatalogSpec(
                 id: "checkbox_enable_clear_default_special_button", tab: .controls, category: "category_special_key_layout", section: L("title_special_key_layout"), icon: Symbols.clearDefaults,
                 label: L("title_clear_default_special_button"), help: L("help_checkbox_enable_clear_default_special_button"), kind: .toggle),
             CatalogSpec(

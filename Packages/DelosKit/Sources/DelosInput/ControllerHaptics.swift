@@ -106,8 +106,8 @@ final class ControllerHaptics {
         return (handles, triggers)
     }
 
-    /// [strength]: the device's strength in percent instead of the configured one (the on-screen controls' rumble is full).
     /// A console's haptics come here as a PC host's rumble does, through the chosen Rumble feel (PsConnection.kt:301).
+    /// [strength]: the device's strength in percent instead of the configured one (the vibration tests).
     func rumble(low: UInt16, high: UInt16, strength: Int? = nil) {
         last.low = low
         last.high = high

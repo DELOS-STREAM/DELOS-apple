@@ -6,8 +6,15 @@ enum GeranosPrefs {
     /// Every row of DELOS Geranos in its order.
     static let keys: [SettingKey] = [
         .geranos, .geranosLayout, .geranosPins, .geranosMain, .geranosCamera, .geranosSensitivity, .geranosInvert, .geranosDeadZone,
-        .geranosSize, .geranosOpacity, .geranosToggles, .geranosHaptics,
+        .geranosSize, .geranosOpacity, .geranosToggles, .geranosHaptics, .geranosRumble,
     ]
+
+    /// The settings of the vibration section that shape this rumble too, listed again after ``SettingKey/geranosRumble``: one stored value, two places.
+    static let feelRow = "geranos_rumble_feel", strengthRow = "geranos_vibrate_strength"
+    static let places = [feelRow: StreamSettingsForm.rumbleFeel, strengthRow: StreamSettingsForm.rumbleStrength]
+    /// The setting that row [id] shows.
+    static func setting(_ id: String) -> String { places[id] ?? id }
+
     private static let names = Set(keys.map(\.rawValue))
 
     static func owns(_ id: String) -> Bool { names.contains(id) }
@@ -36,15 +43,21 @@ enum GeranosPrefs {
             floor: number(.geranosDeadZone), toggles: settings.bool(.geranosToggles))
     }
 
-    /// The rows that show with [settings], in their order: the switch alone while it is off.
-    static func rows(_ settings: StreamSettings) -> [SettingKey] { keys.filter { shows($0.rawValue, settings) } }
+    /// The rows that show with [settings], in their order: the switch alone while it is off. [haptics]: this device has a motor.
+    static func rows(_ settings: StreamSettings, haptics: Bool) -> [String] {
+        (keys.map(\.rawValue) + [feelRow, strengthRow]).filter { shows($0, settings) && (haptics || !vibrates($0)) }
+    }
+
+    /// The rows a device without a motor has no use for.
+    static func vibrates(_ id: String) -> Bool { [SettingKey.geranosHaptics.rawValue, SettingKey.geranosRumble.rawValue].contains(id) || places[id] != nil }
 
     /// Whether a settings row shows while DELOS Geranos is on or off: off, only its switch. What only one layout uses shows with that layout.
     static func shows(_ id: String, _ settings: StreamSettings) -> Bool {
         let on = settings.bool(.geranos)
+        if places[id] != nil { return on && settings.bool(.geranosRumble) }
         let layout = settings.text(.geranosLayout)
         switch SettingKey(rawValue: id) {
-        case .geranosLayout, .geranosSize, .geranosOpacity, .geranosHaptics: return on
+        case .geranosLayout, .geranosSize, .geranosOpacity, .geranosHaptics, .geranosRumble: return on
         case .geranosMain, .geranosCamera, .geranosSensitivity, .geranosInvert, .geranosToggles: return on && layout != "gamepad"
         case .geranosDeadZone: return on && layout != "gamepad" && settings.text(.geranosCamera) != "mouse"
         case .geranosPins: return on && layout == "clean"

@@ -85,7 +85,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         public static let controls: [Key] = [
             Key("checkbox_geranos"), Key("list_geranos_layout"), Key("list_geranos_pins"), Key("list_geranos_main"), Key("list_geranos_camera"),
             Key("seekbar_geranos_sensitivity"), Key("checkbox_geranos_invert"), Key("seekbar_geranos_dead_zone"), Key("seekbar_geranos_size"),
-            Key("seekbar_geranos_opacity"), Key("checkbox_geranos_toggle"), Key("checkbox_geranos_haptics"),
+            Key("seekbar_geranos_opacity"), Key("checkbox_geranos_toggle"), Key("checkbox_geranos_haptics"), Key("checkbox_geranos_rumble"),
             Key("checkbox_multi_controller"), Key("seekbar_deadzone"), Key("checkbox_flip_face_buttons"),
             Key("checkbox_gamepad_enable_battery_report"),
             .rumbleEnabled, .rumbleFeel, Key("controller_rumble_intensity"), .rumbleFallback, .rumbleDevice, .rumbleStrength,

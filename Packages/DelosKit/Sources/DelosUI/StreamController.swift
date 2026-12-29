@@ -302,6 +302,7 @@ final class StreamController {
     /// Called with the rumble preset the Rumble feel page chose: the screen keeps it where its value comes from (MenuSaveRule).
     @ObservationIgnored var rumblePresetChosen: (@MainActor (RumblePreset) -> Void)?
     @ObservationIgnored var rumbleIntensityChosen: (@MainActor (Int) -> Void)?
+    @ObservationIgnored var rumbleStrengthChosen: (@MainActor (Int) -> Void)?
     /// Camera cutout's Beside the cutout on a screen that has one (#166): the picture keeps out of the safe area at the sides,
     /// whose band stays black (Android: margins on the stream container).
     var besideCutout = false
@@ -941,7 +942,7 @@ final class StreamController {
             return .rows(touchControlRows)
         case .mouse:
             return .rows(mouseRows)
-        case .rumble:
+        case .rumble, .touchRumble:
             return .rows(rumbleRows)
         case .keys:
             let pills = specialKeys.enumerated().map { index, option in
@@ -1346,7 +1347,7 @@ final class StreamController {
     /// Where the focus starts on [page]: the row that opened the page above it is handled by ``go(_:)``; the Rumble page starts
     /// on the active preset (StreamMenuRoot.kt:663-664), the others on their first item.
     private func firstFocus(_ page: MenuPage) -> String {
-        if page == .rumble { return StreamMenuState.rowID(Self.rumbleRowID(rumbleConfiguration.profile)) }
+        if page == .rumble || page == .touchRumble { return StreamMenuState.rowID(Self.rumbleRowID(rumbleConfiguration.profile)) }
         if page == .bitrate { bitrateRequested = min(max(currentBitrateKbps, Self.bitrateRange.lowerBound), Self.bitrateRange.upperBound) }
         return menuContent(page).ids.first ?? StreamMenuState.backID
     }
@@ -1463,7 +1464,7 @@ final class StreamController {
     /// Tells the input whether the touch controls are controller 0 now, and whether its rumble plays on the device.
     private func syncTouchControls() {
         guard let input, let geranos else { return }
-        input.onScreenRumble = geranos.enabled && geranos.values.bool(.geranosHaptics)
+        input.onScreenRumble = geranos.enabled && geranos.values.bool(.geranosRumble)
         input.setOnScreenControls(geranos.enabled ? geranos.state : nil)
     }
 
@@ -1475,15 +1476,16 @@ final class StreamController {
         guard let geranos else { return [] }
         var values = geranos.values
         values.set(.geranos, .bool(touchControlsOn))
-        return GeranosPrefs.rows(values).compactMap { key in
-            guard let spec = SettingsCatalog.spec(key.rawValue) else { return nil }
+        return GeranosPrefs.rows(values, haptics: capabilities.haptics).compactMap { id in
+            if GeranosPrefs.places[id] != nil { return touchRumbleRow(id) }
+            guard let key = SettingKey(rawValue: id), let spec = SettingsCatalog.spec(id) else { return nil }
             @MainActor func set(_ value: StoredSetting) { setTouchControl(key, value) }
             switch spec.kind {
             case .toggle:
                 let on = values.bool(key), main = key == .geranos
                 return StreamMenuRow(
                     id: spec.id, icon: spec.icon, label: main ? L("stream_menu_row_enabled") : spec.label, value: .toggle(on),
-                    help: main ? L("stream_help_touch_controls") : spec.help ?? "", activate: { set(.bool(!on)) })
+                    enabled: key != .geranosRumble || rumbleConfiguration.enabled, help: main ? L("stream_help_touch_controls") : spec.help ?? "", activate: { set(.bool(!on)) })
             case .choice(let choices):
                 let selected = choices.firstIndex { $0.value == values.text(key) } ?? 0
                 @MainActor func pick(_ index: Int) { set(.text(choices[(index % choices.count + choices.count) % choices.count].value)) }
@@ -1500,12 +1502,27 @@ final class StreamController {
         }
     }
 
+    /// Rumble feel, which opens the presets, and Device rumble strength on the Touch page: the vibration section's own settings in a second place.
+    private func touchRumbleRow(_ id: String) -> StreamMenuRow {
+        let enabled = rumbleConfiguration.enabled
+        guard id == GeranosPrefs.feelRow else {
+            return StreamMenuRow(
+                id: id, icon: Symbols.strength, label: L("title_seekbar_vibrate_fallback_strength"),
+                value: .slider(value: rumbleConfiguration.deviceStrength, range: 1...200, step: 1, unit: "%"), enabled: enabled,
+                help: L("help_seekbar_vibrate_fallback_strength"), activate: {}, set: { [self] in setRumbleStrength($0) })
+        }
+        return StreamMenuRow(
+            id: id, icon: Symbols.preset, label: L("stream_menu_row_rumble_feel"),
+            value: .text(L(rumbleConfiguration.activePreset?.labelKey ?? "debug_preset_custom")), enabled: enabled, help: L("help_list_rumble_feel"),
+            activate: { [self] in openMenuPage(.touchRumble) })
+    }
+
     /// A row of the Touch page: the running controls take it at once, and it is kept for the game, or in the PlayStation settings on a
     /// console (`setTouchControl`).
     func setTouchControl(_ key: SettingKey, _ value: StoredSetting) {
         guard let geranos else { return }
         geranos.set(key, value)
-        if key == .geranos { syncTouchControls() }
+        if key == .geranos || key == .geranosRumble { syncTouchControls() }
         guard menuVariant.isConsole else {
             saveMenuSettings?([key: value])
             return
@@ -1618,6 +1635,11 @@ final class StreamController {
     func setRumbleIntensity(_ value: Int) {
         rumbleConfiguration.controllerIntensity = value / 5 * 5
         rumbleIntensityChosen?(rumbleConfiguration.controllerIntensity)
+    }
+
+    func setRumbleStrength(_ value: Int) {
+        rumbleConfiguration.deviceStrength = value
+        rumbleStrengthChosen?(rumbleConfiguration.deviceStrength)
     }
 
     func setVideoScaleMode(_ mode: VideoScaleMode) {

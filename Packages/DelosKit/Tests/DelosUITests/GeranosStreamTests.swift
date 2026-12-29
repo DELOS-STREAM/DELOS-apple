@@ -91,13 +91,14 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
 @MainActor
 @Suite struct GeranosStreamTests {
     /// A stream with DELOS Geranos on, one point of the surface a tenth of a millimetre.
-    private func geranos() async -> (StreamController, TouchSteps, GeranosControls) {
+    private func geranos(haptics: Bool = false) async -> (StreamController, TouchSteps, GeranosControls) {
         var values = StreamSettings()
         values.set(.geranos, .bool(true))
         let geranos = GeranosControls(values: values)
         geranos.layOut(size: CGSize(width: 1500, height: 700), insets: EdgeInsets(), mmPerPoint: 0.1)
         let steps = TouchSteps()
-        let controller = StreamController(geranos: geranos) { steps }
+        let controller = StreamController(
+            capabilities: StreamMenuCapabilities(systemKeyboard: true, brightness: true, touchscreen: true, haptics: haptics), geranos: geranos) { steps }
         controller.start(display: DisplayInfo(pixelWidth: 1500, pixelHeight: 700, maxFramesPerSecond: 60))
         for _ in 0..<500 where controller.phase != .streaming { try? await Task.sleep(for: .milliseconds(2)) }
         controller.loaderEnded()
@@ -142,5 +143,26 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
         try #require(row(.geranos)).activate()
         #expect(!controller.touchControlsOn && kept[.geranos] == .bool(false) && row(.geranosLayout) == nil)
         #expect(steps.sink.controllers.last?.mask == 0, "controller 0 left the PC's mask")
+    }
+
+    /// The Touch page's vibration rows change the running stream at once, and each keeps its own setting.
+    @Test func theTouchPagesVibrationRowsAreTheStreamsOwn() async throws {
+        let (pad, _, _) = await geranos()
+        guard case let .rows(without) = pad.menuContent(.touch) else { Issue.record("rows"); return }
+        #expect(!without.contains { GeranosPrefs.vibrates($0.id) }, "without a motor there are none")
+        let (controller, _, geranos) = await geranos(haptics: true)
+        func rows() -> [StreamMenuRow] {
+            guard case let .rows(rows) = controller.menuContent(.touch) else { return [] }
+            return rows
+        }
+        var strength: Int?, kept: [SettingKey: StoredSetting] = [:]
+        controller.rumbleStrengthChosen = { strength = $0 }
+        controller.saveMenuSettings = { kept.merge($0) { _, new in new } }
+        try #require(rows().first { $0.id == GeranosPrefs.strengthRow }).set?(60)
+        #expect(controller.rumbleConfiguration.deviceStrength == 60 && strength == 60)
+        try #require(rows().first { $0.id == SettingKey.geranosRumble.rawValue }).activate()
+        #expect(kept[.geranosRumble] == .bool(false) && !geranos.values.bool(.geranosRumble))
+        #expect(!rows().contains { GeranosPrefs.places[$0.id] != nil })
+        #expect(MenuPage.touchRumble.parent == .touch && controller.menuContent(.touchRumble).ids == controller.menuContent(.rumble).ids)
     }
 }

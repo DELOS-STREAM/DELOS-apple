@@ -1,6 +1,7 @@
 import CoreGraphics
 import DelosCore
 import DelosData
+import DelosInput
 import SwiftUI
 import Testing
 @testable import DelosUI
@@ -398,12 +399,30 @@ import Testing
 
     @Test func offOnlyItsSwitchShows() {
         let phone = StreamDevice(pixelWidth: 2796, pixelHeight: 1290, maxFramesPerSecond: 120, decodable: [], touchscreen: true, haptics: true)
-        let own = Set(GeranosPrefs.keys.map(\.rawValue) + [StreamSettingsForm.oscPreview])
+        let own = Set(GeranosPrefs.keys.map(\.rawValue) + [GeranosPrefs.feelRow, GeranosPrefs.strengthRow, StreamSettingsForm.oscPreview])
         func rows(_ values: [SettingKey: StoredSetting]) -> [String] {
             StreamSettingsForm(settings: settings(values), device: phone).rows(.controls).groupedBySection().map(\.id).filter(own.contains)
         }
         #expect(rows([:]) == ["checkbox_geranos"])
-        #expect(rows([.geranos: .bool(true)]) == GeranosPrefs.keys.map(\.rawValue) + [StreamSettingsForm.oscPreview])
+        #expect(rows([.geranos: .bool(true)]) == GeranosPrefs.keys.map(\.rawValue) + [GeranosPrefs.feelRow, GeranosPrefs.strengthRow, StreamSettingsForm.oscPreview])
+        #expect(!rows([.geranos: .bool(true), .geranosRumble: .bool(false)]).contains(GeranosPrefs.feelRow))
+    }
+
+    /// Rumble feel and Device rumble strength are the vibration section's own settings in a second place.
+    @Test func theVibrationRowsChangeTheSameSettings() throws {
+        let phone = StreamDevice(pixelWidth: 2796, pixelHeight: 1290, maxFramesPerSecond: 120, decodable: [], touchscreen: true, haptics: true)
+        var form = StreamSettingsForm(settings: settings([.geranos: .bool(true)]), device: phone)
+        func row(_ id: String) -> SettingRow? { form.rows(.controls).first { $0.id == id } }
+        form.pick(GeranosPrefs.feelRow, option: 1)
+        form.slide(GeranosPrefs.strengthRow, to: 150)
+        form.step(GeranosPrefs.strengthRow, by: 1)
+        #expect(form.settings.rumble.profile == RumblePreset.allCases[1] && form.settings.rumble.deviceStrength == 151)
+        #expect(row(GeranosPrefs.strengthRow)?.value == row(StreamSettingsForm.rumbleStrength)?.value && row(GeranosPrefs.feelRow)?.value == row(StreamSettingsForm.rumbleFeel)?.value)
+        #expect(row(GeranosPrefs.strengthRow)?.enabled == true, "also where a gamepad's rumble does not play here")
+        form.settings.rumble.enabled = false
+        #expect(row(GeranosPrefs.strengthRow)?.enabled == false && row(SettingKey.geranosRumble.rawValue)?.enabled == false)
+        let pad = StreamSettingsForm(settings: form.settings, device: StreamDevice(pixelWidth: 2752, pixelHeight: 2064, maxFramesPerSecond: 120, decodable: [], touchscreen: true))
+        #expect(!pad.rows(.controls).contains { GeranosPrefs.vibrates($0.id) }, "an iPad has no motor")
     }
 
     @Test func aRowShowsOnlyWhereItDoesSomething() {

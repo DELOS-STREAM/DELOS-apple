@@ -54,10 +54,12 @@ struct StreamMenuCapabilities: Equatable, Sendable {
     var brightness: Bool
     /// The stream has a touchscreen (iPhone and iPad): the Touch tile, and More offers Zoom and Touch sensitivity.
     var touchscreen = false
+    /// The device has a haptic motor: the touch controls' rows for it.
+    var haptics = false
 
     static let platform: StreamMenuCapabilities = {
         #if os(iOS)
-        StreamMenuCapabilities(systemKeyboard: true, brightness: true, touchscreen: true)
+        StreamMenuCapabilities(systemKeyboard: true, brightness: true, touchscreen: true, haptics: DeviceHardware.haptics)
         #else
         StreamMenuCapabilities(systemKeyboard: false, brightness: false)
         #endif
@@ -72,6 +74,8 @@ struct StreamMenuCapabilities: Equatable, Sendable {
 /// What the popover above the dock shows; ``main`` is no popover (the dock alone). `MenuPage` of StreamMenuLayout.kt:26.
 enum MenuPage: Equatable, Sendable {
     case main, more, keys, commands, overlay, brightness, bitrate, upscaler, frameGeneration, touch, mouse, rumble
+    /// The presets of the Rumble feel, from the touch controls' page.
+    case touchRumble
     case category(StreamMoreSection)
 
     /// The page B goes back to: the dock for the pages of a tile, More for the pages that More opens.
@@ -81,6 +85,7 @@ enum MenuPage: Equatable, Sendable {
         case .keys, .mouse: .category(.input)
         case .commands: .category(.pc)
         case .rumble: .category(.controller)
+        case .touchRumble: .touch
         case .category: .more
         case .more, .overlay, .brightness, .bitrate, .upscaler, .frameGeneration, .touch: .main
         }
@@ -96,7 +101,7 @@ enum MenuPage: Equatable, Sendable {
         case .bitrate: .bitrate
         case .upscaler: .upscaler
         case .frameGeneration: .frameGeneration
-        case .touch: .touch
+        case .touch, .touchRumble: .touch
         }
     }
 
@@ -112,6 +117,7 @@ enum MenuPage: Equatable, Sendable {
         case .commands: .commands
         case .mouse: .mouseMode
         case .rumble: .rumble
+        case .touchRumble: .touchRumbleFeel
         case .category(let category): category.rowID
         default: nil
         }
@@ -135,6 +141,7 @@ enum MenuRowID: String, Sendable {
     case mouseMode = "more-mouse-mode"
     case systemKeyboard = "more-system-keyboard"
     case touchSensitivity = "more-touch-sensitivity"
+    case touchRumbleFeel = "geranos_rumble_feel"
     case rumble = "more-rumble"
     case gyroSmoothing = "more-gyro-smoothing"
     case ambient = "more-ambient"
@@ -312,7 +319,7 @@ enum StreamMenuLayout {
         case .bitrate: 860.0
         case .upscaler: 980.0
         case .frameGeneration: 920.0
-        case .more, .category, .keys, .commands, .mouse, .rumble, .touch: 920.0
+        case .more, .category, .keys, .commands, .mouse, .rumble, .touch, .touchRumble: 920.0
         }
         // A stage narrower than the card keeps its margins and the card gets what is left
         return min(natural, stageWidth - 2 * margin)
