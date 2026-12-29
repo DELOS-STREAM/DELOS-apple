@@ -361,3 +361,14 @@ import VideoToolbox
     }
 }
 #endif
+
+@Suite struct TunnelFramesTests {
+    /// The handlers may come out of order; a frame's time is the step to the next one shown.
+    @Test func theLineTellsAverageLateAndWorst() {
+        let frames = TunnelFrames()
+        #expect(frames.isEmpty && frames.line == "0x0: frame not known, GPU not known")
+        for at in [0.030, 0.010, 0.020, 0.060] { frames.shown(at: at) }
+        for gpu in [0.002, 0.004, 0] { frames.gpu(gpu) }
+        #expect(frames.line == "0x0: frame avg 16.67 p95 30.00 worst 30.00 ms (3), GPU avg 3.00 p95 4.00 worst 4.00 ms (2)")
+    }
+}

@@ -1755,6 +1755,10 @@ public struct DelosRoot: View {
             return
         }
         if navigator.current == .deviceBenchmark { return }
+        #if DEBUG
+        // Nothing else may use the GPU beside it
+        if TunnelBenchmark.asked { return }
+        #endif
         try? await Task.sleep(for: GpuFitRunner.prewarmDelay)
         guard !Task.isCancelled else { return }
         #if !os(tvOS)
@@ -2018,6 +2022,8 @@ public struct DelosRoot: View {
                 StatisticsHealthPreview()
             } else if DemoHarness.on, UserDefaults.standard.string(forKey: "DelosScreen") == "tunnel" {
                 TunnelPreview()
+            } else if TunnelBenchmark.asked {
+                TunnelBenchmark { navigator.reset(to: .start, focus: actions.startFocus()) }
             } else if DemoHarness.on, UserDefaults.standard.string(forKey: "DelosScreen") == "tidedock" {
                 PlayStationMenuDemo(focus: entry.focus, variant: .pc).overVideoColors()
             } else if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {

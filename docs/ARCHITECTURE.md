@@ -1884,6 +1884,12 @@ the tunnel: they fly with it and have a small motion of their own, are hidden by
 - **Looking at one:** `-DelosDemo YES -DelosScreen tunnel -DelosTunnel <name>` holds it at one moment or flies a whole start (`TunnelPreview`).
   With `swift test --filter TunnelRendererTests`, `DELOS_TUNNEL_SHOTS=<folder> DELOS_TUNNEL_FRAMES=<frames.json>` draws the prototype's reference
   pictures and `DELOS_TUNNEL_BENCH=1` measures the GPU's time per frame on the Mac.
+- **Measuring a device** (debug builds, the device unlocked; `TunnelBenchmark`): every tunnel flies for ten seconds (`-DelosTunnelSeconds <n>`) over
+  the whole window at full speed. A line for each tells the time between shown frames and the GPU's time (average, 95th percentile, worst; how many)
+  and the heat; the last line is `done`, then the app stands on its start screen and Ctrl-C ends the command. A simulator does not tell when a frame
+  is shown.
+
+      xcrun devicectl device process launch --console --terminate-existing --device <id> io.github.meitoncz.delos.debug -- -DelosDemo YES -DelosMuteMedia YES -DelosScreen tunnelbenchmark
 
 GPU time per frame at full speed, tunnel and particles, on the build Mac (Apple M6, 2026-12-29; average, ms; no iPhone or iPad measured yet). Android
 draws fewer particles where a device cannot keep up (`TunnelBudget`); nothing here has shown that need.

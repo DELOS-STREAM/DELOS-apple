@@ -177,6 +177,11 @@ final class TunnelRenderer: @unchecked Sendable {
         }
     }
 
+    #if DEBUG
+    /// Who measures the frames (``TunnelBenchmark``).
+    let probe = Mutex<TunnelFrames?>(nil)
+    #endif
+
     private let queue = DispatchQueue(label: "io.github.meitoncz.delos.launch-tunnel", qos: .userInteractive)
     // Only on the queue
     private var world: World?
@@ -220,6 +225,9 @@ final class TunnelRenderer: @unchecked Sendable {
             return false
         }
         try encode(world, output.tunnel, colours, frame, into: drawable.texture, buffer)
+        #if DEBUG
+        probe.withLock { $0 }?.watch(buffer, drawable)
+        #endif
         buffer.present(drawable)
         let first = !output.drawn
         if first { buffer.addCompletedHandler { done in if done.status == .completed { self.queue.async { output.shown() } } } }
