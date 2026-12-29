@@ -617,7 +617,7 @@ private struct CloudDuoPanel: View {
 
 // MARK: Tabs and tools
 
-/// The tabs and the tools at their end (`CloudTabs`). Tabs give way to the tools: the shoulder badges go first, then the others' counts.
+/// The tabs and the tools at their end (`CloudTabs`). Where the room is short the shoulder badges go first, then the switch's words, then the tabs scroll.
 private struct CloudTabs: View {
     let model: XboxCloudModel
     @Environment(\.stage) private var stage

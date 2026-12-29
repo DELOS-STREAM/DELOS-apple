@@ -99,7 +99,8 @@ zoomed bars.
 ### iPhone Duo
 
 iPhone Duo has a layout of its own, built from the window it reports; every other device has none (`Environment(\.duo)` is nil) and is
-laid out as before. The rules of its look are in DELOS for Android's `docs/DESIGN_SYSTEM.md`, "iPhone Duo".
+laid out as before. The rules of its look are in DELOS for Android's `docs/DESIGN_SYSTEM.md`, "iPhone Duo"; how to build a new screen for it is in
+[IPHONE_DUO.md](IPHONE_DUO.md).
 
 - **What it is.** `DuoProbe` reports the window's size, safe area, fold and camera (`UIView.reservedRegions`, iOS 27.1) to `DuoDevice`. A phone's
   window whose shorter side is over `OrientationRule.largestPhoneSide` is iPhone Duo's, unless the system says the device has no hinge or the
