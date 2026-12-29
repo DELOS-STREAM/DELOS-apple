@@ -463,7 +463,8 @@ struct CappedWidth: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+        // A hair more than its own width: rounded to the pixels of the screen that can be a little less than the text takes on one line
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: Swift.min(bounds.width + 1, Swift.max(max, bounds.width)), height: bounds.height))
     }
 }
 

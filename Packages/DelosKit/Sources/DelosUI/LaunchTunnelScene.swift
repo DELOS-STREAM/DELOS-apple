@@ -220,7 +220,7 @@ struct TunnelPreview: View {
                 TimelineView(.animation) { _ in
                     let time = LaunchDirector.now() - started
                     LaunchScene(
-                        card: LaunchCard(title: "Skyward Echoes", parameters: "1920 × 1080 · HEVC · 60 FPS · SDR", greeting: "…", playStation: playStation),
+                        card: LaunchCard(title: "Skyward Echoes", parameters: "1920 × 1080 · HEVC · 60 FPS · SDR", greeting: "…", side: playStation ? .playStation : .pc),
                         line: nil, progress: Self.steps.last { time >= $0.0 }?.1 ?? 0,
                         opening: LaunchLook.unit((time - Self.opens) / LaunchLook.openingSeconds), time: time, run: run, tunnel: tunnel)
                 }

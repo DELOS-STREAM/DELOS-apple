@@ -34,6 +34,8 @@ enum XboxTexts {
             stream_loader_lines_xbox_wake_0 Waking %1$@
             stream_loader_lines_xbox_wake_1 Knocking on %1$@’s door
             stream_loader_lines_xbox_wake_2 Pressing the XBOX button on %1$@ from afar
+            stream_result_connecting_console Something went wrong while connecting to the console.
+            stream_result_ended_console The connection to the console ended unexpectedly.
             stream_tour_more_xbox **%1$@** holds the rest, like the XBOX button and rumble.
             xbox_account Microsoft account
             xbox_account_none No Microsoft account signed in
@@ -139,6 +141,8 @@ enum XboxTexts {
             stream_loader_lines_xbox_wake_0 Budím %1$@
             stream_loader_lines_xbox_wake_1 Klepu na %1$@
             stream_loader_lines_xbox_wake_2 Mačkám tlačítko XBOX na %1$@ na dálku
+            stream_result_connecting_console Při připojování ke konzoli se něco pokazilo.
+            stream_result_ended_console Spojení s konzolí neočekávaně skončilo.
             stream_tour_more_xbox **%1$@** skrývá zbytek, třeba tlačítko XBOX a vibrace.
             xbox_account Účet Microsoft
             xbox_account_none Nepřihlášený účet Microsoft
@@ -244,6 +248,8 @@ enum XboxTexts {
             stream_loader_lines_xbox_wake_0 Wecke %1$@ auf
             stream_loader_lines_xbox_wake_1 Klopfe bei %1$@ an
             stream_loader_lines_xbox_wake_2 Drücke aus der Ferne die XBOX-Taste von %1$@
+            stream_result_connecting_console Beim Verbinden mit der Konsole ist etwas schiefgelaufen.
+            stream_result_ended_console Die Verbindung zur Konsole wurde unerwartet beendet.
             stream_tour_more_xbox **%1$@** enthält den Rest, etwa die XBOX-Taste und die Vibration.
             xbox_account Microsoft-Konto
             xbox_account_none Kein Microsoft-Konto angemeldet
@@ -349,6 +355,8 @@ enum XboxTexts {
             stream_loader_lines_xbox_wake_0 Despertando %1$@
             stream_loader_lines_xbox_wake_1 Llamando a la puerta de %1$@
             stream_loader_lines_xbox_wake_2 Pulsando a distancia el botón XBOX de %1$@
+            stream_result_connecting_console Algo ha fallado al conectar con la consola.
+            stream_result_ended_console La conexión con la consola ha terminado de forma inesperada.
             stream_tour_more_xbox **%1$@** guarda el resto, como el botón XBOX y la vibración.
             xbox_account Cuenta de Microsoft
             xbox_account_none Sin cuenta de Microsoft
@@ -454,6 +462,8 @@ enum XboxTexts {
             stream_loader_lines_xbox_wake_0 Je réveille %1$@
             stream_loader_lines_xbox_wake_1 Je frappe à la porte de %1$@
             stream_loader_lines_xbox_wake_2 J’appuie à distance sur le bouton XBOX de %1$@
+            stream_result_connecting_console Un problème est survenu pendant la connexion à la console.
+            stream_result_ended_console La connexion à la console s’est interrompue de façon inattendue.
             stream_tour_more_xbox **%1$@** regroupe le reste, comme le bouton XBOX et les vibrations.
             xbox_account Compte Microsoft
             xbox_account_none Aucun compte Microsoft connecté
@@ -559,6 +569,8 @@ enum XboxTexts {
             stream_loader_lines_xbox_wake_0 %1$@ を起動中
             stream_loader_lines_xbox_wake_1 %1$@ をノック中
             stream_loader_lines_xbox_wake_2 %1$@ の XBOX ボタンを遠くから押しています
+            stream_result_connecting_console 本体への接続中に問題が発生しました。
+            stream_result_ended_console 本体との接続が予期せず終了しました。
             stream_tour_more_xbox **%1$@**にはその他の機能があります。XBOX ボタン、振動など。
             xbox_account Microsoft アカウント
             xbox_account_none Microsoft アカウント未サインイン
@@ -664,6 +676,8 @@ enum XboxTexts {
             stream_loader_lines_xbox_wake_0 %1$@을(를) 깨우는 중
             stream_loader_lines_xbox_wake_1 %1$@의 문을 두드리는 중
             stream_loader_lines_xbox_wake_2 멀리서 %1$@의 XBOX 버튼을 누르는 중
+            stream_result_connecting_console 콘솔에 연결하는 중 문제가 생겼어요.
+            stream_result_ended_console 콘솔과의 연결이 예기치 않게 끊어졌어요.
             stream_tour_more_xbox **%1$@**: XBOX 버튼, 진동 같은 나머지 기능이 있어요.
             xbox_account Microsoft 계정
             xbox_account_none Microsoft 계정에 로그인하지 않음
@@ -769,6 +783,8 @@ enum XboxTexts {
             stream_loader_lines_xbox_wake_0 Acordando o %1$@
             stream_loader_lines_xbox_wake_1 Batendo na porta do %1$@
             stream_loader_lines_xbox_wake_2 Apertando de longe o botão XBOX do %1$@
+            stream_result_connecting_console Algo deu errado ao conectar ao console.
+            stream_result_ended_console A conexão com o console terminou inesperadamente.
             stream_tour_more_xbox **%1$@** reúne o resto, como o botão XBOX e a vibração.
             xbox_account Conta Microsoft
             xbox_account_none Nenhuma conta Microsoft conectada
@@ -874,6 +890,8 @@ enum XboxTexts {
             stream_loader_lines_xbox_wake_0 Пробуджую %1$@
             stream_loader_lines_xbox_wake_1 Стукаю до %1$@
             stream_loader_lines_xbox_wake_2 Натискаю кнопку XBOX на %1$@ здалеку
+            stream_result_connecting_console Щось пішло не так під час підключення до консолі.
+            stream_result_ended_console З’єднання з консоллю несподівано обірвалося.
             stream_tour_more_xbox **%1$@** містить решту, як-от кнопку XBOX і вібрацію.
             xbox_account Обліковий запис Microsoft
             xbox_account_none Немає входу в Microsoft
@@ -979,6 +997,8 @@ enum XboxTexts {
             stream_loader_lines_xbox_wake_0 正在唤醒 %1$@
             stream_loader_lines_xbox_wake_1 正在敲 %1$@ 的门
             stream_loader_lines_xbox_wake_2 正在远程按下 %1$@ 的 XBOX 按钮
+            stream_result_connecting_console 连接主机时出了点问题。
+            stream_result_ended_console 与主机的连接意外结束。
             stream_tour_more_xbox **%1$@**：其余功能都在这里，例如 XBOX 按钮和振动。
             xbox_account Microsoft账户
             xbox_account_none 未登录Microsoft账户

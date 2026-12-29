@@ -4,6 +4,9 @@ import DelosCore
 import DelosData
 import DelosHost
 import DelosInput
+#if DELOS_XBOX
+import DelosXbox
+#endif
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -224,6 +227,25 @@ enum DemoHarness {
         // The cloud's page with the invented games of -DelosXboxLibrary <state>
         case "xboxcloud": navigator.reset(to: .start, focus: actions.startFocus()); navigator.push(.xboxCloud, focus: XboxCloudOpening.first)
         #endif
+        #if DELOS_XBOX
+        // -DelosScreen xbox-notice, xbox-code, xbox-consoles, xbox-problem (-DelosXboxProblem <name>), xbox-settings
+        case "xbox-notice": navigator.push(.xbox(.notice(.console)), focus: XboxPages.first)
+        case "xbox-code": navigator.push(.xbox(.code(.console)), focus: XboxPages.first)
+        case "xbox-consoles": navigator.push(.xbox(.consoles))
+        case "xbox-problem":
+            let name = UserDefaults.standard.string(forKey: "DelosXboxProblem")
+            navigator.push(.xbox(.problem(XboxProblemPage.allCases.first { "\($0)" == name } ?? .off, console: "Obývák", details: "session · CONSOLE_OFFLINE")), focus: ResultFocus.retry)
+        case "xbox-settings": navigator.push(.xboxSettings)
+        // A stream without a console (``XboxStreamDemo``)
+        case "xbox-stream":
+            #if DELOS_XBOX_CLOUD
+            if UserDefaults.standard.bool(forKey: "DelosXboxStreamCloud") {
+                navigator.push(.xboxStream(target: XboxTarget(.cloud, "GAME").text, name: "Skyward Echoes"))
+                break
+            }
+            #endif
+            navigator.push(.xboxStream(target: XboxTarget.console("DEMO").text, name: "Obývák"))
+        #endif
         case "pssettings": navigator.push(.playStationSettings(ps5: true))
         case "phonekey": navigator.push(.phoneKey)
         case "reportcode", "reportcode:log":
@@ -386,7 +408,7 @@ enum DemoHarness {
             return true
         }
         guard name == "streammenu" else { return false }
-        if case .stream = navigator.current { router.route(.options, repeatCount: 0, fromRemote: true) }
+        if navigator.current.isStream { router.route(.options, repeatCount: 0, fromRemote: true) }
         return true
     }
 

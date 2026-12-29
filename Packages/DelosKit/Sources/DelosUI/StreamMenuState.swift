@@ -167,14 +167,14 @@ enum StreamMoreSection: String, CaseIterable, Sendable {
         (.pc, ["more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager"])
     ]
 
-    static func categories(_ rows: [StreamMenuRow], playStation: Bool) -> [StreamMoreSection] {
-        (playStation ? consoleGroups : pcGroups).compactMap { category, ids in
+    static func categories(_ rows: [StreamMenuRow], console: Bool) -> [StreamMoreSection] {
+        (console ? consoleGroups : pcGroups).compactMap { category, ids in
             ids.contains(where: { id in rows.contains(where: { $0.id == id }) }) ? category : nil
         }
     }
 
-    func rows(in rows: [StreamMenuRow], playStation: Bool) -> [StreamMenuRow] {
-        let ids = (playStation ? Self.consoleGroups : Self.pcGroups).first { $0.0 == self }?.1 ?? []
+    func rows(in rows: [StreamMenuRow], console: Bool) -> [StreamMenuRow] {
+        let ids = (console ? Self.consoleGroups : Self.pcGroups).first { $0.0 == self }?.1 ?? []
         return ids.compactMap { id in rows.first { $0.id == id } }
     }
 }

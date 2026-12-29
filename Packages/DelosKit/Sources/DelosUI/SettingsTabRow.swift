@@ -87,6 +87,9 @@ struct TabRow<ID: Hashable>: View {
             }
         }
         .fixedSize()
+        // A new row once the labels go or come. They can do both within one frame (iPhone Duo's poses measure the header anew), and SwiftUI then
+        // drops the second change of the places: the pill and the row's width stayed those of the icons
+        .id(collapse)
         // In a scrolling row's faded edges the tabs and the selected tab's pill dissolve as one (``EdgeDissolve``): a touch tab is
         // no ``FocusItem``, which would dissolve itself, and the pill lies behind the tabs
         .edgeDissolveItem(room: EdgeDissolve.focusRoom)
@@ -208,6 +211,7 @@ struct TabRow<ID: Hashable>: View {
         }
         .fixedSize()
         .onGeometryChange(for: Double.self) { $0.size.width } action: { natural = $0 }
+        .id(collapse)
         .hidden()
         .allowsHitTesting(false)
         .accessibilityHidden(true)

@@ -21,7 +21,7 @@ import import_android as android  # noqa: E402
 FILE = android.ROOT / "Packages/DelosKit/Sources/DelosUI/Xbox/XboxTexts.swift"
 RESOURCES = ("strings_xbox.xml", "strings_xbox_cloud.xml")
 # Texts of the part that stand in other resource files
-ELSEWHERE = ("hint_xbox_back", "stream_tour_more_xbox")
+ELSEWHERE = ("hint_xbox_back", "stream_tour_more_xbox", "stream_result_connecting_console", "stream_result_ended_console")
 # Of the cloud, though their names do not say so
 CLOUD = {"xbox_game_pass", "xbox_notice", "xbox_time", "xbox_tour_quit_game", "xbox_menu_quit_game", "xbox_menu_help_quit_game",
          "xbox_idle_warning", "xbox_side_left", "xbox_settings_bitrate_note"}

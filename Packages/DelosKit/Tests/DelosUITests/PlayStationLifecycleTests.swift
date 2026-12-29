@@ -32,7 +32,9 @@ import Testing
     var microphoneAvailable = false
     var microphoneMuted = false
     init(_ calls: ConsoleCalls) { self.calls = calls }
-    func restMode() async { await Task.yield(); calls.values.append("rest") }
+    func restMode() async -> Bool { await Task.yield(); calls.values.append("rest"); return rests }
+    var rests = true
+    var leavingQuits = false
     func create() { calls.values.append("create") }
     func setMicrophoneMuted(_ muted: Bool) { microphoneMuted = muted }
     func setGyroAim(_ mode: String) {}
@@ -65,6 +67,42 @@ private func eventually(_ condition: @MainActor () -> Bool) async {
 private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFramesPerSecond: 120)
 
 @MainActor struct PlayStationLifecycleTests {
+    #if DELOS_XBOX
+    /// A console that refuses to sleep keeps its stream; one that takes the command is left, not quit (`StreamMenu.android.kt:716-722`).
+    @Test func aConsoleIsAskedToSleepBeforeItsStreamEnds() async {
+        for rests in [false, true] {
+            let calls = ConsoleCalls(), actions = ConsoleActions(calls), controller = StreamController { ConsoleSteps(calls) }
+            actions.rests = rests
+            controller.menuVariant = .xbox
+            controller.playStationActions = actions
+            var toasts: [String] = []
+            controller.toast = { text, _, _ in toasts.append(text) }
+            controller.start(display: display)
+            await eventually { controller.phase == .streaming }
+            await controller.leave(quit: true)
+            #expect(calls.values.filter { $0 != "stop" } == ["rest"])
+            #expect((controller.phase == .streaming) == !rests)
+            #expect(toasts == (rests ? [] : [L("xbox_menu_sleep_failed")]))
+            if !rests { await controller.leave(quit: false) }
+        }
+    }
+
+    #if DELOS_XBOX_CLOUD
+    /// A game of the cloud has one way out, which quits it: nothing is asked to sleep.
+    @Test func leavingAGameOfTheCloudQuitsIt() async {
+        let calls = ConsoleCalls(), actions = ConsoleActions(calls), controller = StreamController { ConsoleSteps(calls) }
+        actions.leavingQuits = true
+        controller.menuVariant = .xbox
+        controller.playStationActions = actions
+        #expect(!controller.tiles.contains(.disconnect) && controller.tiles.last == .quit)
+        controller.start(display: display)
+        await eventually { controller.phase == .streaming }
+        await controller.leave(quit: true)
+        #expect(controller.phase == .ended && calls.values.contains("stop") && !calls.values.contains("quit"))
+    }
+    #endif
+    #endif
+
     @Test func h264SelectionAndConsoleResolutionAreRespected() {
         let suite = "ps-routing-test-\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!

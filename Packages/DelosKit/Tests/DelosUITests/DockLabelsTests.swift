@@ -9,11 +9,11 @@ import Testing
     /// Advances of Figtree SemiBold (figtree.ttf at weight 600, fontTools, no kerning) in em for the characters the labels use.
     /// Figtree has no Cyrillic, CJK or Hangul: Cyrillic is taken at 0.6 em (the fallback font, estimated), CJK and Hangul at 1 em.
     private static let advances: [Character: Double] = {
-        let chars = Array(" -.ABCDEFGHJKLMOPQRSTUVabcdefghijklmnopqrstuvyzáéíóýčůž’")
+        let chars = Array(" -.ABCDEFGHJKLMOPQRSTUVabcdefghijklmnopqrstuvyzáéíóýčůž’ã")
         let em: [Double] = [
             0.242, 0.412, 0.233, 0.7, 0.612, 0.723, 0.695, 0.59, 0.55, 0.75, 0.75, 0.538, 0.644, 0.53, 0.853, 0.783, 0.594, 0.785, 0.638, 0.609,
             0.572, 0.705, 0.711, 0.524, 0.592, 0.544, 0.592, 0.551, 0.384, 0.595, 0.565, 0.25, 0.282, 0.517, 0.236, 0.863, 0.564, 0.581, 0.597,
-            0.587, 0.363, 0.466, 0.393, 0.564, 0.542, 0.556, 0.482, 0.521, 0.553, 0.25, 0.581, 0.556, 0.544, 0.564, 0.482, 0.204,
+            0.587, 0.363, 0.466, 0.393, 0.564, 0.542, 0.556, 0.482, 0.521, 0.553, 0.25, 0.581, 0.556, 0.544, 0.564, 0.482, 0.204, 0.521,
         ]
         return Dictionary(uniqueKeysWithValues: zip(chars, em))
     }()
@@ -49,13 +49,22 @@ import Testing
 
     /// The catalog's string in [language].
     private func string(_ key: String, _ language: String) -> String {
+        #if DELOS_XBOX
+        if let text = XboxTexts.texts(language)[key] { return text }
+        #endif
         guard let text = Self.catalog[key]?[language] else { Issue.record("no \(language) text for \(key)"); return key }
         return text
     }
 
+    /// Whose stream it is, and whether leaving it quits the game.
+    private struct Look {
+        let variant: StreamMenuVariant
+        var leavingQuits = false
+    }
+
     /// Every row the dock shows: a PC's and a console's (with and without Brightness), each with either name of the Pearl tile.
-    private func rows() -> [(String, [BarItem], Bool, Bool)] {
-        var rows: [(String, [BarItem], Bool, Bool)] = []
+    private func rows() -> [(String, [BarItem], Look, Bool)] {
+        var rows: [(String, [BarItem], Look, Bool)] = []
         let capabilities = StreamMenuCapabilities.platform
         let touch = StreamMenuCapabilities(systemKeyboard: true, brightness: true, touchscreen: true)
         for ps in [false, true] {
@@ -64,21 +73,33 @@ import Testing
                     ? [[.resume, .overlay, .brightness, .upscaler, .frameGeneration, .more, .disconnect, .quit],
                        [.resume, .overlay, .upscaler, .frameGeneration, .more, .disconnect, .quit], touch.tiles(for: .playStation)]
                     : [capabilities.tiles, touch.tiles]
-                for items in variants { rows.append(("\(ps ? "ps" : "pc") \(items.count) supersampling=\(supersampling)", items, ps, supersampling)) }
+                for items in variants { rows.append(("\(ps ? "ps" : "pc") \(items.count) supersampling=\(supersampling)", items, Look(variant: ps ? .playStation : .pc), supersampling)) }
             }
         }
+        #if DELOS_XBOX
+        for supersampling in [false, true] {
+            #if DELOS_XBOX_CLOUD
+            let looks = [Look(variant: .xbox), Look(variant: .xbox, leavingQuits: true)]
+            #else
+            let looks = [Look(variant: .xbox)]
+            #endif
+            for look in looks {
+                rows.append(("\(look) supersampling=\(supersampling)", touch.tiles(for: .xbox, leavingQuits: look.leavingQuits), look, supersampling))
+            }
+        }
+        #endif
         return rows
     }
 
-    private func labels(_ items: [BarItem], ps: Bool, supersampling: Bool, _ language: String) -> [String] {
-        items.map { string(DockLabels.labelKey($0, playStation: ps, supersampling: supersampling), language) }
+    private func labels(_ items: [BarItem], look: Look, supersampling: Bool, _ language: String) -> [String] {
+        items.map { string(DockLabels.labelKey($0, variant: look.variant, leavingQuits: look.leavingQuits, supersampling: supersampling), language) }
     }
 
     @Test func neighbouringLabelsKeepTheirClearanceInEveryLanguageAndSize() {
         for language in Self.languages {
             for ts in scales {
-                for (name, items, ps, supersampling) in rows() {
-                    let labels = labels(items, ps: ps, supersampling: supersampling, language)
+                for (name, items, look, supersampling) in rows() {
+                    let labels = labels(items, look: look, supersampling: supersampling, language)
                     let width = { (text: String) in self.em(text) * StreamDockLayout.labelSize * ts }
                     let fits = DockLabels.fit(oneLine: labels.map(width), twoLines: labels.map { DockLabels.twoLineWidth($0, width: width) })
                     let at = "\(language) at \(ts), \(name)"
@@ -98,8 +119,8 @@ import Testing
 
     @Test func aRowThatFitsOnOneLineKeepsIt() {
         // English at 100 %: every row as it was, one line each, the labels at their own widths
-        for (name, items, ps, supersampling) in rows() {
-            let labels = labels(items, ps: ps, supersampling: supersampling, "en")
+        for (name, items, look, supersampling) in rows() {
+            let labels = labels(items, look: look, supersampling: supersampling, "en")
             let width = { (text: String) in self.em(text) * StreamDockLayout.labelSize }
             let fits = DockLabels.fit(oneLine: labels.map(width), twoLines: labels.map { DockLabels.twoLineWidth($0, width: width) })
             #expect(fits.map(\.lines) == Array(repeating: 1, count: labels.count), "\(name)")
@@ -133,8 +154,8 @@ import Testing
         for language in Self.languages {
             let locale = Locale(identifier: language)
             for ts in scales {
-                for (name, items, ps, supersampling) in rows() {
-                    let labels = labels(items, ps: ps, supersampling: supersampling, language)
+                for (name, items, look, supersampling) in rows() {
+                    let labels = labels(items, look: look, supersampling: supersampling, language)
                     let width = { (text: String) in self.em(text) * StreamDockLayout.labelSize * ts }
                     let fits = DockLabels.fit(oneLine: labels.map(width), twoLines: labels.map { DockLabels.twoLineWidth($0, width: width) })
                     for (label, fit) in zip(labels, fits) where fit.broken {

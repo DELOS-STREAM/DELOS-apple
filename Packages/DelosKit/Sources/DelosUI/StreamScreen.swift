@@ -28,6 +28,8 @@ struct StreamScreen: View {
     let palette: Palette
     /// A PlayStation console's stream instead of a PC app's (nil: a PC).
     let playStation: PlayStationStreamTarget?
+    /// Another console's stream, whose steps are a part of their own.
+    let console: ConsoleStreamTarget?
     @Environment(HostStore.self) private var hosts
     @Environment(Navigator.self) private var navigator
     @Environment(Layers.self) private var layers: Layers?
@@ -38,8 +40,11 @@ struct StreamScreen: View {
     @State private var shutdownID: UUID?
     /// This stream's hold on the GPU benchmark (``GpuBenchmarkGate``): none runs while the stream screen is shown.
     @State private var benchmarkHold: UUID?
+    @State private var explained: (@MainActor () -> Screen?)?
+    private var isConsole: Bool { playStation != nil || console != nil }
     /// The PlayStation stream menu's actions on the running console stream.
     @State private var bridge = PlayStationActionsBridge()
+    @State private var consoleActions = ConsoleStreamActions()
     #if !os(macOS)
     @Environment(\.scenePhase) private var scenePhase
     #else
@@ -48,12 +53,12 @@ struct StreamScreen: View {
 
     init(
         hostID: String, appID: Int, profileID: String? = nil, settings: StreamSettings, palette: Palette = .delos,
-        playStation: PlayStationStreamTarget? = nil, keepSettings: @escaping @MainActor ([String: StoredSetting]) -> Void = { _ in }
+        playStation: PlayStationStreamTarget? = nil, console: ConsoleStreamTarget? = nil, keepSettings: @escaping @MainActor ([String: StoredSetting]) -> Void = { _ in }
     ) {
         self.hostID = hostID
         self.appID = appID
         self.profileID = profileID
-        let chosen = Self.streamSettings(profile: settings, console: playStation?.settings)
+        let chosen = Self.streamSettings(profile: settings, console: playStation?.settings ?? console?.settings)
         #if DEBUG
         self.settings = DemoStreamSteps.settings(chosen)
         #else
@@ -61,7 +66,8 @@ struct StreamScreen: View {
         #endif
         self.palette = palette
         self.playStation = playStation
-        self.keepSettings = playStation == nil ? keepSettings : nil
+        self.console = console
+        self.keepSettings = playStation == nil && console == nil ? keepSettings : nil
     }
 
     /// The settings a stream plays with: the profile's for a PC, the console's own PlayStation settings for a console (they
@@ -81,14 +87,14 @@ struct StreamScreen: View {
             if let controller, let renderer {
                 StreamContent(
                     controller: controller, renderer: renderer, focus: navigator.focus, hostID: hostID, appID: appID, settings: settings,
-                    palette: palette, sentFPS: Double(playStation?.request.fps ?? settings.streamFPS(refreshRate: StreamDevice.current.maxFramesPerSecond)))
+                    palette: palette, sentFPS: Double(playStation?.request.fps ?? console?.settings.fps ?? settings.streamFPS(refreshRate: StreamDevice.current.maxFramesPerSecond)))
             }
         }
         .onAppear(perform: begin)
         .onDisappear(perform: end)
         .onReceive(NotificationCenter.default.publisher(for: StreamSettingsStore.didSave)) { notification in
             guard let profileID, notification.object as? String == profileID else { return }
-            guard playStation == nil else { return }
+            guard !isConsole else { return }
             // The rumble settings of this game: the profile's with the app's own laid over them, as at the start
             let profile = StreamSettingsStore().load(profile: profileID)
             controller?.rumbleConfiguration = GameSettingsStore().load(profile: profileID, hostID: hostID, appID: appID).merged(onto: profile).rumble
@@ -97,10 +103,14 @@ struct StreamScreen: View {
             if phase == .ended {
                 // The PC ended the session on its own (a stream that was leaving or failed is not "closed by the PC")
                 if (old == .streaming || old == .connecting), controller?.endedByClient != true {
-                    let name = StreamEndMessage.name(playStation?.name ?? hosts.host(hostID)?.name, fallback: L("stream_result_default_pc"))
+                    let name = StreamEndMessage.name(playStation?.name ?? console?.name ?? hosts.host(hostID)?.name, fallback: L("stream_result_default_pc"))
                     toasts?.show(L("stream_result_host_closed", name), icon: Symbols.info)
                 }
                 navigator.back()
+            }
+            // What a console's stream ended with may have a page of its own, with what to do about it
+            if case .failed = phase, let page = explained?() {
+                return go { navigator.toStart(then: page, focus: ResultFocus.retry) }
             }
             // The result overlay shows: OPEN, and the hint bar says Select and Back to library while it is up
             if case .failed = phase { layers?.feedback?.play(.open) }
@@ -148,10 +158,10 @@ struct StreamScreen: View {
         var settings = self.settings
         settings.framePacing = StreamAb.framePacing(stored: settings.framePacing)
         // The PC's Remote Input: the stream takes input only and never has a picture
-        let inputOnly = playStation == nil && hosts.apps[hostID]?.first { $0.id == appID }?.isInputOnly == true
+        let inputOnly = !isConsole && hosts.apps[hostID]?.first { $0.id == appID }?.isInputOnly == true
         if inputOnly { settings = settings.withoutPicture }
         // A console has no host-side frame timing for Phase lock: an A/B Phase lock streams with the console's default
-        if playStation != nil { settings.framePacing = PlayStationSettings.framePacing(settings.framePacing) }
+        if isConsole { settings.framePacing = PlayStationSettings.framePacing(settings.framePacing) }
         // The Metal renderer unless Debug info's override asks for the display layer (RendererChoice); the Display settings
         // (scale mode, upscaler, refresh rate) go with it
         let device = StreamDevice.current
@@ -162,8 +172,8 @@ struct StreamScreen: View {
             displaySupportsHDR: device.hdrDisplay, hostSupportsHDR: hosts.host(hostID)?.mayStreamHDR ?? true, largeScreen: device.largeScreen)
         options.reducedMotion = reducedMotion
         // This console model's PlayStation settings (#180): a PS4 and a PS5 keep their own
-        let consoleSettings = PlayStationSettings(ps5: playStation?.console.target.isPS5 ?? true)
-        if playStation != nil {
+        let consoleSettings = console?.store ?? PlayStationSettings(ps5: playStation?.console.target.isPS5 ?? true)
+        if isConsole {
             options.frameGeneration = FrameGenerationSettings(value: consoleSettings.string(SettingKey.frameGeneration.rawValue))
         }
         // DELOS Pearl or DELOS Tide that Settings shows greyed out for this device's GPU does not run (GpuFitStore), unless the
@@ -173,7 +183,7 @@ struct StreamScreen: View {
             to: &options, display: GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond)),
             ignoreLimits: ignoreGpuFit)
         // Debug info's Stream test: this PC stream runs its phases, each with a renderer of its own (StreamTestRun)
-        let test = StreamTest.shared.take(console: playStation != nil || inputOnly)
+        let test = StreamTest.shared.take(console: isConsole || inputOnly)
             ? StreamTestRun(settings: settings, refreshRate: device.maxFramesPerSecond) : nil
         func make(_ settings: StreamSettings, _ choice: RendererChoice, _ recorder: StreamTestRecorder?) -> any VideoRenderer {
             var options = options
@@ -203,7 +213,12 @@ struct StreamScreen: View {
             menuButtons: MenuShortcuts.additional(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,
             onScreenControls: makeOnScreenControls(), geranos: makeGeranos(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan),
             frameGeneration: StreamFrameGeneration(renderer: renderer), stops: .shared
-        ) { [hosts, hostID, appID, settings, toasts, playStation, bridge, test] in
+        ) { [hosts, hostID, appID, settings, toasts, playStation, console, bridge, test, consoleActions] in
+            if let console {
+                let made = console.make(renderer)
+                consoleActions.current = made
+                return made.steps
+            }
             if let ps = playStation {
                 let steps = PlayStationLiveStream(
                     host: ps.host, console: ps.console, name: ps.name, consoleID: ps.consoleID, names: ps.names, request: ps.request,
@@ -244,7 +259,11 @@ struct StreamScreen: View {
             GpuStream(width: options.streamWidth, height: options.streamHeight, fps: Double(options.frameRate), hdr: options.hdr,
                       pearl: false, supersamplingLevel: 1, frameGenerationMultiplier: 1, ignoreLimits: ignoreGpuFit),
             GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond)))
-        if playStation != nil {
+        if let console {
+            controller.menuVariant = console.side.menuVariant
+            controller.playStationActions = consoleActions
+            explained = { [consoleActions] in consoleActions.current?.explained() }
+        } else if playStation != nil {
             controller.menuVariant = .playStation
             controller.playStationActions = bridge
             #if canImport(UIKit)
@@ -314,7 +333,7 @@ struct StreamScreen: View {
             controller.rumblePresetChosen = { keepSettings([GameSettingsOverride.Key.rumbleFeel.rawValue: .text($0.rawValue)]) }
             controller.rumbleIntensityChosen = { keepSettings([SettingKey.controllerRumbleIntensity.rawValue: .int($0)]) }
         }
-        if playStation != nil {
+        if isConsole {
             controller.playStationSettings = consoleSettings
             controller.statisticsChosen = { consoleSettings.keepStatisticsOverlay($0) }
             controller.onScreenOpacityChosen = { consoleSettings.set(SettingKey.oscOpacity.rawValue, $0) }
@@ -795,7 +814,8 @@ struct StreamContent: View {
             case .failed(let text):
                 StreamResultLayer(
                     page: ResultPage(title: text.title, sentence: text.sentence, details: text.details, retry: L("stream_result_try_again"),
-                                     back: L("stream_result_back_to_library")), focus: focus,
+                                     back: L(controller.menuVariant.backKey),
+                                     backIcon: controller.menuVariant.backKey == "ps_back_to_start" ? Symbols.arrowBack : Symbols.library), focus: focus,
                     onRetry: {
                         StreamRetry.run(controller: controller, hosts: hosts, navigator: navigator, toasts: toasts, feedback: layers?.feedback,
                                         hostID: hostID, appID: appID)
@@ -862,14 +882,14 @@ struct StreamContent: View {
             // An input-only stream says how the menu opens in its message
             guard controller.phase == .streaming, !controller.menuOpen, !controller.inputOnly else { return }
             controller.firstUse.streamStarted(input: currentTutorialInput(), device: tutorialDevice(settings),
-                                              playStation: controller.menuVariant == .playStation)
+                                              side: controller.menuVariant.side)
         }
         .task(id: guidePending) {
             guard guidePending, !controller.menuOpen, controller.phase == .streaming else { return }
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled, !controller.menuOpen, controller.phase == .streaming else { return }
             controller.firstUse.showGuide(input: guideInput(), device: tutorialDevice(settings),
-                                          playStation: controller.menuVariant == .playStation)
+                                          side: controller.menuVariant.side)
         }
         // The overlay appears and goes with its animation while it is on, the stream has arrived and, with the menu open,
         // where it stays over the menu (Android `StreamStatsPanel.wanted`)
@@ -1083,7 +1103,7 @@ struct StreamContent: View {
             title: controller.appName, logo: logo,
             // Without a picture there is nothing to say about it
             parameters: controller.inputOnly ? "" : LaunchText.parameters(settings: settings, display: display, negotiated: controller.negotiatedVideo),
-            greeting: controller.greeting, playStation: controller.menuVariant == .playStation)
+            greeting: controller.greeting, side: controller.menuVariant.side)
     }
 
     /// Whether the statistics overlay is wanted on screen (Android `StreamStatsPanel.wanted`).
@@ -1114,7 +1134,7 @@ struct StreamContent: View {
 
     /// The lines the stream menu's tile labels take on [stage] (``DockLabels``), for where its head and its tiles stand.
     private func dockLabelLines(_ stage: Stage) -> Int {
-        DockLabels.lines(controller.tiles, playStation: controller.menuVariant == .playStation, stage: stage)
+        DockLabels.lines(controller.tiles, variant: controller.menuVariant, leavingQuits: controller.leavingQuits, stage: stage)
     }
 
     /// Where the statistics that stay over the open menu lie, stage pixels; nil while none do (Android
@@ -1212,10 +1232,15 @@ private struct PlayStationStatsColors: ViewModifier {
 /// A console's stream: its loader, its exit and what lies over the video are dark in either theme; its [result] has the side's own colors.
 struct PlayStationPassage: ViewModifier {
     let result: Bool
+    var side = PlatformSide.playStation
     @Environment(\.delosPlayStationColors) private var colors
 
     func body(content: Content) -> some View {
+        #if DELOS_XBOX
+        content.environment(\.delosColors, side == .xbox ? .xbox(dark: !result || colors.dark) : result ? colors : .playStation(dark: true))
+        #else
         content.environment(\.delosColors, result ? colors : .playStation(dark: true))
+        #endif
     }
 }
 

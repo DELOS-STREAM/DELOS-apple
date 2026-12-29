@@ -39,19 +39,19 @@ private final class PagesSteps: StreamSteps {
             let rows = groups.flatMap(\.1).reversed().map {
                 StreamMenuRow(id: $0, icon: "", label: "", value: .action, help: "", activate: {})
             }
-            #expect(StreamMoreSection.categories(rows, playStation: ps) == groups.map(\.0))
+            #expect(StreamMoreSection.categories(rows, console: ps) == groups.map(\.0))
             for (category, ids) in groups {
-                #expect(category.rows(in: rows, playStation: ps).map(\.id) == ids)
+                #expect(category.rows(in: rows, console: ps).map(\.id) == ids)
                 let visible = rows.filter { !ids.contains($0.id) }
-                #expect(!StreamMoreSection.categories(visible, playStation: ps).contains(category))
-                #expect(category.rows(in: Array(rows.dropFirst()), playStation: ps).map(\.id)
+                #expect(!StreamMoreSection.categories(visible, console: ps).contains(category))
+                #expect(category.rows(in: Array(rows.dropFirst()), console: ps).map(\.id)
                         == ids.filter { $0 != rows.first?.id })
                 #expect(StreamMenuNavigation.afterBack(.category(category))
                         == PageExit(page: .more, focusTile: nil, focusRow: category.rowID))
             }
         }
-        #expect(StreamMoreSection.categories([], playStation: false).isEmpty)
-        #expect(StreamMoreSection.categories([], playStation: true).isEmpty)
+        #expect(StreamMoreSection.categories([], console: false).isEmpty)
+        #expect(StreamMoreSection.categories([], console: true).isEmpty)
     }
 
     @Test func theMenuWritesItsChangesOnceTheySettleOrWhenFlushed() {

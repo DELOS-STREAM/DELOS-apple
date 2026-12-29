@@ -139,7 +139,7 @@ struct StreamMenu: View {
     // MARK: Geometry
 
     /// How far the dock rises so that its caption stays clear of the safe area (the home indicator).
-    /// [labelLines]: the lines the tiles' labels take (``DockLabels/lines(_:playStation:stage:)``).
+    /// [labelLines]: the lines the tiles' labels take (``DockLabels/lines(_:variant:leavingQuits:stage:)``).
     /// [captionLines]: what the caption takes (``StreamDuo/captionReserve(_:)``). [settles]: a low stage's dock also comes down to where the
     /// caption ends, close to the safe area (iPhone Duo's clamshell).
     static func lift(_ stage: Stage, labelLines: Int = 1, captionLines: Int = M.captionLines, settles: Bool = false) -> Double {
@@ -164,7 +164,7 @@ struct StreamMenu: View {
     }
 
     /// The lines the labels of this dock's tiles take, with either name of the DELOS Pearl tile (Android `rememberDockLabelLines`).
-    private var labelLines: Int { DockLabels.lines(tiles, playStation: controller.menuVariant == .playStation, stage: stage) }
+    private var labelLines: Int { DockLabels.lines(tiles, variant: controller.menuVariant, leavingQuits: controller.leavingQuits, stage: stage) }
     private var labelHeight: Double { stage.textStagePx(D.labelSize) * M.labelLineHeight * Double(labelLines) }
     /// The caption's top edge below the tiles' top edge (below the label's lines, its gap and 8).
     private var captionTop: Double { D.tile + D.labelGap + labelHeight + M.captionGap + 8 }
@@ -504,10 +504,7 @@ struct StreamMenu: View {
 
     /// The help of the tile that has the focus (the one that opened the page while the popover is open).
     private var caption: String {
-        if controller.menuVariant == .playStation {
-            if BarItem(id: focus.focused) == .quit { return L("ps_menu_help_rest") }
-            if BarItem(id: focus.focused) == .disconnect { return L("ps_menu_help_disconnect") }
-        }
+        if let help = controller.menuVariant.help(BarItem(id: focus.focused), leavingQuits: controller.leavingQuits) { return help }
         return StreamMenuText.caption(BarItem(id: focus.focused) ?? tiles.first ?? .resume, upscaler: controller.upscaler, capabilities: controller.capabilities)
     }
 
@@ -593,7 +590,7 @@ struct StreamMenu: View {
         guard open, !popOpen, controller.picker == nil,
               let run = controller.firstUse.tour, let step = controller.firstUse.tourStep else { return nil }
         return FirstUseHintTexts.tourHint(step, index: run.index, count: run.steps.count, label: spec(step.item).label,
-                                        ps: controller.menuVariant == .playStation, verdict: controller.gpuVerdict)
+                                        variant: controller.menuVariant, leavingQuits: controller.leavingQuits, verdict: controller.gpuVerdict)
     }
 
     private func tourChip(_ id: String) {
@@ -656,7 +653,8 @@ struct StreamMenu: View {
                 state: L(controller.touchControlsOn ? "common_on" : "common_off"))
         case .more: DockTile.Spec(icon: Symbols.moreHoriz, label: L("stream_menu_tile_more"))
         case .disconnect: DockTile.Spec(icon: Symbols.logout, label: L("stream_menu_tile_disconnect"))
-        case .quit: DockTile.Spec(icon: controller.menuVariant == .playStation ? Symbols.darkMode : Symbols.powerSettingsNew, label: L(controller.menuVariant == .playStation ? "ps_menu_rest" : "stream_menu_tile_quit"))
+        case .quit: DockTile.Spec(icon: controller.menuVariant.isConsole && !controller.leavingQuits ? Symbols.darkMode : Symbols.powerSettingsNew,
+                                         label: L(controller.menuVariant.quitKey(leavingQuits: controller.leavingQuits)))
         }
     }
 }

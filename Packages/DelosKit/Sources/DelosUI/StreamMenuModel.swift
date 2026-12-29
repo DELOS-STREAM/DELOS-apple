@@ -512,7 +512,7 @@ enum DockLabels {
 
     /// The label key of [item]'s tile: a console's row has Rest mode for Quit; the DELOS Pearl tile reads Supersampling while the
     /// stream [supersampling].
-    static func labelKey(_ item: BarItem, playStation: Bool, supersampling: Bool) -> String {
+    static func labelKey(_ item: BarItem, variant: StreamMenuVariant, leavingQuits: Bool = false, supersampling: Bool) -> String {
         switch item {
         case .resume: "stream_menu_tile_resume"
         case .keyboard: "stream_menu_tile_keyboard"
@@ -524,7 +524,7 @@ enum DockLabels {
         case .touch: "stream_menu_tile_touch"
         case .more: "stream_menu_tile_more"
         case .disconnect: "stream_menu_tile_disconnect"
-        case .quit: playStation ? "ps_menu_rest" : "stream_menu_tile_quit"
+        case .quit: variant.quitKey(leavingQuits: leavingQuits)
         }
     }
 
@@ -540,9 +540,9 @@ enum DockLabels {
     }
 
     /// The lines the labels of a row of [items] take with either name of the DELOS Pearl tile (Upscaler or Supersampling).
-    @MainActor static func lines(_ items: [BarItem], playStation: Bool, stage: Stage) -> Int {
+    @MainActor static func lines(_ items: [BarItem], variant: StreamMenuVariant, leavingQuits: Bool = false, stage: Stage) -> Int {
         [false, true].map { supersampling in
-            lines(fits(items.map { L(labelKey($0, playStation: playStation, supersampling: supersampling)) }, stage: stage))
+            lines(fits(items.map { L(labelKey($0, variant: variant, leavingQuits: leavingQuits, supersampling: supersampling)) }, stage: stage))
         }.max() ?? 1
     }
 }

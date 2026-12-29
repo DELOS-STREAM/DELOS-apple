@@ -154,10 +154,10 @@ struct HarnessRoot: View {
         case .playStationInternetSignIn: EmptyView() // needs a PlayStationWorld; no harness test opens it
                 .environment(\.delosColors, .playStation(dark: true))
         #if DELOS_XBOX
-        case .xbox, .xboxSettings, .xboxStream: Color.clear
+        case .xbox, .xboxSettings, .xboxStream: EmptyView() // need an XboxWorld; no harness test opens them
         #endif
         #if DELOS_XBOX_CLOUD
-        case .xboxCloud: Color.clear
+        case .xboxCloud: EmptyView()
         #endif
         case .pin, .pairCode, .stream, .playStationStream, .tutorial, .phoneKey: Color.clear
         }
