@@ -192,13 +192,13 @@ struct StreamMenu: View {
         let shift = popOpen ? M.dockShift : 0
         var others: [StageBox] = []
         if !headHidden(geometry) {
-            let head = M.dockHeadTop(tilesTop: top, hintsInRow: Self.hintsInRow(stage))
+            let head = M.dockHeadTop(tilesTop: top, hintsInRow: Self.hintsInRow(stage)) - hoursHeight
             let box = M.dockHeadBox(geometry, tilesTop: top, headTop: head, headWidth: headWidth, shift: shift)
             if duo == nil {
                 others.append(box)
             } else {
                 // A narrow part of iPhone Duo's window: the button stands under the name, beside the hints
-                let nameEnd = box.top + M.titleSize * M.titleLineHeight
+                let nameEnd = box.top + hoursHeight + M.titleSize * M.titleLineHeight
                 others.append(StageBox(left: box.left, top: box.top, right: box.right, bottom: nameEnd))
                 others.append(StageBox(left: box.left, top: nameEnd, right: box.left + hintsWidth, bottom: box.bottom))
             }
@@ -468,13 +468,29 @@ struct StreamMenu: View {
 
     // MARK: Dock
 
+    /// The hours of a cloud game's plan, over its name.
+    @ViewBuilder private var hours: some View {
+        #if DELOS_XBOX_CLOUD
+        if let hours = controller.cloudHours { StreamHours(hours: hours).id(ObjectIdentifier(hours)) }
+        #endif
+    }
+
+    /// What they take of the head.
+    private var hoursHeight: Double {
+        #if DELOS_XBOX_CLOUD
+        controller.cloudHours?.time == nil ? 0 : StreamHoursLayout.ring + StreamHoursLayout.overName
+        #else
+        0
+        #endif
+    }
+
     private func dock(t: Double, exitT: Double, cameraShows: Bool) -> some View {
         let geometry = geometry
         let sink = popOpen && !clamshell ? M.dockShift : 0
         let captionWidth = duo == nil ? M.captionWidth : min(M.captionWidth, stage.width - 2 * Compact.margin)
         return ZStack(alignment: .topLeading) {
             tilesRow(t: t, exitT: exitT, geometry: geometry, cameraShows: cameraShows)
-            DockHead(title: controller.appName, t: t, exitT: exitT, hidden: headHidden(geometry) || strip?.grid != nil, hintsHidden: !live,
+            DockHead(title: controller.appName, hours: hours, t: t, exitT: exitT, hidden: headHidden(geometry) || strip?.grid != nil, hintsHidden: !live,
                      onWidth: { headWidth = $0 }, onHintsWidth: { hintsWidth = $0 })
                 .modifier(DuoReturns(to: clamshell))
                 .offset(x: stage.px(geometry.tilesLeft))
@@ -679,8 +695,9 @@ struct ButtonGlyph: View {
 
 /// The game's name (Unbounded 36) and the A / B hints, their bottom edge 46 above the tiles at the row's left edge. They rise
 /// 24 px from 60 ms and fade out with the exit.
-private struct DockHead: View {
+private struct DockHead<Hours: View>: View {
     let title: String
+    let hours: Hours
     let t: Double
     let exitT: Double
     /// The popover lies over it (a compact stage): it fades out.
@@ -707,11 +724,14 @@ private struct DockHead: View {
             DockHint(letter: "B", label: L("stream_menu_hint_back"))
         }
         let block = VStack(alignment: .leading, spacing: stage.px(M.headGap)) {
-            // Scrolls whenever it is wider than its room (StreamMenuBar.kt:271-278)
-            MarqueeLabel(text: title, active: true)
-                .font(DelosFonts.unbounded(stage.px(M.titleSize)))
-                .foregroundStyle(colors.text.color)
-                .textShadow(color: .black.opacity(0.55), radius: stage.px(8), y: stage.px(2))
+            VStack(alignment: .leading, spacing: 0) {
+                hours
+                // Scrolls whenever it is wider than its room (StreamMenuBar.kt:271-278)
+                MarqueeLabel(text: title, active: true)
+                    .font(DelosFonts.unbounded(stage.px(M.titleSize)))
+                    .foregroundStyle(colors.text.color)
+                    .textShadow(color: .black.opacity(0.55), radius: stage.px(8), y: stage.px(2))
+            }
             Group {
                 if inRow {
                     HStack(spacing: stage.px(32)) { hints }
@@ -764,7 +784,10 @@ private struct DockHint: View {
 /// The soft shade under the dock's head: the gradient under the menu has only begun where the name and the hints stand, so over a
 /// bright picture they had nothing dark behind them. An oval in the gradient's colour, even under the text and gone well outside it;
 /// over a dark picture it is not seen. A plain gradient, no blur (`StreamMenuBar.kt · drawHeadShade`).
-private struct HeadShade: View {
+struct HeadShade: View {
+    /// How far past what it lies under.
+    var beside = StreamMenuLayout.headShadeX
+    var above = StreamMenuLayout.headShadeY
     @Environment(\.stage) private var stage
 
     private typealias M = StreamMenuLayout
@@ -779,8 +802,8 @@ private struct HeadShade: View {
 
     var body: some View {
         EllipticalGradient(stops: Self.stops, center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
-            .padding(.horizontal, -stage.px(M.headShadeX))
-            .padding(.vertical, -stage.px(M.headShadeY))
+            .padding(.horizontal, -stage.px(beside))
+            .padding(.vertical, -stage.px(above))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

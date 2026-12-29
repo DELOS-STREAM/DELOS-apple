@@ -22,6 +22,7 @@ struct XboxPlayTime: Sendable {
     let tokens: XboxTokens
     let log: XboxLog
     var http: any XboxBytes = URLSessionXboxBytes()
+    var wall: @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
 
     /// The answers for `market`, the last one being the good one if any is; a country the service does not know is refused with 400, then the USA's.
     func answers(_ market: String) throws(XboxException) -> [(code: Int, body: Data)] {
@@ -47,6 +48,8 @@ struct XboxPlayTime: Sendable {
         if status != 200 { throw XboxException(.refused, Self.step, status, errorCode(String(decoding: body, as: UTF8.self))) }
         guard let times = Self.times(body) else { throw XboxException(.unreadable, Self.step, status) }
         guard let time = times.first(where: { $0.kind == Self.plan }), let left = time.number(2) else { return nil }
+        let counted = time.number(3).flatMap { $0 > 0 ? $0 : nil }
+        log.line("\(Self.step): \(left) s left of \(time.number(4).map(String.init) ?? "?") s, counted \(counted.map { "\(wall() / 1000 - $0) s ago" } ?? "at no said time")")
         if left < 0 { return CloudTime(leftMinutes: 0, totalMinutes: nil, unlimited: true) }
         let resets: CloudReset? = switch time.number(5) {
         case 2: .daily
@@ -54,7 +57,8 @@ struct XboxPlayTime: Sendable {
         case 4: .monthly
         default: nil
         }
-        return CloudTime(leftMinutes: Int(left / 60), totalMinutes: time.number(4).flatMap { $0 > 0 ? Int($0 / 60) : nil }, resets: resets)
+        return CloudTime(leftMinutes: Int(left / 60), totalMinutes: time.number(4).flatMap { $0 > 0 ? Int($0 / 60) : nil }, resets: resets,
+                         leftSeconds: Int(left), countedAt: counted)
     }
 
     /// One time of the answer: its `kind` (``plan``, ``bought`` or ``advertisements``) and its `fields`.

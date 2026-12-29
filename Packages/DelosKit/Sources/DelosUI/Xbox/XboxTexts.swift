@@ -150,7 +150,7 @@ enum XboxTexts {
             xbox_add_meta Z účtu Microsoft
             xbox_added Přidáno: %1$@
             xbox_button Tlačítko XBOX
-            xbox_code_asking Vyžaduji kód…
+            xbox_code_asking Žádám o kód…
             xbox_code_enter Zadej tento kód
             xbox_code_expired Platil 15 minut. Vyžádej si nový a zadej ho na microsoft.com/link.
             xbox_code_expired_title Kód vypršel
@@ -201,7 +201,7 @@ enum XboxTexts {
             xbox_settings_format_help V tomto formátu posílá XBOX obraz. Nedá se změnit.
             xbox_settings_gyro_aim_help Natáčení zařízení pohybuje pravou páčkou, pro míření v každé hře. Při LT: jen když držíš LT.
             xbox_settings_gyro_aim_lt Při LT
-            xbox_settings_metered_bitrate_help Nejvyšší datový tok streamu z XBOX na síti označené jako měřená (mobilní data, hotspot). Nižší hodnoty spotřebují méně dat. 5 Mb/s je asi 2,3 GB za hodinu.
+            xbox_settings_metered_bitrate_help Nejvyšší datový tok streamu z XBOX na síti označené jako měřená (mobilní data, hotspot). Nižší hodnoty spotřebují méně dat. 5 Mbps je asi 2,3 GB za hodinu.
             xbox_settings_note Tato nastavení platí pro každý stream z XBOX. Ostatní nastavení se nemění.
             xbox_settings_resolution_auto Automaticky
             xbox_settings_resolution_help Velikost obrazu, o který DELOS konzoli žádá. Automaticky ji nechá na konzoli. 1440p potřebuje XBOX Series X nebo Series S s výstupem nastaveným na 1440p nebo 4K.
@@ -308,7 +308,7 @@ enum XboxTexts {
             xbox_settings_format_help In diesem Format sendet die XBOX das Bild. Es lässt sich nicht ändern.
             xbox_settings_gyro_aim_help Das Drehen des Geräts bewegt den rechten Stick, zum Zielen in jedem Spiel. Bei LT: nur solange LT gedrückt ist.
             xbox_settings_gyro_aim_lt Bei LT
-            xbox_settings_metered_bitrate_help So viel nutzt ein XBOX-Stream höchstens in einem getakteten Netz (mobile Daten, Hotspot). Niedrigere Werte verbrauchen weniger Daten. 5 Mbit/s sind etwa 2,3 GB pro Stunde.
+            xbox_settings_metered_bitrate_help So viel nutzt ein XBOX-Stream höchstens in einem getakteten Netz (mobile Daten, Hotspot). Niedrigere Werte verbrauchen weniger Daten. 5 Mbps sind etwa 2,3 GB pro Stunde.
             xbox_settings_note Diese Einstellungen gelten für jeden XBOX-Stream. Deine anderen Einstellungen bleiben unverändert.
             xbox_settings_resolution_auto Automatisch
             xbox_settings_resolution_help Die Bildgröße, um die DELOS die Konsole bittet. Automatisch überlässt sie der Konsole. 1440p braucht eine XBOX Series X oder Series S, deren Ausgabe auf 1440p oder 4K steht.
@@ -1121,7 +1121,9 @@ enum XboxTexts {
             xbox_cloud_empty Nothing matches this filter
             xbox_cloud_empty_outside#one There is %1$@ game outside your plan.
             xbox_cloud_empty_outside#other There are %1$@ games outside your plan.
+            xbox_cloud_empty_plan You have no games to play from the cloud
             xbox_cloud_empty_shelf %1$@: nothing for you
+            xbox_cloud_ended The connection to the cloud ended unexpectedly.
             xbox_cloud_failed The connection dropped
             xbox_cloud_failed_note Microsoft does not answer. You see the games as they were last.
             xbox_cloud_filter_columns Covers per row
@@ -1184,6 +1186,7 @@ enum XboxTexts {
             xbox_cloud_players_local Together on the couch
             xbox_cloud_players_online Online with others
             xbox_cloud_players_solo Single player
+            xbox_cloud_poor_connection Poor connection to the cloud
             xbox_cloud_queue About %1$d min of waiting
             xbox_cloud_running Only one game at a time runs from the cloud, on all your devices together. Go on to close the other one and play.
             xbox_cloud_running_title A game is still running from the cloud
@@ -1204,6 +1207,7 @@ enum XboxTexts {
             xbox_cloud_show_others Show the others too
             xbox_cloud_similar Similar games
             xbox_cloud_similar_mine Similar ones I can play
+            xbox_cloud_slow_connection Slow connection to the cloud\nReduce your bitrate
             xbox_cloud_sort_name A to Z
             xbox_cloud_start Play from the cloud
             xbox_cloud_step_covers Downloading covers
@@ -1223,6 +1227,7 @@ enum XboxTexts {
             xbox_menu_help_quit_game Closes the game and stops streaming. Works at once, so save first.
             xbox_menu_quit_game Quit game
             xbox_notice Unofficial community app. Not affiliated with, or endorsed by, Microsoft. “XBOX” and “Game Pass” are trademarks of the Microsoft group of companies.
+            xbox_open_refused The console did not open the game. You can start it there yourself.
             xbox_plan_none No active Game Pass
             xbox_plan_none_note Cloud gaming needs a Game Pass subscription.
             xbox_plan_unknown Subscription not checked yet
@@ -1255,7 +1260,15 @@ enum XboxTexts {
             xbox_side_left Cloud, left this month
             xbox_sign_in_note_cloud By the account DELOS knows your subscription and loads the games from the cloud.
             xbox_time %1$d h %2$d min
+            xbox_time_minutes %1$d min
             xbox_tour_quit_game **%1$@** closes the game and ends the stream. Save first!
+            xbox_way_confirm You confirm it on the console
+            xbox_way_console Play from the console
+            xbox_way_ends Closes %1$@, still running
+            xbox_way_ends_unknown Closes the game still running
+            xbox_way_get Download to the console
+            xbox_way_hint_get Download
+            xbox_way_lost What is not saved is lost
             """#,
         "cs": #"""
             stream_loader_lines_xbox_cloud_connection_0 Natahuju kabel až do mraků
@@ -1284,7 +1297,9 @@ enum XboxTexts {
             xbox_cloud_empty_outside#few Mimo tvůj plán jsou tu %1$@ hry.
             xbox_cloud_empty_outside#many Mimo tvůj plán je tu %1$@ hry.
             xbox_cloud_empty_outside#other Mimo tvůj plán je tu %1$@ her.
+            xbox_cloud_empty_plan Z cloudu zatím nemáš co hrát
             xbox_cloud_empty_shelf %1$@: nic pro tebe
+            xbox_cloud_ended Spojení s cloudem neočekávaně skončilo.
             xbox_cloud_failed Spojení vypadlo
             xbox_cloud_failed_note Microsoft neodpovídá. Vidíš hry, jak byly naposledy.
             xbox_cloud_filter_columns Obalů na řadě
@@ -1355,6 +1370,7 @@ enum XboxTexts {
             xbox_cloud_players_local Spolu na gauči
             xbox_cloud_players_online Online s ostatními
             xbox_cloud_players_solo Jeden hráč
+            xbox_cloud_poor_connection Špatné připojení ke cloudu
             xbox_cloud_queue Čekání asi %1$d min
             xbox_cloud_running Z cloudu běží vždy jen jedna hra, na všech zařízeních dohromady. Pokračuj, ukonči tu druhou a hraj.
             xbox_cloud_running_title Z cloudu ještě běží hra
@@ -1370,11 +1386,12 @@ enum XboxTexts {
             xbox_cloud_shelf_all Všechny
             xbox_cloud_shelf_leaving Brzy zmizí
             xbox_cloud_shelf_new Nové
-            xbox_cloud_shelf_popular Oblíbené
+            xbox_cloud_shelf_popular Populární
             xbox_cloud_shelf_recent Naposledy hrané
             xbox_cloud_show_others Ukázat i ostatní
             xbox_cloud_similar Podobné hry
             xbox_cloud_similar_mine Podobné, které můžu hrát
+            xbox_cloud_slow_connection Pomalé připojení ke cloudu\nSniž bitrate
             xbox_cloud_sort_name A až Z
             xbox_cloud_start Spustit z cloudu
             xbox_cloud_step_covers Stahuju obaly
@@ -1394,6 +1411,7 @@ enum XboxTexts {
             xbox_menu_help_quit_game Zavře hru a ukončí stream. Provede se hned, takže nejdřív ulož.
             xbox_menu_quit_game Ukončit hru
             xbox_notice Neoficiální komunitní aplikace. Není spojena se společností Microsoft ani jí není schválena. „XBOX“ a „Game Pass“ jsou ochranné známky skupiny společností Microsoft.
+            xbox_open_refused Konzole hru neotevřela. Můžeš ji spustit přímo na ní.
             xbox_plan_none Bez aktivního Game Passu
             xbox_plan_none_note Pro Cloud gaming potřebuješ předplatné Game Pass.
             xbox_plan_unknown Předplatné zatím není ověřené
@@ -1426,7 +1444,15 @@ enum XboxTexts {
             xbox_side_left Cloud, zbývá tento měsíc
             xbox_sign_in_note_cloud Podle účtu DELOS pozná předplatné a načte hry z cloudu.
             xbox_time %1$d h %2$d min
+            xbox_time_minutes %1$d min
             xbox_tour_quit_game **%1$@** zavře hru a ukončí stream. Nejdřív si ji ulož!
+            xbox_way_confirm Instalaci potvrdíš na ní
+            xbox_way_console Spustit z konzole
+            xbox_way_ends Ukončí rozehraný %1$@
+            xbox_way_ends_unknown Ukončí rozehranou hru
+            xbox_way_get Stáhnout do konzole
+            xbox_way_hint_get Stáhnout
+            xbox_way_lost Neuložené přijde vniveč
             """#,
         "de": #"""
             stream_loader_lines_xbox_cloud_connection_0 Ziehe ein Kabel bis in die Wolken
@@ -1451,7 +1477,9 @@ enum XboxTexts {
             xbox_cloud_empty Nichts passt zu diesem Filter
             xbox_cloud_empty_outside#one Außerhalb deines Abos gibt es %1$@ Spiel.
             xbox_cloud_empty_outside#other Außerhalb deines Abos gibt es %1$@ Spiele.
+            xbox_cloud_empty_plan Du hast keine Spiele für die Cloud
             xbox_cloud_empty_shelf %1$@: nichts für dich
+            xbox_cloud_ended Die Verbindung zur Cloud wurde unerwartet beendet.
             xbox_cloud_failed Die Verbindung ist weg
             xbox_cloud_failed_note Microsoft antwortet nicht. Du siehst die Spiele vom letzten Mal.
             xbox_cloud_filter_columns Cover pro Reihe
@@ -1514,6 +1542,7 @@ enum XboxTexts {
             xbox_cloud_players_local Zusammen auf dem Sofa
             xbox_cloud_players_online Online mit anderen
             xbox_cloud_players_solo Ein Spieler
+            xbox_cloud_poor_connection Schlechte Verbindung zur Cloud
             xbox_cloud_queue Etwa %1$d Min. Wartezeit
             xbox_cloud_running Aus der Cloud läuft immer nur ein Spiel, auf allen Geräten zusammen. Mach weiter, um das andere zu beenden und zu spielen.
             xbox_cloud_running_title Es läuft noch ein Spiel aus der Cloud
@@ -1534,6 +1563,7 @@ enum XboxTexts {
             xbox_cloud_show_others Auch die anderen zeigen
             xbox_cloud_similar Ähnliche Spiele
             xbox_cloud_similar_mine Ähnliche, die ich spielen kann
+            xbox_cloud_slow_connection Langsame Verbindung zur Cloud\nSenke deine Bitrate
             xbox_cloud_sort_name A bis Z
             xbox_cloud_start Aus der Cloud spielen
             xbox_cloud_step_covers Lade die Cover
@@ -1553,8 +1583,9 @@ enum XboxTexts {
             xbox_menu_help_quit_game Schließt das Spiel und beendet das Streaming. Wirkt sofort: vorher speichern.
             xbox_menu_quit_game Spiel beenden
             xbox_notice Inoffizielle Community-App. Weder mit Microsoft verbunden noch von Microsoft unterstützt. „XBOX“ und „Game Pass“ sind Marken der Microsoft-Unternehmensgruppe.
+            xbox_open_refused Die Konsole hat das Spiel nicht geöffnet. Du kannst es direkt auf der Konsole starten.
             xbox_plan_none Kein aktiver Game Pass
-            xbox_plan_none_note Für Cloud gaming brauchst du ein Game Pass-Abo.
+            xbox_plan_none_note Für Cloud Gaming brauchst du ein Game-Pass-Abo.
             xbox_plan_unknown Abo noch nicht geprüft
             xbox_plan_unknown_note Nach der Prüfung siehst du hier, ob du aus der Cloud spielen kannst.
             xbox_problem_cloud Die Sitzung konnte nicht erstellt werden. Versuche es in ein paar Minuten erneut oder wähle ein anderes Spiel.
@@ -1569,7 +1600,7 @@ enum XboxTexts {
             xbox_problem_playtime_action Von der Konsole spielen
             xbox_problem_playtime_title Die Stunden für diesen Monat sind aufgebraucht
             xbox_settings_bitrate_note In der Cloud kann dein Abo eine niedrigere Grenze setzen.
-            xbox_settings_bitrate_plan Beim Cloud gaming erlaubt dein Abo höchstens etwa %1$d Mbps. Für deine eigene Konsole spielt es keine Rolle.
+            xbox_settings_bitrate_plan Beim Cloud Gaming erlaubt dein Abo höchstens etwa %1$d Mbps. Für deine eigene Konsole spielt es keine Rolle.
             xbox_settings_covers Spielcover löschen
             xbox_settings_covers_deleted Spielcover gelöscht
             xbox_settings_covers_help Die Bilder der Cloud-Spiele belegen %1$@ auf diesem Gerät. Sie werden neu geladen, wenn du Cloud Gaming öffnest.
@@ -1578,14 +1609,22 @@ enum XboxTexts {
             xbox_settings_hours_value %1$@ von %2$d Std.
             xbox_settings_plan Abo
             xbox_settings_plan_help Das Abo bestimmt, welche Spiele es in der Cloud gibt und für wie viele Stunden. Ändern kannst du es auf der Seite von Microsoft.
-            xbox_settings_resolution_any_plan Beim Cloud gaming hängt das beste Bild von deinem Abo ab, 1440p gibt es nur mit Ultimate. Für deine eigene Konsole spielt das Abo keine Rolle.
-            xbox_settings_resolution_best_plan Beim Cloud gaming erlaubt dein Abo bis zu %1$dp. Für deine eigene Konsole spielt es keine Rolle.
-            xbox_settings_resolution_plan Beim Cloud gaming erlaubt dein Abo höchstens %1$dp, 1440p gibt es nur mit Ultimate. Für deine eigene Konsole spielt das Abo keine Rolle.
+            xbox_settings_resolution_any_plan Beim Cloud Gaming hängt das beste Bild von deinem Abo ab, 1440p gibt es nur mit Ultimate. Für deine eigene Konsole spielt das Abo keine Rolle.
+            xbox_settings_resolution_best_plan Beim Cloud Gaming erlaubt dein Abo bis zu %1$dp. Für deine eigene Konsole spielt es keine Rolle.
+            xbox_settings_resolution_plan Beim Cloud Gaming erlaubt dein Abo höchstens %1$dp, 1440p gibt es nur mit Ultimate. Für deine eigene Konsole spielt das Abo keine Rolle.
             xbox_side_cloud Cloud gaming
             xbox_side_left Cloud, diesen Monat übrig
             xbox_sign_in_note_cloud Über das Konto erkennt DELOS dein Abo und lädt die Spiele aus der Cloud.
             xbox_time %1$d Std. %2$d Min.
+            xbox_time_minutes %1$d Min.
             xbox_tour_quit_game **%1$@** schließt das Spiel und beendet den Stream. Speichere vorher!
+            xbox_way_confirm Du bestätigst dort
+            xbox_way_console Von der Konsole spielen
+            xbox_way_ends Beendet das laufende %1$@
+            xbox_way_ends_unknown Beendet das laufende Spiel
+            xbox_way_get Auf die Konsole laden
+            xbox_way_hint_get Herunterladen
+            xbox_way_lost Ungespeichertes geht verloren
             """#,
         "es": #"""
             stream_loader_lines_xbox_cloud_connection_0 Tendiendo un cable hasta las nubes
@@ -1612,7 +1651,9 @@ enum XboxTexts {
             xbox_cloud_empty_outside#one Hay %1$@ juego fuera de tu plan.
             xbox_cloud_empty_outside#many Hay %1$@ juegos fuera de tu plan.
             xbox_cloud_empty_outside#other Hay %1$@ juegos fuera de tu plan.
+            xbox_cloud_empty_plan No tienes juegos para jugar en la nube
             xbox_cloud_empty_shelf %1$@: nada para ti
+            xbox_cloud_ended La conexión con la nube ha terminado de forma inesperada.
             xbox_cloud_failed Se cortó la conexión
             xbox_cloud_failed_note Microsoft no responde. Ves los juegos de la última vez.
             xbox_cloud_filter_columns Carátulas por fila
@@ -1679,6 +1720,7 @@ enum XboxTexts {
             xbox_cloud_players_local Juntos en el sofá
             xbox_cloud_players_online En línea con otros
             xbox_cloud_players_solo Un jugador
+            xbox_cloud_poor_connection Mala conexión con la nube
             xbox_cloud_queue Unos %1$d min de espera
             xbox_cloud_running Desde la nube solo funciona un juego a la vez, entre todos tus dispositivos. Continúa para cerrar el otro y jugar.
             xbox_cloud_running_title Aún hay un juego de la nube en marcha
@@ -1699,6 +1741,7 @@ enum XboxTexts {
             xbox_cloud_show_others Mostrar también los demás
             xbox_cloud_similar Juegos parecidos
             xbox_cloud_similar_mine Parecidos que puedo jugar
+            xbox_cloud_slow_connection Conexión lenta con la nube\nReduce tu bitrate
             xbox_cloud_sort_name De la A a la Z
             xbox_cloud_start Jugar desde la nube
             xbox_cloud_step_covers Descargando carátulas
@@ -1718,6 +1761,7 @@ enum XboxTexts {
             xbox_menu_help_quit_game Cierra el juego y detiene la transmisión. Se ejecuta al instante, así que guarda antes.
             xbox_menu_quit_game Cerrar juego
             xbox_notice App no oficial de la comunidad. Sin relación con Microsoft ni aprobada por Microsoft. «XBOX» y «Game Pass» son marcas del grupo de empresas Microsoft.
+            xbox_open_refused La consola no abrió el juego. Puedes iniciarlo desde la propia consola.
             xbox_plan_none Sin Game Pass activo
             xbox_plan_none_note Para Cloud gaming necesitas una suscripción a Game Pass.
             xbox_plan_unknown Suscripción aún sin comprobar
@@ -1750,7 +1794,15 @@ enum XboxTexts {
             xbox_side_left Nube, queda este mes
             xbox_sign_in_note_cloud Con la cuenta, DELOS reconoce tu suscripción y carga los juegos de la nube.
             xbox_time %1$d h %2$d min
+            xbox_time_minutes %1$d min
             xbox_tour_quit_game **%1$@** cierra el juego y termina el stream. ¡Guarda antes!
+            xbox_way_confirm Lo confirmas en ella
+            xbox_way_console Jugar desde la consola
+            xbox_way_ends Cierra %1$@, en curso
+            xbox_way_ends_unknown Cierra el juego en curso
+            xbox_way_get Descargar en la consola
+            xbox_way_hint_get Descargar
+            xbox_way_lost Lo no guardado se pierde
             """#,
         "fr": #"""
             stream_loader_lines_xbox_cloud_connection_0 Je tire un câble jusqu’aux nuages
@@ -1777,7 +1829,9 @@ enum XboxTexts {
             xbox_cloud_empty_outside#one Il y a %1$@ jeu hors de ton offre.
             xbox_cloud_empty_outside#many Il y a %1$@ jeux hors de ton offre.
             xbox_cloud_empty_outside#other Il y a %1$@ jeux hors de ton offre.
+            xbox_cloud_empty_plan Tu n’as aucun jeu à jouer dans le cloud
             xbox_cloud_empty_shelf %1$@ : rien pour toi
+            xbox_cloud_ended La connexion au cloud s’est interrompue de façon inattendue.
             xbox_cloud_failed La connexion a été coupée
             xbox_cloud_failed_note Microsoft ne répond pas. Tu vois les jeux de la dernière fois.
             xbox_cloud_filter_columns Jaquettes par ligne
@@ -1844,6 +1898,7 @@ enum XboxTexts {
             xbox_cloud_players_local Ensemble sur le canapé
             xbox_cloud_players_online En ligne à plusieurs
             xbox_cloud_players_solo Un joueur
+            xbox_cloud_poor_connection Mauvaise connexion vers le cloud
             xbox_cloud_queue Environ %1$d min d’attente
             xbox_cloud_running Un seul jeu à la fois tourne depuis le cloud, tous appareils confondus. Continue pour fermer l’autre et jouer.
             xbox_cloud_running_title Un jeu du cloud tourne encore
@@ -1864,6 +1919,7 @@ enum XboxTexts {
             xbox_cloud_show_others Montrer aussi les autres
             xbox_cloud_similar Jeux similaires
             xbox_cloud_similar_mine Similaires et jouables
+            xbox_cloud_slow_connection Connexion lente vers le cloud\nRéduis ton débit
             xbox_cloud_sort_name De A à Z
             xbox_cloud_start Jouer depuis le cloud
             xbox_cloud_step_covers Téléchargement des jaquettes
@@ -1883,6 +1939,7 @@ enum XboxTexts {
             xbox_menu_help_quit_game Ferme le jeu et arrête le streaming, immédiatement. Sauvegarde avant.
             xbox_menu_quit_game Quitter le jeu
             xbox_notice Application communautaire non officielle. Elle n’est ni affiliée à Microsoft ni approuvée par Microsoft. « XBOX » et « Game Pass » sont des marques du groupe Microsoft.
+            xbox_open_refused La console n’a pas ouvert le jeu. Tu peux le lancer directement sur la console.
             xbox_plan_none Pas de Game Pass actif
             xbox_plan_none_note Cloud gaming nécessite un abonnement Game Pass.
             xbox_plan_unknown Abonnement pas encore vérifié
@@ -1915,7 +1972,15 @@ enum XboxTexts {
             xbox_side_left Cloud, reste ce mois-ci
             xbox_sign_in_note_cloud Grâce au compte, DELOS reconnaît ton abonnement et charge les jeux du cloud.
             xbox_time %1$d h %2$d min
+            xbox_time_minutes %1$d min
             xbox_tour_quit_game **%1$@** ferme le jeu et arrête le stream. Sauvegarde d’abord !
+            xbox_way_confirm Tu confirmes dessus
+            xbox_way_console Jouer depuis la console
+            xbox_way_ends Ferme %1$@, en cours
+            xbox_way_ends_unknown Ferme le jeu en cours
+            xbox_way_get Télécharger sur la console
+            xbox_way_hint_get Télécharger
+            xbox_way_lost Le non sauvegardé est perdu
             """#,
         "ja": #"""
             stream_loader_lines_xbox_cloud_connection_0 雲の上までケーブルを引いています
@@ -1938,7 +2003,9 @@ enum XboxTexts {
             xbox_cloud_covers カバーをダウンロード中 · %1$@ / %2$@
             xbox_cloud_empty このフィルターに合うゲームはありません
             xbox_cloud_empty_outside#other プラン対象外のゲームが%1$@本あります。
+            xbox_cloud_empty_plan クラウドで遊べるゲームがありません
             xbox_cloud_empty_shelf %1$@：該当なし
+            xbox_cloud_ended クラウドとの接続が予期せず終了しました。
             xbox_cloud_failed 接続が切れました
             xbox_cloud_failed_note Microsoftが応答しません。前回のゲームを表示しています。
             xbox_cloud_filter_columns 1行のカバー数
@@ -1997,6 +2064,7 @@ enum XboxTexts {
             xbox_cloud_players_local 同じ部屋でみんなと
             xbox_cloud_players_online オンラインでみんなと
             xbox_cloud_players_solo 1人用
+            xbox_cloud_poor_connection クラウドとの接続状態が悪いです
             xbox_cloud_queue 待ち時間 約%1$d分
             xbox_cloud_running クラウドで実行できるゲームは、すべてのデバイスを合わせて1本だけです。続けると、もう一方を終了してプレイできます。
             xbox_cloud_running_title クラウドのゲームがまだ実行中です
@@ -2017,6 +2085,7 @@ enum XboxTexts {
             xbox_cloud_show_others ほかも表示
             xbox_cloud_similar 似たゲーム
             xbox_cloud_similar_mine プレイできる似たゲーム
+            xbox_cloud_slow_connection クラウドとの接続が低速です\nビットレートを下げてください
             xbox_cloud_sort_name 名前順
             xbox_cloud_start クラウドでプレイ
             xbox_cloud_step_covers カバーをダウンロード中
@@ -2036,6 +2105,7 @@ enum XboxTexts {
             xbox_menu_help_quit_game ゲームを閉じてストリーミングを終了します。すぐに実行されるため、先にセーブしてください。
             xbox_menu_quit_game ゲーム終了
             xbox_notice 非公式のコミュニティアプリです。Microsoft とは提携しておらず、承認も受けていません。「XBOX」と「Game Pass」は Microsoft グループの商標です。
+            xbox_open_refused 本体でゲームを開けませんでした。本体から直接起動できます。
             xbox_plan_none 有効な Game Pass なし
             xbox_plan_none_note Cloud gaming には Game Pass のサブスクリプションが必要です。
             xbox_plan_unknown サブスクリプション未確認
@@ -2068,7 +2138,15 @@ enum XboxTexts {
             xbox_side_left クラウド、今月の残り
             xbox_sign_in_note_cloud DELOS はアカウントからサブスクリプションを確認し、クラウドのゲームを読み込みます。
             xbox_time %1$d 時間 %2$d 分
+            xbox_time_minutes %1$d 分
             xbox_tour_quit_game **%1$@**はゲームを閉じて、ストリームを終了します。先にセーブしてください！
+            xbox_way_confirm 本体側で確認します
+            xbox_way_console 本体からプレイ
+            xbox_way_ends プレイ中の%1$@を終了
+            xbox_way_ends_unknown プレイ中のゲームを終了
+            xbox_way_get 本体にダウンロード
+            xbox_way_hint_get ダウンロード
+            xbox_way_lost 未保存の内容は失われます
             """#,
         "ko": #"""
             stream_loader_lines_xbox_cloud_connection_0 구름까지 케이블을 까는 중
@@ -2091,7 +2169,9 @@ enum XboxTexts {
             xbox_cloud_covers 표지 다운로드 중 · %1$@ / %2$@
             xbox_cloud_empty 이 필터에 맞는 게임이 없습니다
             xbox_cloud_empty_outside#other 요금제에 없는 게임이 %1$@개 있습니다.
+            xbox_cloud_empty_plan 클라우드에서 플레이할 게임이 없습니다
             xbox_cloud_empty_shelf %1$@: 해당 없음
+            xbox_cloud_ended 클라우드와의 연결이 예기치 않게 끊어졌어요.
             xbox_cloud_failed 연결이 끊어졌습니다
             xbox_cloud_failed_note Microsoft가 응답하지 않습니다. 마지막으로 확인한 게임이 표시됩니다.
             xbox_cloud_filter_columns 줄당 표지 수
@@ -2150,6 +2230,7 @@ enum XboxTexts {
             xbox_cloud_players_local 한자리에서 함께
             xbox_cloud_players_online 온라인 함께하기
             xbox_cloud_players_solo 1인용
+            xbox_cloud_poor_connection 클라우드와의 연결 상태가 나빠요
             xbox_cloud_queue 약 %1$d분 대기
             xbox_cloud_running 클라우드에서는 모든 기기를 합쳐 한 번에 게임 하나만 실행됩니다. 계속하면 다른 게임을 종료하고 플레이할 수 있습니다.
             xbox_cloud_running_title 클라우드 게임이 아직 실행 중입니다
@@ -2170,6 +2251,7 @@ enum XboxTexts {
             xbox_cloud_show_others 나머지도 표시
             xbox_cloud_similar 비슷한 게임
             xbox_cloud_similar_mine 플레이 가능한 비슷한 게임
+            xbox_cloud_slow_connection 클라우드와의 연결이 느려요\n비트레이트를 낮춰 주세요
             xbox_cloud_sort_name 이름순
             xbox_cloud_start 클라우드로 플레이
             xbox_cloud_step_covers 표지 다운로드 중
@@ -2189,6 +2271,7 @@ enum XboxTexts {
             xbox_menu_help_quit_game 게임을 닫고 스트리밍을 끝내요. 바로 실행되니 먼저 저장하세요.
             xbox_menu_quit_game 게임 종료
             xbox_notice 비공식 커뮤니티 앱이에요. Microsoft와 제휴하거나 승인을 받지 않았어요. ‘XBOX’와 ‘Game Pass’는 Microsoft 그룹의 상표예요.
+            xbox_open_refused 콘솔에서 게임을 열지 못했어요. 콘솔에서 직접 시작할 수 있어요.
             xbox_plan_none 활성 Game Pass 없음
             xbox_plan_none_note Cloud gaming을 이용하려면 Game Pass 구독이 필요해요.
             xbox_plan_unknown 구독이 아직 확인되지 않음
@@ -2221,7 +2304,15 @@ enum XboxTexts {
             xbox_side_left 클라우드, 이번 달 남은 시간
             xbox_sign_in_note_cloud DELOS가 계정으로 구독을 확인하고 클라우드 게임을 불러와요.
             xbox_time %1$d시간 %2$d분
+            xbox_time_minutes %1$d분
             xbox_tour_quit_game **%1$@**: 게임을 닫고 스트림을 끝내요. 먼저 저장하세요!
+            xbox_way_confirm 콘솔에서 확인합니다
+            xbox_way_console 콘솔에서 플레이
+            xbox_way_ends 실행 중인 %1$@ 종료
+            xbox_way_ends_unknown 실행 중인 게임 종료
+            xbox_way_get 콘솔에 다운로드
+            xbox_way_hint_get 다운로드
+            xbox_way_lost 저장하지 않은 내용은 사라집니다
             """#,
         "pt-BR": #"""
             stream_loader_lines_xbox_cloud_connection_0 Esticando um cabo até as nuvens
@@ -2248,7 +2339,9 @@ enum XboxTexts {
             xbox_cloud_empty_outside#one Há %1$@ jogo fora do seu plano.
             xbox_cloud_empty_outside#many Há %1$@ jogos fora do seu plano.
             xbox_cloud_empty_outside#other Há %1$@ jogos fora do seu plano.
+            xbox_cloud_empty_plan Você não tem jogos para jogar na nuvem
             xbox_cloud_empty_shelf %1$@: nada para você
+            xbox_cloud_ended A conexão com a nuvem terminou inesperadamente.
             xbox_cloud_failed A conexão caiu
             xbox_cloud_failed_note A Microsoft não responde. Você vê os jogos da última vez.
             xbox_cloud_filter_columns Capas por linha
@@ -2315,6 +2408,7 @@ enum XboxTexts {
             xbox_cloud_players_local Juntos no sofá
             xbox_cloud_players_online Online com outros
             xbox_cloud_players_solo Um jogador
+            xbox_cloud_poor_connection Conexão ruim com a nuvem
             xbox_cloud_queue Cerca de %1$d min de espera
             xbox_cloud_running Só um jogo por vez roda pela nuvem, somando todos os dispositivos. Continue para encerrar o outro e jogar.
             xbox_cloud_running_title Um jogo da nuvem ainda está em execução
@@ -2335,6 +2429,7 @@ enum XboxTexts {
             xbox_cloud_show_others Mostrar os outros também
             xbox_cloud_similar Jogos parecidos
             xbox_cloud_similar_mine Parecidos que posso jogar
+            xbox_cloud_slow_connection Conexão lenta com a nuvem\nReduza o bitrate
             xbox_cloud_sort_name De A a Z
             xbox_cloud_start Jogar pela nuvem
             xbox_cloud_step_covers Baixando capas
@@ -2354,6 +2449,7 @@ enum XboxTexts {
             xbox_menu_help_quit_game Fecha o jogo e para a transmissão na hora. Salve antes.
             xbox_menu_quit_game Sair do jogo
             xbox_notice App não oficial da comunidade. Sem vínculo com a Microsoft nem aprovação dela. “XBOX” e “Game Pass” são marcas do grupo de empresas Microsoft.
+            xbox_open_refused O console não abriu o jogo. Você pode iniciá-lo no próprio console.
             xbox_plan_none Sem Game Pass ativo
             xbox_plan_none_note Para o Cloud gaming, você precisa de uma assinatura do Game Pass.
             xbox_plan_unknown Assinatura ainda não verificada
@@ -2386,7 +2482,15 @@ enum XboxTexts {
             xbox_side_left Nuvem, resta neste mês
             xbox_sign_in_note_cloud Pela conta, o app DELOS reconhece sua assinatura e carrega os jogos da nuvem.
             xbox_time %1$d h %2$d min
+            xbox_time_minutes %1$d min
             xbox_tour_quit_game **%1$@** fecha o jogo e encerra o stream. Salve antes!
+            xbox_way_confirm Você confirma nele
+            xbox_way_console Jogar pelo console
+            xbox_way_ends Fecha %1$@, em andamento
+            xbox_way_ends_unknown Fecha o jogo em andamento
+            xbox_way_get Baixar no console
+            xbox_way_hint_get Baixar
+            xbox_way_lost O que não foi salvo se perde
             """#,
         "uk": #"""
             stream_loader_lines_xbox_cloud_connection_0 Тягну кабель аж до хмар
@@ -2415,7 +2519,9 @@ enum XboxTexts {
             xbox_cloud_empty_outside#few Поза твоїм планом є %1$@ гри.
             xbox_cloud_empty_outside#many Поза твоїм планом є %1$@ ігор.
             xbox_cloud_empty_outside#other Поза твоїм планом є %1$@ гри.
+            xbox_cloud_empty_plan У тебе немає ігор для хмари
             xbox_cloud_empty_shelf %1$@: нічого для тебе
+            xbox_cloud_ended З’єднання з хмарою несподівано обірвалося.
             xbox_cloud_failed Зв’язок обірвався
             xbox_cloud_failed_note Microsoft не відповідає. Ти бачиш ігри з останнього разу.
             xbox_cloud_filter_columns Обкладинок у ряду
@@ -2486,6 +2592,7 @@ enum XboxTexts {
             xbox_cloud_players_local Разом на дивані
             xbox_cloud_players_online Онлайн з іншими
             xbox_cloud_players_solo Один гравець
+            xbox_cloud_poor_connection Погане з’єднання з хмарою
             xbox_cloud_queue Чекати приблизно %1$d хв
             xbox_cloud_running З хмари працює лише одна гра на всіх пристроях разом. Продовж, щоб закрити іншу й грати.
             xbox_cloud_running_title З хмари ще працює гра
@@ -2506,6 +2613,7 @@ enum XboxTexts {
             xbox_cloud_show_others Показати й інші
             xbox_cloud_similar Схожі ігри
             xbox_cloud_similar_mine Схожі, доступні мені
+            xbox_cloud_slow_connection Повільне з’єднання з хмарою\nЗнизь бітрейт
             xbox_cloud_sort_name Від А до Я
             xbox_cloud_start Грати з хмари
             xbox_cloud_step_covers Завантажую обкладинки
@@ -2525,6 +2633,7 @@ enum XboxTexts {
             xbox_menu_help_quit_game Закриває гру й зупиняє трансляцію. Виконується одразу, тож спершу збережися.
             xbox_menu_quit_game Закрити гру
             xbox_notice Неофіційний застосунок спільноти. Не пов’язаний із Microsoft і не схвалений нею. «XBOX» і «Game Pass» є торговельними марками групи компаній Microsoft.
+            xbox_open_refused Консоль не відкрила гру. Її можна запустити на самій консолі.
             xbox_plan_none Немає активного Game Pass
             xbox_plan_none_note Для Cloud gaming потрібна підписка Game Pass.
             xbox_plan_unknown Підписку ще не перевірено
@@ -2557,7 +2666,15 @@ enum XboxTexts {
             xbox_side_left Хмара, залишок цього місяця
             xbox_sign_in_note_cloud За обліковим записом DELOS розпізнає підписку й завантажує ігри з хмари.
             xbox_time %1$d год %2$d хв
+            xbox_time_minutes %1$d хв
             xbox_tour_quit_game **%1$@** закриває гру і завершує стрім. Спершу збережися!
+            xbox_way_confirm Підтвердиш на ній
+            xbox_way_console Грати з консолі
+            xbox_way_ends Закриє запущену %1$@
+            xbox_way_ends_unknown Закриє запущену гру
+            xbox_way_get Завантажити на консоль
+            xbox_way_hint_get Завантажити
+            xbox_way_lost Незбережене зникне
             """#,
         "zh-Hans": #"""
             stream_loader_lines_xbox_cloud_connection_0 正在把线一直拉到云上
@@ -2580,7 +2697,9 @@ enum XboxTexts {
             xbox_cloud_covers 正在下载封面 · %1$@ / %2$@
             xbox_cloud_empty 没有符合筛选的游戏
             xbox_cloud_empty_outside#other 套餐外有 %1$@ 款游戏。
+            xbox_cloud_empty_plan 你没有可在云端玩的游戏
             xbox_cloud_empty_shelf %1$@：没有适合你的
+            xbox_cloud_ended 与云端的连接意外结束。
             xbox_cloud_failed 连接已中断
             xbox_cloud_failed_note Microsoft 没有响应。显示的是上次的游戏。
             xbox_cloud_filter_columns 每行封面数
@@ -2639,6 +2758,7 @@ enum XboxTexts {
             xbox_cloud_players_local 同屏多人
             xbox_cloud_players_online 在线多人
             xbox_cloud_players_solo 单人
+            xbox_cloud_poor_connection 与云端的连接较差
             xbox_cloud_queue 约需等待 %1$d 分钟
             xbox_cloud_running 所有设备合计同时只能运行一款云端游戏。继续即可关闭另一款并开始游玩。
             xbox_cloud_running_title 仍有云端游戏在运行
@@ -2659,6 +2779,7 @@ enum XboxTexts {
             xbox_cloud_show_others 也显示其他
             xbox_cloud_similar 类似游戏
             xbox_cloud_similar_mine 我能玩的类似游戏
+            xbox_cloud_slow_connection 与云端的连接较慢\n请降低码率
             xbox_cloud_sort_name 按名称
             xbox_cloud_start 从云端开始
             xbox_cloud_step_covers 正在下载封面
@@ -2678,6 +2799,7 @@ enum XboxTexts {
             xbox_menu_help_quit_game 关闭游戏并停止串流。会立即执行，请先存档。
             xbox_menu_quit_game 退出游戏
             xbox_notice 非官方社区应用，与Microsoft没有关联，也未获其认可。“XBOX”和“Game Pass”是Microsoft集团公司的商标。
+            xbox_open_refused 主机未能打开游戏。你可以直接在主机上启动。
             xbox_plan_none 没有有效的Game Pass
             xbox_plan_none_note Cloud gaming需要Game Pass订阅。
             xbox_plan_unknown 订阅尚未确认
@@ -2710,7 +2832,15 @@ enum XboxTexts {
             xbox_side_left 云端，本月剩余
             xbox_sign_in_note_cloud DELOS通过账户识别你的订阅，并加载云端游戏。
             xbox_time %1$d小时%2$d分钟
+            xbox_time_minutes %1$d分钟
             xbox_tour_quit_game **%1$@**：关闭游戏并结束串流。请先存档！
+            xbox_way_confirm 需在主机上确认
+            xbox_way_console 从主机游玩
+            xbox_way_ends 将关闭正在运行的 %1$@
+            xbox_way_ends_unknown 将关闭正在运行的游戏
+            xbox_way_get 下载到主机
+            xbox_way_hint_get 下载
+            xbox_way_lost 未保存的内容会丢失
             """#,
     ]
     #else

@@ -244,6 +244,9 @@ struct StreamScreen: View {
                 toasts?.show(text, durationMs: ToastTiming.streamShortMs, kind: kind)
             }
         }
+        #if DELOS_XBOX_CLOUD
+        controller.makeCloudHours = console?.hours
+        #endif
         if let test, let switchable {
             controller.test = test
             controller.prepareAttempt = {

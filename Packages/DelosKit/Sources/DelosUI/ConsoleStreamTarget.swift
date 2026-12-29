@@ -1,6 +1,9 @@
 import DelosCore
 import DelosData
 import DelosMedia
+#if DELOS_XBOX_CLOUD
+import DelosXbox
+#endif
 
 /// What the stream screen needs of a console's stream whose steps are a part of their own.
 struct ConsoleStreamTarget {
@@ -19,6 +22,10 @@ struct ConsoleStreamTarget {
     let store: PlayStationSettings
     /// Where the time of the stream goes; nil: nobody counts it.
     var played: (@MainActor (Double) -> Void)?
+    #if DELOS_XBOX_CLOUD
+    /// The plan's hours of one connection of a game of XBOX's cloud, given for how many ms it has played.
+    var hours: (@MainActor (_ played: @escaping @MainActor () -> Int64) -> XboxHours)?
+    #endif
     let make: @MainActor (any VideoRenderer) -> Steps
 }
 

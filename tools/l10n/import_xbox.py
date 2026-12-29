@@ -24,8 +24,8 @@ RESOURCES = ("strings_xbox.xml", "strings_xbox_cloud.xml")
 ELSEWHERE = ("hint_xbox_back", "stream_tour_more_xbox", "stream_result_connecting_console", "stream_result_ended_console")
 # Of the cloud, though their names do not say so
 CLOUD = {"xbox_game_pass", "xbox_notice", "xbox_time", "xbox_tour_quit_game", "xbox_menu_quit_game", "xbox_menu_help_quit_game",
-         "xbox_idle_warning", "xbox_side_left", "xbox_settings_bitrate_note"}
-CLOUD_PARTS = ("cloud", "_covers", "_plan", "_hours", "_problem_other", "_problem_idle", "_problem_playtime")
+         "xbox_idle_warning", "xbox_side_left", "xbox_time_minutes", "xbox_open_refused", "xbox_settings_bitrate_note"}
+CLOUD_PARTS = ("cloud", "xbox_way_", "_covers", "_plan", "_hours", "_problem_other", "_problem_idle", "_problem_playtime")
 
 
 def is_cloud(name: str) -> bool:

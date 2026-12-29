@@ -6,8 +6,8 @@ import SwiftUI
 /// A whole number with the app language's own grouping: 48 250.
 func groupedNumber(_ value: Int) -> String { value.formatted(.number.grouping(.automatic)) }
 
-/// "11 h 20 min".
-func xboxTime(_ minutes: Int) -> String { L("xbox_time", minutes / 60, minutes % 60) }
+/// "11 h 20 min", under an hour "42 min".
+func xboxTime(_ minutes: Int) -> String { minutes < 60 ? L("xbox_time_minutes", minutes) : L("xbox_time", minutes / 60, minutes % 60) }
 
 /// How large the account's readings are: their figure, their mark and the gaps (`XboxAccountCircle.kt · FigureSize`).
 private enum XboxFigureSize: CaseIterable {

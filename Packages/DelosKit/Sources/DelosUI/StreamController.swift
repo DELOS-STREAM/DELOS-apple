@@ -4,6 +4,9 @@ import DelosHost
 import DelosInput
 import DelosMedia
 import Foundation
+#if DELOS_XBOX_CLOUD
+import DelosXbox
+#endif
 import Observation
 import OSLog
 
@@ -268,6 +271,11 @@ final class StreamController {
     @ObservationIgnored private let playtime: PlaytimeTracker?
     @ObservationIgnored private let playtimeFlushInterval: Duration
     @ObservationIgnored private var playtimeTask: Task<Void, Never>?
+    #if DELOS_XBOX_CLOUD
+    @ObservationIgnored var makeCloudHours: (@MainActor (_ played: @escaping @MainActor () -> Int64) -> XboxHours)?
+    /// A game of XBOX's cloud: the hours the plan has left, over the game's name in the stream menu; nil everywhere else.
+    @ObservationIgnored private(set) var cloudHours: XboxHours?
+    #endif
 
     @ObservationIgnored private let brightness: (any ScreenBrightness)?
     /// The brightness the player chose in this stream: it is set again when the app comes back from the background.
@@ -686,6 +694,10 @@ final class StreamController {
     /// nothing before it (the loader's waiting, a launch that was cancelled or failed) is counted.
     private func startPlaytime() {
         guard let playtime else { return }
+        #if DELOS_XBOX_CLOUD
+        let before = playtime.total
+        cloudHours = makeCloudHours?({ Int64((playtime.total - before) * 1000) })
+        #endif
         playtime.start()
         playtimeTask?.cancel()
         let interval = playtimeFlushInterval
@@ -703,6 +715,9 @@ final class StreamController {
         playtimeTask?.cancel()
         playtimeTask = nil
         playtime?.end()
+        #if DELOS_XBOX_CLOUD
+        cloudHours?.end()
+        #endif
     }
 
     private func fail(_ text: ResultText) {

@@ -38,6 +38,8 @@ package final class XboxLibraryFake: XboxLibrary {
 
     package func shown() {}
     package func glance() {}
+    package let uncounted: Int64? = nil
+    package func awaitCount() async {}
     package func refresh() {
         guard name == "failed" || name == "offline" else { return }
         state.failure = nil

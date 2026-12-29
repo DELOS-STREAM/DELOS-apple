@@ -37,7 +37,7 @@ Names, numbers and tests are those of DELOS for Android (`com.limelight.xbox`); 
 | | `XboxConnection`, `XboxInput`, `XboxVideo`, `XboxSound`, `XboxRumblePlayer` | The stream with the app's decoder, sound, controllers and motors |
 | | `XboxPrefs`, `XboxStreamSettings`, `XboxQuality` | What the player chose and what is asked for |
 | | `XboxSource`, `XboxService` | What the interface sees of the account (`LiveXbox`), and the parts a stream shares with it |
-| | `Cloud/` | The cloud: `XboxCloud` and `XboxCatalog` ask, `XboxLibraryStore` keeps, `XboxLiveLibrary` (`XboxLibrary` for the interface) brings both together; `XboxPlayTime`, `XboxGameFacts`, `XboxPlayed` |
+| | `Cloud/` | The cloud: `XboxCloud` and `XboxCatalog` ask, `XboxLibraryStore` keeps, `XboxLiveLibrary` (`XboxLibrary` for the interface) brings both together; `XboxPlayTime`, `XboxHours`, `XboxGameFacts`, `XboxPlayed`; `XboxConsoleGames`: what is on the player's consoles |
 | | `Fakes/` | Debug builds only: invented accounts and games for previews, no network |
 
 `DelosUI` depends on `DelosXbox`; nothing below it does.
@@ -61,6 +61,8 @@ sides go round with L1 and R1 and with a swipe, two end at each other as before.
 | `Cloud/XboxCloudHead`, `XboxCloudCovers`, `XboxCloudPictures` | The page's parts and the decoded pictures. Another number of covers a row zooms the grid as one sheet (`SheetTurn`) |
 | `Cloud/XboxCloudBackdrop`, `XboxCloudTint` | The background of the library and of a game's page: the start tab's wave, and the focused game's picture faintly over it |
 | `Cloud/XboxCloudOpening`, `XboxCloudSheets`, `XboxCloudInfo` | The first opening with its real counts, the filter and the start card, a game's own page (Game info's parts) |
+| `Cloud/XboxCloudWays` | From the cloud or on a console: the rows of the start card and the buttons of a game's page (`CloudWay`) |
+| `Cloud/XboxStreamHours` | The plan's hours over the game's name in the stream menu |
 | `XboxTexts`, `XboxGlyphs`, `XboxWave.program` | Texts, icons and the shader as Swift source: SwiftPM cannot leave a resource out by configuration, so a resource would be in every product |
 
 `XboxTexts.swift` is written by `python3 tools/l10n/import_xbox.py <DELOS-android>` from its ten languages and `XboxGlyphs.swift` by
@@ -78,6 +80,18 @@ player and the games played last on the other. Only the rows in sight are made; 
 A start asks the service first what runs and how long the wait is. A session that runs, also one of the same game, is only ended after the card said
 so and the player pressed again.
 
+Where the account has consoles, the start card has a row and a game's page a button for each way to play: the cloud first, then every console.
+What does not go stays in its place, says why and takes no focus. The focus begins on what was used last for the game (`CloudWayMemory` keeps a
+hash of the console, not its id), else on the first way that goes. The form is chosen for every answer a console can give, so nothing moves
+when it comes. A console is only said to lack a game when it answered so: without an answer the way says "Play from the console". The console opens the
+game once the connection stands (`XboxTarget.open`), behind the loader; a start that failed before has sent nothing, and Try again after
+that only connects. On iPhone Duo's narrow parts the rows stand under the cover and the name, in the tent beside them, where more of them show.
+
+The plan's hours are DELOS's own count while a game runs (`XboxHours`): what Microsoft said last, less what was played since. Opening the stream menu
+asks Microsoft, at most every three minutes. After a game the count stays until Microsoft has counted it as well: the library and the start
+screen ask 30 s after the end and once more after 90 s, while they are on the screen (`awaitCount`). An answer that names the same moment of
+counting as before does not know the game yet and never sets the time back; after half an hour the service's word stands.
+
 What Debug builds take (with `-DelosDemo YES`; [BUILDING.md](BUILDING.md) has the arguments of every screen):
 
 | Argument | What it shows |
@@ -86,8 +100,8 @@ What Debug builds take (with `-DelosDemo YES`; [BUILDING.md](BUILDING.md) has th
 | `-DelosXboxHalf cloud`, `-DelosXboxCloud NO`, `-DelosXboxWalk YES` | The cloud's half; a build without the cloud; a sign-in that goes on by itself |
 | `-DelosXbox NO` | The two sides of a build without this part |
 | `-DelosScreen xbox-notice`, `xbox-code`, `xbox-consoles`, `xbox-settings`, `xbox-problem` | One page (`-DelosXboxProblem <case>`) |
-| `-DelosScreen xboxcloud` | The cloud's page, `-DelosXboxLibrary <state>` its library (`XboxLibraryFake`: `ready`, `opening`, `failed`, `offline`, `no_plan`, `hours_none`, `wait_long`, `other_game`, `same_game`, …) |
-| `-DelosScreen xbox-stream` | A stream without a console (`XboxStreamDemo`: `-DelosXboxStream`, `-DelosXboxStreamCloud`, `-DelosXboxStreamRests`) |
+| `-DelosScreen xboxcloud` | The cloud's page, `-DelosXboxLibrary <state>` its library (`XboxLibraryFake`: `ready`, `opening`, `failed`, `offline`, `no_plan`, `hours_none`, `wait_long`, `other_game`, `same_game`, …), `-DelosXboxInstalled <answer>` what the consoles have (`yes`, `no`, `unknown`, `late`, `mixed`) |
+| `-DelosScreen xbox-stream` | A stream without a console (`XboxStreamDemo`: `-DelosXboxStream`, `-DelosXboxStreamCloud`, `-DelosXboxStreamRests`; a cloud game shows the hours of `-DelosXboxLibrary` in its menu) |
 
 ## Threads
 

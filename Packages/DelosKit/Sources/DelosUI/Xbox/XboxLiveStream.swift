@@ -218,7 +218,8 @@ extension ConsoleStreamTarget {
         #else
         let played: (@MainActor (Double) -> Void)? = nil
         #endif
-        return ConsoleStreamTarget(name: name, side: .xbox, settings: stream, store: settings, played: played) { renderer in
+        var made = ConsoleStreamTarget(name: name, side: .xbox, settings: stream, store: settings, played: played) { renderer in
+        let hours: (@MainActor (@escaping @MainActor () -> Int64) -> XboxHours)? = played == nil ? nil : { @MainActor in LiveXbox.shared.library.hours(played: $0) }
             let steps = XboxLiveStream(target, name: name, mode: mode, settings: settings, renderer: renderer)
             return Steps(steps: steps, actions: steps) { [weak steps] in
                 steps?.explained.map { .xbox(.problem($0, console: name, details: steps?.failureDetail, target: target.text)) }
@@ -227,3 +228,7 @@ extension ConsoleStreamTarget {
     }
 }
 #endif
+        #if DELOS_XBOX_CLOUD
+        made.hours = hours
+        #endif
+        return made

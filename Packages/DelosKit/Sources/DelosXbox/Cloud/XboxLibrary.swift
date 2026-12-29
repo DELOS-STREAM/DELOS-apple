@@ -149,6 +149,22 @@ package struct CloudTime: Hashable, Sendable {
     package let totalMinutes: Int?
     package var unlimited = false
     package var resets: CloudReset?
+    package let leftSeconds: Int
+    /// When Microsoft last changed it, in epoch seconds; nil: not said.
+    package let countedAt: Int64?
+
+    package init(leftMinutes: Int, totalMinutes: Int?, unlimited: Bool = false, resets: CloudReset? = nil, leftSeconds: Int? = nil, countedAt: Int64? = nil) {
+        (self.leftMinutes, self.totalMinutes, self.unlimited, self.resets) = (leftMinutes, totalMinutes, unlimited, resets)
+        (self.leftSeconds, self.countedAt) = (leftSeconds ?? leftMinutes * 60, countedAt)
+    }
+
+    /// The same hours with `seconds` left.
+    package func leaving(_ seconds: Int) -> CloudTime {
+        CloudTime(leftMinutes: seconds / 60, totalMinutes: totalMinutes, unlimited: unlimited, resets: resets, leftSeconds: seconds, countedAt: countedAt)
+    }
+
+    /// Without the seconds, so that only another minute draws anything.
+    package var inMinutes: CloudTime { leaving(leftMinutes * 60) }
 }
 
 /// A cloud session of the account that still runs, on this or another device; `game` is nil when the service does not say which one, or it is not
@@ -254,12 +270,19 @@ package enum CloudPicture: String, Sendable, CaseIterable {
 package protocol XboxLibrary: AnyObject, Observable {
     var state: CloudLibrary { get }
 
-    /// The dashboard is on the screen: opens the library, and checks it when the last check is some minutes old. After a game the hours and the games
-    /// played last are asked for whatever its age.
+    /// The dashboard is on the screen: opens the library, and checks it when the last check is some minutes old. After a game the games played last are
+    /// asked for whatever its age; the hours have ``awaitCount()``.
     func shown()
 
     /// The start screen shows the account: asks for its plan and hours alone, without the catalogue, when they are not known or some minutes old.
     func glance()
+
+    /// When the last stream ended, while ``state``'s hours are DELOS's own count of it; nil once they are Microsoft's.
+    var uncounted: Int64? { get }
+
+    /// Asks for the plan's hours until Microsoft has counted the last game, at most twice. For as long as they are on the screen it runs anew with every
+    /// ``uncounted``.
+    func awaitCount() async
 
     /// The player's own wish for a check, whatever the age of the last one. Also the way out of a failed first opening.
     func refresh()

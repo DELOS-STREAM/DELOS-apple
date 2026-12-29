@@ -107,13 +107,15 @@ struct CloudPlayerStrip: View {
 struct CloudTimeRing: View {
     let time: CloudTime
     let low: Bool
+    /// What is used up of it.
+    var track = 0.16
     @Environment(\.delosColors) private var colors
 
     var body: some View {
         GeometryReader { proxy in
             let line = proxy.size.width * 0.1, warn = StatusColors.warnText(colors.dark)
             ZStack {
-                Circle().inset(by: line / 2).stroke((low ? warn.opacity(0.4) : colors.text.opacity(0.16)).color, lineWidth: line)
+                Circle().inset(by: line / 2).stroke((low ? warn.opacity(0.4) : colors.text.opacity(track)).color, lineWidth: line)
                 if let total = time.totalMinutes, total > 0, time.leftMinutes > 0 {
                     Circle().inset(by: line / 2).trim(from: 0, to: min(Double(time.leftMinutes) / Double(total), 1)).rotation(.degrees(-90))
                         .stroke((low ? warn : colors.accent).color, style: StrokeStyle(lineWidth: line, lineCap: .round))

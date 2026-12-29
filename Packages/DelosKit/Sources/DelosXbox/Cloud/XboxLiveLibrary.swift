@@ -59,12 +59,13 @@ package final class XboxLiveLibrary: XboxLibrary {
     /// ``opening`` only reads what is kept: the dashboard does not take it for its own.
     @ObservationIgnored private var light = false
     @ObservationIgnored private var glancing: XboxJob?
-    /// Asks for what a game changed (``afterGame()``).
-    @ObservationIgnored private var counting: XboxJob?
+    /// Asks for the games played last after a stream (``afterGame()``).
+    @ObservationIgnored private var catching: XboxJob?
+    /// A game was streamed since they were asked for.
+    @ObservationIgnored private var streamed = false
+    package private(set) var uncounted: Int64?
     /// The last glance was answered: it holds as long as a check does.
     @ObservationIgnored private var glanced = false
-    /// How often DELOS had counted a game's time when the hours were asked for last (``XboxPlayed/changes``).
-    @ObservationIgnored private lazy var countedAt = parts.played.changes
     @ObservationIgnored private var glancedAt: Int64?
 
     init(_ parts: Parts) {
@@ -141,6 +142,7 @@ package final class XboxLiveLibrary: XboxLibrary {
     }
 
     package func glance() {
+        afterGame()
         if opening?.isActive == true && !light || check?.isActive == true { return }
         let before = opening
         light = true
@@ -154,25 +156,21 @@ package final class XboxLiveLibrary: XboxLibrary {
         }
     }
 
-    /// Asks for what a stream changed, however old the last check is; the service counts the time a moment later.
+    /// Asks for the games played last once a stream ended, however old the last check is; the hours have ``awaitCount()``.
     private func afterGame() {
-        if parts.played.changes == countedAt { return }
-        countedAt = parts.played.changes
-        let opening = opening, before = counting
+        if !streamed || opened == nil || streaming() { return }
+        streamed = false
+        let before = catching
         before?.cancel()
-        counting = XboxJob { [self] in
+        catching = XboxJob { [self] in
             await before?.join()
             do {
-                repeat { try await parts.rest(Self.countedMs) } while streaming()
-                await opening?.join()
+                try await parts.rest(Self.settledMs)
                 await check?.join()
-                guard opened != nil else { return }
-                let (cloud, log, tokens, bytes, market) = (cloud, log, parts.tokens, parts.bytes, market)
+                let cloud = cloud
                 let offerings = try await away { () throws(XboxException) in try cloud.value.logins(anew: false) }.filter { $0.grant != nil }.map(\.offering)
-                let time = try await optional("play time", state.time) { () throws(XboxException) in try XboxPlayTime(tokens: tokens(), log: log, http: bytes).time(market) }
                 let known = Set(state.byID.keys)
                 let recent = try await optional("recent titles", state.recent) { () throws(XboxException) in try Self.recent(cloud.value, offerings, known) }
-                state.time = time
                 state.recent = recent
                 await keep()
             } catch let error as XboxException {
@@ -181,9 +179,82 @@ package final class XboxLiveLibrary: XboxLibrary {
         }
     }
 
+    package func awaitCount() async {
+        guard let ended = uncounted else { return }
+        for after in [Self.countedMs, Self.countedLaterMs] {
+            let wait = ended + after - clock.now()
+            // Opened long after the game: one request says it
+            if after == Self.countedLaterMs, wait <= 0 { return }
+            if wait > 0 { guard (try? await parts.rest(wait)) != nil else { return } }
+            if Task.isCancelled || streaming() || uncounted != ended { return }
+            // Who waits may be gone before the answer, which is kept all the same
+            _ = try? await value(of: start { [self] in
+                guard let time = try? await time(market), !Task.isCancelled else { return }
+                state.time = time
+                await keep()
+            })
+        }
+    }
+
+    /// The hours of the plan in `market`; what was there before when they do not come, or when they do not know the last stream yet.
+    private func time(_ market: String) async throws -> CloudTime? {
+        if let uncounted, clock.now() - uncounted < Self.countedMs { return state.time }
+        let answer: CloudTime?
+        do { answer = try await playTime(market) } catch let error as XboxException {
+            log.line("library: play time not there, \(error)")
+            return state.time
+        }
+        let own = uncounted.flatMap { clock.now() - $0 < Self.countHoldsMs ? state.time : nil }
+        let stays = answer?.knowsNoMoreThan(own) == true
+        compared("in the library", state.time, !stays)
+        if stays { return own }
+        uncounted = nil
+        return answer
+    }
+
+    private func playTime(_ market: String) async throws -> CloudTime? {
+        let (log, tokens, bytes, wall) = (log, parts.tokens, parts.bytes, parts.wall)
+        return try await away { () throws(XboxException) in try XboxPlayTime(tokens: tokens(), log: log, http: bytes, wall: wall).time(market) }
+    }
+
+    /// What Microsoft's answer, logged before, was held against; seconds only.
+    private func compared(_ place: String, _ shown: CloudTime?, _ taken: Bool) {
+        log.line("play time \(place): \(shown.map { "\($0.leftSeconds)" } ?? "?") s left were shown, \(taken ? "the answer is taken" : "the own count stays")")
+    }
+
+    /// The hours of a stream that begins now; `played` as ``XboxHours``.
+    package func hours(played: @escaping @MainActor () -> Int64) -> XboxHours {
+        let (clock, wall) = (clock, parts.wall)
+        return XboxHours(state.time, played: played, clock: { clock.now() }, wall: { wall() }, ask: { [weak self] hours in
+            guard let self else { return }
+            _ = start { [self] in
+                do {
+                    let answer = try await playTime(market), own = hours.time
+                    compared("in the game", own, hours.take(answer))
+                } catch let error as XboxException {
+                    log.line("library: play time not there, \(error)")
+                } catch {}
+            }
+        }, ended: { [weak self] in self?.counted($0) })
+    }
+
+    /// A stream ended with `left` by DELOS's own count: shown until Microsoft has counted it as well.
+    private func counted(_ left: CloudTime?) {
+        if opened == nil { return }
+        streamed = true
+        if let left { state.time = left }
+        uncounted = clock.now()
+        _ = start { [self] in
+            if left != nil { await keep() }
+            // The page is often back before the stream's stop is through
+            while streaming() { guard (try? await parts.rest(Self.settledMs)) != nil else { return } }
+            afterGame()
+        }
+    }
+
     /// What the account may do and how long, for the start screen; a failure says nothing there, the dashboard's own check tells of it.
     private func planAndHours() async {
-        let (cloud, log, tokens, bytes) = (cloud, log, parts.tokens, parts.bytes)
+        let cloud = cloud
         do {
             let logins = try await away { () throws(XboxException) in try cloud.value.logins(anew: false) }
             let open = logins.filter { $0.grant != nil }
@@ -196,7 +267,7 @@ package final class XboxLiveLibrary: XboxLibrary {
                 for title in try await away({ () throws(XboxException) in try cloud.value.titles(login.offering) }) { subscriptions.formUnion(title.subscriptions) }
             }
             let market = open.lazy.compactMap { $0.grant?.market }.first ?? market
-            let time = try await optional("play time", state.time) { () throws(XboxException) in try XboxPlayTime(tokens: tokens(), log: log, http: bytes).time(market) }
+            let time = try await time(market)
             state.access = .allowed
             state.plan = Self.plan(subscriptions) ?? state.plan
             state.time = time
@@ -304,8 +375,7 @@ package final class XboxLiveLibrary: XboxLibrary {
             let new = try await shelf(XboxCatalog.new, old.new)
             let leaving = try await shelf(XboxCatalog.leaving, old.leaving)
             let popular = try await shelf(XboxCatalog.popular, old.popular)
-            let bytes = parts.bytes
-            let time = try await optional("play time", old.time) { () throws(XboxException) in try XboxPlayTime(tokens: tokens(), log: log, http: bytes).time(market) }
+            let time = try await time(market)
             if first { try await firstCovers(games.filter(\.playable).compactMap(\.cover)) { step(.covers, $0, $1) } }
 
             // What full records told of a game stays, also what the job that fetches ahead learned meanwhile
@@ -813,7 +883,7 @@ package final class XboxLiveLibrary: XboxLibrary {
         await opening?.end()
         await check?.end()
         await glancing?.end()
-        await counting?.end()
+        await catching?.end()
         await telling?.end()
         toTell = []
         await ahead?.end()
@@ -827,6 +897,8 @@ package final class XboxLiveLibrary: XboxLibrary {
         opened = nil
         triedAt = nil
         glancedAt = nil
+        streamed = false
+        uncounted = nil
         refreshed = []
         others = nil
         broken = [:]
@@ -851,8 +923,14 @@ package final class XboxLiveLibrary: XboxLibrary {
     static let pauseMs: Int64 = 15_000
     /// A picture host that gives nothing is left alone this long at most.
     private static let awayMostMs: Int64 = 8 * 60_000
-    /// After a stream, before its time is asked for.
-    static let countedMs: Int64 = 5_000
+    /// After a stream, before the games played last are asked for.
+    static let settledMs: Int64 = 5_000
+    /// After a stream, before the hours are asked for: Microsoft counted a game 22 s after its end (measured 2026-12-29).
+    static let countedMs: Int64 = 30_000
+    /// Once more when it had not by then.
+    static let countedLaterMs: Int64 = 90_000
+    /// For how long DELOS's own count stands against an answer that does not know the stream.
+    static let countHoldsMs: Int64 = 30 * 60_000
     static let togetherMs: Int64 = 3_000
     private static let tellMs: Int64 = 1_000
     private static let factsAtOnce = 400

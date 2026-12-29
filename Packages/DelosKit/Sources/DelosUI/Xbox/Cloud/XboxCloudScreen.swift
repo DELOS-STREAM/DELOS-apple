@@ -81,6 +81,7 @@ struct XboxCloudScreen: View {
         .modifier(CloudAgain(library: state.library))
         .onChange(of: reduced, initial: true) { _, now in model.reduced = now }
         .screenModal(model.sheet?.focus ?? model.info?.page.focus)
+        .task(id: CloudCounting(ended: state.library.uncounted, looks: scene != .background)) { if scene != .background { await state.library.awaitCount() } }
         .onAppear {
             side?.active = .xbox
             let model = model
@@ -98,6 +99,12 @@ struct XboxCloudScreen: View {
 
 private struct XboxCloudDashboard: View {
     let model: XboxCloudModel
+/// For as long as the plan's hours are looked at, a stream that ended since is waited for (``DelosXbox/XboxLibrary/awaitCount()``).
+struct CloudCounting: Equatable {
+    let ended: Int64?
+    let looks: Bool
+}
+
     let appearance: Appearance
     @Environment(\.stage) private var screenStage
     @Environment(\.duo) private var duo

@@ -83,7 +83,15 @@ extension XboxTests {
                 lock.withLock { fetchedURLs.append(url) }
                 return XboxPictureFile(bytes: try picture(url), version: nil)
             }
-            func get(_ url: String, _ headers: [String: String]) throws(XboxNoAnswer) -> (code: Int, body: Data) { time }
+            func get(_ url: String, _ headers: [String: String]) throws(XboxNoAnswer) -> (code: Int, body: Data) {
+                lock.withLock { timeAsked += 1 }
+                if timeOffline { throw XboxNoAnswer(reason: "offline") }
+                return time
+            }
+            private var timeAsked = 0
+            /// How often the plan's hours were asked for.
+            var asked: Int { lock.withLock { timeAsked } }
+            var timeOffline = false
 
             // The PC side's sources
             struct Down: Error {}
@@ -346,27 +354,140 @@ extension XboxTests {
             #expect(library.state.access == .allowed, "another account is asked at once")
         }
 
-        /// Back from a game: the hours and the games played last, however young the last check is, and no catalogue.
-        @Test func afterAGameTheHoursAndTheGamesPlayedLastAreAskedAgain() async {
+        /// Who looks at the hours, as the library's page and the start screen do.
+        private func look(_ library: XboxLiveLibrary) -> Task<Void, Never> {
+            Task {
+                var seen: Int64?, job: Task<Void, Never>?
+                while !Task.isCancelled {
+                    if library.uncounted != seen {
+                        seen = library.uncounted
+                        job?.cancel()
+                        job = Task { await library.awaitCount() }
+                    }
+                    try? await Task.sleep(for: .milliseconds(1))
+                }
+                job?.cancel()
+            }
+        }
+
+        /// A stream of so many minutes.
+        private func play(_ library: XboxLiveLibrary, _ minutes: Int64) async {
+            script.streaming = true
+            let hours = library.hours { minutes * 60_000 }
+            script.streaming = false
+            hours.end()
+            await quiet(library)
+        }
+
+        /// Every wait of the library ends after `ms`, and Microsoft was then asked `asked` times.
+        private func after(_ ms: Int64, _ library: XboxLiveLibrary, asked: Int) async throws {
+            // Who waits has to be there first
+            try? await Task.sleep(for: .milliseconds(20))
+            try later(ms)
+            pauses.end()
+            await until { script.asked >= asked }
+            await quiet(library)
+            #expect(script.asked == asked)
+        }
+
+        /// Back from a game: the games played last, however young the last check is, and no catalogue.
+        @Test func afterAGameTheGamesPlayedLastAreAskedAgain() async {
             script.time = (200, Self.playTime(left: 592 * 60, most: 36_000))
             let library = await shown(), names = service.count("title names")
-            #expect(library.state.time?.leftMinutes == 592 && library.state.recent.map(\.id) == ["GAME3"])
             script.time = (200, Self.playTime(left: 470 * 60, most: 36_000))
             script.recent = ["GAME1", "GAME3"]
             await done(library) { $0.shown() }
-            #expect(library.state.time?.leftMinutes == 592, "the last check is young")
-            played.add(600, XboxPlayed.key(store.account, "GAME1")!)
+            #expect(library.state.time?.leftMinutes == 592 && library.state.recent.map(\.id) == ["GAME3"], "the last check is young")
             script.streaming = true
-            await done(library) { $0.shown() }
+            let hours = library.hours { 90_000 }
+            hours.end()
             await until { pauses.some }
-            pauses.end()
-            await until { pauses.some }
-            #expect(library.state.time?.leftMinutes == 592, "the stream still ends")
+            #expect(library.state.recent.map(\.id) == ["GAME3"], "the stream still ends")
             script.streaming = false
             pauses.end()
-            await until { library.state.time?.leftMinutes == 470 }
-            #expect( library.state.recent.map(\.id) == ["GAME1", "GAME3"])
+            await until { pauses.some }
+            pauses.end()
+            await until { library.state.recent.map(\.id) == ["GAME1", "GAME3"] }
             #expect(service.count("title names") == names)
+        }
+
+        @Test func theOwnCountStandsUntilMicrosoftCountedTheStream() async throws {
+            let counted = script.wall / 1000 - 9_000
+            script.time = (200, Self.playTime(left: 592 * 60, most: 36_000, counted: counted))
+            let library = await shown()
+            await play(library, 40)
+            #expect(library.state.time?.leftMinutes == 552, "at once, before Microsoft is asked")
+            try later(XboxLiveLibrary.countedMs)
+            await done(library) { $0.refresh() }
+            #expect(library.state.time?.leftMinutes == 552, "the old answer does not bring the old hours back")
+            script.time = (200, Self.playTime(left: 551 * 60, most: 36_000, counted: counted + 9_000))
+            await done(library) { $0.refresh() }
+            #expect(library.state.time?.leftMinutes == 551 && library.uncounted == nil)
+        }
+
+        @Test func anOpenLibraryAsksTwiceForTheHoursOfTheLastGame() async throws {
+            script.time = (200, Self.playTime(left: 592 * 60, most: 36_000, counted: script.wall / 1000 - 7_200))
+            let library = await shown(), checks = service.count("titles"), before = script.asked
+            let page = look(library)
+            defer { page.cancel() }
+            await play(library, 5)
+            await done(library) { $0.refresh() }
+            #expect(script.asked == before && library.state.time?.leftMinutes == 587, "Microsoft has not counted it that soon")
+            try await after(XboxLiveLibrary.countedMs, library, asked: before + 1)
+            #expect(library.state.time?.leftMinutes == 587, "not counted yet")
+            #expect(lines.text.contains("play time in the library: \(587 * 60) s left were shown, the own count stays"))
+            script.time = (200, Self.playTime(left: 586 * 60, most: 36_000, counted: script.wall / 1000 + 30))
+            try await after(XboxLiveLibrary.countedLaterMs - XboxLiveLibrary.countedMs, library, asked: before + 2)
+            #expect(library.state.time?.leftMinutes == 586)
+            #expect(lines.text.contains("play time: \(586 * 60) s left of 36000 s, counted 30 s ago"))
+            #expect(lines.text.contains("play time in the library: \(587 * 60) s left were shown, the answer is taken"))
+            for _ in 0..<3 { try await after(XboxLiveLibrary.countedLaterMs, library, asked: before + 2) }
+            #expect(service.count("titles") == checks + 1, "only the hours, but for the wish")
+        }
+
+        @Test func aLibraryThatWasLeftAsksWhenItIsOpenedAgain() async throws {
+            script.time = (200, Self.playTime(left: 592 * 60, most: 36_000, counted: 5))
+            let library = await shown(), before = script.asked
+            let page = look(library)
+            await play(library, 5)
+            page.cancel()
+            await page.value
+            for _ in 0..<3 { try await after(60_000, library, asked: before) }
+            script.timeOffline = true
+            await library.awaitCount()
+            #expect(script.asked == before + 1 && library.state.time?.leftMinutes == 587, "a call that fails changes nothing")
+            script.timeOffline = false
+            script.time = (200, Self.playTime(left: 587 * 60, most: 36_000, counted: 500))
+            await library.awaitCount()
+            #expect(script.asked == before + 2 && library.state.time?.countedAt == 500)
+            await library.awaitCount()
+            #expect(script.asked == before + 2)
+        }
+
+        @Test func anAnswerThatNeverCountsTheStreamWinsAfterAWhile() async throws {
+            script.time = (200, Self.playTime(left: 592 * 60, most: 36_000, counted: 5))
+            let library = await shown()
+            await play(library, 40)
+            #expect(library.state.time?.leftMinutes == 552)
+            try clock.sleep(XboxLiveLibrary.countHoldsMs)
+            await done(library) { $0.refresh() }
+            #expect(library.state.time?.leftMinutes == 592)
+        }
+
+        @Test func aLookDuringAStreamAsksOnlyForTheHours() async throws {
+            script.time = (200, Self.playTime(left: 592 * 60, most: 36_000, counted: 5))
+            let library = await shown(), titles = service.count("titles")
+            let hours = library.hours { 0 }
+            script.time = (200, Self.playTime(left: 300 * 60, most: 36_000, counted: script.wall / 1000))
+            hours.look()
+            await quiet(library)
+            #expect(hours.time?.leftMinutes == 300)
+            try clock.sleep(XboxHours.askMs)
+            script.timeOffline = true
+            hours.look()
+            await quiet(library)
+            #expect(hours.time?.leftMinutes == 300, "no answer: the last value goes on")
+            #expect(service.count("titles") == titles)
         }
 
         @Test func aFailedOpeningSaysSoAndTheWishTriesAgain() async {
@@ -748,7 +869,7 @@ extension XboxTests {
 
         @Test func everyValueSurvivesTheDevice() {
             let game = CloudGame(id: "ABCD", target: XboxTarget(.cloudFree, "A TITLE"), name: "Name", playable: false, categories: ["A", "B"], touch: true, players: [.online])
-            let library = CloudLibrary(access: .allowed, time: CloudTime(leftMinutes: 5, totalMinutes: 600, resets: .weekly), games: [game], recent: [CloudPlayed(id: "ABCD", at: nil)], new: ["ABCD"], checkedAt: 5)
+            let library = CloudLibrary(access: .allowed, time: CloudTime(leftMinutes: 5, totalMinutes: 600, resets: .weekly, leftSeconds: 342, countedAt: 1_800_000_000), games: [game], recent: [CloudPlayed(id: "ABCD", at: nil)], new: ["ABCD"], checkedAt: 5)
             let files = XboxLibraryStore(folder.url, lines.log), kept = KeptLibrary(library: library, market: "CZ", namesAt: 7, account: "a")
             files.write("cs-CZ", kept)
             #expect(files.read("cs-CZ") == kept)
@@ -782,6 +903,7 @@ extension XboxTests {
             }
             // As on the owner's account, 2026-12-28
             #expect(try time(200, Self.playTime(left: 592 * 60, most: 36_000)) == CloudTime(leftMinutes: 592, totalMinutes: 600, resets: .monthly))
+            #expect(try time(200, Self.playTime(left: 599, most: 600, counted: 77)) == CloudTime(leftMinutes: 9, totalMinutes: 10, resets: .monthly, leftSeconds: 599, countedAt: 77))
             #expect(try time(200, Self.playTime(left: 60, most: 0, resets: 2))?.resets == .daily)
             #expect(try time(200, Self.playTime(left: 60, most: 0, resets: 3))?.resets == .weekly)
             #expect(try time(200, Self.playTime(left: 60, most: 0, resets: 9)) == CloudTime(leftMinutes: 1, totalMinutes: nil))
@@ -808,8 +930,8 @@ extension XboxTests {
         private static func inside(_ n: Int64, _ bytes: Data) -> Data { varint(n * 8 + 2) + varint(Int64(bytes.count)) + bytes }
 
         /// The answer with one time alone, in seconds.
-        private static func playTime(left: Int64, most: Int64, kind: Int = XboxPlayTime.plan, resets: Int64 = 4) -> Data {
-            let numbers = [16, left, 32, most, 40, resets].map(varint).reduce(Data(), +)
+        private static func playTime(left: Int64, most: Int64, kind: Int = XboxPlayTime.plan, resets: Int64 = 4, counted: Int64? = nil) -> Data {
+            let numbers = ([16, left] + (counted.map { [24, $0] } ?? []) + [32, most, 40, resets]).map(varint).reduce(Data(), +)
             return inside(3, inside(1, Data(Secrets.userID.utf8)) + inside(2, inside(Int64(kind), numbers)))
         }
 

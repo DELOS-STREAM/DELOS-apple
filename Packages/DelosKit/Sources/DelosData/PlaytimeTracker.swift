@@ -9,6 +9,7 @@ public final class PlaytimeTracker {
     private let clock: () -> Double
     private let sink: (Double) -> Void
     private var mark: Double?
+    private var written = 0.0
 
     /// - Parameters:
     ///   - clock: monotonic seconds .
@@ -17,6 +18,9 @@ public final class PlaytimeTracker {
         self.clock = clock
         self.sink = sink
     }
+
+    /// All the seconds counted so far, those that are not flushed yet included; it stays after ``end()``.
+    public var total: Double { written + (mark.map { max(clock() - $0, 0) } ?? 0) }
 
     /// Whether time is counting now.
     public var running: Bool { mark != nil }
@@ -32,7 +36,10 @@ public final class PlaytimeTracker {
         let now = clock()
         mark = now
         let delta = now - last
-        if delta > 0 { sink(delta) }
+        if delta > 0 {
+            written += delta
+            sink(delta)
+        }
     }
 
     /// The stream ended, was dropped or was suspended: the rest is written and counting stops until ``start()``.

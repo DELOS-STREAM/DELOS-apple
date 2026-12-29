@@ -114,6 +114,9 @@ struct XboxStartSide: View {
         .task(id: Shown(active: side?.active == .xbox && scene != .background && xbox.cloud, signedIn: start.account.signedIn == true)) {
             if side?.active == .xbox, scene != .background, xbox.cloud, start.halves, start.account.signedIn == true { xbox.library.glance() }
         }
+        .task(id: CloudCounting(ended: xbox.library.uncounted, looks: side?.active == .xbox && scene != .background && xbox.cloud && start.halves)) {
+            if side?.active == .xbox, scene != .background, xbox.cloud, start.halves { await xbox.library.awaitCount() }
+        }
         #endif
         .task(id: xbox.refreshAsked) { await xbox.sayRefreshed(actions.toasts) }
     }

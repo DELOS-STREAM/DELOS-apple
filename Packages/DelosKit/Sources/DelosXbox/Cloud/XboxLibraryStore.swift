@@ -203,7 +203,8 @@ final class XboxLibraryStore: @unchecked Sendable {
             "version": .number(version), "market": .text(kept.market), "namesAt": .number(kept.namesAt), "account": kept.account.map(Json.text),
             "checkedAt": number(library.checkedAt), "access": .text(library.access.rawValue), "plan": library.plan.map(Json.text),
             "time": library.time.map { time in
-                slim(["left": .number(time.leftMinutes), "total": number(time.totalMinutes), "unlimited": .flag(time.unlimited), "resets": time.resets.map { .text($0.rawValue) }])
+                slim(["left": .number(time.leftMinutes), "total": number(time.totalMinutes), "unlimited": .flag(time.unlimited), "resets": time.resets.map { .text($0.rawValue) },
+                      "seconds": .number(time.leftSeconds), "countedAt": time.countedAt.map { .number($0) }])
             },
             "games": .list(library.games.map { g in
                 slim(["id": .text(g.id), "target": .text(g.target.text), "name": .text(g.name), "playable": .flag(g.playable), "publisher": g.publisher.map(Json.text),
@@ -226,7 +227,7 @@ final class XboxLibraryStore: @unchecked Sendable {
         }
         let time = o.child("time").map { t in
             CloudTime(leftMinutes: Int(t.long("left") ?? 0), totalMinutes: t.long("total").map { Int($0) }, unlimited: t.flag("unlimited"),
-                      resets: t.text("resets").flatMap(CloudReset.init(rawValue:)))
+                      resets: t.text("resets").flatMap(CloudReset.init(rawValue:)), leftSeconds: t.long("seconds").map { Int($0) }, countedAt: t.long("countedAt"))
         }
         let library = CloudLibrary(access: access, plan: o.text("plan"), time: time, games: games,
                                    recent: o.children("recent").compactMap { r in r.text("id").map { CloudPlayed(id: $0, at: r.long("at")) } },

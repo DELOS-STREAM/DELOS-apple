@@ -9,7 +9,7 @@ import Foundation
 /// DEBUG only: an XBOX stream without a console or an account (`-DelosScreen xbox-stream` with a `-DelosXboxPreview` state). Everything but the
 /// connection is the real one: the loader and its lines, the picture's screen, the stream menu, the exit and the result.
 ///   -DelosXboxStream <stage>|fail|problem  stays at that step of the start ("wake", "cloud queue"), or fails there: the general result or a page
-///   -DelosXboxStreamCloud YES              a game of the cloud
+///   -DelosXboxStreamCloud YES              a game of the cloud; the hours in its menu are those of -DelosXboxLibrary
 ///   -DelosXboxStreamRests NO               the console refuses to sleep
 @MainActor
 final class XboxStreamDemo: StreamSteps, PlayStationStreamActions {
@@ -17,12 +17,22 @@ final class XboxStreamDemo: StreamSteps, PlayStationStreamActions {
 
     static func target(_ target: XboxTarget, name: String) -> ConsoleStreamTarget {
         let real = ConsoleStreamTarget.xbox(target, name: name)
-        return ConsoleStreamTarget(name: name, side: .xbox, settings: DemoStreamSteps.settings(real.settings), store: real.store) { renderer in
+        var made = ConsoleStreamTarget(name: name, side: .xbox, settings: DemoStreamSteps.settings(real.settings), store: real.store) { renderer in
             let steps = XboxStreamDemo(target, name: name, renderer: renderer)
             return ConsoleStreamTarget.Steps(steps: steps, actions: steps) {
                 UserDefaults.standard.string(forKey: "DelosXboxStream") == "problem" ? .xbox(.problem(.off, console: name, details: "session · CONSOLE_OFFLINE")) : nil
             }
         }
+        #if DELOS_XBOX_CLOUD
+        if target.isCloud {
+            made.played = { _ in }
+            made.hours = { played in
+                XboxHours(XboxLibraryFake(UserDefaults.standard.string(forKey: "DelosXboxLibrary")).state.time, played: played,
+                          clock: { 0 }, wall: { 0 }, ask: { _ in }, ended: { _ in })
+            }
+        }
+        #endif
+        return made
     }
 
     let pcName: String
