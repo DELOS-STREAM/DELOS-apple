@@ -1144,7 +1144,7 @@ struct SettingRowView: View {
         if rowCarriesHelp {
             DuoSettingRow(row: row, focused: focused, danger: danger, onSlide: onSlide, onStep: onStep, onReset: onReset)
         } else {
-            lineContent(compact: compact)
+            lineContent(compact: compact).erased()
         }
     }
 
@@ -1159,7 +1159,7 @@ struct SettingRowView: View {
             if narrow {
                 // One line while every value row of the list fits its name and its value on one line, else stacked (RowValueFit.under per
                 // row, RowStack per list; Android Rows.kt:463-508)
-                Group { if rowStack?.stacked ?? needsStack { stacked } else { beside } }
+                Group { if rowStack?.stacked ?? needsStack { stacked.erased() } else { beside.erased() } }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
                     .background(alignment: .leading) {
@@ -1175,7 +1175,7 @@ struct SettingRowView: View {
                     .onDisappear { rowStack?.leave(row.id) }
                     .erased()
             } else {
-                beside
+                beside.erased()
             }
         }
     }
@@ -1385,15 +1385,7 @@ struct SettingRowView: View {
         case .appSettings(let language):
             labelled(language, arrows: arrows)
         case .info(let text):
-            if let progress = row.progress {
-                GeometryReader { box in
-                    Capsule().fill(LinearGradient(colors: [colors.fill.color, colors.progress.color], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: box.size.width * progress)
-                }
-                .frame(width: stage.px(stage.compact ? 120 : 160), height: stage.px(10))
-                .background(Capsule().fill(colors.track.color))
-                .padding(.trailing, stage.px(8))
-            }
+            if let progress = row.progress { SettingProgress(share: progress) }
             Text(text)
                 .font(DelosFonts.figtree(stage.tpx(25)))
                 .foregroundStyle(colors.text2.color)
@@ -1517,6 +1509,23 @@ extension View {
     }
 }
 
+
+/// How much of something is left, before a row's text.
+private struct SettingProgress: View {
+    let share: Double
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        GeometryReader { box in
+            Capsule().fill(LinearGradient(colors: [colors.fill.color, colors.progress.color], startPoint: .leading, endPoint: .trailing))
+                .frame(width: box.size.width * share)
+        }
+        .frame(width: stage.px(stage.compact ? 120 : 160), height: stage.px(10))
+        .background(Capsule().fill(colors.track.color))
+        .padding(.trailing, stage.px(8))
+    }
+}
 
 /// The on/off switch (`MotionSwitch` of the settings): 74 × 42, a veil when off, the main color into the secondary when
 /// on, the knob springing across (420 ms, the prototype's spring) while the track and the knob's color fade (280 ms).

@@ -1900,7 +1900,46 @@ public struct DelosRoot: View {
         DuoRail(bar: bar, actions: railActions, menu: navigator.current.hasSideMenu) { router.openSideMenu() }
     }
 
+    #if DELOS_XBOX
+    @ViewBuilder private func xboxScreen(_ entry: Navigator.Entry) -> some View {
+        switch entry.screen {
+        case .xbox(let step): XboxPages(step: step, focus: entry.focus, actions: actions)
+        case .xboxSettings:
+            if let xbox { XboxSettingsScreen(focus: entry.focus, xbox: xbox, actions: actions, profileID: profiles.current?.id ?? "", appearance: $appearance) }
+        case .xboxStream(let id, let name):
+            if let target = streamRoute.console(for: entry.focus, make: { xboxStream(.read(id), name) }) {
+                StreamScreen(
+                    hostID: "xbox-\(id)", appID: 0, profileID: nil, settings: target.settings,
+                    palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, console: target)
+                .modifier(PlayStationPassage(result: navigator.chrome.streamResult, side: .xbox))
+            }
+        #if DELOS_XBOX_CLOUD
+        case .xboxCloud:
+            if let xbox { XboxCloudScreen(world: xbox, focus: entry.focus, actions: actions, appearance: appearance) }
+        #endif
+        default: EmptyView()
+        }
+    }
+    #endif
+
+    /// The screen of [entry]. In groups, each a function of its own whose type ends there: one function with all of them has room for the views of every
+    /// case at once, whichever shows, which took 200 KB of the main thread's stack (``SwiftUI/View/erased()``, `tools/stack-sweep.sh`).
     @ViewBuilder private func screen(_ entry: Navigator.Entry) -> some View {
+        switch entry.screen {
+        case .boot, .createProfile, .start, .profile, .devices, .pair, .pin, .pairCode, .home, .artwork, .appSettings: mainScreen(entry).erased()
+        case .stream, .playStationStream: streamScreen(entry).erased()
+        case .playStationSettings, .playStationInternetSignIn, .settings, .oscPreview, .streamMenuPreview, .debugInfo, .phoneKey, .reportCode, .tutorial,
+             .deviceBenchmark, .deviceDetails: pageScreen(entry).erased()
+        #if DELOS_XBOX
+        case .xbox, .xboxSettings, .xboxStream: xboxScreen(entry).erased()
+        #endif
+        #if DELOS_XBOX_CLOUD
+        case .xboxCloud: xboxScreen(entry).erased()
+        #endif
+        }
+    }
+
+    @ViewBuilder private func mainScreen(_ entry: Navigator.Entry) -> some View {
         switch entry.screen {
         case .boot:
             WelcomeIntro(
@@ -1964,6 +2003,12 @@ public struct DelosRoot: View {
                 GameSettingsScreen(
                     hostID: hostID, app: app, focus: entry.focus, navigator: navigator, actions: actions, profileID: profiles.current?.id ?? "")
             }
+        default: EmptyView()
+        }
+    }
+
+    @ViewBuilder private func streamScreen(_ entry: Navigator.Entry) -> some View {
+        switch entry.screen {
         case .stream(let hostID, let appID):
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "DelosDemo"), UserDefaults.standard.string(forKey: "DelosScreen") == "stats" {
@@ -2003,25 +2048,15 @@ public struct DelosRoot: View {
                     palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, playStation: target)
                 .modifier(PlayStationPassage(result: navigator.chrome.streamResult))
             }
+        default: EmptyView()
+        }
+    }
+
+    @ViewBuilder private func pageScreen(_ entry: Navigator.Entry) -> some View {
+        switch entry.screen {
         case .playStationSettings(let ps5):
             PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, ps5: ps5, profileID: profiles.current?.id ?? "", appearance: $appearance)
                 .playStationColors()
-        #if DELOS_XBOX
-        case .xbox(let step): XboxPages(step: step, focus: entry.focus, actions: actions)
-        case .xboxSettings:
-            if let xbox { XboxSettingsScreen(focus: entry.focus, xbox: xbox, actions: actions, profileID: profiles.current?.id ?? "", appearance: $appearance) }
-        case .xboxStream(let id, let name):
-            if let target = streamRoute.console(for: entry.focus, make: { xboxStream(.read(id), name) }) {
-                StreamScreen(
-                    hostID: "xbox-\(id)", appID: 0, profileID: nil, settings: target.settings,
-                    palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, console: target)
-                .modifier(PlayStationPassage(result: navigator.chrome.streamResult, side: .xbox))
-            }
-        #endif
-        #if DELOS_XBOX_CLOUD
-        case .xboxCloud:
-            if let xbox { XboxCloudScreen(world: xbox, focus: entry.focus, actions: actions, appearance: appearance) }
-        #endif
         case .playStationInternetSignIn:
             PlayStationInternetSignInScreen(focus: entry.focus, actions: actions) { go { _ = navigator.back() } }
                 .environment(playStation)
@@ -2060,6 +2095,7 @@ public struct DelosRoot: View {
             DeviceBenchmarkScreen(focus: entry.focus, navigator: navigator, actions: actions)
         case .deviceDetails:
             DeviceDetailsScreen(focus: entry.focus, onOk: { feedback?.play(.back); go { navigator.back() } })
+        default: EmptyView()
         }
     }
 

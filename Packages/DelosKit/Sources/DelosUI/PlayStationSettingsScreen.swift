@@ -217,6 +217,7 @@ struct PlayStationSettingsScreen: View {
                            button: { SearchCircle(focus: focus, id: Self.searchID, down: downFromHeader, action: openSearch) })
                 .onBackdrop()
                 .offset(y: stage.px(SettingsLayout.top(stage)))
+                .erased()
             // The help beside a compact list where its dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
             let beside = SettingsFit.variant(stage, rowsTop: top + 14) == .beside
             if duo?.listAlone == true {
@@ -228,11 +229,12 @@ struct PlayStationSettingsScreen: View {
                     .tabSwipe(turn: turn, selected: tab, place: { $0 }, count: tabs.count) { select(tab + $0) }
                     .offset(x: stage.px(left), y: stage.px(top))
                     .background { DuoHelpSource(help: duoHelp, pick: { index in if let focused { pick(focused, index) } }) }
+                    .erased()
                     .duoSwap()
             } else {
             VStack(spacing: stage.px(16)) {
                 HStack(alignment: .top, spacing: stage.px(beside ? SettingsFit.panelGap : 36)) {
-                    list.environment(\.rowValueUnder, beside).padding(.horizontal, duo?.pose == .tall ? -stage.px(DuoSettings.listReach(stage)) : 0)
+                    list.erased().environment(\.rowValueUnder, beside).padding(.horizontal, duo?.pose == .tall ? -stage.px(DuoSettings.listReach(stage)) : 0)
                     if !stage.compact { help().frame(width: stage.px(SettingsFit.widePanel(stage))) }
                     if beside { help(beside: true).frame(width: stage.px(SettingsFit.panelWidth(stage))) }
                 }
@@ -247,6 +249,7 @@ struct PlayStationSettingsScreen: View {
             .tabSwipe(turn: turn, selected: tab, place: { $0 }, count: tabs.count) { select(tab + $0) }
             .offset(x: stage.px(left), y: stage.px(top))
             .background { if tall { DuoHelpSource(help: duoHelp, pick: { index in if let focused { pick(focused, index) } }) } }
+            .erased()
             .duoSwap()
             }
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {

@@ -548,7 +548,7 @@ private struct CompactStatusBar: View {
         } ?? .full
         let status = header < .noPercent ? fit.step : .noPercent
         ZStack {
-            left(wordmark: header < .noWordmark).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, stage.px(sideLeft))
+            left(wordmark: header < .noWordmark).erased().frame(maxWidth: .infinity, alignment: .leading).padding(.leading, stage.px(sideLeft))
             if let navigation = bar.navigation {
                 TopNav(buttons: navigation.buttons, focus: navigation.focus, buttonSize: StatusBarLayout.navButton)
                     .id(ObjectIdentifier(navigation.focus))
@@ -560,8 +560,8 @@ private struct CompactStatusBar: View {
         }
         .background(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
-                measured(left(wordmark: true), "left")
-                measured(left(wordmark: false), "bare")
+                measured(left(wordmark: true).erased(), "left")
+                measured(left(wordmark: false).erased(), "bare")
                 ForEach(StatusBarStep.allCases, id: \.self) { step in measured(cluster(step), Self.key(step)) }
             }
             .hidden()
@@ -591,6 +591,7 @@ private struct CompactStatusBar: View {
                     // It goes where the navigation would touch it
                     if let section = bar.section, stage.width >= StatusBarLayout.narrowStage { SectionName(text: section) }
                 }
+                .erased()
             }
         }
         .animation(TopBar.backAnimation(bar.backMotion, reduced: reduced), value: bar.onBack != nil)
