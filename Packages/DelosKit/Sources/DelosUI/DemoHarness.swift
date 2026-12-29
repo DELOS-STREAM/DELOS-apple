@@ -17,13 +17,14 @@ import UniformTypeIdentifiers
 ///                                       debuginfo (Debug info above Settings and the library),
 ///                                       pssettings (a PS5's settings, opened from the start screen as the console's menu does),
 ///                                       phonekey (Enter from phone: the SteamGridDB key by QR code),
+///                                       xboxcloud (the XBOX side's cloud games, -DelosXboxLibrary <state>: ``XboxLibraryFake``),
 ///                                       reportcode, reportcode:log (a report's draft, a sent log for the phone, with a made-up link),
 ///                                       streampreview (the interface test's stream menu over its moving picture, ``StreamMenuPreview``),
 ///                                       stream (a stream of the demo PC that can be left, with its own arguments: ``DemoStreamSteps``),
 ///                                       remoteinput (the same with the PC's Remote Input: no picture, ``InputOnlyMessage``)
 ///                                       tunnel (one launch tunnel: ``TunnelPreview`` has its arguments)
 ///   -DelosStatsPreview compact|full     with the stats screen: offline warning/error figures, without a host connection
-///   -DelosDemoCommands "w1 menu w1 down accept"   commands routed like a controller's: up down left right accept back menu options toast prevtab nexttab, w<seconds>;
+///   -DelosDemoCommands "w1 menu w1 down accept"   commands routed like a controller's: up down left right accept back menu options x toast prevtab nexttab smaller larger (L2, R2), w<seconds>;
 ///                                       over a stream: streammenu (opens or closes the stream menu, as a controller's Home tap; then
 ///                                       the directions, accept and back drive the dock, its pages and Quit game);
 ///                                       over the library: startstream (the stream of -DelosScreen stream again, after leaving it);
@@ -219,6 +220,10 @@ enum DemoHarness {
         case "startscreen": navigator.reset(to: .start, focus: actions.startFocus())
         // The one-time code dialog over pairing (layout screenshots with the keyboard: -DelosDemoCommands "w2 tap")
         case "otp": navigator.push(.pair, focus: "address"); actions.pairWithCode(hostID: hostID)
+        #if DELOS_XBOX_CLOUD
+        // The cloud's page with the invented games of -DelosXboxLibrary <state>
+        case "xboxcloud": navigator.reset(to: .start, focus: actions.startFocus()); navigator.push(.xboxCloud, focus: XboxCloudOpening.first)
+        #endif
         case "pssettings": navigator.push(.playStationSettings(ps5: true))
         case "phonekey": navigator.push(.phoneKey)
         case "reportcode", "reportcode:log":
@@ -457,7 +462,9 @@ enum DemoHarness {
         case "accept": .accept
         case "back": .back
         case "menu": .menu
-        case "options": .options
+        case "options", "x": .options
+        case "smaller": .previousSubTab
+        case "larger": .nextSubTab
         case "toast": .toastAction
         case "prevtab": .previousTab
         case "nexttab": .nextTab

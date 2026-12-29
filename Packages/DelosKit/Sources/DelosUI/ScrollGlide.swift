@@ -152,6 +152,8 @@ final class ScrollGlide: NSObject {
     /// (every ForEach, transform and animation of the app is visited), which took the Mac's main thread while the dashboard
     /// row glided at 144 Hz (#102). The SwiftUI position is set once when the glide ends.
     weak var native: PlatformScrollView?
+    /// The axis [native] scrolls along.
+    var axis = Axis.horizontal
     /// The native scroll view's own offset minus the SwiftUI one, measured when the glide starts.
     private var nativeShift = 0.0
     /// The glide moves only the platform scroll view's layer (Core Animation), and the platform scroll view and SwiftUI learn
@@ -246,14 +248,14 @@ final class ScrollGlide: NSObject {
 
     /// Puts the platform scroll view at [target], where the SwiftUI position is already, after a change of its content or insets moved it.
     func reach(_ target: Double) {
-        if link == nil { native?.glideOffset += target - geometry.offset }
+        if link == nil { native?[axis] += target - geometry.offset }
     }
 
     func stop() {
         if link != nil, let native {
             // A layered glide puts the platform scroll view where its layer is; the SwiftUI position learns where the glide left
             // it, else a later scroll to the position it last had would do nothing
-            if layered { native.glideOffset = offset + nativeShift }
+            if layered { native[axis] = offset + nativeShift }
             apply(offset)
         }
         shift.end()
@@ -273,7 +275,7 @@ final class ScrollGlide: NSObject {
             shift.move(to: offset, maxOffset: geometry.maxOffset)
             onFrame?(offset)
         } else {
-            native.glideOffset = offset + nativeShift
+            native[axis] = offset + nativeShift
         }
     }
 
@@ -293,7 +295,7 @@ final class ScrollGlide: NSObject {
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: refresh, preferred: refresh)
         link.add(to: .main, forMode: .common)
         self.link = link
-        if let native { nativeShift = native.glideOffset - geometry.offset }
+        if let native { nativeShift = native[axis] - geometry.offset }
     }
 
     /// One frame: the glide advances to the time the frame is shown, the first one by one frame's length.
@@ -436,8 +438,29 @@ private struct NativeScrollProbe: UIViewRepresentable {
 }
 #endif
 
+extension PlatformScrollView {
+    /// Where the content shows from along [axis].
+    fileprivate subscript(axis: Axis) -> Double {
+        get {
+            #if os(macOS)
+            axis == .horizontal ? glideOffset : contentView.bounds.origin.y
+            #else
+            axis == .horizontal ? glideOffset : contentOffset.y
+            #endif
+        }
+        set {
+            guard axis == .vertical else { return glideOffset = newValue }
+            #if os(macOS)
+            scroll(down: newValue - contentView.bounds.origin.y)
+            #else
+            contentOffset.y = newValue
+            #endif
+        }
+    }
+}
+
 extension View {
-    /// Inside a horizontal scroll view's content: [glide] moves the platform scroll view under it directly (``ScrollGlide/native``).
+    /// Inside the content of a scroll view along [glide]'s axis: [glide] moves the platform scroll view under it directly (``ScrollGlide/native``).
     func nativeScroll(_ glide: ScrollGlide) -> some View {
         nativeScroll { [weak glide] in glide?.native = $0 }
     }

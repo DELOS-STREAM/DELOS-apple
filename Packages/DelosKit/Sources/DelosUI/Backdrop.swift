@@ -13,11 +13,13 @@ struct ShellBackdrop: View {
     var off: InterfaceTestEffect?
     /// See ``Backdrop/inEffect``.
     var inEffect = false
+    /// See ``Backdrop/ambient``.
+    var ambient = true
     @Environment(HomeArt.self) private var art
 
     var body: some View {
         Backdrop(appearance: appearance, hero: showsLibrary ? art.hero : nil, animate: animate && off != .artwork,
-                 stillHero: off == .artwork || LightLook.on, stillAmbient: off == .ambient, still: LightLook.on, inEffect: inEffect)
+                 stillHero: off == .artwork || LightLook.on, stillAmbient: off == .ambient, still: LightLook.on, inEffect: inEffect, ambient: ambient)
             .duoBackdrop()
     }
 }
@@ -61,6 +63,8 @@ struct Backdrop: View {
     /// The backdrop lies in a layer effect, which cannot draw a view of its own (it shows SwiftUI's yellow placeholder for it): every
     /// background is then drawn in SwiftUI, as the Metal one would be.
     var inEffect = false
+    /// The animated background is there; without it something else lies over the game background (the XBOX side's wave).
+    var ambient = true
     @Environment(\.delosColors) private var colors
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(HomeArt.self) private var art
@@ -91,7 +95,7 @@ struct Backdrop: View {
                     .animation(Motion.fastOutSlowIn(800), value: heroOn)
                     .modifier(OverviewDepth(reduced: reduced))
             }
-            .overlay { animated(gameColors: gameColors, pending: pending, heroActive: heroOn).modifier(OverviewDepth(reduced: reduced)) }
+            .overlay { if ambient { animated(gameColors: gameColors, pending: pending, heroActive: heroOn).modifier(OverviewDepth(reduced: reduced)) } }
             .overlay { Vignette(scrim: colors.scrim.color) }
             .clipped()
             .ignoresSafeArea()

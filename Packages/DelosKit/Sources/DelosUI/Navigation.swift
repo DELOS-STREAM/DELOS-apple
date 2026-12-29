@@ -35,6 +35,10 @@ public enum Screen: Hashable, Sendable {
     case xbox(XboxStep)
     /// The XBOX stream settings and the account.
     case xboxSettings
+    #if DELOS_XBOX_CLOUD
+    /// The Game Pass games to play from the cloud.
+    case xboxCloud
+    #endif
     /// A stream of the XBOX side: [target] as ``XboxLauncher`` takes it, [name] what the player calls it.
     case xboxStream(target: String, name: String)
     #endif
@@ -112,8 +116,20 @@ public enum Screen: Hashable, Sendable {
     var showsNavigation: Bool {
         switch self {
         case .home, .settings, .profile, .devices: true
+        #if DELOS_XBOX_CLOUD
+        case .xboxCloud: true
+        #endif
         default: false
         }
+    }
+
+    /// The cloud's library shows its games' backgrounds under the XBOX side's own and has the whole of iPhone Duo's main area.
+    var isXboxCloud: Bool {
+        #if DELOS_XBOX_CLOUD
+        self == .xboxCloud
+        #else
+        false
+        #endif
     }
 
     /// Every screen with somewhere to go back to shows the arrow, the dashboard too: a finger or a pointer returns to the
@@ -138,7 +154,7 @@ public enum Screen: Hashable, Sendable {
     /// The top bar's back button animates in and out here: on the dashboard it comes and goes only with game info.
     var animatesTopBarBack: Bool {
         if case .home = self { return true }
-        return false
+        return isXboxCloud
     }
 
     /// Settings, Profile and Devices take each other's place on the stack ([Navigator.openFromNavigation]).
@@ -146,7 +162,7 @@ public enum Screen: Hashable, Sendable {
 
     /// Whether the left menu button opens the side menu here (Android's `Screen.sideMenu`: the main screens and the start
     /// screen).
-    var hasSideMenu: Bool { showsNavigation || self == .start }
+    var hasSideMenu: Bool { showsNavigation && !isXboxCloud || self == .start }
 
     /// Whether the focused game's blurred background fills the screen behind this one (`heroShown = shell.screen == Screen.Home`
     /// of Android's `Shell.kt`): the library only. The app settings have their own blurred banner at the top and nothing else
@@ -266,6 +282,8 @@ public final class Navigator {
     /// Whether the command being handled (an accept) is the keyboard's Return or Enter, not Space, A or a click: the library
     /// filter applies its choices with it.
     @ObservationIgnored public internal(set) var commandFromReturn = false
+    /// Whether the command being handled (options) is a controller's X, not its right menu button or a key.
+    @ObservationIgnored public internal(set) var commandFromX = false
 
     public init(root: Screen, focus: AnyHashable? = nil) {
         stack = [Entry(screen: root, focus: FocusModel(initial: focus))]

@@ -108,6 +108,12 @@ struct XboxStartSide: View {
         .task(id: Shown(active: side?.active == .xbox && scene != .background, signedIn: start.account.signedIn == true)) {
             if side?.active == .xbox, scene != .background, start.account.signedIn == true { xbox.source.shown() }
         }
+        #if DELOS_XBOX_CLOUD
+        // The cloud's half says what the account may play, also before its library was ever opened
+        .task(id: Shown(active: side?.active == .xbox && scene != .background && xbox.cloud, signedIn: start.account.signedIn == true)) {
+            if side?.active == .xbox, scene != .background, xbox.cloud, start.halves, start.account.signedIn == true { xbox.library.glance() }
+        }
+        #endif
         .task(id: xbox.refreshAsked) { await xbox.sayRefreshed(actions.toasts) }
     }
 
@@ -135,7 +141,7 @@ struct XboxStartSide: View {
         #if DELOS_XBOX_CLOUD
         if order.cloud {
             XboxAccountCircle(plan: plan, player: xbox.source.player ?? XboxPlayer(start.account), focus: focus, moves: order.moves(XboxStartFocus.card)) {
-                XboxHandOver.openLibrary()
+                XboxHandOver.openLibrary(actions)
             }
         } else {
             consoles(start, order, plan)

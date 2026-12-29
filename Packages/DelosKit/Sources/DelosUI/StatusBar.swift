@@ -407,6 +407,8 @@ struct TopBar: View {
     var pc: (name: String, online: Bool)?
     /// In the PC's place: which settings these are ("PC settings", "PlayStation 4 settings"; Android `StatusBar(badge)`, #179).
     var badge: String?
+    /// What this part of the app is called, after a hairline beside the brand ("XBOX Cloud Gaming"; Android `StatusBar(section)`).
+    var section: String?
     var wifi = WifiStatus.none
     var battery: BatteryStatus?
     var clock = ClockFormat.system
@@ -439,6 +441,7 @@ struct TopBar: View {
                                     Brand()
                                     if let pc { PcPill(name: pc.name, online: pc.online) }
                                     if let badge { BadgePill(text: badge) }
+                                    if let section { SectionName(text: section) }
                                 }
                             }
                             Spacer(minLength: 0)
@@ -472,6 +475,20 @@ struct TopBar: View {
             }
         }
         .animation(reduced ? nil : Motion.out(Motion.fade), value: networkProblem != nil)
+    }
+}
+
+/// What a part of the app is called, after a hairline (Bars.kt `SectionName`).
+private struct SectionName: View {
+    let text: String
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        HStack(spacing: stage.px(18)) {
+            Rectangle().fill(colors.line.color).frame(width: stage.px(2), height: stage.px(34))
+            Text(text).font(DelosFonts.figtree(stage.tpx(stage.compact ? 23 : 25), .semibold)).foregroundStyle(colors.text2.color).lineLimit(1).fixedSize()
+        }
     }
 }
 
@@ -571,6 +588,8 @@ private struct CompactStatusBar: View {
                     if wordmark, stage.width >= StatusBarLayout.narrowStage { Wordmark() }
                     if let pc = bar.pc { PcDot(name: pc.name, online: pc.online) }
                     if let badge = bar.badge { BadgePill(text: badge) }
+                    // It goes where the navigation would touch it
+                    if let section = bar.section, stage.width >= StatusBarLayout.narrowStage { SectionName(text: section) }
                 }
             }
         }

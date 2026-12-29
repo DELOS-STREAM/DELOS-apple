@@ -24,6 +24,9 @@ struct DuoSide: View {
         // The library has the whole display and places its boxes itself
         case .home: Color.clear
         case .settings, .appSettings, .playStationSettings, .debugInfo: SettingsDuoSide(focus: entry.focus, actions: actions)
+        #if DELOS_XBOX_CLOUD
+        case .xboxCloud: Color.clear
+        #endif
         // Its own content draws the board on this half (ArtworkDuoSide)
         case .artwork: Color.clear
         case .profile: ProfileDuoSide(actions: actions)

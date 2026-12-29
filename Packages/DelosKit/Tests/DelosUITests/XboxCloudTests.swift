@@ -1,0 +1,472 @@
+#if DELOS_XBOX_CLOUD
+import DelosInput
+@testable import DelosXbox
+import Foundation
+import SwiftUI
+import Testing
+@testable import DelosUI
+
+private func game(_ id: String, _ name: String? = nil, playable: Bool = true, genres: [String] = [], players: Set<CloudPlayers>? = nil, touch: Bool = false) -> CloudGame {
+    CloudGame(id: id, target: XboxTarget(.cloud, id), name: name ?? "Game \(id)", playable: playable, categories: genres, touch: touch, players: players)
+}
+
+/// A stage of that many stage px.
+@MainActor private func stage(_ width: Double, _ height: Double, _ shape: StageShape) -> Stage {
+    let size = CGSize(width: width, height: height)
+    if shape == .compact { return Stage(duo: nil, size: size, unit: 1, safe: EdgeInsets()) }
+    return Stage(size: size, sizing: StageSizing(size: 1 / min(width / Stage.designWidth, height / Stage.designHeight)))
+}
+
+private extension CloudLibrary {
+    func with(_ change: (inout CloudLibrary) -> Void) -> CloudLibrary {
+        var next = self
+        change(&next)
+        return next
+    }
+}
+
+/// What the filter, the shelves and the search leave of an invented library, and in what order (`XboxCloudCatalogTest.kt`).
+@MainActor struct XboxCloudCatalogTests {
+    private let library = CloudLibrary(
+        games: [
+            game("z", "Zahrada", genres: ["Akce"], players: [.solo]),
+            game("t", "The Anchor", genres: ["Strategie", "Akce"], players: [.online], touch: true),
+            game("c", "Čekárna", genres: ["Rolové"]),
+            game("d", "Dům", playable: false, genres: ["Rolové"]),
+            game("b", "Bouře", playable: false, genres: ["Akce"]),
+        ],
+        recent: [CloudPlayed(id: "z", at: 2), CloudPlayed(id: "d", at: 1), CloudPlayed(id: "gone", at: 1)], new: ["b", "c"], popular: ["c", "d", "z"])
+    private var catalog: CloudCatalog { CloudCatalog(library, Locale(identifier: "cs")) }
+
+    private func ids(_ filter: CloudFilter) -> String { catalog.list(filter).map(\.id).joined() }
+
+    @Test func onlyPlayableGamesShowAtFirst() {
+        #expect(ids(CloudFilter()) == "ztc", "the one played last leads, the others by name without their article")
+        #expect(ids(CloudFilter(everything: true)) == "zdtbc")
+    }
+
+    @Test func theOrdersKeepTheNamesUnderThem() {
+        #expect(ids(CloudFilter(everything: true, sort: .name)) == "tbcdz")
+        #expect(ids(CloudFilter(everything: true, sort: .popular)) == "cdztb")
+    }
+
+    @Test func answersOfOneQuestionAddUpAndQuestionsNarrow() {
+        #expect(ids(CloudFilter(genres: ["Akce", "Rolové"], sort: .name)) == "tcz")
+        #expect(ids(CloudFilter(genres: ["Akce"], players: [.online])) == "t")
+        #expect(ids(CloudFilter(players: [.solo, .online])) == "zt", "a game whose players are not known is not claimed")
+        #expect(ids(CloudFilter(touch: true)) == "t")
+        #expect(ids(CloudFilter(shelf: .new)) == "c")
+    }
+
+    @Test func aCountIsTheListsLength() {
+        for everything in [false, true] {
+            for shelf in CloudShelf.allCases {
+                let filter = CloudFilter(everything: everything, shelf: shelf)
+                #expect(catalog.count(filter) == catalog.list(filter).count, "\(filter)")
+            }
+        }
+    }
+
+    @Test func anEmptyShelfIsNotOffered() {
+        #expect(!catalog.shelves.contains(.leaving))
+        #expect(catalog.shelves.contains(.new) && catalog.shelves.contains(.recent))
+        #expect(CloudCatalog(CloudLibrary(), Locale(identifier: "en")).shelves == [.all])
+    }
+
+    @Test func genresCountWithTheRestOfTheFilterAndAChosenOneStays() {
+        #expect(catalog.genres(CloudFilter()).map { "\($0.name) \($0.count)" } == ["Akce 2", "Rolové 1", "Strategie 1"])
+        #expect(catalog.genres(CloudFilter(genres: ["Rolové"], touch: true)).map { "\($0.name) \($0.count)" } == ["Akce 1", "Strategie 1", "Rolové 0"])
+    }
+
+    @Test func theBoxHoldsOnlyWhatCanBePlayed() { #expect(catalog.recentGames.map(\.id) == ["z"]) }
+
+    @Test func theSearchReadsWithoutAccentsAndPutsPlayableGamesFirst() {
+        #expect(catalog.search("cek").map(\.id) == ["c"])
+        #expect(catalog.search("r").map(\.id).filter { $0 != "c" } == ["t", "z", "b"], "playable first, then the others")
+        #expect(catalog.search(" DUM ").map(\.id) == ["d"])
+        #expect(catalog.search("  ").isEmpty)
+    }
+
+    @Test func aCheckTellsWhatCameAndWhatGoes() {
+        let now = library.with { library in
+            library.games = library.games.map { game in
+                var game = game
+                if game.id == "d" { game.playable = true } else if game.id == "z" { game.playable = false }
+                return game
+            }
+        }
+        #expect(CloudChanges.between(library, now) == CloudChanges(came: ["d"], going: ["z"]))
+        #expect(!CloudChanges.between(library, library.with { $0.checking = true }).any)
+        #expect(!CloudChanges.sameLists(library, now))
+        #expect(CloudChanges.sameLists(library, library.with { $0.checking = true }))
+    }
+
+    @Test func aCoverCarriesItsMostPressingMark() {
+        let shelves = CloudCatalog(library.with { $0.leaving = ["c"] }, Locale(identifier: "en")), changes = CloudChanges(going: ["b"])
+        #expect(CloudMark.of("b", shelves, changes) == .going, "about to go comes before everything")
+        #expect(CloudMark.of("c", shelves, changes) == .leaving, "leaving soon comes before new")
+        #expect(CloudMark.of("b", shelves, CloudChanges()) == .new)
+        #expect(CloudMark.of("z", shelves, changes) == nil)
+    }
+
+    @Test func theRenewalIsSaidOnlyWhenItIsKnown() {
+        func of(_ resets: CloudReset?, unlimited: Bool = false, narrow: Bool = false) -> String? {
+            cloudRenewal(CloudTime(leftMinutes: 60, totalMinutes: 900, unlimited: unlimited, resets: resets), narrow: narrow)
+        }
+        #expect(of(nil) == nil)
+        #expect(of(.monthly) == "xbox_cloud_hours_renew")
+        #expect(of(.monthly, narrow: true) == "xbox_cloud_hours_renew_short")
+        #expect(of(.weekly) == "xbox_cloud_hours_renew_week")
+        #expect(of(.daily) == "xbox_cloud_hours_renew_day")
+        #expect(of(.daily, unlimited: true) == "xbox_cloud_hours_month", "unlimited hours have nothing to renew")
+    }
+
+    /// The String Catalog picks a plural by itself; these texts are not in it.
+    @Test(arguments: [("en", [1: "one", 2: "other", 0: "other"]), ("fr", [0: "one", 1: "one", 2: "other"]), ("cs", [1: "one", 3: "few", 5: "other", 22: "other"]),
+                      ("uk", [1: "one", 11: "many", 21: "one", 3: "few", 13: "many", 24: "few", 5: "many"]), ("ja", [1: "other"])] as [(String, [Int: String])])
+    func aCountTakesItsLanguagesForm(_ language: String, _ forms: [Int: String]) {
+        for (count, form) in forms { #expect(XboxPlural.form(count, language) == form, "\(language) \(count)") }
+    }
+
+    @Test func everyPluralHasEveryFormOfItsLanguage() {
+        for name in ["xbox_cloud_games", "xbox_cloud_playable", "xbox_cloud_of", "xbox_cloud_came", "xbox_cloud_going", "xbox_cloud_empty_outside"] {
+            for count in [0, 1, 2, 5, 11, 21, 160] { #expect(XP(name, count, "\(count)") != name, "\(name) \(count)") }
+        }
+    }
+}
+
+/// The page on every shape of the prototype: the covers fit, a part of them shows under the box, and the page rests at whole places (`XboxCloudLayoutTest.kt`).
+@MainActor struct XboxCloudLayoutTests {
+    private static let shapes: [(name: String, stage: Stage)] = [
+        ("16:9", stage(1920, 1080, .standard)), ("square", stage(1080, 941, .compact)), ("4:3", stage(1454, 1091, .compact)), ("short", stage(1080, 720, .compact)),
+        ("phone", stage(1841, 829, .compact)), ("tablet", stage(2011, 1257, .tall)),
+    ]
+
+    @Test func everyShapeStartsWithItsOwnCoversARow() {
+        #expect(Self.shapes.map { Int($0.stage.width.rounded()) } == [1920, 1080, 1454, 1080, 1841, 2011])
+        let columns = Self.shapes.map { "\($0.name) \(XboxCloudLayout($0.stage, hasRecent: true).columns)" }
+        #expect(columns == ["16:9 6", "square 4", "4:3 5", "short 4", "phone 6", "tablet 6"])
+    }
+
+    @Test func theChosenNumberKeepsWithinWhatTheStageCanShow() {
+        for (name, stage) in Self.shapes {
+            for wish in 1...9 {
+                let layout = XboxCloudLayout(stage, hasRecent: true, columns: wish)
+                #expect(layout.choices.contains(layout.columns) && XboxCloudLayout.columnRange.contains(layout.columns), "\(name): \(wish) gives \(layout.columns)")
+                #expect(abs(Double(layout.columns) * layout.coverWidth + Double(layout.columns - 1) * layout.gapX - layout.width) < 0.01, "\(name) fills its width")
+                #expect(layout.gapX >= 2 * XboxCloudLayout.reach(layout.coverWidth), "\(name): two focused neighbours do not touch")
+                #expect(layout.pinnedY + layout.coverHeight <= layout.bottom, "\(name): a whole cover fits under the tabs")
+            }
+        }
+    }
+
+    @Test func aPartOfTheFirstCoversShowsUnderTheBox() {
+        for (name, stage) in Self.shapes {
+            let layout = XboxCloudLayout(stage, hasRecent: true)
+            #expect(layout.bottom - layout.gridY >= 59 || name == "short", "\(name) shows \(layout.bottom - layout.gridY)")
+            #expect(layout.tabsY + XboxCloudLayout.tabsHeight <= layout.bottom, "\(name): the tabs end above the hints")
+        }
+    }
+
+    @Test func withoutGamesPlayedLastTheTabsFollowTheStrip() {
+        let layout = XboxCloudLayout(Self.shapes[0].stage, hasRecent: false)
+        #expect(abs(layout.top + layout.stripHeight + layout.gap - layout.tabsY) < 0.01)
+    }
+
+    @Test func thePageRestsWithTheFocusedRowClearOfTheFades() {
+        for (name, stage) in Self.shapes {
+            for columns in 3...6 {
+                let layout = XboxCloudLayout(stage, hasRecent: true, columns: columns), count = 97, rows = layout.rows(count)
+                var y = 0.0
+                for row in Array(0..<rows) + (0..<rows).reversed() {
+                    y = layout.rest(row, y, count)
+                    let at = layout.gridY + Double(row) * layout.pitch - y
+                    #expect(y == 0 || y >= layout.fold, "\(name) \(columns), row \(row) folded: \(y)")
+                    #expect(at >= layout.pinnedY - 1, "\(name) \(columns), row \(row) starts at \(at)")
+                    #expect(at + layout.coverHeight <= layout.bottom + 1, "\(name) \(columns), row \(row) ends at \(at + layout.coverHeight)")
+                    #expect(layout.shown(y, stage.height, count).contains(row), "\(name) \(columns), row \(row) is not made")
+                }
+            }
+        }
+    }
+
+    @Test func aRowThatIsAlreadyClearDoesNotMoveThePage() {
+        let layout = XboxCloudLayout(stage(1920, 2400, .tall), hasRecent: true, columns: 6), y = layout.rest(4, 0, 200)
+        #expect(layout.rest(3, y, 200) == y, "one row back stays")
+    }
+
+    @Test func aPhoneAndASquareKeepTheirOwnNumberOfCovers() {
+        #expect(Self.shapes.map { XboxCloudLayout.kind($0.stage) } == ["wide", "narrow", "compact", "narrow", "flat", "wide"])
+    }
+
+    @Test func theInfoPagesNameHasRoomBesideTheCover() {
+        for (name, stage) in Self.shapes {
+            let fit = XboxCloudInfo.fit(stage), gap = stage.width - 2 * fit.side - fit.cover - fit.column
+            #expect((30...90).contains(gap), "\(name): \(gap) between cover and text")
+            #expect(fit.column >= 560, "\(name): \(fit.column) for the text")
+        }
+    }
+
+    /// iPhone Duo's own arrangements: a grid worth the name in every pose, and the covers' half of an active fold without the head.
+    @Test(arguments: ["closed", "open", "book", "clamshell", "tall"]) func iPhoneDuoShowsCoversInEveryPose(_ pose: String) throws {
+        #if DEBUG
+        let duo = Duo(try #require(DemoDuo.window(pose))), split = duo.fold != nil && duo.side != nil
+        let stage = duo.stage(in: split ? duo.column : duo.main), layout = XboxCloudLayout(stage, hasRecent: true, bare: split)
+        #expect(split == ["book", "clamshell"].contains(pose))
+        #expect(layout.columns >= 3)
+        #expect(layout.bottom - layout.gridY >= 100, "\(layout.bottom - layout.gridY) for the covers")
+        #expect((layout.stripHeight == 0) == split)
+        #endif
+    }
+}
+
+/// What the cloud's page keeps, and when a change of the library may move something under the player's hand (`XboxCloudStateTest.kt`).
+@MainActor struct XboxCloudStateTests {
+    private static let first = CloudLibrary(games: [game("a"), game("b"), game("c")], new: ["b"])
+
+    private func state(_ now: CloudLibrary = first) -> XboxCloudState {
+        let fake = XboxLibraryFake("none")
+        fake.state = now
+        let suite = "xbox-cloud-tests-\(UUID().uuidString)"
+        return XboxCloudState(fake, columns: XboxCloudColumns(defaults: UserDefaults(suiteName: suite)!), locale: Locale(identifier: "en"))
+    }
+
+    private func shown(_ state: XboxCloudState) -> String { state.page.games.map(\.id).joined() }
+
+    @Test func aChangeWaitsUntilThePlayerIsAtTheTop() async {
+        let state = state(), before = state.page.number
+        await state.take(Self.first.with { $0.games.append(game("d")) }) { false }
+        #expect(shown(state) == "abc")
+        #expect(state.changes.any, "the bar tells of it")
+        state.settle()
+        #expect(shown(state) == "abcd")
+        #expect(!state.changes.any)
+        #expect(state.page.number != before, "another list is another page")
+    }
+
+    @Test func atTheTopItComesAtOnceAndTheSameGamesNeverTurnThePage() async {
+        let state = state()
+        await state.take(Self.first.with { $0.games.removeFirst() }) { true }
+        #expect(shown(state) == "bc")
+        let page = state.page.number
+        await state.take(state.catalog.library.with { $0.time = CloudTime(leftMinutes: 10, totalMinutes: 900) }) { true }
+        #expect(state.page.number == page)
+    }
+
+    @Test func aChangeOfTheFilterBringsWhatWaited() async {
+        let state = state()
+        await state.take(Self.first.with { $0.games.append(game("d", playable: false)) }) { false }
+        state.filter { $0.everything = true }
+        #expect(shown(state) == "abcd")
+    }
+
+    @Test func aShelfThatIsGoneGivesAllGames() async {
+        let state = state()
+        state.filter { $0.shelf = .new }
+        #expect(shown(state) == "b")
+        await state.take(Self.first.with { $0.new = [] }) { true }
+        #expect(state.filter.shelf == .all)
+        #expect(shown(state) == "abc")
+    }
+
+    @Test func theFocusStaysOnItsGameWhileTheListHasIt() {
+        let state = state()
+        state.focused = "b"
+        state.filter { $0.shelf = .new }
+        #expect(state.focused == "b")
+        state.focused = "c"
+        state.filter { $0.shelf = .all }
+        state.filter { $0.shelf = .new }
+        #expect(state.focused == "b")
+    }
+
+    @Test func theSearchLooksEverywhereAndGivesTheListBack() {
+        let state = state(Self.first.with { $0.games.append(game("d", playable: false)) })
+        state.look(for: "game d")
+        #expect(shown(state) == "d")
+        state.look(for: nil)
+        #expect(shown(state) == "abc")
+    }
+
+    @Test func theLaterOfBothTimesIsWhenItWasPlayed() {
+        let state = state(Self.first.with { $0.recent = [CloudPlayed(id: "a", at: 50)] })
+        #expect(state.lastPlayed("a", nil) == 50)
+        #expect(state.lastPlayed("a", CloudPlayTime(millis: 1, lastAt: 80)) == 80)
+        #expect(state.lastPlayed("b", CloudPlayTime(millis: 1, lastAt: 20)) == 20)
+        #expect(state.lastPlayed("c", nil) == nil)
+    }
+
+    /// The strongest reason first.
+    @Test func theStrongestReasonOfAStartIsTold() {
+        let hours = CloudLibrary(time: CloudTime(leftMinutes: 60, totalMinutes: 900), games: [game("a")]), a = game("a")
+        func told(_ wait: Int?, _ sessions: Int? = 0, _ other: CloudGame? = nil) -> CloudAnswer { CloudAnswer(wait: wait, running: sessions.map { CloudRunning(game: other, sessions: $0) }) }
+        let none = hours.with { $0.time = CloudTime(leftMinutes: 0, totalMinutes: 900) }
+        #expect(CloudStart.of(game("a", playable: false), none, told(5, 1, game("b"))) == .outside)
+        #expect(CloudStart.of(a, none, told(5, 1, game("b"))) == .noHours)
+        #expect(CloudStart.of(a, hours, told(nil, nil)) == .offline, "neither question was answered")
+        #expect(CloudStart.of(a, hours, told(5, 1, game("b"))) == .other)
+        #expect(CloudStart.of(a, hours, told(0, 1)) == .other, "a session whose game is not known is another one")
+        #expect(CloudStart.of(a, hours, told(0, 1, a)) == .other, "the service refuses a second session of the same game too")
+        #expect(CloudStart.of(a, hours, told(5)) == .wait)
+        #expect(CloudStart.of(a, hours, told(nil)) == .unknown)
+        #expect(CloudStart.of(a, hours, nil) == .unknown)
+        // The check failed before the network came; the answer now proves that it is there
+        var stale = hours
+        stale.failure = .noNetwork
+        #expect(CloudStart.of(a, stale, told(0)) == .now)
+        let free = hours.with { $0.time = CloudTime(leftMinutes: 0, totalMinutes: nil, unlimited: true) }
+        #expect(CloudStart.of(a, free, told(0)) == .now, "unlimited hours never run out")
+    }
+
+    /// The same games with another cover or offer: the grid has what the check learned, on the same page.
+    @Test func theSameGamesTakeOverWhatACheckLearned() async {
+        let state = state(), page = state.page.number
+        await state.take(Self.first.with { $0.games[0].cover = "https://example.invalid/new" }) { false }
+        #expect(state.page.games[0].cover == "https://example.invalid/new")
+        #expect(state.page.number == page)
+    }
+
+    @Test func theStoryIsNotToldTwice() {
+        func details(_ summary: String?, _ description: String? = nil) -> CloudDetails { CloudDetails(id: "a", description: description, summary: summary) }
+        let short = "A calm game about a loud machine.", long = "\(short) It goes on, " + String(repeating: "and on ", count: 30)
+        let whole = long.trimmingCharacters(in: .whitespaces)
+        #expect(cloudStory(nil) == nil)
+        #expect(cloudStory(details(short)) == short)
+        #expect(cloudStory(details(short, long)) == whole, "a line only gives way to the text")
+        let summary = String(repeating: "Another beginning. ", count: 9).trimmingCharacters(in: .whitespaces)
+        #expect(cloudStory(details(summary, long)) == "\(summary)\n\n\(whole)")
+    }
+}
+
+/// Where a direction leads on the page, and what B and X do there (`XboxCloudScreen.kt`).
+@MainActor struct XboxCloudModelTests {
+    private let fx = ShellFixture()
+
+    private func model(_ library: String = "ready", split: Bool = false) -> XboxCloudModel {
+        let fake = XboxLibraryFake(library)
+        let state = XboxCloudState(fake, columns: XboxCloudColumns(defaults: UserDefaults(suiteName: "xbox-cloud-tests-\(UUID().uuidString)")!), locale: Locale(identifier: "en"))
+        let model = XboxCloudModel(XboxWorld(XboxFakes("ready"), preview: true), state, focus: FocusModel(initial: nil), actions: fx.actions)
+        model.reduced = true
+        model.configure(stage(1920, 1080, .standard), keyboard: 0, split: split)
+        model.open()
+        return model
+    }
+
+    private func to(_ model: XboxCloudModel, _ from: String, _ direction: FocusDirection) -> XboxCloudModel.Step? { model.step(from: AnyHashable(from), direction) }
+
+    @Test func theRowsLeadIntoEachOther() {
+        let model = model(), games = model.games.map { XboxCloudIDs.game($0.id) }, columns = model.layout.columns
+        #expect(to(model, games[1], .left) == .to(games[0]))
+        #expect(to(model, games[0], .left) == .stay, "a row has an end")
+        #expect(to(model, games[columns - 1], .right) == .stay)
+        #expect(to(model, games[2], .down) == .to(games[columns + 2]))
+        #expect(to(model, games[columns + 2], .up) == .to(games[2]))
+        #expect(to(model, games[0], .up) == .to(XboxCloudIDs.scope))
+        let last = games.count - 1
+        #expect(to(model, games[last], .down) == .stay, "nothing is under the last row")
+        #expect(to(model, XboxCloudIDs.filter, .down) == .to(games[columns - 1]), "the tools stand over the last covers")
+        #expect(to(model, XboxCloudIDs.scope, .up) == .to(XboxCloudIDs.recent(model.recentGames[0].id)))
+        #expect(to(model, XboxCloudIDs.recent(model.recentGames[1].id), .down) == .to(XboxCloudIDs.scope))
+    }
+
+    /// The last row may be shorter: Down from a cover without one under it goes to the last game.
+    @Test func aShortLastRowIsReachedFromEveryColumn() {
+        let model = model(), columns = 5
+        model.state.setColumns(XboxCloudLayout.kind(model.stage), columns)
+        model.configure(model.stage, keyboard: 0, split: false)
+        let games = model.games
+        #expect(games.count % columns != 0)
+        let above = (games.count - 1) / columns * columns - 1
+        #expect(to(model, XboxCloudIDs.game(games[above].id), .down) == .to(XboxCloudIDs.game(games[games.count - 1].id)))
+    }
+
+    @Test func thePageOpensOnTheGamePlayedLast() {
+        let model = model()
+        #expect(model.focus.focused == AnyHashable(XboxCloudIDs.recent(model.recentGames[0].id)))
+        #expect(model.current?.id == model.recentGames[0].id)
+    }
+
+    @Test func aFoldLeavesTheWayBetweenTheHalvesToTheGeometry() {
+        let model = model(split: true), columns = model.layout.columns
+        #expect(to(model, XboxCloudIDs.game(model.games[columns - 1].id), .right) == nil)
+        #expect(to(model, XboxCloudIDs.recent(model.recentGames[0].id), .down) == nil)
+    }
+
+    /// B: from the search to the list, from the tools to the covers, from deep in the covers to the box, then out.
+    @Test func backGoesUpBeforeItGoesOut() {
+        let model = model()
+        #expect(!model.capture(.back), "on the box it leaves")
+        model.focused(XboxCloudIDs.scope)
+        #expect(model.capture(.back))
+        model.focused(XboxCloudIDs.game(model.games[0].id))
+        #expect(!model.capture(.back), "from the first row too")
+        model.focused(XboxCloudIDs.game(model.games[model.layout.columns].id))
+        #expect(model.inRows)
+        #expect(model.capture(.back))
+        #expect(model.focus.focused == AnyHashable(XboxCloudIDs.recent(model.recentGames[0].id)))
+        model.openSearch()
+        #expect(model.capture(.back))
+        #expect(!model.searching)
+    }
+
+    /// X is a game's page on a game and the search on the tools; the right menu button, the same command, keeps the context menu.
+    @Test func xIsTheGamesPageOrTheSearch() {
+        let model = model(), navigator = fx.actions.navigator
+        navigator.commandFromX = true
+        #expect(model.capture(.options))
+        #expect(model.info?.game.id == model.recentGames[0].id)
+        let tools = self.model()
+        tools.focused(XboxCloudIDs.scope)
+        #expect(tools.capture(.options))
+        #expect(tools.searching)
+        navigator.commandFromX = false
+    }
+
+    @Test func theShouldersTurnTheTabsAndTheTriggersTheSize() {
+        let model = model(), shelf = model.state.filter.shelf, columns = model.layout.columns
+        #expect(model.capture(.nextTab))
+        #expect(model.state.filter.shelf != shelf)
+        #expect(model.capture(.nextSubTab))
+        #expect(model.state.columns(XboxCloudLayout.kind(model.stage)) == columns - 1, "R2 makes the covers larger")
+    }
+
+    /// A quick press before the service answered: what runs elsewhere is said first, and only the second press ends it.
+    @Test func aStartWaitsForWhatRuns() async throws {
+        let model = model("other_game"), game = model.recentGames[0]
+        model.start(game, nil)
+        let sheet = try #require(model.sheet)
+        model.ask(game, sheet)
+        sheet.shown = true
+        model.play(game)
+        while sheet.busy || sheet.answer == nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.sheet === sheet && !model.state.started, "the card says what runs")
+        #expect(CloudStart.of(game, model.state.library.state, sheet.answer) == .other)
+        model.play(game)
+        while sheet.busy { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.state.started)
+    }
+
+    /// Closed while the other game is being ended: nothing starts.
+    @Test func aCardThatWasClosedStartsNothing() async throws {
+        let model = model("other_game"), game = model.recentGames[0]
+        model.start(game, nil)
+        let sheet = try #require(model.sheet)
+        sheet.shown = true
+        model.ask(game, sheet)
+        _ = await sheet.asking?.value
+        model.play(game)
+        model.closeSheet()
+        while sheet.busy { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(!model.state.started)
+    }
+
+    /// The glide's end is known, so the rows on its way are made before it gets there.
+    @Test func theRowsOfAGlideAreMadeAhead() {
+        let model = model(), stage = model.stage, scroll = XboxCloudScroll()
+        scroll.configure(model.layout, stage: stage, count: 97)
+        let before = scroll.rows
+        scroll.rest(at: model.layout.rest(6, 0, 97), glides: true)
+        #expect(scroll.rows.contains(6) && scroll.rows.contains(0), "\(before) became \(scroll.rows)")
+    }
+}
+#endif

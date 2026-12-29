@@ -171,7 +171,7 @@ extension GameOverview {
 
     private func factsCard(_ content: OverviewContent) -> some View {
         OverviewFocusable(id: OverviewNavigation.facts, focus: session.focus, corner: 34, pad: 8, scale: 1) {
-            FactsCard(content: content).duoInk().background { DuoSurface { OverviewCard() } }
+            FactsCard(facts: content.facts).duoInk().background { DuoSurface { OverviewCard() } }
         } action: {}
         .duoTravel(OverviewNavigation.facts, look: pageWidth, surface: true)
     }
@@ -335,7 +335,7 @@ struct OverviewDuoSide: View {
     @ViewBuilder private func panel(_ content: OverviewContent, _ plan: OverviewDuoPlan) -> some View {
         if let frame = plan.facts {
             OverviewFocusable(id: OverviewNavigation.facts, focus: session.focus, corner: 34, pad: 8, scale: 1) {
-                FactsCard(content: content, columns: plan.factColumns, pad: plan.factPad).duoInk().frame(height: stage.px(frame.height))
+                FactsCard(facts: content.facts, columns: plan.factColumns, pad: plan.factPad).duoInk().frame(height: stage.px(frame.height))
                     .background { DuoSurface { OverviewCard() } }
             } action: {}
             .duoTravel(OverviewNavigation.facts, look: frame.width, surface: true)

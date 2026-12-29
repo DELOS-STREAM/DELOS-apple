@@ -7,7 +7,7 @@ import SwiftUI
 /// an XBOX cannot do and with the console's own `xbox_` rows, and the account. The values are the console's own (``XboxPrefs``).
 @MainActor enum XboxSettings {
     static let format = "xbox_format", who = "xbox_who", signIn = "xbox_sign_in", signOut = "xbox_sign_out"
-    static let plan = "xbox_plan", hours = "xbox_hours"
+    static let plan = "xbox_plan", hours = "xbox_hours", pictures = "xbox_pictures"
 
     /// The PlayStation's rows an XBOX does not have: its picture has one format (the `format` row says which), its size row is its own, the bitrate has
     /// no lock (nothing comes above the slider's end), a DualSense's touchpad has nothing to play on it, and internet play is PSN's. The microphone
@@ -23,7 +23,7 @@ import SwiftUI
 
     static var account: [PlayStationSettingsScreen.Section] {
         #if DELOS_XBOX_CLOUD
-        [.init(titleKey: "xbox_game_pass", keys: [plan, hours]), .init(titleKey: "xbox_account", keys: [who, signIn, signOut])]
+        [.init(titleKey: "xbox_game_pass", keys: [plan, hours, pictures]), .init(titleKey: "xbox_account", keys: [who, signIn, signOut])]
         #else
         [.init(titleKey: "xbox_account", keys: [who, signIn, signOut])]
         #endif
@@ -79,6 +79,10 @@ import SwiftUI
             return facts.playtime.map {
                 row(Symbols.timer, "xbox_settings_hours", L("xbox_settings_hours_help"), .info(L("xbox_settings_hours_value", xboxTime($0.left), $0.total / 60)), progress: $0.share)
             }
+        case pictures:
+            guard signedIn, xbox.offersCloud, xbox.picturesSize > 0 else { return nil }
+            let megabytes = max(1, (xbox.picturesSize + 500_000) / 1_000_000)
+            return row(Symbols.image, "xbox_settings_covers", L("xbox_settings_covers_help", "\(megabytes) MB"), .action(label: nil))
         #endif
         default: return nil
         }
@@ -97,6 +101,15 @@ import SwiftUI
         case signOut:
             xbox.signOut(actions.toasts, actions.startFocusMemory)
             go { actions.navigator.toStart() }
+        #if DELOS_XBOX_CLOUD
+        case pictures:
+            Task {
+                await xbox.library.deletePictures()
+                XboxCloudPictures.forget()
+                await xbox.measurePictures()
+                actions.toasts.show(L("xbox_settings_covers_deleted"), icon: Symbols.checkCircle, kind: .success)
+            }
+        #endif
         case format, who, plan, hours: break
         default: return false
         }
@@ -122,6 +135,9 @@ struct XboxSettingsScreen: View {
         PlayStationSettingsScreen(focus: focus, navigator: actions.navigator, kind: XboxSettings.kind(xbox, store.settings, store.prefs, actions), settings: store.settings,
                                   supportsHDR: false, profileID: profileID, appearance: $appearance)
             .onAppear { side?.active = .xbox }
+            #if DELOS_XBOX_CLOUD
+            .task { await xbox.measurePictures() }
+            #endif
     }
 }
 #endif

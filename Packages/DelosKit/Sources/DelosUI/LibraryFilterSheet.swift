@@ -375,7 +375,7 @@ struct LibraryFilterChip: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let content = selected ? colors.onAccent : colors.text
+        let content = selected ? colors.onFill : colors.text
         HStack(spacing: stage.px(10)) {
             if let icon { SymbolView(symbol: icon, size: 28, color: content, filled: selected || focused) }
             Text(label)
@@ -394,7 +394,7 @@ struct LibraryFilterChip: View {
         .frame(minHeight: stage.px(60))
         .background {
             if selected {
-                Capsule().fill(colors.accent.color)
+                Capsule().fill(colors.fill.color)
             } else {
                 // Android's `glass(surface)` is the flat tint inside an overlay (no backdrop there): a darker pill than the
                 // panel with a faint 1 px line. Liquid glass would lift it brighter than the panel and rim it with light

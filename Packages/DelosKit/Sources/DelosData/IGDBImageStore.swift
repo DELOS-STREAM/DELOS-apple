@@ -23,8 +23,10 @@ public actor IGDBImageStore {
     }
 
     /// The bytes of [url]: from the disk cache, else downloaded (a Steam trailer's still, ``HLSStill/url(movie:stream:)``:
-    /// made from its stream) and stored. Nil when it cannot be had (offline, not found).
+    /// made from its stream) and stored. A picture that already is a file on the device is only read. Nil when it cannot be had
+    /// (offline, not found).
     public func data(_ url: URL) async -> Data? {
+        if url.isFileURL { return try? Data(contentsOf: url, options: .mappedIfSafe) }
         // A still is kept by its movie: the stream's URL carries an access token that changes
         let key = HLSStill.parse(url).map { "delos-still://\($0.movie)" } ?? url.absoluteString
         if let cached = await cache.data(for: key) { return cached }

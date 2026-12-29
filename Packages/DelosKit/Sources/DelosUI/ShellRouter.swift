@@ -198,7 +198,7 @@ final class ShellRouter {
     }
 
     /// A controller, keyboard or remote command, to whoever owns it. [fromRemote]: the Siri Remote's Menu or Play/Pause.
-    func route(_ command: MenuCommand, repeatCount: Int, fromRemote: Bool = false) {
+    func route(_ command: MenuCommand, repeatCount: Int, fromRemote: Bool = false, fromX: Bool = false) {
         if let textEntry, textEntry.isOpen {
             // The overlay handles hardware keys as text, not as the shell's menu commands.
             if ControllerGlyphs.shared.kind == .keyboard { return }
@@ -227,6 +227,7 @@ final class ShellRouter {
         navigator.commandRepeat = repeatCount
         navigator.commandFromRemote = fromRemote
         navigator.commandFromReturn = input?.fromReturn ?? false
+        navigator.commandFromX = fromX || input?.fromX == true
         // A first-use hint: B closes it first and does nothing else, no Back and no closing of a menu (`HintKeys`, owner 2026-12-16)
         if repeatCount == 0, actions.hints.close(on: command, fromRemote: fromRemote) {
             feedback?.play(.back)

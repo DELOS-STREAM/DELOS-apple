@@ -36,6 +36,10 @@ struct ScreenHints: Equatable, Sendable {
     /// Settings → About → Device details shows its facts in pages (``DeviceDetailsFit``): the hint bar names D-pad ← → (ShellState.kt
     /// `deviceDetailsPages`).
     var deviceDetailsPages = false
+    #if DELOS_XBOX_CLOUD
+    /// The cloud's page: what its buttons do now, and its note.
+    var cloud: CloudBar?
+    #endif
 }
 
 /// What the shell around a screen (its bars, its backdrop) takes from the screen's hints: what is open on it.
@@ -173,19 +177,7 @@ enum ShellHints {
                     Hint(button: .pad(.north), label: L("shell_hint_apply"), key: .returnKey), hint(.east, L("shell_hint_close")),
                 ]
             }
-            if let viewer = c.screenHints.overviewViewer {
-                // The viewer: on a video that plays the D-pad seeks on the timeline (the volume on its slider), A plays or
-                // pauses there (selects on the other buttons), Y mutes; L1 and R1 browse everywhere
-                let browse = Hint(button: .pair(.leftShoulder, .rightShoulder), label: L("overview_hint_browse"))
-                guard case .video(let playing, let muted, let focus) = viewer else { return [select, browse, back] }
-                let onTransport = focus == .timeline || focus == .play
-                return [
-                    Hint(button: .adjust, label: focus == .volume ? L("overview_video_volume") : L("overview_hint_seek")),
-                    onTransport ? hint(.south, playing ? L("overview_hint_pause") : L("overview_hint_play")) : select,
-                    hint(.north, muted ? L("overview_hint_unmute") : L("overview_hint_mute")),
-                    browse, back,
-                ]
-            }
+            if let viewer = c.screenHints.overviewViewer { return viewerHints(viewer) }
             if c.screenHints.overview { return [select, back] }
             let filter = c.screenHints.filterLabel.map { [Hint(button: .pad(.north), label: $0, tappable: true, icon: Symbols.filter)] } ?? []
             // B goes back to the start screen's PC and PlayStation tabs (Android Shell.kt hints, owner 2026-12-01: shown for
@@ -199,6 +191,9 @@ enum ShellHints {
         case .start:
             let south = StartFocus.southLabel(c.focused)
             return (south.isEmpty ? [] : [hint(.south, L(south))]) + [menu] + optionsHint
+        #if DELOS_XBOX_CLOUD
+        case .xboxCloud: return cloudHints(c.screenHints.cloud ?? CloudBar(), viewer: c.screenHints.overviewViewer)
+        #endif
         #if DELOS_XBOX
         case .xbox: return c.screenHints.searching ? [back] : [select, back]
         case .xboxSettings:
@@ -250,6 +245,43 @@ enum ShellHints {
         case .profile, .devices: return [select, back, menu]
         }
     }
+
+    /// The viewer: on a video that plays the D-pad seeks on the timeline (the volume on its slider), A plays or pauses there (selects on
+    /// the other buttons), Y mutes; L1 and R1 browse everywhere.
+    @MainActor private static func viewerHints(_ viewer: OverviewViewerItem) -> [Hint] {
+        func hint(_ role: GlyphRole, _ label: String) -> Hint { Hint(button: .pad(role), label: L(label)) }
+        let select = hint(.south, "shell_hint_select"), back = hint(.east, "shell_hint_back")
+        let browse = Hint(button: .pair(.leftShoulder, .rightShoulder), label: L("overview_hint_browse"))
+        guard case .video(let playing, let muted, let focus) = viewer else { return [select, browse, back] }
+        let onTransport = focus == .timeline || focus == .play
+        return [
+            Hint(button: .adjust, label: focus == .volume ? L("overview_video_volume") : L("overview_hint_seek")),
+            onTransport ? hint(.south, playing ? "overview_hint_pause" : "overview_hint_play") : select,
+            hint(.north, muted ? "overview_hint_unmute" : "overview_hint_mute"),
+            browse, back,
+        ]
+    }
+
+    #if DELOS_XBOX_CLOUD
+    /// The cloud's page (`XboxCloudScreen.kt · CloudBarTexts`), its layers and a game's own page.
+    @MainActor private static func cloudHints(_ bar: CloudBar, viewer: OverviewViewerItem?) -> [Hint] {
+        func hint(_ role: GlyphRole, _ label: String) -> Hint { Hint(button: .pad(role), label: L(label)) }
+        let select = hint(.south, "shell_hint_select"), start = hint(.south, "shell_hint_start"), back = hint(.east, "shell_hint_back")
+        switch bar.sheet {
+        case .filter?: return [select, hint(.west, "shell_hint_reset"), hint(.north, "shell_hint_done"), hint(.east, "shell_hint_close")]
+        case .start?: return [select, back]
+        case nil: break
+        }
+        if let viewer { return viewerHints(viewer) }
+        if bar.info { return [bar.starts ? start : select, back] }
+        if bar.zone == .loading { return [back] }
+        if bar.zone == .message { return [select, back] }
+        let game = bar.zone == .game, leave = hint(.east, bar.up ? "xbox_cloud_hint_up" : "shell_hint_back")
+        if bar.searching { return [game ? start : select] + (game ? [hint(.menuRight, "shell_hint_options")] : []) + [leave] }
+        return [game ? start : select, hint(.west, game ? "overview_game_info" : "shell_hint_search"), hint(.north, "shell_hint_filter")]
+            + (game ? [Hint(button: .pair(.leftTrigger, .rightTrigger), label: L("xbox_cloud_hint_size")), hint(.menuRight, "shell_hint_options")] : []) + [leave]
+    }
+    #endif
 
     /// Whether left and right change [row]'s value: a slider or a list of values of a row that is available.
     static func adjustable(_ row: SettingRow?) -> Bool {

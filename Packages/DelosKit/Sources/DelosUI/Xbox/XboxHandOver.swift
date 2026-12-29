@@ -13,7 +13,7 @@ extension EnvironmentValues {
 }
 
 /// Where the XBOX side hands over to what is built after it (`XboxHandOver.kt`). Everything that starts a console goes through ``play(_:_:_:_:_:)``,
-/// everything that opens the cloud's library through ``openLibrary()``; nothing else knows that the library leads nowhere yet.
+/// everything that opens the cloud's library through ``openLibrary(_:)``.
 @MainActor enum XboxHandOver {
     /// Plays [console]. What cannot start says why; the demo's invented consoles have no stream.
     static func play(_ console: XboxEntry, _ account: XboxAccountState, _ world: XboxWorld, _ launcher: (any XboxLauncher)?, _ actions: ShellActions) {
@@ -24,8 +24,24 @@ extension EnvironmentValues {
         }
     }
 
-    /// Opens the Game Pass library. Pressing the account does nothing until the library exists (owner, 2026-12-28): no message, no loader.
-    static func openLibrary() {}
+    #if DELOS_XBOX_CLOUD
+    /// Opens the Game Pass library.
+    static func openLibrary(_ actions: ShellActions) { go { actions.navigator.push(.xboxCloud, focus: XboxCloudOpening.first) } }
+
+    /// Plays [game] from the cloud; the demo's invented games have no stream.
+    static func start(_ game: CloudGame, _ world: XboxWorld, _ launcher: (any XboxLauncher)?, _ actions: ShellActions) {
+        guard !world.preview, let launcher else { return }
+        launcher.start(target: game.target.text, name: game.name)
+    }
+
+    /// Back to the start screen, to the player's own consoles.
+    static func toConsoles(_ world: XboxWorld, _ actions: ShellActions) {
+        go {
+            actions.navigator.toStart()
+            world.pick(false, actions.navigator.focus)
+        }
+    }
+    #endif
 
     /// Why a console with this [status] cannot be started at all; nil: it can be tried.
     nonisolated static func problem(_ status: XboxStatus, _ account: XboxAccountState) -> XboxProblemPage? {

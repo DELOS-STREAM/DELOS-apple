@@ -2153,7 +2153,7 @@ struct HomeTabletDetails: View {
             ForEach(Array(stride(from: FactTile.rows(content.facts.count), through: 1, by: -1)), id: \.self) { rows in
                 VStack(alignment: .leading, spacing: stage.px(HomeLayout.detailsGap)) {
                     HeaderRatings(content: content, active: filled)
-                    FactsCard(content: content, rows: rows).frame(maxWidth: .infinity, alignment: .leading).background(OverviewCard())
+                    FactsCard(facts: content.facts, rows: rows).frame(maxWidth: .infinity, alignment: .leading).background(OverviewCard())
                 }
             }
             HeaderRatings(content: content, active: filled)

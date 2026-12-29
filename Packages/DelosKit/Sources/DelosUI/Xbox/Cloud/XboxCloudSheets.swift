@@ -1,0 +1,340 @@
+#if DELOS_XBOX_CLOUD
+import DelosInput
+import DelosXbox
+import Observation
+import SwiftUI
+
+/// A layer over the cloud's page (`XboxCloudSheets.kt`): the filter from the right, or the start card in the middle. It has every command while it is open.
+@MainActor @Observable final class XboxCloudSheet: Identifiable {
+    enum Kind {
+        case filter
+        /// The start of `game`, whose pressed cover flies from `from` (global points) into the card.
+        case start(game: CloudGame, from: CGRect?)
+    }
+
+    let kind: Kind
+    let focus: FocusModel
+    /// It is on the screen, or comes; false: on its way out.
+    var shown = false
+    /// What the service says of a start now; nil while it is asked.
+    var answer: CloudAnswer?
+    @ObservationIgnored var asking: Task<CloudAnswer, Never>?
+    /// The service is asked, or another game is being closed, before the start.
+    var busy = false
+
+    init(_ kind: Kind, focus first: String) {
+        self.kind = kind
+        focus = FocusModel(initial: first)
+    }
+
+    var isFilter: Bool { if case .filter = kind { true } else { false } }
+
+    /// How long it leaves, milliseconds.
+    static let leaves = 240
+}
+
+/// The focus ids of the layers.
+enum XboxCloudSheetIDs {
+    static let clear = "cloud-filter-clear", start = "cloud-start", back = "cloud-start-back"
+    static func scope(_ all: Bool) -> String { "cloud-filter-scope-\(all ? "all" : "mine")" }
+}
+
+extension View {
+    /// Draws the cover on its way between `from` (global points, a cover or a wide card) and its own place (`cloudFlight`), `landed` there. A wide card
+    /// shows another picture: the cover grows out of its middle and fades in, never stretched.
+    func cloudFlight(from: CGRect?, landed: Bool) -> some View {
+        visualEffect { content, proxy in
+            let to = proxy.frame(in: .global)
+            guard let from, to.height > 0 else { return content.scaleEffect(1, anchor: .topLeading).offset(.zero).opacity(1) }
+            let scale = landed ? 1 : from.height / to.height
+            return content.scaleEffect(scale, anchor: .topLeading)
+                .offset(landed ? .zero : CGSize(width: from.minX + (from.width - to.width * scale) / 2 - to.minX, height: from.minY - to.minY))
+                .opacity(landed || from.width <= from.height ? 1 : 0)
+        }
+    }
+}
+
+/// A panel over the scrim: there is nothing behind it for glass to blur, so it is its tint, dense enough to read on (`layerPanel`).
+private struct CloudLayerPanel: View {
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: stage.px(40), style: .continuous)
+        ZStack {
+            shape.fill(colors.bg.color)
+            shape.fill(colors.surface3.color)
+            shape.strokeBorder(colors.line.color, lineWidth: stage.px(1))
+        }
+        .contentShape(shape)
+        .onTapGesture {}
+    }
+}
+
+// MARK: The filter
+
+struct CloudFilterSheet: View {
+    let state: XboxCloudState
+    let sheet: XboxCloudSheet
+    let layout: XboxCloudLayout
+    let kind: String
+    let onClear: @MainActor () -> Void
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    private static let gap = 24.0
+
+    var body: some View {
+        let filter = state.filter, catalog = state.catalog, count = state.page.games.count
+        let top = (stage.compact ? 24.0 : 40) + stage.safe.top, foot = stage.duo == nil || ControllerGlyphs.shared.kind != .touch ? ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom) : stage.safe.bottom
+        VStack(alignment: .leading, spacing: stage.px(14)) {
+            HStack {
+                Text(L("shell_hint_filter")).font(DelosFonts.unbounded(stage.tpx(38), .semibold)).foregroundStyle(colors.text.color).lineLimit(1)
+                Spacer(minLength: stage.px(20))
+                Text(XP("xbox_cloud_games", count, groupedNumber(count))).font(DelosFonts.figtree(stage.tpx(24), .semibold))
+                    .foregroundStyle((filter.count > 0 ? colors.accentText : colors.text2).color).lineLimit(1)
+            }
+            FocusScroll(axis: .vertical, fades: FadeEdges(46), outset: 60, dissolve: false) {
+                ChipGlideHost {
+                    VStack(alignment: .leading, spacing: stage.px(26)) {
+                        group(Symbols.cloud, "xbox_cloud_filter_scope") {
+                            chip(XboxCloudSheetIDs.scope(false), L("xbox_cloud_scope_mine"), !filter.everything, count: filter.with { $0.everything = false }) { $0.everything = false }
+                            chip(XboxCloudSheetIDs.scope(true), L("xbox_cloud_scope_all"), filter.everything, count: filter.with { $0.everything = true }) { $0.everything = true }
+                        }
+                        if catalog.shelves.count > 1 {
+                            group(Symbols.sparkle, "xbox_cloud_filter_shelf") {
+                                ForEach(catalog.shelves, id: \.self) { shelf in
+                                    chip("cloud-filter-shelf-\(shelf)", shelf.label, shelf == filter.shelf, count: filter.with { $0.shelf = shelf }) {
+                                        $0.shelf = $0.shelf == shelf ? .all : shelf
+                                    }
+                                }
+                            }
+                        }
+                        let genres = catalog.genres(filter)
+                        if !genres.isEmpty {
+                            group(Symbols.genreUnknown, "xbox_cloud_filter_genre") {
+                                ForEach(genres, id: \.name) { genre in
+                                    chip("cloud-filter-genre-\(genre.name)", genre.name, filter.genres.contains(genre.name), count: filter.with { $0.genres = [genre.name] }) {
+                                        $0.genres.formSymmetricDifference([genre.name])
+                                    }
+                                }
+                            }
+                        }
+                        group(Symbols.switchAccount, "xbox_cloud_filter_players") {
+                            ForEach(CloudPlayers.allCases, id: \.self) { players in
+                                chip("cloud-filter-players-\(players)", players.label, filter.players.contains(players), count: filter.with { $0.players = [players] }) {
+                                    $0.players.formSymmetricDifference([players])
+                                }
+                            }
+                        }
+                        group(Symbols.touchApp, "xbox_cloud_filter_controls") {
+                            chip("cloud-filter-touch", L("xbox_cloud_touch"), filter.touch, count: filter.with { $0.touch = true }) { $0.touch.toggle() }
+                        }
+                        group(Symbols.sort, "xbox_cloud_filter_sort") {
+                            ForEach(CloudSort.allCases, id: \.self) { sort in chip("cloud-filter-sort-\(sort)", sort.label, sort == filter.sort, count: nil) { $0.sort = sort } }
+                        }
+                        if layout.choices.count > 1 {
+                            group(Symbols.gridView, "xbox_cloud_filter_columns") {
+                                ForEach(Array(layout.choices), id: \.self) { n in
+                                    FocusItem(id: "cloud-filter-columns-\(n)", model: sheet.focus, action: { state.setColumns(kind, n) }) { focused in
+                                        LibraryFilterChip(label: "\(n)", selected: n == layout.columns, focused: focused)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(stage.px(12))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.horizontal, -stage.px(12))
+            let changed = !filter.plain || filter.everything
+            Group {
+                if changed {
+                    FocusItem(id: XboxCloudSheetIDs.clear, model: sheet.focus, clickCue: nil, action: onClear) { clear(focused: $0) }
+                } else {
+                    clear(focused: false).opacity(0.4)
+                }
+            }
+        }
+        .padding(EdgeInsets(top: stage.px(32), leading: stage.px(38), bottom: stage.px(26), trailing: stage.px(38)))
+        .frame(width: stage.px(min(layout.flat ? 760 : 690, stage.width - 60)), height: stage.px(stage.height - top - foot - 20))
+        .background { CloudLayerPanel() }
+        .padding(.top, stage.px(top))
+        .padding(.trailing, stage.px(28 + stage.safe.trailing))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        // A chip that went with a change (a genre without games) leaves the focus on what is left
+        .onChange(of: changedID) { _, gone in if gone { sheet.focus.focus(XboxCloudSheetIDs.scope(state.filter.everything)) } }
+    }
+
+    /// "Clear filters" had the focus and has nothing more to clear.
+    private var changedID: Bool { state.filter.plain && !state.filter.everything && sheet.focus.isFocused(AnyHashable(XboxCloudSheetIDs.clear)) }
+
+    private func clear(focused: Bool) -> some View {
+        PillButton(label: L("xbox_cloud_clear"), icon: Symbols.refresh, focused: focused, glyph: ControllerGlyphs.shared.kind == .controller ? .west : nil, compact: true)
+    }
+
+    private func group(_ icon: String, _ title: String, @ViewBuilder chips: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: stage.px(14)) {
+            HStack(spacing: stage.px(12)) {
+                SymbolView(symbol: icon, size: 27, color: colors.accent2Text)
+                Text(L(title)).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(colors.text2.color)
+            }
+            WrapLayout(spacing: stage.px(Self.gap)) { chips() }
+        }
+    }
+
+    private func chip(_ id: String, _ label: String, _ on: Bool, count: CloudFilter?, _ change: @escaping (inout CloudFilter) -> Void) -> some View {
+        FocusItem(id: id, model: sheet.focus, action: { state.filter(change) }) { focused in
+            LibraryFilterChip(label: label, selected: on, focused: focused, count: count.map(state.catalog.count)).fixedSize()
+        }
+    }
+}
+
+extension CloudPlayers {
+    var label: String {
+        switch self {
+        case .solo: L("xbox_cloud_players_solo")
+        case .online: L("xbox_cloud_players_online")
+        case .local: L("xbox_cloud_players_local")
+        }
+    }
+}
+
+// MARK: The start
+
+/// The start card (`StartCard`): the pressed cover flies into it; what the start means, and the buttons.
+struct CloudStartCard: View {
+    let state: XboxCloudState
+    let sheet: XboxCloudSheet
+    let game: CloudGame
+    let from: CGRect?
+    let onPlay: @MainActor () -> Void
+    let onAsk: @MainActor () -> Void
+    let onSimilar: @MainActor () -> Void
+    let onConsoles: @MainActor () -> Void
+    let onBack: @MainActor () -> Void
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reduced
+
+    /// A wait longer than this many minutes is said to come from many players.
+    private static let busyFrom = 9
+
+    var body: some View {
+        let layout = XboxCloudLayout(stage, hasRecent: false), library = state.library.state
+        let verdict = CloudStart.of(game, library, sheet.answer)
+        let still = reduced || LightLook.on, stacked = layout.stripRows
+        let cover = stacked ? 170.0 : layout.narrow ? 200 : layout.flat ? 210 : 250, pad = stage.px(layout.narrow ? 30 : 40)
+        let arrange = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(24))) : AnyLayout(HStackLayout(spacing: stage.px(layout.narrow ? 30 : 44)))
+        arrange {
+            CloudCoverArt(library: state.library, game: game, width: cover)
+                .frame(width: stage.px(cover), height: stage.px(cover * XboxCloudLayout.coverRatio))
+                .clipShape(RoundedRectangle(cornerRadius: stage.px(24), style: .continuous))
+                .cloudFlight(from: still ? nil : from, landed: sheet.shown)
+                .animation(still ? nil : sheet.shown ? .timingCurve(0.3, 1.22, 0.42, 1, duration: 0.46) : .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.23), value: sheet.shown)
+            VStack(alignment: .leading, spacing: stage.px(16)) {
+                Text(game.name).font(DelosFonts.unbounded(stage.tpx(game.name.count > 40 || layout.narrow ? 32 : 42), .semibold)).foregroundStyle(colors.text.color)
+                    .lineLimit(3).fixedSize(horizontal: false, vertical: true).staggerEntrance(index: 0, base: Motion.menuDelay)
+                verdictLine(verdict).staggerEntrance(index: 1, base: Motion.menuDelay)
+                if let note = note(verdict, library.time) {
+                    Text(note).font(DelosFonts.figtree(stage.tpx(25))).lineSpacing(stage.tpx(25) * 0.2).foregroundStyle(colors.text2.color)
+                        .fixedSize(horizontal: false, vertical: true).staggerEntrance(index: 2, base: Motion.menuDelay)
+                }
+                if verdict.starts, let time = library.time { hours(time).staggerEntrance(index: 3, base: Motion.menuDelay) }
+                buttons(verdict, small: layout.narrow, stacked: stacked).padding(.top, stage.px(16)).staggerEntrance(index: 4, base: Motion.menuDelay)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .opacity(sheet.shown ? 1 : 0)
+            .animation(fade, value: sheet.shown)
+        }
+        .padding(pad)
+        .frame(width: stage.px(min(layout.narrow ? 900 : 1010, stage.width - (stacked ? 2 * Duo.margin : 80))))
+        .background { CloudLayerPanel().opacity(sheet.shown ? 1 : 0).animation(fade, value: sheet.shown) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentAreaPadding()
+        .onAppear(perform: onAsk)
+    }
+
+    private var fade: Animation? { LightLook.on ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: (sheet.shown ? 300 : Motion.exit) / 1000) }
+
+    /// Its line stands there while the service is asked, so the buttons stay where they are.
+    private func verdictLine(_ verdict: CloudStart) -> some View {
+        HStack(spacing: stage.px(12)) {
+            if let title = title(verdict) {
+                SymbolView(symbol: verdict.icon, size: 34, color: verdict.warns ? colors.status.warn : colors.accentText)
+                Text(title).font(DelosFonts.figtree(stage.tpx(28), .semibold)).foregroundStyle(colors.text.color).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            } else if sheet.answer == nil {
+                RingSpinner(size: 30)
+            }
+        }
+        .frame(minHeight: stage.px(40))
+    }
+
+    private func title(_ verdict: CloudStart) -> String? {
+        let running = sheet.answer?.running
+        return switch verdict {
+        case .outside: L("xbox_cloud_outside_title")
+        case .noHours: L("xbox_problem_playtime_title")
+        case .offline: L("xbox_cloud_offline")
+        case .other: (running?.sessions ?? 0) > 1 ? L("xbox_cloud_other_several") : running?.game.map { L("xbox_cloud_other", $0.name) } ?? L("xbox_cloud_other_unknown")
+        case .wait: sheet.answer?.wait.map { L("xbox_cloud_queue", $0) }
+        case .now: L("xbox_cloud_no_wait")
+        case .unknown: nil
+        }
+    }
+
+    private func note(_ verdict: CloudStart, _ time: CloudTime?) -> String? {
+        switch verdict {
+        case .outside: L("xbox_cloud_outside_text")
+        case .noHours: L(time?.resets == .monthly ? "xbox_cloud_none_text" : "xbox_cloud_none_text_unknown")
+        case .offline: L("xbox_cloud_offline_text")
+        case .other: L((sheet.answer?.running?.sessions ?? 0) > 1 ? "xbox_cloud_other_several_text" : "xbox_cloud_other_text")
+        case .wait: (sheet.answer?.wait ?? 0) > Self.busyFrom ? L("xbox_cloud_wait_text") : nil
+        case .now, .unknown: nil
+        }
+    }
+
+    private func hours(_ time: CloudTime) -> some View {
+        let low = !time.unlimited && time.leftMinutes < cloudLowMinutes, ink = low ? colors.status.warn : colors.text2
+        return HStack(spacing: stage.px(12)) {
+            SymbolView(symbol: Symbols.timer, size: 30, color: ink)
+            Text(time.unlimited ? L("xbox_cloud_hours_free") : L(time.resets == .monthly ? "xbox_cloud_hours_left_month" : "xbox_cloud_hours_left", xboxTime(time.leftMinutes)))
+                .font(DelosFonts.figtree(stage.tpx(24))).foregroundStyle(ink.color).lineLimit(1)
+        }
+    }
+
+    private func buttons(_ verdict: CloudStart, small: Bool, stacked: Bool) -> some View {
+        // Long words in some languages have no room beside each other
+        ViewThatFits(in: .horizontal) {
+            if !stacked { FocusRow(gap: 20, anchor: .start) { choices(verdict, small: small) } }
+            FocusColumn(gap: 20, alignment: .leading) { choices(verdict, small: small) }
+        }
+    }
+
+    @ViewBuilder private func choices(_ verdict: CloudStart, small: Bool) -> some View {
+        let lead: (label: String, icon: String, run: @MainActor () -> Void)? = switch verdict {
+        case .outside: game.categories.isEmpty ? nil : (L("xbox_cloud_similar_mine"), Symbols.sportsEsports, onSimilar)
+        case .noHours: (L("xbox_problem_playtime_action"), Symbols.consoleXbox, onConsoles)
+        case .offline: (L("stream_result_try_again"), Symbols.refresh, onAsk)
+        case .other: (L("xbox_cloud_other_go"), Symbols.playArrow, onPlay)
+        default: (L("xbox_cloud_start"), Symbols.playArrow, onPlay)
+        }
+        if let lead {
+            FocusItem(id: XboxCloudSheetIDs.start, model: sheet.focus, clickCue: verdict.starts ? nil : .select, action: lead.run) { focused in
+                PillButton(label: lead.label, icon: lead.icon, primary: true, focused: focused, compact: small)
+                    .overlay(alignment: .trailing) {
+                        if sheet.busy { RingSpinner(size: 28, color: colors.onFill).padding(.trailing, stage.px(small ? 12 : 20)) }
+                    }
+            }
+        }
+        FocusItem(id: XboxCloudSheetIDs.back, model: sheet.focus, clickCue: nil, action: onBack) { focused in
+            PillButton(label: L("shell_hint_back"), icon: Symbols.arrowBack, primary: lead == nil, focused: focused, compact: small)
+        }
+        // The way back is the only button there is: it has the focus
+        .onChange(of: lead == nil, initial: true) { _, alone in
+            if alone { sheet.focus.focus(XboxCloudSheetIDs.back) }
+        }
+    }
+}
+#endif

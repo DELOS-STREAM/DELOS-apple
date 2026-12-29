@@ -8,6 +8,8 @@ import SwiftUI
 struct HintBar: View {
     let hints: [Hint]
     var note: String?
+    /// A note with a mark and a name before it instead (the cloud's page).
+    var mark: CloudNote?
     var noteLabel: String?
     /// A tappable hint was pressed (touch, pointer).
     var onTap: ((Hint) -> Void)?
@@ -76,6 +78,7 @@ struct HintBar: View {
 
     /// The note variants, fullest first: with its label, then alone (`noteVariants`).
     private var noteVariants: [Bool] {
+        if let mark { return mark.strong != nil && mark.text != nil ? [true, false] : [false] }
         guard note != nil else { return [] }
         return noteLabel != nil ? [true, false] : [false]
     }
@@ -86,7 +89,11 @@ struct HintBar: View {
     }
 
     /// The note: its small label, then the sentence, on one baseline.
-    private func noteView(withLabel: Bool) -> some View {
+    @ViewBuilder private func noteView(withLabel: Bool) -> some View {
+        if let mark { CloudNoteView(note: mark, all: withLabel || mark.strong == nil) } else { plainNote(withLabel: withLabel) }
+    }
+
+    private func plainNote(withLabel: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: stage.px(20)) {
             if withLabel, let noteLabel {
                 Text(noteLabel)
@@ -182,6 +189,7 @@ private struct HoldRing: View {
 struct ShellHintBar: View {
     let hints: [Hint]
     var note: String?
+    var mark: CloudNote?
     var noteLabel: String?
     var onTap: ((Hint) -> Void)?
 
@@ -194,11 +202,11 @@ struct ShellHintBar: View {
             // Unfolded the hints stand on the half beside the rail, none of them in the fold; the note is the same view in every pose
             ZStack {
                 let apart = duo?.unfolded == true
-                HintBar(hints: apart ? [] : hints, note: note, noteLabel: noteLabel, onTap: onTap)
+                HintBar(hints: apart ? [] : hints, note: note, mark: mark, noteLabel: noteLabel, onTap: onTap)
                 HintBar(hints: apart ? hints : [], onTap: onTap).duoLayer()
             }
         } else {
-            HintBar(hints: hints, note: note, noteLabel: noteLabel, onTap: onTap)
+            HintBar(hints: hints, note: note, mark: mark, noteLabel: noteLabel, onTap: onTap)
                 // BarZoom zooms the whole bar
                 .modifier(ZoomedBar())
         }
@@ -249,5 +257,35 @@ struct PageHintBar: View {
             HintBar(hints: hints, note: note, onTap: onTap)
                 .padding(.bottom, stage.px(ScreenInsets.pageHintLift))
         }
+    }
+}
+
+/// The line at the bottom left of the cloud's page: a name or a count in the text's own colour, what is said of it, and a mark before them
+/// (`XboxCloudScreen.kt · CloudNote`).
+struct CloudNote: Equatable, Sendable {
+    var strong: String?
+    var text: String?
+    var icon: String?
+    var busy = false
+    var warns = false
+}
+
+/// Draws ``CloudNote``; its name alone where the bar is too narrow for [all] of it.
+private struct CloudNoteView: View {
+    let note: CloudNote
+    let all: Bool
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let size = stage.tpx(stage.compact ? 22 : 24)
+        HStack(spacing: stage.px(12)) {
+            if note.busy { RingSpinner(size: 28) } else if let icon = note.icon { SymbolView(symbol: icon, size: 28, color: note.warns ? colors.status.warn : colors.accentText) }
+            if let strong = note.strong { Text(strong).font(DelosFonts.figtree(size, .semibold)).foregroundStyle(colors.text.color) }
+            if let text = note.text, all { Text(text).font(DelosFonts.figtree(size)).foregroundStyle(colors.text2.color) }
+        }
+        .lineLimit(1)
+        .backdropInk()
+        .accessibilityElement(children: .combine)
     }
 }

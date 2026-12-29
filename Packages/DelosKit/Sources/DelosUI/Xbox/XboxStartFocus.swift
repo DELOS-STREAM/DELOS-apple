@@ -73,13 +73,13 @@ struct XboxStartFocus {
         return moves
     }
 
-    /// What A does on [id], as the hint bar's label key; empty: nothing yet, so no hint promises it (the account until its library exists).
+    /// What A does on [id], as the hint bar's label key.
     static func southLabel(_ id: String) -> String {
         switch id {
-        case card: ""
         case add: "xbox_hint_add"
         case entry, entryCloud, halfConsoles, halfCloud: "shell_hint_select"
-        case settings: "shell_hint_open"
+        // The account opens the cloud's games
+        case card, settings: "shell_hint_open"
         default: "shell_hint_connect"
         }
     }

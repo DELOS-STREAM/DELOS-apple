@@ -85,6 +85,9 @@ public final class MenuInput {
     /// The command being handled comes from the keyboard's Return or Enter (Space, A and a click are also accepts): a sheet
     /// whose choices apply on confirm (the library filter) applies them with it. Set only while the handler runs.
     public private(set) var fromReturn = false
+    /// The command being handled comes from a controller's X, not from its right menu button: both are ``MenuCommand/options``, and the
+    /// cloud's page tells them apart. Set only while the handler runs.
+    public private(set) var fromX = false
     /// The controllers' X buttons (`.options`) that are down, when one last went down or up, and when the system's
     /// Play/Pause last reached the router (``acceptsPlayPause()``).
     private var padOptionsDown: Set<AnyHashable> = []
@@ -212,7 +215,7 @@ public final class MenuInput {
     /// the focus one step, and the repeats are this class's alone. [fromReturn]: the keyboard's Return or Enter
     /// (``fromReturn``).
     func press(
-        _ command: MenuCommand, from source: AnyHashable, input: InputKind = .controller, fromReturn: Bool = false,
+        _ command: MenuCommand, from source: AnyHashable, input: InputKind = .controller, fromReturn: Bool = false, fromX: Bool = false,
         device: ObjectIdentifier? = nil
     ) {
         guard down.insert(source).inserted else { return }
@@ -220,9 +223,11 @@ public final class MenuInput {
         glyphs.note(input)
         release(nil)
         self.fromReturn = fromReturn
+        self.fromX = fromX
         _ = pace.drops(command, repeatCount: 0, at: clock())
         handler(command, 0)
         self.fromReturn = false
+        self.fromX = false
         guard Self.repeats(command) else { return }
         let (after, every) = (repeatAfter, repeatEvery)
         let repeating = Task { [weak self] in
@@ -277,7 +282,7 @@ public final class MenuInput {
 
     /// A controller's X went down or up. A press right after a Play/Pause the router took is that same press reported first
     /// by the system (``acceptsPlayPause()``): it is down, but its `.options` is not sent again.
-    func padOptions(_ pressed: Bool, from source: AnyHashable, device: ObjectIdentifier) {
+    func padOptions(_ pressed: Bool, from source: AnyHashable, device: ObjectIdentifier, x: Bool = true) {
         let now = clock()
         padOptionsChanged = now
         guard pressed else { return lift(source) }
@@ -288,7 +293,7 @@ public final class MenuInput {
             glyphs.note(.controller)
             return
         }
-        press(.options, from: source, device: device)
+        press(.options, from: source, fromX: x, device: device)
     }
 
     /// Forgets what is down: the app lost the keyboard (another app, a locked screen), so an "up" may never come.
@@ -362,8 +367,8 @@ public final class MenuInput {
     func attach(_ controller: GCController) {
         guard let pad = controller.extendedGamepad else { return }
         let id = ObjectIdentifier(controller)
-        func bind(_ input: GCControllerButtonInput?, _ command: MenuCommand?, _ key: PadKey? = nil) {
-            let handler = command.flatMap { emits($0) ? button($0, id) : nil }
+        func bind(_ input: GCControllerButtonInput?, _ command: MenuCommand?, _ key: PadKey? = nil, x: Bool = false) {
+            let handler = command.flatMap { emits($0) ? button($0, id, x: x) : nil }
             guard handler != nil || key != nil else { input?.pressedChangedHandler = nil; return }
             input?.pressedChangedHandler = { [weak self] element, value, pressed in
                 let captured = MainActor.assumeIsolated {
@@ -388,7 +393,7 @@ public final class MenuInput {
         #else
         bind(pad.buttonMenu, .options, .done)
         #endif
-        bind(pad.buttonX, .options, .space)
+        bind(pad.buttonX, .options, .space, x: true)
         bind(pad.buttonY, .toastAction, .shift)
         controller.physicalInputProfile.valueDidChangeHandler = { [weak self] _, element in
             MainActor.assumeIsolated { self?.noteControllerInput(element) }
@@ -406,12 +411,12 @@ public final class MenuInput {
         }
     }
 
-    private func button(_ command: MenuCommand, _ controller: ObjectIdentifier) -> GCControllerButtonValueChangedHandler {
+    private func button(_ command: MenuCommand, _ controller: ObjectIdentifier, x: Bool = false) -> GCControllerButtonValueChangedHandler {
         let source = AnyHashable([AnyHashable(controller), AnyHashable("\(command)")])
         return { [weak self] _, _, pressed in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if command == .options { return self.padOptions(pressed, from: source, device: controller) }
+                if command == .options { return self.padOptions(pressed, from: source, device: controller, x: x) }
                 if pressed { self.press(command, from: source, device: controller) } else { self.lift(source) }
             }
         }

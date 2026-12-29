@@ -1369,7 +1369,7 @@ public struct DelosRoot: View {
                         #endif
                         screen(entry)
                             .erased()
-                            .duoColumn(shellInFront ? duo : nil, whole: showsLibrary || navigator.current.showsStreamPart)
+                            .duoColumn(shellInFront ? duo : nil, whole: showsLibrary || navigator.current.isXboxCloud || navigator.current.showsStreamPart)
                             .opacity(duoFaded ? 0 : 1)
                             // Its content area follows what its own bar can show (L1), the same for as long as it is open
                             .modifier(ScreenBarReach(reach: entry.screen.barReach(canGoBack: navigator.canGoBack)))
@@ -1382,10 +1382,10 @@ public struct DelosRoot: View {
                             let search = navigator.chrome.settingsSearch
                             let capturesBack = search || navigator.chrome.overview || navigator.chrome.playStationPairing
                             let bar = TopBar(
-                                brand: true, navigation: search ? nil : navigation(entry),
+                                brand: true, navigation: search || navigator.current.isXboxCloud && navigator.chrome.overview ? nil : navigation(entry),
                                 // Settings are the profile's, global for every PC (#179): no PC there, a badge names the settings instead
-                                pc: navigator.current.showsNavigation && !search && navigator.current != .settings ? connectedPC : nil,
-                                badge: Self.settingsBadge(navigator.current), wifi: device.wifi, battery: device.battery,
+                                pc: navigator.current.showsNavigation && !search && navigator.current != .settings && !navigator.current.isXboxCloud ? connectedPC : nil,
+                                badge: Self.settingsBadge(navigator.current), section: navigator.current.isXboxCloud ? "XBOX Cloud Gaming" : nil, wifi: device.wifi, battery: device.battery,
                                 clock: appearance.clock,
                                 // The network warning sits under the bar on the start screen only (its PC and PlayStation tabs), as on
                                 // Android (Shell.kt:936, owner 2026-11-27)
@@ -1473,7 +1473,7 @@ public struct DelosRoot: View {
                         // The hints follow the focus: read here, every step of it drew the whole interface again (DELOS-apple#93)
                         OwnReads {
                             ShellHintBar(
-                                hints: hints, note: libraryNote, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
+                                hints: hints, note: libraryNote, mark: noteMark, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
                                 // The only tappable hint is the library's Filter: the screen's own Y
                                 onTap: { _ in _ = navigator.commandCapture?(.toastAction) })
                                 .onBackdrop()
@@ -1715,7 +1715,7 @@ public struct DelosRoot: View {
                     // The frame log's trace says when each command went (the long frames of a tab switch after its R1)
                     OverviewFrameLog.shared.mark(step.command)
                     #endif
-                    router.route(command, repeatCount: 0)
+                    router.route(command, repeatCount: 0, fromX: step.command == "x")
                 }
             }
         }
@@ -2010,6 +2010,10 @@ public struct DelosRoot: View {
             if let xbox { XboxSettingsScreen(focus: entry.focus, xbox: xbox, actions: actions, profileID: profiles.current?.id ?? "", appearance: $appearance) }
         case .xboxStream(let target, let name): xboxStream(target, name)
         #endif
+        #if DELOS_XBOX_CLOUD
+        case .xboxCloud:
+            if let xbox { XboxCloudScreen(world: xbox, focus: entry.focus, actions: actions, appearance: appearance) }
+        #endif
         case .playStationInternetSignIn:
             PlayStationInternetSignInScreen(focus: entry.focus, actions: actions) { go { _ = navigator.back() } }
                 .environment(playStation)
@@ -2081,7 +2085,7 @@ public struct DelosRoot: View {
     }
 
     /// The library's filter sheet is open. The Artwork screen's sheet is part of that screen, under the bar, as on Android.
-    private var librarySheetOpen: Bool { showsLibraryRow && navigator.chrome.sheetOpen }
+    private var librarySheetOpen: Bool { (showsLibraryRow || navigator.current.isXboxCloud) && navigator.chrome.sheetOpen }
 
     /// The button hints of the screen, layer and side menu in front (``ShellHints``).
     private var hints: [Hint] {
@@ -2113,15 +2117,36 @@ public struct DelosRoot: View {
         return LibraryFilter.filteredNote(shown: shown, total: listed.count, pc: host.name)
     }
 
+    /// The cloud's page has a line with a mark.
+    private var noteMark: CloudNote? {
+        #if DELOS_XBOX_CLOUD
+        navigator.current.isXboxCloud && !layers.isOpen ? navigator.screenHints.cloud?.note : nil
+        #else
+        nil
+        #endif
+    }
+
     /// The top navigation of the screen [entry] shows, if it has one.
     private func navigation(_ entry: Navigator.Entry) -> TopBar.Navigation? {
         guard entry.screen.showsNavigation else { return nil }
         let buttons = TopNav.buttons(
             current: entry.screen,
-            onSettings: { go { navigator.openFromNavigation(.settings, focus: SettingsScreen.initialFocus) } },
+            onSettings: { go { openSettings(from: entry.screen) } },
             onProfile: { go { navigator.openFromNavigation(.profile, focus: "change-avatar") } },
-            onDevices: { go { navigator.openFromNavigation(.devices, focus: actions.devicesFocus()) } })
+            onDevices: {
+                go {
+                    // The cloud's page belongs to no PC: the devices are the start screen's
+                    if entry.screen.isXboxCloud { navigator.toStart() } else { navigator.openFromNavigation(.devices, focus: actions.devicesFocus()) }
+                }
+            })
         return TopBar.Navigation(buttons: buttons, focus: entry.focus)
+    }
+
+    private func openSettings(from screen: Screen) {
+        #if DELOS_XBOX
+        if screen.isXboxCloud { return navigator.push(.xboxSettings) }
+        #endif
+        navigator.openFromNavigation(.settings, focus: SettingsScreen.initialFocus)
     }
 
     /// "Skip to home" on the boot screen: only when PCs are paired already.

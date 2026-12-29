@@ -49,6 +49,23 @@ final class XboxWorld {
     }
 
     #if DELOS_XBOX_CLOUD
+    /// The account's cloud library; the previews' invented one ([-DelosXboxLibrary <state>], ``XboxLibraryFake``).
+    @ObservationIgnored private(set) lazy var library: any XboxLibrary = {
+        #if DEBUG
+        if preview {
+            let fake = XboxLibraryFake(UserDefaults.standard.string(forKey: "DelosXboxLibrary") ?? "ready")
+            Task { await fake.run() }
+            return fake
+        }
+        #endif
+        return LiveXbox.shared.library
+    }()
+
+    /// How much the library's pictures take on the device, bytes, as last measured.
+    private(set) var picturesSize: Int64 = 0
+
+    func measurePictures() async { picturesSize = await library.picturesSize() }
+
     /// The other half: a focus in the line goes along to it, one on the settings or the switch stays there.
     func pick(_ to: Bool, _ focus: FocusModel) {
         guard XboxStart(self).halves, to != cloud else { return }

@@ -17,7 +17,14 @@ struct XboxBackground: View {
     @Environment(\.reducedMotion) private var reducedMotion
 
     var body: some View {
-        Pictures(dark: dark, moves: LightLook.loops(reduced: reducedMotion), darkness: dark ? 1 : 0).animation(ThemeFade.animation, value: dark)
+        let moves = LightLook.loops(reduced: reducedMotion)
+        #if DELOS_XBOX_CLOUD
+        XboxCloudGround(dark: dark, moves: moves) { greens in
+            Pictures(dark: dark, moves: moves, darkness: dark ? 1 : 0, greens: greens).animation(greens == nil ? ThemeFade.animation : nil, value: dark)
+        }
+        #else
+        Pictures(dark: dark, moves: moves, darkness: dark ? 1 : 0).animation(ThemeFade.animation, value: dark)
+        #endif
     }
 
     /// How much of the dark picture shows ([darkness]) lies between 0 and 1 only while the theme changes.
@@ -25,6 +32,8 @@ struct XboxBackground: View {
         let dark: Bool
         let moves: Bool
         var darkness: Double
+        /// Other colours than the theme's own (the cloud's page).
+        var greens: XboxWave.Greens?
         @Environment(\.stage) private var stage
 
         nonisolated var animatableData: Double {
@@ -42,7 +51,8 @@ struct XboxBackground: View {
         }
 
         private func picture(dark: Bool) -> some View {
-            XboxWaveLayer(dark: dark, moves: moves, unit: stage.scale).background(XboxWave.base(dark: dark).color).ignoresSafeArea()
+            let base = greens.map { RGBA(red: Double($0.base.x), green: Double($0.base.y), blue: Double($0.base.z)) } ?? XboxWave.base(dark: dark)
+            return XboxWaveLayer(dark: dark, moves: moves, unit: stage.scale, greens: greens ?? XboxWave.greens(dark: dark)).background(base.color).ignoresSafeArea()
         }
     }
 }
@@ -104,6 +114,7 @@ private struct XboxWaveLayer {
     let dark: Bool
     let moves: Bool
     let unit: Double
+    let greens: XboxWave.Greens
 }
 
 #if os(macOS)
@@ -186,6 +197,10 @@ private final class XboxWaveView: UIView {
     private var link: CADisplayLink?
     private var size = CGSize.zero
     private var queued = AmbientQueue()
+    /// The colours the wave turns from, and since when (seconds); nil: it has the picture's.
+    private var turn: (from: XboxWave.Greens, since: Double)?
+    /// How long another game's hues take, seconds (`XboxCloudBackdrop.TURNS`).
+    static let turns = 0.9
     /// The still picture is on the layer.
     private var drawn = false
     /// The most pixels a stage px is drawn with: the lines are soft, so more would show nothing more.
@@ -211,8 +226,18 @@ private final class XboxWaveView: UIView {
         let old = self.picture
         self.picture = picture
         if old?.unit != picture.unit { applySize() }
+        if let old, old.greens != picture.greens {
+            turn = picture.moves && old.dark == picture.dark ? (greens(of: old), CACurrentMediaTime()) : nil
+            drawn = false
+        }
         if old?.dark != picture.dark || old?.moves != picture.moves || old?.unit != picture.unit { drawn = false }
         rest()
+    }
+
+    private func greens(of picture: XboxWaveLayer) -> XboxWave.Greens {
+        guard let turn else { return picture.greens }
+        let share = (CACurrentMediaTime() - turn.since) / Self.turns
+        return share >= 1 ? picture.greens : turn.from.towards(picture.greens, Float(max(share, 0)))
     }
 
     func start(_ link: CADisplayLink) {
@@ -260,7 +285,7 @@ private final class XboxWaveView: UIView {
         let now = CACurrentMediaTime()
         guard queued.mayDraw(at: now), let drawable = layer.nextDrawable(), let buffer = program.queue.makeCommandBuffer() else { return }
         queued.drew(at: now)
-        program.draw(XboxWave.uniforms(picture.moves ? XboxWaveClock.seconds : XboxWave.still, dark: picture.dark, width: size.width / picture.unit,
+        program.draw(XboxWave.uniforms(picture.moves ? XboxWaveClock.seconds : XboxWave.still, dark: picture.dark, greens: greens(of: picture), width: size.width / picture.unit,
                                        height: size.height / picture.unit, scale: scale), into: drawable.texture, buffer)
         buffer.present(drawable)
         buffer.addCompletedHandler { [weak self] _ in Task { @MainActor in self?.queued.finished() } }

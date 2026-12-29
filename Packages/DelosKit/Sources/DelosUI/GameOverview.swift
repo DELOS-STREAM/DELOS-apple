@@ -926,7 +926,7 @@ struct GameOverview: View {
             // iPhone Duo's facts have a place of their own (GameOverviewDuo.swift)
             if !content.facts.isEmpty, self.layout.duo == nil {
                 OverviewFocusable(id: OverviewNavigation.facts, focus: session.focus, corner: 34, pad: 8, scale: 1) {
-                    FactsCard(content: content)
+                    FactsCard(facts: content.facts)
                         .frame(width: stacked ? nil : stage.px(OverviewSize.factsW), alignment: .leading)
                         .frame(maxWidth: stacked ? stage.px(OverviewSize.factsStackedMax) : nil, alignment: .leading)
                         .background(OverviewCard())
@@ -1309,16 +1309,16 @@ struct OverviewButton: View {
         FocusItem(id: id, model: focus, action: action, tap: { wasFocused in if wasFocused { action() } }) { focused in
             DuoSurface {
                 HStack(spacing: stage.px(14)) {
-                    SymbolView(symbol: icon, size: 32, color: primary ? colors.onAccent : colors.text, filled: primary)
+                    SymbolView(symbol: icon, size: 32, color: primary ? colors.onFill : colors.text, filled: primary)
                     if !round {
-                        Text(label).font(DelosFonts.figtree(stage.tpx(26), .bold)).foregroundStyle((primary ? colors.onAccent : colors.text).color).lineLimit(1)
+                        Text(label).font(DelosFonts.figtree(stage.tpx(26), .bold)).foregroundStyle((primary ? colors.onFill : colors.text).color).lineLimit(1)
                     }
                 }
                 .padding(.horizontal, round || width != nil ? 0 : stage.px(54))
                 .frame(maxWidth: round || width != nil ? .infinity : nil, minHeight: stage.px(OverviewSpacing.buttonHeight), maxHeight: stage.px(OverviewSpacing.buttonHeight))
                 .modifier(RoundButtonLabel(round: round, label: label))
                 .background {
-                    if primary { Capsule().fill(colors.accent.color) }
+                    if primary { Capsule().fill(colors.fill.color) }
                     else { GlassShape(Capsule(), tint: colors.surface).overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
                 }
                 .overlay {
@@ -1739,7 +1739,7 @@ struct TitleCrossfade: ViewModifier {
 /// (``HomeArt/overviewScroll``). Scrolling fades in a deeper render of that same hero over it, more saturated and darker,
 /// with the same zoom and drift; the shades under the text (the bottom one, and the left one below the top bar) deepen
 /// with it and stay in place. Carousel focus never changes the image source.
-private struct OverviewBackdrop: View {
+struct OverviewBackdrop: View {
     let session: OverviewSession
     @Environment(HomeArt.self) private var art
     @Environment(\.stage) private var stage
@@ -1813,7 +1813,7 @@ private struct OverviewBackdrop: View {
 
 /// Screenshots and videos (`.a-track`): a full-bleed carousel of 520 × 292 thumbnails that parallax inside their frames;
 /// a focused one grows and the carousel brings it in with 150 px of margin. A opens the viewer.
-private struct OverviewCarousel: View {
+struct OverviewCarousel: View {
     let session: OverviewSession
     let media: [OverviewContent.Media]
     @Environment(\.stage) private var stage
@@ -1951,7 +1951,7 @@ enum FactTile {
 /// label over the value; the tiles of a row share its height, an odd last tile takes the whole row, values wrap instead of being
 /// cut. Game info's About and a tablet home's details column, whose height leaves room for only so many [rows] (nil: all).
 struct FactsCard: View {
-    let content: OverviewContent
+    let facts: [OverviewContent.Fact]
     var rows: Int?
     /// iPhone Duo's panel: how many tiles are in a row, and the room above and below their texts.
     var columns = 2
@@ -1959,7 +1959,7 @@ struct FactsCard: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let rows = stride(from: 0, to: content.facts.count, by: columns).map { Array(content.facts[$0..<min($0 + columns, content.facts.count)]) }
+        let rows = stride(from: 0, to: facts.count, by: columns).map { Array(facts[$0..<min($0 + columns, facts.count)]) }
         VStack(spacing: stage.px(FactTile.gap)) {
             ForEach(rows.prefix(self.rows ?? rows.count), id: \.first!.label) { pair in
                 HStack(spacing: stage.px(FactTile.gap)) {

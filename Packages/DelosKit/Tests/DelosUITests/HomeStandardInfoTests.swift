@@ -130,7 +130,7 @@ import Testing
             #expect(content.facts.count == 6)
             let column = VStack(alignment: .leading, spacing: stage.px(H.detailsGap)) {
                 HeaderRatings(content: content, active: true)
-                FactsCard(content: content, rows: rows).frame(maxWidth: .infinity, alignment: .leading)
+                FactsCard(facts: content.facts, rows: rows).frame(maxWidth: .infinity, alignment: .leading)
             }
             let size = ImageRenderer(content: column.frame(width: stage.px(tablet.details)).environment(\.stage, stage)).nsImage?.size
             return Double(try #require(size).height) / stage.scale

@@ -206,4 +206,78 @@ final class TvFocusTests: XCTestCase {
         let named = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", game)).count
         XCTAssertGreaterThan(named, 1, "\(game) has the focus and is not shown")
     }
+
+    /// The XBOX side's cloud games: from the box over the tools and the tabs into the covers, row by row, and back.
+    func testTheCloudGamesAreReachedRowByRow() {
+        launch("-DelosScreen", "xboxcloud")
+        expectFocus("Lucerna pod ledem", "The cloud's page opened")
+        press(.right)
+        expectFocus("Harbour of Paper Kings", "Right in the box")
+        press(.up)
+        XCTAssertTrue(navigation.contains(focusedNow), "Up from the box reached \(focusedNow)")
+        press(.down)
+        expectFocus("Harbour of Paper Kings", "Down from the navigation")
+        press(.down)
+        let tabs = ["All", "New", "Leaving soon", "Popular"]
+        XCTAssertTrue(tabs.contains(focusedNow), "Down from the box reached \(focusedNow)")
+        for _ in 0..<4 where tabs.contains(focusedNow) { press(.right) }
+        expectFocus("Only what I can play", "Right from the tabs")
+        press(.down)
+        let cover = focusedNow
+        XCTAssertTrue(["Blue Meridian", "Papírový drak"].contains { cover.hasPrefix($0) }, "Down to the covers reached \(cover)")
+        // Every row in turn; the page follows with the row whole on the screen
+        let height = app.windows.firstMatch.frame.height
+        var rows: [String] = []
+        for _ in 0..<7 {
+            press(.down)
+            rows.append(focusedNow)
+            let frame = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch.frame
+            XCTAssertTrue(frame.minY >= 0 && frame.maxY <= height, "\(focusedNow) at \(frame.minY)…\(frame.maxY) of \(height)")
+        }
+        XCTAssertEqual(Set(rows).count, rows.count, "Down stayed or came back: \(rows)")
+        for _ in 0..<7 { press(.up) }
+        expectFocus(cover, "Up again")
+        press(.up)
+        XCTAssertTrue(focusedNow.hasPrefix("Only what") || tabs.contains(focusedNow), "Up from the covers reached \(focusedNow)")
+        // Menu goes back to the covers, up to the box, then out
+        press(.menu)
+        expectFocus("Lucerna pod ledem", "Menu from the tools")
+    }
+
+    /// A long press opens the menu with the game's page in it: the Siri Remote has no X.
+    func testALongPressLeadsToTheCloudGamesPage() {
+        launch("-DelosScreen", "xboxcloud")
+        expectFocus("Lucerna pod ledem", "The cloud's page opened")
+        XCUIRemote.shared.press(.select, forDuration: 1.2)
+        RunLoop.current.run(until: .now + 1)
+        press(.down)
+        expectFocus("Game info", "Down in the menu")
+        press(.select)
+        expectFocus("Play from the cloud", "The game's page")
+        press(.down)
+        press(.down)
+        XCTAssertFalse(focusedNow.hasPrefix("Play from"), "Down on the page stayed on \(focusedNow)")
+        press(.menu)
+        expectFocus("Lucerna pod ledem", "Back from the page")
+        press(.select)
+        expectFocus("Play from the cloud", "The start card")
+        press(.right)
+        expectFocus("Back", "Right in the card")
+        press(.select)
+        expectFocus("Lucerna pod ledem", "Back from the card")
+    }
+
+    /// Another shelf: the focus stays on its tab, and Down leads into its covers.
+    func testAShelfOfTheCloudGamesOpens() {
+        launch("-DelosScreen", "xboxcloud")
+        expectFocus("Lucerna pod ledem", "The cloud's page opened")
+        press(.down)
+        for _ in 0..<4 where !focusedNow.hasPrefix("New") { press(.left) }
+        expectFocus("New", "Left to the tab")
+        press(.select)
+        RunLoop.current.run(until: .now + 1)
+        expectFocus("New", "Chosen")
+        press(.down)
+        expectFocus("Nightglass", "Down into the shelf")
+    }
 }

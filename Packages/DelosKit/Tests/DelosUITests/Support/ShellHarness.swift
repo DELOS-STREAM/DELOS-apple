@@ -153,6 +153,12 @@ struct HarnessRoot: View {
             PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, settings: fx.playStationSettings, supportsHDR: true)
         case .playStationInternetSignIn: EmptyView() // needs a PlayStationWorld; no harness test opens it
                 .environment(\.delosColors, .playStation(dark: true))
+        #if DELOS_XBOX
+        case .xbox, .xboxSettings, .xboxStream: Color.clear
+        #endif
+        #if DELOS_XBOX_CLOUD
+        case .xboxCloud: Color.clear
+        #endif
         case .pin, .pairCode, .stream, .playStationStream, .tutorial, .phoneKey: Color.clear
         }
     }

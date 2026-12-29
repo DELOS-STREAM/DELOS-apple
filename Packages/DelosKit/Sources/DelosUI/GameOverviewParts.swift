@@ -358,19 +358,22 @@ struct OverviewTag: View {
     let label: String
     var genre = false
     var onCard = false
+    /// A genre in a hue of its own, one of the cover's (`OverviewParts.kt · OverviewTag`); nil: the theme's second accent.
+    var hue: Double?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
+        let dark = colors.dark, ink = hue.map { hsl($0, 80, dark ? 86 : 24) }
         HStack(spacing: stage.px(8)) {
-            if let icon { SymbolView(symbol: icon, size: 23, color: genre ? colors.text : colors.accent2Text) }
-            Text(label).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle((genre ? colors.text : colors.text2).color).lineLimit(1)
+            if let icon { SymbolView(symbol: icon, size: 23, color: ink ?? (genre ? colors.text : colors.accent2Text)) }
+            Text(label).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle((ink ?? (genre ? colors.text : colors.text2)).color).lineLimit(1)
         }
         .padding(.horizontal, stage.px(16))
         .frame(height: stage.px(40))
         .background {
-            let fill = genre ? colors.accent2.opacity(0.18) : RGBA(red: 1, green: 1, blue: 1, alpha: 0.06)
-            let edge = Capsule().strokeBorder((genre ? colors.accent2.opacity(0.45) : colors.line).color, lineWidth: stage.px(1))
+            let fill = hue.map { hsl($0, 70, dark ? 34 : 50, dark ? 0.3 : 0.2) } ?? (genre ? colors.accent2.opacity(0.18) : RGBA(red: 1, green: 1, blue: 1, alpha: 0.06))
+            let edge = Capsule().strokeBorder((hue.map { hsl($0, 70, dark ? 55 : 40, 0.5) } ?? (genre ? colors.accent2.opacity(0.45) : colors.line)).color, lineWidth: stage.px(1))
             if onCard { Capsule().fill(fill.color).overlay(edge) } else { GlassShape(Capsule(), tint: fill, role: .badge, share: 1).overlay(edge) }
         }
         .fixedSize()
@@ -382,6 +385,8 @@ struct AgeBadge: View {
     let rating: GameDetails.AgeRating?
     /// The badge alone, its texts read out.
     var bare = false
+    /// What stands under a rating without descriptors; nil: that it has none.
+    var note: String?
     /// The badge and its texts as elements that travel between iPhone Duo's layouts, by this name.
     var element: String?
     @Environment(\.delosColors) private var colors
@@ -413,7 +418,7 @@ struct AgeBadge: View {
                         .lineLimit(1).truncationMode(.tail)
                     // At most two lines in at most 520 px, as on Android (GameOverview.kt AgeRatingView): a long list of
                     // descriptors made the ratings row wider than a narrow window (iPhone Duo's outer display)
-                    Text(rating.map { $0.descriptors.isEmpty ? L("overview_no_descriptors") : $0.descriptors.joined(separator: ", ") } ?? L("overview_no_age_rating"))
+                    Text(rating.map { $0.descriptors.isEmpty ? note ?? L("overview_no_descriptors") : $0.descriptors.joined(separator: ", ") } ?? L("overview_no_age_rating"))
                         .font(DelosFonts.figtree(stage.tpx(17))).foregroundStyle(colors.text3.color)
                         .lineLimit(2).truncationMode(.tail)
                 }

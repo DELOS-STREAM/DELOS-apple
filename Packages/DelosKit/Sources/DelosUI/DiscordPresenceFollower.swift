@@ -62,6 +62,9 @@ public final class DiscordPresenceFollower {
         case .xbox: .pairing
         case .xboxStream: .library
         #endif
+        #if DELOS_XBOX_CLOUD
+        case .xboxCloud: .library
+        #endif
         case .settings, .profile, .appSettings, .playStationSettings, .playStationInternetSignIn, .oscPreview, .debugInfo, .phoneKey,
              .reportCode, .deviceDetails: .settings
         case .pair, .pin, .pairCode: .pairing

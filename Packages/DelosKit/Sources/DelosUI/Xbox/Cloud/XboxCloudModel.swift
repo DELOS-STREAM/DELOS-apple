@@ -1,0 +1,552 @@
+#if DELOS_XBOX_CLOUD
+import DelosInput
+import DelosXbox
+import Observation
+import SwiftUI
+
+/// The focus ids of the cloud's page.
+enum XboxCloudIDs {
+    static let scope = "cloud-tool-scope", search = "cloud-tool-search", filter = "cloud-tool-filter"
+    static let field = "cloud-search", others = "cloud-none-others", clear = "cloud-none-clear"
+    static func game(_ id: String) -> String { "cloud-game-\(id)" }
+    static func recent(_ id: String) -> String { "cloud-recent-\(id)" }
+    /// A tab takes the focus on Apple TV alone, whose remote has no L1 and R1.
+    static func tab(_ shelf: CloudShelf) -> String { "cloud-tab-\(shelf)" }
+
+    enum Place: Equatable {
+        case game(String), recent(String), tool, message, field
+        /// The bar's own buttons.
+        case bar
+    }
+
+    static func place(_ id: AnyHashable?) -> Place? {
+        guard let id = id as? String else { return nil }
+        if id.hasPrefix("cloud-game-") { return .game(String(id.dropFirst("cloud-game-".count))) }
+        if id.hasPrefix("cloud-recent-") { return .recent(String(id.dropFirst("cloud-recent-".count))) }
+        if id.hasPrefix("cloud-tool-") || id.hasPrefix("cloud-tab-") { return .tool }
+        if id.hasPrefix("cloud-none-") { return .message }
+        if id == field { return .field }
+        return id.hasPrefix("nav-") ? .bar : nil
+    }
+}
+
+/// The page's one scroll view: where it stands (stage px), which rows are made, and the glide that follows the focus. Each list has its own.
+@MainActor @Observable final class XboxCloudScroll {
+    /// Read by the small views that move with the page alone.
+    private(set) var y: Double
+    private(set) var rows = 0..<0
+    /// Far enough down for "To the top".
+    private(set) var deep = false
+    private(set) var top = true
+    @ObservationIgnored let row = RowAnchor()
+    @ObservationIgnored let start: Double
+    @ObservationIgnored private var layout: XboxCloudLayout?
+    @ObservationIgnored private var height = 0.0
+    @ObservationIgnored private var count = 0
+    @ObservationIgnored private var unit = 1.0
+    @ObservationIgnored private var target: Double?
+
+    init(start: Double = 0) {
+        self.start = start
+        y = start
+        row.glide.axis = .vertical
+    }
+
+    func configure(_ layout: XboxCloudLayout, stage: Stage, count: Int) {
+        (self.layout, height, self.count, unit) = (layout, stage.height, count, stage.scale)
+        update()
+    }
+
+    /// The scroll view shows its content from `points`.
+    func show(_ points: Double) {
+        let now = points / unit
+        if abs(now - y) > 0.01 { y = now }
+        if let target, abs(target - now) < 1 { self.target = nil }
+        update()
+    }
+
+    /// Where the running glide comes to rest.
+    var resting: Double { target ?? y }
+
+    /// The page goes to `to`; `glides`: along the lists' spring, else at once.
+    func rest(at to: Double, glides: Bool) {
+        guard abs(to - resting) > 0.5 else { return }
+        target = to
+        update()
+        // What moves with the page and is drawn beside it is there in the same frame
+        if glides { row.glide.glide(to: to * unit, unit: unit) } else { y = to; row.glide.jump(to: to * unit); update() }
+    }
+
+    private func update() {
+        guard let layout else { return }
+        let (from, to) = (min(y, target ?? y), max(y, target ?? y))
+        let shown = layout.shown(from, height + to - from, count)
+        if shown != rows { rows = shown }
+        if (y > 40) != deep { deep = y > 40 }
+        if (y < 1) != top { top = y < 1 }
+    }
+}
+
+/// What the cloud's page does with the commands and the focus (`XboxCloudScreen.kt · CloudDashboard`). The view tells it the layout it is drawn in.
+@MainActor @Observable final class XboxCloudModel {
+    let state: XboxCloudState
+    let world: XboxWorld
+    let focus: FocusModel
+    let actions: ShellActions
+    private(set) var layout: XboxCloudLayout
+    private(set) var stage: Stage
+    /// The strip and the box stand on iPhone Duo's other half.
+    private(set) var split = false
+    /// The scroll of the page shown.
+    private(set) var scroll = XboxCloudScroll()
+    @ObservationIgnored private var scrolls: [Int: XboxCloudScroll] = [:]
+    @ObservationIgnored let recents = RowAnchor()
+    var sheet: XboxCloudSheet?
+    var info: XboxCloudInfoSession?
+    /// Steps of a held direction so far; ``running`` while it goes on.
+    private(set) var held = 0
+    @ObservationIgnored private var letGo: Task<Void, Never>?
+    @ObservationIgnored var reduced = false
+    @ObservationIgnored var launcher: (any XboxLauncher)?
+    /// The page has shown; before that nothing takes the focus.
+    @ObservationIgnored private var opened = false
+
+    init(_ world: XboxWorld, _ state: XboxCloudState, focus: FocusModel, actions: ShellActions) {
+        (self.world, self.state, self.focus, self.actions) = (world, state, focus, actions)
+        let stage = Stage(size: CGSize(width: Stage.designWidth, height: Stage.designHeight))
+        (self.stage, layout) = (stage, XboxCloudLayout(stage, hasRecent: false))
+        scroll = scroll(of: state.page)
+    }
+
+    private var library: any XboxLibrary { state.library }
+    var player: XboxPlayer { world.source.player ?? XboxPlayer(world.source.account) }
+    var games: [CloudGame] { state.page.games }
+    var recentGames: [CloudGame] { state.catalog.recentGames }
+    var searching: Bool { state.search != nil }
+    private var feedback: Feedback? { actions.layers.feedback }
+    /// Nothing glides on Apple TV or with reduced motion: the page stands where it goes.
+    private var glides: Bool { !reduced && !LightLook.on }
+    /// A direction or a button moves the focus; a finger and the pointer point at things where they are.
+    private var follows: Bool { ![.touch, .pointer].contains(ControllerGlyphs.shared.kind) }
+
+    /// The page's scroll: kept for the list on its way out.
+    func scroll(of page: XboxCloudPage) -> XboxCloudScroll {
+        #if os(tvOS)
+        // One scroll view with the tabs in it, whose focus outlives the list
+        if let shown = scrolls.first {
+            if shown.key != page.number {
+                scrolls = [page.number: shown.value]
+                shown.value.rest(at: page.start, glides: false)
+            }
+            return shown.value
+        }
+        #endif
+        if let known = scrolls[page.number] { return known }
+        let new = XboxCloudScroll(start: scrolls.isEmpty ? state.scrolled : page.start)
+        scrolls = scrolls.filter { $0.key == page.number - 1 }
+        scrolls[page.number] = new
+        return new
+    }
+
+    func configure(_ stage: Stage, keyboard: Double, split: Bool) {
+        let layout = XboxCloudLayout(stage, hasRecent: !recentGames.isEmpty, columns: state.columns(XboxCloudLayout.kind(stage)), searching: searching, keyboard: keyboard, bare: split)
+        let turned = layout != self.layout || stage != self.stage
+        // A check may have put other games before the one under the focus
+        if case .recent(let id)? = XboxCloudIDs.place(focus.focused), let at = recentGames.firstIndex(where: { $0.id == id }) { state.recent = at }
+        if turned { (self.layout, self.stage, self.split) = (layout, stage, split) }
+        scroll = scroll(of: state.page)
+        scroll.configure(layout, stage: stage, count: games.count)
+        // Another number of covers a row, another pose: the focused row is in its place at once
+        if turned, opened, state.zone == .grid, let index = index(of: state.focused) { scroll.rest(at: layout.rest(index / layout.columns, scroll.y, games.count), glides: false) }
+    }
+
+    // MARK: Focus
+
+    private func index(of id: String?) -> Int? { id.flatMap { id in games.firstIndex { $0.id == id } } }
+
+    /// The focus is on the bar's own buttons.
+    var inBar: Bool { XboxCloudIDs.place(focus.focused) == .bar }
+
+    /// The game under the focus, for the background, X and the note.
+    var current: CloudGame? {
+        state.zone == .box ? recentGames.indices.contains(state.recent) ? recentGames[state.recent] : nil : index(of: state.focused).map { games[$0] } ?? games.first
+    }
+
+    /// The first game played last, or the first cover; later where the player left.
+    func open() {
+        guard !opened else { return }
+        opened = true
+        if state.zone == nil || state.zone == .box { state.zone = recentGames.isEmpty || searching ? .grid : .box }
+        if state.zone == .grid, let index = index(of: state.focused) { scroll.rest(at: layout.rest(index / layout.columns, scroll.y, games.count), glides: false) }
+        focus.focus(landing)
+        if let game = state.info { info = XboxCloudInfoSession(game, from: nil, instant: true) }
+    }
+
+    /// The element that takes the focus of the list shown.
+    private var landing: AnyHashable {
+        switch state.zone {
+        case .box where !recentGames.isEmpty: XboxCloudIDs.recent(recentGames[min(state.recent, recentGames.count - 1)].id)
+        case .search: XboxCloudIDs.field
+        case .bar: XboxCloudIDs.scope
+        default: cover(0)
+        }
+    }
+
+    /// The focused cover, or the first one's neighbour in `column`; without games the message's button.
+    private func cover(_ column: Int) -> AnyHashable {
+        if let index = index(of: state.focused) { return XboxCloudIDs.game(games[index].id) }
+        return first(column)
+    }
+
+    private func first(_ column: Int) -> AnyHashable {
+        guard !games.isEmpty else { return message }
+        return XboxCloudIDs.game(games[min(max(column, 0), min(layout.columns, games.count) - 1)].id)
+    }
+
+    private var message: AnyHashable { searching ? XboxCloudIDs.field : outside > 0 ? XboxCloudIDs.others : XboxCloudIDs.clear }
+
+    /// How many games the whole catalogue would add to an empty list.
+    var outside: Int { searching || state.filter.everything ? 0 : state.catalog.count(state.filter.with { $0.everything = true }) }
+
+    func focused(_ id: AnyHashable?) {
+        switch XboxCloudIDs.place(id) {
+        case .game(let id):
+            state.zone = .grid
+            state.focused = id
+            guard let index = index(of: id), opened, follows, !focus.pointerMoved else { return }
+            scroll.rest(at: layout.rest(index / layout.columns, scroll.resting, games.count), glides: glides)
+        case .recent(let id):
+            state.zone = .box
+            guard let index = recentGames.firstIndex(where: { $0.id == id }) else { return }
+            state.recent = index
+            guard follows, !focus.pointerMoved else { return }
+            if !split { scroll.rest(at: 0, glides: glides) }
+            recents.anchor(at: Double(index) * (layout.cardWidth + XboxCloudLayout.cardGap) * stage.scale, unit: stage.scale, reduced: !glides)
+        case .tool:
+            if state.zone != .bar, follows { scroll.rest(at: 0, glides: glides) }
+            state.zone = .bar
+        case .message: state.zone = .message
+        case .field: state.zone = .search
+        case .bar, nil: break
+        }
+    }
+
+    /// Where `direction` leads from `item`: to an element, nowhere, or (nil) wherever it lies.
+    func step(from item: AnyHashable, _ direction: FocusDirection) -> Step? {
+        let columns = layout.columns
+        switch XboxCloudIDs.place(item) {
+        case .game(let id):
+            guard let i = index(of: id) else { return nil }
+            func game(_ to: Int) -> Step { .to(XboxCloudIDs.game(games[to].id)) }
+            switch direction {
+            case .left: return i % columns > 0 ? game(i - 1) : split ? nil : .stay
+            // Past the last cover of a row iPhone Duo has its rail or its other half
+            case .right: return i % columns < columns - 1 && i + 1 < games.count ? game(i + 1) : stage.duo != nil || split ? nil : .stay
+            case .down: return i / columns < (games.count - 1) / columns ? game(min(i + columns, games.count - 1)) : split ? nil : .stay
+            case .up: return i >= columns ? game(i - columns) : .to(searching ? XboxCloudIDs.field : XboxCloudIDs.scope)
+            }
+        case .tool:
+            switch direction {
+            case .up: return recentGames.isEmpty || split ? nil : .to(XboxCloudIDs.recent(recentGames[min(state.recent, recentGames.count - 1)].id))
+            case .down: return .to(first(columns - (item == AnyHashable(XboxCloudIDs.scope) ? 2 : 1)))
+            default: return nil
+            }
+        case .recent(let id):
+            guard !split, let i = recentGames.firstIndex(where: { $0.id == id }) else { return nil }
+            switch direction {
+            case .left: return i > 0 ? .to(XboxCloudIDs.recent(recentGames[i - 1].id)) : .stay
+            case .right: return i + 1 < recentGames.count ? .to(XboxCloudIDs.recent(recentGames[i + 1].id)) : stage.duo != nil ? nil : .stay
+            case .down: return .to(XboxCloudIDs.scope)
+            case .up: return nil
+            }
+        case .message: return direction == .up ? .to(XboxCloudIDs.scope) : nil
+        case .field: return direction == .down && !games.isEmpty ? .to(cover(0)) : nil
+        case .bar:
+            guard direction == .down, stage.duo == nil else { return nil }
+            return .to(searching ? XboxCloudIDs.field : recentGames.isEmpty || scroll.y > layout.fold ? XboxCloudIDs.scope : XboxCloudIDs.recent(recentGames[min(state.recent, recentGames.count - 1)].id))
+        case nil: return nil
+        }
+    }
+
+    enum Step: Equatable { case to(AnyHashable), stay }
+
+    /// Takes the step the page knows better than the geometry; nil: the focus finds its way.
+    func steer(_ item: AnyHashable, _ direction: FocusDirection) -> Bool? {
+        switch step(from: item, direction) {
+        case .to(let id):
+            focus.focus(id)
+            return true
+        case .stay: return false
+        case nil: return nil
+        }
+    }
+
+    /// Another list: the focus goes along into it where it was in the grid. The tools and a layer keep theirs.
+    func turned() {
+        guard opened, sheet == nil, info == nil, state.zone == .grid || state.zone == .message else { return }
+        focus.focus(games.isEmpty ? message : cover(0))
+    }
+
+    // MARK: What the player does
+
+    func start(_ game: CloudGame, _ item: AnyHashable?) {
+        guard sheet == nil else { return }
+        let from = item.flatMap(focus.frameNow)
+        show(XboxCloudSheet(.start(game: game, from: from), focus: XboxCloudSheetIDs.start))
+        if let from, from.width < from.height, glides { state.lent = game.id }
+    }
+
+    func openFilter() {
+        guard sheet == nil else { return }
+        show(XboxCloudSheet(.filter, focus: XboxCloudSheetIDs.scope(state.filter.everything)))
+    }
+
+    private func show(_ next: XboxCloudSheet) {
+        feedback?.play(.open)
+        actions.navigator.armInputGate()
+        sheet = next
+        Task {
+            // The first frame has the cover where it was pressed
+            try? await Task.sleep(for: .milliseconds(16))
+            next.shown = true
+        }
+    }
+
+    func closeSheet(_ cue: Cue? = .back) {
+        guard let sheet, sheet.shown else { return }
+        if let cue { feedback?.play(cue) }
+        sheet.shown = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(glides ? XboxCloudSheet.leaves : 0))
+            guard self.sheet === sheet else { return }
+            self.sheet = nil
+            state.lent = nil
+            if info == nil {
+                // What the filter left may no longer hold the focused cover
+                if sheet.isFilter { turned() }
+                if focus.focused.flatMap(focus.frameNow) == nil { focus.focus(landing) }
+            }
+        }
+    }
+
+    func clearFilter() {
+        guard state.filter != state.filter.cleared() else { return }
+        feedback?.play(.select)
+        state.filter { $0 = $0.cleared() }
+    }
+
+    func openInfo(_ game: CloudGame, _ item: AnyHashable?) {
+        guard info == nil, sheet == nil else { return }
+        feedback?.play(.open)
+        let from = item.flatMap(focus.frameNow)
+        state.info = game
+        info = XboxCloudInfoSession(game, from: glides ? from : nil, instant: false)
+        if let from, from.width < from.height, glides { state.lent = game.id }
+    }
+
+    func closeInfo() {
+        guard let info, info.page.phase != .closing else { return }
+        feedback?.play(.back)
+        Task {
+            await info.close(reduced: !glides)
+            guard self.info === info else { return }
+            self.info = nil
+            state.info = nil
+            state.lent = nil
+            if focus.focused.flatMap(focus.frameNow) == nil { focus.focus(landing) }
+        }
+    }
+
+    func similar(_ game: CloudGame) {
+        state.zone = .grid
+        state.look(for: nil)
+        state.filter { $0 = CloudFilter(everything: $0.everything, genres: Set(game.categories.prefix(1)), sort: $0.sort) }
+        turned()
+    }
+
+    func pick(_ shelf: CloudShelf) {
+        let tabs = state.catalog.shelves, from = tabs.firstIndex(of: state.filter.shelf) ?? 0
+        guard shelf != state.filter.shelf else { return }
+        let keep = scroll.y >= layout.fold - 1 ? layout.fold : 0
+        state.focused = nil
+        state.filter(travel: (tabs.firstIndex(of: shelf) ?? 0) > from ? 1 : -1, scroll: keep) { $0.shelf = shelf }
+        turned()
+    }
+
+    func turnShelf(_ step: Int) {
+        guard !searching, let shelf = state.shelf(step) else { return }
+        feedback?.play(.tab)
+        pick(shelf)
+    }
+
+    /// More covers a row (+1) or fewer (−1): L2 and R2, and two fingers.
+    func resize(_ step: Int) {
+        let to = min(max(layout.columns + step, layout.choices.lowerBound), layout.choices.upperBound)
+        guard to != layout.columns, !searching else { return }
+        feedback?.play(.tab)
+        state.setColumns(XboxCloudLayout.kind(stage), to)
+        actions.toasts.show(L("xbox_cloud_columns_tip", to), icon: Symbols.gridView)
+    }
+
+    func openSearch() {
+        feedback?.play(.open)
+        state.zone = .search
+        state.look(for: "")
+        focus.focus(XboxCloudIDs.field)
+    }
+
+    func closeSearch() {
+        feedback?.play(.back)
+        state.zone = .grid
+        state.look(for: nil)
+        state.focused = state.focused ?? games.first?.id
+        focus.focus(cover(0))
+    }
+
+    /// Asks the service what a start of `game` means now.
+    func ask(_ game: CloudGame, _ sheet: XboxCloudSheet) {
+        guard game.playable else { return }
+        sheet.answer = nil
+        sheet.asking = Task {
+            let answer = await CloudAnswer.of(library, game)
+            sheet.answer = answer
+            return answer
+        }
+    }
+
+    /// Starts `game` once the service said what runs; what it says then and the player did not see yet, he sees first.
+    func play(_ game: CloudGame) {
+        guard let sheet, sheet.shown, !sheet.busy else { return }
+        sheet.busy = true
+        Task {
+            defer { sheet.busy = false }
+            let seen = CloudStart.of(game, library.state, sheet.answer)
+            if sheet.answer == nil { _ = await sheet.asking?.value }
+            let verdict = CloudStart.of(game, library.state, sheet.answer)
+            guard verdict.starts, verdict != .other || seen == .other else { return }
+            let ended = verdict == .other ? await library.endRunning() : true
+            // Closed meanwhile: he does not want it any more
+            guard self.sheet === sheet, sheet.shown else { return }
+            guard ended else {
+                actions.toasts.show(L("xbox_cloud_other_failed"), icon: Symbols.error)
+                return
+            }
+            closeSheet(nil)
+            state.started = true
+            XboxHandOver.start(game, world, launcher, actions)
+        }
+    }
+
+    // MARK: Commands
+
+    /// B from deep in the covers goes up to the box first.
+    var inRows: Bool { state.zone == .grid && !inBar && (scroll.deep || (index(of: state.focused) ?? 0) >= layout.columns) }
+
+    private func up() {
+        feedback?.play(.back)
+        scroll.rest(at: 0, glides: glides)
+        if !recentGames.isEmpty {
+            state.recent = 0
+            focus.focus(XboxCloudIDs.recent(recentGames[0].id))
+        } else {
+            state.focused = games.first?.id
+            focus.focus(first(0))
+        }
+    }
+
+    /// Whether the page took `command`.
+    func capture(_ command: MenuCommand) -> Bool {
+        if let sheet { return capture(command, sheet) }
+        if let info { return capture(command, info) }
+        let navigator = actions.navigator
+        note(navigator.commandRepeat)
+        switch command {
+        case .back:
+            if searching { closeSearch() }
+            else if inBar { return false }
+            else if state.zone == .bar, !games.isEmpty { feedback?.play(.back); focus.focus(first(0)) }
+            else if inRows { up() }
+            else { return false }
+        case .options:
+            // X, and any other way to the options of what has none
+            guard navigator.commandFromX || !focus.focusedHasMenu else { return false }
+            if searching { return true }
+            if !inBar, state.zone == .grid || state.zone == .box, let current { openInfo(current, focus.focused) } else { openSearch() }
+        case .toastAction:
+            guard !searching, actions.toasts.current?.action == nil else { return false }
+            openFilter()
+        case .previousTab: turnShelf(-1)
+        case .nextTab: turnShelf(1)
+        case .previousSubTab: resize(1)
+        case .nextSubTab: resize(-1)
+        default: return false
+        }
+        return true
+    }
+
+    private func capture(_ command: MenuCommand, _ sheet: XboxCloudSheet) -> Bool {
+        guard sheet.shown else { return true }
+        switch command {
+        case .back: closeSheet()
+        case .toastAction where sheet.isFilter: closeSheet()
+        case .options where sheet.isFilter: clearFilter()
+        case .accept, .up, .down, .left, .right: hand(command, sheet.focus)
+        default: break
+        }
+        return true
+    }
+
+    private func capture(_ command: MenuCommand, _ info: XboxCloudInfoSession) -> Bool {
+        let page = info.page
+        guard page.phase != .closing else { return true }
+        if let index = page.viewer {
+            OverviewViewer.handle(command, session: page, media: page.viewerMedia)
+            if page.viewer != index { feedback?.play(.move) }
+            return true
+        }
+        switch command {
+        case .back: closeInfo()
+        case .accept, .up, .down, .left, .right: hand(command, page.focus)
+        default: break
+        }
+        return true
+    }
+
+    private func hand(_ command: MenuCommand, _ focus: FocusModel) {
+        if command == .accept {
+            guard !actions.navigator.swallowsAccept() else { return }
+            if let feedback { feedback.activate(focus.acceptCue) { focus.handle(.accept) } } else { focus.handle(.accept) }
+        } else if focus.handle(command) {
+            feedback?.play(.move)
+        }
+    }
+
+    private func note(_ repeats: Int) {
+        held = repeats
+        letGo?.cancel()
+        guard repeats > 0 else { return }
+        letGo = Task {
+            try? await Task.sleep(for: .milliseconds(320))
+            if !Task.isCancelled { held = 0 }
+        }
+    }
+
+    /// The first letter of the focused name, while a held key runs through the names.
+    var letter: String? {
+        guard held > 6, state.zone == .grid, state.filter.sort == .name, let current else { return nil }
+        return CloudCatalog.withoutArticle(current.name).first.map { $0.uppercased() }
+    }
+
+    func menu(_ game: CloudGame, _ item: String) -> ContextMenu {
+        var items = [
+            MenuItem(icon: Symbols.playArrow, label: L("xbox_cloud_start")) { [weak self] in self?.start(game, item) },
+            MenuItem(icon: Symbols.info, label: L("overview_game_info")) { [weak self] in self?.openInfo(game, item) },
+        ]
+        if !game.categories.isEmpty { items.append(MenuItem(icon: Symbols.genreUnknown, label: L("xbox_cloud_similar")) { [weak self] in self?.similar(game) }) }
+        items.append(MenuItem(icon: Symbols.settings, label: L("xbox_settings_title")) { [actions] in go { actions.navigator.push(.xboxSettings) } })
+        return ContextMenu(title: game.name, items: items)
+    }
+
+    func leave() { state.scrolled = scroll.y }
+}
+#endif

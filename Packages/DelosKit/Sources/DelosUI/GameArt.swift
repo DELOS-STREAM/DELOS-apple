@@ -32,6 +32,11 @@ struct GameArt: Equatable {
         self.animation = animation
     }
 
+    /// A game that is not a PC's app, by its [id] and its placeholder's [hue].
+    init(id: String, hue: Double, icon: String, image: CGImage?) {
+        (self.id, self.hue, hue2, self.icon, self.image) = (id, hue, (hue + 40).truncatingRemainder(dividingBy: 360), icon, image)
+    }
+
     /// The placeholder's icon of DELOS's own entries (`appArt`), nil for a game.
     static func builtInIcon(_ app: HostApp) -> String? { BundledArtwork.kind(app)?.icon }
 

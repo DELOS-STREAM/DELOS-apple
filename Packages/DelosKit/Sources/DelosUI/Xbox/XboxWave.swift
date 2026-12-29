@@ -33,16 +33,44 @@ enum XboxWave {
     /// The ribbons a picture has: the filled ones, the thin lines ahead and the one that comes; the program's arrays have this size.
     static let ribbons = 9
 
-    struct Greens {
-        let base, mid, leaf, lime: SIMD3<Float>
+    struct Greens: Equatable, Sendable {
+        let base, deep, mid, leaf, lime: SIMD3<Float>
         /// The fills the ribbons take in turn.
-        let fills: [SIMD3<Float>]
+        var fills: [SIMD3<Float>] { [mid, lime, deep, leaf] }
+
+        init(base: SIMD3<Float>, deep: SIMD3<Float>, mid: SIMD3<Float>, leaf: SIMD3<Float>, lime: SIMD3<Float>) {
+            (self.base, self.deep, self.mid, self.leaf, self.lime) = (base, deep, mid, leaf, lime)
+        }
 
         init(base: Int, deep: Int, mid: Int, leaf: Int, lime: Int) {
             func rgb(_ value: Int) -> SIMD3<Float> { SIMD3(Float(value >> 16 & 0xFF), Float(value >> 8 & 0xFF), Float(value & 0xFF)) / 255 }
-            (self.base, self.mid, self.leaf, self.lime) = (rgb(base), rgb(mid), rgb(leaf), rgb(lime))
-            fills = [rgb(mid), rgb(lime), rgb(deep), rgb(leaf)]
+            self.init(base: rgb(base), deep: rgb(deep), mid: rgb(mid), leaf: rgb(leaf), lime: rgb(lime))
         }
+
+        func towards(_ to: Greens, _ share: Float) -> Greens {
+            func mix(_ from: SIMD3<Float>, _ to: SIMD3<Float>) -> SIMD3<Float> { from + (to - from) * share }
+            return share >= 1 ? to : Greens(base: mix(base, to.base), deep: mix(deep, to.deep), mid: mix(mid, to.mid), leaf: mix(leaf, to.leaf), lime: mix(lime, to.lime))
+        }
+
+        /// As the wave lies over a game's picture (`Greens.over`): on a ground that adds nothing to it, its ribbons in the `hues` of the game's cover
+        /// where it has any, each as bright as the green it stands for.
+        func over(dark: Bool, _ hues: GameColors?) -> Greens {
+            let ground = SIMD3<Float>(repeating: dark ? 0 : 1)
+            guard let hues, hues.hues.count >= 3, hues.saturations.count >= 3 else { return Greens(base: ground, deep: deep, mid: mid, leaf: leaf, lime: lime) }
+            func own(_ green: SIMD3<Float>, _ i: Int) -> SIMD3<Float> {
+                let bright = Self.brightness(green) * (dark ? 0.62 : 1)
+                var lightness = dark ? 14.0 : 72, color = SIMD3<Float>()
+                repeat {
+                    let shade = hsl(hues.hues[i], min(85 * hues.saturations[i], 100), lightness)
+                    color = SIMD3(Float(shade.red), Float(shade.green), Float(shade.blue))
+                    lightness += 1
+                } while Self.brightness(color) < bright && lightness < 90
+                return color
+            }
+            return Greens(base: ground, deep: own(deep, 0), mid: own(mid, 0), leaf: own(leaf, 1), lime: own(lime, 2))
+        }
+
+        static func brightness(_ color: SIMD3<Float>) -> Float { 0.2126 * pow(color.x, 2.2) + 0.7152 * pow(color.y, 2.2) + 0.0722 * pow(color.z, 2.2) }
     }
 
     // The base is the owner's dark green (2026-12-27), no longer the prototype's near black
@@ -100,9 +128,9 @@ enum XboxWave {
     }
 
     /// What the program needs for one picture (`Frame` and `SHAPE`), in the order it reads them: [seconds] on the clock, [width] × [height] stage px at
-    /// [scale] pixels each.
-    static func uniforms(_ seconds: Double, dark: Bool, width: Double, height: Double, scale: Double) -> [SIMD4<Float>] {
-        let time = Float(seconds + start), greens = greens(dark: dark)
+    /// [scale] pixels each; [greens]: other colours than the side's own.
+    static func uniforms(_ seconds: Double, dark: Bool, greens: Greens? = nil, width: Double, height: Double, scale: Double) -> [SIMD4<Float>] {
+        let time = Float(seconds + start), greens = greens ?? self.greens(dark: dark)
         let ribbons = (0..<ribbons).map { Ribbon($0, time, greens) }
         var values: [SIMD4<Float>] = [
             [Float(width), Float(height), time, dark ? 0 : 1], place, bend, phase, ends,

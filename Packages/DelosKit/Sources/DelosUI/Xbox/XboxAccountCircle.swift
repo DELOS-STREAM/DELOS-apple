@@ -143,7 +143,8 @@ private struct AccountText: View {
         let texts = VStack(alignment: beside ? .leading : .center, spacing: stage.px(8)) {
             if player.pass == .active {
                 label(colors)
-                Text(player.plan ?? player.pass.title).font(line).foregroundStyle(colors.text3.color).backdropInk().lineLimit(1)
+                // Never cut: beside the circles the readings make room for it, under it both sides are free
+                Text(player.plan ?? player.pass.title).font(line).foregroundStyle(colors.text3.color).backdropInk().lineLimit(1).fixedSize()
             } else {
                 HStack(spacing: 0) {
                     label(colors)
