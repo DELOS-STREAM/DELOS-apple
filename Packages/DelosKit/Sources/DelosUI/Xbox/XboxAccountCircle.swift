@@ -133,20 +133,19 @@ private struct AccountText: View {
     let width: Double
     let item: Double
     let lit: Bool
-    @Environment(\.delosColors) private var theme
+    @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
-        let colors = theme.onBackdrop
         let line = DelosFonts.figtree(stage.tpx(22))
         let texts = VStack(alignment: beside ? .leading : .center, spacing: stage.px(8)) {
             if player.pass == .active {
                 label(colors)
                 // Never cut: beside the circles the readings make room for it, under it both sides are free
                 VStack(alignment: beside ? .leading : .center, spacing: 0) {
-                    if let tag = player.tag { Text(tag).font(line).foregroundStyle(colors.text3.color).backdropInk().lineLimit(1) }
-                    Text(player.plan ?? player.pass.title).font(line).foregroundStyle(colors.text3.color).backdropInk().lineLimit(1).fixedSize()
+                    if let tag = player.tag { Text(tag).font(line).foregroundStyle(colors.text3.color).lineLimit(1) }
+                    Text(player.plan ?? player.pass.title).font(line).foregroundStyle(colors.text3.color).lineLimit(1).fixedSize()
                 }
             } else {
                 HStack(spacing: 0) {
@@ -161,10 +160,10 @@ private struct AccountText: View {
                 VStack(alignment: beside ? .leading : .center, spacing: 0) {
                     // Under a real name the gamertag shares the line, so the row stays as high
                     HStack(spacing: 0) {
-                        if let tag = player.tag { Text("\(tag) · ").font(line).foregroundStyle(colors.text3.color).backdropInk().lineLimit(1) }
-                        Text(player.pass.title).font(DelosFonts.figtree(stage.tpx(22), .semibold)).foregroundStyle(colors.text.color).backdropInk().lineLimit(1).layoutPriority(1)
+                        if let tag = player.tag { Text("\(tag) · ").font(line).foregroundStyle(colors.text3.color).lineLimit(1) }
+                        Text(player.pass.title).font(DelosFonts.figtree(stage.tpx(22), .semibold)).foregroundStyle(colors.text.color).lineLimit(1).layoutPriority(1)
                     }
-                    Text(player.pass.note).font(line).foregroundStyle(colors.text3.color).backdropInk()
+                    Text(player.pass.note).font(line).foregroundStyle(colors.text3.color)
                         .multilineTextAlignment(beside ? .leading : .center).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -178,7 +177,7 @@ private struct AccountText: View {
 
     /// A circle's label: quiet until the circle has the focus.
     private func label(_ colors: DelosColors) -> some View {
-        Text(name).font(DelosFonts.figtree(stage.tpx(28), .semibold)).foregroundStyle(colors.text.color).backdropInk().lineLimit(1)
+        Text(name).font(DelosFonts.figtree(stage.tpx(28), .semibold)).foregroundStyle(colors.text.color).lineLimit(1)
             .opacity(lit ? 1 : 0.55)
             .animation(reduced ? nil : Motion.out(Motion.focus), value: lit)
     }
@@ -197,7 +196,7 @@ private struct XboxReading<Mark: View>: View {
         if size == .lines { XboxFigure(text: text, size: size, mark: mark) } else {
             VStack(alignment: align, spacing: stage.px(8)) {
                 XboxFigure(text: text, size: size, mark: mark)
-                Text(caption).font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(colors.onBackdrop.text3.color).backdropInk().lineLimit(1).fixedSize()
+                Text(caption).font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(colors.text3.color).lineLimit(1).fixedSize()
             }
         }
     }
@@ -217,7 +216,7 @@ private struct XboxFigure<Mark: View>: View {
             Text(text)
                 .font((size == .lines ? DelosFonts.figtree(stage.tpx(size.text), .semibold) : DelosFonts.unbounded(stage.tpx(size.text))).monospacedDigit())
                 .tracking(size == .lines ? 0 : -stage.tpx(size.text) * 0.02)
-                .foregroundStyle(colors.text.color).backdropInk().lineLimit(1).fixedSize()
+                .foregroundStyle(colors.text.color).lineLimit(1).fixedSize()
         }
     }
 }

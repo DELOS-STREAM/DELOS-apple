@@ -67,7 +67,6 @@ struct ResultColumn: View {
             .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 42 : 52)))
             .foregroundStyle(colors.text.color)
             .multilineTextAlignment(.center)
-            .backdropInk()
             .padding(.top, stage.px(8))
         if !page.sentence.isEmpty {
             Text(page.sentence)

@@ -22,20 +22,19 @@ import Testing
         for c in others {
             // The dark side's warning alone is orange, beside its gold
             #expect(c.status == (c == dark ? StatusInks(warn: dark.status.warn) : StatusInks()) && c.status.online == .onlineGreen)
-            #expect(c.offEdge.alpha == 0 && c.restShadow.alpha == 0 && c.backdropShadow.alpha == 0 && c.backdropStrength == 0)
-            #expect(c.track == c.surface3 && c.onBackdrop == c)
+            #expect(c.offEdge.alpha == 0 && c.restShadow.alpha == 0)
+            #expect(c.track == c.surface3)
             #expect(c.pillLine(light: true) == c.line && c.pillLine(light: false) == c.line)
         }
         #expect(light.pillLine(light: false) == light.line)
         #expect(light.pillLine(light: true) == light.text.opacity(0.26))
-        #expect(light.onBackdrop.text3 == light.text2 && light.onBackdrop.text2 == light.text2)
     }
 
     /// Texts of states read; the online dot and the edge of a control that is off hold what a mark needs.
     @Test func theLightSidesStatesRead() {
         func ratio(_ color: RGBA, _ under: RGBA) -> Double { Legibility.contrast(Legibility.luminance(color), Legibility.luminance(under)) }
         for under in [light.bg, light.bg2, light.surface.over(light.bg), light.surface3.over(light.bg)] {
-            for text in [light.status.warn, light.status.bad, light.status.high, light.status.over, light.backdropText3] {
+            for text in [light.status.warn, light.status.bad, light.status.high, light.status.over, light.text2, light.text3] {
                 #expect(ratio(text, under) >= Legibility.minContrast, "\(text)")
             }
             for mark in [light.status.online, light.offEdge, light.accent] { #expect(ratio(mark, under) >= Legibility.minMark, "\(mark)") }
@@ -51,7 +50,6 @@ import Testing
         var half = light.tokens - dark.tokens
         half.scale(by: 0.5)
         fade.animatableData = ColorTokens(values: targets.indices.flatMap { ($0 == 0 ? pc.tokens : dark.tokens + half).values })
-        #expect(abs(fade.shown(.playStation).backdropStrength - 0.5) < 1e-9)
         #expect(abs(fade.shown(.playStation).status.online.green - (light.status.online.green + dark.status.online.green) / 2) < 1e-9)
         #expect(!fade.shown(.playStation).dark)
     }
@@ -101,6 +99,21 @@ import Testing
     @Test func theVeilIsThePrototypesPicture() throws {
         #expect(Self.moments.count == 3)
         for moment in Self.moments { expectPrototype(moment, try colors(PlayStationVeil(time: moment.seconds))) }
+    }
+
+    /// A text on the veil itself has no shadow of its letters and no stronger colour: it reads on the ground, and only the veil's fine
+    /// lines, thinner than a letter, come closer to it than a mark may.
+    @Test func textsReadOnTheVeilItself() {
+        for moment in Self.moments {
+            let under = moment.colors.map { c in
+                Legibility.luminance(RGBA(red: Double(c >> 16) / 255, green: Double(c >> 8 & 0xFF) / 255, blue: Double(c & 0xFF) / 255))
+            }.sorted()
+            for text in [light.text, light.text2, light.text3] {
+                let ink = Legibility.luminance(text)
+                #expect(Legibility.contrast(ink, under[under.count / 2]) >= Legibility.minContrast, "\(moment.seconds) s")
+                #expect(Legibility.contrast(ink, under[under.count / 50]) >= Legibility.minMark, "\(moment.seconds) s")
+            }
+        }
     }
 
     /// Reduced motion shows the veil still and without its dust. Compared inside the vignette, which darkens the corners alone.

@@ -28,7 +28,7 @@ struct CheckOption: View {
             HStack(spacing: stage.px(18)) {
                 CheckBox(checked: checked, focused: focused)
                 Text(label).font(DelosFonts.figtree(stage.tpx(25), .semibold))
-                    .foregroundStyle((focused || checked ? colors.text : colors.text2).color).lineLimit(1).backdropInk()
+                    .foregroundStyle((focused || checked ? colors.text : colors.text2).color).lineLimit(1)
                 if let tag {
                     Text(tag).font(DelosFonts.figtree(stage.tpx(18), .medium)).foregroundStyle(colors.text3.color)
                         .padding(.horizontal, stage.px(12)).padding(.vertical, stage.px(5))
@@ -56,8 +56,8 @@ struct CheckOption: View {
                     if let text = state == checked ? note : notes[state] {
                         let shown = state == checked
                         Text(text).font(DelosFonts.figtree(stage.tpx(22))).lineSpacing(stage.tpx(22) * 0.4)
-                            .foregroundStyle((state ? colors.text2 : colors.onBackdrop.text3).color)
-                            .multilineTextAlignment(.center).backdropInk().frame(maxWidth: stage.px(980))
+                            .foregroundStyle((state ? colors.text2 : colors.text3).color)
+                            .multilineTextAlignment(.center).frame(maxWidth: stage.px(980))
                             .opacity(shown ? 1 : 0)
                             .offset(y: shown ? 0 : stage.px(Motion.rise) * (state ? 1 : -1))
                     }

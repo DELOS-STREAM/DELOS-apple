@@ -284,7 +284,6 @@ struct TabRow<ID: Hashable>: View {
                     .font(DelosFonts.figtree(stage.tpx(SettingsLayout.tabLabel), .semibold))
                     .foregroundStyle((on ? colors.onFill : colors.text2).color)
                     .lineLimit(1)
-                    .backdropInk(!on)
                     // The row takes its tabs' own widths: a label is never cut for a fraction of a point ("PC" on Apple TV's stage)
                     .fixedSize()
                     .padding(.leading, tab.icon != nil ? gap : 0)

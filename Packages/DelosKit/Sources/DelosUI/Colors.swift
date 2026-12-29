@@ -164,11 +164,6 @@ public struct DelosColors: Equatable, Sendable {
     var track = RGBA.black.opacity(0)
     /// The soft shadow under a small glass element at rest (``RestShadow``), where the ground is as light as the glass; clear: none.
     var restShadow = Self.restShade.opacity(0)
-    /// Texts on the side's background itself, without a card or a pill behind them (``onBackdrop``): the fine shadow of their letters
-    /// (clear: none), their third text, and how far they have that look: 0 or 1, between them only while the theme changes.
-    var backdropShadow = Self.backdropLight.opacity(0)
-    var backdropText3 = RGBA.black
-    var backdropStrength = 0.0
     /// The saturation of the backgrounds (the palette's), percent: what ``inPalette(_:)`` scales by.
     public let baseSat: Double
 
@@ -252,14 +247,9 @@ public struct DelosColors: Equatable, Sendable {
         offEdge = hsl(214, 24, 40)
         track = hsl(214, 24, 40, 0.38).over(hsl(212, 70, 99))
         restShadow = Self.restShade
-        // The moving veil under dark letters: a light edge, and the second text in place of the third
-        backdropShadow = Self.backdropLight
-        backdropText3 = text2
-        backdropStrength = 1
     }
 
     private static let restShade = RGBA(red: 0x0A / 255, green: 0x2A / 255, blue: 0x55 / 255)
-    private static let backdropLight = RGBA(red: 0xEE / 255, green: 0xF5 / 255, blue: 0xFD / 255, alpha: 0.69)
 
     /// Material You without a system color (Android 11 and older there, a gray accent here): Mint's main hue.
     static let fallbackSystemHue = 150.0
@@ -343,24 +333,14 @@ public struct DelosColors: Equatable, Sendable {
         onAccent3 = Legibility.inkOn(accent3, ink: onAccent3, hue: accentHue)
         self = readable(on: [bg, bg2, surface.over(bg), surface2.over(bg), surface3.over(bg)])
         track = surface3
-        backdropText3 = text3
     }
 
     /// The disc behind a page's face or warning and its edge: a tint of the accent, or on a side with its own fill colour that fill's.
     var faceFill: RGBA { fill == accent ? accent.opacity(0.16) : fill.opacity(0.34) }
     var faceLine: RGBA { fill == accent ? accent.opacity(0.42) : accent2.opacity(0.5) }
 
-    /// These colors for texts that stand on the side's background itself, without a card or a pill behind them (`OnBackdrop.kt · onBackdrop`):
-    /// where that background is a bright moving picture, a stronger third text; elsewhere the theme's own.
-    var onBackdrop: DelosColors {
-        guard backdropStrength > 0 else { return self }
-        var colors = self
-        colors.text3 = backdropText3
-        return colors
-    }
-
     /// The edge of a glass pill at rest: ``line``, and in the light look, which draws no ``restShadow``, a stronger one in the shadow's place
-    /// (`OnBackdrop.kt · pillLine`).
+    /// (`Colors.kt · pillLine`).
     var pillLine: RGBA { pillLine(light: LightLook.on) }
     func pillLine(light: Bool) -> RGBA { light && restShadow.alpha > 0 ? text.opacity(0.26) : line }
 
@@ -450,13 +430,6 @@ extension View {
     /// Draws the view in the PlayStation side's colors, in the theme they have now.
     func playStationColors(_ on: Bool = true) -> some View { modifier(PlayStationColors(on: on)) }
 
-    /// The view's texts stand on the side's background itself (``DelosColors/onBackdrop``).
-    func onBackdrop() -> some View { modifier(OnBackdrop()) }
-
-    /// The fine shadow of the letters of a text there, 1 px down and 5 px soft (sharp in the light look); none where the side has none
-    /// (`OnBackdrop.kt · backdropInk`). On the text itself: it comes and goes with the theme.
-    func backdropInk(_ on: Bool = true) -> some View { modifier(BackdropInk(on: on)) }
-
     /// Draws the view in the colors of what lies over the stream's video (the stream menu, the statistics, toasts, hints, the volume
     /// dial, the full keyboard): always the dark variant of the player's palette, whatever the theme. The video is a picture, not a
     /// surface of the app, so what lies on it cannot follow the app's light theme: dark text on it was lost over any picture (a player,
@@ -470,26 +443,6 @@ private struct PlayStationColors: ViewModifier {
     @Environment(\.delosPlayStationColors) private var playStation
 
     func body(content: Content) -> some View { content.environment(\.delosColors, on ? playStation : colors) }
-}
-
-private struct OnBackdrop: ViewModifier {
-    @Environment(\.delosColors) private var colors
-
-    func body(content: Content) -> some View { content.environment(\.delosColors, colors.onBackdrop) }
-}
-
-private struct BackdropInk: ViewModifier {
-    let on: Bool
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-
-    func body(content: Content) -> some View {
-        if on, colors.backdropShadow.alpha > 0 {
-            content.textShadow(color: colors.backdropShadow.color, radius: stage.px(2.5), y: stage.px(1))
-        } else {
-            content
-        }
-    }
 }
 
 private struct OverVideoColors: ViewModifier {

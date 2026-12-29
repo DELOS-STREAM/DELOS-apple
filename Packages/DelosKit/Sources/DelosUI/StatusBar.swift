@@ -630,7 +630,6 @@ private struct StatusCluster: View {
                 Text(verbatim: cellularName)
                     .font(DelosFonts.figtree(stage.tpx(22), .semibold))
                     .foregroundStyle(colors.text.color)
-                    .backdropInk()
             }
             if let battery {
                 HStack(spacing: stage.px(batteryGap)) {
@@ -639,7 +638,6 @@ private struct StatusCluster: View {
                         Text(verbatim: battery.percent)
                             .font(DelosFonts.figtree(stage.tpx(22), .semibold).monospacedDigit())
                             .foregroundStyle(colors.text.color)
-                            .backdropInk()
                     }
                 }
             }
@@ -647,7 +645,6 @@ private struct StatusCluster: View {
                 Text(verbatim: StatusClock.text(context.date, format: clock, locale: .autoupdatingCurrent))
                     .font(DelosFonts.figtree(stage.tpx(24), .semibold).monospacedDigit())
                     .foregroundStyle(colors.text.color)
-                    .backdropInk()
             }
         }
         .lineLimit(1)

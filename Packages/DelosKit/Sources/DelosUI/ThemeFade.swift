@@ -52,7 +52,7 @@ struct ThemeFade: ViewModifier, Animatable {
 
 /// Every color token of a ``DelosColors`` as one value an animation can lie between.
 struct ColorTokens: VectorArithmetic, Sendable {
-    /// Red, green, blue and alpha of each token, then ``DelosColors/backdropStrength``; empty is zero.
+    /// Red, green, blue and alpha of each token; empty is zero.
     var values: [Double] = []
 
     static let zero = ColorTokens()
@@ -73,7 +73,7 @@ extension DelosColors {
         \.bg, \.bg2, \.surface, \.surface2, \.surface3, \.line, \.text, \.text2, \.text3, \.accent, \.accent2, \.accent3, \.onAccent, \.glow,
         \.scrim, \.accentText, \.accent2Text, \.accent3Text, \.onAccent2, \.onAccent3, \.fill, \.onFill, \.gradientEnd, \.progress,
         \.status.online, \.status.ok, \.status.warn, \.status.bad, \.status.high, \.status.over,
-        \.offEdge, \.track, \.restShadow, \.backdropShadow, \.backdropText3,
+        \.offEdge, \.track, \.restShadow,
     ]
 
     var tokens: ColorTokens {
@@ -81,14 +81,13 @@ extension DelosColors {
             ColorTokens(values: Self.faded.flatMap { path in
                 let color = self[keyPath: path]
                 return [color.red, color.green, color.blue, color.alpha]
-            } + [backdropStrength])
+            })
         }
         set {
             for (index, path) in Self.faded.enumerated() {
                 let at = index * 4, values = newValue.values
                 self[keyPath: path] = RGBA(red: values[at], green: values[at + 1], blue: values[at + 2], alpha: values[at + 3])
             }
-            backdropStrength = newValue.values[Self.faded.count * 4]
         }
     }
 }
