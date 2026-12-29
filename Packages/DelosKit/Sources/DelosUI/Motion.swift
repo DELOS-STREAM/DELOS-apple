@@ -60,7 +60,7 @@ enum Motion {
     /// box's width) follows the geometry spring (``geometrySpring``).
     static let infoOut = 120.0
     static let infoInDelay = 80.0
-    /// A grid that takes another number of tiles a row scales by this share of the real change of size while it fades through (``ZoomThrough``; owner,
+    /// A grid that takes another number of tiles a row scales by this share of the real change of size while it fades through (``SheetTurn``; owner,
     /// 2026-12-29).
     static let zoomShare = 1.0 / 3
 

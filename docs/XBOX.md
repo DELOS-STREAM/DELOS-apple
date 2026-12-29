@@ -58,7 +58,8 @@ sides go round with L1 and R1 and with a swipe, two end at each other as before.
 | `XboxWave`, `XboxBackground` | The wave behind the side at 30 pictures a second in a layer of its own; one still picture with reduced motion and in the light look |
 | `Cloud/XboxCloudScreen`, `XboxCloudModel`, `XboxCloudState` | The cloud's page: the player, the games played last, the tabs and the covers; what the commands and the focus do; the filter, the list and the focus while the app runs |
 | `Cloud/XboxCloudLayout`, `XboxCloudCatalog` | Where everything stands on a stage, from its content area; the lists, the filter, the search and what a check changed |
-| `Cloud/XboxCloudHead`, `XboxCloudCovers`, `XboxCloudPictures`, `XboxCloudBackdrop` | The page's parts, the decoded pictures, and the focused game's picture under the wave |
+| `Cloud/XboxCloudHead`, `XboxCloudCovers`, `XboxCloudPictures` | The page's parts and the decoded pictures. Another number of covers a row zooms the grid as one sheet (`SheetTurn`) |
+| `Cloud/XboxCloudBackdrop`, `XboxCloudTint` | The background of the library and of a game's page: the start tab's wave, and the focused game's picture faintly over it |
 | `Cloud/XboxCloudOpening`, `XboxCloudSheets`, `XboxCloudInfo` | The first opening with its real counts, the filter and the start card, a game's own page (Game info's parts) |
 | `XboxTexts`, `XboxGlyphs`, `XboxWave.program` | Texts, icons and the shader as Swift source: SwiftPM cannot leave a resource out by configuration, so a resource would be in every product |
 
