@@ -500,10 +500,10 @@ struct CloudRecentBox: View {
             Text(L("xbox_cloud_continue")).font(DelosFonts.unbounded(stage.tpx(layout.compact || layout.flat ? 26 : 30), .semibold)).foregroundStyle(colors.text.color).lineLimit(1)
                 .frame(height: stage.px(layout.boxTitleHeight))
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: stage.px(XboxCloudLayout.cardGap)) {
+                HStack(spacing: stage.px(layout.cardGap)) {
                     ForEach(Array(model.recentGames.enumerated()), id: \.element.id) { i, game in
                         CloudRecentCell(model: model, game: game, width: layout.cardWidth, height: layout.cardHeight)
-                            .environment(\.focusPlace, CGRect(x: stage.px(side + Double(i) * (layout.cardWidth + XboxCloudLayout.cardGap)), y: stage.px(Self.room),
+                            .environment(\.focusPlace, CGRect(x: stage.px(side + Double(i) * (layout.cardWidth + layout.cardGap)), y: stage.px(Self.room),
                                                               width: stage.px(layout.cardWidth), height: stage.px(layout.cardHeight)))
                     }
                 }
@@ -570,9 +570,9 @@ private struct CloudDuoPanel: View {
                 if !model.recentGames.isEmpty {
                     Text(L("xbox_cloud_continue")).font(DelosFonts.unbounded(stage.tpx(26), .semibold)).foregroundStyle(colors.text.color).edgeDissolveItem()
                         .padding(.top, stage.px(layout.gap)).padding(.bottom, stage.px(FocusSpacing.air + XboxCloudLayout.cardReach(layout.width / 2)))
-                    let columns = layout.width > 1100 ? 3 : layout.width > 800 ? 2 : 1, width = (layout.width - Double(columns - 1) * XboxCloudLayout.cardGap) / Double(columns)
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(stage.px(width)), spacing: stage.px(XboxCloudLayout.cardGap)), count: columns), alignment: .leading,
-                              spacing: stage.px(XboxCloudLayout.cardGap)) {
+                    let columns = layout.width > 1100 ? 3 : layout.width > 800 ? 2 : 1, width = (layout.width - Double(columns - 1) * layout.cardGap) / Double(columns)
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(stage.px(width)), spacing: stage.px(layout.cardGap)), count: columns), alignment: .leading,
+                              spacing: stage.px(layout.cardGap)) {
                         ForEach(model.recentGames) { CloudRecentCell(model: model, game: $0, width: width, height: width * 9 / 16) }
                     }
                 }

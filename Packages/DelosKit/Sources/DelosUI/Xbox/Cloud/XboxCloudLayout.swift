@@ -6,7 +6,7 @@ import Foundation
 /// area's top.
 struct XboxCloudLayout: Equatable {
     static let columnRange = 3...6
-    static let tabsHeight = 64.0, cardGap = 37.0, coverRatio = 1.5
+    static let tabsHeight = 64.0, coverRatio = 1.5
     /// The covers' fades under the standing tabs and over the hints at their longest, and the least a stage without room for them has.
     private static let fades = (head: 104.0, foot: 84.0, least: 24.0)
     private static let smallest = 158.0, leastCovers = 60.0, flatHeight = 960.0
@@ -30,7 +30,7 @@ struct XboxCloudLayout: Equatable {
     let stripHeight: Double
     /// The strip's parts stand in two rows.
     let stripRows: Bool
-    let boxTitleHeight: Double, cardY: Double, cardWidth: Double, cardHeight: Double
+    let cardGap: Double, boxTitleHeight: Double, cardY: Double, cardWidth: Double, cardHeight: Double
     let boxY: Double, boxHeight: Double
     /// The tabs' top while nothing is scrolled; scrolled they stand at ``top``.
     let tabsY: Double
@@ -73,24 +73,31 @@ struct XboxCloudLayout: Equatable {
         let boxTitleHeight = tight ? 34.0 : 38
         /// From the title's box to the top of its capitals, so the room over it is measured to what is seen.
         let capitals = tight ? 8.0 : 7
-        func card(_ shown: Double) -> Double { (width - shown.rounded(.down) * Self.cardGap) / shown }
+        func cards(_ shown: Double) -> (width: Double, gap: Double) {
+            var card = (width: 0.0, gap: 0.0)
+            for _ in 0..<4 {
+                card.gap = FocusSpacing.gap(reach: Self.cardReach(card.width)).rounded(.up)
+                card.width = (width - shown.rounded(.down) * card.gap) / shown
+            }
+            return card
+        }
         /// The box with cards that high: its title, the air to a focused card, and the card.
-        func box(_ cards: Double) -> (cardY: Double, height: Double) {
-            let high = (card(cards) * 9 / 16).rounded(), ring = Self.cardReach(high), y = (boxTitleHeight + FocusSpacing.air + ring).rounded(.up)
+        func box(_ shown: Double) -> (cardY: Double, height: Double) {
+            let high = (cards(shown).width * 9 / 16).rounded(), ring = Self.cardReach(high), y = (boxTitleHeight + FocusSpacing.air + ring).rounded(.up)
             return (y, y + high)
         }
 
         // How the head gives way on a stage too short for it: smaller cards first, then no strip; a part of the first covers always shows
         let stripRows = width < Self.oneRow
-        let cards = stripRows ? 1.5 : narrow ? 2.5 : flat ? 5.5 : compact ? 3.5 : 4.5
+        let shown = stripRows ? 1.5 : narrow ? 2.5 : flat ? 6.5 : compact ? 3.5 : 4.5
         let strip = stripRows ? 136.0 : tight ? 60 : 72
-        let heads: [(Double, Double)] = bare ? [(cards, 0)] : [(cards, strip), (cards + 1, strip), (cards + 1, 0)]
-        func fits(_ cards: Double, _ strip: Double) -> Bool {
-            let head: Double = (strip > 0 ? strip + gap : 0) + (hasRecent ? box(cards).height + gap - (strip > 0 ? capitals : 0) : 0)
+        let heads: [(Double, Double)] = bare ? [(shown, 0)] : [(shown, strip), (shown + 1, strip), (shown + 1, 0)]
+        func fits(_ shown: Double, _ strip: Double) -> Bool {
+            let head: Double = (strip > 0 ? strip + gap : 0) + (hasRecent ? box(shown).height + gap - (strip > 0 ? capitals : 0) : 0)
             return top + head + Self.tabsHeight + 2 * FocusSpacing.air + Self.leastCovers <= bottom
         }
         let head = heads.first { fits($0.0, $0.1) } ?? heads[heads.count - 1]
-        let stripHeight = head.1, cardWidth = card(head.0), cardHeight = (cardWidth * 9 / 16).rounded()
+        let stripHeight = head.1, cardWidth = cards(head.0).width, cardHeight = (cardWidth * 9 / 16).rounded()
         let boxY = stripHeight > 0 ? stripHeight + gap - capitals : 0, cardY = box(head.0).cardY, boxHeight = hasRecent ? box(head.0).height : 0
         let headHeight = hasRecent ? boxY + boxHeight : stripHeight
         let tabsY = top + headHeight + (headHeight > 0 ? gap - 2 : 0)
@@ -120,6 +127,7 @@ struct XboxCloudLayout: Equatable {
         (self.compact, self.narrow, self.flat, upright) = (compact, narrow, flat, stage.height > stage.width)
         (self.left, self.width, self.top, self.bottom, self.gap, self.hasRecent) = (left, width, top, bottom, gap, hasRecent)
         (self.stripHeight, self.stripRows, self.boxTitleHeight) = (stripHeight, stripRows, boxTitleHeight)
+        self.cardGap = cards(head.0).gap
         (self.cardY, self.cardWidth, self.cardHeight, self.boxY, self.boxHeight) = (cardY, cardWidth, cardHeight, boxY, boxHeight)
         (self.tabsY, self.pinnedY, self.gridY, self.choices, self.columns) = (tabsY, pinnedY, gridY, choices, count)
         (self.coverWidth, self.coverHeight) = (coverWidth, coverHeight)

@@ -217,6 +217,41 @@ extension XboxTests {
 
         // MARK: - The profile
 
+        @Test func theRealNameStandsBesideTheGamertagOnlyWhereItIsAnotherOne() async {
+            func nameOf(_ display: String?, _ own: @escaping @Sendable () -> HttpsAnswer? = { FakeService.ownName(nil) }) async -> String? {
+                profileStore.kept = nil
+                service.forget()
+                service.override = { r, _ in r.step == "profile" ? FakeService.profile(name: display) : r.step == "profile name" ? own() ?? HttpsAnswer(code: 503, body: "") : nil }
+                let account = await signedIn()
+                await done(account) { $0.sideShown() }
+                #expect(account.state.profile?.gamertag == Secrets.gamertag && account.state.profile?.gamerscore == 48250)
+                return account.state.profile?.name
+            }
+            #expect(await nameOf(Secrets.realName) == Secrets.realName)
+            #expect(service.count("profile name") == 0, "nothing more is asked for")
+            #expect(await nameOf(nil) == nil)
+            #expect(await nameOf(" \(Secrets.gamertag.lowercased()) ") == nil, "the gamertag again is no name")
+            #expect(await nameOf(Secrets.gamertag) { FakeService.ownName(Secrets.realName) } == Secrets.realName, "his privacy shows others the gamertag, his own name comes alone")
+            #expect(await nameOf(Secrets.gamertag) { FakeService.ownName(Secrets.gamertag) } == nil)
+            for refused in [HttpsAnswer(code: 400, body: ""), HttpsAnswer(code: 403, body: ""), HttpsAnswer(code: 200, body: "?")] {
+                #expect(await nameOf(Secrets.gamertag) { refused } == nil, "a refusal costs nothing else")
+            }
+            for name in ["Žofie Říhová", "山田 花子", "Олена Шевченко", "김민지"] { #expect(await nameOf(name) == name) }
+            #expect(await nameOf(" Quiet\n\u{200E}Owner\t") == "Quiet Owner", "one line")
+            #expect((await nameOf(String(repeating: "Long ", count: 400))?.count ?? 0) <= XboxProfiles.longestName)
+        }
+
+        @Test func aNameThatIsNotAnsweredStaysWithItsGamertag() async {
+            service.override = { r, _ in r.step == "profile" ? FakeService.profile(name: nil) : r.step == "profile name" ? HttpsAnswer(code: 500, body: "") : nil }
+            for (gamertag, name) in [(Secrets.gamertag, Secrets.realName), ("Somebody else", nil)] as [(String, String?)] {
+                profileStore.kept = XboxKeptProfile(gamertag: gamertag, gamerscore: 1, at: 0, name: Secrets.realName)
+                let account = await signedIn()
+                await done(account) { $0.sideShown() }
+                #expect(account.state.profile?.name == name)
+            }
+        }
+
+
         @Test func theProfileIsAskedForWhenTheSideShowsAndNotTwiceInFiveMinutes() async {
             let account = await signedIn()
             #expect(service.count("profile") == 0, "not before the side shows")

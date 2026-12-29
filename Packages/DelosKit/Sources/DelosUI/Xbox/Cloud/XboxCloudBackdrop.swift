@@ -96,20 +96,20 @@ struct CloudHeadShade: View {
     @Environment(\.heroLook) private var look
     @Environment(\.reducedMotion) private var reduced
 
-    /// How much ground words need over a picture of luminance `light`.
-    static func need(_ light: Double?, dark: Bool) -> Double {
+    /// How much of the ground the quieter words, of luminance `text`, need for 4.5:1 over a picture of luminance `light`.
+    static func need(_ light: Double?, text: Double, dark: Bool) -> Double {
         guard let light else { return 0 }
-        return min(max(dark ? 1 - 0.16 / max(light, 0.001) : 1 - 0.5 / max(1 - light, 0.001), 0), 0.8)
+        return min(max(dark ? 1 - ((text + 0.05) / 4.5 - 0.05) / max(light, 0.001) : 1 - (1 - (4.5 * (text + 0.05) - 0.05)) / max(1 - light, 0.001), 0), 0.8)
     }
 
     var body: some View {
         let light = look.flatMap { look in
-            art.hero.flatMap { art.heroLumas[$0.id] }?.over(left: 0.05, top: 0.1, right: 0.95, bottom: 0.5, under: Legibility.luminance(colors.bg), opacity: look.opacity)
+            art.hero.flatMap { art.heroLumas[$0.id] }?.over(left: 0.05, top: 0.1, right: 0.95, bottom: 0.7, under: Legibility.luminance(colors.bg), opacity: look.opacity)
         }
-        LinearGradient(stops: [.init(color: colors.bg.color, location: 0), .init(color: colors.bg.color, location: 0.3), .init(color: colors.bg.opacity(0).color, location: 0.55)],
+        LinearGradient(stops: [.init(color: colors.bg.color, location: 0), .init(color: colors.bg.color, location: 0.55), .init(color: colors.bg.opacity(0).color, location: 0.75)],
                        startPoint: .top, endPoint: .bottom)
-            .opacity(Self.need(light, dark: colors.dark))
-            .animation(reduced || LightLook.on ? nil : Motion.fastOutSlowIn(900), value: Self.need(light, dark: colors.dark))
+            .opacity(Self.need(light, text: Legibility.luminance(colors.text2), dark: colors.dark))
+            .animation(reduced || LightLook.on ? nil : Motion.fastOutSlowIn(900), value: Self.need(light, text: Legibility.luminance(colors.text2), dark: colors.dark))
             .ignoresSafeArea().allowsHitTesting(false)
     }
 }

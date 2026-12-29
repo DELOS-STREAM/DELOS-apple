@@ -117,7 +117,8 @@ package final class XboxFakes: XboxSource {
 
     private static func playerOf(_ state: String?) -> XboxPlayer {
         if state == "bare" || state == "late_profile" { return XboxPlayer(gamertag: "NocniMeiton") }
-        var player = XboxPlayer(gamertag: "NocniMeiton", picture: state == "no_picture" ? nil : sunset, gamerscore: state == "no_score" ? nil : 48_250)
+        var player = XboxPlayer(gamertag: "NocniMeiton", picture: state == "no_picture" ? nil : sunset, gamerscore: state == "no_score" ? nil : 48_250,
+                                name: state == "no_name" ? nil : state == "long_name" ? "Maximiliana Konstantinopolská z Horního Podluží a Dolních Lhotic" : "Klára Dvořáková")
         #if DELOS_XBOX_CLOUD
         switch state {
         case "no_plan": player.subscribed = false

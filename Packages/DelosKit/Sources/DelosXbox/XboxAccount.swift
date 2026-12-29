@@ -211,7 +211,7 @@ package final class XboxAccount {
             if let before = state.profile, let picture = old?.picture, fresh.picture == picture {
                 // The same picture stays the same object: nothing to fade
                 shown = before
-                (shown.gamertag, shown.gamerscore) = (fresh.gamertag, fresh.gamerscore)
+                (shown.gamertag, shown.gamerscore, shown.name) = (fresh.gamertag, fresh.gamerscore, fresh.name)
             } else {
                 shown = try await away { profiles.shown(fresh) }
             }

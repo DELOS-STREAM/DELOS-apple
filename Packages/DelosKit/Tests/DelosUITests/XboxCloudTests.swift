@@ -215,7 +215,7 @@ private extension CloudLibrary {
                     let card = XboxCloudLayout.cardReach(layout.cardHeight)
                     #expect(layout.cardY - card - layout.boxTitleHeight >= air - 1, "\(what): under the title")
                     #expect(layout.tabsY - layout.top - layout.boxY - layout.boxHeight - card >= air - 1, "\(what): from a focused card to the tabs")
-                    #expect(XboxCloudLayout.cardGap >= air + XboxCloudLayout.cardReach(layout.cardWidth) - 1 || layout.narrow, "\(what): between cards of \(layout.cardWidth)")
+                    #expect(layout.cardGap >= FocusSpacing.gap(reach: XboxCloudLayout.cardReach(layout.cardWidth)) - 1, "\(what): between cards of \(layout.cardWidth)")
                 }
             }
         }

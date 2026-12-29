@@ -1390,7 +1390,7 @@ public struct DelosRoot: View {
                                 brand: true, navigation: search || navigator.current.isXboxCloud && navigator.chrome.overview ? nil : navigation(entry),
                                 // Settings are the profile's, global for every PC (#179): no PC there, a badge names the settings instead
                                 pc: navigator.current.showsNavigation && !search && navigator.current != .settings && !navigator.current.isXboxCloud ? connectedPC : nil,
-                                badge: Self.settingsBadge(navigator.current), section: navigator.current.isXboxCloud ? "XBOX Cloud Gaming" : nil, wifi: device.wifi, battery: device.battery,
+                                badge: Self.settingsBadge(navigator.current), section: navigator.current.isXboxCloud ? "XBOX Game Pass" : nil, wifi: device.wifi, battery: device.battery,
                                 clock: appearance.clock,
                                 // The network warning sits under the bar on the start screen only (its PC and PlayStation tabs), as on
                                 // Android (Shell.kt:936, owner 2026-11-27)

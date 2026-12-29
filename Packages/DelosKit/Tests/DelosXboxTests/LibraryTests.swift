@@ -292,6 +292,14 @@ extension XboxTests {
             #expect(library.state.byID["GAME2"]?.name == "Renamed" && script.fetched.count == 1)
         }
 
+        /// Every plan the library can name has its picture, and one it cannot name has none.
+        @Test func onlyUltimateGetsMoreThanFullHD() {
+            func of(_ code: String) -> XboxPlanPicture? { .of(XboxLiveLibrary.plan([code])) }
+            #expect(of("XGPULTIMATE") == XboxPlanPicture(lines: 1440, megabits: 30))
+            for code in ["XGPPREMIUM", "XGPSTANDARD", "XGPESSENTIAL", "XGPCORE", "XGPSTARTER"] { #expect(of(code) == XboxPlanPicture(lines: 1080, megabits: 12), "\(code)") }
+            #expect(XboxPlanPicture.of(nil) == nil && of("SOMETHINGNEW") == nil)
+        }
+
         // MARK: - What can go wrong
 
         @Test func theStartScreenLearnsThePlanAndTheHoursWithoutTheCatalogue() async {

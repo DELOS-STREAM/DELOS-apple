@@ -16,15 +16,16 @@ struct CloudPlayerStrip: View {
     private var disc: Double { small ? 60 : 72 }
 
     var body: some View {
+        let gap = stage.px(small ? 24 : 40)
         Group {
             if layout.stripRows {
                 // iPhone Duo's narrow display: the player over his plan and time
                 VStack(spacing: stage.px(16)) {
-                    HStack(spacing: 0) { who }
-                    HStack(spacing: 0) { plan(first: true); hours }
+                    HStack(spacing: gap) { who }
+                    HStack(spacing: gap) { plan; hours }
                 }
             } else {
-                HStack(spacing: 0) { who; plan(first: false); hours }
+                HStack(spacing: gap) { who; plan; hours }
             }
         }
         .frame(width: stage.px(layout.width), height: stage.px(layout.stripHeight))
@@ -32,21 +33,36 @@ struct CloudPlayerStrip: View {
     }
 
     private var who: some View {
-        part(first: true, player.gamertag ?? L("xbox_account")) {
-            if let score = player.gamerscore {
-                HStack(spacing: stage.px(8)) {
-                    XboxScoreMark(size: 26)
-                    note(groupedNumber(score))
+        part(player.title ?? L("xbox_account")) {
+            // The gamertag under the real name, and the Gamerscore where the line has room for it whole
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: stage.px(18)) {
+                    if let tag = player.tag { note(tag).fixedSize() }
+                    if let score = player.gamerscore {
+                        HStack(spacing: stage.px(8)) {
+                            XboxScoreMark(size: 26)
+                            note(groupedNumber(score)).fixedSize()
+                        }
+                    }
                 }
+                if let tag = player.tag { note(tag) }
             }
         } mark: { XboxPlayerPicture(player: player, side: disc) }
     }
 
-    private func plan(first: Bool) -> some View {
+    private var plan: some View {
         let name = library.plan ?? L("xbox_game_pass"), count = library.playable.count
         let short = name.hasPrefix("Game Pass ") ? String(name.dropFirst("Game Pass ".count)) : name // l10n-ignore
-        return part(first: first, layout.narrow ? short : name) {
-            note(XP(layout.narrow ? "xbox_cloud_games" : "xbox_cloud_playable", count, groupedNumber(count)))
+        let games = XP("xbox_cloud_games", count, groupedNumber(count)), playable = XP("xbox_cloud_playable", count, groupedNumber(count))
+        // The best picture the plan gives from the cloud; the player's own console has nothing to do with it
+        let picture = XboxPlanPicture.of(library.plan).map { L("xbox_cloud_up_to", "\($0.lines)p") }
+        let lines = (picture.map { ["\(playable) · \($0)", "\(games) · \($0)"] } ?? []) + [playable]
+        return part(layout.narrow ? short : name) {
+            // The longest that fits whole; a line is never cut while a shorter one says enough
+            ViewThatFits(in: .horizontal) {
+                ForEach(lines, id: \.self) { note($0).fixedSize() }
+                note(games)
+            }
         } mark: { mark(Symbols.plan) }
     }
 
@@ -56,7 +72,7 @@ struct CloudPlayerStrip: View {
             let title = time.unlimited ? L(layout.narrow ? "xbox_cloud_hours_free_short" : "xbox_cloud_hours_free")
                 // The words have no room there: "0 h 0 min" in the warning's colour
                 : layout.narrow ? xboxTime(time.leftMinutes) : time.leftMinutes <= 0 ? L("xbox_cloud_hours_none") : L("xbox_cloud_hours_left", xboxTime(time.leftMinutes))
-            part(first: false, title, color: low ? StatusColors.warnText(colors.dark) : colors.text) {
+            part(title, color: low ? StatusColors.warnText(colors.dark) : colors.text) {
                 if let renewal = cloudRenewal(time, narrow: layout.narrow) { note(L(renewal)) }
             } mark: {
                 if time.unlimited { mark(Symbols.cloud) } else { CloudTimeRing(time: time, low: low).frame(width: stage.px(disc), height: stage.px(disc)) }
@@ -64,20 +80,14 @@ struct CloudPlayerStrip: View {
         }
     }
 
-    private func part(first: Bool, _ title: String, color: RGBA? = nil, @ViewBuilder note: () -> some View, @ViewBuilder mark: () -> some View) -> some View {
-        HStack(spacing: 0) {
-            if !first {
-                Rectangle().fill(colors.text.opacity(0.15).color).frame(width: stage.px(1.5), height: stage.px(52)).padding(.horizontal, stage.px(layout.stripRows ? 12 : 24))
+    private func part(_ title: String, color: RGBA? = nil, @ViewBuilder note: () -> some View, @ViewBuilder mark: () -> some View) -> some View {
+        HStack(spacing: stage.px(small ? 14 : 20)) {
+            mark()
+            VStack(alignment: .leading, spacing: stage.px(4)) {
+                Text(title).font(DelosFonts.figtree(stage.tpx(small ? 25 : 28), .semibold)).monospacedDigit().foregroundStyle((color ?? colors.text).color).lineLimit(1).minimumScaleFactor(0.75)
+                note()
             }
-            HStack(spacing: stage.px(small ? 14 : 20)) {
-                mark()
-                VStack(alignment: .leading, spacing: stage.px(4)) {
-                    Text(title).font(DelosFonts.figtree(stage.tpx(small ? 25 : 28), .semibold)).monospacedDigit().foregroundStyle((color ?? colors.text).color).lineLimit(1).minimumScaleFactor(0.75)
-                    note()
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity)
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
     }

@@ -407,7 +407,7 @@ struct TopBar: View {
     var pc: (name: String, online: Bool)?
     /// In the PC's place: which settings these are ("PC settings", "PlayStation 4 settings"; Android `StatusBar(badge)`, #179).
     var badge: String?
-    /// What this part of the app is called, after a hairline beside the brand ("XBOX Cloud Gaming"; Android `StatusBar(section)`).
+    /// What this part of the app is called, after a hairline beside the brand ("XBOX Game Pass"; Android `StatusBar(section)`).
     var section: String?
     var wifi = WifiStatus.none
     var battery: BatteryStatus?

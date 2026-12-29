@@ -130,6 +130,7 @@ enum Secrets {
     static let xsts = "xsts-token-secret"
     static let hash = "7766554433"
     static let gamertag = "GamerTagOfOwner"
+    static let realName = "Quiet Owner"
     static let userID = "2533274800000001"
     static let gsToken = "gs-token-secret"
     static let transfer = "transfer-token-secret"
@@ -150,7 +151,7 @@ enum Secrets {
     static let picture = "http://images-eds.xboxlive.com/image?url=pictureOfTheOwner..&format=png&w=64&h=64"
 
     static let all = [
-        deviceCode, userCode, "ABCD1234", access, refresh, refresh2, userToken, xsts, hash, gamertag, userID, gsToken, transfer, title, product, game, consoleID,
+        realName, deviceCode, userCode, "ABCD1234", access, refresh, refresh2, userToken, xsts, hash, gamertag, userID, gsToken, transfer, title, product, game, consoleID,
         consoleName, session, ourFragment, ourPassword, ourAddress, itsFragment, itsPassword, fingerprint, itsTeredo, itsAddress, "pictureOfTheOwner"]
 
     /// The secrets that stand in `text`.
@@ -200,6 +201,7 @@ final class FakeService: XboxHttp, @unchecked Sendable {
                 ["name": "First", "baseUri": "https://first.xboxlive.com/", "isDefault": true, "networkTestHostname": "first.test.example"]]]])
         case "transfer token": return Self.ok(["access_token": .text(Secrets.transfer), "expires_in": 300])
         case "profile": return Self.profile()
+        case "profile name": return Self.ownName(nil)
         case "console list": return Self.ok(["results": [["serverId": .text(Secrets.consoleID), "deviceName": .text(Secrets.consoleName), "consoleType": "XboxSeriesX",
                                                           "powerState": .text(power), "wirelessWarning": true]]])
         case "device list": return Self.ok(["result": []])
@@ -235,10 +237,15 @@ final class FakeService: XboxHttp, @unchecked Sendable {
         HttpsAnswer(code: status, body: (["error": .text(code), "error_description": .text("for \(Secrets.gamertag)")] as JsonObject).description)
     }
 
+    /// The answer to the player's own name for himself.
+    static func ownName(_ name: String?) -> HttpsAnswer {
+        ok(["profileUsers": [["id": .text(Secrets.userID), "hostId": .text(Secrets.userID), "settings": .list(name.map { [["id": "RealName", "value": .text($0)]] } ?? [])]]])
+    }
+
     /// A profile as the service answers it; `picture`: the address of the player's picture.
-    static func profile(picture: String = Secrets.picture, score: String = "48250") -> HttpsAnswer {
-        ok(["profileUsers": [["id": .text(Secrets.userID), "hostId": .text(Secrets.userID), "settings": [
-            ["id": "GameDisplayPicRaw", "value": .text(picture)], ["id": "Gamerscore", "value": .text(score)], ["id": "Gamertag", "value": .text(Secrets.gamertag)]],
+    static func profile(picture: String = Secrets.picture, score: String = "48250", name: String? = Secrets.realName) -> HttpsAnswer {
+        let settings: [Json] = [["id": "GameDisplayPicRaw", "value": .text(picture)], ["id": "Gamerscore", "value": .text(score)], ["id": "Gamertag", "value": .text(Secrets.gamertag)]]
+        return ok(["profileUsers": [["id": .text(Secrets.userID), "hostId": .text(Secrets.userID), "settings": .list(settings + (name.map { [["id": "GameDisplayName", "value": .text($0)]] } ?? [])),
             "isSponsoredUser": false]]])
     }
 

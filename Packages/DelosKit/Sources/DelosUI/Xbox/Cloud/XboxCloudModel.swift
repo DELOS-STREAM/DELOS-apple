@@ -235,7 +235,7 @@ enum XboxCloudIDs {
             state.recent = index
             guard follows, !focus.pointerMoved else { return }
             if !split { scroll.rest(at: 0, glides: glides) }
-            recents.anchor(at: Double(index) * (layout.cardWidth + XboxCloudLayout.cardGap) * stage.scale, unit: stage.scale, reduced: !glides)
+            recents.anchor(at: Double(index) * (layout.cardWidth + layout.cardGap) * stage.scale, unit: stage.scale, reduced: !glides)
         case .tool:
             if state.zone != .bar, follows { scroll.rest(at: 0, glides: glides) }
             state.zone = .bar

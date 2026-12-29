@@ -1211,6 +1211,7 @@ enum XboxTexts {
             xbox_cloud_step_titles Finding out what you can play
             xbox_cloud_touch Plays by touch too
             xbox_cloud_touch_tag Touch too
+            xbox_cloud_up_to up to %@
             xbox_cloud_wait XBOX expects a wait of about %1$d min
             xbox_cloud_wait_text Many people are playing now. The game then starts by itself.
             xbox_cloud_why_not Why it does not start
@@ -1377,6 +1378,7 @@ enum XboxTexts {
             xbox_cloud_step_titles Zjišťuju, co můžeš hrát
             xbox_cloud_touch Hraje se i dotykem
             xbox_cloud_touch_tag I dotykem
+            xbox_cloud_up_to až %@
             xbox_cloud_wait XBOX počítá s čekáním asi %1$d min
             xbox_cloud_wait_text Teď hraje hodně lidí. Hra se pak spustí sama.
             xbox_cloud_why_not Proč nejde spustit
@@ -1531,6 +1533,7 @@ enum XboxTexts {
             xbox_cloud_step_titles Prüfe, was du spielen kannst
             xbox_cloud_touch Auch per Touch spielbar
             xbox_cloud_touch_tag Auch per Touch
+            xbox_cloud_up_to bis %@
             xbox_cloud_wait XBOX rechnet mit etwa %1$d Min. Wartezeit
             xbox_cloud_wait_text Gerade spielen viele. Das Spiel startet danach von selbst.
             xbox_cloud_why_not Warum es nicht startet
@@ -1691,6 +1694,7 @@ enum XboxTexts {
             xbox_cloud_step_titles Comprobando a qué puedes jugar
             xbox_cloud_touch También se juega táctil
             xbox_cloud_touch_tag También táctil
+            xbox_cloud_up_to hasta %@
             xbox_cloud_wait XBOX calcula una espera de unos %1$d min
             xbox_cloud_wait_text Ahora juega mucha gente. Después el juego se inicia solo.
             xbox_cloud_why_not Por qué no se inicia
@@ -1851,6 +1855,7 @@ enum XboxTexts {
             xbox_cloud_step_titles Je cherche tes jeux jouables
             xbox_cloud_touch Jouable aussi au toucher
             xbox_cloud_touch_tag Aussi au toucher
+            xbox_cloud_up_to jusqu’à %@
             xbox_cloud_wait XBOX prévoit environ %1$d min d’attente
             xbox_cloud_wait_text Beaucoup de monde joue en ce moment. Le jeu démarre ensuite tout seul.
             xbox_cloud_why_not Pourquoi il ne démarre pas
@@ -1999,6 +2004,7 @@ enum XboxTexts {
             xbox_cloud_step_titles 遊べるゲームを確認中
             xbox_cloud_touch タッチでも遊べる
             xbox_cloud_touch_tag タッチ対応
+            xbox_cloud_up_to 最大%@
             xbox_cloud_wait XBOXの予想待ち時間は約%1$d分です
             xbox_cloud_wait_text いま多くの人がプレイ中です。順番が来ると自動で始まります。
             xbox_cloud_why_not 起動できない理由
@@ -2147,6 +2153,7 @@ enum XboxTexts {
             xbox_cloud_step_titles 플레이할 수 있는 게임 확인 중
             xbox_cloud_touch 터치로도 플레이
             xbox_cloud_touch_tag 터치 지원
+            xbox_cloud_up_to 최대 %@
             xbox_cloud_wait XBOX 예상 대기 시간은 약 %1$d분이에요
             xbox_cloud_wait_text 지금 많은 사람이 플레이 중입니다. 차례가 되면 자동으로 시작됩니다.
             xbox_cloud_why_not 시작할 수 없는 이유
@@ -2307,6 +2314,7 @@ enum XboxTexts {
             xbox_cloud_step_titles Vendo o que você pode jogar
             xbox_cloud_touch Também joga por toque
             xbox_cloud_touch_tag Também por toque
+            xbox_cloud_up_to até %@
             xbox_cloud_wait O XBOX prevê uma espera de cerca de %1$d min
             xbox_cloud_wait_text Muita gente está jogando agora. Depois o jogo inicia sozinho.
             xbox_cloud_why_not Por que não inicia
@@ -2473,6 +2481,7 @@ enum XboxTexts {
             xbox_cloud_step_titles Дізнаюся, у що можна грати
             xbox_cloud_touch Можна грати й дотиком
             xbox_cloud_touch_tag І дотиком
+            xbox_cloud_up_to до %@
             xbox_cloud_wait За оцінкою XBOX, чекати приблизно %1$d хв
             xbox_cloud_wait_text Зараз грає багато людей. Потім гра запуститься сама.
             xbox_cloud_why_not Чому не запускається
@@ -2621,6 +2630,7 @@ enum XboxTexts {
             xbox_cloud_step_titles 正在确认你能玩什么
             xbox_cloud_touch 也可触控游玩
             xbox_cloud_touch_tag 支持触控
+            xbox_cloud_up_to 最高 %@
             xbox_cloud_wait XBOX 预计等待约 %1$d 分钟
             xbox_cloud_wait_text 现在玩的人很多。轮到你时游戏会自动启动。
             xbox_cloud_why_not 为什么无法启动

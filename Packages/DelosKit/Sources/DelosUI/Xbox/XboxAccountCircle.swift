@@ -86,7 +86,7 @@ struct XboxAccountCircle: View {
         .staggerEntrance(index: 1)
     }
 
-    private var name: String { player.gamertag ?? L("xbox_account") }
+    private var name: String { player.title ?? L("xbox_account") }
 
     // MARK: Readings
 
@@ -102,7 +102,7 @@ struct XboxAccountCircle: View {
 
     /// The widths as drawn (stage px), for the largest figures that fit.
     private var nameWidth: Double {
-        let texts = max(measure(name, 28, weight: 600), measure(player.plan ?? player.pass.title, 22, weight: 400))
+        let texts = max(measure(name, 28, weight: 600), measure(player.tag ?? "", 22, weight: 400), measure(player.plan ?? player.pass.title, 22, weight: 400))
         return min(texts, CircleRowLayout.besideText)
     }
     private func figureWidth(_ text: String, _ size: XboxFigureSize, _ mark: Double) -> Double {
@@ -125,7 +125,7 @@ struct XboxAccountCircle: View {
     }
 }
 
-/// The name with the plan under it, or, without a known Game Pass, with the Gamerscore after it and the two lines that say what is known.
+/// The real name with the gamertag under it, or the gamertag alone (owner, 2026-12-29), and the plan, or, without a known Game Pass, with the Gamerscore after it and the two lines that say what is known.
 private struct AccountText: View {
     let name: String
     let player: XboxPlayer
@@ -144,7 +144,10 @@ private struct AccountText: View {
             if player.pass == .active {
                 label(colors)
                 // Never cut: beside the circles the readings make room for it, under it both sides are free
-                Text(player.plan ?? player.pass.title).font(line).foregroundStyle(colors.text3.color).backdropInk().lineLimit(1).fixedSize()
+                VStack(alignment: beside ? .leading : .center, spacing: 0) {
+                    if let tag = player.tag { Text(tag).font(line).foregroundStyle(colors.text3.color).backdropInk().lineLimit(1) }
+                    Text(player.plan ?? player.pass.title).font(line).foregroundStyle(colors.text3.color).backdropInk().lineLimit(1).fixedSize()
+                }
             } else {
                 HStack(spacing: 0) {
                     label(colors)
@@ -156,7 +159,11 @@ private struct AccountText: View {
                 }
                 .animation(reduced ? nil : .easeOut(duration: Motion.fade / 1000), value: player.gamerscore)
                 VStack(alignment: beside ? .leading : .center, spacing: 0) {
-                    Text(player.pass.title).font(DelosFonts.figtree(stage.tpx(22), .semibold)).foregroundStyle(colors.text.color).backdropInk()
+                    // Under a real name the gamertag shares the line, so the row stays as high
+                    HStack(spacing: 0) {
+                        if let tag = player.tag { Text("\(tag) · ").font(line).foregroundStyle(colors.text3.color).backdropInk().lineLimit(1) }
+                        Text(player.pass.title).font(DelosFonts.figtree(stage.tpx(22), .semibold)).foregroundStyle(colors.text.color).backdropInk().lineLimit(1).layoutPriority(1)
+                    }
                     Text(player.pass.note).font(line).foregroundStyle(colors.text3.color).backdropInk()
                         .multilineTextAlignment(beside ? .leading : .center).fixedSize(horizontal: false, vertical: true)
                 }

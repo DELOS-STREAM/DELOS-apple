@@ -41,7 +41,10 @@ enum XboxConstants {
                                  "x-xbl-client-type": "UWA", "x-xbl-client-version": "39.39.22001.0"]
 
     /// The signed-in player's own profile (4.4).
-    static let profileURL = "https://profile.xboxlive.com/users/me/profile/settings?settings=GameDisplayPicRaw,Gamerscore,Gamertag"
+    static let profileURL = "https://profile.xboxlive.com/users/me/profile/settings?settings=GameDisplayPicRaw,Gamerscore,Gamertag,GameDisplayName"
+
+    /// His own name for himself, asked for alone: Microsoft does not document this setting, and a refusal must not cost him the rest.
+    static let profileNameURL = "https://profile.xboxlive.com/users/me/profile/settings?settings=RealName"
 
     // Relying parties (2.2): the slash is part of the first, and missing from the second
     static let streamingParty = "http://gssv.xboxlive.com/"

@@ -9,13 +9,20 @@ package struct XboxPlayer: Equatable, Sendable {
     package var gamertag: String?
     package var picture: CGImage?
     package var gamerscore: Int?
+    /// His real name, where he gave one.
+    package var name: String?
 
-    package init(gamertag: String? = nil, picture: CGImage? = nil, gamerscore: Int? = nil) {
-        (self.gamertag, self.picture, self.gamerscore) = (gamertag, picture, gamerscore)
+    /// What he is called first: his name, or the gamertag alone.
+    package var title: String? { name ?? gamertag }
+    /// The gamertag under his name; nil where it already stands first.
+    package var tag: String? { name == nil ? nil : gamertag }
+
+    package init(gamertag: String? = nil, picture: CGImage? = nil, gamerscore: Int? = nil, name: String? = nil) {
+        (self.gamertag, self.picture, self.gamerscore, self.name) = (gamertag, picture, gamerscore, name)
     }
 
     package init(_ account: XboxAccountState) {
-        self.init(gamertag: account.profile?.gamertag, picture: account.profile?.picture, gamerscore: account.profile?.gamerscore)
+        self.init(gamertag: account.profile?.gamertag, picture: account.profile?.picture, gamerscore: account.profile?.gamerscore, name: account.profile?.name)
     }
 
     #if DELOS_XBOX_CLOUD

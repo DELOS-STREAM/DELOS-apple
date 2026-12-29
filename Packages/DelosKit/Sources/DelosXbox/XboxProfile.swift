@@ -9,9 +9,11 @@ package struct XboxProfile: Equatable, Sendable {
     package var gamertag: String?
     package var gamerscore: Int?
     package var picture: CGImage?
+    /// His real name, where it is another one than the gamertag.
+    package var name: String?
 
-    package init(gamertag: String?, gamerscore: Int? = nil, picture: CGImage? = nil) {
-        (self.gamertag, self.gamerscore, self.picture) = (gamertag, gamerscore, picture)
+    package init(gamertag: String?, gamerscore: Int? = nil, picture: CGImage? = nil, name: String? = nil) {
+        (self.gamertag, self.gamerscore, self.picture, self.name) = (gamertag, gamerscore, picture, name)
     }
 }
 
@@ -24,6 +26,7 @@ struct XboxKeptProfile: Equatable, Sendable {
     var picture: Data?
     var address: String?
     var version: String?
+    var name: String?
 }
 
 /// Where the profile stays between starts; it goes with the sign-in. Blocking.
@@ -34,7 +37,7 @@ protocol XboxProfileStore: Sendable {
     func write(_ profile: XboxKeptProfile?)
 }
 
-/// ``XboxProfileStore`` on the device: name and Gamerscore in the Keychain beside the sign-in (``XboxTokenStore``), the picture as a file in the
+/// ``XboxProfileStore`` on the device: names and Gamerscore in the Keychain beside the sign-in (``XboxTokenStore``), the picture as a file in the
 /// app's caches. A record that cannot be read or kept is no profile, and nothing of it stays.
 final class XboxProfileCache: XboxProfileStore, @unchecked Sendable {
     private static let item = "profile"
@@ -63,12 +66,12 @@ final class XboxProfileCache: XboxProfileStore, @unchecked Sendable {
                 remove()
                 return nil
             }
-            log.hide(o.text("name"), o.text("address"))
+            log.hide(o.text("name"), o.text("real"), o.text("address"))
             let picture = try? Data(contentsOf: file)
             // Without its file the picture is asked for again
             let whole = picture != nil || !o.flag("picture")
             return XboxKeptProfile(gamertag: o.text("name"), gamerscore: o.long("score").map { Int($0) }, at: whole ? o.long("at") ?? 0 : 0, picture: picture,
-                                   address: o.text("address"), version: o.text("version"))
+                                   address: o.text("address"), version: o.text("version"), name: o.text("real"))
         }
     }
 
@@ -87,6 +90,7 @@ final class XboxProfileCache: XboxProfileStore, @unchecked Sendable {
                 o["score"] = profile.gamerscore.map { .number($0) }
                 o["address"] = profile.address.map(Json.text)
                 o["version"] = profile.version.map(Json.text)
+                o["real"] = profile.name.map(Json.text)
                 try secret.write(Data(o.description.utf8), account: Self.item)
             } catch {
                 log.line("the profile is not kept")
@@ -151,22 +155,51 @@ struct XboxProfiles: Sendable {
     var decode: @Sendable (Data) -> CGImage? = Self.image
 
     func shown(_ kept: XboxKeptProfile) -> XboxProfile {
-        XboxProfile(gamertag: kept.gamertag, gamerscore: kept.gamerscore, picture: kept.picture.flatMap(decode))
+        XboxProfile(gamertag: kept.gamertag, gamerscore: kept.gamerscore, picture: kept.picture.flatMap(decode), name: kept.name)
+    }
+
+    /// The settings the service gives for the signed-in player at `url`.
+    private func settings(_ web: XboxLiveToken, _ step: String, _ url: String) throws(XboxException) -> [String: String] {
+        let answer = try http.call(XboxRequest(step: step, method: "GET", url: url, headers: [
+            "Authorization": web.authorization, "x-xbl-contract-version": "2", "Accept": XboxRequest.json]), log).objectOrFail(step, log)
+        guard let user = answer.children("profileUsers").first else { throw XboxException(.unreadable, step) }
+        log.hide(user.text("id"), user.text("hostId"))
+        return Dictionary(user.children("settings").compactMap { one in one.text("id").flatMap { id in one.text("value").map { (id, $0) } } }) { $1 }
+    }
+
+    /// The display name is the gamertag where the player's privacy says so; then his own name for himself. Without an answer the one in `old` stays, if it
+    /// was his.
+    private func realName(_ web: XboxLiveToken, _ gamertag: String?, _ old: XboxKeptProfile?) throws(XboxException) -> String? {
+        do {
+            return nameBeside(try settings(web, Self.nameStep, XboxConstants.profileNameURL)["RealName"], gamertag)
+        } catch {
+            if error.failure == .cancelled { throw error }
+            log.line("\(Self.nameStep): not given (\(error))")
+            return old?.gamertag == gamertag ? old?.name : nil
+        }
+    }
+
+    /// `name` in one line and hidden from the log; nil where there is none or it is the `gamertag` again.
+    private func nameBeside(_ name: String?, _ gamertag: String?) -> String? {
+        log.hide(name)
+        guard let name else { return nil }
+        let line = String(name.replacing(/[\s\p{Cc}\p{Cf}]+/, with: " ").trimmingCharacters(in: .whitespaces).prefix(Self.longestName))
+        if line.isEmpty || line.compare(gamertag?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "", options: .caseInsensitive) == .orderedSame { return nil }
+        log.hide(line)
+        return line
     }
 
     /// The profile of the account of `tokens`, answered at `now`. What of it did not come stays as in `old`, and then it counts as not fresh. Throws
     /// when the service was not reached or refused.
     func load(_ tokens: XboxTokens, _ old: XboxKeptProfile?, _ now: Int64) throws(XboxException) -> XboxKeptProfile {
         let web = try tokens.web()
-        let answer = try http.call(XboxRequest(step: Self.step, method: "GET", url: XboxConstants.profileURL, headers: [
-            "Authorization": web.authorization, "x-xbl-contract-version": "2", "Accept": XboxRequest.json]), log).objectOrFail(Self.step, log)
-        guard let user = answer.children("profileUsers").first else { throw XboxException(.unreadable, Self.step) }
-        let settings = user.children("settings")
-        func setting(_ id: String) -> String? { settings.last { $0.text("id") == id }?.text("value") }
-        let name = setting("Gamertag") ?? web.gamertag
-        let address = setting("GameDisplayPicRaw").flatMap { $0.contains { !$0.isWhitespace } ? $0 : nil }
-        log.hide(user.text("id"), user.text("hostId"), name, address)
-        var fresh = XboxKeptProfile(gamertag: name, gamerscore: setting("Gamerscore").flatMap { Int($0) }, at: now)
+        let settings = try settings(web, Self.step, XboxConstants.profileURL)
+        let gamertag = settings["Gamertag"] ?? web.gamertag
+        let display = nameBeside(settings["GameDisplayName"], gamertag)
+        let real = if let display { display } else { try realName(web, gamertag, old) }
+        let address = settings["GameDisplayPicRaw"].flatMap { $0.contains { !$0.isWhitespace } ? $0 : nil }
+        log.hide(gamertag, address)
+        var fresh = XboxKeptProfile(gamertag: gamertag, gamerscore: settings["Gamerscore"].flatMap { Int($0) }, at: now, name: real)
         guard let address else { return fresh }
         (fresh.picture, fresh.address, fresh.version) = (old?.picture, old?.address, old?.version)
         guard let url = Self.pictureAddress(address) else {
@@ -196,7 +229,9 @@ struct XboxProfiles: Sendable {
         return fresh
     }
 
-    private static let step = "profile"
+    private static let step = "profile", nameStep = "profile name"
+    /// Longer than any name; more of it would only be measured and cut on the screen.
+    static let longestName = 100
 
     /// The size asked for: the largest the service makes. The circle is 220 px across on a 1080 line stage, more than the next smaller size (208),
     /// and twice that on 4K.
