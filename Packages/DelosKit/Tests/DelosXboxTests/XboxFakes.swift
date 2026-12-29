@@ -87,6 +87,7 @@ final class FakeStore: XboxStore, @unchecked Sendable {
     var refreshToken: String?
     var pendingSession: String?
     var account: String?
+    var server: String?
     let installID = "0f0e0d0c-0b0a-4908-8706-050403020100"
     init(_ refreshToken: String? = nil, pendingSession: String? = nil) { (self.refreshToken, self.pendingSession) = (refreshToken, pendingSession) }
 }
@@ -111,6 +112,8 @@ final class Lines: Sendable {
     let log: XboxLog
     var all: [String] { sink.lines.withLock { $0 } }
     var text: String { all.joined(separator: "\n") }
+    func add(_ line: String) { sink.add(line) }
+    func forget() { sink.lines.withLock { $0 = [] } }
 
     init() {
         let lines = Sink()

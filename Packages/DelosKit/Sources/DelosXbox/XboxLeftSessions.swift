@@ -174,8 +174,23 @@ struct XboxLeftSessions: Sendable {
     }
 
     func activeSessions(_ offering: XboxOffering) throws(XboxException) -> [Active] {
-        let api = api(offering)
-        let base = try api.cloudBase()
+        let api = api(offering), bases = try api.cloudBases()
+        var found = try listed(api, offering, bases[0])
+        // Both may list the same one
+        func path(_ session: Active) -> Substring { session.address.range(of: "/v5/").map { session.address[$0.upperBound...] } ?? session.address[...] }
+        // With a server the player chose: what a device started on the service's own is there. A look that fails keeps no start back
+        for base in bases.dropFirst() {
+            do throws(XboxException) {
+                let here = found.map(path)
+                found += try listed(api, offering, base).filter { !here.contains(path($0)) }
+            } catch {
+                if error.failure == .cancelled { throw error }
+            }
+        }
+        return found
+    }
+
+    private func listed(_ api: XboxApi, _ offering: XboxOffering, _ base: String) throws(XboxException) -> [Active] {
         let answer = try api.send(Self.active, "GET", "\(base)/v5/sessions/\(offering.sessions)/active")
         if !answer.ok {
             log.line("\(Self.active): HTTP \(answer.code) \(errorCode(answer.body) ?? "")")

@@ -23,7 +23,7 @@ extension XboxTests {
         }
 
         deinit {
-            XboxRegions.chosen = nil
+            XboxRegions.rested()
             try? left.starting()
         }
 
@@ -128,7 +128,7 @@ extension XboxTests {
         private let waits = Box<[XboxQueue]>([])
 
         private func session(notEnded: @escaping @Sendable () -> Void = {}) -> XboxSession {
-            XboxSession(XboxApi(service, tokens, .windows, log, .cloud), tokens, store, clock, log, notEnded: notEnded) { [waits] queue in waits.value.append(queue) }
+            XboxSession(XboxApi(service, tokens, .windows, log, .cloud), tokens, store, clock, log, notEnded: notEnded, waiting: { [waits] queue in waits.value.append(queue) })
         }
 
         /// Plays a title and leaves; `then` runs while it plays.
@@ -164,17 +164,33 @@ extension XboxTests {
 
         @Test func everyCallOfASessionGoesToTheChosenRegion() throws {
             states("ReadyToConnect", "Provisioned")
-            XboxRegions.chosen = "Second"
+            store.server = "Second"
             play()
-            let hosts = Set(service.requests.filter { $0.url.contains("/v5/sessions/") }.map { URLComponents(string: $0.url)!.host! })
+            let hosts = Set(service.requests.filter { $0.url.contains("/v5/sessions/") && $0.step != "active sessions" }.map { URLComponents(string: $0.url)!.host! })
             #expect(hosts == ["second.xboxlive.com"])
-            XboxRegions.chosen = "Gone"
+            store.server = "Gone"
             #expect(try tokens.region(.cloud).name == "First", "a region the login no longer lists")
+        }
+
+        @Test func aGameOnTheServicesOwnServerIsFoundFromAChosenOne() throws {
+            store.server = "Second"
+            @Sendable func list(_ paths: String...) -> HttpsAnswer { FakeService.ok(["sessions": .list(paths.map { ["sessionPath": .text($0)] })]) }
+            service.override = { r, _ in
+                r.step != "active sessions" ? nil : r.url.contains("second.") ? list("/v5/sessions/cloud/both") : list("/v5/sessions/cloud/both", "/v5/sessions/cloud/there")
+            }
+            #expect(try cloud.active(.cloud) == ["https://second.xboxlive.com/v5/sessions/cloud/both", "https://first.xboxlive.com/v5/sessions/cloud/there"], "each once, each at its own host")
+            service.override = { r, _ in r.step != "active sessions" ? nil : r.url.contains("first.") ? FakeService.error(500, "Down") : list() }
+            #expect(try cloud.active(.cloud).isEmpty, "the second look keeps no start back")
+            store.server = nil
+            let before = service.count("active sessions")
+            answer(["active sessions": list()])
+            _ = try cloud.active(.cloud)
+            #expect(service.count("active sessions") == before + 1, "Automatic asks once")
         }
 
         @Test func aRegionThatRefusesGivesWayToTheDefaultForAWhile() throws {
             states("ReadyToConnect", "Provisioned")
-            XboxRegions.chosen = "Second"
+            store.server = "Second"
             service.override = { r, _ in r.step == "session start" && r.url.contains("second.") ? FakeService.error(400, "RegionNotAllowed") : nil }
             func starts() -> [String] { service.requests.filter { $0.step == "session start" }.map { String($0.url.dropFirst(8).prefix { $0 != "." }) } }
             #expect(play() == nil)
@@ -185,9 +201,57 @@ extension XboxTests {
             try clock.sleep(XboxRegions.refusedMs)
             #expect(try tokens.region(.cloud).name == "Second")
             // The default's own refusal is the start's
-            XboxRegions.chosen = nil
+            store.server = nil
             answer(["session start": FakeService.error(400, "NotEntitled")])
             #expect(play()?.code == "NotEntitled" && starts().count == 4)
+        }
+
+        private let refusals = Lines()
+        private func telling() -> XboxSession {
+            XboxSession(XboxApi(service, tokens, .windows, log, .cloud), tokens, store, clock, log, serverRefused: { [refusals] in refusals.add($0) })
+        }
+
+        /// The look at the running sessions is a server's first answer of a start, and may be its refusal.
+        @Test func aChosenServerThatRefusesTheListOfSessionsGivesWayToo() throws {
+            func starts() -> [String] { service.requests.filter { $0.step == "session start" }.map(\.url) }
+            for status in [401, 403, 500, 503] {
+                XboxRegions.rested()
+                refusals.forget()
+                service.forget()
+                store.server = "Second"
+                states("ReadyToConnect", "Provisioned")
+                service.override = { r, _ in r.step == "active sessions" && r.url.contains("second.") ? FakeService.error(status, "RegionNotAllowed") : nil }
+                #expect(play(telling()) == nil)
+                #expect(starts() == ["https://first.xboxlive.com/v5/sessions/cloud/play"], "\(status)")
+                #expect(try tokens.region(.cloud).name == "First")
+                #expect(refusals.all == ["Second"], "it rests, and the player is told once")
+            }
+            // What plays on another device is still asked about, now that the default's list was looked at
+            XboxRegions.rested()
+            service.forget()
+            let other = FakeService.ok(["a": ["path": "v5/sessions/cloud/tv"]])
+            service.override = { r, _ in r.step != "active sessions" ? nil : r.url.contains("second.") ? FakeService.error(403, "RegionNotAllowed") : other }
+            #expect(play(telling())?.code == "other_session")
+            // And one the chosen server itself lists is no refusal of it
+            answer(["active sessions": other])
+            #expect(play(telling())?.code == "other_session")
+            #expect(try service.count("session start") == 0 && tokens.region(.cloud).name == "Second")
+        }
+
+        @Test func aRefusalOfEveryServerIsNoneOfTheChosenOnes() throws {
+            store.server = "Second"
+            for (name, refusal) in [("NoPlaytime", FakeService.error(400, "NoPlaytime")), ("Down", FakeService.error(503, "Down"))] {
+                service.forget()
+                answer(["session start": refusal])
+                #expect(play(telling())?.code == name)
+                #expect(service.requests.filter { $0.step == "session start" }.map { String($0.url.dropFirst(8).prefix { $0 != "." }) } == ["second", "first"], "the default had its try")
+                #expect(try tokens.region(.cloud).name == "Second" && refusals.all.isEmpty, "\(name): the next game tries it again")
+            }
+            // The default takes the start and the session then fails
+            service.override = { r, _ in r.step == "session start" && r.url.contains("second.") ? FakeService.error(400, "RegionNotAllowed") : nil }
+            states("Failed")
+            #expect(play(telling()) != nil)
+            #expect(try tokens.region(.cloud).name == "Second" && refusals.all.isEmpty)
         }
 
         @Test func aGameOnAnotherDeviceIsNeverEndedWithoutAsking() throws {

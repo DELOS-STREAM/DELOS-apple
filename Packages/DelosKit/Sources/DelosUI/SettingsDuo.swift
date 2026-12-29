@@ -211,7 +211,7 @@ struct DuoSettingRow: View {
                 dot
                 SettingSwitch(on: on).touchStep(onStep).duoTravel(row.element("value"))
             }
-        case .action, .text, .appSettings:
+        case .action, .text, .appSettings, .list:
             HStack(spacing: stage.px(12)) {
                 nameAndValue
                 SymbolView(symbol: Symbols.chevronRight, size: 30, color: focused ? colors.accent2Text : colors.text3).duoTravel(row.element("open"))
@@ -234,7 +234,7 @@ struct DuoSettingRow: View {
     private var closedRoom: CGFloat? {
         guard told, stage.duo != nil else { return nil }
         let chevron = switch row.value {
-        case .action, .text, .appSettings: 42.0
+        case .action, .text, .appSettings, .list: 42.0
         default: 0.0
         }
         return stage.px(Duo.closedWidth - 2 * RowValueFit.padding - DuoSettings.textStart - chevron - (row.attached ? AttachedConnector.indent : 0))
@@ -249,6 +249,7 @@ struct DuoSettingRow: View {
                     .font(DelosFonts.figtree(stage.tpx(DuoSettings.valueSize)))
                     .foregroundStyle(colors.text2.color)
                     .lineLimit(2)
+                if case .list(_, let reading?) = row.value { ReadingView(reading: reading, size: DuoSettings.valueSize, weight: .regular) }
             }
             .duoTravel(row.element("value"), size: DuoSettings.valueSize, wraps: true, anchor: .topTrailing)
         }
@@ -260,7 +261,7 @@ struct DuoSettingRow: View {
 
     /// The value as the row shows it at rest; nil for a switch and for an action that says nothing.
     private var valueText: String? {
-        let text = row.accessibilityValue
+        let text = if case .list(let label, _) = row.value { label } else { row.accessibilityValue }
         return row.value.isToggle || text.isEmpty ? nil : text
     }
 

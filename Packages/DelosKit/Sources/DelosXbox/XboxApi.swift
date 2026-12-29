@@ -53,18 +53,32 @@ final class XboxApi: @unchecked Sendable {
     /// The host of the cloud's region that plays (2.4, ``XboxRegions``); from now on the one in use.
     @discardableResult
     func cloudBase() throws(XboxException) -> String {
-        let playing = try tokens.region(offering)
+        let playing = home ? try tokens.home(offering) : try tokens.region(offering)
         region = playing
         base = playing.base
         return playing.base
     }
 
-    /// The region in use refused a start. True when the service's default is there to try instead, which is in use from now on.
-    func refuseRegion() throws(XboxException) -> Bool {
-        guard let refusing = region, !refusing.isDefault else { return false }
-        tokens.refuse(refusing)
+    /// ``cloudBase()``, and the service's own region where the player chose another one: a session may stand in either.
+    func cloudBases() throws(XboxException) -> [String] {
+        let here = try cloudBase(), own = try tokens.home(offering).base
+        return here == own ? [here] : [here, own]
+    }
+
+    /// The chosen region refused this start: the service's own plays.
+    private var left = false
+    private var home: Bool {
+        get { lock.withLock { left } }
+        set { lock.withLock { left = newValue } }
+    }
+
+    /// The region in use refused a start: the service's default is in use from now on, and the one that refused is returned. Nil when that was the default.
+    /// Whether the refusal was the region's own shows only when the default starts (``XboxTokens/refuse(_:)``).
+    func leaveRegion() throws(XboxException) -> XboxRegion? {
+        guard let refusing = region, !refusing.isDefault else { return nil }
+        home = true
         try cloudBase()
-        return region?.name != refusing.name
+        return region?.name == refusing.name ? nil : refusing
     }
 
     private struct Owner { let number: Int, account: String?, grant: XboxGrant }

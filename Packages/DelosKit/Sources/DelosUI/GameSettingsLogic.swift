@@ -150,7 +150,7 @@ final class GameSettingsModel {
         case .action(let label): label ?? ""
         case .text(let value): StreamSettingsForm.textValueLabel(row.id, value)
         case .appSettings(let language): language
-        case .info(let text): text
+        case .info(let text), .list(let text, _): text
         }
     }
 

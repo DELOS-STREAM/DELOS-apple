@@ -1384,6 +1384,8 @@ struct SettingRowView: View {
             labelled(StreamSettingsForm.textValueLabel(row.id, value), arrows: arrows)
         case .appSettings(let language):
             labelled(language, arrows: arrows)
+        case let .list(label, reading):
+            labelled(label, arrows: arrows, reading: reading)
         case .info(let text):
             if let progress = row.progress { SettingProgress(share: progress) }
             Text(text)
@@ -1394,7 +1396,7 @@ struct SettingRowView: View {
     }
 
     /// A value before the chevron of a row that opens something (`RowValue.Text`: 220 px at most, 180 on a compact stage).
-    private func labelled(_ label: String?, arrows: RGBA) -> some View {
+    private func labelled(_ label: String?, arrows: RGBA, reading: Reading? = nil) -> some View {
         HStack(spacing: stage.px(12)) {
             if let label {
                 MarqueeLabel(text: label, active: focused)
@@ -1403,6 +1405,7 @@ struct SettingRowView: View {
                     .duoTravel(row.element("value"), size: 25, wraps: true, anchor: .topTrailing)
                     .frame(maxWidth: stage.px(stage.compact ? 180 : 220), alignment: .trailing)
             }
+            if let reading { ReadingView(reading: reading, size: 25, weight: .regular) }
             SymbolView(symbol: Symbols.chevronRight, size: 30, color: arrows).duoTravel(row.element("open"))
         }
     }
@@ -1464,6 +1467,7 @@ extension SettingRow {
         case .text(let text): StreamSettingsForm.textValueLabel(id, text)
         case .appSettings(let language): language
         case .info(let text): text
+        case let .list(label, reading): [label, reading?.text].compactMap(\.self).joined(separator: ", ")
         }
     }
 

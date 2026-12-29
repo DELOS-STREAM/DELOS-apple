@@ -28,6 +28,8 @@ package enum XboxNotice: Equatable, Sendable {
     case queue(minutes: Int)
     /// The service is about to end the stream because nobody plays.
     case idle
+    /// The server the player chose refused, and the service's own plays.
+    case serverRefused(String)
     /// The console did not take the game it was to open.
     case openRefused
 }
@@ -182,7 +184,8 @@ package final class XboxConnection: @unchecked Sendable {
         state.withLock { $0.video = pictures }
         let sounds = XboxSound(parts.speaker, prefs, log, internet: target.isCloud)
         let api = XboxApi(parts.http, parts.tokens(), settings.identity, log, target.offering)
-        let session = XboxSession(api, parts.tokens(), parts.store, parts.clock, log, notEnded: parts.sessionLeft, waiting: { [self] in queued($0) })
+        let session = XboxSession(api, parts.tokens(), parts.store, parts.clock, log, notEnded: parts.sessionLeft,
+                                  serverRefused: { [listener] in listener.display(.serverRefused($0)) }, waiting: { [self] in queued($0) })
         // From here on nothing cuts a wait short: the decoder may go only once the threads that use it are gone, and the service has to be told
         defer {
             XboxStop.uncancelled {
@@ -203,6 +206,7 @@ package final class XboxConnection: @unchecked Sendable {
         let asleep = target.isCloud ? false : try api.consoles().contains { $0.id == target.id && XboxStatus.of($0.power) == .asleep }
         if asleep { next(.wake) }
         try session.start(target, locale: Locale.preferredLanguages.first ?? "en-US", timezoneOffsetMinutes: TimeZone.current.secondsFromGMT() / 60, asleep: asleep)
+        if let region = api.region { log.line("server: \(region.name)\(region.isDefault ? ", Microsoft's choice" : ", the player's")") }
         #if DELOS_XBOX_CLOUD
         next(target.isCloud ? .cloudConnection : .connection)
         #else

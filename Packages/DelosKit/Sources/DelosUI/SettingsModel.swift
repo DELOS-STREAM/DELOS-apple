@@ -84,6 +84,8 @@ enum SettingValue: Equatable {
     case text(String)
     /// Shows the effective app language and opens its system Settings page, not an in-app picker.
     case appSettings(language: String)
+    /// Opens a list whose entries may change while it is open (``RowList``); [reading]: a number that may still be measured, after the label.
+    case list(label: String, reading: Reading?)
     /// Shows a fact and does nothing (`RowValue.Info` of DELOS for Android): the app's origin.
     case info(String)
 }
@@ -94,7 +96,7 @@ extension SettingValue {
     }
     var pressCue: Cue? {
         switch self {
-        case .toggle, .choice, .slider: nil
+        case .toggle, .choice, .slider, .list: nil
         default: .open
         }
     }

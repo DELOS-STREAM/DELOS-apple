@@ -123,6 +123,7 @@ struct RowPopover: View {
     /// The row's frame in this layer's space, points.
     let anchor: CGRect
     let slider: SliderPopupModel?
+    var list: RowList?
     let onPick: (Int) -> Void
     /// "Reset to profile value" as the options list's last item (a custom app setting); nil: none.
     var onReset: (@MainActor () -> Void)?
@@ -229,6 +230,13 @@ struct RowPopover: View {
                 return (place, place.card.height - RowPopoverLayout.chrome)
             }
             return RowPopoverLayout.options(row: rowRect, count: count, stage: size, top: top, bottom: bottom, side: side)
+        case .list:
+            let count = list?.most ?? 0
+            if stage.duo != nil {
+                let place = duo(row: rowRect, height: RowPopoverLayout.chrome + RowPopoverLayout.listHeight(count: count), size: size, top: top, bottom: bottom)
+                return (place, place.card.height - RowPopoverLayout.chrome)
+            }
+            return RowPopoverLayout.options(row: rowRect, count: count, stage: size, top: top, bottom: bottom, side: side, width: RowPopoverLayout.listWidth)
         case .slider:
             let height = field.map { RowPopoverLayout.fieldHeight + 2 * RowPopoverLayout.fieldPad(room: $0) } ?? RowPopoverLayout.sliderHeight
             var place = stage.duo != nil ? duo(row: rowRect, height: height, size: size, top: top, bottom: bottom)
@@ -254,6 +262,8 @@ struct RowPopover: View {
                     title: row.label, options: options, selected: selected, focus: focus, listHeight: listHeight, onPick: onPick,
                     onReset: onReset)
             }
+        case .list:
+            if let list { LiveList(title: row.label, list: list, focus: focus, listHeight: listHeight, onClose: onClose) }
         case .slider:
             if let slider { SliderPopupContent(title: row.label, model: slider, fieldPad: field, onClose: onClose) }
         }
@@ -609,14 +619,20 @@ struct RowPopupState {
     let kind: RowPopupKind
     let focus: FocusModel
     let slider: SliderPopupModel?
+    var list: RowList?
 
-    /// The popover [row] opens, nil for a row without one. [onSet]: applies a slider's value.
-    static func open(_ row: SettingRow, onSet: @escaping (Int) -> Void) -> RowPopupState? {
+    /// The popover [row] opens, nil for a row without one. [onSet]: applies a slider's value. [list]: what a row's own
+    /// list holds.
+    static func open(_ row: SettingRow, list: RowList? = nil, onSet: @escaping (Int) -> Void) -> RowPopupState? {
         guard let kind = RowPopupKind.of(row) else { return nil }
         switch kind {
         case .options:
             guard case let .choice(_, _, selected) = row.value else { return nil }
             return RowPopupState(id: row.id, kind: kind, focus: FocusModel(initial: RowPopover.optionID(selected ?? 0)), slider: nil)
+        case .list:
+            guard let list else { return nil }
+            list.willOpen()
+            return RowPopupState(id: row.id, kind: kind, focus: FocusModel(initial: list.begins.map(LiveList.id) ?? ""), slider: nil, list: list)
         case .slider:
             guard let spec = SliderSpec(row.value) else { return nil }
             let live = row.id == AppearanceForm.heroBlur || row.id == AppearanceForm.heroOpacity
@@ -635,9 +651,9 @@ struct RowPopupState {
         switch (kind, command) {
         case (_, .back):
             close()
-        case (.options, .up), (.options, .down):
+        case (.options, .up), (.options, .down), (.list, .up), (.list, .down):
             if focus.handle(command) { feedback?.play(.move) }
-        case (.options, .accept):
+        case (.options, .accept), (.list, .accept):
             if focus.handle(.accept) { feedback?.play(.select) }
         case (.slider, .accept):
             close()

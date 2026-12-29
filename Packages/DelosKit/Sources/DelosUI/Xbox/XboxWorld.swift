@@ -47,6 +47,7 @@ final class XboxWorld {
         #endif
         #if DELOS_XBOX_CLOUD
         LiveXbox.shared.library.streaming = { XboxLiveStream.running > 0 }
+        LiveXbox.shared.servers.streaming = { XboxLiveStream.running > 0 }
         #endif
         return XboxWorld(LiveXbox.shared)
     }
@@ -70,6 +71,14 @@ final class XboxWorld {
         if preview { return XboxConsoleGamesFake(UserDefaults.standard.string(forKey: "DelosXboxInstalled"), games: library.state.games) }
         #endif
         return LiveXbox.shared.consoleGames
+    }()
+
+    /// The cloud's servers to choose from; the previews' invented ones ([-DelosXboxServers <state>], ``XboxServersFake``).
+    @ObservationIgnored private(set) lazy var servers: any XboxServers = {
+        #if DEBUG
+        if preview { return XboxServersFake(UserDefaults.standard.string(forKey: "DelosXboxServers") ?? "") }
+        #endif
+        return LiveXbox.shared.servers
     }()
 
     /// How much the library's pictures take on the device, bytes, as last measured.

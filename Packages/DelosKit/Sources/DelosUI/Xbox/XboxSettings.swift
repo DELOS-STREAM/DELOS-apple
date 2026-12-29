@@ -8,6 +8,8 @@ import SwiftUI
 @MainActor enum XboxSettings {
     static let format = "xbox_format", who = "xbox_who", signIn = "xbox_sign_in", signOut = "xbox_sign_out"
     static let plan = "xbox_plan", hours = "xbox_hours", pictures = "xbox_pictures"
+    /// Not a setting of the file: the choice is kept for each account (``DelosXbox/XboxPrefs``).
+    static let server = "xbox_server"
 
     /// The PlayStation's rows an XBOX does not have: its picture has one format (the `format` row says which), its size row is its own, the bitrate has
     /// no lock (nothing comes above the slider's end), a DualSense's touchpad has nothing to play on it, and internet play is PSN's. The microphone
@@ -32,10 +34,14 @@ import SwiftUI
     /// The shared tabs without the rows an XBOX has not, and the account after them.
     static func kind(_ xbox: XboxWorld, _ settings: PlayStationSettings, _ prefs: UserDefaults, _ actions: ShellActions) -> ConsoleSettingsKind {
         let shared = ConsoleSettingsKind.playStation.tabs.enumerated().map { index, tab in
-            ConsoleSettingsKind.Tab(label: tab.label, icon: tab.icon, sections: index == 0 ? stream : tab.sections.compactMap { section in
+            var sections = index == 0 ? stream : tab.sections.compactMap { section -> PlayStationSettingsScreen.Section? in
                 let keys = section.keys.filter { !leftOut.contains($0) }
                 return keys.isEmpty ? nil : .init(titleKey: section.titleKey, keys: keys)
-            })
+            }
+            #if DELOS_XBOX_CLOUD
+            if tab.icon == Symbols.networkCheck, servers(xbox) != nil { sections.insert(.init(titleKey: "xbox_side_cloud", keys: [server]), at: 0) }
+            #endif
+            return ConsoleSettingsKind.Tab(label: tab.label, icon: tab.icon, sections: sections)
         }
         #if DELOS_XBOX_CLOUD
         // With what the plan gives in the cloud, or a sentence for every plan
@@ -49,9 +55,21 @@ import SwiftUI
             help: ["ps_metered_bitrate": L("xbox_settings_metered_bitrate_help"), "ps_gyro_aim": L("xbox_settings_gyro_aim_help")],
             bitrate: .init(most: { _ in XboxPrefs.maxBitrateKbps }, sure: XboxPrefs.sureKbps, reported: XboxPrefs.reportedKbps, note: bitrateNote),
             gyroAimHeld: L("xbox_settings_gyro_aim_lt"), note: L("xbox_settings_note"),
-            own: { row($0, xbox, settings) },
+            own: { row($0, xbox, settings) }, list: { list($0, xbox) },
             change: { row, step, pick in change(row, step, pick, xbox, settings, prefs, actions) })
     }
+
+    private static func list(_ row: SettingRow, _ xbox: XboxWorld) -> RowList? {
+        #if DELOS_XBOX_CLOUD
+        if row.id == server, let servers = servers(xbox) { return XboxServerRow.list(servers) }
+        #endif
+        return nil
+    }
+
+    #if DELOS_XBOX_CLOUD
+    /// Nil where there is no cloud or nobody is signed in.
+    static func servers(_ xbox: XboxWorld) -> (any XboxServers)? { xbox.offersCloud && xbox.source.account.signedIn == true ? xbox.servers : nil }
+    #endif
 
     static func sizeName(_ size: String) -> String { size == XboxPrefs.auto ? L("xbox_settings_resolution_auto") : "\(size)p" }
 
@@ -84,6 +102,7 @@ import SwiftUI
         case signIn: return signedIn ? nil : row(Symbols.accountCircle, "xbox_step_sign_in", L("xbox_start_setup_note"), .action(label: nil))
         case signOut: return signedIn ? row(Symbols.logout, "xbox_sign_out", L("xbox_settings_sign_out_help"), .action(label: nil)) : nil
         #if DELOS_XBOX_CLOUD
+        case server: return servers(xbox).map { XboxServerRow.row($0.state) }
         case plan, hours:
             guard signedIn else { return nil }
             let facts = XboxAccountFacts(xbox.source.player, cloud: xbox.offersCloud)
@@ -138,6 +157,7 @@ struct XboxSettingsScreen: View {
     let profileID: String
     @Binding var appearance: Appearance
     @Environment(ShellSide.self) private var side: ShellSide?
+    @Environment(\.scenePhase) private var scene
     @State private var store = Store()
 
     @MainActor final class Store {
@@ -151,6 +171,13 @@ struct XboxSettingsScreen: View {
             .onAppear { side?.active = .xbox }
             #if DELOS_XBOX_CLOUD
             .task { await xbox.measurePictures() }
+            // Whatever the tab: the list then mostly opens with its numbers. Not while the screen comes in; a stream's start takes the screen away
+            .task(id: scene != .background && XboxSettings.servers(xbox) != nil) {
+                guard scene != .background, let servers = XboxSettings.servers(xbox), (try? await Task.sleep(for: .milliseconds(700))) != nil else { return }
+                await servers.attend()
+            }
+            .onAppear { if xbox.offersCloud { xbox.servers.enter() } }
+            .onDisappear { if xbox.offersCloud { xbox.servers.leave() } }
             #endif
     }
 }

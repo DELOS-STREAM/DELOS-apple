@@ -76,6 +76,7 @@ enum XboxTexts {
             xbox_menu_remove Remove from the start screen
             xbox_menu_sleep Sleep mode
             xbox_menu_sleep_failed The console did not go to sleep. The stream goes on.
+            xbox_microphone_refused XBOX did not take the microphone. The stream goes on without it.
             xbox_name XBOX
             xbox_notice_console Unofficial community app. Not affiliated with, or endorsed by, Microsoft. “XBOX” is a trademark of the Microsoft group of companies.
             xbox_problem_off %1$@ is fully off. Turn it on with its button. To wake it remotely next time, set it to sleep mode.
@@ -89,6 +90,34 @@ enum XboxTexts {
             xbox_problem_unreachable_title The console does not respond
             xbox_refreshed The console list is up to date
             xbox_removed Removed: %1$@
+            xbox_server Server
+            xbox_server_australiaeast Australia, Sydney
+            xbox_server_australiasoutheast Australia, Melbourne
+            xbox_server_brazilsouth Brazil
+            xbox_server_centralindia Central India
+            xbox_server_centralus USA, Iowa
+            xbox_server_chilecentral Chile
+            xbox_server_eastus USA, Virginia
+            xbox_server_eastus2 USA, Virginia 2
+            xbox_server_gone %1$@ is not offered to your account any more. The automatic server plays.
+            xbox_server_help Automatic leaves the choice to Microsoft. You can pick another server yourself; if it refuses a game, the automatic one plays.\n\nWhile the XBOX settings are open, DELOS measures the way to Microsoft’s data centers. The number is the way there and back only, not the whole latency: the picture’s processing and your network at home add to it.
+            xbox_server_japaneast Japan
+            xbox_server_koreacentral South Korea
+            xbox_server_mexicocentral Mexico
+            xbox_server_northcentralus USA, Illinois
+            xbox_server_refused %1$@ refused the game. The automatic server plays for now.
+            xbox_server_refuses refused
+            xbox_server_silent no answer
+            xbox_server_southcentralus USA, Texas
+            xbox_server_southindia Southern India
+            xbox_server_swedencentral Sweden
+            xbox_server_uksouth Southern Britain
+            xbox_server_unavailable unavailable
+            xbox_server_westcentralus USA, Wyoming
+            xbox_server_westeurope Western Europe
+            xbox_server_westus USA, California
+            xbox_server_westus2 USA, Washington
+            xbox_server_westus3 USA, Arizona
             xbox_settings_bitrate_help The most data per second the console may send. Higher looks sharper; lower suits a weak network. The console can send less than you allow.
             xbox_settings_format Video format
             xbox_settings_format_help XBOX sends the picture in this format. It cannot be changed.
@@ -183,6 +212,7 @@ enum XboxTexts {
             xbox_menu_remove Odebrat z úvodu
             xbox_menu_sleep Režim spánku
             xbox_menu_sleep_failed Konzole se neuspala. Stream běží dál.
+            xbox_microphone_refused XBOX nepřijal mikrofon. Stream pokračuje bez něj.
             xbox_name XBOX
             xbox_notice_console Neoficiální komunitní aplikace. Není spojena se společností Microsoft ani jí není schválena. „XBOX“ je ochranná známka skupiny společností Microsoft.
             xbox_problem_off %1$@ je úplně vypnutá. Zapni ji tlačítkem. Aby šla příště probudit na dálku, nastav na ní režim spánku.
@@ -196,6 +226,34 @@ enum XboxTexts {
             xbox_problem_unreachable_title Konzole neodpovídá
             xbox_refreshed Seznam konzolí je aktuální
             xbox_removed Odebráno: %1$@
+            xbox_server Server
+            xbox_server_australiaeast Austrálie, Sydney
+            xbox_server_australiasoutheast Austrálie, Melbourne
+            xbox_server_brazilsouth Brazílie
+            xbox_server_centralindia Střední Indie
+            xbox_server_centralus USA, Iowa
+            xbox_server_chilecentral Chile
+            xbox_server_eastus USA, Virginie
+            xbox_server_eastus2 USA, Virginie 2
+            xbox_server_gone %1$@: tvůj účet už tenhle server nemá v nabídce. Hraje se přes automatický.
+            xbox_server_help Automaticky nechává výběr na Microsoftu. Jiný server si můžeš zvolit ručně; když hru odmítne, hraje se přes ten automatický.\n\nDokud jsou nastavení XBOX otevřená, DELOS měří cestu k datovým centrům Microsoftu. Číslo je jen cesta tam a zpět, ne celá latence: přidá se k ní zpracování obrazu a tvoje domácí síť.
+            xbox_server_japaneast Japonsko
+            xbox_server_koreacentral Jižní Korea
+            xbox_server_mexicocentral Mexiko
+            xbox_server_northcentralus USA, Illinois
+            xbox_server_refused %1$@: server hru odmítl. Zatím se hraje přes automatický.
+            xbox_server_refuses odmítl hru
+            xbox_server_silent neodpovídá
+            xbox_server_southcentralus USA, Texas
+            xbox_server_southindia Jižní Indie
+            xbox_server_swedencentral Švédsko
+            xbox_server_uksouth Jižní Británie
+            xbox_server_unavailable nedostupný
+            xbox_server_westcentralus USA, Wyoming
+            xbox_server_westeurope Západní Evropa
+            xbox_server_westus USA, Kalifornie
+            xbox_server_westus2 USA, Washington
+            xbox_server_westus3 USA, Arizona
             xbox_settings_bitrate_help Kolik dat za sekundu smí konzole nejvýš posílat. Vyšší hodnota znamená ostřejší obraz, nižší se hodí pro slabou síť. Konzole může posílat i méně, než povolíš.
             xbox_settings_format Formát obrazu
             xbox_settings_format_help V tomto formátu posílá XBOX obraz. Nedá se změnit.
@@ -290,6 +348,7 @@ enum XboxTexts {
             xbox_menu_remove Vom Startbildschirm entfernen
             xbox_menu_sleep Energie sparen
             xbox_menu_sleep_failed Die Konsole ist nicht in den Energiesparmodus gegangen. Der Stream läuft weiter.
+            xbox_microphone_refused XBOX hat das Mikrofon nicht angenommen. Der Stream läuft ohne weiter.
             xbox_name XBOX
             xbox_notice_console Inoffizielle Community-App. Weder mit Microsoft verbunden noch von Microsoft unterstützt. „XBOX“ ist eine Marke der Microsoft-Unternehmensgruppe.
             xbox_problem_off %1$@ ist ganz aus. Schalte sie mit der Taste ein. Damit sie sich nächstes Mal aus der Ferne wecken lässt, stelle an ihr den Energiesparmodus ein.
@@ -303,6 +362,34 @@ enum XboxTexts {
             xbox_problem_unreachable_title Die Konsole antwortet nicht
             xbox_refreshed Die Konsolenliste ist aktuell
             xbox_removed Entfernt: %1$@
+            xbox_server Server
+            xbox_server_australiaeast Australien, Sydney
+            xbox_server_australiasoutheast Australien, Melbourne
+            xbox_server_brazilsouth Brasilien
+            xbox_server_centralindia Zentralindien
+            xbox_server_centralus USA, Iowa
+            xbox_server_chilecentral Chile
+            xbox_server_eastus USA, Virginia
+            xbox_server_eastus2 USA, Virginia 2
+            xbox_server_gone %1$@ wird deinem Konto nicht mehr angeboten. Es spielt der automatische Server.
+            xbox_server_help Automatisch überlässt Microsoft die Wahl. Du kannst selbst einen anderen Server wählen; lehnt er ein Spiel ab, spielt der automatische.\n\nSolange die XBOX-Einstellungen offen sind, misst DELOS den Weg zu den Rechenzentren von Microsoft. Die Zahl ist nur der Weg hin und zurück, nicht die ganze Latenz: Bildverarbeitung und dein Heimnetz kommen dazu.
+            xbox_server_japaneast Japan
+            xbox_server_koreacentral Südkorea
+            xbox_server_mexicocentral Mexiko
+            xbox_server_northcentralus USA, Illinois
+            xbox_server_refused %1$@ hat das Spiel abgelehnt. Vorerst spielt der automatische Server.
+            xbox_server_refuses abgelehnt
+            xbox_server_silent keine Antwort
+            xbox_server_southcentralus USA, Texas
+            xbox_server_southindia Südindien
+            xbox_server_swedencentral Schweden
+            xbox_server_uksouth Südliches Großbritannien
+            xbox_server_unavailable nicht verfügbar
+            xbox_server_westcentralus USA, Wyoming
+            xbox_server_westeurope Westeuropa
+            xbox_server_westus USA, Kalifornien
+            xbox_server_westus2 USA, Washington
+            xbox_server_westus3 USA, Arizona
             xbox_settings_bitrate_help So viele Daten pro Sekunde darf die Konsole höchstens senden. Mehr sieht schärfer aus, weniger passt zu einem schwachen Netz. Die Konsole kann weniger senden als erlaubt.
             xbox_settings_format Videoformat
             xbox_settings_format_help In diesem Format sendet die XBOX das Bild. Es lässt sich nicht ändern.
@@ -397,6 +484,7 @@ enum XboxTexts {
             xbox_menu_remove Quitar del inicio
             xbox_menu_sleep Modo de suspensión
             xbox_menu_sleep_failed La consola no se ha suspendido. El stream continúa.
+            xbox_microphone_refused XBOX no aceptó el micrófono. El stream sigue sin él.
             xbox_name XBOX
             xbox_notice_console App no oficial de la comunidad. Sin relación con Microsoft ni aprobada por Microsoft. «XBOX» es una marca del grupo de empresas Microsoft.
             xbox_problem_off %1$@ está totalmente apagada. Enciéndela con su botón. Para activarla a distancia la próxima vez, ponla en modo de suspensión.
@@ -410,6 +498,34 @@ enum XboxTexts {
             xbox_problem_unreachable_title La consola no responde
             xbox_refreshed La lista de consolas está al día
             xbox_removed Eliminada: %1$@
+            xbox_server Servidor
+            xbox_server_australiaeast Australia, Sídney
+            xbox_server_australiasoutheast Australia, Melbourne
+            xbox_server_brazilsouth Brasil
+            xbox_server_centralindia Centro de la India
+            xbox_server_centralus EE. UU., Iowa
+            xbox_server_chilecentral Chile
+            xbox_server_eastus EE. UU., Virginia
+            xbox_server_eastus2 EE. UU., Virginia 2
+            xbox_server_gone %1$@ ya no se ofrece a tu cuenta. Se usa el servidor automático.
+            xbox_server_help Automático deja la elección a Microsoft. Puedes elegir otro servidor; si rechaza un juego, se usa el automático.\n\nMientras los ajustes de XBOX están abiertos, DELOS mide el camino a los centros de datos de Microsoft. El número es solo la ida y la vuelta, no toda la latencia: se suman el procesamiento de la imagen y tu red de casa.
+            xbox_server_japaneast Japón
+            xbox_server_koreacentral Corea del Sur
+            xbox_server_mexicocentral México
+            xbox_server_northcentralus EE. UU., Illinois
+            xbox_server_refused %1$@ rechazó el juego. Por ahora se usa el servidor automático.
+            xbox_server_refuses rechazado
+            xbox_server_silent sin respuesta
+            xbox_server_southcentralus EE. UU., Texas
+            xbox_server_southindia Sur de la India
+            xbox_server_swedencentral Suecia
+            xbox_server_uksouth Sur de Gran Bretaña
+            xbox_server_unavailable no disponible
+            xbox_server_westcentralus EE. UU., Wyoming
+            xbox_server_westeurope Europa Occidental
+            xbox_server_westus EE. UU., California
+            xbox_server_westus2 EE. UU., Washington
+            xbox_server_westus3 EE. UU., Arizona
             xbox_settings_bitrate_help Los datos por segundo que la consola puede enviar como máximo. Más se ve más nítido; menos conviene a una red débil. La consola puede enviar menos de lo permitido.
             xbox_settings_format Formato de vídeo
             xbox_settings_format_help XBOX envía la imagen en este formato. No se puede cambiar.
@@ -504,6 +620,7 @@ enum XboxTexts {
             xbox_menu_remove Retirer de l’accueil
             xbox_menu_sleep Mode veille
             xbox_menu_sleep_failed La console ne s’est pas mise en veille. Le stream continue.
+            xbox_microphone_refused XBOX n’a pas accepté le micro. Le stream continue sans lui.
             xbox_name XBOX
             xbox_notice_console Application communautaire non officielle. Elle n’est ni affiliée à Microsoft ni approuvée par Microsoft. « XBOX » est une marque du groupe Microsoft.
             xbox_problem_off %1$@ est complètement éteinte. Allume-la avec son bouton. Pour la réveiller à distance la prochaine fois, règle-la en mode veille.
@@ -517,6 +634,34 @@ enum XboxTexts {
             xbox_problem_unreachable_title La console ne répond pas
             xbox_refreshed La liste des consoles est à jour
             xbox_removed Retrait : %1$@
+            xbox_server Serveur
+            xbox_server_australiaeast Australie, Sydney
+            xbox_server_australiasoutheast Australie, Melbourne
+            xbox_server_brazilsouth Brésil
+            xbox_server_centralindia Centre de l’Inde
+            xbox_server_centralus États-Unis, Iowa
+            xbox_server_chilecentral Chili
+            xbox_server_eastus États-Unis, Virginie
+            xbox_server_eastus2 États-Unis, Virginie 2
+            xbox_server_gone %1$@ n’est plus proposé à ton compte. Le serveur automatique est utilisé.
+            xbox_server_help Automatique laisse le choix à Microsoft. Tu peux choisir un autre serveur ; s’il refuse un jeu, le serveur automatique prend le relais.\n\nTant que les réglages XBOX sont ouverts, DELOS mesure le trajet vers les centres de données de Microsoft. Le nombre n’est que l’aller-retour, pas toute la latence : le traitement de l’image et ton réseau domestique s’y ajoutent.
+            xbox_server_japaneast Japon
+            xbox_server_koreacentral Corée du Sud
+            xbox_server_mexicocentral Mexique
+            xbox_server_northcentralus États-Unis, Illinois
+            xbox_server_refused %1$@ a refusé le jeu. Le serveur automatique est utilisé pour l’instant.
+            xbox_server_refuses refusé
+            xbox_server_silent pas de réponse
+            xbox_server_southcentralus États-Unis, Texas
+            xbox_server_southindia Sud de l’Inde
+            xbox_server_swedencentral Suède
+            xbox_server_uksouth Sud de la Grande-Bretagne
+            xbox_server_unavailable indisponible
+            xbox_server_westcentralus États-Unis, Wyoming
+            xbox_server_westeurope Europe de l’Ouest
+            xbox_server_westus États-Unis, Californie
+            xbox_server_westus2 États-Unis, Washington
+            xbox_server_westus3 États-Unis, Arizona
             xbox_settings_bitrate_help Le maximum de données par seconde que la console peut envoyer. Plus haut, l’image est plus nette ; plus bas convient à un réseau faible. La console peut envoyer moins que permis.
             xbox_settings_format Format vidéo
             xbox_settings_format_help Le XBOX envoie l’image dans ce format. Il ne peut pas être changé.
@@ -611,6 +756,7 @@ enum XboxTexts {
             xbox_menu_remove スタート画面から削除
             xbox_menu_sleep スリープモード
             xbox_menu_sleep_failed 本体はスリープになりませんでした。ストリームは続きます。
+            xbox_microphone_refused XBOXがマイクを受け付けませんでした。ストリームはマイクなしで続きます。
             xbox_name XBOX
             xbox_notice_console 非公式のコミュニティアプリです。Microsoft とは提携しておらず、承認も受けていません。「XBOX」は Microsoft グループの商標です。
             xbox_problem_off %1$@ は電源が完全に切れています。本体のボタンで電源を入れてください。次回リモートで起動するには、本体をスリープモードに設定してください。
@@ -624,6 +770,34 @@ enum XboxTexts {
             xbox_problem_unreachable_title 本体が応答しません
             xbox_refreshed 本体の一覧は最新です
             xbox_removed 削除しました：%1$@
+            xbox_server サーバー
+            xbox_server_australiaeast オーストラリア、シドニー
+            xbox_server_australiasoutheast オーストラリア、メルボルン
+            xbox_server_brazilsouth ブラジル
+            xbox_server_centralindia インド中部
+            xbox_server_centralus アメリカ、アイオワ
+            xbox_server_chilecentral チリ
+            xbox_server_eastus アメリカ、バージニア
+            xbox_server_eastus2 アメリカ、バージニア 2
+            xbox_server_gone %1$@はこのアカウントでは提供されなくなりました。自動のサーバーでプレイします。
+            xbox_server_help 「自動」ではMicrosoftがサーバーを選びます。別のサーバーを自分で選ぶこともできます。そのサーバーがゲームを拒否した場合は、自動のサーバーでプレイします。\n\nXBOXの設定を開いている間、DELOSはMicrosoftのデータセンターまでの経路を測定します。数値は往復の時間だけで、全体の遅延ではありません。映像の処理と自宅のネットワークの分が加わります。
+            xbox_server_japaneast 日本
+            xbox_server_koreacentral 韓国
+            xbox_server_mexicocentral メキシコ
+            xbox_server_northcentralus アメリカ、イリノイ
+            xbox_server_refused %1$@がゲームを拒否しました。当面は自動のサーバーでプレイします。
+            xbox_server_refuses 拒否
+            xbox_server_silent 応答なし
+            xbox_server_southcentralus アメリカ、テキサス
+            xbox_server_southindia インド南部
+            xbox_server_swedencentral スウェーデン
+            xbox_server_uksouth イギリス南部
+            xbox_server_unavailable 利用不可
+            xbox_server_westcentralus アメリカ、ワイオミング
+            xbox_server_westeurope 西ヨーロッパ
+            xbox_server_westus アメリカ、カリフォルニア
+            xbox_server_westus2 アメリカ、ワシントン
+            xbox_server_westus3 アメリカ、アリゾナ
             xbox_settings_bitrate_help 本体が1秒間に送れるデータの上限です。高いほど鮮明になり、低いほど弱いネットワークに向きます。本体が上限より少なく送ることもあります。
             xbox_settings_format 映像フォーマット
             xbox_settings_format_help XBOX はこの形式で映像を送ります。変更はできません。
@@ -718,6 +892,7 @@ enum XboxTexts {
             xbox_menu_remove 시작 화면에서 제거
             xbox_menu_sleep 절전 모드
             xbox_menu_sleep_failed 본체가 절전 모드로 바뀌지 않았어요. 스트림은 계속돼요.
+            xbox_microphone_refused XBOX가 마이크를 받지 않았어요. 스트림은 마이크 없이 계속돼요.
             xbox_name XBOX
             xbox_notice_console 비공식 커뮤니티 앱이에요. Microsoft와 제휴하거나 승인을 받지 않았어요. ‘XBOX’는 Microsoft 그룹의 상표예요.
             xbox_problem_off %1$@의 전원이 완전히 꺼져 있어요. 본체 버튼으로 켜세요. 다음에 원격으로 깨우려면 절전 모드로 설정하세요.
@@ -731,6 +906,34 @@ enum XboxTexts {
             xbox_problem_unreachable_title 콘솔이 응답하지 않아요
             xbox_refreshed 콘솔 목록이 최신이에요
             xbox_removed 제거됨: %1$@
+            xbox_server 서버
+            xbox_server_australiaeast 호주, 시드니
+            xbox_server_australiasoutheast 호주, 멜버른
+            xbox_server_brazilsouth 브라질
+            xbox_server_centralindia 인도 중부
+            xbox_server_centralus 미국, 아이오와
+            xbox_server_chilecentral 칠레
+            xbox_server_eastus 미국, 버지니아
+            xbox_server_eastus2 미국, 버지니아 2
+            xbox_server_gone %1$@ 서버는 이 계정에 더 이상 제공되지 않아요. 자동 서버로 플레이해요.
+            xbox_server_help 자동은 Microsoft가 서버를 고르게 해요. 다른 서버를 직접 고를 수도 있어요. 그 서버가 게임을 거부하면 자동 서버로 플레이해요.\n\nXBOX 설정이 열려 있는 동안 DELOS가 Microsoft 데이터 센터까지의 경로를 측정해요. 숫자는 왕복 시간일 뿐 전체 지연 시간이 아니에요. 화면 처리와 집 네트워크 시간이 더해져요.
+            xbox_server_japaneast 일본
+            xbox_server_koreacentral 대한민국
+            xbox_server_mexicocentral 멕시코
+            xbox_server_northcentralus 미국, 일리노이
+            xbox_server_refused %1$@ 서버가 게임을 거부했어요. 당분간 자동 서버로 플레이해요.
+            xbox_server_refuses 거부됨
+            xbox_server_silent 응답 없음
+            xbox_server_southcentralus 미국, 텍사스
+            xbox_server_southindia 인도 남부
+            xbox_server_swedencentral 스웨덴
+            xbox_server_uksouth 영국 남부
+            xbox_server_unavailable 사용할 수 없음
+            xbox_server_westcentralus 미국, 와이오밍
+            xbox_server_westeurope 서유럽
+            xbox_server_westus 미국, 캘리포니아
+            xbox_server_westus2 미국, 워싱턴
+            xbox_server_westus3 미국, 애리조나
             xbox_settings_bitrate_help 본체가 초당 보낼 수 있는 최대 데이터예요. 높으면 더 선명하고, 낮으면 약한 네트워크에 맞아요. 본체가 허용한 것보다 적게 보낼 수도 있어요.
             xbox_settings_format 영상 형식
             xbox_settings_format_help XBOX가 이 형식으로 화면을 보내요. 바꿀 수 없어요.
@@ -825,6 +1028,7 @@ enum XboxTexts {
             xbox_menu_remove Remover do início
             xbox_menu_sleep Modo de suspensão
             xbox_menu_sleep_failed O console não entrou em suspensão. O stream continua.
+            xbox_microphone_refused O XBOX não aceitou o microfone. O stream continua sem ele.
             xbox_name XBOX
             xbox_notice_console App não oficial da comunidade. Sem vínculo com a Microsoft nem aprovação dela. “XBOX” é uma marca do grupo de empresas Microsoft.
             xbox_problem_off %1$@ está totalmente desligado. Ligue-o pelo botão. Para ativá-lo a distância da próxima vez, configure nele o modo de suspensão.
@@ -838,6 +1042,34 @@ enum XboxTexts {
             xbox_problem_unreachable_title O console não responde
             xbox_refreshed A lista de consoles está atualizada
             xbox_removed Removido: %1$@
+            xbox_server Servidor
+            xbox_server_australiaeast Austrália, Sydney
+            xbox_server_australiasoutheast Austrália, Melbourne
+            xbox_server_brazilsouth Brasil
+            xbox_server_centralindia Centro da Índia
+            xbox_server_centralus EUA, Iowa
+            xbox_server_chilecentral Chile
+            xbox_server_eastus EUA, Virgínia
+            xbox_server_eastus2 EUA, Virgínia 2
+            xbox_server_gone %1$@ não é mais oferecido à sua conta. O servidor automático é usado.
+            xbox_server_help Automático deixa a escolha com a Microsoft. Você pode escolher outro servidor; se ele recusar um jogo, o automático é usado.\n\nEnquanto as configurações do XBOX estão abertas, o DELOS mede o caminho até os data centers da Microsoft. O número é só a ida e a volta, não a latência toda: o processamento da imagem e a sua rede de casa se somam a ele.
+            xbox_server_japaneast Japão
+            xbox_server_koreacentral Coreia do Sul
+            xbox_server_mexicocentral México
+            xbox_server_northcentralus EUA, Illinois
+            xbox_server_refused %1$@ recusou o jogo. Por enquanto, o servidor automático é usado.
+            xbox_server_refuses recusou
+            xbox_server_silent sem resposta
+            xbox_server_southcentralus EUA, Texas
+            xbox_server_southindia Sul da Índia
+            xbox_server_swedencentral Suécia
+            xbox_server_uksouth Sul da Grã-Bretanha
+            xbox_server_unavailable indisponível
+            xbox_server_westcentralus EUA, Wyoming
+            xbox_server_westeurope Europa Ocidental
+            xbox_server_westus EUA, Califórnia
+            xbox_server_westus2 EUA, Washington
+            xbox_server_westus3 EUA, Arizona
             xbox_settings_bitrate_help O máximo de dados por segundo que o console pode enviar. Mais alto fica mais nítido; mais baixo combina com uma rede fraca. O console pode enviar menos do que o permitido.
             xbox_settings_format Formato de vídeo
             xbox_settings_format_help O XBOX envia a imagem neste formato. Não dá para mudar.
@@ -932,6 +1164,7 @@ enum XboxTexts {
             xbox_menu_remove Вилучити з початкового екрана
             xbox_menu_sleep Режим сну
             xbox_menu_sleep_failed Консоль не заснула. Стрім триває.
+            xbox_microphone_refused XBOX не прийняв мікрофон. Стрім триває без нього.
             xbox_name XBOX
             xbox_notice_console Неофіційний застосунок спільноти. Не пов’язаний із Microsoft і не схвалений нею. «XBOX» є торговельною маркою групи компаній Microsoft.
             xbox_problem_off %1$@ повністю вимкнена. Увімкни її кнопкою. Щоб наступного разу розбудити її віддалено, встанови на ній режим сну.
@@ -945,6 +1178,34 @@ enum XboxTexts {
             xbox_problem_unreachable_title Консоль не відповідає
             xbox_refreshed Список консолей актуальний
             xbox_removed Вилучено: %1$@
+            xbox_server Сервер
+            xbox_server_australiaeast Австралія, Сідней
+            xbox_server_australiasoutheast Австралія, Мельбурн
+            xbox_server_brazilsouth Бразилія
+            xbox_server_centralindia Центральна Індія
+            xbox_server_centralus США, Айова
+            xbox_server_chilecentral Чилі
+            xbox_server_eastus США, Вірджинія
+            xbox_server_eastus2 США, Вірджинія 2
+            xbox_server_gone %1$@: цей сервер більше не пропонується твоєму обліковому запису. Використовується автоматичний.
+            xbox_server_help «Автоматично» залишає вибір Microsoft. Інший сервер можна вибрати вручну; якщо він відхилить гру, гратимеш через автоматичний.\n\nПоки налаштування XBOX відкриті, DELOS вимірює шлях до центрів обробки даних Microsoft. Число — це лише шлях туди й назад, а не вся затримка: до неї додаються обробка зображення та твоя домашня мережа.
+            xbox_server_japaneast Японія
+            xbox_server_koreacentral Південна Корея
+            xbox_server_mexicocentral Мексика
+            xbox_server_northcentralus США, Іллінойс
+            xbox_server_refused %1$@: сервер відхилив гру. Поки що використовується автоматичний.
+            xbox_server_refuses відхилив
+            xbox_server_silent не відповідає
+            xbox_server_southcentralus США, Техас
+            xbox_server_southindia Південна Індія
+            xbox_server_swedencentral Швеція
+            xbox_server_uksouth Південь Британії
+            xbox_server_unavailable недоступний
+            xbox_server_westcentralus США, Вайомінг
+            xbox_server_westeurope Західна Європа
+            xbox_server_westus США, Каліфорнія
+            xbox_server_westus2 США, Вашингтон
+            xbox_server_westus3 США, Аризона
             xbox_settings_bitrate_help Скільки даних за секунду консоль може надсилати щонайбільше. Більше значення дає чіткіше зображення, менше підходить для слабкої мережі. Консоль може надсилати менше, ніж дозволено.
             xbox_settings_format Формат відео
             xbox_settings_format_help XBOX надсилає зображення в цьому форматі. Змінити його не можна.
@@ -1039,6 +1300,7 @@ enum XboxTexts {
             xbox_menu_remove 从开始屏幕移除
             xbox_menu_sleep 睡眠模式
             xbox_menu_sleep_failed 主机未进入睡眠。串流继续。
+            xbox_microphone_refused XBOX 未接受麦克风。串流将在没有麦克风的情况下继续。
             xbox_name XBOX
             xbox_notice_console 非官方社区应用，与Microsoft没有关联，也未获其认可。“XBOX”是Microsoft集团公司的商标。
             xbox_problem_off %1$@已完全关机。请按主机按钮开机。若要下次远程唤醒，请将其设为睡眠模式。
@@ -1052,6 +1314,34 @@ enum XboxTexts {
             xbox_problem_unreachable_title 主机没有响应
             xbox_refreshed 主机列表已是最新
             xbox_removed 已移除：%1$@
+            xbox_server 服务器
+            xbox_server_australiaeast 澳大利亚，悉尼
+            xbox_server_australiasoutheast 澳大利亚，墨尔本
+            xbox_server_brazilsouth 巴西
+            xbox_server_centralindia 印度中部
+            xbox_server_centralus 美国，艾奥瓦
+            xbox_server_chilecentral 智利
+            xbox_server_eastus 美国，弗吉尼亚
+            xbox_server_eastus2 美国，弗吉尼亚 2
+            xbox_server_gone 你的帐户不再提供“%1$@”。将使用自动服务器。
+            xbox_server_help “自动”由 Microsoft 选择服务器。你也可以手动选择其他服务器；如果它拒绝某个游戏，则使用自动服务器。\n\n打开 XBOX 设置期间，DELOS 会测量到 Microsoft 数据中心的线路。数字只是往返时间，并非全部延迟：画面处理和家中网络还会增加延迟。
+            xbox_server_japaneast 日本
+            xbox_server_koreacentral 韩国
+            xbox_server_mexicocentral 墨西哥
+            xbox_server_northcentralus 美国，伊利诺伊
+            xbox_server_refused “%1$@”拒绝了该游戏。暂时使用自动服务器。
+            xbox_server_refuses 已拒绝
+            xbox_server_silent 无响应
+            xbox_server_southcentralus 美国，得克萨斯
+            xbox_server_southindia 印度南部
+            xbox_server_swedencentral 瑞典
+            xbox_server_uksouth 英国南部
+            xbox_server_unavailable 不可用
+            xbox_server_westcentralus 美国，怀俄明
+            xbox_server_westeurope 西欧
+            xbox_server_westus 美国，加利福尼亚
+            xbox_server_westus2 美国，华盛顿
+            xbox_server_westus3 美国，亚利桑那
             xbox_settings_bitrate_help 主机每秒最多可发送的数据量。越高画面越清晰，越低越适合较弱的网络。主机发送的可能少于允许的量。
             xbox_settings_format 视频格式
             xbox_settings_format_help XBOX以此格式发送画面，无法更改。

@@ -100,6 +100,7 @@ package final class LiveXbox: XboxSource {
     #if DELOS_XBOX_CLOUD
     package let library: XboxLiveLibrary
     package let consoleGames = XboxService.consoleGames
+    package let servers = XboxService.servers
     #endif
 
     private init(_ service: XboxService) {
@@ -109,6 +110,7 @@ package final class LiveXbox: XboxSource {
         self.library = library
         let forgetMore: @MainActor () async -> Void = {
             XboxService.consoleGames.forget()
+            XboxService.servers.forget()
             await library.forget()
         }
         #else

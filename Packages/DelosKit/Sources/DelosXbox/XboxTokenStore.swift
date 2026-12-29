@@ -11,6 +11,8 @@ protocol XboxStore: AnyObject, Sendable {
     /// Stands for the signed-in account where something of DELOS's own is kept per account: a hash, not its id. Nil when signed out or not
     /// known yet.
     var account: String? { get set }
+    /// The cloud's server that account chose, by the service's name for it; nil: the service's default.
+    var server: String? { get set }
     /// A random id of this installation, sent on the message channel (8.1).
     var installID: String { get }
 }
@@ -77,6 +79,11 @@ final class XboxTokenStore: XboxStore, @unchecked Sendable {
     var account: String? {
         get { records["account"]?.string }
         set { records["account"] = newValue.map(Json.text) }
+    }
+
+    var server: String? {
+        get { XboxPrefs.server(XboxPrefs.prefs(), account) }
+        set { XboxPrefs.setServer(XboxPrefs.prefs(), account, newValue) }
     }
 
     var pendingSession: String? {

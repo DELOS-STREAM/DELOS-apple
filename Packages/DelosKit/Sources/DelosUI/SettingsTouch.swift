@@ -25,7 +25,7 @@ enum RowTouch: Equatable {
     static func of(_ value: SettingValue, wasFocused: Bool, enabled: Bool, canPopup: Bool = true) -> RowTouch {
         switch value {
         case .info: return .none
-        case .action, .text, .appSettings: return enabled ? .activate : .error
+        case .action, .text, .appSettings, .list: return enabled ? .activate : .error
         case .toggle, .choice, .slider: break
         }
         guard wasFocused else { return .focusOnly }
@@ -41,12 +41,15 @@ enum RowTouch: Equatable {
 /// Which popover a row opens on its second tap.
 enum RowPopupKind: Equatable {
     case options, slider
+    /// A list that changes while it is open (``RowList``).
+    case list
 
     /// A choice with something to list opens its options, a slider its popover; nothing else has one.
     static func of(_ row: SettingRow) -> RowPopupKind? {
         switch row.value {
         case .choice(_, let options, _): options.isEmpty ? nil : .options
         case .slider: .slider
+        case .list: .list
         case .toggle, .action, .text, .appSettings, .info: nil
         }
     }
@@ -232,6 +235,8 @@ struct RowPopoverPlacement: Equatable {
 enum RowPopoverLayout {
     /// The options list card.
     static let optionsWidth = 560.0
+    /// A list whose entries have a detail and a measured value.
+    static let listWidth = 760.0
     static let pad = 20.0, title = 36.0, option = 64.0, gap = 4.0
     /// The room around the list (RowPickerLogic.kt:113-118 · PickerLayout `LIST_ROOM`, `LIST_SIDE`): the focused option's 3 px ring
     /// plus what keeps it ``FocusSpacing/air`` from the card's edge (docs/DESIGN_SYSTEM.md L13): beside it, and under the last option
@@ -273,13 +278,13 @@ enum RowPopoverLayout {
     static func listHeight(count: Int) -> Double { count <= 0 ? 0 : Double(count) * (option + optionGap) + 2 * listRoom }
 
     /// The card of an options list: [count] options, the card as tall as they need within the room.
-    static func options(row: CGRect, count: Int, stage: CGSize, top: Double? = nil, bottom: Double? = nil, side: Double = sideMargin)
+    static func options(row: CGRect, count: Int, stage: CGSize, top: Double? = nil, bottom: Double? = nil, side: Double = sideMargin, width: Double = optionsWidth)
         -> (placement: RowPopoverPlacement, list: Double) {
         let area = ContextMenuLayout.area(stageHeight: stage.height)
         let top = top ?? area.top, bottom = bottom ?? area.bottom
         let room = Swift.max(stage.height - top - bottom - chrome, option)
         let list = Swift.min(listHeight(count: count), room)
-        return (place(row: row, width: optionsWidth, height: chrome + list, stage: stage, top: top, bottom: bottom, side: side), list)
+        return (place(row: row, width: width, height: chrome + list, stage: stage, top: top, bottom: bottom, side: side), list)
     }
 
     /// The card of the slider popover.

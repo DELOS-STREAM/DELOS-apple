@@ -31,13 +31,13 @@ Names, numbers and tests are those of DELOS for Android (`com.limelight.xbox`); 
 | `CDelosXbox` | `xs_transport.h` | DELOS's C core: RTP to whole H.264 pictures, repeated packets, keyframe requests, the bitrate asked for, the input channel. Byte for byte the files of DELOS for Android |
 | `DelosXbox` | `XboxHttp`, `XboxClock`, `XboxStop`, `XboxJob`, `XboxJson`, `XboxLog` | Calls, time, stopping, JSON and the log that hides what is personal |
 | | `XboxSignIn`, `XboxTokens`, `XboxTokenStore`, `XboxRecords`, `XboxAccount`, `XboxProfile` | Sign-in with a code, the token chain, the kept account |
-| | `XboxApi`, `XboxConsoles`, `XboxCommands`, `XboxRegions` | The account's consoles, sleep, opening a game and what is installed, the cloud's regions |
+| | `XboxApi`, `XboxConsoles`, `XboxCommands`, `XboxRegions` | The account's consoles, sleep, opening a game and what is installed, the cloud's regions and the one that plays |
 | | `XboxSession`, `XboxLeftSessions` | One session from its start to its end; those the service was not yet told to end |
 | | `XboxRun`, `XboxSdp`, `XboxCandidates`, `XboxChannels`, `NativeXboxTransport` | The connected stream: offer and answer, the way to the console, the channels |
 | | `XboxConnection`, `XboxInput`, `XboxVideo`, `XboxSound`, `XboxRumblePlayer` | The stream with the app's decoder, sound, controllers and motors |
 | | `XboxPrefs`, `XboxStreamSettings`, `XboxQuality` | What the player chose and what is asked for |
 | | `XboxSource`, `XboxService` | What the interface sees of the account (`LiveXbox`), and the parts a stream shares with it |
-| | `Cloud/` | The cloud: `XboxCloud` and `XboxCatalog` ask, `XboxLibraryStore` keeps, `XboxLiveLibrary` (`XboxLibrary` for the interface) brings both together; `XboxPlayTime`, `XboxHours`, `XboxGameFacts`, `XboxPlayed`; `XboxConsoleGames`: what is on the player's consoles |
+| | `Cloud/` | The cloud: `XboxCloud` and `XboxCatalog` ask, `XboxLibraryStore` keeps, `XboxLiveLibrary` (`XboxLibrary` for the interface) brings both together; `XboxPlayTime`, `XboxHours`, `XboxGameFacts`, `XboxPlayed`; `XboxConsoleGames`: what is on the player's consoles; `XboxServers`: the cloud's servers, the way to them and the player's choice |
 | | `Fakes/` | Debug builds only: invented accounts and games for previews, no network |
 
 `DelosUI` depends on `DelosXbox`; nothing below it does.
@@ -53,6 +53,7 @@ sides go round with L1 and R1 and with a swipe, two end at each other as before.
 | `XboxStartSide`, `XboxStartFocus`, `XboxAccountCircle`, `XboxLines` | The consoles and the account, the switch between the halves (L2, R2; it takes the focus on Apple TV only), where the focus goes, what a line says |
 | `XboxPages` | Signing in by code and QR, the account's consoles, the page of a problem (`XboxProblemPage`) |
 | `XboxSettings`, `XboxSideMenu` | The console settings with XBOX's own rows (`ConsoleSettingsKind`), the side menu |
+| `XboxServerRow`, `LiveList`, `ReadingView` | The row Server, a list whose entries change while it is open, a value that is still measured |
 | `XboxHandOver`, `XboxLauncher` | Everything that starts a console or opens the library goes through here |
 | `XboxLiveStream`, `ConsoleStreamTarget` | A stream as `StreamSteps` for `StreamScreen`, with the menu's Sleep mode or Quit game (`StreamMenuVariant.xbox`) |
 | `XboxWave`, `XboxBackground` | The wave behind the side at 30 pictures a second in a layer of its own; one still picture with reduced motion and in the light look |
@@ -99,6 +100,16 @@ counting as before does not know the game yet and never sets the time back; afte
 The cloud is asked for 720 lines as "720" and then as "720HQ", because some regions ignore the second (`XboxQuality.requests`); a picture that stays
 larger for six seconds is asked for as "720" once more, on a console too.
 
+The row Server of the settings (tab Network) has Automatic, which is the server Microsoft gives, or one of those the login lists. The way to them is
+measured while the settings are open, once the page has come in: the server in use first, then the likely nearest, eight at once, five seconds at
+most for each. The number is the shortest of three connections to Azure in the same region, there and back; nothing is sent over them. The page
+does the measuring, so closing the list cuts nothing off; leaving the settings or the start of a stream does, and the numbers go with the settings.
+The list is sorted once, when all numbers are in, and the focused entry stays where it is on the screen. Numbers older than a minute are measured
+again in their places when the list opens. The choice is kept for each account and stands in the list without a network too. A server that is not
+offered any more, or that refused a start, does not play: Automatic does, and the row's help says why. A refusal counts, for 30 minutes, only once
+Automatic started the same game (`XboxSession.start`); the stream then says it. A game that runs elsewhere is looked for on the chosen server and
+on Microsoft's own.
+
 A session belongs to the account that started it: its last grant is kept in memory and ends it, also after that account signed out. A console's start
 that the player leaves goes on without him, and the session it makes is ended.
 
@@ -110,6 +121,7 @@ What Debug builds take (with `-DelosDemo YES`; [BUILDING.md](BUILDING.md) has th
 | `-DelosXboxHalf cloud`, `-DelosXboxCloud NO`, `-DelosXboxWalk YES` | The cloud's half; a build without the cloud; a sign-in that goes on by itself |
 | `-DelosXbox NO` | The two sides of a build without this part |
 | `-DelosScreen xbox-notice`, `xbox-code`, `xbox-consoles`, `xbox-settings`, `xbox-problem` | One page (`-DelosXboxProblem <case>`) |
+| `-DelosXboxServers <state>` | The servers of the settings: `later` (measured one after another), `gone`, `refused`, `chosen` |
 | `-DelosScreen xboxcloud` | The cloud's page, `-DelosXboxLibrary <state>` its library (`XboxLibraryFake`: `ready`, `opening`, `failed`, `offline`, `no_plan`, `hours_none`, `wait_long`, `other_game`, `same_game`, …), `-DelosXboxInstalled <answer>` what the consoles have (`yes`, `no`, `unknown`, `late`, `mixed`) |
 | `-DelosScreen xbox-stream` | A stream without a console (`XboxStreamDemo`: `-DelosXboxStream`, `-DelosXboxStreamCloud`, `-DelosXboxStreamRests`; a cloud game shows the hours of `-DelosXboxLibrary` in its menu) |
 

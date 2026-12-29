@@ -181,8 +181,9 @@ final class XboxLiveStream: StreamSteps, PlayStationStreamActions {
             case .queue(let minutes): L("xbox_cloud_wait", minutes)
             case .idle: L("xbox_idle_warning")
             case .openRefused: L("xbox_open_refused")
+            case .serverRefused(let name): L("xbox_server_refused", XboxServerNames.name(name))
             #else
-            case .queue, .idle, .openRefused: nil
+            case .queue, .idle, .openRefused, .serverRefused: nil
             #endif
             }
             if let text { emit.yield(.notice(text)) }

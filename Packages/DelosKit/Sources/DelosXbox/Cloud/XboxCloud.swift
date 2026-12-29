@@ -138,7 +138,7 @@ final class XboxCloud: Sendable {
 
     private func list(_ offering: XboxOffering, _ step: String, _ path: String) throws(XboxException) -> [XboxTitle] {
         let api = apis[offering]!
-        let o = try api.send(step, "GET", "\(api.cloudBase())/\(path)", limitMs: Self.listLimitMs).objectOrFail(step, log)
+        let o = try api.send(step, "GET", "\(tokens.home(offering).base)/\(path)", limitMs: Self.listLimitMs).objectOrFail(step, log)
         let entries = o.children("results")
         let found = entries.compactMap { XboxTitle.read(offering, $0) }
         log.line("\(step) (\(offering.id)): \(o.long("totalItems").map { "\($0)" } ?? "no") stated, \(entries.count) sent, more to come \(XboxTitle.yes(o.text("continuationToken") != nil))")
@@ -189,7 +189,8 @@ final class XboxCloud: Sendable {
     static let cloud: [XboxOffering] = [.cloud, .cloudFree]
     /// The whole catalogue is an answer of some megabytes.
     private static let listLimitMs: Int64 = 40_000
-    private static let forAll: Set<XboxFailure> = [.noNetwork, .signedOut, .cancelled]
+    /// The failures of one login that are the other's as well.
+    static let forAll: Set<XboxFailure> = [.noNetwork, .signedOut, .cancelled]
 
     static func wait(_ api: XboxApi, _ titleID: String, _ log: XboxLog) throws(XboxException) -> Int64? {
         let step = "waiting time"

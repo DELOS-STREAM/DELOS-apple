@@ -25,6 +25,7 @@ Xbox/XboxPages.swift | clock | 1 | bounded: one text once a second while a sign-
 Xbox/Cloud/XboxCloudInfo.swift | mask | 1 | bounded: the page's fade as Game info's, one pass while it scrolls
 Xbox/Cloud/XboxCloudScreen.swift | mask | 1 | light: the plain fade of the covers' ends instead of the dissolve; the page jumps there, so it is drawn again only then
 Xbox/Cloud/XboxCloudOpening.swift | clock | 1 | bounded: a thin ring that turns while the first opening waits for its first count
+Reading.swift | clock | 1 | off: LightLook.loops, the ring with its dot at rest; elsewhere only while a value is measured
 AmbientPreview.swift | clock | 1 | off: LightLook.loops, the settled light
 AmbientPreview.swift | blur | 2 | bounded: a still picture in the help panel of the Ambient mode rows, drawn when a value changes
 

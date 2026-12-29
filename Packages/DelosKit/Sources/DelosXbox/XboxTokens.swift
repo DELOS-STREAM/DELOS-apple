@@ -199,7 +199,10 @@ package final class XboxTokens: @unchecked Sendable {
     #endif
 
     /// The region of `offering` that plays: the chosen one, else the service's default.
-    func region(_ offering: XboxOffering) throws(XboxException) -> XboxRegion { XboxRegions.of(try streaming(offering).regions, clock.now()) }
+    func region(_ offering: XboxOffering) throws(XboxException) -> XboxRegion { XboxRegions.of(try streaming(offering).regions, store.server, clock.now()) }
+
+    /// The service's own region of `offering`: the lists are the same everywhere, and a chosen region that refuses must not take them away.
+    func home(_ offering: XboxOffering) throws(XboxException) -> XboxRegion { XboxRegions.home(try streaming(offering).regions) }
 
     func refuse(_ region: XboxRegion) { XboxRegions.refuse(region, clock.now()) }
 

@@ -17,6 +17,9 @@ package final class XboxService: Sendable {
     private let owner: Later<XboxTokens>
 
     #if DELOS_XBOX_CLOUD
+    /// The choice of the cloud's server.
+    @MainActor package static let servers = XboxLiveServers(tokens: { shared.tokens }, store: shared.store, clock: SystemXboxClock(), log: shared.log)
+
     /// What is installed on the account's consoles.
     @MainActor package static let consoleGames = XboxLiveConsoleGames(SystemXboxClock(), shared.log) { id throws(XboxException) in
         try XboxCommands(http: shared.http, tokens: shared.tokens, log: shared.log).games(id)

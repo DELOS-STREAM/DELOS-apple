@@ -20,6 +20,15 @@ package enum XboxPrefs {
     package static let auto = "auto"
     package static let sizes = [auto, "720", "1080", "1440"]
 
+    /// The cloud's server the `account` chose (``XboxStore/account``), each account its own; nil: Microsoft's choice.
+    static func server(_ prefs: UserDefaults, _ account: String?) -> String? { prefs.string(forKey: serverKey(account)) }
+
+    static func setServer(_ prefs: UserDefaults, _ account: String?, _ server: String?) {
+        if let server { prefs.set(server, forKey: serverKey(account)) } else { prefs.removeObject(forKey: serverKey(account)) }
+    }
+
+    private static func serverKey(_ account: String?) -> String { "xbox_server_\(account ?? "")" }
+
     package static let minBitrateKbps = 2_000
     /// Nobody has seen an XBOX send more, at any size. A higher value of an older file is read as this.
     package static let maxBitrateKbps = 30_000

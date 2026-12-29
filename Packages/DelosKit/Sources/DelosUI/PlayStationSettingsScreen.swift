@@ -36,6 +36,8 @@ struct ConsoleSettingsKind {
     let note: String
     /// A row only this console has; nil: one of the shared rows.
     var own: (_ key: String) -> SettingRow? = { _ in nil }
+    /// The list such a row opens (``SettingValue/list(label:reading:)``).
+    var list: (_ row: SettingRow) -> RowList? = { _ in nil }
     /// Changes such a row by [step], or to the option [pick]; false: a shared row.
     var change: (_ row: SettingRow, _ step: Int, _ pick: Int?) -> Bool = { _, _, _ in false }
 
@@ -255,7 +257,7 @@ struct PlayStationSettingsScreen: View {
             }
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
-                    row: row, kind: popup.kind, focus: popup.focus, anchor: rowFrames[row.id] ?? .zero, slider: popup.slider,
+                    row: row, kind: popup.kind, focus: popup.focus, anchor: rowFrames[row.id] ?? .zero, slider: popup.slider, list: popup.list,
                     onPick: { index in pick(row, index) }, onClose: closePopup)
             }
         }
@@ -387,7 +389,7 @@ struct PlayStationSettingsScreen: View {
         case .options:
             guard let focused, focused.enabled, RowPopupKind.of(focused) != nil else { return false }
             layers?.feedback?.play(.menuOpen)
-            popup = RowPopupState.open(focused) { value in slide(focused.id, value) }
+            popup = RowPopupState.open(focused, list: kind.list(focused)) { value in slide(focused.id, value) }
             return true
         default: return false
         }
@@ -438,6 +440,11 @@ struct PlayStationSettingsScreen: View {
     /// A or a click: a switch flips, a choice or a slider steps on.
     private func activate(_ row: SettingRow) {
         guard row.enabled else { layers?.feedback?.play(.error); return }
+        if case .list = row.value {
+            layers?.feedback?.play(.menuOpen)
+            popup = RowPopupState.open(row, list: kind.list(row)) { _ in }
+            return
+        }
         change(row, 1)
     }
 

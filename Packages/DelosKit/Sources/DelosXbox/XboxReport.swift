@@ -85,8 +85,7 @@ final class XboxReport {
         add("Test: \(name), identity \(settings.identity.os), offer \(settings.offer.rawValue)")
         add("Session: \(Self.counted(states, " → "))")
         if let region {
-            let refused = XboxRegions.chosen.map { $0 != region.name } == true
-            add("Region: \(XboxLog.code(region.name) ?? "?")\(region.isDefault ? ", the service's default" : ", chosen")\(refused ? ", because the chosen one refused" : "")")
+            add("Region: \(XboxLog.code(region.name) ?? "?")\(region.isDefault ? ", the service's default" : ", chosen")")
         }
         if let startMs { add("Start: ready after \(startMs / 1000) s, \(queueMs / 1000) s of it in the queue") }
         if !links.isEmpty { add("Connection: \(links.map(\.rawValue).joined(separator: " → "))") }

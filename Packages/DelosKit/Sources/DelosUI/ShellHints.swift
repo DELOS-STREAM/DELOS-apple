@@ -154,7 +154,7 @@ enum ShellHints {
         let menu = hint(.menuLeft, L("shell_hint_menu"))
         if let cancellable = c.portalCancellable { return cancellable ? [hint(.east, L("shell_hint_cancel"))] : [] }
         switch c.screenHints.rowPopup {
-        case .options?: return [select, hint(.east, L("shell_hint_close"))]
+        case .options?, .list?: return [select, hint(.east, L("shell_hint_close"))]
         case .slider?: return [adjust, hint(.south, L("shell_hint_done")), hint(.east, L("shell_hint_close"))]
         case nil: break
         }
@@ -291,7 +291,7 @@ enum ShellHints {
         guard let row, row.enabled else { return false }
         switch row.value {
         case .slider, .choice: return true
-        case .toggle, .action, .text, .appSettings, .info: return false
+        case .toggle, .action, .text, .appSettings, .list, .info: return false
         }
     }
 

@@ -97,6 +97,8 @@ final class XboxSession: @unchecked Sendable {
     private let log: XboxLog
     /// The service did not confirm the end: somebody has to try again.
     private let notEnded: @Sendable () -> Void
+    /// The chosen server refused; the service's own plays.
+    private let serverRefused: @Sendable (String) -> Void
     private let waiting: (XboxQueue) -> Void
     private let left: XboxLeftSessions
     private var kept: XboxLeftSessions.Left?
@@ -113,6 +115,9 @@ final class XboxSession: @unchecked Sendable {
     }
     private var keepalive: (any XboxCloseable)?
 
+    /// Our own code: another device of the account plays.
+    private static let otherSession = "other_session"
+
     /// Every state seen, over all tries; a new try starts with "play".
     private(set) var states: [String] = []
 
@@ -124,8 +129,8 @@ final class XboxSession: @unchecked Sendable {
     var ended: String? { shared.withLock { $0.ended } }
 
     init(_ api: XboxApi, _ tokens: XboxTokens, _ store: any XboxStore, _ clock: any XboxClock, _ log: XboxLog, notEnded: @escaping @Sendable () -> Void = {},
-         waiting: @escaping (XboxQueue) -> Void = { _ in }) {
-        (self.api, self.tokens, self.clock, self.log, self.notEnded, self.waiting) = (api, tokens, clock, log, notEnded, waiting)
+         serverRefused: @escaping @Sendable (String) -> Void = { _ in }, waiting: @escaping (XboxQueue) -> Void = { _ in }) {
+        (self.api, self.tokens, self.clock, self.log, self.notEnded, self.serverRefused, self.waiting) = (api, tokens, clock, log, notEnded, serverRefused, waiting)
         left = XboxLeftSessions(store: store, log: log, clock: clock, api: { api.at($0) })
     }
 
@@ -137,22 +142,28 @@ final class XboxSession: @unchecked Sendable {
         if isCloud {
             title = target.id
             log.hide(title)
-            // A second one would end what plays on another device of the account: the player decides that before (XboxCloud)
-            if try !left.active(api.offering).isEmpty { throw XboxException(.refused, "active sessions", 200, "other_session") }
         }
         #endif
         let startedAt = clock.now()
         let limit = isCloud ? XboxStateMachine.cloudLimitMs : asleep ? XboxStateMachine.wakeLimitMs : XboxStateMachine.startLimitMs
-        var attempt = 0
+        var attempt = 0, looked = !isCloud, refused: XboxRegion?
         while true {
             attempt += 1
-            do {
+            do throws(XboxException) {
+                #if DELOS_XBOX_CLOUD
+                if !looked {
+                    // A second one would end what plays on another device of the account: the player decides that before (XboxCloud)
+                    if try !left.active(api.offering).isEmpty { throw XboxException(.refused, "active sessions", 200, Self.otherSession) }
+                    looked = true
+                }
+                #endif
                 try play(target, locale, timezoneOffsetMinutes)
                 try provision(limit)
                 break
             } catch {
-                if isCloud, Self.regionRefusals.contains(error.failure), try api.refuseRegion() {
+                if isCloud, Self.regionRefusals.contains(error.failure), error.code != Self.otherSession, let refusing = try api.leaveRegion() {
                     log.line("start: the chosen region refused (\(error)), now the service's default")
+                    refused = refusing
                     delete()
                     continue
                 }
@@ -163,6 +174,11 @@ final class XboxSession: @unchecked Sendable {
                 delete()
                 try clock.sleep(Self.retryMs)
             }
+        }
+        // Only now it is known that it was the region, not the account or the game: it rests, and the player is told
+        if let refused {
+            tokens.refuse(refused)
+            serverRefused(refused.name)
         }
         startMs = clock.now() - startedAt
         startKeepalive(Self.keepaliveMs)
