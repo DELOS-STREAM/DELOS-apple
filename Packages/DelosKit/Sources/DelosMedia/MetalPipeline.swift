@@ -238,7 +238,7 @@ final class MetalPipeline: @unchecked Sendable {
                 arrival = nil
                 return nil
             }
-            return LaunchArrival.shouldActivate(opening) ? LaunchArrival.pose(opening: opening) : nil
+            return LaunchArrival.shouldActivate(opening, from: run.from) ? LaunchArrival.pose(opening: opening) : nil
         }
 
         var upscalerActive: Bool { upscaler.enabled && !upscalerFailed }
@@ -932,9 +932,9 @@ final class MetalPipeline: @unchecked Sendable {
     }
 
     /// Starts the launch scene's arrival now on the renderer's clock; it lasts `duration` seconds (the exit's).
-    func startArrival(duration: Double) {
+    func startArrival(duration: Double, hidden: Bool = true) {
         let now = clock()
-        state.withLock { $0.arrival = ArrivalRun(start: now, duration: duration) }
+        state.withLock { $0.arrival = ArrivalRun(start: now, duration: duration, from: hidden ? LaunchArrival.activateAt : 0) }
     }
 
     /// Ends the arrival at once: the next refresh draws the picture plainly.

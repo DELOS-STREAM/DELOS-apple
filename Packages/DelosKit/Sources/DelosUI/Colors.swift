@@ -148,6 +148,9 @@ public struct DelosColors: Equatable, Sendable {
     public internal(set) var fill = RGBA.black
     public internal(set) var onFill = RGBA.white
     public internal(set) var progress = RGBA.black
+    /// The hue of the full keyboard's Hide key, a tint of its own (`Colors.kt · tintHue`); PlayStation has no violet, so there a blue.
+    var tintHue: Double { playStationTint ?? accent3Hue + 30 }
+    private var playStationTint: Double?
     /// The far end of a gradient that begins in the main colour (``accent`` or ``fill``): ``accent2``, except where the two would mix to grey
     /// (PlayStation; `Colors.kt · gradientEnd`).
     public internal(set) var gradientEnd = RGBA.black
@@ -180,7 +183,7 @@ public struct DelosColors: Equatable, Sendable {
     static let playStationStats = DelosColors(playStation: (), bg: hsl(220, 25, 7)).overVideo
 
     private init(playStation: Void, bg: RGBA = hsl(220, 85, 7)) {
-        dark = true; materialYou = false
+        dark = true; materialYou = false; playStationTint = 220
         baseHue = 220; accentHue = 212; accent2Hue = 41; accent3Hue = 212; baseSat = Palette.delos.baseSat
         self.bg = bg; bg2 = hsl(218, 80, 12)
         surface = hsl(216, 60, 16, 0.72); surface2 = hsl(214, 62, 21, 0.84); surface3 = hsl(214, 58, 25, 0.94)
@@ -233,14 +236,14 @@ public struct DelosColors: Equatable, Sendable {
 
     /// `PsShell.kt:37 · LIGHT`.
     private init(playStationLight: Void) {
-        dark = false; materialYou = false
+        dark = false; materialYou = false; playStationTint = 222
         baseHue = 212; accentHue = 212; accent2Hue = 41; accent3Hue = 216; baseSat = Palette.delos.baseSat
         bg = hsl(212, 78, 96); bg2 = hsl(213, 70, 91)
         surface = hsl(212, 80, 99, 0.76); surface2 = hsl(212, 80, 99.5, 0.92); surface3 = hsl(212, 70, 99, 0.97)
         line = hsl(214, 60, 30, 0.15)
         text = hsl(218, 62, 12); text2 = hsl(216, 36, 29); text3 = hsl(214, 24, 40)
         accent = hsl(212, 100, 40); accent2 = RGBA(red: 0xB5 / 255, green: 0x85 / 255, blue: 0x1A / 255); accent3 = hsl(216, 90, 26)
-        accentText = hsl(212, 100, 38); accent2Text = RGBA(red: 0x6F / 255, green: 0x51 / 255, blue: 0x11 / 255); accent3Text = accent3
+        accentText = hsl(212, 100, 38); accent2Text = RGBA(red: 0x5D / 255, green: 0x44 / 255, blue: 0x0E / 255); accent3Text = accent3
         onAccent = .white; onAccent2 = .white; onAccent3 = .white
         glow = hsl(212, 100, 50, 0.34); scrim = hsl(213, 58, 34, 0.3)
         makeLegible(gradientEnd: hsl(203, 100, 34))

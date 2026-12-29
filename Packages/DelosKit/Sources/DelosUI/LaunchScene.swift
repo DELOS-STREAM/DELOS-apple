@@ -32,7 +32,7 @@ final class LaunchDirector {
     @ObservationIgnored private let sound = LaunchSound.hold()
     /// Of the opening, where the stream's picture is first seen: a tunnel ends in the dark before it; every other scene gives way from the start
     /// (`LaunchOverlay.kt · launchPictureFrom`).
-    private var pictureFrom: Double { tunnel == nil ? 0 : LaunchLook.opensAt }
+    private var pictureFrom: Double { run.seen ? LaunchLook.opensAt : 0 }
     /// When each step of the start came, for the log (`LaunchOpening.kt · line`).
     @ObservationIgnored private var connectedAt: Double?
     @ObservationIgnored private var openedAt: Double?
@@ -68,11 +68,13 @@ final class LaunchDirector {
         timeline.update(at: Self.now())
         if case .opening = timeline.phase, case .awaitingStream = previous {
             opens = true
+            // Without a tunnel to be seen the calm scene stands in, and stays
+            run.standsIn = !run.seen
             openedAt = Self.now()
             onOpening?()
         }
         if opens { sound.opening(timeline.opening(at: Self.now()), from: pictureFrom) }
-        if let seconds = timeline.arrivalSeconds(since: previous) { renderer?.startArrival(duration: seconds) }
+        if let seconds = timeline.arrivalSeconds(since: previous) { renderer?.startArrival(duration: seconds, hidden: pictureFrom > 0) }
         if line != timeline.currentLine { line = timeline.currentLine }
         if !timeline.isActive { stop() }
     }

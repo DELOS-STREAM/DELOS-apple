@@ -133,8 +133,8 @@ public final class MetalRenderer: VideoRenderer {
         sink?.flush()
     }
 
-    public func startArrival(duration: Double) {
-        pipeline.startArrival(duration: duration)
+    public func startArrival(duration: Double, hidden: Bool) {
+        pipeline.startArrival(duration: duration, hidden: hidden)
     }
 
     public func cancelArrival() {

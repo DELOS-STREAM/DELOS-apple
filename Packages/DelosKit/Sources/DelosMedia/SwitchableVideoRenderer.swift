@@ -122,7 +122,7 @@ public final class SwitchableVideoRenderer: VideoRenderer, DecodedPictureSource 
         renderer.detached()
     }
 
-    public func startArrival(duration: Double) { current.startArrival(duration: duration) }
+    public func startArrival(duration: Double, hidden: Bool) { current.startArrival(duration: duration, hidden: hidden) }
     public func cancelArrival() { current.cancelArrival() }
 
     public func setScaleMode(_ mode: VideoScaleMode) {

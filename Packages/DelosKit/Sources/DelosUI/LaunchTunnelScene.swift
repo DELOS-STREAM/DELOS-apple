@@ -57,7 +57,7 @@ private struct TunnelSurface {
     let onCovered: @MainActor () -> Void
 
     @MainActor fileprivate func update(_ view: TunnelView) {
-        view.show(tunnel, run.step(time: time, progress: progress, opening: opening, text: text), colours, onCovered: onCovered)
+        view.show(tunnel, run, run.step(time: time, progress: progress, opening: opening, text: text), colours, onCovered: onCovered)
     }
 }
 
@@ -84,6 +84,7 @@ private final class TunnelView: PlatformView {
     private var output: TunnelRenderer.Output?
     private var onCovered: (@MainActor () -> Void)?
     private var last: (frame: TunnelFrame, colours: TunnelColours)?
+    private var run: LaunchTunnelRun?
     /// The first frame did not come in time: the tunnel fades in over the calm scene instead of appearing.
     private var late = false
     /// A tunnel that comes this long after its scene was not ready (`LaunchTunnelScene.android.kt:43 · LATE_MS`).
@@ -132,8 +133,9 @@ private final class TunnelView: PlatformView {
         if changed { draw() }
     }
 
-    func show(_ tunnel: LaunchTunnel, _ frame: TunnelFrame, _ colours: TunnelColours, onCovered: @escaping @MainActor () -> Void) {
+    func show(_ tunnel: LaunchTunnel, _ run: LaunchTunnelRun, _ frame: TunnelFrame, _ colours: TunnelColours, onCovered: @escaping @MainActor () -> Void) {
         self.onCovered = onCovered
+        self.run = run
         if output?.tunnel != tunnel {
             output?.release()
             let output = TunnelRenderer.Output(tunnel: tunnel, layer: metal) { [weak self] in self?.arrived() }
@@ -159,6 +161,8 @@ private final class TunnelView: PlatformView {
     }
 
     private func arrived() {
+        guard run?.standsIn != true else { return setOpacity(0) }
+        run?.seen = true
         let fade = late ? Motion.fade / 1000 : 0
         if late {
             setOpacity(1)

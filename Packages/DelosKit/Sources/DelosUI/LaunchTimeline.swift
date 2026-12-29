@@ -124,6 +124,10 @@ final class LaunchTunnelRun {
     private(set) var travel: Double
     private(set) var smoothed: Double
     private var last: Double?
+    /// The tunnel was drawn and hides the picture.
+    var seen = false
+    /// The scene opened before a tunnel was there: none comes over the picture any more (`LaunchOverlay.kt · standsIn`).
+    var standsIn = false
 
     init(travel: Double = 0, smoothed: Double = 0) {
         self.travel = travel
@@ -290,7 +294,7 @@ struct LaunchTimeline {
     var openingSeconds: Double { reducedMotion ? LaunchLook.reducedOpeningSeconds : LaunchLook.openingSeconds }
 
     /// How long the picture's arrival lasts when the exit began since [previous], the phase before the last update: the
-    /// exit's whole time, over which the renderer runs it on its own clock (`VideoRenderer.startArrival(duration:)`).
+    /// exit's whole time, over which the renderer runs it on its own clock (`VideoRenderer.startArrival(duration:hidden:)`).
     /// Nil when the exit did not begin then, and always with reduced motion, which has no arrival (`StreamLoader` of
     /// DELOS for Android keeps the effect off and only the plain fades run).
     func arrivalSeconds(since previous: Phase) -> Double? {

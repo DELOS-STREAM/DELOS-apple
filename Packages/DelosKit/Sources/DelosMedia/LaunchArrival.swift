@@ -25,9 +25,10 @@ enum LaunchArrival {
     /// The RGB split's peak in source pixels.
     static let chromatic = 9.0
 
-    /// Whether the pass runs at [opening]: from ``activateAt`` until the opening is complete.
-    static func shouldActivate(_ opening: Double) -> Bool {
-        opening.isFinite && opening >= activateAt && opening < 1
+    /// Whether the pass runs at [opening]: from [from] until the opening is complete. Where no tunnel hides the picture that is its start: the
+    /// picture would else stand plain and leap into its zoom (`LaunchOpening.kt · open`).
+    static func shouldActivate(_ opening: Double, from: Double = activateAt) -> Bool {
+        opening.isFinite && opening >= from && opening < 1
     }
 
     /// The pose at [opening]. Negative, invalid and complete openings give the exact identity.
@@ -66,6 +67,8 @@ struct ArrivalPose: Equatable, Sendable {
 struct ArrivalRun: Equatable, Sendable {
     var start: Double
     var duration: Double
+    /// The opening the pass runs from (``LaunchArrival/shouldActivate(_:from:)``).
+    var from = LaunchArrival.activateAt
 
     /// The exit's opening at [time]: 0 at the start, 1 at the end.
     func opening(at time: Double) -> Double {

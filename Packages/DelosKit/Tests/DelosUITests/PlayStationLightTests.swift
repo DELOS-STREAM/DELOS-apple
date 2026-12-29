@@ -12,7 +12,7 @@ import Testing
         #expect(light.baseHue == 212 && light.accentHue == 212 && light.accent2Hue == 41 && light.accent3Hue == 216)
         // The approved values read as they are: the readability pass changes none of them
         #expect(light.text2 == hsl(216, 36, 29) && light.text3 == hsl(214, 24, 40))
-        #expect(light.accentText == hsl(212, 100, 38) && light.accent2Text == RGBA(red: 0x6F / 255, green: 0x51 / 255, blue: 0x11 / 255) && light.accent3Text == light.accent3)
+        #expect(light.accentText == hsl(212, 100, 38) && light.accent2Text == RGBA(red: 0x5D / 255, green: 0x44 / 255, blue: 0x0E / 255) && light.accent3Text == light.accent3)
         #expect(light.onAccent == .white && light.onAccent2 == .white && light.onAccent3 == .white)
     }
 
@@ -149,6 +149,21 @@ import Testing
             #expect(near(0) { r, g, b in b > g + 5 && g > r + 25 }, "blue at \(x)")
             #expect(near(1) { r, g, b in r > g + 15 && g > b + 40 }, "gold at \(x)")
         }
+    }
+
+    /// The settings rows' icons at rest are the gold at .62 of itself (`ReadableColorsTest.kt`).
+    @Test func theLightSidesRestingIconsRead() {
+        for under in [light.bg, light.bg2, light.surface.over(light.bg), light.surface2.over(light.bg), light.surface3.over(light.bg)] {
+            let icon = light.accent2Text.opacity(0.62).over(under)
+            #expect(Legibility.contrast(Legibility.luminance(icon), Legibility.luminance(under)) >= Legibility.minMark)
+        }
+    }
+
+    /// The Hide key of the full keyboard is a tint of its own on every palette, and a blue here (`KeyboardPalette.kt`).
+    @Test func theSideHasNoViolet() {
+        #expect(KeyboardPalette(dark).hide == hsl(220, 28, 18) && KeyboardPalette(light).hide == hsl(222, 40, 92))
+        let delos = DelosColors(palette: .delos, dark: true)
+        #expect(KeyboardPalette(delos).hide == hsl(delos.accent3Hue + 30, 28, 18))
     }
 
     /// The shadow of small glass lies under its lower edge, outside its shape.

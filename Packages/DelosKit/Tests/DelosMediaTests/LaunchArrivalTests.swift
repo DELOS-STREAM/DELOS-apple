@@ -285,6 +285,16 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
         #expect(tick(s, at: 1 + 2.3) == s.plain)
     }
 
+    /// Where no tunnel hides the picture it moves from the start of the opening.
+    @Test func aPictureThatIsSeenArrivesFromTheStart() throws {
+        let s = try setup()
+        defer { s.pipeline.invalidate() }
+        s.clock.set(1)
+        s.pipeline.startArrival(duration: 2.2, hidden: false)
+        #expect(tick(s, at: 1 + 0.01 * 2.2) != s.plain)
+        #expect(tick(s, at: 1 + 2.2) == s.plain)
+    }
+
     @Test func aCancelledArrivalShowsThePlainPictureAtTheNextRefresh() throws {
         let s = try setup()
         defer { s.pipeline.invalidate() }

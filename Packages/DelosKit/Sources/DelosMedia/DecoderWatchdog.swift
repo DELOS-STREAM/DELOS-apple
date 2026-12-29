@@ -110,7 +110,7 @@ public final class WatchdogVideoRenderer: VideoRenderer {
     @MainActor public func resize(to bounds: CGRect, scale: CGFloat) { renderer.resize(to: bounds, scale: scale) }
     @MainActor public func attached(to display: VideoDisplay) -> DisplayRefreshPlanner.Plan { renderer.attached(to: display) }
     @MainActor public func detached() { renderer.detached() }
-    public func startArrival(duration: Double) { renderer.startArrival(duration: duration) }
+    public func startArrival(duration: Double, hidden: Bool) { renderer.startArrival(duration: duration, hidden: hidden) }
     public func cancelArrival() { renderer.cancelArrival() }
     public func setScaleMode(_ mode: VideoScaleMode) { renderer.setScaleMode(mode) }
     public func setAmbient(_ settings: AmbientSettings) { renderer.setAmbient(settings) }

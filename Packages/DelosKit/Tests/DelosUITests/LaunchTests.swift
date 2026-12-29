@@ -335,7 +335,7 @@ private final class ArrivalRecorder: VideoRenderer, @unchecked Sendable {
     func presentationCounters() async -> VideoPresentationCounters? { nil }
     @MainActor var hostLayer: CALayer { CALayer() }
     @MainActor func resize(to bounds: CGRect, scale: CGFloat) {}
-    func startArrival(duration: Double) { calls.withLock { $0.append("start \(duration)") } }
+    func startArrival(duration: Double, hidden: Bool) { calls.withLock { $0.append("start \(duration) hidden \(hidden)") } }
     func cancelArrival() { calls.withLock { $0.append("cancel") } }
 }
 
@@ -357,7 +357,8 @@ private final class ArrivalRecorder: VideoRenderer, @unchecked Sendable {
         director.streamRuns()
         try await wait(upTo: 600) { !director.isActive }
         #expect(!director.isActive)
-        #expect(renderer.recorded == ["start 2.2"])
+        // No view drew the tunnel here: the calm scene stands in, and the picture is seen from the start
+        #expect(renderer.recorded == ["start 2.2 hidden false"])
     }
 
     /// A scene stopped before its exit ended (the stream failed or is being left) ends the arrival with it.
