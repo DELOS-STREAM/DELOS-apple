@@ -24,8 +24,6 @@ struct StreamScreen: View {
     /// Keeps what the stream menu changed (by Android's key) where its value comes from (``MenuSaveRule``: the app's own
     /// value, else the profile); nil for a PlayStation stream, which keeps its PlayStation settings.
     let keepSettings: (@MainActor ([String: StoredSetting]) -> Void)?
-    /// The profile's palette: the on-screen controls' pressed colour (``OscStyle``).
-    let palette: Palette
     /// A PlayStation console's stream instead of a PC app's (nil: a PC).
     let playStation: PlayStationStreamTarget?
     /// Another console's stream, whose steps are a part of their own.
@@ -52,7 +50,7 @@ struct StreamScreen: View {
     #endif
 
     init(
-        hostID: String, appID: Int, profileID: String? = nil, settings: StreamSettings, palette: Palette = .delos,
+        hostID: String, appID: Int, profileID: String? = nil, settings: StreamSettings,
         playStation: PlayStationStreamTarget? = nil, console: ConsoleStreamTarget? = nil, keepSettings: @escaping @MainActor ([String: StoredSetting]) -> Void = { _ in }
     ) {
         self.hostID = hostID
@@ -64,7 +62,6 @@ struct StreamScreen: View {
         #else
         self.settings = chosen
         #endif
-        self.palette = palette
         self.playStation = playStation
         self.console = console
         self.keepSettings = playStation == nil && console == nil ? keepSettings : nil
@@ -87,7 +84,7 @@ struct StreamScreen: View {
             if let controller, let renderer {
                 StreamContent(
                     controller: controller, renderer: renderer, focus: navigator.focus, hostID: hostID, appID: appID, settings: settings,
-                    palette: palette, sentFPS: Double(playStation?.request.fps ?? console?.settings.fps ?? settings.streamFPS(refreshRate: StreamDevice.current.maxFramesPerSecond)))
+                    sentFPS: Double(playStation?.request.fps ?? console?.settings.fps ?? settings.streamFPS(refreshRate: StreamDevice.current.maxFramesPerSecond)))
             }
         }
         .onAppear(perform: begin)
@@ -569,7 +566,6 @@ struct StreamContent: View {
     let hostID: String
     let appID: Int
     let settings: StreamSettings
-    let palette: Palette
     var sentFPS: Double = 0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -732,14 +728,14 @@ struct StreamContent: View {
             // The on-screen controls over the picture, under the launch scene and the menu; blurred with the picture behind
             // the menu. Their touches come from the video surface (``StreamController/touch(_:_:at:area:time:)``)
             if let onScreen = controller.onScreen, controller.phase == .streaming {
-                OnScreenControlsCanvas(controls: onScreen, palette: palette, fold: duo?.foldX)
+                OnScreenControlsCanvas(controls: onScreen, fold: duo?.foldX)
                     .ignoresSafeArea(edges: duo?.canvas == nil ? .all : [])
                     .streamPart(duo?.canvas, of: duo)
                     .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp ? stage.px(StreamDockLayout.videoBlur) : 0)
                     .opacity(duo?.clamshell == true ? 0 : 1)
             }
             if let geranos = controller.geranos, controller.phase == .streaming {
-                GeranosCanvas(controls: geranos, palette: palette, besideCutout: controller.besideCutout && duo == nil,
+                GeranosCanvas(controls: geranos, besideCutout: controller.besideCutout && duo == nil,
                               apart: duo?.canvas != nil, fold: duo?.foldX)
                     .streamPart(duo?.canvas, of: duo)
                     .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp && duo?.clamshell != true ? stage.px(StreamDockLayout.videoBlur) : 0)

@@ -563,6 +563,29 @@ private final class OscSink: StreamInputSink, @unchecked Sendable {
         contactAreaMajor: Float, contactAreaMinor: Float, rotation: UInt16?, tilt: UInt8?) throws(InputError) {}
 }
 
+/// What is pressed over the video has the stream's own colour (`OscStyle` of DELOS for Android).
+@MainActor
+@Suite struct OnScreenControlsColourTests {
+    @Test func aPressedControlHasTheColourOfTheStreamsSide() {
+        var appearance = Appearance()
+        appearance.palette = .init(rawValue: Palette.allCases.first { $0 != .delos }!.rawValue)!
+        appearance.theme = .light
+        func pressed(_ stream: PlatformSide?, _ shown: PlatformSide) -> RGBA {
+            OscStyle(colors: PlatformSide.overVideo(stream: stream, shown: shown).colors(appearance, dark: true).overVideo, stroke: 1).accent
+        }
+        let own: [PlatformSide: RGBA] = Dictionary(uniqueKeysWithValues: PlatformSide.allCases.map { side in
+            (side, side == .pc ? DelosColors(palette: Palette(appearance.palette), dark: true).accent : side.colors(Appearance(), dark: true).accent)
+        })
+        for side in PlatformSide.allCases {
+            // A shortcut starts a stream whichever side the start screen shows; the settings' preview has no stream
+            for shown in PlatformSide.allCases { #expect(pressed(side, shown) == own[side]) }
+            #expect(pressed(nil, side) == own[side])
+        }
+        #expect(Set(own.values.map { "\($0)" }).count == own.count, "each side has its own")
+        #expect(own[.pc] != DelosColors(palette: .delos, dark: true).accent)
+    }
+}
+
 /// The controls in a stream: the touches of the video surface, controller 0 at the PC, the More page's rows.
 @MainActor
 @Suite struct OnScreenControlsStreamTests {

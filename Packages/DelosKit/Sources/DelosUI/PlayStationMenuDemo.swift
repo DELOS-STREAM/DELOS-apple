@@ -31,7 +31,7 @@ struct PlayStationMenuDemo: View {
             } else {
                 LinearGradient(colors: [.indigo, .black, .blue.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing)
             }
-            if let geranos = controller.geranos { GeranosCanvas(controls: geranos, palette: .delos) }
+            if let geranos = controller.geranos { GeranosCanvas(controls: geranos) }
             StreamMenu(focus: focus, controller: controller, open: true)
         }
         .onAppear {

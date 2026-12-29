@@ -27,7 +27,6 @@ extension OscOutput {
 /// finger, which has no B, has the back arrow beside the note.
 struct OnScreenControlsPreview: View {
     let profileID: String
-    let palette: Palette
     let onBack: @MainActor () -> Void
     @State private var controls: OnScreenControls?
     @State private var geranos: GeranosControls?
@@ -48,7 +47,7 @@ struct OnScreenControlsPreview: View {
                 center: .center, startRadius: 0, endRadius: stage.px(1600))
             .ignoresSafeArea()
             if let controls {
-                OnScreenControlsCanvas(controls: controls, palette: palette, fold: duo?.foldX)
+                OnScreenControlsCanvas(controls: controls, fold: duo?.foldX)
                     .ignoresSafeArea(edges: duo?.canvas == nil ? .all : [])
                     .streamPart(duo?.canvas, of: duo)
                 #if os(iOS)
@@ -58,7 +57,7 @@ struct OnScreenControlsPreview: View {
                 #endif
             }
             if let geranos {
-                GeranosCanvas(controls: geranos, palette: palette, apart: duo?.canvas != nil, fold: duo?.foldX)
+                GeranosCanvas(controls: geranos, apart: duo?.canvas != nil, fold: duo?.foldX)
                     .streamPart(duo?.canvas, of: duo)
                 #if os(iOS)
                 GeranosTouchSurface(controls: geranos)

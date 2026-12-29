@@ -1300,10 +1300,7 @@ public struct DelosRoot: View {
     }
     /// The side the volume dial and what lies over a stream's video take their palette from (`PlatformSide.kt · videoColors`): the stream's own, else
     /// the one shown.
-    private var videoSide: PlatformSide {
-        if let stream = streamSide, stream != .pc { return stream }
-        return side.preview
-    }
+    private var videoSide: PlatformSide { .overVideo(stream: streamSide, shown: side.preview) }
     /// Its dark colors in either theme.
     private var videoColors: DelosColors { videoSide.colors(appearance, dark: true) }
     /// The next start's tunnel is made ready while the player looks around, never when he starts something (Shell.kt:563-570).
@@ -1916,7 +1913,7 @@ public struct DelosRoot: View {
             if let target = streamRoute.console(for: entry.focus, make: { xboxStream(.read(id), name) }) {
                 StreamScreen(
                     hostID: "xbox-\(id)", appID: 0, profileID: nil, settings: target.settings,
-                    palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, console: target)
+                    console: target)
                 .modifier(PlayStationPassage(result: navigator.chrome.streamResult, side: .xbox))
             }
         #if DELOS_XBOX_CLOUD
@@ -2024,19 +2021,16 @@ public struct DelosRoot: View {
             } else if DemoHarness.on, UserDefaults.standard.string(forKey: "DelosScreen") == "tidedock" {
                 PlayStationMenuDemo(focus: entry.focus, variant: .pc).overVideoColors()
             } else if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {
-                PlayStationMenuDemo(focus: entry.focus)
-                    .environment(\.delosColors, UserDefaults.standard.bool(forKey: "DelosCameraDemo")
-                        ? DelosColors(palette: .delos, dark: true) : .playStation(dark: true))
+                let colors = UserDefaults.standard.bool(forKey: "DelosCameraDemo") ? DelosColors(palette: .delos, dark: true) : .playStation(dark: true)
+                PlayStationMenuDemo(focus: entry.focus).environment(\.delosColors, colors).environment(\.delosOverVideoColors, colors.overVideo)
             } else {
             StreamScreen(
                 hostID: hostID, appID: appID, profileID: profiles.current?.id, settings: actions.streamSettings(hostID: hostID, appID: appID),
-                palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos,
                 keepSettings: { actions.keepStreamSettings(hostID: hostID, appID: appID, $0) })
             }
             #else
             StreamScreen(
                 hostID: hostID, appID: appID, profileID: profiles.current?.id, settings: actions.streamSettings(hostID: hostID, appID: appID),
-                palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos,
                 keepSettings: { actions.keepStreamSettings(hostID: hostID, appID: appID, $0) })
             #endif
         case .playStationStream(let consoleID):
@@ -2051,7 +2045,7 @@ public struct DelosRoot: View {
                 StreamScreen(
                     hostID: "ps-\(consoleID)", appID: 0, profileID: nil,
                     settings: settings,
-                    palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, playStation: target)
+                    playStation: target)
                 .modifier(PlayStationPassage(result: navigator.chrome.streamResult))
             }
         default: EmptyView()
@@ -2084,7 +2078,7 @@ public struct DelosRoot: View {
             #endif
         case .oscPreview:
             OnScreenControlsPreview(
-                profileID: profiles.current?.id ?? "", palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos,
+                profileID: profiles.current?.id ?? "",
                 onBack: { feedback?.play(.back); go { navigator.back() } })
         case .streamMenuPreview:
             if let model = actions.interfaceTest.streamMenu { StreamMenuPreview(focus: entry.focus, model: model, navigator: navigator) }

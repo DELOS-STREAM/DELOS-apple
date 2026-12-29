@@ -138,7 +138,7 @@ struct HarnessRoot: View {
                                    profileID: fx.profiles.current?.id ?? "")
             }
         case .oscPreview:
-            OnScreenControlsPreview(profileID: fx.profiles.current?.id ?? "", palette: .delos, onBack: { navigator.back() })
+            OnScreenControlsPreview(profileID: fx.profiles.current?.id ?? "", onBack: { navigator.back() })
         case .streamMenuPreview:
             if let model = fx.actions.interfaceTest.streamMenu { StreamMenuPreview(focus: entry.focus, model: model, navigator: navigator) }
         case .debugInfo:

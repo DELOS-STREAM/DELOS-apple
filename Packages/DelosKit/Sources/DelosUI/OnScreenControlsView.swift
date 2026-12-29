@@ -8,16 +8,16 @@ import UIKit
 #endif
 
 /// The look of the on-screen controls in the DELOS style (`OscStyle` of DELOS for Android): thin light outlines over a faint
-/// dark glass, labels in Figtree capitals, and the profile's main colour filling whatever is pressed (with its contrasting
+/// dark glass, labels in Figtree capitals, and the main colour of the stream's side filling whatever is pressed (with its contrasting
 /// colour for the label). Everything is drawn in pixels of the panel; [stroke] is one point (Android's one dp) in pixels.
 struct OscStyle {
-    /// The profile's main colour and the colour on it, over the video always the dark theme's (`overVideoColors`).
+    /// The main colour and the colour on it, of what lies over the stream's video (``SwiftUI/View/overVideoColors()``): the platform's own in a console's
+    /// stream, the profile's in a PC's.
     let accent: RGBA
     let onAccent: RGBA
     let stroke: CGFloat
 
-    init(palette: Palette, stroke: CGFloat) {
-        let colors = DelosColors(palette: palette, dark: true)
+    init(colors: DelosColors, stroke: CGFloat) {
         accent = colors.accent
         onAccent = colors.onAccent
         self.stroke = stroke
@@ -225,10 +225,10 @@ struct OscStyle {
 /// ``OnScreenControls`` from the stream's video surface or ``OscTouchSurface``.
 struct OnScreenControlsCanvas: View {
     let controls: OnScreenControls
-    let palette: Palette
     /// An upright fold of iPhone Duo's window across the view, points.
     var fold: ClosedRange<CGFloat>?
     @Environment(\.displayScale) private var scale
+    @Environment(\.delosOverVideoColors) private var colors
 
     var body: some View {
         GeometryReader { geometry in
@@ -251,7 +251,7 @@ struct OnScreenControlsCanvas: View {
 
     private func draw(_ g: inout GraphicsContext) {
         guard controls.visible else { return }
-        let style = OscStyle(palette: palette, stroke: scale)
+        let style = OscStyle(colors: colors, stroke: scale)
         let gear = controls.gearSlot
         g.drawLayer { layer in
             layer.opacity = 0.25

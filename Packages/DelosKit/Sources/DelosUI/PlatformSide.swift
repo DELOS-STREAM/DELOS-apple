@@ -69,6 +69,9 @@ enum PlatformSide: Int, CaseIterable, Sendable {
         }
     }
 
+    /// The side that colours what lies over a stream's video: the stream's own, whichever side the start screen shows; without a stream that one.
+    static func overVideo(stream: PlatformSide?, shown: PlatformSide) -> PlatformSide { stream ?? shown }
+
     /// What the launch tunnel is painted with, where the passage wears [colors] (`tunnelColours`).
     func tunnelColours(_ colors: DelosColors) -> TunnelColours {
         switch self {

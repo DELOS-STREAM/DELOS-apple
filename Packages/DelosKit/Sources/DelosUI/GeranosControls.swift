@@ -352,7 +352,6 @@ final class GeranosControls {
 /// ``GeranosControls`` from the stream's video surface or ``GeranosTouchSurface``.
 struct GeranosCanvas: View {
     let controls: GeranosControls
-    let palette: Palette
     /// The picture (and so its touches) keeps beside the camera cutout: the controls lie on the picture alone.
     var besideCutout = false
     /// The view is a part of the window that has no cutout (iPhone Duo's room for the controls).
@@ -360,6 +359,7 @@ struct GeranosCanvas: View {
     /// An upright fold of iPhone Duo's window across the view.
     var fold: ClosedRange<CGFloat>?
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.delosOverVideoColors) private var colors
 
     var body: some View {
         GeometryReader { geometry in
@@ -409,7 +409,7 @@ struct GeranosCanvas: View {
 
     private func draw(_ g: inout GraphicsContext) {
         guard controls.visible, let touch = controls.touch else { return }
-        let style = OscStyle(palette: palette, stroke: 1)
+        let style = OscStyle(colors: colors, stroke: 1)
         let mm = controls.pointsPerMm
         let opacity = controls.opacity
         g.translateBy(x: controls.insetLeft, y: 0)
