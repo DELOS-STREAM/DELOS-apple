@@ -276,7 +276,7 @@ struct StreamScreen: View {
             controller.shortAbsence = StreamController.shortAbsenceKeep
             #endif
         }
-        controller.presentedFrames = { await renderer.cumulativeCounters()?.started ?? 0 }
+        controller.presentedFrames = { await renderer.cumulativeCounters()?.shown ?? 0 }
         // The Release log's video readings every 10 s (DELOS-apple#103), without closing the overlay's windows
         if !inputOnly { StreamVideoLog.standard.start { await renderer.cumulativeCounters() } }
         controller.playCue = { [layers] cue in layers?.feedback?.play(cue) }
@@ -1215,7 +1215,7 @@ struct StreamContent: View {
             if let counters = await renderer.cumulativeCounters() {
                 let picture = renderer.screenshotBuffer()
                 let video = LaunchVideo(
-                    presented: counters.started > controller.firstFrameBaseline, shown: counters.shown, source: source,
+                    counters, since: controller.firstFrameBaseline, source: source,
                     size: picture.map { .init(width: CVPixelBufferGetWidth($0), height: CVPixelBufferGetHeight($0)) } ?? .init(), asked: asked ?? .init())
                 if flow.runs(at: Int64(LaunchDirector.now() * 1000), video) {
                     director?.streamRuns()

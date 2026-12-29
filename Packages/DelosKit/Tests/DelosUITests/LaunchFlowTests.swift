@@ -1,9 +1,18 @@
+import DelosMedia
 import Foundation
 import Testing
 @testable import DelosUI
 
 /// When a stream that starts really runs: the starts measured on the owner's devices, and the others there are (`LaunchFlowTest.kt`).
 @Suite struct LaunchFlowTests {
+    /// The renderer threw the first frames away before one was drawn: there is no picture to open into.
+    @Test func droppedFramesAreNoPicture() {
+        let dropped = VideoPresentationCounters(totalFrames: 3, droppedFrames: 3, accumulatedDelaySeconds: 0)
+        #expect(!LaunchVideo(dropped, since: 0, source: .pc, size: .init(), asked: .init()).presented)
+        let one = VideoPresentationCounters(totalFrames: 4, droppedFrames: 3, accumulatedDelaySeconds: 0)
+        #expect(LaunchVideo(one, since: 0, source: .pc, size: .init(), asked: .init()).presented)
+    }
+
     /// Asks as the launch scene does; when the tunnel may open, in ms, or nil.
     private func opens(_ video: (Int64) -> LaunchVideo) -> Int64? {
         var flow = LaunchFlow()

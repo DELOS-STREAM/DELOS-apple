@@ -1,3 +1,5 @@
+import DelosMedia
+
 /// Who sends the pictures, for what may still happen to them right after the first one (``LaunchFlow``, `LaunchFlow.kt:4 · LaunchSource`).
 enum LaunchSource: Sendable {
     /// Sends nothing while nothing moves on its desktop.
@@ -22,6 +24,19 @@ struct LaunchVideo: Sendable {
 
     struct Size: Equatable, Sendable {
         var width = 0, height = 0
+    }
+
+    init(presented: Bool, shown: Int = 1, source: LaunchSource = .pc, size: Size = Size(), asked: Size = Size()) {
+        self.presented = presented
+        self.shown = shown
+        self.source = source
+        self.size = size
+        self.asked = asked
+    }
+
+    /// The renderer's [counters]; [baseline] pictures were on the screen before this start.
+    init(_ counters: VideoPresentationCounters, since baseline: Int, source: LaunchSource, size: Size, asked: Size) {
+        self.init(presented: counters.shown > baseline, shown: counters.shown, source: source, size: size, asked: asked)
     }
 
     /// Turned streams give their size the other way round.
