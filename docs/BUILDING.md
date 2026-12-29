@@ -43,6 +43,7 @@ transports/providers, never the configured endpoint or the owner's paired PC.
 | `sh tools/test.sh` | The package tests, the core's video packet counter test, the app build for the iOS and tvOS simulators and for the Mac, and the repository checks |
 | `cd Packages/DelosKit && swift test` | Only the package tests, on the Mac |
 | `sh tools/tv-focus.sh` | Where the Siri Remote takes the focus, in the Apple TV simulator (about 3 minutes) |
+| `sh tools/touch.sh [ipad\|iphone\|<pose>]` | What real fingers do in the Game Pass library and on the start screen: scrolling, swipes, the pinch, taps (about 5 minutes a shape) |
 | `python3 tools/effects/check_effects.py` | Every costly effect has a decided light look for Apple TV ([ARCHITECTURE.md](ARCHITECTURE.md#the-light-look)); part of `tools/test.sh` |
 | `python3 tools/l10n/import_android.py ../Delos` | Regenerates the String Catalog from a DELOS for Android checkout (after editing `tools/l10n/keys.txt`) |
 | `python3 tools/icon/generate_app_icon.py` | Redraws the app icon catalog (`App/Shared/Assets.xcassets`): iOS, iPadOS and macOS icons from the numbers of the Android icon's vector, the tvOS layered icons and top shelf from the approved artwork in `tools/icon/tvos/` (needs Pillow) |

@@ -1,0 +1,143 @@
+import XCTest
+
+/// Real fingers on DELOS for iPhone and iPad: the installed debug app with the demo harness (`-DelosDemo`), tapped and dragged by the system, which neither
+/// a package test nor the harness's own commands do. Run by `tools/touch.sh`.
+@MainActor
+final class TouchTests: XCTestCase {
+    private let app = XCUIApplication(bundleIdentifier: "io.github.meitoncz.delos.debug")
+    private let firstCover = "Lucerna pod ledem", secondCover = "Harbour of Paper Kings"
+    /// The window of a pose of iPhone Duo (`-DelosDuoPose`) at the simulator's top left, from the script; else the whole screen.
+    private var window: CGRect {
+        let size = (ProcessInfo.processInfo.environment["DELOS_WINDOW"] ?? "").split(separator: "x").compactMap { Double($0) }
+        return size.count == 2 ? CGRect(x: 0, y: 0, width: size[0], height: size[1]) : app.frame
+    }
+
+    override func setUp() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+    }
+
+    override func tearDown() { app.terminate() }
+
+    private func launch(_ screen: String, _ arguments: String...) {
+        let pose = (ProcessInfo.processInfo.environment["DELOS_ARGUMENTS"] ?? "").split(separator: " ").map(String.init)
+        app.launchArguments = [
+            "-DelosDemo", "YES", "-DelosMuteMedia", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-gpuFit.deviceBenchmarkSeen", "YES",
+            "-tutorialVersion", "99", "-welcomeIntroVersion", "99", "-hint_done_home", "YES", "-DelosDemoInput", "touch", "-DelosScreen", screen,
+        ] + arguments + pose
+        app.launch()
+    }
+
+    private func library() {
+        launch("xboxcloud")
+        XCTAssertTrue(button(firstCover).waitForExistence(timeout: 20), "the library is there")
+        rest(2)
+    }
+
+    private func rest(_ seconds: Double) { RunLoop.current.run(until: .now + seconds) }
+    private func button(_ label: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch }
+    /// The first card of the row of games played last; the hint bar begins with the same words.
+    private var card: XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(firstCover), ")).firstMatch }
+    private func any(_ start: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch }
+    /// The middle of what the window shows of [element].
+    private func middle(_ element: XCUIElement) -> CGPoint {
+        let seen = element.frame.intersection(window)
+        return CGPoint(x: seen.midX, y: seen.midY)
+    }
+    private func at(_ point: CGPoint) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)) }
+
+    private func drag(_ from: CGPoint, x: Double = 0, y: Double = 0, hold: Double = 0.2) {
+        at(from).press(forDuration: 0.02, thenDragTo: at(CGPoint(x: from.x + x, y: from.y + y)), withVelocity: 900, thenHoldForDuration: hold)
+    }
+
+    /// How far up [element] has gone since it was at [before]; one that is no longer made has gone far.
+    private func risen(_ element: XCUIElement, since before: CGRect) -> Double { element.exists ? before.minY - element.frame.minY : .infinity }
+
+    /// A finger anywhere on the page scrolls it: a cover, a gap between covers, the player, a heading, a card of the row, the tabs.
+    func testTheLibraryScrollsFromEverywhere() {
+        library()
+        let up = -window.height * 0.3
+        var starts: [(String, () -> CGPoint)] = [
+            ("a cover", { self.middle(self.button(self.firstCover)) }),
+            ("a gap", { CGPoint(x: (self.button(self.firstCover).frame.maxX + self.button(self.secondCover).frame.minX) / 2, y: self.middle(self.button(self.firstCover)).y) }),
+            ("the tabs", { self.middle(self.button("New")) }),
+        ]
+        // On a bent iPhone Duo the player and the row stand on the other half, which scrolls by itself
+        if any("Klára").frame.maxY < button(firstCover).frame.minY, any("Klára").exists { starts.append(("the player", { self.middle(self.any("Klára")) })) }
+        if any("Continue playing").frame.maxY < button(firstCover).frame.minY {
+            starts += [("the heading", { self.middle(self.any("Continue playing")) }), ("the row", { self.middle(self.card) })]
+        }
+        for (name, start) in starts {
+            let cover = button(firstCover), before = cover.frame
+            drag(start(), y: up)
+            rest(1.2)
+            XCTAssertGreaterThan(risen(cover, since: before), -up * 0.6, "a finger on \(name) scrolls the page")
+            library()
+        }
+    }
+
+    /// The page goes on after a flick, and stands under a finger that rested.
+    func testAFlickRunsOut() {
+        library()
+        let cover = button(firstCover), before = cover.frame, up = -window.height * 0.2
+        drag(middle(cover), y: up, hold: 0)
+        rest(2)
+        XCTAssertGreaterThan(risen(cover, since: before), -up * 1.3, "the page runs on")
+    }
+
+    /// Sideways the row moves its cards, and only them; over the covers the same drag turns the tab.
+    func testSidewaysTheRowScrollsAndTheCoversTurnTheTab() throws {
+        library()
+        let card = card, across = -window.width * 0.4, start = window.width * 0.6
+        try XCTSkipIf(any("Continue playing").frame.minY > button(firstCover).frame.minY || any("Continue playing").frame.minX > window.width / 3, "the cards stand under each other")
+        let before = card.frame
+        drag(CGPoint(x: start, y: middle(card).y), x: across)
+        rest(1.2)
+        XCTAssertTrue(!card.exists || card.frame.minX < before.minX - 60, "the row scrolls")
+        XCTAssertTrue(button("All").isSelected, "the tab stays")
+        drag(CGPoint(x: start, y: middle(button(firstCover)).y), x: across)
+        rest(1.2)
+        XCTAssertTrue(button("New").isSelected, "the covers turn the tab")
+    }
+
+    /// Two fingers change the number of covers a row.
+    func testAPinchZoomsTheCovers() throws {
+        library()
+        let cover = button(firstCover), before = cover.frame.width
+        cover.pinch(withScale: 0.5, velocity: -2)
+        rest(1.5)
+        let smaller = button(firstCover).frame.width
+        button(firstCover).pinch(withScale: 2, velocity: 2)
+        rest(1.5)
+        let larger = button(firstCover).frame.width
+        try XCTSkipIf(smaller == before && larger == before && window.height < 500, "one number of covers here")
+        XCTAssertNotEqual(smaller, larger, accuracy: 4, "the covers have another size")
+    }
+
+    /// The first tap brings a cover the focus, the second its card; a long press opens its menu.
+    func testATapOpensACoverAndALongPressItsMenu() {
+        library()
+        at(middle(button(secondCover))).tap()
+        rest(1)
+        at(middle(button(secondCover))).tap()
+        XCTAssertTrue(button("Play from the cloud").waitForExistence(timeout: 5), "the card is there")
+        library()
+        at(middle(button(secondCover))).press(forDuration: 1)
+        XCTAssertTrue(any("XBOX settings").waitForExistence(timeout: 5), "the menu is there")
+    }
+
+    /// The chip shares the start screen's focus with the side: a tap opens the profiles' menu on every side, not the menu of a console.
+    func testTheProfileChipOpensItsMenuOnEverySide() {
+        for side in ["PC", "PlayStation", "XBOX"] {
+            launch("startscreen")
+            XCTAssertTrue(any(side).waitForExistence(timeout: 20))
+            rest(2)
+            at(middle(any(side))).tap()
+            rest(1.5)
+            at(middle(button("Player"))).tap()
+            rest(1.5)
+            XCTAssertFalse(any("Remove from the start screen").exists, "\(side): a console's menu")
+            XCTAssertTrue(any("New profile").exists || any("Settings").exists, "\(side): the profiles' menu")
+        }
+    }
+}
