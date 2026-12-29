@@ -214,7 +214,7 @@ private struct XboxCloudDashboard: View {
             switch sheet.kind {
             case .filter:
                 if sheet.shown {
-                    CloudFilterSheet(state: model.state, sheet: sheet, layout: model.layout, onColumns: { model.setColumns($0) }, onClear: { model.clearFilter() })
+                    CloudFilterSheet(state: model.state, sheet: sheet, layout: model.layout, onColumns: { model.setColumns($0) }, onClear: { model.clearFilter() }, onSearch: { model.searchFromFilter() })
                         .transition(.asymmetric(insertion: reduced ? .opacity : .offset(x: 120).combined(with: .opacity), removal: reduced ? .opacity : .offset(x: 80).combined(with: .opacity)))
                 }
             case .start(let game, let from):
@@ -738,7 +738,15 @@ private struct CloudTabs: View {
     }
 
     private func tool(_ id: String, _ icon: String, _ label: String, on: Bool = false, words: Bool = false, count: Int = 0, cue: Cue? = .select, action: @escaping @MainActor () -> Void) -> some View {
-        FocusItem(id: id, model: model.focus, clickCue: cue, action: action) { CloudTool(icon: icon, label: label, on: on, words: words, count: count, focused: $0) }
+        Group {
+            if model.skips {
+                Button { if let cue { model.actions.layers.feedback?.play(cue) }; action() } label: { CloudTool(icon: icon, label: label, on: on, words: words, count: count, focused: false) }
+                    .pressButton()
+                    .focusable(false)
+            } else {
+                FocusItem(id: id, model: model.focus, clickCue: cue, action: action) { CloudTool(icon: icon, label: label, on: on, words: words, count: count, focused: $0) }
+            }
+        }
     }
 }
 

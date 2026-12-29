@@ -30,6 +30,8 @@ final class XboxCloudState {
     var zone: CloudZone?
     /// The focused game of the grid; it keeps the focus in another list while it is there.
     var focused: String?
+    /// The first-row cover that Down from the box went to: Up goes back to the same card, until another cover has the focus.
+    @ObservationIgnored var camePast: String?
     /// The card of the box the focus was on last.
     var recent = 0
     /// How far the page was scrolled last, stage px.
@@ -83,7 +85,7 @@ final class XboxCloudState {
     /// The account is gone, and with it what its player chose and looked for.
     private func reset(_ next: CloudCatalog) {
         (waiting, changes, catalog, filter) = (nil, CloudChanges(), next, CloudFilter())
-        (search, info, focused, zone, lent, asked, recent, scrolled) = (nil, nil, nil, nil, nil, nil, 0, 0)
+        (search, info, focused, camePast, zone, lent, asked, recent, scrolled) = (nil, nil, nil, nil, nil, nil, nil, 0, 0)
         turn(0)
     }
 

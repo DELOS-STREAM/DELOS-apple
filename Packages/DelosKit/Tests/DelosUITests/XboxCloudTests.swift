@@ -499,12 +499,58 @@ struct XboxCloudTintTests {
         #expect(to(model, games[columns - 1], .right) == .stay)
         #expect(to(model, games[2], .down) == .to(games[columns + 2]))
         #expect(to(model, games[columns + 2], .up) == .to(games[2]))
-        #expect(to(model, games[0], .up) == .to(XboxCloudIDs.scope))
         let last = games.count - 1
         #expect(to(model, games[last], .down) == .stay, "nothing is under the last row")
+        // On Apple TV the tabs and the tools take the focus on the way
+        model.skips = false
+        #expect(to(model, games[0], .up) == .to(XboxCloudIDs.scope))
         #expect(to(model, XboxCloudIDs.filter, .down) == .to(games[columns - 1]), "the tools stand over the last covers")
         #expect(to(model, XboxCloudIDs.scope, .up) == .to(XboxCloudIDs.recent(model.recentGames[0].id)))
         #expect(to(model, XboxCloudIDs.recent(model.recentGames[1].id), .down) == .to(XboxCloudIDs.scope))
+    }
+
+    /// A controller has buttons for the tabs and the tools: one press each way between the games played last and the covers.
+    @Test func theFocusSkipsTheTools() throws {
+        let model = model(), layout = model.layout
+        func go(_ direction: FocusDirection) throws -> String {
+            guard case .to(let id)? = model.step(from: try #require(model.focus.focused), direction) else { return "" }
+            model.focus.focus(id)
+            model.focused(id)
+            return try #require(id as? String)
+        }
+        let column = 4, cover = XboxCloudIDs.game(model.games[column].id)
+        for i in 0...column { model.focused(XboxCloudIDs.game(model.games[i].id)) }
+        model.focus.focus(cover)
+        let card = try go(.up), middle = layout.place(column).x + layout.coverWidth / 2
+        let nearest = model.recentGames.indices.min { a, b in
+            func away(_ i: Int) -> Double { abs(layout.left + Double(i) * (layout.cardWidth + layout.cardGap) + layout.cardWidth / 2 - middle) }
+            return away(a) < away(b)
+        }!
+        #expect(card == XboxCloudIDs.recent(model.recentGames[nearest].id))
+        #expect(try go(.down) == cover)
+        #expect(try go(.up) == card, "and to the same card again: the row does not wander")
+    }
+
+    @Test func withoutGamesPlayedLastUpShowsTheHeadFirst() async {
+        let model = model()
+        await model.state.take(model.state.catalog.library.with { $0.recent = [] }) { true }
+        model.configure(model.stage, keyboard: 0, split: false)
+        model.scroll.rest(at: 40, glides: false)
+        let cover = XboxCloudIDs.game(model.games[0].id)
+        #expect(to(model, cover, .up) == .stay)
+        #expect(model.scroll.resting == 0)
+        #expect(to(model, cover, .up) == nil, "the head is there: on to the status bar's buttons")
+        #expect(to(model, "nav-home", .down) == .to(cover))
+    }
+
+    @Test func theFiltersTitleLineOpensTheSearch() async throws {
+        let model = model()
+        model.openFilter()
+        model.sheet?.shown = true
+        model.searchFromFilter()
+        #expect(model.searching && model.state.zone == .search)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.sheet == nil && model.focus.focused == AnyHashable(XboxCloudIDs.field))
     }
 
     /// The last row may be shorter: Down from a cover without one under it goes to the last game.
@@ -533,6 +579,7 @@ struct XboxCloudTintTests {
     /// B: from the search to the list, from the tools to the covers, from deep in the covers to the box, then out.
     @Test func backGoesUpBeforeItGoesOut() {
         let model = model()
+        model.skips = false
         #expect(!model.capture(.back), "on the box it leaves")
         model.focused(XboxCloudIDs.scope)
         #expect(model.capture(.back))
@@ -547,13 +594,14 @@ struct XboxCloudTintTests {
         #expect(!model.searching)
     }
 
-    /// X is a game's page on a game and the search on the tools; the right menu button, the same command, keeps the context menu.
+    /// X is a game's page on a game and on Apple TV the search on the tools; the right menu button, the same command, keeps the context menu.
     @Test func xIsTheGamesPageOrTheSearch() {
         let model = model(), navigator = fx.actions.navigator
         navigator.commandFromX = true
         #expect(model.capture(.options))
         #expect(model.info?.game.id == model.recentGames[0].id)
         let tools = self.model()
+        tools.skips = false
         tools.focused(XboxCloudIDs.scope)
         #expect(tools.capture(.options))
         #expect(tools.searching)

@@ -139,6 +139,16 @@ enum XboxCloudIDs {
     @ObservationIgnored private var letGo: Task<Void, Never>?
     @ObservationIgnored var reduced = false
     @ObservationIgnored var launcher: (any XboxLauncher)?
+    /// The row of tabs and tools takes no focus: a controller has L1 and R1 for the tabs and Y for the tools, and a keyboard follows it. On Apple TV
+    /// everything takes it, whatever is used there (owner, 2026-12-29).
+    @ObservationIgnored var skips = XboxCloudModel.skipsTools
+    static var skipsTools: Bool {
+        #if os(tvOS)
+        false
+        #else
+        true
+        #endif
+    }
     /// The page has shown; before that nothing takes the focus.
     @ObservationIgnored private var opened = false
 
@@ -232,7 +242,7 @@ enum XboxCloudIDs {
         switch state.zone {
         case .box where !recentGames.isEmpty: XboxCloudIDs.recent(recentGames[min(state.recent, recentGames.count - 1)].id)
         case .search: XboxCloudIDs.field
-        case .bar: XboxCloudIDs.scope
+        case .bar where !skips: XboxCloudIDs.scope
         default: cover(0)
         }
     }
@@ -256,6 +266,7 @@ enum XboxCloudIDs {
     func focused(_ id: AnyHashable?) {
         switch XboxCloudIDs.place(id) {
         case .game(let id):
+            if state.zone == .box { state.camePast = id } else if state.camePast != id { state.camePast = nil }
             state.zone = .grid
             state.focused = id
             guard let index = index(of: id), opened, follows, !focus.pointerMoved else { return }
@@ -288,7 +299,7 @@ enum XboxCloudIDs {
             // Past the last cover of a row iPhone Duo has its rail or its other half
             case .right: return i % columns < columns - 1 && i + 1 < games.count ? game(i + 1) : stage.duo != nil || split ? nil : .stay
             case .down: return i / columns < (games.count - 1) / columns ? game(min(i + columns, games.count - 1)) : split ? nil : .stay
-            case .up: return i >= columns ? game(i - columns) : .to(searching ? XboxCloudIDs.field : XboxCloudIDs.scope)
+            case .up: return i >= columns ? game(i - columns) : searching ? .to(XboxCloudIDs.field) : skips ? above(i) : .to(XboxCloudIDs.scope)
             }
         case .tool:
             switch direction {
@@ -301,17 +312,39 @@ enum XboxCloudIDs {
             switch direction {
             case .left: return i > 0 ? .to(XboxCloudIDs.recent(recentGames[i - 1].id)) : .stay
             case .right: return i + 1 < recentGames.count ? .to(XboxCloudIDs.recent(recentGames[i + 1].id)) : stage.duo != nil ? nil : .stay
-            case .down: return .to(XboxCloudIDs.scope)
+            case .down: return .to(skips ? below : XboxCloudIDs.scope)
             case .up: return nil
             }
-        case .message: return direction == .up ? .to(XboxCloudIDs.scope) : nil
+        case .message: return direction != .up ? nil : skips ? above(nil) : .to(XboxCloudIDs.scope)
         case .field: return direction == .down && !games.isEmpty ? .to(cover(0)) : nil
         case .bar:
             guard direction == .down, stage.duo == nil else { return nil }
-            return .to(searching ? XboxCloudIDs.field : recentGames.isEmpty || scroll.y > layout.fold ? XboxCloudIDs.scope : XboxCloudIDs.recent(recentGames[min(state.recent, recentGames.count - 1)].id))
+            if searching { return .to(XboxCloudIDs.field) }
+            return .to(recentGames.isEmpty || scroll.y > layout.fold || skips && split ? (skips ? cover(0) : XboxCloudIDs.scope) : XboxCloudIDs.recent(recentGames[min(state.recent, recentGames.count - 1)].id))
         case nil: return nil
         }
     }
+
+    /// Up from the cover in `column` of the first row, or from the message (nil): the card Down came from, else the nearest one. Without games played last
+    /// the page's head shows first and the focus stays; once it does: on to the status bar's buttons.
+    private func above(_ column: Int?) -> Step? {
+        guard !recentGames.isEmpty, !split else {
+            guard scroll.resting >= 1 else { return nil }
+            scroll.rest(at: 0, glides: glides)
+            return .stay
+        }
+        var card = min(state.recent, recentGames.count - 1)
+        if let column, state.camePast == nil || state.camePast != state.focused {
+            // Where the row comes to rest
+            let row = (recents.origin.x - recents.remaining) / stage.scale, x = layout.place(column).x + layout.coverWidth / 2
+            func away(_ i: Int) -> Double { abs(row + layout.left + Double(i) * (layout.cardWidth + layout.cardGap) + layout.cardWidth / 2 - x) }
+            card = recentGames.indices.min { away($0) < away($1) } ?? card
+        }
+        return .to(XboxCloudIDs.recent(recentGames[card].id))
+    }
+
+    /// Down from the box: the cover of the first row left last, else its first.
+    private var below: AnyHashable { first(index(of: state.focused).flatMap { $0 < layout.columns ? $0 : nil } ?? 0) }
 
     enum Step: Equatable { case to(AnyHashable), stay }
 
@@ -395,6 +428,13 @@ enum XboxCloudIDs {
                 if focus.focused.flatMap(focus.frameNow) == nil { focus.focus(landing) }
             }
         }
+    }
+
+    /// The search from the filter's title line: a controller's way to it.
+    func searchFromFilter() {
+        guard let sheet, sheet.shown else { return }
+        closeSheet(nil)
+        openSearch()
     }
 
     func clearFilter() {
@@ -582,7 +622,7 @@ enum XboxCloudIDs {
             // X, and any other way to the options of what has none
             guard navigator.commandFromX || !focus.focusedHasMenu else { return false }
             if searching, state.zone != .grid || games.isEmpty { return true }
-            if !inBar, state.zone == .grid || state.zone == .box, let current { openInfo(current, focus.focused) } else { openSearch() }
+            if !inBar, state.zone == .grid || state.zone == .box, let current { openInfo(current, focus.focused) } else if !skips { openSearch() }
         case .toastAction:
             guard !searching, actions.toasts.current?.action == nil else { return false }
             openFilter()

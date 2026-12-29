@@ -72,6 +72,9 @@ A console is asked to sleep before its stream ends: one that refuses keeps it. A
 start that fails, or a stream that ends by itself, opens the page that explains it where there is one, else the stream's general result. The button
 of that page starts the same console or game again; a game that runs elsewhere leads to its start card, which says what ends there first.
 
+A controller and a keyboard move only between the games played last and the covers: Up from the first row goes to the nearest card, Down back to the
+cover left last. L1 and R1 turn the tabs, and Y opens the filter, whose title line has the search. On Apple TV the tabs and the tools take the focus.
+
 The cloud's page shows what is on the device at once and checks the service behind it. A check changes no list under the player's hand: the hint
 bar says what came or goes, and it settles when the page is at its top and no game's page is open over it. The covers move in one scroll view with the head, so on Apple TV, whose
 focus engine looks inside the scroll view of the focus first, the tabs are in it too. An active fold of iPhone Duo has the covers on one half, the

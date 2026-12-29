@@ -59,7 +59,7 @@ import SwiftUI
 
 /// The focus ids of the layers.
 enum XboxCloudSheetIDs {
-    static let clear = "cloud-filter-clear", start = "cloud-start", back = "cloud-start-back"
+    static let clear = "cloud-filter-clear", search = "cloud-filter-search", start = "cloud-start", back = "cloud-start-back"
     static func way(_ id: String) -> String { "cloud-way-\(id)" }
     static func scope(_ all: Bool) -> String { "cloud-filter-scope-\(all ? "all" : "mine")" }
 }
@@ -104,6 +104,7 @@ struct CloudFilterSheet: View {
     let layout: XboxCloudLayout
     let onColumns: @MainActor (Int) -> Void
     let onClear: @MainActor () -> Void
+    let onSearch: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -113,12 +114,19 @@ struct CloudFilterSheet: View {
     var body: some View {
         let filter = state.filter, catalog = state.catalog, count = state.page.games.count
         let top = (stage.compact ? 24.0 : 40) + stage.safe.top, foot = stage.duo == nil || ControllerGlyphs.shared.kind != .touch ? ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom) : stage.safe.bottom
+        let width = min(layout.flat ? 760 : 690, stage.width - 60)
         VStack(alignment: .leading, spacing: stage.px(14)) {
-            HStack {
-                Text(L("shell_hint_filter")).font(DelosFonts.unbounded(stage.tpx(38), .semibold)).foregroundStyle(colors.text.color).lineLimit(1)
-                Spacer(minLength: stage.px(20))
+            HStack(spacing: 0) {
+                Text(L("shell_hint_filter")).font(DelosFonts.unbounded(stage.tpx(38), .semibold)).foregroundStyle(colors.text.color).lineLimit(1).fixedSize()
+                // It takes no height: the questions start where they would without it
+                FocusItem(id: XboxCloudSheetIDs.search, model: sheet.focus, clickCue: nil, action: onSearch) {
+                    CloudTool(icon: Symbols.search, label: L("shell_hint_search"), words: searchWords(width - 2 * Self.side), focused: $0)
+                }
+                .padding(.leading, stage.px(Self.searchAir))
+                .frame(height: 0)
+                Spacer(minLength: stage.px(Self.searchAir))
                 Text(XP("xbox_cloud_games", count, groupedNumber(count))).font(DelosFonts.figtree(stage.tpx(24), .semibold))
-                    .foregroundStyle((filter.count > 0 ? colors.accentText : colors.text2).color).lineLimit(1)
+                    .foregroundStyle((filter.count > 0 ? colors.accentText : colors.text2).color).lineLimit(1).fixedSize()
             }
             FocusScroll(axis: .vertical, fades: FadeEdges(46), outset: 60, dissolves: .items) {
                 ChipGlideHost {
@@ -184,8 +192,8 @@ struct CloudFilterSheet: View {
                 }
             }
         }
-        .padding(EdgeInsets(top: stage.px(32), leading: stage.px(38), bottom: stage.px(38), trailing: stage.px(38)))
-        .frame(width: stage.px(min(layout.flat ? 760 : 690, stage.width - 60)), height: stage.px(stage.height - top - foot - 20))
+        .padding(EdgeInsets(top: stage.px(32), leading: stage.px(Self.side), bottom: stage.px(38), trailing: stage.px(Self.side)))
+        .frame(width: stage.px(width), height: stage.px(stage.height - top - foot - 20))
         .background { CloudLayerPanel() }
         .padding(.top, stage.px(top))
         .padding(.trailing, stage.px(28 + stage.safe.trailing))
@@ -196,6 +204,18 @@ struct CloudFilterSheet: View {
 
     /// "Clear filters" had the focus and has nothing more to clear.
     private var changedID: Bool { state.filter.plain && !state.filter.everything && sheet.focus.isFocused(AnyHashable(XboxCloudSheetIDs.clear)) }
+
+    private static let side = 38.0
+    /// Beside the search button: the focus air from its ring, at its usual width.
+    private static let searchAir = (FocusSpacing.air + FocusSpacing.reach(size: 190, scale: FocusSpacing.pillScale, outset: 3, ring: 4, ringScales: true)).rounded(.up)
+
+    /// Whether the search button has its word beside it, by the largest number there can be, so a choice does not change it.
+    private func searchWords(_ room: Double) -> Bool {
+        let whole = state.catalog.library.games.count
+        func width(_ text: String) -> Double { Double(DelosFonts.width(text, DelosFonts.figtreeFont(stage.tpx(24), weight: 600))) / stage.scale }
+        let title = Double(DelosFonts.width(L("shell_hint_filter"), DelosFonts.unboundedFont(stage.tpx(38), weight: 600))) / stage.scale
+        return title + width(L("shell_hint_search")) + width(XP("xbox_cloud_games", whole, groupedNumber(whole))) + 2 * 24 + 30 + 12 + 2 * Self.searchAir <= room
+    }
 
     private func clear(focused: Bool) -> some View {
         PillButton(label: L("xbox_cloud_clear"), icon: Symbols.refresh, focused: focused, glyph: ControllerGlyphs.shared.kind == .controller ? .west : nil, compact: true)
