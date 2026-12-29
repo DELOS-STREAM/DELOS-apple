@@ -88,6 +88,9 @@ final class XboxLiveStream: StreamSteps, PlayStationStreamActions {
     /// The step and the codes of the failure; nil without one.
     var failureDetail: String? { connection?.failureText }
 
+    /// What Try again starts.
+    var again: XboxTarget { connection?.again ?? target }
+
     /// The page of the XBOX side that explains why the stream failed or ended; nil: the stream's own result.
     var explained: XboxProblemPage? { connection?.problem.flatMap(XboxProblemPage.init) }
 
@@ -177,8 +180,9 @@ final class XboxLiveStream: StreamSteps, PlayStationStreamActions {
             #if DELOS_XBOX_CLOUD
             case .queue(let minutes): L("xbox_cloud_wait", minutes)
             case .idle: L("xbox_idle_warning")
+            case .openRefused: L("xbox_open_refused")
             #else
-            case .queue, .idle: nil
+            case .queue, .idle, .openRefused: nil
             #endif
             }
             if let text { emit.yield(.notice(text)) }
@@ -215,20 +219,20 @@ extension ConsoleStreamTarget {
         #if DELOS_XBOX_CLOUD
         let game = LiveXbox.shared.library.state.games.first { $0.target == target }?.id
         let played = XboxPlayed.shared.ofStream(target, game)
+        let hours: (@MainActor (@escaping @MainActor () -> Int64) -> XboxHours)? = played == nil ? nil : { @MainActor in LiveXbox.shared.library.hours(played: $0) }
         #else
         let played: (@MainActor (Double) -> Void)? = nil
         #endif
         var made = ConsoleStreamTarget(name: name, side: .xbox, settings: stream, store: settings, played: played) { renderer in
-        let hours: (@MainActor (@escaping @MainActor () -> Int64) -> XboxHours)? = played == nil ? nil : { @MainActor in LiveXbox.shared.library.hours(played: $0) }
             let steps = XboxLiveStream(target, name: name, mode: mode, settings: settings, renderer: renderer)
             return Steps(steps: steps, actions: steps) { [weak steps] in
-                steps?.explained.map { .xbox(.problem($0, console: name, details: steps?.failureDetail, target: target.text)) }
+                steps?.explained.map { .xbox(.problem($0, console: name, details: steps?.failureDetail, target: (steps?.again ?? target).text)) }
             }
         }
-    }
-}
-#endif
         #if DELOS_XBOX_CLOUD
         made.hours = hours
         #endif
         return made
+    }
+}
+#endif

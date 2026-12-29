@@ -37,6 +37,9 @@ enum XboxConstants {
 
     // Commands to a console (4.2)
     static let commandsURL = "https://xccs.xboxlive.com/commands"
+    #if DELOS_XBOX_CLOUD
+    static let installedURL = "https://xccs.xboxlive.com/lists/installedApps"
+    #endif
     static let commandHeaders = ["x-xbl-contract-version": "4", "skillplatform": "RemoteManagement", "x-xbl-client-name": "XboxApp",
                                  "x-xbl-client-type": "UWA", "x-xbl-client-version": "39.39.22001.0"]
 

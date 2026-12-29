@@ -64,6 +64,14 @@ final class XboxWorld {
         return LiveXbox.shared.library
     }()
 
+    /// What is installed on the account's consoles; the previews' invented answer ([-DelosXboxInstalled <answer>], ``XboxConsoleGamesFake``).
+    @ObservationIgnored private(set) lazy var consoleGames: any XboxConsoleGames = {
+        #if DEBUG
+        if preview { return XboxConsoleGamesFake(UserDefaults.standard.string(forKey: "DelosXboxInstalled"), games: library.state.games) }
+        #endif
+        return LiveXbox.shared.consoleGames
+    }()
+
     /// How much the library's pictures take on the device, bytes, as last measured.
     private(set) var picturesSize: Int64 = 0
 

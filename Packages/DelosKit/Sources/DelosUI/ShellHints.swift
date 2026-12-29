@@ -269,11 +269,11 @@ enum ShellHints {
         let select = hint(.south, "shell_hint_select"), start = hint(.south, "shell_hint_start"), back = hint(.east, "shell_hint_back")
         switch bar.sheet {
         case .filter?: return [select, hint(.west, "shell_hint_reset"), hint(.north, "shell_hint_done"), hint(.east, "shell_hint_close")]
-        case .start?: return [select, back]
+        case .start?: return [bar.downloads ? hint(.south, "xbox_way_hint_get") : bar.starts ? start : select, back]
         case nil: break
         }
         if let viewer { return viewerHints(viewer) }
-        if bar.info { return [bar.starts ? start : select, back] }
+        if bar.info { return [bar.downloads ? hint(.south, "xbox_way_hint_get") : bar.starts ? start : select, back] }
         if bar.zone == .loading { return [back] }
         if bar.zone == .message { return [select, back] }
         let game = bar.zone == .game, leave = hint(.east, bar.up ? "xbox_cloud_hint_up" : "shell_hint_back")

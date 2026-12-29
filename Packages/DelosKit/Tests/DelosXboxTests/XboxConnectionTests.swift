@@ -376,6 +376,47 @@ extension XboxTests {
             expectEnded()
         }
 
+        private var withGame: XboxTarget { .console(Secrets.consoleID, open: "9NGAME1") }
+
+        /// Lets the stream go on until `happened`: the command has a thread of its own.
+        private func hold(until happened: @escaping @Sendable () -> Bool) {
+            play.value = { [clock] _ in clock.after(3_000) {
+                let from = ContinuousClock.now
+                while !happened(), ContinuousClock.now - from < .seconds(5) { usleep(2_000) }
+            } }
+        }
+
+        @Test func theConsoleOpensTheGameOnceTheConnectionStands() throws {
+            service.override = { r, _ in r.step == XboxCommands.openStep ? FakeService.ok(["status": ["errorCode": "OK"]]) : nil }
+            let connection = try connection(withGame)
+            #expect(connection.again == withGame, "not sent yet: Try again opens it again")
+            hold { [service] in service.count(XboxCommands.openStep) == 1 }
+            untilItEnds(connection)
+            #expect(service.count(XboxCommands.openStep) == 1, "once")
+            let steps = service.steps()
+            #expect(steps.firstIndex(of: "POST \(XboxCommands.openStep)")! > steps.firstIndex(of: "POST session start")!, "after the session, which woke the console")
+            #expect(connection.again == .console(Secrets.consoleID), "Try again only connects")
+            #expect(!heard.all.value.contains("\(XboxNotice.openRefused)"))
+            #expect(!lines.text.contains("9NGAME1"))
+        }
+
+        @Test func aRefusedCommandIsSaidAndTheStreamGoesOn() throws {
+            service.override = { r, _ in r.step == XboxCommands.openStep ? FakeService.error(403, "NotAllowed") : nil }
+            hold { [heard] in heard.all.value.contains("\(XboxNotice.openRefused)") }
+            untilItEnds(try connection(withGame))
+            #expect(heard.all.value.contains("\(XboxNotice.openRefused)") && heard.all.value.contains("started"))
+        }
+
+        @Test func aStartThatFailedSentNoCommand() throws {
+            service.states = [FakeService.state("Failed", code: "WNSError", message: "x")]
+            let connection = untilItEnds(try connection(withGame))
+            #expect(service.count(XboxCommands.openStep) == 0 && connection.again == withGame)
+        }
+
+        @Test func aTargetSurvivesItsText() {
+            for target in [XboxTarget.console("a b c"), .console("a b", open: "9N"), .console("open")] { #expect(XboxTarget.read(target.text) == target) }
+        }
+
         @Test func problemsWithAPageOfTheirOwnAndTheRest() {
             func of(_ failure: XboxFailure, _ code: String? = nil, started: Bool = false, cloud: Bool = false) -> XboxProblem? {
                 XboxConnection.problem(of: XboxException(failure, "step", nil, code), started: started, cloud: cloud)

@@ -60,6 +60,7 @@ import SwiftUI
 /// The focus ids of the layers.
 enum XboxCloudSheetIDs {
     static let clear = "cloud-filter-clear", start = "cloud-start", back = "cloud-start-back"
+    static func way(_ id: String) -> String { "cloud-way-\(id)" }
     static func scope(_ all: Bool) -> String { "cloud-filter-scope-\(all ? "all" : "mine")" }
 }
 
@@ -234,6 +235,10 @@ struct CloudStartCard: View {
     let sheet: XboxCloudSheet
     let game: CloudGame
     let from: CGRect?
+    /// The ways to play and the account, where there is a choice.
+    let ways: (CloudStart) -> [CloudWay]?
+    let account: XboxAccountState
+    let onWay: @MainActor (CloudWay) -> Void
     let onPlay: @MainActor () -> Void
     let onAsk: @MainActor () -> Void
     let onSimilar: @MainActor () -> Void
@@ -256,19 +261,40 @@ struct CloudStartCard: View {
     /// A wait longer than this many minutes is said to come from many players.
     private static let busyFrom = 9
 
+    private func flying(_ cover: Double) -> some View {
+        let still = reduced || LightLook.on
+        return CloudCoverArt(library: state.library, game: game, width: cover)
+            .frame(width: stage.px(cover), height: stage.px(cover * XboxCloudLayout.coverRatio))
+            .clipShape(RoundedRectangle(cornerRadius: stage.px(24), style: .continuous))
+            .cloudFlight(from: still ? nil : from, landed: sheet.shown)
+            .animation(still ? nil : sheet.shown ? .timingCurve(0.3, 1.22, 0.42, 1, duration: 0.46) : .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.23), value: sheet.shown)
+    }
+
     var body: some View {
-        let layout = XboxCloudLayout(stage, hasRecent: false), library = state.library.state
-        let verdict = CloudStart.of(game, library, sheet.answer)
-        let still = reduced || LightLook.on, stacked = layout.stripRows
+        let library = state.library.state, verdict = CloudStart.of(game, library, sheet.answer)
+        Group {
+            if let ways = ways(verdict) {
+                CloudWaysCard(sheet: sheet, game: game, ways: ways, texts: ways.map { WayText($0, account, verdict, sheet.answer, library.time) }, account: account,
+                              asking: verdict == .unknown && sheet.answer?.asking != false, onWay: onWay, cover: flying)
+            } else {
+                single(library, verdict)
+            }
+        }
+        .background { CloudLayerPanel().opacity(sheet.shown ? 1 : 0).animation(fade, value: sheet.shown) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentAreaPadding()
+        .onChange(of: verdict) { _, now in sheet.turns(to: now) }
+        .onAppear(perform: onAsk)
+    }
+
+    /// Without a console there is one button.
+    private func single(_ library: CloudLibrary, _ verdict: CloudStart) -> some View {
+        let layout = XboxCloudLayout(stage, hasRecent: false), stacked = layout.stripRows
         let cover = stacked ? 170.0 : layout.narrow ? 200 : layout.flat ? 210 : 250, pad = stage.px(Self.pad(layout))
         let card = min(layout.narrow ? 900 : 1010, stage.width - (stacked ? 2 * Duo.margin : 80))
         let arrange = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(24))) : AnyLayout(HStackLayout(spacing: stage.px(layout.narrow ? 30 : 44)))
-        arrange {
-            CloudCoverArt(library: state.library, game: game, width: cover)
-                .frame(width: stage.px(cover), height: stage.px(cover * XboxCloudLayout.coverRatio))
-                .clipShape(RoundedRectangle(cornerRadius: stage.px(24), style: .continuous))
-                .cloudFlight(from: still ? nil : from, landed: sheet.shown)
-                .animation(still ? nil : sheet.shown ? .timingCurve(0.3, 1.22, 0.42, 1, duration: 0.46) : .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.23), value: sheet.shown)
+        return arrange {
+            flying(cover)
             VStack(alignment: .leading, spacing: stage.px(16)) {
                 Text(game.name).font(DelosFonts.unbounded(stage.tpx(game.name.count > 40 || layout.narrow ? 32 : 42), .semibold)).foregroundStyle(colors.text.color)
                     .lineLimit(3).fixedSize(horizontal: false, vertical: true).staggerEntrance(index: 0, base: Motion.menuDelay)
@@ -286,11 +312,6 @@ struct CloudStartCard: View {
         }
         .padding(pad)
         .frame(width: stage.px(card))
-        .background { CloudLayerPanel().opacity(sheet.shown ? 1 : 0).animation(fade, value: sheet.shown) }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentAreaPadding()
-        .onChange(of: verdict) { _, now in sheet.turns(to: now) }
-        .onAppear(perform: onAsk)
     }
 
     private var fade: Animation? { LightLook.on ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: (sheet.shown ? 300 : Motion.exit) / 1000) }
@@ -315,7 +336,7 @@ struct CloudStartCard: View {
         let running = sheet.answer?.running
         return switch verdict {
         case .outside: L("xbox_cloud_outside_title")
-        case .noHours: L("xbox_problem_playtime_title")
+        case .noHours: L(state.library.state.time?.resets == .monthly ? "xbox_problem_playtime_title" : "xbox_cloud_hours_none")
         case .offline: L("xbox_sign_in_failed_title")
         case .other: (running?.sessions ?? 0) > 1 ? L("xbox_cloud_other_several") : same ? L("xbox_cloud_same") : running?.game.map { L("xbox_cloud_other", $0.name) } ?? L("xbox_cloud_other_unknown")
         case .wait: sheet.answer?.wait.map { L("xbox_cloud_queue", $0) }

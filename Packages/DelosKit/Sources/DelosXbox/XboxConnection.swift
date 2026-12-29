@@ -28,6 +28,8 @@ package enum XboxNotice: Equatable, Sendable {
     case queue(minutes: Int)
     /// The service is about to end the stream because nobody plays.
     case idle
+    /// The console did not take the game it was to open.
+    case openRefused
 }
 
 /// The page of the XBOX side that explains why a stream did not start or ended.
@@ -97,6 +99,8 @@ package final class XboxConnection: @unchecked Sendable {
         /// The picture asked for, nil for the console's own choice.
         var wanted: XboxWantedPicture?
         var refusalTold = false
+        /// The command to open the game went out, or may have.
+        var opened = false
         /// Set from the command to sleep until its refusal: a stream that ends meanwhile ends because of it.
         var resting = false
         var last: XboxSecond?
@@ -204,7 +208,7 @@ package final class XboxConnection: @unchecked Sendable {
         #else
         next(.connection)
         #endif
-        let progress = XboxRun.Listener(second: { [self] second throws(XboxException) in try everySecond(second) }, rumble: { rumbles.rumble($0) },
+        let progress = XboxRun.Listener(stage: { [self] in if $0 == .streaming { openGame() } }, second: { [self] second throws(XboxException) in try everySecond(second) }, rumble: { rumbles.rumble($0) },
                                         idle: { [self] in listener.display(.idle) })
         let run = XboxRun(session: session, settings: settings, transports: parts.transports, media: Media(self, pictures, sounds), store: parts.store,
                           clock: parts.clock, log: log, report: report, listener: progress)
@@ -328,6 +332,29 @@ package final class XboxConnection: @unchecked Sendable {
         }
     }
 
+    /// What Try again starts: after a stream that ran the game is there, and what the command does to a running one is not known, so it only connects.
+    package var again: XboxTarget { state.withLock { $0.opened || $0.started } ? XboxTarget(target.offering, target.id) : target }
+
+    /// Has the console open the game it was started for: now that the connection stands, and before its first picture. The stream's own start has woken the
+    /// console by then, the loader still covers the change, and a start that failed or was cancelled before has sent nothing. The stream goes on whatever
+    /// comes of it.
+    private func openGame() {
+        guard let product = target.open else { return }
+        _ = XboxThread("xbox-open") { [self] in
+            do throws(XboxException) {
+                try XboxCommands(http: parts.http, tokens: parts.tokens(), log: log).open(target.id, product) {
+                    state.withLock { state in
+                        if state.running { state.opened = true }
+                        return state.running
+                    }
+                }
+            } catch {
+                log.line("the game was not opened: \(error)")
+                if state.withLock({ $0.running }), error.failure != .cancelled { listener.display(.openRefused) }
+            }
+        }
+    }
+
     /// Whether leaving the stream quits the game: the cloud has no console that goes on, nor one to put to sleep.
     package var leavingQuits: Bool { target.isCloud }
 
@@ -341,7 +368,7 @@ package final class XboxConnection: @unchecked Sendable {
         // The command goes out while the session is still there
         return await runOnCoreThread("xbox-rest") { [self] in
             do throws(XboxException) {
-                try XboxCommands(http: parts.http, tokens: parts.tokens(), log: log, uuid: { UUID().uuidString.lowercased() }).turnOff(target.id)
+                try XboxCommands(http: parts.http, tokens: parts.tokens(), log: log).turnOff(target.id)
                 return true
             } catch {
                 log.line("the console stays on: \(error)")

@@ -16,6 +16,13 @@ package final class XboxService: Sendable {
     let profileStore: XboxProfileCache
     private let owner: Later<XboxTokens>
 
+    #if DELOS_XBOX_CLOUD
+    /// What is installed on the account's consoles.
+    @MainActor package static let consoleGames = XboxLiveConsoleGames(SystemXboxClock(), shared.log) { id throws(XboxException) in
+        try XboxCommands(http: shared.http, tokens: shared.tokens, log: shared.log).games(id)
+    }
+    #endif
+
     /// Opens the Keychain the first time: off the main thread.
     var tokens: XboxTokens { owner.value }
 

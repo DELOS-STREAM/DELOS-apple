@@ -153,7 +153,7 @@ extension XboxTests {
             let tokens = XboxTokens(service, clock, FakeStore(Secrets.refresh), lines.log)
             service.forget()
             service.override = { r, before throws(XboxNoAnswer) in
-                if r.step != XboxCommands.step { return nil }
+                if r.step != XboxCommands.turnOffStep { return nil }
                 guard let answer = answers[min(before, answers.count - 1)] else { throw XboxNoAnswer(reason: "offline") }
                 return answer
             }
@@ -162,8 +162,10 @@ extension XboxTests {
         }
 
         @Test func theCommandNamesTheConsoleAndTheAnswerIsLoggedWithoutNames() {
-            let answer: JsonObject = ["status": ["errorCode": "OK", "errorMessage": .text("done for \(Secrets.gamertag) now")], "opId": .text(Secrets.session), "uiText": .null]
+            let answer: JsonObject = ["status": ["errorCode": "OK", "errorMessage": .text("done for \(Secrets.gamertag) now")], "opId": .text(Secrets.session), "uiText": .null,
+                                      "destination": ["id": .text(Secrets.consoleID), "name": "Livingroom", "powerState": "On"]]
             #expect(turnOff(FakeService.ok(answer)) == nil)
+            #expect(!lines.text.contains("Livingroom"))
             let request = service.requests.last!
             #expect(request.method == "POST" && request.url == "https://xccs.xboxlive.com/commands")
             #expect(request.headers["Authorization"] == "XBL3.0 x=\(Secrets.hash);\(Secrets.xsts)")
@@ -172,9 +174,39 @@ extension XboxTests {
             #expect(lines.all.contains { $0.hasPrefix("turn off: HTTP 200 ") && $0.contains("status {errorCode OK, errorMessage (text)}") })
         }
 
+        private func commands(_ answer: HttpsAnswer) -> XboxCommands {
+            let tokens = XboxTokens(service, clock, FakeStore(Secrets.refresh), lines.log)
+            service.override = { r, _ in [XboxCommands.openStep, XboxCommands.installedStep].contains(r.step) ? answer : nil }
+            return XboxCommands(http: service, tokens: tokens, log: lines.log, uuid: { "command-1" })
+        }
+
+        @Test func aGameNobodyWaitsForAnyMoreIsNotOpened() throws {
+            let commands = commands(HttpsAnswer(code: 200, body: #"{"status":{"errorCode":"OK"},"opId":"op-1"}"#))
+            #expect(end { () throws(XboxException) in _ = try commands.open(Secrets.consoleID, "9NGAME1") { false } }?.failure == .cancelled)
+            #expect(service.count(XboxCommands.openStep) == 0)
+            #expect(try commands.open(Secrets.consoleID, "9NGAME1") == "op-1")
+            let body = parseObject(service.requests.last!.body!)!
+            #expect(["type", "command"].map(body.text) == ["Shell", "ActivateApplicationWithOneStoreProductId"])
+            #expect(body.children("parameters").map { $0.text("oneStoreProductId") } == ["9NGAME1"])
+            #expect(!lines.text.contains("9NGAME1"))
+        }
+
+        #if DELOS_XBOX_CLOUD
+        /// As the owner's console answered: add-ons and apps have ids too, isGame is nowhere.
+        @Test func theGamesOfAConsoleAreThoseOfTheTypeGame() throws {
+            let commands = commands(HttpsAnswer(code: 200, body: #"{"status":{"errorCode":"OK"},"result":[{"oneStoreProductId":"9ngame1","name":"Forza","contentType":"Game"},{"oneStoreProductId":"9NADDON","name":"Forza cars","contentType":"Dlc"},{"oneStoreProductId":"9NAPP","name":"Player","contentType":"App"},{"name":"A disc","contentType":"Game"}]}"#))
+            #expect(try commands.games(Secrets.consoleID) == ["9NGAME1"])
+            #expect(service.requests.last?.url == "https://xccs.xboxlive.com/lists/installedApps?deviceId=\(Secrets.consoleID)")
+            #expect(lines.all.contains("installed list: 4 entries, 1 games"))
+            #expect(!lines.text.contains("Forza") && !lines.text.uppercased().contains("9NGAME1"))
+            let silent = self.commands(HttpsAnswer(code: 200, body: ""))
+            #expect(end { () throws(XboxException) in _ = try silent.games(Secrets.consoleID) }?.failure == .unreadable, "no list is not an empty console")
+        }
+        #endif
+
         @Test func aRefusalSaysItsStatusAndCode() {
             #expect(turnOff(FakeService.error(403, "RemoteManagementDisabled")) == XboxException(.refused, "turn off", 403, "RemoteManagementDisabled"))
-            #expect(service.count(XboxCommands.step) == 1, "a refusal is not asked twice")
+            #expect(service.count(XboxCommands.turnOffStep) == 1, "a refusal is not asked twice")
             #expect(turnOff(FakeService.ok(["status": ["errorCode": "XboxNotFound"]])) == XboxException(.refused, "turn off", 200, "XboxNotFound"), "taken as a request, refused as a command")
         }
 
@@ -185,12 +217,60 @@ extension XboxTests {
 
         @Test func anExpiredTokenIsRenewedOnce() {
             #expect(turnOff(HttpsAnswer(code: 401, body: ""), HttpsAnswer(code: 202, body: "")) == nil)
-            #expect(service.count(XboxCommands.step) == 2 && service.count("token renewal") == 2, "one for the chain, one after the refusal")
+            #expect(service.count(XboxCommands.turnOffStep) == 2 && service.count("token renewal") == 2, "one for the chain, one after the refusal")
             let refused = turnOff(HttpsAnswer(code: 401, body: ""))
             #expect(refused?.failure == .refused && refused?.status == 401)
-            #expect(service.count(XboxCommands.step) == 2, "and not for ever")
+            #expect(service.count(XboxCommands.turnOffStep) == 2, "and not for ever")
         }
     }
+
+    #if DELOS_XBOX_CLOUD
+    /// What is installed on the consoles: asked for when a card opens, never taken for "not installed" without an answer (XboxConsoleGamesTest.kt).
+    @MainActor @Suite struct ConsoleGames {
+        private let clock = FakeClock()
+        private let asked = Box<[String]>([])
+        private let answer = Box<Set<String>?>(["9NGAME1"])
+        private let games: XboxLiveConsoleGames
+
+        init() {
+            games = XboxLiveConsoleGames(clock, XboxLog { _ in }) { [asked, answer] id throws(XboxException) in
+                asked.value += [id]
+                guard let answer = answer.value else { throw XboxException(.noNetwork, "installed list") }
+                return answer
+            }
+        }
+        private func look(_ consoles: String...) async { games.look(consoles); await games.settled() }
+        private func installed(_ product: String, _ console: String = "A") -> XboxInstalled { games.installed.on(console, product) }
+
+        @Test func anAnswerSaysYesOrNoAndHoldsForAMinute() async throws {
+            #expect(installed("9NGAME1") == .unknown)
+            await look("A")
+            #expect(["9NGAME1", "9ngame1", "9NOTHER"].map { installed($0) } == [.yes, .yes, .no])
+            #expect(installed("9NGAME1", "B") == .unknown, "another console was not asked")
+            await look("A", "B")
+            #expect(asked.value == ["A", "B"])
+            try clock.sleep(XboxLiveConsoleGames.freshMs)
+            answer.value = ["9NOTHER"]
+            await look("A")
+            #expect(["9NGAME1", "9NOTHER"].map { installed($0) } == [.no, .yes])
+        }
+
+        @Test func aConsoleThatDoesNotAnswerIsNotKnownAndAskedAgain() async throws {
+            await look("A")
+            try clock.sleep(XboxLiveConsoleGames.freshMs)
+            answer.value = nil
+            await look("A")
+            #expect(installed("9NGAME1") == .unknown, "not the old answer, and no 'not installed'")
+            answer.value = []
+            await look("A")
+            #expect(asked.value.count == 3 && installed("9NGAME1") == .no, "at once at the next look")
+            games.forget()
+            #expect(games.installed.isEmpty)
+            await look("A")
+            #expect(asked.value.count == 4, "another account starts anew")
+        }
+    }
+    #endif
 
     /// The stream's settings (XboxPrefsTest.kt); the rows of the settings are the interface's.
     @Suite struct Prefs {

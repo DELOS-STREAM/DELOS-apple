@@ -445,6 +445,7 @@ struct XboxCloudTintTests {
         let state = XboxCloudState(fake, columns: XboxCloudColumns(defaults: UserDefaults(suiteName: "xbox-cloud-tests-\(UUID().uuidString)")!), locale: Locale(identifier: "en"))
         let model = XboxCloudModel(XboxWorld(XboxFakes("ready")), state, focus: FocusModel(initial: nil), actions: fx.actions)
         model.launcher = launcher
+        model.memory = CloudWayMemory(defaults: UserDefaults(suiteName: "xbox-cloud-tests-\(UUID().uuidString)")!)
         model.reduced = true
         model.configure(stage(1920, 1080, .standard), keyboard: 0, split: split)
         model.open()

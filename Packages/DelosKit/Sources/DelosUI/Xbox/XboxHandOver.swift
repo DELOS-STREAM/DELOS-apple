@@ -34,6 +34,16 @@ extension EnvironmentValues {
         launcher.start(target: game.target.text, name: game.name)
     }
 
+    /// Plays [game] on [console]: starts its stream, which wakes it and has it open the game. What cannot start says why, as with ``play(_:_:_:_:_:)``.
+    static func startOnConsole(_ console: XboxEntry, _ game: CloudGame, _ world: XboxWorld, _ launcher: (any XboxLauncher)?, _ actions: ShellActions) {
+        let target = XboxTarget.console(console.id, open: game.id).text
+        if let problem = problem(console.status, world.source.account) {
+            go { actions.navigator.push(.xbox(.problem(problem, console: console.name, details: nil, target: target)), focus: ResultFocus.retry) }
+        } else if !world.preview, let launcher {
+            launcher.start(target: target, name: console.name)
+        }
+    }
+
     /// The page of `game`'s start, from the start screen: what a start ends elsewhere is said and asked there first.
     private static func ask(_ target: String, _ world: XboxWorld, _ actions: ShellActions) {
         let state = XboxCloudStates.of(world.library)

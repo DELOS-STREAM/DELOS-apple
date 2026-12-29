@@ -219,7 +219,7 @@ enum XboxCloudIDs {
             state.info = nil
             if let game = state.catalog.library.byID[asked] { return start(game, nil) }
         }
-        if let game = state.info { info = XboxCloudInfoSession(game, from: nil, instant: true) }
+        if let game = state.info { info = XboxCloudInfoSession(game, from: nil, instant: true, begins: firstWay(game)) }
     }
 
     /// The element that takes the focus of the list shown.
@@ -329,12 +329,33 @@ enum XboxCloudIDs {
         if follows, let index = index(of: state.focused) { scroll.rest(at: layout.rest(index / layout.columns, scroll.resting, games.count), glides: false) }
     }
 
+    // MARK: The ways to play
+
+    @ObservationIgnored var memory = CloudWayMemory()
+    var account: XboxAccountState { world.source.account }
+
+    /// The ways to play `game` now, or nil without a console.
+    func ways(_ game: CloudGame, _ verdict: CloudStart) -> [CloudWay]? {
+        let kept = world.source.kept
+        if kept.isEmpty { return nil }
+        return CloudWay.of(game, verdict, xboxEntries(kept, listed: account.listed, unreachable: account.unreachable), account, world.consoleGames.installed)
+    }
+
+    /// The way the page or the card of `game` begins on; asks the consoles what they have.
+    func firstWay(_ game: CloudGame) -> String? {
+        world.consoleGames.look(world.source.kept.map(\.id))
+        return ways(game, CloudStart.of(game, library.state, nil)).map { CloudWay.first($0) { memory.last(game, $0) }.id }
+    }
+
+    /// Plays `game` on a console.
+    func play(_ game: CloudGame, on console: XboxEntry) { XboxHandOver.startOnConsole(console, game, world, launcher, actions) }
+
     // MARK: What the player does
 
     func start(_ game: CloudGame, _ item: AnyHashable?) {
         guard sheet == nil else { return }
         let from = item.flatMap(focus.frameNow)
-        show(XboxCloudSheet(.start(game: game, from: from), focus: XboxCloudSheetIDs.start))
+        show(XboxCloudSheet(.start(game: game, from: from), focus: firstWay(game).map(XboxCloudSheetIDs.way) ?? XboxCloudSheetIDs.start))
         if let from, from.width < from.height, glides { state.lent = game.id }
     }
 
@@ -382,7 +403,7 @@ enum XboxCloudIDs {
         feedback?.play(.open)
         let from = item.flatMap(focus.frameNow)
         state.info = game
-        info = XboxCloudInfoSession(game, from: glides ? from : nil, instant: false)
+        info = XboxCloudInfoSession(game, from: glides ? from : nil, instant: false, begins: firstWay(game))
         if let from, from.width < from.height, glides { state.lent = game.id }
     }
 
@@ -484,6 +505,20 @@ enum XboxCloudIDs {
             sheet.tell(answer, game, library.state)
             return answer
         }
+    }
+
+    /// A row of the start card was pressed.
+    func take(_ way: CloudWay, _ game: CloudGame) {
+        guard let sheet, sheet.shown, !sheet.busy else { return }
+        if let console = way.console {
+            memory.use(game, way)
+            closeSheet(nil)
+            return play(game, on: console)
+        }
+        guard sheet.settled else { return }
+        if CloudStart.of(game, library.state, sheet.answer) == .offline { return ask(game, sheet) }
+        memory.use(game, way)
+        play(game)
     }
 
     /// Starts `game` once the service said what runs; what it says then and the player did not see yet, he sees first.

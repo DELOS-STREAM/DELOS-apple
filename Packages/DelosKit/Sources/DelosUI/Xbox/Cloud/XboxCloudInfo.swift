@@ -13,14 +13,21 @@ import SwiftUI
     let from: CGRect?
     let page: OverviewSession
     let instant: Bool
+    /// The way to play the page begins on; nil without a choice.
+    let begins: String?
 
     /// How long the page comes and leaves, milliseconds.
     static let opens = 610.0, leaves = 240
 
-    init(_ game: CloudGame, from: CGRect?, instant: Bool) {
+    init(_ game: CloudGame, from: CGRect?, instant: Bool, begins: String? = nil) {
+        self.begins = begins
         (self.game, self.from, self.instant) = (game, from.flatMap { $0.width < $0.height ? $0 : nil }, instant)
         page = OverviewSession(hostID: "xbox", app: HostApp(id: 0, title: game.name), coverID: XboxCloudIDs.game(game.id), source: .zero, details: nil)
     }
+
+    /// The focus id of a way's button.
+    func part(_ way: CloudWay) -> String { way.id == begins ? OverviewNavigation.play : "\(Self.way)\(way.id)" }
+    static let way = "ov-way-"
 
     func open() async {
         guard !page.shown else { return }
@@ -83,8 +90,12 @@ struct XboxCloudInfo: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            // The library's own background stays under the page. Down at the texts the dark theme's bright ribbons step back a little; the light one's need not
-            if colors.dark { CloudInfoDim().opacity(session.shown ? 1 : 0) }
+            // The library's own background stays under the page. The dark theme's bright ribbons step back behind its texts as it opens; the light one's never
+            // need to
+            if colors.dark {
+                colors.bg.color.opacity(session.shown ? Self.dim : 0).ignoresSafeArea().allowsHitTesting(false)
+                    .animation(still ? nil : .easeOut(duration: (session.shown ? XboxCloudInfoSession.opens : Double(XboxCloudInfoSession.leaves)) / 1000), value: session.shown)
+            }
             page.erased().environment(\.glassFlat, true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -149,6 +160,9 @@ struct XboxCloudInfo: View {
     }
 
     private static let sectionGap = 70.0
+    private static let dim = 0.6
+    /// What stands under a way's button.
+    private static let wayFact = 100.0
     /// How high the ratings and the times are: the places kept for them.
     private static let ratingsRow = 104.0, timesRow = 64.0
 
@@ -167,7 +181,6 @@ struct XboxCloudInfo: View {
         .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { globalTop = $0 }
         .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, now in
             session.scroll = now
-            art.overviewScroll = max(now, 0) / stage.scale
         }
         .mask {
             GeometryReader { proxy in
@@ -189,7 +202,13 @@ struct XboxCloudInfo: View {
         let k = max(stage.scale, 0.01)
         let section: OverviewContent.Section? = id.hasPrefix("ov-media-") ? .media : id == OverviewNavigation.play ? nil : id == OverviewNavigation.glance ? .glance : .about
         var target = 0.0
-        if let section, let frame = session.sectionFrames[section.rawValue] {
+        if id == OverviewNavigation.play || id.hasPrefix(XboxCloudInfoSession.way) {
+            // Several ways may stand under each other on a small stage: only as far as the focused one needs with what stands under it
+            if ways != nil, let item = session.focus.registeredFrames[AnyHashable(id)] {
+                let area = stage.contentArea(.statusBar, .hintBar)
+                target = max((item.maxY - globalTop + session.scroll) / k + Self.wayFact - (area.top + area.height), 0)
+            }
+        } else if let section, let frame = session.sectionFrames[section.rawValue] {
             let item = session.focus.registeredFrames[AnyHashable(id)]
             target = OverviewNavigation.scrollTarget(
                 header: false, sectionTop: frame.minY / k, sectionHeight: frame.height / k, itemTop: item.map { ($0.minY - globalTop + session.scroll) / k } ?? frame.minY / k,
@@ -223,7 +242,48 @@ struct XboxCloudInfo: View {
 
     private var verdict: CloudStart { CloudStart.of(game, library.state, answer?.silent == true ? nil : answer) }
 
-    private func header(_ fit: OverviewHeaderFit) -> some View {
+    private var ways: [CloudWay]? { model.ways(game, CloudStart.of(game, library.state, answer)) }
+
+    /// The ways to play where there is a choice, else the one button.
+    @ViewBuilder private func start(_ fit: OverviewHeaderFit) -> some View {
+        if let ways {
+            let verdict = CloudStart.of(game, library.state, answer)
+            // The way the page begins on, or the next that is open once an answer closed that one
+            let lead = info.part(ways.first { $0.id == info.begins && $0.open } ?? CloudWay.next(ways)), open = ways.filter(\.open).map(info.part)
+            CloudWayButtons(ways: ways, texts: ways.map { WayText($0, model.account, verdict, answer, library.state.time) }, account: model.account, session: session, id: info.part, lead: lead,
+                            column: fit.column, active: session.buttonsVisible && session.shown && session.viewer == nil && model.sheet == nil, ring: ring) { go($0, verdict) }
+                .onChange(of: open) { before, now in
+                    // The button that closed is gone, and nothing else on the page can lose the focus here
+                    if let focused = session.focus.focused as? String, before.contains(focused), !now.contains(focused) { session.focus.focus(lead) }
+                }
+        } else {
+            play.padding(.vertical, stage.px(18))
+        }
+    }
+
+    private func go(_ way: CloudWay, _ verdict: CloudStart) {
+        if let console = way.console {
+            model.memory.use(game, way)
+            model.play(game, on: console)
+        } else if verdict == .now || verdict == .wait {
+            model.memory.use(game, way)
+            XboxHandOver.start(game, model.world, model.launcher, model.actions)
+        } else {
+            // What speaks against it, or is not known yet, is said and asked on the start card
+            model.start(game, nil)
+        }
+    }
+
+    /// Over the bright ribbons all of the head reads as its title does.
+    private var headColors: DelosColors {
+        var head = colors
+        (head.text2, head.text3) = (head.text, head.text)
+        return head
+    }
+
+    private func header(_ fit: OverviewHeaderFit) -> some View { head(fit).environment(\.delosColors, headColors) }
+
+    private func head(_ fit: OverviewHeaderFit) -> some View {
         let flat = !fit.compact && fit.cover < 340
         // A stage about 4:3 has room for what follows: the header is no page of its own there
         let page = !fit.compact && stage.width > stage.height * 1.5
@@ -250,7 +310,7 @@ struct XboxCloudInfo: View {
                     tags.modifier(rise(2))
                     VStack(alignment: .leading, spacing: 0) {
                         if !fit.compact { CloudAwaited(waiting: looking, reserve: Self.ratingsRow + 24) { ratings.padding(.bottom, stage.px(24)) } }
-                        play.padding(.vertical, stage.px(18)).modifier(rise(4))
+                        start(fit).modifier(rise(4))
                     }
                     if !fit.compact { times.modifier(rise(5)) }
                 }
@@ -264,7 +324,7 @@ struct XboxCloudInfo: View {
                 HStack(spacing: stage.px(12)) {
                     SymbolView(symbol: Symbols.expandMore, size: 24, color: colors.accentText, filled: true)
                     Text([L("overview_section_about"), media.isEmpty ? nil : L("overview_cue_media")].compactMap(\.self).joined(separator: " · "))
-                        .font(DelosFonts.figtree(stage.tpx(22), .semibold)).foregroundStyle(colors.text2.color)
+                        .font(DelosFonts.figtree(stage.tpx(22), .semibold)).foregroundStyle(headColors.text2.color)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, stage.px(18))
@@ -330,7 +390,7 @@ struct XboxCloudInfo: View {
             RatingRing(value: Double(value), size: 104, color: colors[keyPath: color], active: session.ratingsOn, delay: delay)
             VStack(alignment: .leading, spacing: stage.px(4)) {
                 Text(label).font(DelosFonts.figtree(stage.tpx(24), .bold)).foregroundStyle(colors.text.color).lineLimit(1)
-                Text(sub).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(colors.text3.color).lineLimit(1)
+                Text(sub).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(headColors.text3.color).lineLimit(1)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -372,7 +432,7 @@ struct XboxCloudInfo: View {
 
     private func value(_ name: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: stage.px(2)) {
-            label(name, colors.text2)
+            label(name, headColors.text2)
             Text(text).font(DelosFonts.figtree(stage.tpx(28), .semibold)).monospacedDigit().foregroundStyle(colors.text.color).lineLimit(1)
         }
     }
@@ -429,17 +489,6 @@ struct XboxCloudInfo: View {
             session.viewerMedia[i].steam = .init(thumb: old.thumb, full: file, stream: old.stream, still: old.still)
         }
     }
-}
-
-/// The background steps back once the page is scrolled.
-private struct CloudInfoDim: View {
-    @Environment(HomeArt.self) private var art
-    @Environment(\.delosColors) private var colors
-
-    /// How far, and after how many stage px.
-    private static let dim = 0.55, at = 520.0
-
-    var body: some View { colors.bg.color.opacity(Self.dim * min(max(art.overviewScroll, 0) / Self.at, 1)).ignoresSafeArea().allowsHitTesting(false) }
 }
 
 /// Its views beside each other, under each other where the row has no room.

@@ -18,6 +18,8 @@ struct CloudBar: Equatable, Sendable {
     var info = false
     /// A starts the game there.
     var starts = false
+    /// A opens the page to download the game on the console.
+    var downloads = false
     /// There is more than one number of covers a row.
     var sizes = true
     var note: CloudNote?
@@ -79,9 +81,9 @@ struct XboxCloudScreen: View {
             if model.info == nil, model.sheet == nil { state.settle() }
         }
         .modifier(CloudAgain(library: state.library))
+        .task(id: CloudCounting(ended: state.library.uncounted, looks: scene != .background)) { if scene != .background { await state.library.awaitCount() } }
         .onChange(of: reduced, initial: true) { _, now in model.reduced = now }
         .screenModal(model.sheet?.focus ?? model.info?.page.focus)
-        .task(id: CloudCounting(ended: state.library.uncounted, looks: scene != .background)) { if scene != .background { await state.library.awaitCount() } }
         .onAppear {
             side?.active = .xbox
             let model = model
@@ -97,14 +99,14 @@ struct XboxCloudScreen: View {
     }
 }
 
-private struct XboxCloudDashboard: View {
-    let model: XboxCloudModel
 /// For as long as the plan's hours are looked at, a stream that ended since is waited for (``DelosXbox/XboxLibrary/awaitCount()``).
 struct CloudCounting: Equatable {
     let ended: Int64?
     let looks: Bool
 }
 
+private struct XboxCloudDashboard: View {
+    let model: XboxCloudModel
     let appearance: Appearance
     @Environment(\.stage) private var screenStage
     @Environment(\.duo) private var duo
@@ -201,7 +203,7 @@ struct CloudCounting: Equatable {
     }
 
     private func startCard(_ sheet: XboxCloudSheet, _ game: CloudGame, _ from: CGRect?) -> some View {
-        CloudStartCard(state: model.state, sheet: sheet, game: game, from: from, onPlay: { model.play(game) }, onAsk: { model.ask(game, sheet) },
+        CloudStartCard(state: model.state, sheet: sheet, game: game, from: from, ways: { model.ways(game, $0) }, account: model.account, onWay: { model.take($0, game) }, onPlay: { model.play(game) }, onAsk: { model.ask(game, sheet) },
                        onSimilar: { model.closeSheet(nil); model.closeInfo(); model.similar(game) },
                        onConsoles: { model.closeSheet(nil); XboxHandOver.toConsoles(model.world, model.actions) }, onBack: { model.closeSheet() })
     }
@@ -914,10 +916,19 @@ private struct XboxCloudChrome: ViewModifier {
         let state = model.state, onGame = !model.inBar && (state.zone == .grid && !model.games.isEmpty || state.zone == .box)
         var bar = CloudBar(zone: onGame ? .game : .tools, searching: model.searching, up: model.inRows && !model.searching)
         bar.sizes = model.layout.choices.count > 1
-        if let sheet = model.sheet, sheet.shown { bar.sheet = sheet.isFilter ? .filter : .start }
-        if let info = model.info {
+        if let sheet = model.sheet, sheet.shown {
+            bar.sheet = sheet.isFilter ? .filter : .start
+            if case .start(let game, _) = sheet.kind, let way = model.ways(game, .unknown)?.first(where: { sheet.focus.focused == AnyHashable(XboxCloudSheetIDs.way($0.id)) }) {
+                (bar.starts, bar.downloads) = (true, way.download)
+            }
+        } else if let info = model.info {
             bar.info = true
-            bar.starts = info.page.focus.focused == AnyHashable(OverviewNavigation.play) && CloudStart.of(info.game, state.library.state, nil).starts
+            if let ways = model.ways(info.game, .unknown) {
+                let way = ways.first { info.page.focus.focused == AnyHashable(info.part($0)) }
+                (bar.starts, bar.downloads) = (way != nil, way?.download == true)
+            } else {
+                bar.starts = info.page.focus.focused == AnyHashable(OverviewNavigation.play) && CloudStart.of(info.game, state.library.state, nil).starts
+            }
         } else if bar.sheet == nil {
             bar.note = note(onGame)
         }

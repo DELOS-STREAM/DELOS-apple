@@ -40,20 +40,26 @@ package enum XboxOffering: Hashable, Sendable, CaseIterable {
 package struct XboxTarget: Hashable, Sendable, CustomStringConvertible {
     package let offering: XboxOffering
     package let id: String
+    /// The product the console is to open once the stream stands.
+    package let open: String?
 
-    package init(_ offering: XboxOffering, _ id: String) { (self.offering, self.id) = (offering, id) }
+    package init(_ offering: XboxOffering, _ id: String, open: String? = nil) { (self.offering, self.id, self.open) = (offering, id, open) }
 
     /// Without the id: it is personal.
     package var description: String { offering.id }
 
     package var isCloud: Bool { offering.isCloud }
 
-    /// As a stream's route carries it: a console is its id alone.
-    package var text: String { isCloud ? "\(offering.id) \(id)" : id }
+    /// As a stream's route carries it: a console is its id alone, or with the game it is to open before it.
+    package var text: String { isCloud ? "\(offering.id) \(id)" : open.map { "\(Self.opens) \($0) \(id)" } ?? id }
 
-    package static func console(_ id: String) -> XboxTarget { XboxTarget(.home, id) }
+    package static func console(_ id: String, open: String? = nil) -> XboxTarget { XboxTarget(.home, id, open: open) }
+
+    private static let opens = "open"
 
     package static func read(_ text: String) -> XboxTarget {
+        let game = text.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
+        if game.count == 3, game[0] == opens { return console(game[2], open: game[1]) }
         let parts = text.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false)
         if parts.count == 2, let offering = XboxOffering.of(String(parts[0])) { return XboxTarget(offering, String(parts[1])) }
         return console(text)
