@@ -20,10 +20,10 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
 }
 
 @Suite struct LaunchArrivalPoseTests {
-    @Test func thePassRunsFromFiftyFivePercentUntilTheOpeningIsComplete() {
+    @Test func thePassRunsFromBeforeTheTunnelOpensUntilItHas() {
         #expect(!LaunchArrival.shouldActivate(0))
-        #expect(!LaunchArrival.shouldActivate(0.549))
-        #expect(LaunchArrival.shouldActivate(0.55))
+        #expect(!LaunchArrival.shouldActivate(0.299))
+        #expect(LaunchArrival.shouldActivate(0.3))
         #expect(LaunchArrival.shouldActivate(0.6))
         #expect(LaunchArrival.shouldActivate(0.999))
         #expect(!LaunchArrival.shouldActivate(1))
@@ -32,7 +32,7 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
     }
 
     @Test func theNumbersAreAndroids() {
-        #expect(LaunchArrival.activateAt == 0.55 && LaunchArrival.settleStart == 0.68)
+        #expect(LaunchArrival.activateAt == 0.30 && LaunchArrival.settleStart == 0.68)
         #expect(LaunchArrival.initialZoom == 1.18 && LaunchArrival.decay == 6)
         #expect(LaunchArrival.springDamping == 3.8 && LaunchArrival.springFrequency == 15)
         #expect(LaunchArrival.squish == 0.10 && LaunchArrival.springZoom == 0.025)
@@ -274,9 +274,9 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
         s.clock.set(1)
         s.pipeline.startArrival(duration: 2.2)
         // Under the opaque tunnel the picture is not drawn again
-        #expect(tick(s, at: 1 + 0.5 * 2.2) == s.plain)
-        // From 55 % on, every refresh draws the last frame posed (zoomed, blurred, then settling)
-        let waiting = try #require(tick(s, at: 1 + 0.6 * 2.2))
+        #expect(tick(s, at: 1 + 0.25 * 2.2) == s.plain)
+        // From 30 % on, before the tunnel opens, every refresh draws the last frame posed (zoomed, blurred, then settling)
+        let waiting = try #require(tick(s, at: 1 + 0.35 * 2.2))
         #expect(waiting != s.plain)
         let settling = try #require(tick(s, at: 1 + 0.76 * 2.2))
         #expect(settling != s.plain && settling != waiting)

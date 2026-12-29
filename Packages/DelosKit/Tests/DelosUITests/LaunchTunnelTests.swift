@@ -155,8 +155,11 @@ import Testing
 
 #if os(macOS)
 import CoreGraphics
+import CoreText
 import ImageIO
 import Metal
+import VideoToolbox
+@testable import DelosMedia
 
 /// The tunnels as Metal draws them.
 @Suite(.serialized) struct TunnelRendererTests {
@@ -263,15 +266,82 @@ import Metal
             frame.text = TunnelText(x: reference.text[0], y: reference.text[1], halfWidth: reference.text[2], halfHeight: reference.text[3])
             var bytes = try pixels(tunnel, frame, side.colours, width: width, height: height)
             for i in stride(from: 3, to: bytes.count, by: 4) { bytes[i] = 255 }
-            let provider = try #require(CGDataProvider(data: Data(bytes) as CFData)), space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-            let image = try #require(CGImage(
-                width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: space,
-                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
-                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
-            let destination = try #require(CGImageDestinationCreateWithURL(folder.appendingPathComponent(reference.file) as CFURL, "public.png" as CFString, 1, nil))
-            CGImageDestinationAddImage(destination, image, nil)
-            #expect(CGImageDestinationFinalize(destination))
+            try write(bytes, width: width, height: height, to: folder.appendingPathComponent(reference.file))
         }
+    }
+
+    private func write(_ bytes: [UInt8], width: Int, height: Int, to url: URL) throws {
+        let provider = try #require(CGDataProvider(data: Data(bytes) as CFData)), space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let image = try #require(CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: space,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let destination = try #require(CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        #expect(CGImageDestinationFinalize(destination))
+    }
+
+    /// `DELOS_ARRIVAL_SHOTS=<folder>`: the opening over a detailed picture of a stream, which goes through the renderer's own arrival pass
+    /// (`TunnelPreview.kt · ArrivalPicture`).
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DELOS_ARRIVAL_SHOTS"] != nil)) func arrival() throws {
+        let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DELOS_ARRIVAL_SHOTS"] ?? ""), width = 1920, height = 1080
+        let picture = try testPicture(width: width, height: height), drawer = try #require(MetalFrameDrawer())
+        let conversion = try #require(ColorConversion(pixelBuffer: picture))
+        for opening in [0.42, 0.5, 0.6, 0.68, 0.72, 0.76, 0.8, 0.84, 0.92] {
+            let description = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+            description.usage = [.renderTarget, .shaderRead]
+            description.storageMode = .shared
+            let target = try #require(drawer.device.makeTexture(descriptor: description)), command = try #require(drawer.queue.makeCommandBuffer())
+            #expect(drawer.draw(picture, conversion: conversion, into: target, commandBuffer: command, arrival: LaunchArrival.pose(opening: opening)))
+            command.commit()
+            command.waitUntilCompleted()
+            var bytes = [UInt8](repeating: 0, count: width * height * 4)
+            target.getBytes(&bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+            let tunnel = try pixels(.classic, Self.frame(progress: 1, time: 12, opening: opening), .playStation, width: width, height: height)
+            for i in stride(from: 0, to: bytes.count, by: 4) {
+                let through = 1 - Double(tunnel[i + 3]) / 255
+                for c in 0..<3 { bytes[i + c] = UInt8(min(255, Double(tunnel[i + c]) + Double(bytes[i + c]) * through)) }
+                bytes[i + 3] = 255
+            }
+            try write(bytes, width: width, height: height, to: folder.appendingPathComponent("arrival-\(opening).png"))
+        }
+    }
+
+    /// Fine lines, letters and hard edges, on which zoom, warp, blur and colour fringes show.
+    private func testPicture(width: Int, height: Int) throws -> CVPixelBuffer {
+        func buffer(_ format: OSType) throws -> CVPixelBuffer {
+            var made: CVPixelBuffer?
+            CVPixelBufferCreate(nil, width, height, format, [kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &made)
+            return try #require(made)
+        }
+        let drawn = try buffer(kCVPixelFormatType_32BGRA)
+        CVPixelBufferLockBaseAddress(drawn, [])
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: CVPixelBufferGetBaseAddress(drawn), width: width, height: height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(drawn),
+            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue))
+        let colours = [CGColor(red: 0.15, green: 0.31, blue: 0.07, alpha: 1), CGColor(red: 0.44, green: 0.66, blue: 0.86, alpha: 1)]
+        let ground = try #require(CGGradient(colorsSpace: space, colors: colours as CFArray, locations: nil))
+        context.drawLinearGradient(ground, start: .zero, end: CGPoint(x: 0, y: height), options: [])
+        context.setStrokeColor(.white)
+        context.setLineWidth(3)
+        for x in stride(from: 0, through: width, by: 80) { context.move(to: CGPoint(x: x, y: 0)); context.addLine(to: CGPoint(x: x, y: height)) }
+        for y in stride(from: 0, through: height, by: 80) { context.move(to: CGPoint(x: 0, y: y)); context.addLine(to: CGPoint(x: width, y: y)) }
+        context.strokePath()
+        for i in 0..<56 {
+            let text = NSAttributedString(string: "DELOS \(i)", attributes: [.init(kCTFontAttributeName as String): CTFontCreateWithName("Helvetica" as CFString, 34, nil)])
+            context.textPosition = CGPoint(x: 20 + i % 8 * 240, y: height - 130 - i / 8 * 160)
+            CTLineDraw(CTLineCreateWithAttributedString(text), context)
+        }
+        context.setStrokeColor(CGColor(red: 0.88, green: 0.4, blue: 0.4, alpha: 1))
+        context.setLineWidth(10)
+        for r in stride(from: 100, through: 500, by: 100) { context.strokeEllipse(in: CGRect(x: width / 2 - r, y: height / 2 - r, width: 2 * r, height: 2 * r)) }
+        CVPixelBufferUnlockBaseAddress(drawn, [])
+        let video = try buffer(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
+        var session: VTPixelTransferSession?
+        VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &session)
+        #expect(VTPixelTransferSessionTransferImage(try #require(session), from: drawn, to: video) == noErr)
+        return video
     }
 
     /// `DELOS_TUNNEL_BENCH=1`: the GPU's time per frame of every tunnel at full speed (`TunnelBenchmark` of Android's preview).
