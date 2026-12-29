@@ -127,7 +127,7 @@ struct XboxCloudInfo: View {
     // MARK: Page
 
     @ViewBuilder private var page: some View {
-        let fit = Self.fit(stage)
+        let fit = Self.fit(stage, ways: ways != nil)
         if let duo, model.split, let side = duo.side {
             // An active fold: the head on one half, what the game is and its pictures on the other
             scroll(fit) { header(fit) }
@@ -162,7 +162,7 @@ struct XboxCloudInfo: View {
     private static let sectionGap = 70.0
     private static let dim = 0.6
     /// What stands under a way's button.
-    private static let wayFact = 100.0
+    private static let wayFact = 72.0
     /// How high the ratings and the times are: the places kept for them.
     private static let ratingsRow = 104.0, timesRow = 64.0
 
@@ -224,13 +224,28 @@ struct XboxCloudInfo: View {
     // MARK: Header
 
     /// The header's measures: Game info's own, on a compact stage its variant C, the ratings and the times under the cover (`cloudInfoFit`).
-    static func fit(_ stage: Stage) -> OverviewHeaderFit {
+    /// `ways`: there is more than one way to play, which stand under the cover on a low stage (iPhone Duo's tent), so it is small there.
+    static func fit(_ stage: Stage, ways: Bool = false) -> OverviewHeaderFit {
         let layout = XboxCloudLayout(stage, hasRecent: false), compact = layout.compact && !layout.flat
-        let cover = compact ? layout.stripRows ? 200.0 : layout.narrow ? 250 : 270 : layout.flat ? 290 : 340
+        let cover = compact ? ways && Self.low(stage) ? 130.0 : layout.stripRows ? 200.0 : layout.narrow ? 250 : 270 : layout.flat ? 290 : 340
         let side = stage.duo != nil ? Duo.margin : compact ? OverviewSize.compactSide : OverviewSize.side
         let gap = compact ? OverviewSize.compactCoverGap : OverviewSize.coverGap
         return OverviewHeaderFit(layout: compact ? .c : .today, side: side, cover: cover, coverHeight: cover * 1.5,
                                  column: stage.width - stage.safe.leading - stage.safe.trailing - 2 * side - cover - gap, roundSettings: false)
+    }
+
+    /// The page shows little more than its head.
+    private static func low(_ stage: Stage) -> Bool { stage.contentArea(.statusBar, .hintBar).height < 500 }
+
+    /// The ways stand under the cover and the texts, on the page's whole width: beside the cover they have no room, or would hide each other.
+    private func waysBelow(_ fit: OverviewHeaderFit) -> Bool {
+        guard fit.compact, let ways else { return false }
+        return Self.low(stage) || CloudWayButtons.widths(ways, wayTexts(ways), model.account, stage).contains { $0.button > fit.column }
+    }
+
+    private func wayTexts(_ ways: [CloudWay]) -> [WayText] {
+        let verdict = CloudStart.of(game, library.state, answer)
+        return ways.map { WayText($0, model.account, verdict, answer, library.state.time) }
     }
 
     /// The title's size: a long name, or one with a long word, is set smaller instead of being cut.
@@ -245,13 +260,13 @@ struct XboxCloudInfo: View {
     private var ways: [CloudWay]? { model.ways(game, CloudStart.of(game, library.state, answer)) }
 
     /// The ways to play where there is a choice, else the one button.
-    @ViewBuilder private func start(_ fit: OverviewHeaderFit) -> some View {
+    @ViewBuilder private func start(_ column: Double) -> some View {
         if let ways {
             let verdict = CloudStart.of(game, library.state, answer)
             // The way the page begins on, or the next that is open once an answer closed that one
             let lead = info.part(ways.first { $0.id == info.begins && $0.open } ?? CloudWay.next(ways)), open = ways.filter(\.open).map(info.part)
-            CloudWayButtons(ways: ways, texts: ways.map { WayText($0, model.account, verdict, answer, library.state.time) }, account: model.account, session: session, id: info.part, lead: lead,
-                            column: fit.column, active: session.buttonsVisible && session.shown && session.viewer == nil && model.sheet == nil, ring: ring) { go($0, verdict) }
+            CloudWayButtons(ways: ways, texts: wayTexts(ways), account: model.account, session: session, id: info.part, lead: lead,
+                            column: column, active: session.buttonsVisible && session.shown && session.viewer == nil && model.sheet == nil, ring: ring) { go($0, verdict) }
                 .onChange(of: open) { before, now in
                     // The button that closed is gone, and nothing else on the page can lose the focus here
                     if let focused = session.focus.focused as? String, before.contains(focused), !now.contains(focused) { session.focus.focus(lead) }
@@ -284,7 +299,7 @@ struct XboxCloudInfo: View {
     private func header(_ fit: OverviewHeaderFit) -> some View { head(fit).environment(\.delosColors, headColors) }
 
     private func head(_ fit: OverviewHeaderFit) -> some View {
-        let flat = !fit.compact && fit.cover < 340
+        let flat = !fit.compact && fit.cover < 340, below = waysBelow(fit)
         // A stage about 4:3 has room for what follows: the header is no page of its own there
         let page = !fit.compact && stage.width > stage.height * 1.5
         return VStack(alignment: .leading, spacing: 0) {
@@ -299,7 +314,7 @@ struct XboxCloudInfo: View {
                     .animation(still ? nil : session.shown ? .easeOut(duration: XboxCloudInfoSession.opens / 1000)
                                : .timingCurve(0.65, 0, 0.35, 1, duration: Double(XboxCloudInfoSession.leaves) / 1000), value: session.shown)
                     .zIndex(1)
-                VStack(alignment: .leading, spacing: stage.px(flat ? 18 : 24)) {
+                VStack(alignment: .leading, spacing: stage.px(flat || below && Self.low(stage) ? 18 : 24)) {
                     let year = (details?.released ?? game.released).map { String($0.year) }
                     let eyebrow = [year, details?.developer ?? details?.publisher ?? game.publisher].compactMap(\.self).joined(separator: " · ")
                     if !eyebrow.isEmpty {
@@ -310,7 +325,7 @@ struct XboxCloudInfo: View {
                     tags.modifier(rise(2))
                     VStack(alignment: .leading, spacing: 0) {
                         if !fit.compact { CloudAwaited(waiting: looking, reserve: Self.ratingsRow + 24) { ratings.padding(.bottom, stage.px(24)) } }
-                        start(fit).modifier(rise(4))
+                        if !below { start(fit.column).modifier(rise(4)) }
                     }
                     if !fit.compact { times.modifier(rise(5)) }
                 }
@@ -319,6 +334,9 @@ struct XboxCloudInfo: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .erased()
+            if below {
+                start(stage.width - stage.safe.leading - stage.safe.trailing - 2 * fit.side).modifier(rise(4)).padding(.top, stage.px(24))
+            }
             if page {
                 Spacer(minLength: stage.px(FocusSpacing.air))
                 HStack(spacing: stage.px(12)) {

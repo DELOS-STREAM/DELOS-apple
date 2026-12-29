@@ -229,8 +229,10 @@ struct CloudWaysCard<Cover: View>: View {
     }
 
     private func name(_ m: Measures) -> some View {
-        Text(game.name).font(DelosFonts.unbounded(stage.tpx(m.title), .semibold)).foregroundStyle(colors.text.color).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading).staggerEntrance(index: 0, base: Motion.menuDelay).modifier(CloudCardFade(shown: sheet.shown))
+        // The room over the name is measured to its capitals: the font's own above them does not count as padding
+        let font = DelosFonts.unboundedFont(stage.tpx(m.title)), over = m.stacked ? 0 : CTFontGetAscent(font) - CTFontGetCapHeight(font)
+        return Text(game.name).font(DelosFonts.unbounded(stage.tpx(m.title), .semibold)).foregroundStyle(colors.text.color).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            .padding(.top, -over).frame(maxWidth: .infinity, alignment: .leading).staggerEntrance(index: 0, base: Motion.menuDelay).modifier(CloudCardFade(shown: sheet.shown))
     }
 
     @ViewBuilder private func rows(_ m: Measures) -> some View {
@@ -365,22 +367,21 @@ struct CloudWayButtons: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
-    /// The form, and how wide the widest button is.
-    private var form: (WaysForm, Double) {
-        let widths = zip(ways, texts).map { way, text -> (Double, Double) in
+    /// How wide each button and its fact are, whatever a console answers.
+    static func widths(_ ways: [CloudWay], _ texts: [WayText], _ account: XboxAccountState, _ stage: Stage) -> [(button: Double, fact: Double)] {
+        zip(ways, texts).map { way, text in
             let other = way.console == nil ? WayText(text.title, L("xbox_cloud_queue", 120), text.second) : WayText(way.turned, account, .unknown, nil, nil)
             let both = [text, other]
             // The button's paddings, its symbol and the gap after it
             return ((both.map { WayStyle.width($0.title, WayStyle.button, 700, stage) }.max() ?? 0) + 2 * 54 + 32 + 14, both.map { WayStyle.width($0.line, WayStyle.second, 400, stage) }.max() ?? 0)
         }
-        return (.of(widths.map(\.0), widths.map(\.1), column), widths.map(\.0).max() ?? 0)
     }
 
     var body: some View {
-        let (form, widest) = form
-        let arrange = form == .row ? AnyLayout(HStackLayout(alignment: .top, spacing: stage.px(WaysForm.gap))) : AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(form == .under ? 44 : 37)))
-        // The focused button's ring reaches 11 past it, the fact keeps the focus air from that
-        let each = form == .beside ? AnyLayout(HStackLayout(spacing: stage.px(WaysForm.factBeside))) : AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(38)))
+        let widths = Self.widths(ways, texts, account, stage), form = WaysForm.of(widths.map(\.button), widths.map(\.fact), column), widest = widths.map(\.button).max() ?? 0
+        let arrange = form == .row ? AnyLayout(HStackLayout(alignment: .top, spacing: stage.px(WaysForm.gap))) : AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(form == .under ? 54 : 37)))
+        // Under its button a fact stands clearly closer to it than to the next one (owner's review, 2026-12-29)
+        let each = form == .beside ? AnyLayout(HStackLayout(spacing: stage.px(WaysForm.factBeside))) : AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(form == .under ? 18 : 38)))
         arrange {
             ForEach(Array(zip(ways, texts)), id: \.0.id) { way, text in
                 each {
