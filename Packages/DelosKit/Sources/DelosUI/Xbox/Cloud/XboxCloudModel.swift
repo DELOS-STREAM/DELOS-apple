@@ -422,17 +422,17 @@ enum XboxCloudIDs {
     /// Asks the service what a start of `game` means now.
     func ask(_ game: CloudGame, _ sheet: XboxCloudSheet) {
         guard game.playable else { return }
-        sheet.answer = nil
+        sheet.tell(nil, game, library.state)
         sheet.asking = Task {
-            let answer = await CloudAnswer.of(library, game) { sheet.answer = $0 }
-            sheet.answer = answer
+            let answer = await CloudAnswer.of(library, game) { sheet.tell($0, game, library.state) }
+            sheet.tell(answer, game, library.state)
             return answer
         }
     }
 
     /// Starts `game` once the service said what runs; what it says then and the player did not see yet, he sees first.
     func play(_ game: CloudGame) {
-        guard let sheet, sheet.shown, !sheet.busy else { return }
+        guard let sheet, sheet.shown, !sheet.busy, CloudStart.of(game, library.state, sheet.answer) != .other || sheet.mayEnd else { return }
         sheet.busy = true
         Task {
             defer { sheet.busy = false }

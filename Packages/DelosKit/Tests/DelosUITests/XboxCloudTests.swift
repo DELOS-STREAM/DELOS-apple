@@ -221,6 +221,19 @@ private extension CloudLibrary {
         }
     }
 
+    /// No number of covers a row with huge gaps (owner, 2026-12-29), and no page that rests half folded.
+    @Test func coversFillTheirRowAndShortListsFoldWhole() {
+        for (name, stage) in Self.shapes {
+            let usual = XboxCloudLayout(stage, hasRecent: true)
+            for n in usual.choices {
+                let layout = XboxCloudLayout(stage, hasRecent: true, columns: n)
+                #expect(layout.columns == n && layout.gapX <= 1.36 * usual.gapX, "\(name) \(n): gaps of \(layout.gapX) beside \(usual.gapX)")
+            }
+            for count in 1...30 { #expect(usual.end(count) == 0 || usual.end(count) >= usual.fold, "\(name) \(count)") }
+        }
+        #expect(!XboxCloudLayout(Self.shapes[0].stage, hasRecent: true).choices.contains(3), "on 16:9 three are too few")
+    }
+
     @Test func aRowThatIsAlreadyClearDoesNotMoveThePage() {
         let layout = XboxCloudLayout(stage(1920, 2400, .tall), hasRecent: true, columns: 6), y = layout.rest(4, 0, 200)
         #expect(layout.rest(3, y, 200) == y, "one row back stays")
@@ -487,6 +500,7 @@ private extension CloudLibrary {
         while sheet.busy || sheet.answer?.asking != false { try await Task.sleep(for: .milliseconds(20)) }
         #expect(model.sheet === sheet && launcher.started.isEmpty, "the card says what runs")
         #expect(CloudStart.of(game, model.state.library.state, sheet.answer) == .other)
+        try await Task.sleep(for: XboxCloudSheet.settles)
         model.play(game)
         while sheet.busy { try await Task.sleep(for: .milliseconds(20)) }
         #expect(launcher.started == [game.target.text])
@@ -520,6 +534,22 @@ private extension CloudLibrary {
         #expect(shown.id == game.id && state.asked == nil)
     }
 
+    /// The answer comes under the thumb: a press meant for "Play" ends no other device's game.
+    @Test func aLateAnswerEndsNoGame() async throws {
+        let model = model("other_game"), game = model.recentGames[0]
+        model.start(game, nil)
+        let sheet = try #require(model.sheet)
+        sheet.shown = true
+        model.ask(game, sheet)
+        _ = await sheet.asking?.value
+        model.play(game)
+        #expect(!sheet.busy, "the button has only just changed")
+        try await Task.sleep(for: XboxCloudSheet.settles + .milliseconds(20))
+        #expect(sheet.mayEnd)
+        model.play(game)
+        #expect(sheet.busy)
+    }
+
     /// Closed while the other game is being ended: nothing starts.
     @Test func aCardThatWasClosedStartsNothing() async throws {
         let model = model("other_game"), game = model.recentGames[0]
@@ -528,6 +558,7 @@ private extension CloudLibrary {
         sheet.shown = true
         model.ask(game, sheet)
         _ = await sheet.asking?.value
+        try await Task.sleep(for: XboxCloudSheet.settles)
         model.play(game)
         model.closeSheet()
         while sheet.busy { try await Task.sleep(for: .milliseconds(20)) }

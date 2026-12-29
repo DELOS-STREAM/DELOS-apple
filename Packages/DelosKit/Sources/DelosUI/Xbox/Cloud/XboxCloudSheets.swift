@@ -18,6 +18,10 @@ import SwiftUI
     var shown = false
     /// What the service says of a start now; nil while it is asked.
     var answer: CloudAnswer?
+    /// Since when its button ends another device's game: a press meant for "Play" must not, when the answer comes under the thumb.
+    @ObservationIgnored private var endsSince: ContinuousClock.Instant?
+    /// So long the button takes no press after that change.
+    static let settles = Duration.milliseconds(700)
     @ObservationIgnored var asking: Task<CloudAnswer, Never>?
     /// The service is asked, or another game is being closed, before the start.
     var busy = false
@@ -28,6 +32,16 @@ import SwiftUI
     }
 
     var isFilter: Bool { if case .filter = kind { true } else { false } }
+
+    /// The service says `answer` of a start of `game`.
+    func tell(_ answer: CloudAnswer?, _ game: CloudGame, _ library: CloudLibrary) {
+        let before = CloudStart.of(game, library, self.answer)
+        self.answer = answer
+        if CloudStart.of(game, library, answer) != .other { endsSince = nil } else if before != .other { endsSince = .now }
+    }
+
+    /// The button has said for a while that it ends another game.
+    var mayEnd: Bool { endsSince.map { ContinuousClock.now - $0 >= Self.settles } ?? false }
 
     /// How long it leaves, milliseconds.
     static let leaves = 240

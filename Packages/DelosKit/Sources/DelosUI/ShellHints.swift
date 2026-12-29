@@ -279,7 +279,8 @@ enum ShellHints {
         let game = bar.zone == .game, leave = hint(.east, bar.up ? "xbox_cloud_hint_up" : "shell_hint_back")
         if bar.searching { return [game ? start : select] + (game ? [hint(.west, "overview_game_info"), hint(.menuRight, "shell_hint_options")] : []) + [leave] }
         return [game ? start : select, hint(.west, game ? "overview_game_info" : "shell_hint_search"), hint(.north, "shell_hint_filter")]
-            + (game ? [Hint(button: .pair(.leftTrigger, .rightTrigger), label: L("xbox_cloud_hint_size")), hint(.menuRight, "shell_hint_options")] : []) + [leave]
+            + (game && bar.sizes ? [Hint(button: .pair(.leftTrigger, .rightTrigger), label: L("xbox_cloud_hint_size"))] : [])
+            + (game ? [hint(.menuRight, "shell_hint_options")] : []) + [leave]
     }
     #endif
 

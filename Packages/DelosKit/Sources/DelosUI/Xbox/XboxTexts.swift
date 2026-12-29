@@ -1239,6 +1239,7 @@ enum XboxTexts {
             xbox_problem_playtime_action Play from the console
             xbox_problem_playtime_title This month's hours are used up
             xbox_settings_bitrate_note In the cloud your subscription can set a lower limit.
+            xbox_settings_bitrate_plan In Cloud gaming your subscription gives about %1$d Mbps at most. For your own console it does not matter.
             xbox_settings_covers Delete game covers
             xbox_settings_covers_deleted Game covers deleted
             xbox_settings_covers_help The pictures of the cloud games take %1$@ on this device. They are downloaded again when you open Cloud gaming.
@@ -1247,6 +1248,9 @@ enum XboxTexts {
             xbox_settings_hours_value %1$@ of %2$d h
             xbox_settings_plan Subscription
             xbox_settings_plan_help The subscription decides which games the cloud has and for how many hours. You change it on Microsoft's page.
+            xbox_settings_resolution_any_plan In Cloud gaming the best picture depends on your subscription; 1440p comes only with Ultimate. For your own console it does not matter.
+            xbox_settings_resolution_best_plan In Cloud gaming your subscription gives up to %1$dp. For your own console it does not matter.
+            xbox_settings_resolution_plan In Cloud gaming your subscription gives at most %1$dp; 1440p comes only with Ultimate. For your own console the subscription does not matter.
             xbox_side_cloud Cloud gaming
             xbox_side_left Cloud, left this month
             xbox_sign_in_note_cloud By the account DELOS knows your subscription and loads the games from the cloud.
@@ -1406,6 +1410,7 @@ enum XboxTexts {
             xbox_problem_playtime_action Hrát z konzole
             xbox_problem_playtime_title Hodiny na tento měsíc došly
             xbox_settings_bitrate_note V cloudu může mít tvoje předplatné nižší strop.
+            xbox_settings_bitrate_plan V Cloud gamingu ti předplatné dovolí nejvýš asi %1$d Mbps. Na tvoji vlastní konzoli nemá vliv.
             xbox_settings_covers Smazat obaly her
             xbox_settings_covers_deleted Obaly her jsou smazané
             xbox_settings_covers_help Obrázky her z cloudu zabírají v zařízení %1$@. Stáhnou se znovu, až otevřeš Cloud gaming.
@@ -1414,6 +1419,9 @@ enum XboxTexts {
             xbox_settings_hours_value %1$@ z %2$d h
             xbox_settings_plan Předplatné
             xbox_settings_plan_help Podle předplatného se řídí hry v cloudu i počet hodin. Mění se na stránce Microsoftu.
+            xbox_settings_resolution_any_plan V Cloud gamingu záleží nejlepší obraz na předplatném, 1440p je jen s Ultimate. Na tvoji vlastní konzoli předplatné nemá vliv.
+            xbox_settings_resolution_best_plan V Cloud gamingu ti předplatné dovolí až %1$dp. Na tvoji vlastní konzoli nemá vliv.
+            xbox_settings_resolution_plan V Cloud gamingu ti předplatné dovolí nejvýš %1$dp, 1440p je jen s Ultimate. Na tvoji vlastní konzoli předplatné nemá vliv.
             xbox_side_cloud Cloud gaming
             xbox_side_left Cloud, zbývá tento měsíc
             xbox_sign_in_note_cloud Podle účtu DELOS pozná předplatné a načte hry z cloudu.
@@ -1561,6 +1569,7 @@ enum XboxTexts {
             xbox_problem_playtime_action Von der Konsole spielen
             xbox_problem_playtime_title Die Stunden für diesen Monat sind aufgebraucht
             xbox_settings_bitrate_note In der Cloud kann dein Abo eine niedrigere Grenze setzen.
+            xbox_settings_bitrate_plan Beim Cloud gaming erlaubt dein Abo höchstens etwa %1$d Mbps. Für deine eigene Konsole spielt es keine Rolle.
             xbox_settings_covers Spielcover löschen
             xbox_settings_covers_deleted Spielcover gelöscht
             xbox_settings_covers_help Die Bilder der Cloud-Spiele belegen %1$@ auf diesem Gerät. Sie werden neu geladen, wenn du Cloud Gaming öffnest.
@@ -1569,6 +1578,9 @@ enum XboxTexts {
             xbox_settings_hours_value %1$@ von %2$d Std.
             xbox_settings_plan Abo
             xbox_settings_plan_help Das Abo bestimmt, welche Spiele es in der Cloud gibt und für wie viele Stunden. Ändern kannst du es auf der Seite von Microsoft.
+            xbox_settings_resolution_any_plan Beim Cloud gaming hängt das beste Bild von deinem Abo ab, 1440p gibt es nur mit Ultimate. Für deine eigene Konsole spielt das Abo keine Rolle.
+            xbox_settings_resolution_best_plan Beim Cloud gaming erlaubt dein Abo bis zu %1$dp. Für deine eigene Konsole spielt es keine Rolle.
+            xbox_settings_resolution_plan Beim Cloud gaming erlaubt dein Abo höchstens %1$dp, 1440p gibt es nur mit Ultimate. Für deine eigene Konsole spielt das Abo keine Rolle.
             xbox_side_cloud Cloud gaming
             xbox_side_left Cloud, diesen Monat übrig
             xbox_sign_in_note_cloud Über das Konto erkennt DELOS dein Abo und lädt die Spiele aus der Cloud.
@@ -1722,6 +1734,7 @@ enum XboxTexts {
             xbox_problem_playtime_action Jugar desde la consola
             xbox_problem_playtime_title Se acabaron las horas de este mes
             xbox_settings_bitrate_note En la nube, tu suscripción puede fijar un límite más bajo.
+            xbox_settings_bitrate_plan En Cloud gaming, tu suscripción permite como máximo unos %1$d Mbps. En tu propia consola no influye.
             xbox_settings_covers Borrar carátulas
             xbox_settings_covers_deleted Carátulas borradas
             xbox_settings_covers_help Las imágenes de los juegos de la nube ocupan %1$@ en este dispositivo. Se descargan de nuevo al abrir el juego en la nube.
@@ -1730,6 +1743,9 @@ enum XboxTexts {
             xbox_settings_hours_value %1$@ de %2$d h
             xbox_settings_plan Suscripción
             xbox_settings_plan_help La suscripción decide qué juegos hay en la nube y durante cuántas horas. Se cambia en la página de Microsoft.
+            xbox_settings_resolution_any_plan En Cloud gaming, la mejor imagen depende de tu suscripción; 1440p solo está con Ultimate. En tu propia consola no influye.
+            xbox_settings_resolution_best_plan En Cloud gaming, tu suscripción permite hasta %1$dp. En tu propia consola no influye.
+            xbox_settings_resolution_plan En Cloud gaming, tu suscripción permite como máximo %1$dp; 1440p solo está con Ultimate. En tu propia consola la suscripción no influye.
             xbox_side_cloud Cloud gaming
             xbox_side_left Nube, queda este mes
             xbox_sign_in_note_cloud Con la cuenta, DELOS reconoce tu suscripción y carga los juegos de la nube.
@@ -1883,6 +1899,7 @@ enum XboxTexts {
             xbox_problem_playtime_action Jouer depuis la console
             xbox_problem_playtime_title Les heures de ce mois sont épuisées
             xbox_settings_bitrate_note Dans le cloud, ton abonnement peut fixer une limite plus basse.
+            xbox_settings_bitrate_plan Avec Cloud gaming, ton abonnement permet au plus environ %1$d Mbps. Pour ta propre console, il ne compte pas.
             xbox_settings_covers Supprimer les jaquettes
             xbox_settings_covers_deleted Jaquettes supprimées
             xbox_settings_covers_help Les images des jeux du cloud occupent %1$@ sur cet appareil. Elles sont retéléchargées à l’ouverture du cloud gaming.
@@ -1891,6 +1908,9 @@ enum XboxTexts {
             xbox_settings_hours_value %1$@ sur %2$d h
             xbox_settings_plan Abonnement
             xbox_settings_plan_help L’abonnement détermine les jeux du cloud et le nombre d’heures. Il se modifie sur la page de Microsoft.
+            xbox_settings_resolution_any_plan Avec Cloud gaming, la meilleure image dépend de ton abonnement ; 1440p n’est possible qu’avec Ultimate. Pour ta propre console, il ne compte pas.
+            xbox_settings_resolution_best_plan Avec Cloud gaming, ton abonnement permet jusqu’à %1$dp. Pour ta propre console, il ne compte pas.
+            xbox_settings_resolution_plan Avec Cloud gaming, ton abonnement permet au plus %1$dp ; 1440p n’est possible qu’avec Ultimate. Pour ta propre console, l’abonnement ne compte pas.
             xbox_side_cloud Cloud gaming
             xbox_side_left Cloud, reste ce mois-ci
             xbox_sign_in_note_cloud Grâce au compte, DELOS reconnaît ton abonnement et charge les jeux du cloud.
@@ -2032,6 +2052,7 @@ enum XboxTexts {
             xbox_problem_playtime_action 本体から遊ぶ
             xbox_problem_playtime_title 今月のプレイ時間を使い切りました
             xbox_settings_bitrate_note クラウドでは、サブスクリプションによって上限がさらに低くなることがあります。
+            xbox_settings_bitrate_plan Cloud gaming では、サブスクリプションにより最大約 %1$d Mbps です。自分の本体には影響しません。
             xbox_settings_covers ゲームのカバーを削除
             xbox_settings_covers_deleted ゲームのカバーを削除しました
             xbox_settings_covers_help クラウドゲームの画像はこのデバイスで%1$@を使っています。クラウドゲーミングを開くと再びダウンロードされます。
@@ -2040,6 +2061,9 @@ enum XboxTexts {
             xbox_settings_hours_value %2$d 時間中 %1$@
             xbox_settings_plan サブスクリプション
             xbox_settings_plan_help クラウドで遊べるゲームと時間はサブスクリプションで決まります。変更は Microsoft のページで行います。
+            xbox_settings_resolution_any_plan Cloud gaming の最高画質はサブスクリプションによって変わります。1440p は Ultimate のみです。自分の本体には影響しません。
+            xbox_settings_resolution_best_plan Cloud gaming では、サブスクリプションにより最大 %1$dp です。自分の本体には影響しません。
+            xbox_settings_resolution_plan Cloud gaming では、サブスクリプションにより最大 %1$dp です。1440p は Ultimate のみです。自分の本体には、サブスクリプションは影響しません。
             xbox_side_cloud Cloud gaming
             xbox_side_left クラウド、今月の残り
             xbox_sign_in_note_cloud DELOS はアカウントからサブスクリプションを確認し、クラウドのゲームを読み込みます。
@@ -2181,6 +2205,7 @@ enum XboxTexts {
             xbox_problem_playtime_action 콘솔에서 플레이
             xbox_problem_playtime_title 이번 달 시간을 모두 썼어요
             xbox_settings_bitrate_note 클라우드에서는 구독에 따라 상한이 더 낮을 수 있어요.
+            xbox_settings_bitrate_plan Cloud gaming에서는 구독에 따라 최대 약 %1$d Mbps까지 나와요. 내 본체에는 영향을 주지 않아요.
             xbox_settings_covers 게임 표지 삭제
             xbox_settings_covers_deleted 게임 표지를 삭제했습니다
             xbox_settings_covers_help 클라우드 게임의 이미지가 이 기기에서 %1$@를 차지합니다. 클라우드 게이밍을 열면 다시 다운로드됩니다.
@@ -2189,6 +2214,9 @@ enum XboxTexts {
             xbox_settings_hours_value %2$d시간 중 %1$@
             xbox_settings_plan 구독
             xbox_settings_plan_help 구독에 따라 클라우드 게임과 이용 시간이 정해져요. Microsoft 페이지에서 바꿀 수 있어요.
+            xbox_settings_resolution_any_plan Cloud gaming의 최고 화질은 구독에 따라 달라요. 1440p는 Ultimate에서만 돼요. 내 본체에는 영향을 주지 않아요.
+            xbox_settings_resolution_best_plan Cloud gaming에서는 구독에 따라 최대 %1$dp까지 나와요. 내 본체에는 영향을 주지 않아요.
+            xbox_settings_resolution_plan Cloud gaming에서는 구독에 따라 최대 %1$dp까지 나와요. 1440p는 Ultimate에서만 돼요. 내 본체에는 구독이 영향을 주지 않아요.
             xbox_side_cloud Cloud gaming
             xbox_side_left 클라우드, 이번 달 남은 시간
             xbox_sign_in_note_cloud DELOS가 계정으로 구독을 확인하고 클라우드 게임을 불러와요.
@@ -2342,6 +2370,7 @@ enum XboxTexts {
             xbox_problem_playtime_action Jogar pelo console
             xbox_problem_playtime_title As horas deste mês acabaram
             xbox_settings_bitrate_note Na nuvem, sua assinatura pode ter um limite menor.
+            xbox_settings_bitrate_plan No Cloud gaming, sua assinatura permite no máximo cerca de %1$d Mbps. No seu próprio console, ela não faz diferença.
             xbox_settings_covers Excluir capas dos jogos
             xbox_settings_covers_deleted Capas excluídas
             xbox_settings_covers_help As imagens dos jogos da nuvem ocupam %1$@ neste dispositivo. São baixadas de novo ao abrir o jogo na nuvem.
@@ -2350,6 +2379,9 @@ enum XboxTexts {
             xbox_settings_hours_value %1$@ de %2$d h
             xbox_settings_plan Assinatura
             xbox_settings_plan_help A assinatura define os jogos da nuvem e a quantidade de horas. Ela é alterada na página da Microsoft.
+            xbox_settings_resolution_any_plan No Cloud gaming, a melhor imagem depende da sua assinatura; 1440p só com o Ultimate. No seu próprio console, ela não faz diferença.
+            xbox_settings_resolution_best_plan No Cloud gaming, sua assinatura permite até %1$dp. No seu próprio console, ela não faz diferença.
+            xbox_settings_resolution_plan No Cloud gaming, sua assinatura permite no máximo %1$dp; 1440p só com o Ultimate. No seu próprio console, a assinatura não faz diferença.
             xbox_side_cloud Cloud gaming
             xbox_side_left Nuvem, resta neste mês
             xbox_sign_in_note_cloud Pela conta, o app DELOS reconhece sua assinatura e carrega os jogos da nuvem.
@@ -2509,6 +2541,7 @@ enum XboxTexts {
             xbox_problem_playtime_action Грати з консолі
             xbox_problem_playtime_title Години на цей місяць вичерпано
             xbox_settings_bitrate_note У хмарі твоя підписка може мати нижчу межу.
+            xbox_settings_bitrate_plan У Cloud gaming твоя підписка дає щонайбільше приблизно %1$d Mbps. На твою власну консоль вона не впливає.
             xbox_settings_covers Видалити обкладинки ігор
             xbox_settings_covers_deleted Обкладинки ігор видалено
             xbox_settings_covers_help Зображення хмарних ігор займають %1$@ на цьому пристрої. Вони завантажаться знову, коли відкриєш хмарний геймінг.
@@ -2517,6 +2550,9 @@ enum XboxTexts {
             xbox_settings_hours_value %1$@ із %2$d год
             xbox_settings_plan Підписка
             xbox_settings_plan_help Від підписки залежать ігри в хмарі та кількість годин. Змінити її можна на сторінці Microsoft.
+            xbox_settings_resolution_any_plan У Cloud gaming найкраще зображення залежить від підписки, 1440p є лише з Ultimate. На твою власну консоль вона не впливає.
+            xbox_settings_resolution_best_plan У Cloud gaming твоя підписка дає до %1$dp. На твою власну консоль вона не впливає.
+            xbox_settings_resolution_plan У Cloud gaming твоя підписка дає щонайбільше %1$dp, 1440p є лише з Ultimate. На твою власну консоль підписка не впливає.
             xbox_side_cloud Cloud gaming
             xbox_side_left Хмара, залишок цього місяця
             xbox_sign_in_note_cloud За обліковим записом DELOS розпізнає підписку й завантажує ігри з хмари.
@@ -2658,6 +2694,7 @@ enum XboxTexts {
             xbox_problem_playtime_action 从主机玩
             xbox_problem_playtime_title 本月时长已用完
             xbox_settings_bitrate_note 云游戏的上限可能因订阅而更低。
+            xbox_settings_bitrate_plan 在 Cloud gaming 中，你的订阅最高约为 %1$d Mbps。你自己的主机不受影响。
             xbox_settings_covers 删除游戏封面
             xbox_settings_covers_deleted 游戏封面已删除
             xbox_settings_covers_help 云端游戏的图片在此设备上占用 %1$@。打开云游戏时会重新下载。
@@ -2666,6 +2703,9 @@ enum XboxTexts {
             xbox_settings_hours_value 共%2$d小时，剩余%1$@
             xbox_settings_plan 订阅
             xbox_settings_plan_help 订阅决定云端可玩的游戏和时长，可在Microsoft页面更改。
+            xbox_settings_resolution_any_plan 在 Cloud gaming 中，最佳画质取决于你的订阅；1440p 仅限 Ultimate。你自己的主机不受影响。
+            xbox_settings_resolution_best_plan 在 Cloud gaming 中，你的订阅最高支持 %1$dp。你自己的主机不受影响。
+            xbox_settings_resolution_plan 在 Cloud gaming 中，你的订阅最高支持 %1$dp；1440p 仅限 Ultimate。你自己的主机不受订阅影响。
             xbox_side_cloud Cloud gaming
             xbox_side_left 云端，本月剩余
             xbox_sign_in_note_cloud DELOS通过账户识别你的订阅，并加载云端游戏。

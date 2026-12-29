@@ -38,7 +38,9 @@ import SwiftUI
             })
         }
         #if DELOS_XBOX_CLOUD
-        let bitrateNote: String? = L("xbox_settings_bitrate_note")
+        // With what the plan gives in the cloud, or a sentence for every plan
+        let best = XboxPlanPicture.of(xbox.source.player?.plan)
+        let bitrateNote: String? = best.map { L("xbox_settings_bitrate_plan", $0.megabits) } ?? L("xbox_settings_bitrate_note")
         #else
         let bitrateNote: String? = nil
         #endif
@@ -53,6 +55,14 @@ import SwiftUI
 
     static func sizeName(_ size: String) -> String { size == XboxPrefs.auto ? L("xbox_settings_resolution_auto") : "\(size)p" }
 
+    #if DELOS_XBOX_CLOUD
+    /// What the resolution's help says of the cloud.
+    static func planHelp(_ best: XboxPlanPicture?) -> String {
+        guard let best else { return L("xbox_settings_resolution_any_plan") }
+        return L(best.lines < XboxPlanPicture.mostLines ? "xbox_settings_resolution_plan" : "xbox_settings_resolution_best_plan", best.lines)
+    }
+    #endif
+
     private static func row(_ key: String, _ xbox: XboxWorld, _ settings: PlayStationSettings) -> SettingRow? {
         func row(_ icon: String, _ label: String, _ help: String, _ value: SettingValue, progress: Double? = nil) -> SettingRow {
             var row = SettingRow(id: key, tab: .stream, section: "", icon: icon, label: L(label), value: value, help: help)
@@ -63,7 +73,11 @@ import SwiftUI
         switch key {
         case XboxPrefs.size:
             let names = XboxPrefs.sizes.map(sizeName), at = XboxPrefs.sizes.firstIndex(of: settings.string(key)) ?? 0
-            return row(Symbols.resolution, "title_resolution_list", "\(names[at])\n\n\(L("xbox_settings_resolution_help"))", .choice(label: names[at], options: names, selected: at))
+            var help = L("xbox_settings_resolution_help")
+            #if DELOS_XBOX_CLOUD
+            if xbox.offersCloud { help += "\n\n\(planHelp(.of(xbox.source.player?.plan)))" }
+            #endif
+            return row(Symbols.resolution, "title_resolution_list", "\(names[at])\n\n\(help)", .choice(label: names[at], options: names, selected: at))
         case format: return row(Symbols.monitor, "xbox_settings_format", L("xbox_settings_format_help"), .info("H.264 · SDR"))
         case who:
             return signedIn ? row(Symbols.accountCircle, "xbox_settings_who", L("xbox_settings_who_help"), .info(xbox.source.player?.gamertag ?? L("xbox_account"))) : nil

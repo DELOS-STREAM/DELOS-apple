@@ -8,10 +8,13 @@ package struct XboxPlanPicture: Equatable, Sendable {
     package let lines: Int
     package let megabits: Int
 
+    /// What the best plan gives.
+    package static let mostLines = 1440
+
     /// For a `plan` as ``XboxLiveLibrary/plan(_:)`` names it; nil when it is not known, and then nothing is said.
     package static func of(_ plan: String?) -> XboxPlanPicture? {
         guard let plan, plan.hasPrefix("Game Pass ") else { return nil } // l10n-ignore
-        return plan.hasSuffix(" Ultimate") ? XboxPlanPicture(lines: 1440, megabits: 30) : XboxPlanPicture(lines: 1080, megabits: 12) // l10n-ignore
+        return plan.hasSuffix(" Ultimate") ? XboxPlanPicture(lines: mostLines, megabits: 30) : XboxPlanPicture(lines: 1080, megabits: 12) // l10n-ignore
     }
 }
 #endif

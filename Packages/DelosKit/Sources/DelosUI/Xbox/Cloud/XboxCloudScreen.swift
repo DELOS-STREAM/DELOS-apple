@@ -18,6 +18,8 @@ struct CloudBar: Equatable, Sendable {
     var info = false
     /// A starts the game there.
     var starts = false
+    /// There is more than one number of covers a row.
+    var sizes = true
     var note: CloudNote?
 }
 
@@ -873,6 +875,7 @@ private struct XboxCloudChrome: ViewModifier {
     private var bar: CloudBar {
         let state = model.state, onGame = !model.inBar && (state.zone == .grid && !model.games.isEmpty || state.zone == .box)
         var bar = CloudBar(zone: onGame ? .game : .tools, searching: model.searching, up: model.inRows && !model.searching)
+        bar.sizes = model.layout.choices.count > 1
         if let sheet = model.sheet, sheet.shown { bar.sheet = sheet.isFilter ? .filter : .start }
         if let info = model.info {
             bar.info = true

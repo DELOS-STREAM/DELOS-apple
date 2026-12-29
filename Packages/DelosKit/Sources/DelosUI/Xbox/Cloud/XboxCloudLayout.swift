@@ -9,6 +9,7 @@ struct XboxCloudLayout: Equatable {
     static let tabsHeight = 64.0, coverRatio = 1.5
     /// The covers' fades under the standing tabs and over the hints at their longest, and the least a stage without room for them has.
     private static let fades = (head: 104.0, foot: 84.0, least: 24.0)
+    private static let widestGap = 1.35
     private static let smallest = 158.0, leastCovers = 60.0, flatHeight = 960.0
     /// A stage narrower than this is about square (`Compact.NARROW_STAGE`).
     static let narrowStage = 1280.0
@@ -81,6 +82,14 @@ struct XboxCloudLayout: Equatable {
             }
             return card
         }
+        /// The cards of the row: as high as 16:9 cards of which `tall` fit. A lower one is no narrower than its game's name needs, twelve letters: it gets
+        /// wider than 16:9 instead.
+        let nameRoom = 10.4 * stage.textStagePx(24) + 2 * FocusSpacing.air
+        func fit(_ tall: Double) -> (width: Double, gap: Double) {
+            var shown = min(tall, flat ? 5.5 : tall)
+            while shown > 2.5, cards(shown).width < nameRoom { shown -= 1 }
+            return cards(shown)
+        }
         /// The box with cards that high: its title, the air to a focused card, and the card.
         func box(_ shown: Double) -> (cardY: Double, height: Double) {
             let high = (cards(shown).width * 9 / 16).rounded(), ring = Self.cardReach(high), y = (boxTitleHeight + FocusSpacing.air + ring).rounded(.up)
@@ -97,7 +106,7 @@ struct XboxCloudLayout: Equatable {
             return top + head + Self.tabsHeight + 2 * FocusSpacing.air + Self.leastCovers <= bottom
         }
         let head = heads.first { fits($0.0, $0.1) } ?? heads[heads.count - 1]
-        let stripHeight = head.1, cardWidth = cards(head.0).width, cardHeight = (cardWidth * 9 / 16).rounded()
+        let stripHeight = head.1, cardWidth = fit(head.0).width, cardHeight = (cards(head.0).width * 9 / 16).rounded()
         let boxY = stripHeight > 0 ? stripHeight + gap - capitals : 0, cardY = box(head.0).cardY, boxHeight = hasRecent ? box(head.0).height : 0
         let headHeight = hasRecent ? boxY + boxHeight : stripHeight
         let tabsY = top + headHeight + (headHeight > 0 ? gap - 2 : 0)
@@ -110,12 +119,18 @@ struct XboxCloudLayout: Equatable {
             gridY = searching ? (keyboard > 0 ? top + ring : pinnedY) : headHeight > 0 ? tabsY + under : pinnedY
             let view = bottom - (searching ? gridY : pinnedY) - ring
             let tallest = max(200, view - 2 * Self.fades.least) / Self.coverRatio
-            let can = Self.columnRange.filter { let cover = Self.fitted($0, width); return cover >= Self.smallest && min(cover, tallest) >= 0.74 * cover }
-            // A stage too narrow for three keeps three: two covers a row are no grid; low as well, it has four
-            choices = can.isEmpty ? (!stripRows ? 6...6 : tallest >= 0.74 * Self.fitted(3, width) ? 3...3 : 4...4) : can[0]...can[can.count - 1]
+            // A stage too narrow for three keeps three: two covers a row are no grid
+            let usual = stripRows ? 3 : narrow ? 4 : compact && !flat ? 5 : 6
+            func room(_ n: Int) -> Double { (width - Double(n) * min(Self.fitted(n, width), tallest).rounded(.down)) / Double(n - 1) }
+            // A row is filled by covers, not by gaps: where covers can grow no higher and that leaves wide ones, the number is not offered (owner, 2026-12-29)
+            func offered(_ n: Int) -> Bool { Self.columnRange.contains(n) && Self.fitted(n, width) >= Self.smallest && room(n) <= Self.widestGap * room(usual) }
+            var (least, most) = (usual, usual)
+            while offered(least - 1) { least -= 1 }
+            while offered(most + 1) { most += 1 }
+            choices = least...most
             let found = max(min(330, view), 120)
             count = searching ? max(3, Int(((width + 36) / (found / Self.coverRatio + 36)).rounded(.down)))
-                : min(max(columns ?? (stripRows ? 3 : narrow ? 4 : compact && !flat ? 5 : 6), choices.lowerBound), choices.upperBound)
+                : min(max(columns ?? usual, choices.lowerBound), choices.upperBound)
             coverWidth = min(Self.fitted(count, width), searching ? found / Self.coverRatio : tallest).rounded(.down)
             coverHeight = (coverWidth * Self.coverRatio).rounded()
             ring = Self.reach(coverHeight)
@@ -127,7 +142,7 @@ struct XboxCloudLayout: Equatable {
         (self.compact, self.narrow, self.flat, upright) = (compact, narrow, flat, stage.height > stage.width)
         (self.left, self.width, self.top, self.bottom, self.gap, self.hasRecent) = (left, width, top, bottom, gap, hasRecent)
         (self.stripHeight, self.stripRows, self.boxTitleHeight) = (stripHeight, stripRows, boxTitleHeight)
-        self.cardGap = cards(head.0).gap
+        self.cardGap = fit(head.0).gap
         (self.cardY, self.cardWidth, self.cardHeight, self.boxY, self.boxHeight) = (cardY, cardWidth, cardHeight, boxY, boxHeight)
         (self.tabsY, self.pinnedY, self.gridY, self.choices, self.columns) = (tabsY, pinnedY, gridY, choices, count)
         (self.coverWidth, self.coverHeight) = (coverWidth, coverHeight)
@@ -166,8 +181,14 @@ struct XboxCloudLayout: Equatable {
         (left + Double(index % columns) * (coverWidth + gapX), gridY + Double(index / columns) * pitch)
     }
 
-    /// The furthest the page of `count` games scrolls: the last row stands whole above the hints.
-    func end(_ count: Int) -> Double { max(0, gridY + Double(rows(count)) * pitch - gapY + Self.reach(coverHeight) - bottom) }
+    /// The furthest the page of `count` games scrolls: the last row stands whole above the hints. A page that has to scroll at all scrolls until the tabs
+    /// stand, so none rests half folded.
+    func end(_ count: Int) -> Double {
+        let whole = whole(count)
+        return whole > 0 ? max(whole, fold) : 0
+    }
+
+    private func whole(_ count: Int) -> Double { max(0, gridY + Double(rows(count)) * pitch - gapY + Self.reach(coverHeight) - bottom) }
 
     /// Where the page rests with the focus in `row`, coming from `y` of a grid with `count` games: the shortest way to a place where the row clears the
     /// fade under the tabs and the next row's, centred where there is only room for one. The first row goes back to the page's top only where it fits

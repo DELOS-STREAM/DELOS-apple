@@ -221,6 +221,14 @@ import Testing
         #expect(StageLines.group(ConsoleStage.named(XboxConnectionStage.video.rawValue)) == .videoStream)
     }
 
+    #if DELOS_XBOX_CLOUD
+    @Test func theSettingsSayWhatThePlanGivesAndANeutralSentenceWithoutOne() {
+        #expect(XboxSettings.planHelp(.of("Game Pass Starter Edition")) == L("xbox_settings_resolution_plan", 1080))
+        #expect(XboxSettings.planHelp(.of("Game Pass Ultimate")) == L("xbox_settings_resolution_best_plan", 1440), "nothing better to point at")
+        #expect(XboxSettings.planHelp(nil) == L("xbox_settings_resolution_any_plan"))
+    }
+    #endif
+
     // MARK: Texts and colours
 
     @Test func everyTextIsThereInEveryLanguage() {
