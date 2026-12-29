@@ -471,6 +471,30 @@ final class ReportService: URLProtocol, @unchecked Sendable {
         }
     }
 
+    /// The link people get: the page of the DELOS site when the service names it, the service's own address otherwise.
+    @Test func theLinkIsThePublicPageWhenNamedAndTheServiceAddressOtherwise() async {
+        let publicLink = "https://delos-stream.com/log/\(id)"
+        // Each case: the `"link":…` part of the answer (empty when the field is absent), and the link the answer gives.
+        let cases: [(String, String?)] = [
+            (",\"link\":\"\(publicLink)\"", publicLink),                       // the service names the DELOS site page
+            ("", nil),                                                           // the field is absent
+            (",\"link\":\"https://other.example/log/\(id)\"", nil),             // another host
+            (",\"link\":\"https://delos-stream.com/log/Different000000000000a\"", nil), // another id
+            (",\"link\":\"http://delos-stream.com/log/\(id)\"", nil),           // http, not https
+            (",\"link\":null", nil),                                             // null
+            (",\"link\":42", nil),                                               // not a string
+        ]
+        for (linkField, expected) in cases {
+            let base = Mutex("")
+            let (uploader, address) = ReportService.uploader { _ in
+                .success((201, #"{"id":"\#(id)","url":"\#(base.withLock { $0 })/r/\#(id)"\#(linkField),"expires":"2026-12-20T10:00:00.000Z"}"#))
+            }
+            base.withLock { $0 = address }
+            let want = expected ?? "\(address)/r/\(id)"
+            #expect(await uploader.upload(report) == .uploaded(link: want, expires: "2026-12-20T10:00:00.000Z", rescrubbed: 0), "\(linkField)")
+        }
+    }
+
     @Test func noAnswerIsATimeoutAndNoConnectionIsOffline() async {
         let (slow, _) = ReportService.uploader { _ in .failure(URLError(.timedOut)) }
         #expect(await slow.upload(report) == .failed(.timeout))
