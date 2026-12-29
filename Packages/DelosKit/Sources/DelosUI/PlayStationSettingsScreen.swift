@@ -1,6 +1,7 @@
 import AVFAudio
 import DelosData
 import DelosInput
+import DelosMedia
 import enum DelosMedia.UpscalerMode
 import DelosPlayStation
 import SwiftUI
@@ -823,7 +824,7 @@ struct PlayStationSettingsScreen: View {
             let options = choices(key)
             let labels: [String]
             if key == "video_format" { labels = ["H.264", "HEVC"] }
-            else if key == "frame_pacing" { labels = [L("pacing_fast_vsync"), L("pacing_latency"), L("pacing_balanced"), L("pacing_balanced_alt"), L("pacing_smoothness")] }
+            else if key == "frame_pacing" { labels = [L("pacing_fast_vsync"), L("pacing_latency"), L("pacing_balanced"), L("pacing_smoothness")] }
             else if key == "list_rumble_feel" { labels = RumblePreset.allCases.map { L($0.labelKey) } }
             else if key == "list_resolution" { labels = options }
             else if case .choice(let catalog) = spec.kind { labels = catalog.map(\.label) }
@@ -833,6 +834,7 @@ struct PlayStationSettingsScreen: View {
         } else if case let .slider(range, step, divisor, unit) = spec.kind { value = .slider(value: settings.integer(key), range: range, step: step, divisor: divisor, unit: unit) }
         else { value = .toggle(settings.bool(key)) }
         var help = key == "seekbar_bitrate_kbps" ? ([L("ps_settings_bitrate_zones")] + [kind.bitrate.note].compactMap(\.self)).joined(separator: "\n\n") : PlayStationSettingsHelp.key(for: key).map { L($0) } ?? spec.help ?? L("ps_settings_note")
+        if key == "frame_pacing", let chosen = PlayStationSettingsHelp.pacing(settings.string(key)) { help = "\(chosen)\n\n\(help)" }
         if case .choice(let current, _, _) = value { help = "\(current)\n\n\(help)" }
         var row = SettingRow(id: key, tab: .stream, section: "", icon: spec.icon, label: spec.label, value: value, help: help, enabled: (key != "seekbar_bitrate_kbps" || !settings.autoBitrate) && (spec.dependency.map { settings.bool($0) } ?? true))
         if key == "seekbar_bitrate_kbps" {
@@ -855,6 +857,21 @@ enum PlayStationSettingsHelp {
         case "list_fps": "ps_help_list_fps"
         case "video_format": "ps_help_video_format"
         case "checkbox_enable_hdr": "ps_help_checkbox_enable_hdr"
+        case "frame_pacing": "ps_help_frame_pacing"
+        // The PC's texts say that the stream menu keeps a change for that app: a console's go to its settings, for every game
+        case "checkbox_sgsr": "ps_help_checkbox_sgsr"
+        case "list_sgsr_supersampling_level": "ps_help_list_sgsr_supersampling_level"
+        default: nil
+        }
+    }
+
+    /// What the chosen frame pacing does on a console: the PC's text where that is true of both.
+    static func pacing(_ mode: String) -> String? {
+        switch FramePacing(rawValue: mode) {
+        case .fastVSync: L("ps_help_frame_pacing_fast_vsync")
+        case .lowestLatency: L("help_frame_pacing_latency")
+        case .balanced: L("help_frame_pacing_balanced")
+        case .smoothness: L("help_frame_pacing_smoothness")
         default: nil
         }
     }

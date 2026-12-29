@@ -42399,61 +42399,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zobrazí statistiky streamování, jako jsou FPS, 1%% low FPS, bitrate, ztráta paketů a latence. Použij je k prošetření nerovnoměrného obrazu nebo problémů se sítí. Celková latence je polovina doby cesty po síti tam a zpět, zpracování v PC a čas od příchodu snímku, než ho DELOS předá displeji. Nezahrnuje gamepad, hru ani vlastní zpoždění displeje, takže to není celé zpoždění od stisku tlačítka po zobrazení výsledku. Stránka Overlay v menu streamu je zapne nebo vypne, přepne plné a kompaktní a nastaví jejich velikost."
+            "value": "Zobrazí statistiky streamování, jako jsou FPS, 1%% low FPS, bitrate, ztráta paketů a latence. Použij je k prošetření nerovnoměrného obrazu nebo problémů se sítí. Celková latence je polovina doby cesty po síti tam a zpět, zpracování před odesláním, pokud je známé, a čas od příchodu snímku, než ho DELOS předá displeji. Nezahrnuje gamepad, hru ani vlastní zpoždění displeje, takže to není celé zpoždění od stisku tlačítka po zobrazení výsledku. Stránka Overlay v menu streamu je zapne nebo vypne, přepne plné a kompaktní a nastaví jejich velikost."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt Stream-Statistiken wie FPS, 1%% Low FPS, Bitrate, Paketverlust und Latenz. Nutze sie, um ruckelndes Video oder Netzwerkprobleme zu untersuchen. Die Gesamtlatenz ist die halbe Netzwerk-Umlaufzeit, die Verarbeitung im PC und die Zeit vom Eintreffen eines Frames, bis DELOS ihn an das Display übergibt. Controller, Spiel und die eigene Verzögerung des Displays sind nicht enthalten, daher ist sie nicht die volle Verzögerung vom Tastendruck bis zum sichtbaren Ergebnis. Die Overlay-Seite im Stream-Menü schaltet sie ein oder aus, wechselt zwischen voll und kompakt und legt ihre Größe fest."
+            "value": "Zeigt Stream-Statistiken wie FPS, 1%% Low FPS, Bitrate, Paketverlust und Latenz. Nutze sie, um ruckelndes Video oder Netzwerkprobleme zu untersuchen. Die Gesamtlatenz ist die halbe Netzwerk-Umlaufzeit, die Verarbeitung vor dem Senden, sofern sie gemeldet wird, und die Zeit vom Eintreffen eines Frames, bis DELOS ihn an das Display übergibt. Controller, Spiel und die eigene Verzögerung des Displays sind nicht enthalten, daher ist sie nicht die volle Verzögerung vom Tastendruck bis zum sichtbaren Ergebnis. Die Overlay-Seite im Stream-Menü schaltet sie ein oder aus, wechselt zwischen voll und kompakt und legt ihre Größe fest."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows streaming statistics such as FPS, 1%% low FPS, bitrate, packet loss and latency. Use them to investigate uneven video or network problems. Total latency is half the network round trip, the PC's processing and the time from a frame's arrival until DELOS hands it to the display. It leaves out the controller, the game and the display's own delay, so it is not the full delay from pressing a button to seeing the result. The stream menu's Overlay page turns them on or off, switches full and compact and sets their size."
+            "value": "Shows streaming statistics such as FPS, 1%% low FPS, bitrate, packet loss and latency. Use them to investigate uneven video or network problems. Total latency is half the network round trip, the processing before sending, if it is reported, and the time from a frame's arrival until DELOS hands it to the display. It leaves out the controller, the game and the display's own delay, so it is not the full delay from pressing a button to seeing the result. The stream menu's Overlay page turns them on or off, switches full and compact and sets their size."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra estadísticas del stream como FPS, FPS del 1%% más bajo, bitrate, pérdida de paquetes y latencia. Úsalas para investigar vídeo irregular o problemas de red. La latencia total es la mitad del tiempo de ida y vuelta de la red, el procesamiento del PC y el tiempo desde que llega un fotograma hasta que DELOS lo entrega a la pantalla. No incluye el mando, el juego ni el retraso propio de la pantalla, así que no es el retraso completo desde que pulsas un botón hasta ver el resultado. La página Superposición del menú del stream las activa o desactiva, alterna entre completas y compactas y ajusta su tamaño."
+            "value": "Muestra estadísticas del stream como FPS, FPS del 1%% más bajo, bitrate, pérdida de paquetes y latencia. Úsalas para investigar vídeo irregular o problemas de red. La latencia total es la mitad del tiempo de ida y vuelta de la red, el procesamiento antes del envío, si se conoce, y el tiempo desde que llega un fotograma hasta que DELOS lo entrega a la pantalla. No incluye el mando, el juego ni el retraso propio de la pantalla, así que no es el retraso completo desde que pulsas un botón hasta ver el resultado. La página Superposición del menú del stream las activa o desactiva, alterna entre completas y compactas y ajusta su tamaño."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche des statistiques de streaming comme les FPS, les FPS 1 %% low, le débit, la perte de paquets et la latence. Utilise-les pour analyser une vidéo saccadée ou des problèmes réseau. La latence totale est la moitié de l'aller-retour réseau, le traitement sur le PC et le temps entre l'arrivée d'une image et le moment où DELOS la transmet à l'écran. Elle n'inclut ni la manette, ni le jeu, ni le délai propre de l'écran : ce n'est donc pas le délai complet entre l'appui sur un bouton et l'affichage du résultat. La page Overlay du menu du stream les active ou les désactive, alterne entre complet et compact et règle leur taille."
+            "value": "Affiche des statistiques de streaming comme les FPS, les FPS 1 %% low, le débit, la perte de paquets et la latence. Utilise-les pour analyser une vidéo saccadée ou des problèmes réseau. La latence totale est la moitié de l'aller-retour réseau, le traitement avant l'envoi, s'il est connu, et le temps entre l'arrivée d'une image et le moment où DELOS la transmet à l'écran. Elle n'inclut ni la manette, ni le jeu, ni le délai propre de l'écran : ce n'est donc pas le délai complet entre l'appui sur un bouton et l'affichage du résultat. La page Overlay du menu du stream les active ou les désactive, alterne entre complet et compact et règle leur taille."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "FPS、1%%低FPS、ビットレート、パケットロス、遅延などのストリーミング統計を表示します。映像の不安定さやネットワークの問題を調べるのに役立ちます。合計遅延は、ネットワーク往復時間の半分、PCでの処理時間、そしてフレームが届いてから DELOS がディスプレイに渡すまでの時間の合計です。コントローラー、ゲーム、ディスプレイ自体の遅延は含まないため、ボタンを押してから結果が見えるまでの遅延全体ではありません。ストリームメニューのオーバーレイページで、オン・オフ、フルとコンパクトの切り替え、サイズの変更ができます。"
+            "value": "FPS、1%%低FPS、ビットレート、パケットロス、遅延などのストリーミング統計を表示します。映像の不安定さやネットワークの問題を調べるのに役立ちます。合計遅延は、ネットワーク往復時間の半分、送信前の処理時間（わかる場合）、そしてフレームが届いてから DELOS がディスプレイに渡すまでの時間の合計です。コントローラー、ゲーム、ディスプレイ自体の遅延は含まないため、ボタンを押してから結果が見えるまでの遅延全体ではありません。ストリームメニューのオーバーレイページで、オン・オフ、フルとコンパクトの切り替え、サイズの変更ができます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "FPS, 1%% 최저 FPS, 비트레이트, 패킷 손실, 지연 시간 같은 스트리밍 통계를 표시해요. 고르지 않은 영상이나 네트워크 문제를 살펴볼 때 사용하세요. 총 지연 시간은 네트워크 왕복 시간의 절반, PC의 처리 시간, 그리고 프레임이 도착한 뒤 DELOS가 디스플레이에 넘길 때까지의 시간을 더한 값이에요. 컨트롤러, 게임, 디스플레이 자체의 지연은 포함하지 않으므로 버튼을 누른 뒤 결과가 보일 때까지의 전체 지연이 아니에요. 스트림 메뉴의 오버레이 페이지에서 켜고 끄기, 전체와 간단 전환, 크기 조절을 할 수 있어요."
+            "value": "FPS, 1%% 최저 FPS, 비트레이트, 패킷 손실, 지연 시간 같은 스트리밍 통계를 표시해요. 고르지 않은 영상이나 네트워크 문제를 살펴볼 때 사용하세요. 총 지연 시간은 네트워크 왕복 시간의 절반, 전송 전 처리 시간(알 수 있는 경우), 그리고 프레임이 도착한 뒤 DELOS가 디스플레이에 넘길 때까지의 시간을 더한 값이에요. 컨트롤러, 게임, 디스플레이 자체의 지연은 포함하지 않으므로 버튼을 누른 뒤 결과가 보일 때까지의 전체 지연이 아니에요. 스트림 메뉴의 오버레이 페이지에서 켜고 끄기, 전체와 간단 전환, 크기 조절을 할 수 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra estatísticas do stream, como FPS, FPS 1%% low, bitrate, perda de pacotes e latência. Use-as para investigar vídeo irregular ou problemas de rede. A latência total é a metade do tempo de ida e volta da rede, o processamento do PC e o tempo desde a chegada de um quadro até o DELOS entregá-lo à tela. Ela não inclui o controle, o jogo nem o atraso próprio da tela, então não é o atraso completo entre apertar um botão e ver o resultado. A página Overlay no menu do stream as liga ou desliga, alterna entre completo e compacto e define o tamanho."
+            "value": "Mostra estatísticas do stream, como FPS, FPS 1%% low, bitrate, perda de pacotes e latência. Use-as para investigar vídeo irregular ou problemas de rede. A latência total é a metade do tempo de ida e volta da rede, o processamento antes do envio, se for conhecido, e o tempo desde a chegada de um quadro até o DELOS entregá-lo à tela. Ela não inclui o controle, o jogo nem o atraso próprio da tela, então não é o atraso completo entre apertar um botão e ver o resultado. A página Overlay no menu do stream as liga ou desliga, alterna entre completo e compacto e define o tamanho."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показує статистику стріму: FPS, 1%% low FPS, бітрейт, втрату пакетів і затримку. Використовуй її, щоб дослідити нерівне відео чи проблеми з мережею. Загальна затримка — це половина часу проходження мережею туди й назад, обробка на ПК і час від надходження кадру до моменту, коли DELOS передає його на екран. Вона не враховує контролер, гру й власну затримку екрана, тож це не повна затримка від натискання кнопки до результату. Сторінка «Накладка» в меню стріму вмикає або вимикає її, перемикає повний і компактний режим та задає її розмір."
+            "value": "Показує статистику стріму: FPS, 1%% low FPS, бітрейт, втрату пакетів і затримку. Використовуй її, щоб дослідити нерівне відео чи проблеми з мережею. Загальна затримка — це половина часу проходження мережею туди й назад, обробка перед надсиланням, якщо вона відома, і час від надходження кадру до моменту, коли DELOS передає його на екран. Вона не враховує контролер, гру й власну затримку екрана, тож це не повна затримка від натискання кнопки до результату. Сторінка «Накладка» в меню стріму вмикає або вимикає її, перемикає повний і компактний режим та задає її розмір."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示串流统计信息，如FPS、1%%低帧FPS、码率、丢包和延迟。可用于排查画面不流畅或网络问题。总延迟是网络往返时间的一半、电脑的处理时间，以及从一帧到达起、到 DELOS 将其交给显示屏为止的时间之和。它不包括手柄、游戏和显示屏自身的延迟，因此并非从按下按键到看到结果的完整延迟。串流菜单的浮层页面可开关统计、在完整和紧凑之间切换并调整大小。"
+            "value": "显示串流统计信息，如FPS、1%%低帧FPS、码率、丢包和延迟。可用于排查画面不流畅或网络问题。总延迟是网络往返时间的一半、发送前的处理时间（如已知），以及从一帧到达起、到 DELOS 将其交给显示屏为止的时间之和。它不包括手柄、游戏和显示屏自身的延迟，因此并非从按下按键到看到结果的完整延迟。串流菜单的浮层页面可开关统计、在完整和紧凑之间切换并调整大小。"
           }
         }
       }
@@ -49289,61 +49289,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mění, jak se přehrávají herní vibrace z PC, ne vibrace při navigaci v menu. Volba zde platí od dalšího streamu; v menu streamu můžeš předvolby porovnat hned."
+            "value": "Mění, jak se přehrávají herní vibrace, ne vibrace při navigaci v menu. Volba zde platí od dalšího streamu; v menu streamu můžeš předvolby porovnat hned."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ändert, wie die Spielvibration vom PC wiedergegeben wird, nicht die Vibration bei der Menünavigation. Die Auswahl hier gilt ab dem nächsten Stream; im Stream-Menü kannst du Voreinstellungen sofort vergleichen."
+            "value": "Ändert, wie die Spielvibration wiedergegeben wird, nicht die Vibration bei der Menünavigation. Die Auswahl hier gilt ab dem nächsten Stream; im Stream-Menü kannst du Voreinstellungen sofort vergleichen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Changes how the PC's game rumble is played, rather than vibration from menu navigation. The choice made here applies from the next stream; the stream menu lets you compare presets immediately."
+            "value": "Changes how the game's rumble is played, rather than vibration from menu navigation. The choice made here applies from the next stream; the stream menu lets you compare presets immediately."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia cómo se reproduce la vibración del juego del PC, no la vibración al navegar por los menús. Lo que elijas aquí se aplica desde el siguiente stream; el menú del stream te permite comparar los preajustes al momento."
+            "value": "Cambia cómo se reproduce la vibración del juego, no la vibración al navegar por los menús. Lo que elijas aquí se aplica desde el siguiente stream; el menú del stream te permite comparar los preajustes al momento."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modifie la façon dont les vibrations du jeu sur le PC sont restituées, et non les vibrations de navigation dans les menus. Le choix fait ici s'applique dès le prochain stream ; le menu du stream permet de comparer les préréglages immédiatement."
+            "value": "Modifie la façon dont les vibrations du jeu sont restituées, et non les vibrations de navigation dans les menus. Le choix fait ici s'applique dès le prochain stream ; le menu du stream permet de comparer les préréglages immédiatement."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "メニュー操作時の振動ではなく、PCのゲームの振動の再生方法を変更します。ここでの選択は次のストリームから適用されます。ストリームメニューではプリセットをすぐに比較できます。"
+            "value": "メニュー操作時の振動ではなく、ゲームの振動の再生方法を変更します。ここでの選択は次のストリームから適用されます。ストリームメニューではプリセットをすぐに比較できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "메뉴 탐색 진동이 아니라 PC 게임 럼블이 재생되는 방식을 바꿔요. 여기서 선택한 내용은 다음 스트림부터 적용되며, 스트림 메뉴에서는 프리셋을 바로 비교할 수 있어요."
+            "value": "메뉴 탐색 진동이 아니라 게임 럼블이 재생되는 방식을 바꿔요. 여기서 선택한 내용은 다음 스트림부터 적용되며, 스트림 메뉴에서는 프리셋을 바로 비교할 수 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Altera como a vibração do jogo vinda do PC é reproduzida, não a vibração da navegação nos menus. A escolha feita aqui vale a partir do próximo stream; o menu do stream permite comparar as predefinições na hora."
+            "value": "Altera como a vibração do jogo é reproduzida, não a vibração da navegação nos menus. A escolha feita aqui vale a partir do próximo stream; o menu do stream permite comparar as predefinições na hora."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Змінює відтворення ігрової вібрації з ПК, а не вібрації під час навігації меню. Вибір тут діє з наступного стріму; у меню стріму можна одразу порівняти пресети."
+            "value": "Змінює відтворення ігрової вібрації, а не вібрації під час навігації меню. Вибір тут діє з наступного стріму; у меню стріму можна одразу порівняти пресети."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更改电脑游戏震动的播放方式，不影响菜单导航时的振动。此处的选择从下次串流开始生效；在串流菜单中可以即时比较各预设。"
+            "value": "更改游戏震动的播放方式，不影响菜单导航时的振动。此处的选择从下次串流开始生效；在串流菜单中可以即时比较各预设。"
           }
         }
       }
@@ -49614,61 +49614,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přehraje vibrace hry beze změny, přesně jak je PC posílá."
+            "value": "Přehraje vibrace hry beze změny, přesně jak je posílá hra."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gibt die Vibration unverändert wieder, genau wie vom PC."
+            "value": "Gibt die Vibration unverändert wieder, genau wie vom Spiel."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plays the game's rumble unchanged, exactly as the PC sends it."
+            "value": "Plays the game's rumble unchanged, exactly as the game sends it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reproduce la vibración del juego tal cual la envía el PC."
+            "value": "Reproduce la vibración tal cual la envía el juego."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibration du jeu inchangée, telle que le PC l'envoie."
+            "value": "Vibration du jeu inchangée, telle que le jeu l'envoie."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ゲームの振動をPCから届くまま再生します。"
+            "value": "ゲームの振動を届いたまま再生します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "게임 럼블을 PC가 보낸 그대로 재생해요."
+            "value": "게임 럼블을 게임이 보낸 그대로 재생해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reproduz a vibração do jogo sem mudanças, como o PC envia."
+            "value": "Reproduz a vibração do jogo sem mudanças, como o jogo envia."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вібрація гри без змін, точно як надсилає ПК."
+            "value": "Вібрація гри без змін, точно як надсилає гра."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原样播放游戏震动，与电脑发送的完全一致。"
+            "value": "原样播放游戏震动，与游戏发送的完全一致。"
           }
         }
       }
@@ -83856,6 +83856,201 @@
         }
       }
     },
+    "ps_help_checkbox_sgsr": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použije DELOS Pearl, náš vlastní upscaler, ke zvětšení streamu s nižším rozlišením na tomto zařízení. Řídí ho Nacre, malá neuronová síť, kterou jsme sami natrénovali, a přizpůsobí ho každé části obrazu i bitrate streamu: vyčistí kompresi a textury nechá ostré. Stojí to výkon GPU. Změny z menu streamu se ukládají do tohoto nastavení, pro všechny hry."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vergrößert mit DELOS Pearl, unserem eigenen Upscaler, einen Stream mit niedrigerer Auflösung auf diesem Gerät. Gesteuert wird er von Nacre, einem kleinen neuronalen Netz, das wir selbst trainiert haben; es passt ihn an jeden Bildbereich und an die Bitrate des Streams an: Er bereinigt Kompressionsspuren und hält Texturen scharf. Das kostet GPU-Zeit. Änderungen im Stream-Menü werden in diesen Einstellungen gespeichert, für alle Spiele."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses DELOS Pearl, our own upscaler, to enlarge a lower-resolution stream on this device. It is guided by Nacre, a small neural network we trained ourselves, which adapts it to each part of the picture and to the stream's bitrate: it cleans up compression and keeps texture sharp. It costs GPU time. Stream menu changes are saved in these settings, for every game."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa DELOS Pearl, nuestro propio escalador, para ampliar un stream de menor resolución en este dispositivo. Lo guía Nacre, una pequeña red neuronal que entrenamos nosotros mismos, que lo adapta a cada parte de la imagen y al bitrate del stream: limpia la compresión y mantiene nítidas las texturas. Consume GPU. Los cambios del menú del stream se guardan en estos ajustes, para todos los juegos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilise DELOS Pearl, notre propre upscaler, pour agrandir un stream de plus faible résolution sur cet appareil. Il est guidé par Nacre, un petit réseau neuronal que nous avons entraîné nous-mêmes, qui l’adapte à chaque zone de l’image et au débit du stream : il nettoie la compression et garde les textures nettes. Cela coûte du temps GPU. Les changements du menu du stream sont enregistrés dans ces réglages, pour tous les jeux."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私たち独自のアップスケーラー DELOS Pearl で、このデバイス上で低い解像度のストリームを拡大します。私たちが自ら学習させた小さなニューラルネットワーク Nacre が映像の各部分とストリームのビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。GPU の負荷が増えます。ストリームメニューでの変更はこの設定に保存され、すべてのゲームに適用されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저희가 직접 만든 업스케일러 DELOS Pearl로 이 기기에서 낮은 해상도의 스트림을 키워요. 저희가 직접 학습시킨 작은 신경망 Nacre가 화면의 각 부분과 스트림의 비트레이트에 맞춰 조정해 압축 흔적은 정리하고 질감은 선명하게 지켜요. GPU를 더 써요. 스트림 메뉴에서 바꾼 내용은 이 설정에 저장되며 모든 게임에 적용돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa o DELOS Pearl, nosso próprio upscaler, para ampliar um stream de resolução menor neste dispositivo. Ele é guiado por Nacre, uma pequena rede neural que nós mesmos treinamos, que o adapta a cada parte da imagem e ao bitrate do stream: limpa a compressão e mantém as texturas nítidas. Usa GPU. As alterações no menu do stream são salvas nestas configurações, para todos os jogos."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Використовує DELOS Pearl, наш власний апскейлер, щоб збільшити трансляцію нижчої роздільності на цьому пристрої. Ним керує Nacre, невелика нейронна мережа, яку ми навчили самі; вона підлаштовує його під кожну частину зображення й бітрейт трансляції: він прибирає сліди стиснення й зберігає текстури чіткими. Це навантажує GPU. Зміни в меню стріму зберігаються в цих налаштуваннях, для всіх ігор."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此设备上用我们自己开发的超分 DELOS Pearl 放大较低分辨率的串流。我们亲自训练的小型神经网络 Nacre 会根据画面的每个部分和串流码率进行调整：清除压缩痕迹，同时保持纹理清晰。会占用 GPU。串流菜单中的更改会保存到这些设置中，适用于所有游戏。"
+          }
+        }
+      }
+    },
+    "ps_help_frame_pacing": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Určuje, kdy se dekódované snímky dostanou na obrazovku: méně čekání znamená rychlejší odezvu, zatímco vyrovnávací paměť může pohyb ustálit. Výchozí je nejnižší latence."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steuert, wann decodierte Bilder den Bildschirm erreichen: weniger Warten sorgt für schnellere Reaktion, Puffern kann Bewegungen ruhiger machen. Standard ist „Niedrigste Latenz“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controls when decoded frames reach the screen: less waiting gives faster response, while buffering can make motion steadier. Lowest latency is the default."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controla cuándo llegan a la pantalla los fotogramas decodificados: esperar menos ofrece una respuesta más rápida, mientras que el búfer puede hacer el movimiento más estable. Latencia mínima es la opción predeterminada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contrôle quand les images décodées arrivent à l'écran : moins d'attente donne une réponse plus rapide, la mise en mémoire tampon rend les mouvements plus réguliers. Latence minimale est le réglage par défaut."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デコードしたフレームを画面に表示するタイミングを制御します。待ち時間を減らすと応答が速くなり、バッファリングすると動きが安定しやすくなります。初期設定は最小遅延です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "디코딩된 프레임이 화면에 표시되는 시점을 조절해요. 대기가 짧을수록 반응이 빨라지고, 버퍼링하면 움직임이 더 안정적일 수 있어요. 기본값은 최저 지연이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controla quando os quadros decodificados chegam à tela: menos espera dá resposta mais rápida, enquanto o buffer pode deixar o movimento mais estável. Menor latência é o padrão."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Керує тим, коли декодовані кадри потрапляють на екран: менше очікування дає швидший відгук, а буферизація може зробити рух рівнішим. Типово — найменша затримка."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制解码后的帧何时显示到屏幕：等待越少响应越快，而缓冲可让动作更稳定。默认为最低延迟。"
+          }
+        }
+      }
+    },
+    "ps_help_frame_pacing_fast_vsync": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronizuje zobrazení s nižší z hodnot FPS streamu a obnovovací frekvence displeje. Zkus to pro pravidelné časování bez vyrovnávací paměti režimu Nejplynulejší video."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisiert die Ausgabe mit dem niedrigeren Wert aus Stream-FPS und Bildwiederholrate des Displays. Probier es für regelmäßiges Timing ohne die Pufferung von „Flüssigstes Video“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronizes presentation to the lower of stream FPS and display refresh. Try it for regular timing without the buffering of Smoothest video."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincroniza la presentación con el menor valor entre los FPS del stream y la frecuencia de la pantalla. Pruébalo para una sincronización regular sin el búfer de Vídeo más fluido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronise l’affichage sur la plus basse valeur entre les FPS du stream et la fréquence d’écran. Essaie-le pour un timing régulier sans la mise en tampon de Vidéo la plus fluide."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリームのFPSとディスプレイのリフレッシュレートのうち低い方に表示を同期します。最も滑らかな映像のようなバッファリングなしで規則的なタイミングを得たいときにお試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트림 FPS와 디스플레이 주사율 중 낮은 쪽에 화면 표시를 동기화해요. ‘가장 부드럽게’의 버퍼링 없이 규칙적인 타이밍을 원할 때 사용해 보세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincroniza a exibição com o menor valor entre o FPS do stream e a taxa de atualização da tela. Experimente para uma sincronização regular sem o buffer de Vídeo mais fluido."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронізує показ кадрів із меншим із двох значень: FPS стріму або частотою оновлення екрана. Спробуй для рівномірного таймінгу без буферизації режиму «Найплавніше відео»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将画面呈现同步到串流帧率与屏幕刷新率中较低者。想要规律的时序又不想有“最流畅”的缓冲时可以试试。"
+          }
+        }
+      }
+    },
     "ps_help_list_fps": {
       "extractionState": "manual",
       "localizations": {
@@ -83982,6 +84177,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "设置主机发送画面的分辨率：360p、720p或1080p。分辨率越高，细节越丰富，但对网络速度和解码性能的要求也越高。"
+          }
+        }
+      }
+    },
+    "ps_help_list_sgsr_supersampling_level": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "U streamu, který už odpovídá obrazovce, ho na tomto zařízení vykreslí ve větší vnitřní velikosti a pak zmenší. Může to zjemnit hrany, ale spotřebuje víc času GPU a paměti. Změny z menu streamu se ukládají do tohoto nastavení, pro všechny hry."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rendert einen Stream, der bereits auf den Bildschirm passt, auf diesem Gerät in einer größeren internen Auflösung und verkleinert ihn dann. Das kann Kanten verfeinern, braucht aber mehr GPU-Zeit und Speicher. Änderungen im Stream-Menü werden in diesen Einstellungen gespeichert, für alle Spiele."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For a stream that already fits the screen, renders it at a larger internal size on this device and then reduces it. This can refine edges but uses more GPU time and memory. Stream menu changes are saved in these settings, for every game."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si el stream ya se ajusta a la pantalla, lo renderiza a un tamaño interno mayor en este dispositivo y luego lo reduce. Puede refinar los bordes, pero usa más tiempo de GPU y memoria. Los cambios del menú del stream se guardan en estos ajustes, para todos los juegos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour un stream qui tient déjà à l'écran, le rend en interne à une taille plus grande sur cet appareil, puis le réduit. Cela peut affiner les contours, mais utilise plus de temps GPU et de mémoire. Les changements du menu du stream sont enregistrés dans ces réglages, pour tous les jeux."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すでに画面に収まっているストリームを、このデバイス上でより大きな内部サイズでレンダリングしてから縮小します。輪郭が滑らかになることがありますが、GPU時間とメモリを多く使います。ストリームメニューでの変更はこの設定に保存され、すべてのゲームに適用されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 화면에 맞는 스트림을 이 기기에서 더 큰 내부 크기로 렌더링한 뒤 축소해요. 가장자리가 더 매끄러워질 수 있지만 GPU 시간과 메모리를 더 사용해요. 스트림 메뉴에서 바꾼 내용은 이 설정에 저장되며 모든 게임에 적용돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para um stream que já cabe na tela, renderiza a imagem em um tamanho interno maior neste dispositivo e depois a reduz. Isso pode refinar as bordas, mas usa mais tempo de GPU e memória. As alterações no menu do stream são salvas nestas configurações, para todos os jogos."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Якщо стрім уже відповідає екрану, рендерить його на цьому пристрої у більшому внутрішньому розмірі, а потім зменшує. Це може згладити краї, але потребує більше часу GPU та пам’яті. Зміни в меню стріму зберігаються в цих налаштуваннях, для всіх ігор."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对于已适合屏幕的串流，在本设备上以更大的内部尺寸渲染后再缩小。这可以让边缘更精细，但会占用更多GPU时间和内存。串流菜单中的更改会保存到这些设置中，适用于所有游戏。"
           }
         }
       }
@@ -126282,61 +126542,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hned změní jas obrazovky tohoto zařízení; systémové nastavení se poté vrátí. Netýká se PC ani monitoru."
+            "value": "Hned změní jas obrazovky tohoto zařízení; systémové nastavení se poté vrátí. Netýká se monitoru."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ändert die Gerätehelligkeit sofort, nicht PC oder Monitor. Danach gilt die Systemeinstellung."
+            "value": "Ändert die Gerätehelligkeit sofort, nicht die eines Monitors. Danach gilt die Systemeinstellung."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Changes this device's screen brightness now; the system setting returns afterwards. Not the PC or a monitor."
+            "value": "Changes this device's screen brightness now; the system setting returns afterwards. Not a monitor."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia ahora el brillo de pantalla de este dispositivo; después vuelve el ajuste del sistema. No el del PC ni el de un monitor."
+            "value": "Cambia ahora el brillo de pantalla de este dispositivo; después vuelve el ajuste del sistema. No el de un monitor."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Règle cet écran, pas le PC ni le moniteur. Luminosité système rétablie ensuite."
+            "value": "Règle cet écran, pas le moniteur. Luminosité système rétablie ensuite."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この端末の画面の明るさをすぐに変更します。終了後はシステム設定に戻ります。PCやモニターには影響しません。"
+            "value": "この端末の画面の明るさをすぐに変更します。終了後はシステム設定に戻ります。モニターには影響しません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 기기의 화면 밝기를 바로 바꿔요. 끝나면 시스템 설정으로 돌아가요. PC나 모니터에는 적용되지 않아요."
+            "value": "이 기기의 화면 밝기를 바로 바꿔요. 끝나면 시스템 설정으로 돌아가요. 모니터에는 적용되지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muda o brilho desta tela agora; o ajuste do sistema volta depois. Não afeta o PC nem monitores."
+            "value": "Muda o brilho desta tela agora; o ajuste do sistema volta depois. Não afeta monitores."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Змінює яскравість екрана цього пристрою зараз; потім повертається системне значення. Не ПК і не монітор."
+            "value": "Змінює яскравість екрана цього пристрою зараз; потім повертається системне значення. Не монітор."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "立即更改本设备的屏幕亮度；之后会恢复系统设置。不影响 PC 或显示器。"
+            "value": "立即更改本设备的屏幕亮度；之后会恢复系统设置。不影响显示器。"
           }
         }
       }

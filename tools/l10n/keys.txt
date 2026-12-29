@@ -6,6 +6,10 @@ ps_help_list_resolution
 ps_help_list_fps
 ps_help_video_format
 ps_help_checkbox_enable_hdr
+ps_help_checkbox_sgsr
+ps_help_frame_pacing
+ps_help_frame_pacing_fast_vsync
+ps_help_list_sgsr_supersampling_level
 stream_menu_row_microphone
 
 # First run

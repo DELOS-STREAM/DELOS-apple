@@ -403,7 +403,7 @@ final class MetalPipeline: @unchecked Sendable {
         topAligned = options.topAligned
         abFrames = AbFrames(pacing: pacing, legacyPacing: ab.legacyPacing, fps: fps)
         state = Mutex(State(
-            queue: FrameQueue(pacing: pacing, fps: fps, legacy: ab.legacyPacing), scaleMode: options.scaleMode,
+            queue: FrameQueue(pacing: pacing, fps: fps, legacy: ab.legacyPacing, followsArrivalRate: options.followsArrivalRate), scaleMode: options.scaleMode,
             upscaler: options.upscaler))
         state.withLock {
             $0.frameGeneration = options.frameGeneration
@@ -517,8 +517,7 @@ final class MetalPipeline: @unchecked Sendable {
     }
 
     func retime(fps: Int) {
-        state.withLock { $0.queue.retime(fps: fps) }
-        abFrames.setStreamFPS(fps)
+        abFrames.setStreamFPS(state.withLock { $0.queue.retime(fps: fps); return $0.queue.pacedFPS })
     }
 
     /// The rate the display link asks for, for the throughput line.
@@ -581,12 +580,13 @@ final class MetalPipeline: @unchecked Sendable {
         }
         let overflowed = state.withLock { s -> Int? in
             guard s.accepting else { return nil }
-            let dropped = s.queue.counters.dropped
+            let dropped = s.queue.counters.dropped, paced = s.queue.pacedFPS
             if unique {
                 s.queue.push(
                     NumberedFrame(frame: frame, sequence: s.decoded, arrival: now, pairError: pairError), arrival: now,
                     source: frame.sourceTime,
                     enqueued: frame.handedSeconds.map { now - $0 })
+                if s.queue.pacedFPS != paced { abFrames.setStreamFPS(s.queue.pacedFPS) }
             }
             s.decoded += 1
             s.decodeSeconds += frame.decodeSeconds

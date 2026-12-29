@@ -11,7 +11,7 @@ import Testing
         for key in ["list_resolution", "list_fps", "video_format", "checkbox_enable_hdr"] {
             #expect(PlayStationSettingsHelp.key(for: key) == "ps_help_\(key)")
         }
-        #expect(PlayStationSettingsHelp.key(for: "frame_pacing") == nil)
+        #expect(PlayStationSettingsHelp.key(for: "frame_pacing") == "ps_help_frame_pacing")
     }
 
     /// PsSettingsScreen.kt:221 with SettingsCapabilities.kt:135: no HDR switch where the device cannot show HDR, unless it is

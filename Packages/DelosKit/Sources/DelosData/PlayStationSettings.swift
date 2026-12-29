@@ -40,9 +40,7 @@ public final class PlayStationSettings {
             defaults.set(min(max(Int(180 * factor), 25), 300), forKey: "ps_gyro_aim_v")
             defaults.removeObject(forKey: "ps_gyro_aim_sensitivity")
         }
-        // Phase lock, which the console does not offer (framePacingChoices), goes back to the default, so the settings show
-        // what the stream uses (Android PsPrefs.prefs)
-        if defaults.string(forKey: "frame_pacing") == FramePacing.phaseLock.rawValue { defaults.removeObject(forKey: "frame_pacing") }
+        Self.migratePacing(defaults)
     }
 
     /// The settings of a PS5 ([ps5]) or a PS4 (Android `PsPrefs.prefs(context, ps5)`, #180): each model has its own.
@@ -71,13 +69,31 @@ public final class PlayStationSettings {
     /// The rows a PS4 cannot use (Android `PsPrefs.PS5_ONLY`): it streams H.264 only and no HDR.
     nonisolated public static let ps5Only: Set<String> = ["video_format", "checkbox_enable_hdr"]
 
-    /// The `frame_pacing` modes a console stream offers (Android `PsPrefs.FRAME_PACING`): every mode but Phase lock, which needs
-    /// frame timing (a pacing timer) on the host as well, and a console has none (owner, 2026-12-05).
-    nonisolated public static let framePacingChoices = ["fast-vsync", "latency", "balanced", "cap-fps", "smoothness"]
+    /// The `frame_pacing` modes a console stream offers, PlayStation and XBOX alike (Android `PsPrefs.FRAME_PACING`; owner, 2026-12-29): those that
+    /// work on this device alone. Warp Drive, Warp 2 and Balanced with FPS limit are requests to a PC for another frame rate, and Phase lock needs frame
+    /// timing on the host; a console takes 30 or 60 and has no timing of ours.
+    nonisolated public static let framePacingChoices = ["fast-vsync", "latency", "balanced", "smoothness"]
 
-    /// The mode a console stream uses for [pacing], the stored one or a debug A/B override (Android `PsPrefs.framePacing`):
-    /// Phase lock streams with the console's default, Lowest latency.
-    nonisolated public static func framePacing(_ pacing: FramePacing) -> FramePacing { pacing == .phaseLock ? .lowestLatency : pacing }
+    /// Replaces a stored pacing mode a console does not offer with the one its stream always ran as, so the settings show what the stream uses and
+    /// nobody's picture changes; any other unknown value goes back to the default (Android `PsPrefs.migratePacing`).
+    nonisolated public static func migratePacing(_ defaults: UserDefaults) {
+        guard let stored = defaults.string(forKey: "frame_pacing"), !framePacingChoices.contains(stored) else { return }
+        switch FramePacing(rawValue: stored) {
+        case .warp, .warp2: defaults.set(FramePacing.lowestLatency.rawValue, forKey: "frame_pacing")
+        case .capFPS: defaults.set(FramePacing.smoothness.rawValue, forKey: "frame_pacing")
+        default: defaults.removeObject(forKey: "frame_pacing")
+        }
+    }
+
+    /// The mode a console stream uses for [pacing], the stored one or a debug A/B override (Android `PsPrefs.framePacing`): Phase lock streams with the
+    /// console's default, Lowest latency, and Balanced with FPS limit as Smoothest video.
+    nonisolated public static func framePacing(_ pacing: FramePacing) -> FramePacing {
+        switch pacing {
+        case .phaseLock: .lowestLatency
+        case .capFPS: .smoothness
+        default: pacing
+        }
+    }
 
     public func bool(_ key: String) -> Bool { _ = revision; return defaults.bool(forKey: key) }
     public func string(_ key: String) -> String { _ = revision; return defaults.string(forKey: key) ?? "" }

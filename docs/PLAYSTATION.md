@@ -195,12 +195,18 @@ pacing); Picture has Picture, Enhancement, Displays and Statistics; Network, Con
 and Audio follow. Android rows without a setting here (`ps_video_queue`, `ps_dualsense_usb`) are left out; see the
 platform limits.
 Frame pacing never uses Phase lock in a console stream (owner, 2026-12-05; Android `PsPrefs.FRAME_PACING`): it needs
-frame timing (a pacing timer) on the host as well, and a console has none. `PlayStationSettings.framePacingChoices` offers
-Fast V-Sync, Lowest latency, Balanced, Balanced with FPS limit and Smoothest video; a stored Phase lock is reset to the
-console's default, Lowest latency, when the settings open, and `StreamScreen` streams a debug A/B Phase lock with Lowest latency
-(`PlayStationSettings.framePacing`). Fast V-Sync stays: Nano Pacer's time stamp is when the frame was handed to the
-decoder on this device (`FrameQueue.push`, `enqueued`), for a console as for a PC, as on Android
+frame timing (a pacing timer) on the host as well, and a console has none. Warp Drive, Warp 2 and Balanced with FPS limit ask a PC for
+another frame rate, and a console takes 30 or 60. `PlayStationSettings.framePacingChoices`, which the XBOX settings share, therefore offers
+Fast V-Sync, Lowest latency, Balanced and Smoothest video. A stored mode that is not offered becomes the one its stream ran as when the
+settings open (`migratePacing`): the two Warps Lowest latency, Balanced with FPS limit Smoothest video, Phase lock the default, Lowest
+latency. `StreamScreen` maps a debug A/B mode the same way (`PlayStationSettings.framePacing`). Fast V-Sync's time stamp is when the frame
+was handed to the decoder on this device (`FrameQueue.push`, `enqueued`), for a console as for a PC, as on Android
 (`docs/STREAM_QUALITY.md`, Fast V-Sync, in the Android repository).
+
+A 30 fps game may arrive as 30 frames a second under the setting of 60. A console's stream is therefore paced at the rate its frames really
+arrive at, 30 or 60 (`ArrivalRate`, `VideoRenderOptions.followsArrivalRate`): Fast V-Sync locks on it, Balanced keeps its slack against
+jitter, and the Judder figure counts by it. The rate goes down only after ten seconds of a steady 30, so a loading screen does not count,
+and up within about a second. The display layer, which Debug info can choose, paces at the setting.
 Pairing keeps a saved account as the first, primary action. Local search remains in the console row, with awake consoles
 marked by a green dot and pulse. Manual address entry is available separately. A found console's state is a sentence: it shows whole, on up
 to three lines, with the dot before its first word (`CircleItem(sentence:)`).

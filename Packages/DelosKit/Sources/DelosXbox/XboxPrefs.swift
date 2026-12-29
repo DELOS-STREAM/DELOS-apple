@@ -59,7 +59,7 @@ package enum XboxPrefs {
         }
         let classic = classicSize(size(prefs))
         if prefs.string(forKey: resolution) != classic { prefs.set(classic, forKey: resolution) }
-        if let pacing = prefs.string(forKey: framePacing), !pacingModes.contains(pacing) { prefs.removeObject(forKey: framePacing) }
+        PlayStationSettings.migratePacing(prefs)
         return prefs
     }
 

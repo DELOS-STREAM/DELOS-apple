@@ -111,6 +111,11 @@ struct PlayStationSettingsTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         #expect(!PlayStationSettings.framePacingChoices.contains(FramePacing.phaseLock.rawValue))
         #expect(PlayStationSettings.framePacingChoices.contains(FramePacing.fastVSync.rawValue))
+        // What was only a request to a PC becomes the mode the stream always ran as
+        for (stored, now) in [("warp", "latency"), ("warp2", "latency"), ("cap-fps", "smoothness"), ("nonsense", "latency"), ("balanced", "balanced")] {
+            defaults.set(stored, forKey: "frame_pacing")
+            #expect(PlayStationSettings(defaults: defaults).string("frame_pacing") == now, "\(stored)")
+        }
         defaults.set("phase-lock", forKey: "frame_pacing")
         let settings = PlayStationSettings(defaults: defaults)
         #expect(settings.string("frame_pacing") == "latency")

@@ -105,6 +105,8 @@ public struct FrameQueue<Frame> {
     private let catchesUpNewest: Bool
     public private(set) var counters = FrameQueueCounters()
     private var pacer: FramePacer
+    /// The rate a console's frames arrive at; nil on a PC's stream, whose host was asked for a rate and keeps it.
+    private var rate: ArrivalRate?
     /// Phase lock's arrival estimate; nil in the other modes.
     private var phase: ArrivalPhase?
     /// Phase lock: the presentation time of the last refresh the display link called back for.
@@ -133,7 +135,9 @@ public struct FrameQueue<Frame> {
     /// - Parameter legacy: the presentation before DELOS-android #173 for Balanced, Smoothest video and Balanced with FPS
     ///   limit (Balanced's one-frame and Smoothest's two-frame jitter buffer), which only the debug A/B measurement asks
     ///   for (``StreamAb``, `-ab_pacing legacy`).
-    public init(pacing: FramePacing, fps: Int, capacity: Int = 4, legacy: Bool = false) {
+    /// - Parameter followsArrivalRate: a console's stream (``ArrivalRate``).
+    public init(pacing: FramePacing, fps: Int, capacity: Int = 4, legacy: Bool = false, followsArrivalRate: Bool = false) {
+        rate = followsArrivalRate ? ArrivalRate(setting: fps) : nil
         self.capacity = max(capacity, 1)
         unbuffered = pacing == .warp || pacing == .warp2
         backlog = pacing == .smoothness ? 2 : 1
@@ -148,8 +152,12 @@ public struct FrameQueue<Frame> {
 
     /// Paces the frames at [fps] from now on (``FramePacer/retime(fps:)``).
     public mutating func retime(fps: Int) {
-        pacer.retime(fps: fps)
+        // What arrives counts more than what was asked for
+        if rate == nil { pacer.retime(fps: fps) }
     }
+
+    /// The rate the frames are paced at.
+    public var pacedFPS: Int { Int((1 / pacer.interval).rounded()) }
 
     public var waiting: Int { entries.count }
 
@@ -162,6 +170,7 @@ public struct FrameQueue<Frame> {
     /// presentation time stamp is the decode unit's enqueue time), nil for `arrival`. Returns when it is due.
     @discardableResult
     public mutating func push(_ frame: Frame, arrival: Double, source: Double? = nil, enqueued: Double? = nil) -> Double {
+        if rate?.arrived(enqueued ?? arrival) == true, let fps = rate?.fps { pacer.retime(fps: fps) }
         let due = phase?.due(arrival: arrival, source: source, interval: pacer.interval)
             ?? fastVSyncDue(arrival: arrival, timestamp: enqueued ?? arrival)
             ?? (release != nil ? arrival : pacer.presentationTime(arrival: arrival) ?? arrival)
@@ -182,7 +191,7 @@ public struct FrameQueue<Frame> {
     /// for its target is replaced (Android drains the codec while it waits and keeps the newest). Nil in the other modes.
     private mutating func fastVSyncDue(arrival: Double, timestamp: Double) -> Double? {
         guard nano != nil else { return nil }
-        nano!.update(streamFPS: Int((1 / pacer.interval).rounded()), refreshHz: displayRefresh.map { 1 / $0 } ?? 0, now: arrival)
+        nano!.update(streamFPS: pacedFPS, refreshHz: displayRefresh.map { 1 / $0 } ?? 0, now: arrival)
         let waiting = entries.firstIndex { $0.due > arrival }
         guard let target = nano!.target(timestamp: timestamp, now: arrival, replacesWaiting: waiting != nil) else { return arrival }
         if let waiting {

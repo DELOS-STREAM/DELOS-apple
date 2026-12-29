@@ -239,6 +239,8 @@ public struct VideoRenderOptions: Sendable, Equatable {
     public var ambient: AmbientSettings
     /// Reduced motion (Settings → Appearance): the renderer's own movements (the letterbox trim) jump instead of easing.
     public var reducedMotion = false
+    /// A console's stream: it is paced at the rate its frames really arrive at, which may be 30 under a setting of 60 (``ArrivalRate``).
+    public var followsArrivalRate = false
 
     public init(
         scaleMode: VideoScaleMode = .fit, upscaler: UpscalerSettings = UpscalerSettings(), vrr: VariableRefreshRate = .auto,
