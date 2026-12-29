@@ -254,17 +254,56 @@ final class TvFocusTests: XCTestCase {
         expectFocus("Game info", "Down in the menu")
         press(.select)
         expectFocus("Play from the cloud", "The game's page")
-        press(.down)
-        press(.down)
-        XCTAssertFalse(focusedNow.hasPrefix("Play from"), "Down on the page stayed on \(focusedNow)")
+        let ways = ["Play from", "Download to"]
+        for _ in 0..<5 where ways.contains(where: { focusedNow.hasPrefix($0) }) { press(.down) }
+        XCTAssertFalse(ways.contains { focusedNow.hasPrefix($0) }, "Down on the page stayed on \(focusedNow)")
         press(.menu)
         expectFocus("Lucerna pod ledem", "Back from the page")
         press(.select)
         expectFocus("Play from the cloud", "The start card")
-        press(.right)
-        expectFocus("Back", "Right in the card")
+        press(.menu)
+        expectFocus("Lucerna pod ledem", "Menu closes the card")
+    }
+
+    /// From the cloud or on a console: the remote goes through the start card's rows and the buttons of a game's page.
+    func testTheWaysToPlayAreReachedOneByOne() {
+        launch("-DelosScreen", "xboxcloud", "-DelosXboxPreview", "ready", "-DelosXboxInstalled", "mixed")
+        expectFocus("Lucerna pod ledem", "The cloud's page opened")
         press(.select)
-        expectFocus("Lucerna pod ledem", "Back from the card")
+        expectFocus("Play from the cloud", "The start card")
+        press(.down)
+        expectFocus("Play from the console", "Down to the first console")
+        press(.down)
+        expectFocus("Download to the console", "Down to the second")
+        press(.up)
+        press(.up)
+        expectFocus("Play from the cloud", "Up again")
+        press(.menu)
+        expectFocus("Lucerna pod ledem", "Menu closes the card")
+        XCUIRemote.shared.press(.select, forDuration: 1.2)
+        RunLoop.current.run(until: .now + 1)
+        press(.down)
+        press(.select)
+        expectFocus("Play from the cloud", "The game's page")
+        press(.down)
+        expectFocus("Play from the console", "Down to the first console's button")
+        press(.down)
+        expectFocus("Download to the console", "Down to the second's")
+    }
+
+    /// The filter's title line has the search.
+    func testTheFilterLeadsToTheSearch() {
+        launch("-DelosScreen", "xboxcloud")
+        expectFocus("Lucerna pod ledem", "The cloud's page opened")
+        press(.down)
+        for _ in 0..<8 where !focusedNow.hasPrefix("Filter") { press(.right) }
+        expectFocus("Filter", "Right to the filter")
+        press(.select)
+        expectFocus("I can play", "The filter")
+        press(.up)
+        expectFocus("Search", "Up to the title line")
+        press(.down)
+        XCTAssertTrue(["I can play", "Whole catalogue"].contains { focusedNow.hasPrefix($0) }, "Down again reached \(focusedNow)")
     }
 
     /// Another shelf: the focus stays on its tab, and Down leads into its covers.
