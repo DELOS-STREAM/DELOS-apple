@@ -815,7 +815,7 @@ struct StreamContent: View {
                 StreamResultLayer(
                     page: ResultPage(title: text.title, sentence: text.sentence, details: text.details, retry: L("stream_result_try_again"),
                                      back: L(controller.menuVariant.backKey),
-                                     backIcon: controller.menuVariant.backKey == "ps_back_to_start" ? Symbols.arrowBack : Symbols.library), focus: focus,
+                                     backIcon: controller.menuVariant.backKey == "ps_back_to_start" ? Symbols.chevronLeft : Symbols.library), focus: focus,
                     onRetry: {
                         StreamRetry.run(controller: controller, hosts: hosts, navigator: navigator, toasts: toasts, feedback: layers?.feedback,
                                         hostID: hostID, appID: appID)
