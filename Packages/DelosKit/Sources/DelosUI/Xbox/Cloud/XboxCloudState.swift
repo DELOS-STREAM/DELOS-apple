@@ -45,7 +45,8 @@ final class XboxCloudState {
     var info: CloudGame?
     /// The cover that is on its way into a layer: its place in the grid is empty.
     var lent: String?
-    private var columnsVersion = 0
+    /// Counts the changes of the number of covers a row: each is another sheet of the same page.
+    private(set) var sheet = 0
 
     init(_ library: any XboxLibrary, columns: XboxCloudColumns = XboxCloudColumns(), locale: Locale = .current) {
         (self.library, kept, self.locale) = (library, columns, locale)
@@ -134,13 +135,13 @@ final class XboxCloudState {
 
     /// The player's own number of covers a row on a stage of this `kind`; nil: the stage's.
     func columns(_ kind: String) -> Int? {
-        _ = columnsVersion
+        _ = sheet
         return kept[kind]
     }
 
     func setColumns(_ kind: String, _ columns: Int) {
         kept[kind] = columns
-        columnsVersion += 1
+        sheet += 1
     }
 }
 

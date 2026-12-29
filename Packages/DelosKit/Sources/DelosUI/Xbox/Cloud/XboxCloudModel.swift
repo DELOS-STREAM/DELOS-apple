@@ -82,6 +82,15 @@ enum XboxCloudIDs {
         if glides { row.glide.glide(to: to * unit, unit: unit) } else { y = to; row.glide.jump(to: to * unit); update() }
     }
 
+    /// The page is at `to` for all that moves with it; the scroll view follows with ``settle()``, once the page has its new length.
+    func stand(at to: Double) {
+        target = to
+        y = to
+        update()
+    }
+
+    func settle() { row.glide.jump(to: resting * unit) }
+
     private func update() {
         guard let layout else { return }
         let (from, to) = (min(y, target ?? y), max(y, target ?? y))
@@ -110,6 +119,19 @@ enum XboxCloudIDs {
     private(set) var scroll = XboxCloudScroll()
     @ObservationIgnored private var scrolls: [Int: XboxCloudScroll] = [:]
     @ObservationIgnored let recents = RowAnchor()
+    /// The sheet of covers before the last change of their number a row, as it was, while it leaves.
+    struct Sheet: Equatable {
+        let number: Int, layout: XboxCloudLayout, rows: Range<Int>
+        /// How far it lies from its place in the page since that jumped to the new sheet's, stage px.
+        var shift: Double
+    }
+    private(set) var left: Sheet?
+    private(set) var zoom: SheetZoom?
+    @ObservationIgnored private var leaving: Task<Void, Never>?
+    /// The page jumps for the new sheet once its layout is there.
+    @ObservationIgnored private var jumps = false
+    /// The sheets of the page now, the one that leaves under the one that comes.
+    var sheets: [Int] { [left?.number, state.sheet].compactMap(\.self) }
     var sheet: XboxCloudSheet?
     var info: XboxCloudInfoSession?
     /// Steps of a held direction so far; ``running`` while it goes on.
@@ -165,6 +187,10 @@ enum XboxCloudIDs {
         if turned { (self.layout, self.stage, self.split) = (layout, stage, split) }
         scroll = scroll(of: state.page)
         scroll.configure(layout, stage: stage, count: games.count)
+        if jumps {
+            jumps = false
+            return scroll.settle()
+        }
         // Another number of covers a row, another pose: the focused row is in its place at once
         if turned, opened, state.zone == .grid, let index = index(of: state.focused) { scroll.rest(at: layout.rest(index / layout.columns, scroll.y, games.count), glides: false) }
     }
@@ -400,8 +426,38 @@ enum XboxCloudIDs {
         let to = min(max(layout.columns + step, layout.choices.lowerBound), layout.choices.upperBound)
         guard to != layout.columns, !searching else { return }
         feedback?.play(.tab)
-        state.setColumns(XboxCloudLayout.kind(stage), to)
+        setColumns(to)
         actions.toasts.show(L("xbox_cloud_columns_tip", to), icon: Symbols.gridView)
+    }
+
+    /// Another number of covers a row: the grid zooms to it as one sheet round the focused cover, which stays in view, and a page whose tabs stand stays so.
+    func setColumns(_ to: Int) {
+        guard to != layout.columns else { return }
+        let old = layout, new = XboxCloudLayout(stage, hasRecent: !recentGames.isEmpty, columns: to, bare: split), from = scroll.y, count = games.count
+        let focused = state.zone == .grid ? index(of: state.focused) : nil
+        let y = focused.map { new.rest($0 / new.columns, from, count) } ?? (from >= old.fold ? min(max(from, new.fold), max(new.end(count), new.fold)) : from)
+        // A press during the change goes on from what is seen: while that is still the sheet before, the one in between was never really there
+        let out = left.map { Sheet(number: $0.number, layout: $0.layout, rows: $0.rows, shift: $0.shift + y - from) } ?? Sheet(number: state.sheet, layout: old, rows: scroll.rows, shift: y - from)
+        left = out
+        // The middle of the focused cover, or of the grid's upper edge, in the sheet itself
+        let page = stage.height + new.end(count)
+        func pivot(_ layout: XboxCloudLayout, _ shift: Double) -> UnitPoint {
+            guard let focused else { return UnitPoint(x: 0.5, y: max(layout.pinnedY + y - shift, layout.gridY) / page) }
+            let at = layout.place(focused)
+            return UnitPoint(x: (at.x + layout.coverWidth / 2) / stage.width, y: (at.y + layout.coverHeight / 2) / page)
+        }
+        zoom = glides ? SheetZoom(ratio: new.coverWidth / out.layout.coverWidth, leaves: pivot(out.layout, out.shift), comes: pivot(new, 0)) : nil
+        layout = new
+        scroll.configure(new, stage: stage, count: count)
+        // No jump before all of this is changed: its transaction draws what has changed so far, and that would be two sheets of one number
+        scroll.stand(at: y)
+        jumps = true
+        state.setColumns(XboxCloudLayout.kind(stage), to)
+        leaving?.cancel()
+        leaving = Task {
+            try? await Task.sleep(for: .milliseconds(Motion.infoOut))
+            if !Task.isCancelled { left = nil }
+        }
     }
 
     func openSearch() {

@@ -60,6 +60,12 @@ enum Motion {
     /// box's width) follows the geometry spring (``geometrySpring``).
     static let infoOut = 120.0
     static let infoInDelay = 80.0
+    /// A grid that takes another number of tiles a row scales by this share of the real change of size while it fades through (``ZoomThrough``; owner,
+    /// 2026-12-29).
+    static let zoomShare = 1.0 / 3
+
+    /// How far a leaving sheet scales when its tiles become [ratio] times as large; the arriving one starts at the inverse (Android `zoomScale`).
+    static func zoomScale(_ ratio: Double) -> Double { ratio >= 1 ? 1 + (ratio - 1) * zoomShare : 1 / (1 + (1 / ratio - 1) * zoomShare) }
     /// Single focus steps closer than this (ms) are a run: Home's info block holds its game through the run and fades through to the
     /// focused one once no step came for ``infoHoldSettle`` ms (owner, 2026-12-21; DELOS-apple#102). A held direction waits for its
     /// release instead (``HomeFollow``).

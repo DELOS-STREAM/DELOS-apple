@@ -202,7 +202,7 @@ private struct XboxCloudDashboard: View {
             switch sheet.kind {
             case .filter:
                 if sheet.shown {
-                    CloudFilterSheet(state: model.state, sheet: sheet, layout: model.layout, kind: XboxCloudLayout.kind(stage), onClear: { model.clearFilter() })
+                    CloudFilterSheet(state: model.state, sheet: sheet, layout: model.layout, onColumns: { model.setColumns($0) }, onClear: { model.clearFilter() })
                         .transition(.asymmetric(insertion: reduced ? .opacity : .offset(x: 120).combined(with: .opacity), removal: reduced ? .opacity : .offset(x: 80).combined(with: .opacity)))
                 }
             case .start(let game, let from):
@@ -232,7 +232,7 @@ private struct CloudGrid: View {
         let layout = model.layout, page = model.state.page, scroll = model.scroll, end = layout.end(page.games.count)
         CloudScrollHost(scroll: scroll, stage: stage) {
             ZStack(alignment: .topLeading) {
-                FadeThrough(identity: page.number, travel: 0) { CloudCovers(model: model, page: page, scroll: scroll) }
+                FadeThrough(identity: page.number, travel: 0) { CloudSheets(model: model, page: page, scroll: scroll) }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .modifier(CloudFades(scroll: scroll, layout: layout, end: end))
                 if !model.searching {
@@ -256,7 +256,8 @@ private struct CloudGrid: View {
         let layout = model.layout, end = layout.end(page.games.count)
         CloudScrollHost(scroll: scroll, stage: stage) {
             ZStack(alignment: .topLeading) {
-                CloudCovers(model: model, page: page, scroll: scroll)
+                // The covers alone zoom: the head over them stands still
+                CloudSheets(model: model, page: page, scroll: scroll)
                     // A sideways swipe over the covers turns the tab, as L1 and R1 do
                     .tabSwipe(turn: scroll.swipe, selected: 0, place: { $0 }, count: 1, wraps: false, canStep: { !model.searching && model.state.shelf($0) != nil }) { model.turnShelf($0) }
                 if !model.searching, !model.split { CloudHead(model: model, scroll: scroll) }
@@ -273,20 +274,45 @@ private struct CloudGrid: View {
 }
 #endif
 
-/// The covers: only those of the rows in sight are made.
-private struct CloudCovers: View {
+/// The covers, and while their number a row changes the sheet before.
+private struct CloudSheets: View {
     let model: XboxCloudModel
     let page: XboxCloudPage
     let scroll: XboxCloudScroll
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let layout = model.layout, columns = layout.columns
-        let shown = scroll.rows, first = min(shown.lowerBound * columns, page.games.count), last = min(shown.upperBound * columns, page.games.count)
+        ZStack(alignment: .topLeading) {
+            ForEach(model.sheets, id: \.self) { sheet in
+                let left = model.left.flatMap { $0.number == sheet ? $0 : nil }
+                CloudCovers(model: model, page: page, scroll: scroll, sheet: sheet, left: left)
+                    .modifier(SheetTurn(zoom: model.zoom, leaves: left != nil, arrives: model.left != nil))
+                    // Where it was on the screen, in the very frame the page jumps. Without the group its covers would take the new place on the turn's animation
+                    .geometryGroup()
+                    .offset(y: stage.px(left?.shift ?? 0))
+                    .allowsHitTesting(left == nil)
+            }
+        }
+    }
+}
+
+/// The covers: only those of the rows in sight are made.
+private struct CloudCovers: View {
+    let model: XboxCloudModel
+    let page: XboxCloudPage
+    let scroll: XboxCloudScroll
+    let sheet: Int
+    /// One that leaves keeps its own covers a row.
+    let left: XboxCloudModel.Sheet?
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let layout = left?.layout ?? model.layout, columns = layout.columns
+        let shown = left?.rows ?? scroll.rows, first = min(shown.lowerBound * columns, page.games.count), last = min(shown.upperBound * columns, page.games.count)
         CloudPlaces {
             ForEach(first..<max(first, last), id: \.self) { i in
                 let at = layout.place(i)
-                CloudCell(model: model, game: page.games[i], index: i, layout: layout, scroll: scroll)
+                CloudCell(model: model, game: page.games[i], index: i, layout: layout, scroll: scroll, sheet: sheet)
                     .id(page.games[i].id)
                     .layoutValue(key: CloudPlaces.At.self, value: CGPoint(x: stage.px(at.x), y: stage.px(at.y)))
             }
@@ -364,6 +390,8 @@ private struct CloudCell: View {
     let index: Int
     let layout: XboxCloudLayout
     let scroll: XboxCloudScroll
+    /// Covers of another number a row arrive as one sheet, not one after another.
+    let sheet: Int
     @Environment(\.stage) private var stage
 
     var body: some View {
@@ -377,7 +405,7 @@ private struct CloudCell: View {
         .environment(\.focusPlace, CGRect(x: stage.px(place.x), y: stage.px(place.y), width: stage.px(layout.coverWidth), height: stage.px(layout.coverHeight)))
         .environment(\.focusRun, model.held > 1)
         .frame(width: stage.px(layout.coverWidth), height: stage.px(layout.coverHeight))
-        .staggerEntrance(index: 3 + index / layout.columns)
+        .staggerEntrance(index: sheet > 0 ? nil : 3 + index / layout.columns)
         // Its place is empty while the cover is in a layer
         .opacity(state.lent == game.id ? 0 : 1)
     }

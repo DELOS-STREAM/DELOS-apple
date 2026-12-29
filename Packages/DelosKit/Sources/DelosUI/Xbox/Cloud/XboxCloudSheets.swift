@@ -91,7 +91,7 @@ struct CloudFilterSheet: View {
     let state: XboxCloudState
     let sheet: XboxCloudSheet
     let layout: XboxCloudLayout
-    let kind: String
+    let onColumns: @MainActor (Int) -> Void
     let onClear: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -150,7 +150,7 @@ struct CloudFilterSheet: View {
                         if layout.choices.count > 1 {
                             group(Symbols.gridView, "xbox_cloud_filter_columns") {
                                 ForEach(Array(layout.choices), id: \.self) { n in
-                                    FocusItem(id: "cloud-filter-columns-\(n)", model: sheet.focus, action: { state.setColumns(kind, n) }) { focused in
+                                    FocusItem(id: "cloud-filter-columns-\(n)", model: sheet.focus, action: { onColumns(n) }) { focused in
                                         LibraryFilterChip(label: "\(n)", selected: n == layout.columns, focused: focused)
                                     }
                                 }

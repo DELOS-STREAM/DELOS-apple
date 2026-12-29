@@ -605,6 +605,33 @@ struct XboxCloudTintTests {
         #expect(launcher.started.isEmpty)
     }
 
+    /// The zoom to another number of covers a row: the focused one stays the focused one and in view, and the old sheet keeps its look while it leaves.
+    @Test func anotherNumberOfCoversKeepsTheFocusedOneInView() async throws {
+        let model = model(), old = model.layout, id = model.games[20].id
+        model.focused(XboxCloudIDs.game(id))
+        model.resize(-1)
+        let layout = model.layout, y = model.scroll.resting, at = layout.place(20)
+        #expect(layout.columns == old.columns - 1 && model.state.focused == id)
+        #expect(at.y - y >= layout.pinnedY - 1 && at.y - y + layout.coverHeight <= layout.bottom + 1, "\(at.y - y)")
+        let left = try #require(model.left)
+        #expect(left.number == model.state.sheet - 1 && left.layout == old)
+        #expect(model.zoom == nil, "reduced motion only fades")
+        #expect(model.scroll.head == 1 && model.scroll.y >= layout.fold, "the covers above are gone under the tabs: \(model.scroll.head) at \(model.scroll.y) of \(layout.fold)")
+        // The sheet before is gone by then
+        while model.left != nil { try await Task.sleep(for: .milliseconds(10)) }
+        model.reduced = false
+        model.resize(1)
+        let zoom = try #require(model.zoom)
+        #expect(zoom.ratio < 1 && Motion.zoomScale(zoom.ratio) > zoom.ratio)
+        // Where the focused cover was on the screen, the old sheet still has it
+        let back = try #require(model.left), was = back.layout.place(20)
+        #expect(abs((was.y + back.shift - model.scroll.resting) - (at.y - y)) < 0.5)
+    }
+
+    @Test func aZoomIsAThirdOfTheChange() {
+        #expect(abs(Motion.zoomScale(1.3) - 1.1) < 0.001 && abs(Motion.zoomScale(1.3) * Motion.zoomScale(1 / 1.3) - 1) < 0.001 && Motion.zoomScale(1) == 1)
+    }
+
     /// The glide's end is known, so the rows on its way are made before it gets there.
     @Test func theRowsOfAGlideAreMadeAhead() {
         let model = model(), stage = model.stage, scroll = XboxCloudScroll()

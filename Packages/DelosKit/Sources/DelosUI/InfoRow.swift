@@ -293,6 +293,32 @@ struct FadeThrough<Content: View>: View {
     }
 }
 
+/// How one sheet of tiles gives way to the same one with other sizes (Android `SheetMove`): the new tiles' size against the old ones', scaled round
+/// [leaves] in the old sheet and [comes] in the new one.
+struct SheetZoom: Equatable {
+    var ratio = 1.0
+    var leaves = UnitPoint.center, comes = UnitPoint.center
+}
+
+/// One of the two sheets of a zoom (Android `SheetThrough`; docs/DESIGN_SYSTEM.md of DELOS for Android, "Sheet zoom"): the one that [leaves] scales towards the
+/// new size as it fades, the new one arrives from the other side of that scale. No tile travels by itself. Each sheet is given its own layout by who shows
+/// them: SwiftUI goes on updating a view that a transition removes, so there the old tiles would run to their new places. [zoom] nil: the fade alone
+/// (reduced motion, the light look). [arrives] false: it was there before.
+struct SheetTurn: ViewModifier {
+    let zoom: SheetZoom?
+    let leaves, arrives: Bool
+    @State private var here = false
+
+    func body(content: Content) -> some View {
+        let shown = leaves ? false : here || !arrives, scale = zoom.map { Motion.zoomScale($0.ratio) } ?? 1
+        content
+            .scaleEffect(shown ? 1 : leaves ? scale : 1 / scale, anchor: (leaves ? zoom?.leaves : zoom?.comes) ?? .center)
+            .opacity(shown ? 1 : 0)
+            .animation(leaves ? InfoFade.ease(Motion.infoOut) : InfoFade.ease(Motion.fade).delay(Motion.infoInDelay / 1000), value: shown)
+            .onAppear { here = true }
+    }
+}
+
 extension AnyTransition {
     /// Directional fade-through (docs/DESIGN_SYSTEM.md Patterns; Android `ui/MotionKit.kt · directionalFadeThrough`): the old
     /// content fades out in ``Motion/infoOut`` while sliding [distance] points against the move, the new one fades in over
