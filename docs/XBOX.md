@@ -52,7 +52,7 @@ sides go round with L1 and R1 and with a swipe, two end at each other as before.
 | `XboxWorld` | What the side shows: the account (`XboxSource`), the half on show, the demo in place of the service |
 | `XboxStartSide`, `XboxStartFocus`, `XboxAccountCircle`, `XboxLines` | The consoles and the account, the switch between the halves (L2, R2; it takes the focus on Apple TV only), where the focus goes, what a line says |
 | `XboxPages` | Signing in by code and QR, the account's consoles, the page of a problem (`XboxProblemPage`) |
-| `XboxSettings`, `XboxSideMenu` | The console settings with XBOX's own rows (`ConsoleSettingsKind`), the side menu |
+| `XboxSettings`, `XboxSideMenu` | The console settings with XBOX's own rows (`ConsoleSettingsKind`); the side menu's header (the player, his plan, the cloud's time left and the Gamerscore, only what the service gave) and own rows: refresh, XBOX settings, sign in or out |
 | `XboxServerRow`, `LiveList`, `ReadingView` | The row Server, a list whose entries change while it is open, a value that is still measured |
 | `XboxHandOver`, `XboxLauncher` | Everything that starts a console or opens the library goes through here |
 | `XboxLiveStream`, `ConsoleStreamTarget` | A stream as `StreamSteps` for `StreamScreen`, with the menu's Sleep mode or Quit game (`StreamMenuVariant.xbox`) |

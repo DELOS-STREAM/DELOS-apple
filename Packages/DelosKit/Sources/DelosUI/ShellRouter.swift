@@ -13,8 +13,8 @@ import SwiftUI
 final class ShellRouter {
     /// The side menu's focus while it is open.
     private(set) var sideMenu: FocusModel?
-    /// The side menu's first row now, which takes its focus.
-    @ObservationIgnored var firstSideRow: @MainActor () -> String = { QuickSettings.ids()[0] }
+    /// The readings of the side menu's header on the side shown, for the width a drag opens (nil: the profile's playtime).
+    @ObservationIgnored var sideStats: (@MainActor () -> SideStats)?
     /// The current profile's whole streaming time, read each time the side menu opens (its header's summary).
     private(set) var sidePlaytime = Playtime.none
     /// The focus of the portal while it is up: nothing under it takes the focus, and B is the only command that passes.
@@ -92,7 +92,7 @@ final class ShellRouter {
         guard !sideDrag.engaged else { return }
         feedback?.play(.open)
         sidePlaytime = actions.profilePlaytime()
-        animate(0.56) { sideMenu = FocusModel(initial: firstSideRow()) }
+        animate(0.56) { sideMenu = FocusModel(initial: QuickSettings.ids()[0]) }
     }
 
     func closeSideMenu(sound: Cue?) {
@@ -122,7 +122,7 @@ final class ShellRouter {
             drag.engaged = true
             if opening, sideMenu == nil {
                 sidePlaytime = actions.profilePlaytime()
-                sideMenu = FocusModel(initial: firstSideRow())
+                sideMenu = FocusModel(initial: QuickSettings.ids()[0])
             }
         }
     }

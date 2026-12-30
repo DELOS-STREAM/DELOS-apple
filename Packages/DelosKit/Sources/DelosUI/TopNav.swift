@@ -287,16 +287,12 @@ struct GlowDisc: View {
 }
 
 /// The side menu (`SideMenuLayer` of DELOS for Android), which the left menu button (View, Select, Create) opens on the
-/// start screen and the screens of the top navigation: a 680 px panel from the left with its header (``SideMenuHeader``:
-/// the profile, the connected PC's live state and the profile's streaming time), the quick settings (``QuickSettings``:
-/// theme, background, interface sounds, haptics; A or a tap steps one, left and right step it either way) and All settings.
+/// start screen and the screens of the top navigation: a 680 px panel from the left with its header (``SideMenuHeader``), the
+/// quick settings (``QuickSettings``: theme, background, interface sounds, haptics; A or a tap steps one, left and right step it
+/// either way) and, under a rule, a side's own rows. Every side has the same header and the same first rows.
 /// A tap beside the panel, B or the menu button again closes it.
 struct SideMenu: View {
-    let profile: Profile?
-    /// The PC whose library is open: its name and live state (nil: not connected).
-    let pc: SidePC?
-    /// The profile's whole streaming time and last stream, summed up in the header.
-    var playtime: Playtime = .none
+    let header: SideHeader
     let focus: FocusModel
     /// The current profile's appearance, whose values the quick settings show.
     let appearance: Appearance
@@ -304,7 +300,7 @@ struct SideMenu: View {
     let onStep: @MainActor (_ id: String, _ direction: Int) -> Void
     /// The "Show hidden apps" row, while a game of the open library is hidden or it is on (nil: no row).
     var hidden: HiddenRow? = nil
-    /// What the menu holds on a side of the start screen that has its own (nil: the profile's card and the quick settings).
+    /// The rows of a side of the start screen that has its own.
     var own: Own? = nil
     /// While a touch drag owns the menu, its opening progress (``SideMenuDrag``): the panel follows it instead of its
     /// transitions.
@@ -320,6 +316,8 @@ struct SideMenu: View {
     /// How far the focused row's scale, ring and glow reach beyond the rows' place at the sides and above and below.
     static let glowSide = 40.0, glowVertical = 56.0
     static let hiddenID = "side-hidden"
+    /// How a reading that comes later opens its room.
+    static let grows = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)
 
     /// What the "Show hidden apps" row shows: its switch and the count of hidden games under its label.
     struct HiddenRow: Equatable {
@@ -327,24 +325,24 @@ struct SideMenu: View {
         let note: String
     }
 
-    /// A header and rows of a side's own; a row runs with the menu closed.
+    /// A side's own rows, under the ones every side has; a row runs with the menu closed.
     struct Own {
-        let header: AnyView
         let rows: [SettingRow]
         let run: @MainActor (String) -> Void
     }
 
     var body: some View {
+        let need = header.stats.need(stage)
         // The scrim under it is the root's (`LayerScrim`, with the blur of the screen), as Android's `Scrim` is the shell's
         let style = SideMenuStyle(stage: stage)
-        let frame = style.frame(stage, need: SideMenuHeader.need(playtime, stage: stage)), insets = style.contentInsets(stage)
+        let frame = style.frame(stage, need: need), insets = style.contentInsets(stage)
         // The layer fills the window and the panel is placed by its frame in it (docked left: a fixed-width view alone would
         // be centered by the root's stack)
         return ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: stage.px(10)) {
                 // The places of the entrance are handed out top-down, as Android composes them: the header first, then
                 // the rows (the order views appear in is not the order they stand in)
-                Group { if let own { own.header } else { SideMenuHeader(profile: profile, pc: pc, playtime: playtime) } }
+                SideMenuHeader(header: header)
                     .staggerEntrance(index: 0)
                 // What does not fit scrolls, with its edges fading: the focus brings a row into view. The scroll view reaches
                 // the glow's room beyond the rows, which is clear while rows continue behind that edge (`SideMenuLayer`)
@@ -352,15 +350,23 @@ struct SideMenu: View {
                     start: FadeEdge(solid: Self.glowVertical + 16, clear: Self.glowVertical),
                     end: FadeEdge(solid: Self.glowVertical + 40, clear: Self.glowVertical)), room: duo == nil ? nil : "rows") {
                     VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
-                        let quick = own?.rows ?? QuickSettings.rows(appearance, canVibrate: DeviceHardware.interfaceHaptics)
+                        let quick = QuickSettings.rows(appearance, canVibrate: DeviceHardware.interfaceHaptics)
                         ForEach(Array(quick.enumerated()), id: \.element.id) { index, row in
                             sideRow(row, place: index + 1) { onStep(row.id, 1) }
                         }
                         // No settings row (#179): the start screen's PC settings pill and the top navigation open Settings
-                        if let hidden, own == nil {
+                        if let hidden {
                             sideRow(SettingRow(
                                 id: Self.hiddenID, tab: .stream, section: "", icon: Symbols.visibility, label: L("shell_side_show_hidden"),
                                 value: .toggle(hidden.showing), help: "", note: hidden.note), place: quick.count + 1) { onStep(Self.hiddenID, 1) }
+                        }
+                        if let own {
+                            DuoSurface { Rectangle().fill(colors.line.color) }.frame(height: stage.px(1)).duoTravel("line-own")
+                                .padding(.vertical, stage.px(14))
+                                .staggerEntrance(index: min(quick.count + 1, Motion.staggerCap))
+                            ForEach(Array(own.rows.enumerated()), id: \.element.id) { index, row in
+                                sideRow(row, place: quick.count + (hidden == nil ? 1 : 2) + index) { onStep(row.id, 1) }
+                            }
                         }
                     }
                     // One plate glides between the rows (`SettingRowList`'s `RowGlideHost`), as in Settings
@@ -418,6 +424,8 @@ struct SideMenu: View {
             .padding(.leading, stage.px(frame.minX))
             .padding(.top, stage.px(frame.minY))
             .offset(x: Self.dragOffset(progress, frame: frame, stage: stage))
+            // A reading that comes while the menu is open lets the panel grow, never jump
+            .animation(reduceMotion ? nil : Self.grows, value: need)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .duoTravels(scene)

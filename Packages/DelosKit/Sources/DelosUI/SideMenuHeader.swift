@@ -33,146 +33,216 @@ enum SidePCState: Equatable, Sendable {
     }
 }
 
-/// The PC in the side menu's header: its name and live state.
-struct SidePC: Equatable {
-    let name: String
-    let state: SidePCState
+/// The line under the header's name: [text], with a [state] its live dot before it, and what the dot means after it ([label]) where [text] does
+/// not say it (Android `SideLine`).
+struct SideLine: Equatable {
+    let text: String
+    var state: SidePCState?
+    var label: String?
+
+    /// The open PC's line: its [name] and live [state], or that none is connected.
+    static func pc(_ name: String?, _ state: SidePCState) -> SideLine {
+        name.map { SideLine(text: $0, state: state, label: state.label) } ?? SideLine(text: L("shell_side_not_connected"))
+    }
 }
 
-/// The side menu's header (prototype A, "Status card"): the profile's avatar and name, under the name the PC with its live
-/// dot and state (or "Not connected"), then a card in the stat-block language of the home screen with the profile's whole
-/// streaming time and its last stream, and the rule above the rows.
-struct SideMenuHeader: View {
-    let profile: Profile?
-    let pc: SidePC?
-    let playtime: Playtime
-    @Environment(\.duo) private var duo
-    /// The two values stand one under the other: kept while the menu is open, so nothing jumps out of the card as it unfolds.
-    @State private var stacked: Bool?
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
+/// The card's first reading: an accent [eyebrow] over its amount, each number large with its smaller unit after it.
+struct SideLead: Equatable {
+    let eyebrow: String
+    let amount: [PlaytimeTexts.Parts]
+}
 
-    var body: some View {
+/// The card's second reading: a quiet [eyebrow] over a line of text, which a [mark] may stand before, ``SideStats/mark`` stage px large.
+struct SideAside {
+    let eyebrow: String
+    let text: String
+    var mark: AnyView?
+}
+
+/// What the header's card says: two readings with the divider between them, one alone without it, or no card at all (Android `SideStats`).
+struct SideStats {
+    var lead: SideLead?
+    var aside: SideAside?
+
+    static let mark = 22.0
+    /// Between a number and its unit and after the mark, between two amounts of one reading, on each side of the divider: stage px.
+    static let unitGap = 8.0, amountGap = 12.0, dividerGap = 28.0
+
+    /// The profile's whole streaming time and its last stream: the card of the PC and PlayStation sides.
+    static func playtime(_ playtime: Playtime) -> SideStats {
         let texts = PlaytimeTexts(playtime)
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: stage.px(20)) {
-                if let profile { AvatarBadge(avatar: .of(profile.avatar), size: 72, iconSize: 40) }
-                VStack(alignment: .leading, spacing: stage.px(6)) {
-                    Text(profile?.name ?? "DELOS")
-                        .font(DelosFonts.unbounded(stage.tpx(28)))
-                        .foregroundStyle(colors.text.color)
-                        .lineLimit(1)
-                    pcLine
-                }
-            }
-            .duoTravel("who")
-            .padding(.horizontal, stage.px(12))
-            Group {
-                if duo == nil { besides(texts) } else {
-                    // The closed iPhone Duo has no room for both beside each other in every language
-                    if stacked == true { stack(texts) } else {
-                        ViewThatFits(in: .horizontal) {
-                            besides(texts)
-                            stack(texts).onAppear { stacked = true }
-                        }
-                    }
-                }
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.vertical, stage.px(18))
-            .padding(.horizontal, stage.px(24))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .duoInk()
-            .background {
-                let shape = RoundedRectangle(cornerRadius: stage.px(24), style: .continuous)
-                DuoSurface { shape.fill(colors.surface.color).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
-            }
-            .duoTravel("playtime", surface: true)
-            .padding(.horizontal, stage.px(12))
-            .padding(.top, stage.px(22))
-            .padding(.bottom, stage.px(24))
-            DuoSurface { Rectangle().fill(colors.line.color) }.frame(height: stage.px(1)).duoTravel("line")
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, stage.px(14))
-        .accessibilityElement(children: .combine)
+        return SideStats(lead: SideLead(eyebrow: texts.eyebrowTime, amount: [texts.full]), aside: SideAside(eyebrow: texts.eyebrowLast, text: texts.last))
     }
 
-    private func stack(_ texts: PlaytimeTexts) -> some View {
-        VStack(alignment: .leading, spacing: stage.px(20)) { time(texts); last(texts) }
-    }
+    /// Which readings there are: one that comes while the menu is open opens its room.
+    var shape: [Bool] { [lead != nil, aside != nil] }
 
-    private func besides(_ texts: PlaytimeTexts) -> some View {
-        HStack(spacing: stage.px(28)) {
-            time(texts)
-            StatDivider()
-            last(texts)
-        }
-    }
-
-    private func time(_ texts: PlaytimeTexts) -> some View {
-        VStack(alignment: .leading, spacing: stage.px(6)) {
-            Eyebrow(text: texts.eyebrowTime, color: colors.accentText)
-            HStack(alignment: .firstTextBaseline, spacing: stage.px(8)) {
-                Text(texts.full.number)
-                    .font(DelosFonts.figtree(stage.tpx(31), .bold).monospacedDigit())
-                    .foregroundStyle(colors.text.color)
-                Text(texts.full.unit)
-                    .font(DelosFonts.figtree(stage.tpx(21), .semibold))
-                    .foregroundStyle(colors.text2.color)
-            }
-            .frame(height: stage.tpx(StatLines.value))
-        }
-    }
-
-    private func last(_ texts: PlaytimeTexts) -> some View {
-        VStack(alignment: .leading, spacing: stage.px(6)) {
-            Eyebrow(text: texts.eyebrowLast, color: colors.text3)
-            Text(texts.last)
-                .font(DelosFonts.figtree(stage.tpx(24), .semibold).monospacedDigit())
-                .foregroundStyle(colors.text2.color)
-                .frame(height: stage.tpx(StatLines.value))
-        }
-    }
-
-    /// The width the stat card needs for its texts on one line at their full size, stage pixels from the card's outer edges
-    /// (its margin included): the side menu widens to it (``SideMenuStyle/width(need:stageWidth:)``) instead of shrinking the
-    /// streaming time (Android `SideMenuHeader.kt · sideMenuHeaderNeed`).
-    static func need(_ playtime: Playtime, stage: Stage) -> Double {
-        let texts = PlaytimeTexts(playtime)
+    /// The width the card needs for its texts on one line at their full size, stage pixels from the card's outer edges (its margin included):
+    /// the side menu widens to it (``SideMenuStyle/width(need:stageWidth:)``) instead of shrinking a reading (Android
+    /// `SideMenuHeader.kt · sideMenuHeaderNeed`). 0 without a card.
+    @MainActor func need(_ stage: Stage) -> Double {
         let k = max(stage.scale, 0.0001)
         func w(_ text: String, _ size: Double, _ weight: Double, tracking: Double = 0) -> Double {
             let points = Double(stage.tpx(size))
             return (Double(DelosFonts.width(text, DelosFonts.figtreeFont(points, weight: weight))) + points * tracking * Double(text.count)) / k
         }
-        let time = max(w(texts.eyebrowTime, 14, 700, tracking: 0.16), w(texts.full.number, 31, 700) + 8 + w(texts.full.unit, 21, 600))
-        let last = max(w(texts.eyebrowLast, 14, 700, tracking: 0.16), w(texts.last, 24, 600))
-        // margin 12 + padding 24 on each side, the two gaps of 28 around the 2 px divider; +1 for rounding
-        return 2 * (12 + 24) + time + 28 + 2 + 28 + last + 1
+        let first = lead.map { lead in
+            max(w(lead.eyebrow, 14, 700, tracking: 0.16),
+                lead.amount.map { w($0.number, 31, 700) + Self.unitGap + w($0.unit, 21, 600) }.reduce(0, +) + Self.amountGap * Double(lead.amount.count - 1))
+        }
+        let second = aside.map { aside in
+            max(w(aside.eyebrow, 14, 700, tracking: 0.16), w(aside.text, 24, 600) + (aside.mark == nil ? 0 : stage.textStagePx(Self.mark) + Self.unitGap))
+        }
+        if first == nil, second == nil { return 0 }
+        // margin 12 + padding 24 on each side, the two gaps around the 2 px divider; +1 for rounding
+        return 2 * (12 + 24) + (first ?? 0) + (first != nil && second != nil ? 2 * Self.dividerGap + 2 : 0) + (second ?? 0) + 1
+    }
+}
+
+/// What the side menu's header says on a side (Android `SideMenuHeader`'s arguments).
+struct SideHeader {
+    /// The picture, 72 stage px.
+    let avatar: AnyView
+    let name: String
+    let line: SideLine
+    let stats: SideStats
+
+    /// The PC and PlayStation sides': the [profile], the open PC and the profile's [playtime].
+    @MainActor static func profile(_ profile: Profile?, pc: SideLine, playtime: Playtime = .none) -> SideHeader {
+        SideHeader(avatar: AnyView(profile.map { AvatarBadge(avatar: .of($0.avatar), size: 72, iconSize: 40) }), name: profile?.name ?? "DELOS",
+                   line: pc, stats: .playtime(playtime))
+    }
+}
+
+/// The side menu's header on every side (prototype A, "Status card"): the picture and name, under the name a line with its live dot, then a card in
+/// the stat-block language of the home screen with the side's two readings, and the rule above the rows.
+struct SideMenuHeader: View {
+    let header: SideHeader
+    @Environment(\.duo) private var duo
+    /// The two values stand one under the other: kept while the menu is open, so nothing jumps out of the card as it unfolds.
+    @State private var stacked: Bool?
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reduced
+
+    var body: some View {
+        let stats = header.stats
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: stage.px(20)) {
+                header.avatar
+                VStack(alignment: .leading, spacing: stage.px(6)) {
+                    Text(header.name)
+                        .font(DelosFonts.unbounded(stage.tpx(28)))
+                        .foregroundStyle(colors.text.color)
+                        .lineLimit(1)
+                    line
+                }
+            }
+            .duoTravel("who")
+            .padding(.horizontal, stage.px(12))
+            if stats.lead != nil || stats.aside != nil {
+                card(stats).transition(reduced ? .identity : .opacity)
+            }
+            DuoSurface { Rectangle().fill(colors.line.color) }.frame(height: stage.px(1)).duoTravel("line").padding(.top, stage.px(24))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, stage.px(14))
+        // A reading that comes later opens its room
+        .animation(reduced ? nil : SideMenu.grows, value: stats.shape)
+        .accessibilityElement(children: .combine)
     }
 
-    /// The PC's dot, name and state, or "Not connected".
-    @ViewBuilder private var pcLine: some View {
-        if let pc {
-            HStack(spacing: stage.px(12)) {
-                SidePCDot(state: pc.state)
-                Text(pc.name)
-                    .foregroundStyle(colors.text2.color)
-                    .layoutPriority(-1)
+    private func card(_ stats: SideStats) -> some View {
+        Group {
+            if duo == nil { besides(stats) } else {
+                // The closed iPhone Duo has no room for both beside each other in every language
+                if stacked == true { stack(stats) } else {
+                    ViewThatFits(in: .horizontal) {
+                        besides(stats)
+                        stack(stats).onAppear { stacked = true }
+                    }
+                }
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.vertical, stage.px(18))
+        .padding(.horizontal, stage.px(24))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .duoInk()
+        .background {
+            let shape = RoundedRectangle(cornerRadius: stage.px(24), style: .continuous)
+            DuoSurface { shape.fill(colors.surface.color).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
+        }
+        .duoTravel("playtime", surface: true)
+        .padding(.horizontal, stage.px(12))
+        .padding(.top, stage.px(22))
+    }
+
+    private func stack(_ stats: SideStats) -> some View {
+        VStack(alignment: .leading, spacing: stage.px(20)) { lead(stats); aside(stats) }
+    }
+
+    private func besides(_ stats: SideStats) -> some View {
+        HStack(spacing: stage.px(SideStats.dividerGap)) {
+            lead(stats)
+            if stats.lead != nil, stats.aside != nil { StatDivider() }
+            aside(stats)
+        }
+    }
+
+    @ViewBuilder private func lead(_ stats: SideStats) -> some View {
+        if let lead = stats.lead {
+            VStack(alignment: .leading, spacing: stage.px(6)) {
+                Eyebrow(text: lead.eyebrow, color: colors.accentText)
+                HStack(alignment: .firstTextBaseline, spacing: stage.px(SideStats.amountGap)) {
+                    ForEach(lead.amount.indices, id: \.self) { i in
+                        HStack(alignment: .firstTextBaseline, spacing: stage.px(SideStats.unitGap)) {
+                            Text(lead.amount[i].number)
+                                .font(DelosFonts.figtree(stage.tpx(31), .bold).monospacedDigit())
+                                .foregroundStyle(colors.text.color)
+                            Text(lead.amount[i].unit)
+                                .font(DelosFonts.figtree(stage.tpx(21), .semibold))
+                                .foregroundStyle(colors.text2.color)
+                        }
+                    }
+                }
+                .frame(height: stage.tpx(StatLines.value))
+            }
+        }
+    }
+
+    @ViewBuilder private func aside(_ stats: SideStats) -> some View {
+        if let aside = stats.aside {
+            VStack(alignment: .leading, spacing: stage.px(6)) {
+                Eyebrow(text: aside.eyebrow, color: colors.text3)
+                HStack(spacing: stage.px(SideStats.unitGap)) {
+                    aside.mark
+                    Text(aside.text)
+                        .font(DelosFonts.figtree(stage.tpx(24), .semibold).monospacedDigit())
+                        .foregroundStyle(colors.text2.color)
+                }
+                .frame(height: stage.tpx(StatLines.value))
+            }
+        }
+    }
+
+    /// The dot, the text and what the dot means; a line without a dot is quiet.
+    private var line: some View {
+        HStack(spacing: stage.px(12)) {
+            if let state = header.line.state { SidePCDot(state: state) }
+            Text(header.line.text)
+                .foregroundStyle((header.line.state == nil ? colors.text3 : colors.text2).color)
+                .layoutPriority(-1)
+            if let label = header.line.label {
                 Text("·")
                     .foregroundStyle(colors.text3.color)
-                Text(pc.state.label)
+                Text(label)
                     .foregroundStyle(colors.text3.color)
             }
-            .font(DelosFonts.figtree(stage.tpx(22)))
-            .lineLimit(1)
-        } else {
-            Text(L("shell_side_not_connected"))
-                .font(DelosFonts.figtree(stage.tpx(22)))
-                .foregroundStyle(colors.text3.color)
-                .lineLimit(1)
         }
+        .font(DelosFonts.figtree(stage.tpx(22)))
+        .lineLimit(1)
     }
 }
 

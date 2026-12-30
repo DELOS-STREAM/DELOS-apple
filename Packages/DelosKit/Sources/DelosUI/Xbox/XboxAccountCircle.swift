@@ -3,9 +3,6 @@ import DelosInput
 import DelosXbox
 import SwiftUI
 
-/// A whole number with the app language's own grouping: 48 250.
-func groupedNumber(_ value: Int) -> String { value.formatted(.number.grouping(.automatic)) }
-
 /// "11 h 20 min", under an hour "42 min".
 func xboxTime(_ minutes: Int) -> String { minutes < 60 ? L("xbox_time_minutes", minutes) : L("xbox_time", minutes / 60, minutes % 60) }
 
@@ -229,6 +226,14 @@ private struct XboxTimer: View {
     @Environment(\.delosColors) private var colors
     var body: some View { SymbolView(symbol: Symbols.timer, size: size, color: colors.accentText, filled: true) }
 }
+#endif
+
+#if DELOS_XBOX
+import DelosXbox
+import SwiftUI
+
+/// A whole number with the app language's own grouping: 48 250.
+func groupedNumber(_ value: Int) -> String { value.formatted(.number.grouping(.automatic)) }
 
 /// Gamerscore's mark: a "G" on a small disc, which grows with the text.
 struct XboxScoreMark: View {
@@ -243,27 +248,6 @@ struct XboxScoreMark: View {
             .accessibilityHidden(true)
     }
 }
-
-/// How much of the month's hours is left: the fill's green running into the progress colour.
-struct XboxPlaytimeBar: View {
-    let share: Double
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-
-    var body: some View {
-        GeometryReader { box in
-            Capsule().fill(LinearGradient(colors: [colors.fill.color, colors.progress.color], startPoint: .leading, endPoint: .trailing))
-                .frame(width: box.size.width * share)
-        }
-        .frame(height: stage.px(8))
-        .background(Capsule().fill(colors.text.opacity(0.16).color))
-    }
-}
-#endif
-
-#if DELOS_XBOX
-import DelosXbox
-import SwiftUI
 
 /// The player's picture, or a person's outline where the account has none, in a circle [side] stage px across; what comes later fades over what was
 /// there.

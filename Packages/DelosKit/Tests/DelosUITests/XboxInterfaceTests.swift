@@ -188,11 +188,41 @@ import Testing
         #expect(ConsoleSettingsKind.playStation.tabs.flatMap(\.sections).flatMap(\.keys).contains("ps_unlock_bitrate"))
     }
 
+    /// Signing in or out is the last row.
     @Test func theSideMenuOffersTheAccountsOwnActions() {
         let fixture = ShellFixture()
         #expect(XboxSideMenu.content(world("ready"), fixture.actions).rows.map(\.id) == ["xbox-side-refresh", "xbox-side-settings", "xbox-side-sign-out"])
-        #expect(XboxSideMenu.content(world("setup"), fixture.actions).rows.map(\.id) == ["xbox-side-sign-in", "xbox-side-settings"])
+        #expect(XboxSideMenu.content(world("setup"), fixture.actions).rows.map(\.id) == ["xbox-side-settings", "xbox-side-sign-in"])
     }
+
+    @Test func theSideMenusCardHasOnlyWhatTheServiceGave() {
+        func readings(_ state: String) -> (time: [String]?, score: String?) {
+            let stats = XboxSideMenu.header(world(state)).stats
+            return (stats.lead?.amount.map(\.number), stats.aside?.text)
+        }
+        let score = groupedNumber(48_250)
+        #if DELOS_XBOX_CLOUD
+        #expect(readings("ready") == (["11", "20"], score))
+        #expect(readings("no_score") == (["11", "20"], nil))
+        #endif
+        #expect(readings("no_hours") == (nil, score))
+        #expect(readings("no_plan") == (nil, score), "no plan, no hours")
+        #expect(readings("bare") == (nil, nil))
+        #expect(readings("setup") == (nil, nil), "nobody is signed in")
+        #expect(XboxSideMenu.header(world("setup")).line.state == nil && XboxSideMenu.header(world("bare")).line.state == .online)
+        #expect(XboxSideMenu.amounts("45 min") == [.init(number: "45", unit: "min")])
+        #expect(XboxSideMenu.amounts("11時間20分") == [.init(number: "11", unit: "時間"), .init(number: "20", unit: "分")])
+    }
+
+    #if DELOS_XBOX_CLOUD
+    @Test func theSideMenusWidthIsForTheReadingsThatAreThere() {
+        let stage = Stage(size: CGSize(width: 1376, height: 1032))
+        func need(_ state: String) -> Double { XboxSideMenu.header(world(state)).stats.need(stage) }
+        #expect(need("bare") == 0)
+        // The card's margins once, the divider with its gaps once
+        #expect(abs(need("ready") - (need("no_hours") + need("no_score") - 73 + 58)) < 0.01)
+    }
+    #endif
 
     // MARK: The stream menu
 

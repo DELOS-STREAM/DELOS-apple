@@ -1459,7 +1459,7 @@ public struct DelosRoot: View {
                         Group {
                             LayerScrim(progress: sideProgress, onTap: { router.closeSideMenu(sound: .back) })
                             SideMenu(
-                                profile: profiles.current, pc: sidePC, playtime: router.sidePlaytime, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
+                                header: sideHeader, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
                                 hidden: actions.hiddenRow(pcName: connectedPC?.name), own: ownSideMenu, progress: sideProgress)
                                 .duoLayer(\.menu)
                                 .wavesStill(under: layers.isOpen)
@@ -1862,7 +1862,7 @@ public struct DelosRoot: View {
             }
         }
         router.stepQuickSetting = { id, direction in quickStep(id, by: direction) }
-        router.firstSideRow = { ownSideMenu?.rows.first?.id ?? QuickSettings.ids()[0] }
+        router.sideStats = { sideHeader.stats }
         router.problemCard = { [navigator, layers, actions, weak router] in
             !actions.interfaceTest.running && ProblemOffers.shared.shown(
                 screen: navigator.current, layerOpen: layers.isOpen, sideMenu: router?.sideMenu != nil, portal: actions.connection.portal != nil)
@@ -2173,7 +2173,7 @@ public struct DelosRoot: View {
         return ShellHints.hints(ShellHints.Context(
             screen: navigator.current, layer: layer, sideMenu: sideMenu != nil,
             sideMenuAdjustable: ShellHints.adjustable(sideMenu.flatMap { side in QuickSettings.rows(appearance).first { $0.id == side.focused as? String } }),
-            sideMenuSelects: ownSideMenu != nil,
+            sideMenuSelects: ownSideMenu?.rows.contains { $0.id == sideMenu?.focused as? String } == true,
             portalCancellable: actions.connection.portal.map(\.cancellable), canGoBack: navigator.canGoBack,
             hasContextMenu: focus.focusedHasMenu, focused: focus.focused as? String, screenHints: navigator.screenHints))
     }
@@ -2240,12 +2240,16 @@ public struct DelosRoot: View {
         connectedHost.map { ($0.name, $0.reachability == .online) }
     }
 
-    /// The side menu header's PC: its name and live state.
-    private var sidePC: SidePC? {
-        connectedHost.map { SidePC(name: $0.name, state: .of($0, connecting: actions.connection.isActive)) }
+    /// What the side menu's header says: the profile and the open PC, on the XBOX side its player.
+    private var sideHeader: SideHeader {
+        #if DELOS_XBOX
+        if navigator.current == .start, side.preview == .xbox, let xbox { return XboxSideMenu.header(xbox) }
+        #endif
+        let host = connectedHost
+        return .profile(profiles.current, pc: .pc(host?.name, host.map { .of($0, connecting: actions.connection.isActive) } ?? .offline), playtime: router.sidePlaytime)
     }
 
-    /// The side menu's content on a side of the start screen that has its own.
+    /// The side menu's own rows of a side of the start screen that has some.
     private var ownSideMenu: SideMenu.Own? {
         #if DELOS_XBOX
         if navigator.current == .start, side.preview == .xbox, let xbox { return XboxSideMenu.content(xbox, actions) }
@@ -2256,9 +2260,9 @@ public struct DelosRoot: View {
     /// A quick setting of the side menu stepped (the side menu's rows): applied at once and kept with the current
     /// profile's appearance. False when nothing changed.
     private func quickStep(_ id: String, by direction: Int) -> Bool {
-        if let own = ownSideMenu {
+        if let own = ownSideMenu, own.rows.contains(where: { $0.id == id }) {
             // Its rows run something: left and right have no value to step
-            guard direction > 0, own.rows.contains(where: { $0.id == id }) else { return false }
+            guard direction > 0 else { return false }
             router.closeSideMenu(sound: nil)
             own.run(id)
             return true

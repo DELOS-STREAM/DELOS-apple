@@ -128,7 +128,7 @@ struct SideMenuSwipeGesture: ViewModifier {
                     if claimed == nil {
                         claimed = SideMenuSwipe.claims(opening: opening, dx: dx, dy: dy)
                         if claimed == true {
-                            let need = SideMenuHeader.need(router.sidePlaytime, stage: stage)
+                            let need = (router.sideStats?() ?? .playtime(router.sidePlaytime)).need(stage)
                             router.sideWidth = stage.px(stage.duo == nil ? SideMenuStyle.width(need: need, stageWidth: stage.width)
                                 : SideMenuStyle(stage: stage).frame(stage, need: need).maxX)
                             router.beginSideDrag(opening: opening)

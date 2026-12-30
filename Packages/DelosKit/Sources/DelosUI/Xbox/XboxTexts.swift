@@ -1547,7 +1547,7 @@ enum XboxTexts {
             xbox_settings_resolution_best_plan In Cloud gaming your subscription gives up to %1$dp. For your own console it does not matter.
             xbox_settings_resolution_plan In Cloud gaming your subscription gives at most %1$dp; 1440p comes only with Ultimate. For your own console the subscription does not matter.
             xbox_side_cloud Cloud gaming
-            xbox_side_left Cloud, left this month
+            xbox_side_left Cloud time left
             xbox_sign_in_note_cloud By the account DELOS knows your subscription and loads the games from the cloud.
             xbox_time %1$d h %2$d min
             xbox_time_minutes %1$d min
@@ -1731,7 +1731,7 @@ enum XboxTexts {
             xbox_settings_resolution_best_plan V Cloud gamingu ti předplatné dovolí až %1$dp. Na tvoji vlastní konzoli nemá vliv.
             xbox_settings_resolution_plan V Cloud gamingu ti předplatné dovolí nejvýš %1$dp, 1440p je jen s Ultimate. Na tvoji vlastní konzoli předplatné nemá vliv.
             xbox_side_cloud Cloud gaming
-            xbox_side_left Cloud, zbývá tento měsíc
+            xbox_side_left Zbývá v cloudu
             xbox_sign_in_note_cloud Podle účtu DELOS pozná předplatné a načte hry z cloudu.
             xbox_time %1$d h %2$d min
             xbox_time_minutes %1$d min
@@ -1903,7 +1903,7 @@ enum XboxTexts {
             xbox_settings_resolution_best_plan Beim Cloud Gaming erlaubt dein Abo bis zu %1$dp. Für deine eigene Konsole spielt es keine Rolle.
             xbox_settings_resolution_plan Beim Cloud Gaming erlaubt dein Abo höchstens %1$dp, 1440p gibt es nur mit Ultimate. Für deine eigene Konsole spielt das Abo keine Rolle.
             xbox_side_cloud Cloud gaming
-            xbox_side_left Cloud, diesen Monat übrig
+            xbox_side_left Cloud-Restzeit
             xbox_sign_in_note_cloud Über das Konto erkennt DELOS dein Abo und lädt die Spiele aus der Cloud.
             xbox_time %1$d Std. %2$d Min.
             xbox_time_minutes %1$d Min.
@@ -2081,7 +2081,7 @@ enum XboxTexts {
             xbox_settings_resolution_best_plan En Cloud gaming, tu suscripción permite hasta %1$dp. En tu propia consola no influye.
             xbox_settings_resolution_plan En Cloud gaming, tu suscripción permite como máximo %1$dp; 1440p solo está con Ultimate. En tu propia consola la suscripción no influye.
             xbox_side_cloud Cloud gaming
-            xbox_side_left Nube, queda este mes
+            xbox_side_left Queda en la nube
             xbox_sign_in_note_cloud Con la cuenta, DELOS reconoce tu suscripción y carga los juegos de la nube.
             xbox_time %1$d h %2$d min
             xbox_time_minutes %1$d min
@@ -2259,7 +2259,7 @@ enum XboxTexts {
             xbox_settings_resolution_best_plan Avec Cloud gaming, ton abonnement permet jusqu’à %1$dp. Pour ta propre console, il ne compte pas.
             xbox_settings_resolution_plan Avec Cloud gaming, ton abonnement permet au plus %1$dp ; 1440p n’est possible qu’avec Ultimate. Pour ta propre console, l’abonnement ne compte pas.
             xbox_side_cloud Cloud gaming
-            xbox_side_left Cloud, reste ce mois-ci
+            xbox_side_left Cloud restant
             xbox_sign_in_note_cloud Grâce au compte, DELOS reconnaît ton abonnement et charge les jeux du cloud.
             xbox_time %1$d h %2$d min
             xbox_time_minutes %1$d min
@@ -2425,7 +2425,7 @@ enum XboxTexts {
             xbox_settings_resolution_best_plan Cloud gaming では、サブスクリプションにより最大 %1$dp です。自分の本体には影響しません。
             xbox_settings_resolution_plan Cloud gaming では、サブスクリプションにより最大 %1$dp です。1440p は Ultimate のみです。自分の本体には、サブスクリプションは影響しません。
             xbox_side_cloud Cloud gaming
-            xbox_side_left クラウド、今月の残り
+            xbox_side_left クラウド残り時間
             xbox_sign_in_note_cloud DELOS はアカウントからサブスクリプションを確認し、クラウドのゲームを読み込みます。
             xbox_time %1$d 時間 %2$d 分
             xbox_time_minutes %1$d 分
@@ -2591,7 +2591,7 @@ enum XboxTexts {
             xbox_settings_resolution_best_plan Cloud gaming에서는 구독에 따라 최대 %1$dp까지 나와요. 내 본체에는 영향을 주지 않아요.
             xbox_settings_resolution_plan Cloud gaming에서는 구독에 따라 최대 %1$dp까지 나와요. 1440p는 Ultimate에서만 돼요. 내 본체에는 구독이 영향을 주지 않아요.
             xbox_side_cloud Cloud gaming
-            xbox_side_left 클라우드, 이번 달 남은 시간
+            xbox_side_left 클라우드 남은 시간
             xbox_sign_in_note_cloud DELOS가 계정으로 구독을 확인하고 클라우드 게임을 불러와요.
             xbox_time %1$d시간 %2$d분
             xbox_time_minutes %1$d분
@@ -2769,7 +2769,7 @@ enum XboxTexts {
             xbox_settings_resolution_best_plan No Cloud gaming, sua assinatura permite até %1$dp. No seu próprio console, ela não faz diferença.
             xbox_settings_resolution_plan No Cloud gaming, sua assinatura permite no máximo %1$dp; 1440p só com o Ultimate. No seu próprio console, a assinatura não faz diferença.
             xbox_side_cloud Cloud gaming
-            xbox_side_left Nuvem, resta neste mês
+            xbox_side_left Resta na nuvem
             xbox_sign_in_note_cloud Pela conta, o app DELOS reconhece sua assinatura e carrega os jogos da nuvem.
             xbox_time %1$d h %2$d min
             xbox_time_minutes %1$d min
@@ -2953,7 +2953,7 @@ enum XboxTexts {
             xbox_settings_resolution_best_plan У Cloud gaming твоя підписка дає до %1$dp. На твою власну консоль вона не впливає.
             xbox_settings_resolution_plan У Cloud gaming твоя підписка дає щонайбільше %1$dp, 1440p є лише з Ultimate. На твою власну консоль підписка не впливає.
             xbox_side_cloud Cloud gaming
-            xbox_side_left Хмара, залишок цього місяця
+            xbox_side_left Залишок у хмарі
             xbox_sign_in_note_cloud За обліковим записом DELOS розпізнає підписку й завантажує ігри з хмари.
             xbox_time %1$d год %2$d хв
             xbox_time_minutes %1$d хв
@@ -3119,7 +3119,7 @@ enum XboxTexts {
             xbox_settings_resolution_best_plan 在 Cloud gaming 中，你的订阅最高支持 %1$dp。你自己的主机不受影响。
             xbox_settings_resolution_plan 在 Cloud gaming 中，你的订阅最高支持 %1$dp；1440p 仅限 Ultimate。你自己的主机不受订阅影响。
             xbox_side_cloud Cloud gaming
-            xbox_side_left 云端，本月剩余
+            xbox_side_left 云端剩余时间
             xbox_sign_in_note_cloud DELOS通过账户识别你的订阅，并加载云端游戏。
             xbox_time %1$d小时%2$d分钟
             xbox_time_minutes %1$d分钟
