@@ -537,11 +537,12 @@ private final class Record {
         #expect(shots == 1)
     }
 
-    /// Recorded for the stream menu, on a console and where nothing can be saved it stays the button it was.
-    @Test func shareStaysAButtonWhereItIsNoScreenshot() {
-        for recorded in [true, false] {
-            let (input, sink, id, _) = stream(own: recorded ? [.share, .x] : [])
-            if recorded { input.onShare = { Issue.record("Share is the stream menu's") } }
+    /// Recorded for the stream menu, on a PlayStation pad and where nothing can be saved it stays the button it was.
+    @Test(arguments: ["recorded", "PlayStation", "nowhere to save"]) func shareStaysAButtonWhereItIsNoScreenshot(why: String) {
+        do {
+            let (input, sink, id, _) = stream(own: why == "recorded" ? [.share, .x] : [])
+            if why == "PlayStation" { input.usePlayStationPad(id) }
+            if why != "nowhere to save" { input.onShare = { Issue.record("Share is a button: \(why)") } }
             input.send(snapshot { $0.share = true }, from: id)
             input.send(GamepadSnapshot(), from: id)
             #expect(sink.states.map(\.buttons) == [.misc, []])

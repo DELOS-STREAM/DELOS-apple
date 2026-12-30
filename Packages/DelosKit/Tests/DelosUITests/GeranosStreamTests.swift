@@ -145,8 +145,8 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
         #expect(steps.sink.controllers.last?.mask == 0, "controller 0 left the PC's mask")
     }
 
-    /// Share takes a screenshot of the running stream only, on a PC only, and not while the menu has the input.
-    @Test func shareIsForAPCStreamInPlay() async throws {
+    /// Share takes a screenshot of the running stream only, a PC's or a console's, and not while the menu has the input.
+    @Test func shareIsForAnyStreamInPlay() async throws {
         let (controller, _, _) = await geranos()
         var shots = 0
         controller.screenshotOverStream = { shots += 1 }
@@ -159,11 +159,21 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
         #expect(shots == 1)
         share()
         #expect(shots == 2)
-        let console = StreamController { TouchSteps() }
-        console.menuVariant = .playStation
-        console.start(display: DisplayInfo(pixelWidth: 1500, pixelHeight: 700, maxFramesPerSecond: 60))
-        for _ in 0..<500 where console.input == nil { try? await Task.sleep(for: .milliseconds(2)) }
-        #expect(console.input != nil && console.input?.onShare == nil)
+        var consoles = [StreamMenuVariant.playStation]
+        #if DELOS_XBOX
+        consoles.append(.xbox)
+        #endif
+        for variant in consoles {
+            let console = StreamController { TouchSteps() }
+            console.menuVariant = variant
+            console.start(display: DisplayInfo(pixelWidth: 1500, pixelHeight: 700, maxFramesPerSecond: 60))
+            for _ in 0..<500 where console.input == nil { try? await Task.sleep(for: .milliseconds(2)) }
+            console.loaderEnded()
+            var taken = 0
+            console.screenshotOverStream = { taken += 1 }
+            console.input?.onShare?()
+            #expect(taken == 1, "\(variant)")
+        }
     }
 
     /// The Touch page's vibration rows change the running stream at once, and each keeps its own setting.

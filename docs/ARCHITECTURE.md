@@ -585,11 +585,12 @@ returns there. `ScreenshotEffect` bends a blurred copy only inside a moving lens
 the menu gradient; its flash and motes sit above the menu. Reduced motion skips those effects and switches to the check
 and “Saved” immediately after the picture is saved (the Photos transaction, the Mac's file). Apple TV has no camera.
 
-**Without the menu** (owner, 2026-12-30): on a PC stream a controller's **Share** takes the same screenshot, once per press, and does not reach the PC
-(`GameInput.onShare`). The same effect runs over the video view from the middle of the picture, sharp, its sparks to every side, with the same sound;
+**Without the menu** (owner, 2026-12-30): on every stream, a PC's, a PlayStation's and an XBOX's, a controller's **Share** takes the same screenshot, once per press, and
+does not reach the host (`GameInput.onShare`). The same effect runs over the video view from the middle of the picture, sharp, its sparks to every side, with the same sound;
 "Screenshot saved" is a toast (the pill in the menu keeps "Saved"). The view exists only while it runs, takes no input and ends as the menu opens. With reduced motion there is the sound and the toast
 alone. Nothing happens while the menu, the full keyboard or the launch scene has the input, in the Picture in Picture window and in an input-only stream.
-Share stays the button it was on a console, on a PlayStation pad, where the player recorded it for the stream menu, and on an Apple TV.
+Share stays the button it was on a PlayStation pad (its Create is the console's), where the player recorded it for the stream menu, and on an Apple TV;
+the touch controls' own Create stays Create.
 
 
 ## Frame pacing

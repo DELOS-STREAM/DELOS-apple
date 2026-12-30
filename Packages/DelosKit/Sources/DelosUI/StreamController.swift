@@ -609,8 +609,8 @@ final class StreamController {
             let input = GameInput(sink: sink, menuButtons: menuButtons, options: options) { [weak self] in self?.openMenu() }
             input.onMenuShortcut = { [weak self] in self?.toggleMenuShortcut() }
             #if os(iOS) || os(macOS)
-            // An Apple TV has nowhere to save a picture: Share stays the PC's there
-            if !menuVariant.isConsole { input.onShare = { [weak self] in self?.takeStreamScreenshot() } }
+            // An Apple TV has nowhere to save a picture: Share stays the host's there
+            input.onShare = { [weak self] in self?.takeStreamScreenshot() }
             #endif
             input.onGuideReleased = { [weak self] in self?.firstUse.finish(.guide) }
             input.rumbleConfiguration = rumbleConfiguration

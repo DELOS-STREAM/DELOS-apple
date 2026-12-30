@@ -70,7 +70,8 @@ public final class GameInput {
     /// Recorded combinations toggle an armed menu; Home and Escape retain their open-only action.
     public var onMenuShortcut: (@MainActor () -> Void)?
     public var onGuideReleased: (@MainActor () -> Void)?
-    /// Share of a controller takes DELOS' own screenshot instead of reaching the host: a PC stream on a device that can save one. Nil: it is the host's.
+    /// Share of a controller that is no PlayStation one takes DELOS' own screenshot instead of reaching the host, a PC or a console. Nil where a picture
+    /// cannot be saved: it is the host's button.
     public var onShare: (@MainActor () -> Void)?
     private let options: ControllerOptions
     /// Called with what the screen shows or does (``Event``).
@@ -743,6 +744,9 @@ public final class GameInput {
     func emulateTouchpad(on id: ObjectIdentifier) {
         pads[id]?.combos = ButtonCombos(hasSelect: true, hasHome: true, touchpadEmulation: false, selectIsTouchpad: true)
     }
+
+    /// For tests: the pad as a PlayStation controller.
+    func usePlayStationPad(_ id: ObjectIdentifier) { pads[id]?.isPlayStation = true }
 
     /// How far a trigger or a stick goes to count as used.
     private nonisolated static let used: Float = 0.5
