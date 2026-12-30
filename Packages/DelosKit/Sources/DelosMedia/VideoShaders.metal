@@ -45,7 +45,7 @@ fragment float4 videoFragment(VideoVertex in [[stage_in]],
 }
 
 // The stream's arrival at the end of the launch scene (arrival.frag of DELOS for Android, line by line): the converted
-// picture is in `source` with its mip levels; the pose zooms, skews and waves it, the blur reads a mip level and the
+// picture is in `source` with its mip levels; the pose zooms, skews and waves it, the blur reads its mip levels and the
 // RGB split samples the channels apart. ArrivalUniforms (Swift, LaunchArrival.swift) fills `ArrivalUniforms`; keep the
 // two in step.
 struct ArrivalUniforms {
@@ -57,12 +57,27 @@ struct ArrivalUniforms {
     float2 presentationSize;
 };
 
+constexpr sampler arrivalClamp(filter::linear, mip_filter::nearest, address::clamp_to_edge);
+
+// A small level magnified with a cubic B-spline (four samples): bilinear shows its texels as squares.
+static float3 smoothLevel(texture2d<float> source, float2 p, float lod) {
+    float2 size = float2(source.get_width(uint(lod)), source.get_height(uint(lod)));
+    float2 x = p * size - 0.5, f = fract(x);
+    x -= f;
+    float2 g = 1.0 - f, w0 = g * g * g / 6.0, w1 = 2.0 / 3.0 - 0.5 * f * f * (2.0 - f), w3 = f * f * f / 6.0, near = w0 + w1, far = 1.0 - near;
+    float2 a = (x - 0.5 + w1 / near) / size, b = (x + 1.5 + w3 / far) / size;
+    auto at = [&](float2 q) { return source.sample(arrivalClamp, q, level(lod)).rgb; };
+    return near.y * (near.x * at(a) + far.x * at(float2(b.x, a.y))) + far.y * (near.x * at(float2(a.x, b.y)) + far.x * at(b));
+}
+
 static float3 arrivalFiltered(texture2d<float> source, constant ArrivalUniforms &u, float2 p) {
-    constexpr sampler trilinearClamp(filter::linear, mip_filter::linear, address::clamp_to_edge);
     // Texture coordinates are top-left here, as the pose's: no flip
     p = clamp(p, 0.5 / u.sourceSize, 1.0 - 0.5 / u.sourceSize);
     float pixelScale = max(u.presentationSize.x / u.sourceSize.x, u.presentationSize.y / u.sourceSize.y);
-    return source.sample(trilinearClamp, p, level(log2(1.0 + u.effects.x * pixelScale))).rgb;
+    // The spline widens the blur by about half a level
+    float lod = min(max(0.0, log2(1.0 + u.effects.x * pixelScale) - 0.5), float(source.get_num_mip_levels() - 1)), lower = floor(lod);
+    float3 fine = lower < 1.0 ? source.sample(arrivalClamp, p, level(0.0)).rgb : smoothLevel(source, p, lower);
+    return lod - lower < 0.01 ? fine : mix(fine, smoothLevel(source, p, lower + 1.0), lod - lower);
 }
 
 fragment float4 arrivalFragment(VideoVertex in [[stage_in]],

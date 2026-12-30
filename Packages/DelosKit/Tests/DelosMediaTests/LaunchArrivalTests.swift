@@ -205,6 +205,20 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
         }
     }
 
+    /// The small level is magnified smoothly: a hard edge becomes a slope without the corners that show the level's texels as squares.
+    @Test func theBlurShowsNoSquares() throws {
+        let drawer = try #require(MetalFrameDrawer())
+        let buffer = try PixelBuffers.make(
+            width: size, height: size, format: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+            luma: { x, _ in x < 32 ? 0 : 255 }, chroma: { _, _ in (128, 128) })
+        var pose = ArrivalPose.identity
+        pose.blur = 13
+        let row = try draw(drawer, buffer, conversion: ColorConversion(matrix: .bt709, range: .full), arrival: pose)[(32 * size)..<(33 * size)].map(\.y)
+        let bends = zip(zip(row, row.dropFirst()), row.dropFirst(2)).map { abs($0.0 - 2 * $0.1 + $1) }
+        #expect(row[0] < 0.05 && row[size - 1] > 0.95)
+        #expect(bends.max()! < 0.025, "\(bends.max()!)")
+    }
+
     /// The identity pose through the pass is the plain picture (8-bit target and texture).
     @Test func theIdentityPoseIsThePlainPicture() throws {
         let drawer = try #require(MetalFrameDrawer())
