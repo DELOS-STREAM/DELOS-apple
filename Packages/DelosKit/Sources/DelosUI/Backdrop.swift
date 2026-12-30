@@ -342,13 +342,26 @@ struct Vignette: View {
 
 /// The game background fades into the theme color at the bottom (from 42 % of the height) and on the left (to 38 % of
 /// the width), at 90 %, behind the texts.
-private struct HeroFade: View {
+struct HeroFade: View {
     let bg: RGBA
     @Environment(\.stage) private var stage
 
     private static let leading = [(at: 0.0, share: 1.0), (at: 0.38, share: 0.0)]
     /// iPhone Duo's canvas (``Duo/backdrop``) has texts at the leading edge of both halves, the second one's past the middle.
     private static let duoLeading = [(at: 0.0, share: 0.9), (at: 0.3, share: 0.6), (at: 0.51, share: 0.42), (at: 0.85, share: 0.0)]
+
+    /// How much of the theme color it lays over the point [x], [y] of the background (0 to 1).
+    static func share(_ x: Double, _ y: Double, duo: Bool) -> Double {
+        0.9 * (1 - (1 - min(max((y - 0.42) / 0.58, 0), 1)) * (1 - gradient(duo ? duoLeading : leading, x)))
+    }
+
+    /// The share of [stops] at [x].
+    static func gradient(_ stops: [(at: Double, share: Double)], _ x: Double) -> Double {
+        guard let next = stops.firstIndex(where: { $0.at > x }) else { return stops.last?.share ?? 0 }
+        guard next > 0 else { return stops[0].share }
+        let from = stops[next - 1], to = stops[next]
+        return from.share + (to.share - from.share) * (x - from.at) / (to.at - from.at)
+    }
 
     var body: some View {
         ZStack {

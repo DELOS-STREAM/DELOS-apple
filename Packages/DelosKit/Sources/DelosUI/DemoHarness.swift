@@ -52,6 +52,7 @@ import UniformTypeIdentifiers
 ///   -DelosDuoPose <pose>                iPhone Duo's layout in that pose at the top right of a larger simulator (an iPad), which cannot fold
 ///   -DelosDemoPCs <n>                   how many PCs are paired (default 2)
 ///   -DelosDemoApps <n>                  how many apps (default 16; 0 empty)
+///   -DelosDemoSky YES                   every game background is a bright sky, for the signs and tags that stand on it
 ///   -DelosDemoCovers <folder>           covers for the demo's apps: <app id>.jpg in that folder (a simulator reads the Mac's files)
 ///   -DelosDemoLibraryDelay <seconds>    the PC's apps come this long after the start (the library still loads when Home shows)
 ///   -DelosDemoInput controller|touch|keyboard|pointer   the kind of input the hints and the back arrow start with (controller: a pad counts as connected)
@@ -562,7 +563,14 @@ enum DemoHarness {
         func color(_ h: Double, _ b: Double) -> CGColor {
             CGColor(red: min(1, abs(h * 6 - 3) - 1) * b, green: min(1, 2 - abs(h * 6 - 2)) * b, blue: min(1, 2 - abs(h * 6 - 4)) * b, alpha: 1)
         }
-        let gradient = CGGradient(colorsSpace: space, colors: [color(hue, 0.9), color((hue + 0.3).truncatingRemainder(dividingBy: 1), 0.5)] as CFArray, locations: nil)!
+        func bright(_ light: Double) -> CGColor {
+            let c = hsl(hue * 360, 40, light)
+            return CGColor(red: c.red, green: c.green, blue: c.blue, alpha: 1)
+        }
+        // A bright sky in the picture's hue, for what stands on it
+        let sky = kind == "hero" && UserDefaults.standard.bool(forKey: "DelosDemoSky")
+        let gradient = CGGradient(colorsSpace: space, colors: (sky ? [bright(88), bright(72)]
+            : [color(hue, 0.9), color((hue + 0.3).truncatingRemainder(dividingBy: 1), 0.5)]) as CFArray, locations: nil)!
         context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: w, y: h), options: [])
         context.setFillColor(CGColor(gray: 1, alpha: 0.35))
         let size = min(w, h) / 2

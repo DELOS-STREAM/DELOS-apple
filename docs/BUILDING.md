@@ -120,6 +120,7 @@ controller -DelosDemoCommands "w4 touch"` shows a touch with a pad connected). `
 fresh simulator, launches the demo on that screen, saves an upright screenshot and deletes the simulator.
 `-DelosDuoPose closed|tent|open|book|clamshell|tall` lays DELOS out in that window of iPhone Duo on a larger simulator (an iPad), for `simctl` folds no
 device; the commands `duo-closed` … `duo-tall` change the pose on the way, so the travel between two layouts can be filmed.
+`-DelosDemoSky YES` makes every game background of the demo a bright sky, to look at the signs and tags on it.
 `-DelosDemoCovers <folder>` gives the demo's apps real covers (`<app id>.jpg` there, 3 is Hades), to look at small pictures magnified.
 `-DelosScreen tutorial` opens the tutorial, `-DelosTutorialPage intro|input|lesson_<name>|end` on one page (`lesson_open`, `lesson_book` and
 `lesson_clamshell` are iPhone Duo's) and `-DelosTutorialInput controller|touch|keyboard|remote` for one input.

@@ -749,6 +749,7 @@ struct GameOverview: View {
             .duoTravel("tag-hdr")
             .modifier(ChipPop(active: active, delay: tagStart + Double(genreTags.count + themeTags.count) * OverviewMotion.headerStagger))
         }
+        .environment(\.tagGround, .overview)
     }
 
     /// The critics' and players' rings and the age rating, each at its own width: what does not fit beside the others goes on the
@@ -1758,6 +1759,15 @@ struct OverviewBackdrop: View {
         let hero: GameArt?
         let blur: Int?
         let area: HeroArea
+    }
+
+    /// How much of the theme color its shades lay over the point [x], [y] of the background (0 to 1) while the page is at its top; [height]: the
+    /// background's, stage px.
+    static func share(_ x: Double, _ y: Double, height: Double, duo: Duo?, dark: Bool) -> Double {
+        let shade = OverviewMotion.shade * 0.7, bottom = shade * min(max((y - 0.42) / 0.58, 0), 1)
+        let below = duo?.side != nil ? 1 : min(max((y * height - OverviewMotion.shadeTop) / (OverviewMotion.shadeSolid - OverviewMotion.shadeTop), 0), 1)
+        let side = below * HeroFade.gradient(duo.map(OverviewDuoSize.shade) ?? [(0, 1), (0.38, 0)], x) * (duo != nil && !dark ? max(shade, OverviewDuoSize.lightShade) : shade)
+        return 1 - (1 - bottom) * (1 - side)
     }
 
     var body: some View {

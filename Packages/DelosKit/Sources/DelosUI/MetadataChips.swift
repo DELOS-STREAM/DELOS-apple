@@ -18,28 +18,30 @@ struct InfoPill: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
-                if index > 0 {
-                    Capsule().fill(text.opacity(0.55).color)
-                        .frame(width: stage.px(1.5), height: stage.px(18))
-                        .padding(.horizontal, stage.px(12))
-                }
-                HStack(spacing: stage.px(8)) {
-                    SymbolView(symbol: entry.icon, size: 23, color: icon)
-                    Text(entry.label)
-                        .font(DelosFonts.figtree(stage.tpx(20)))
-                        .foregroundStyle(text.color)
-                        .lineLimit(1)
+        TagInk(words: text, rim: border, glass: colors.surface, fill: fill) { ink, rim in
+            HStack(spacing: 0) {
+                ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
+                    if index > 0 {
+                        Capsule().fill(ink.opacity(0.55).color)
+                            .frame(width: stage.px(1.5), height: stage.px(18))
+                            .padding(.horizontal, stage.px(12))
+                    }
+                    HStack(spacing: stage.px(8)) {
+                        SymbolView(symbol: entry.icon, size: 23, color: icon == text || ink != text ? ink : icon)
+                        Text(entry.label)
+                            .font(DelosFonts.figtree(stage.tpx(20)))
+                            .foregroundStyle(ink.color)
+                            .lineLimit(1)
+                    }
                 }
             }
-        }
-        .padding(.horizontal, stage.px(16))
-        .padding(.vertical, stage.px(6))
-        .background {
-            GlassShape(Capsule(), tint: colors.surface, role: .badge)
-                .overlay { if let fill { Capsule().fill(fill.color) } }
-                .overlay(Capsule().strokeBorder(border.color, lineWidth: stage.px(1)))
+            .padding(.horizontal, stage.px(16))
+            .padding(.vertical, stage.px(6))
+            .background {
+                GlassShape(Capsule(), tint: colors.surface, role: .badge)
+                    .overlay { if let fill { Capsule().fill(fill.color) } }
+                    .overlay(Capsule().strokeBorder(rim.color, lineWidth: stage.px(1)))
+            }
         }
     }
 }

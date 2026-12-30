@@ -85,6 +85,19 @@ enum Legibility {
         return lifted(hsl(hue, min(saturation, inkSaturation), dark ? 14 : 94), background: background, lighter: !dark)
     }
 
+    /// [content], a tag's words, readable over [background]: itself where it reads, else lighter (in a light theme darker) in its own hue; where not even that
+    /// reads, the opposite ink of its hue. [other]: it is that already, and stays so until the theme's side reads clearly (`Legibility.kt · readable`).
+    static func readable(_ content: RGBA, background: Double, dark: Bool, other: Bool) -> (ink: RGBA, other: Bool) {
+        // What white (in a light theme black) would hold: whether this side can read at all, with room to spare on the way back
+        let own = contrast(dark ? 1 : 0, background), opposite = contrast(dark ? 0 : 1, background)
+        if own >= minContrast, !other || own >= minContrast * 1.2 || opposite < minContrast {
+            let whole = content.opacity(1), lift = lifted(whole, background: background, lighter: dark)
+            return (lift == whole ? content : lift, false)
+        }
+        let (hue, saturation, _) = content.hslParts
+        return (lifted(hsl(hue, min(saturation, 60), dark ? 16 : 92), background: background, lighter: !dark), true)
+    }
+
     /// The lightness step of ``lifted(_:background:lighter:)``, percent: under what the eye tells apart.
     private static let step = 0.5
 }
@@ -144,6 +157,18 @@ struct HeroLuma: Equatable, Sendable {
         }
         let covered = p / n + (1 - a / n) * under
         return opacity * covered + (1 - opacity) * under
+    }
+
+    /// The color that shows there: the background at [opacity] over [under], the theme color.
+    func seen(left: Double, top: Double, right: Double, bottom: Double, under: RGBA, opacity: Double) -> RGBA {
+        var sum = SIMD3<Double>.zero, a = 0.0, n = 0.0
+        cells(left, top, right, bottom) { i in
+            a += alpha[i]
+            sum += colors[i]
+            n += 1
+        }
+        let mixed = (opacity * sum / n + (1 - opacity * a / n) * SIMD3(under.red, under.green, under.blue)).clamped(lowerBound: .zero, upperBound: .one)
+        return RGBA(red: mixed.x, green: mixed.y, blue: mixed.z)
     }
 
     /// The background's own mean color there; nil where it does not cover anything.

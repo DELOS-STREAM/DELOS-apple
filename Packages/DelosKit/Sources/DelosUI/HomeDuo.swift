@@ -311,7 +311,10 @@ struct GameBadges {
     var hasFacts: Bool { running != nil || hdr != nil || completion != nil || virtualDisplay }
     var hasTags: Bool { !genres.isEmpty || !themes.isEmpty }
 
-    @MainActor @ViewBuilder var facts: some View {
+    @MainActor var facts: some View { Group { factChips }.environment(\.tagGround, .home) }
+    @MainActor var tags: some View { Group { tagPills }.environment(\.tagGround, .home) }
+
+    @MainActor @ViewBuilder private var factChips: some View {
         if let running { InfoChip(icon: Symbols.running, label: L("home_chip_running_on", running)).modifier(DuoWhole()) }
         switch hdr {
         case .hdr: NativeHDRChip().modifier(DuoWhole())
@@ -327,7 +330,7 @@ struct GameBadges {
         if virtualDisplay { InfoChip(icon: Symbols.screenShare, label: L("home_chip_virtual_display")).modifier(DuoWhole()) }
     }
 
-    @MainActor @ViewBuilder var tags: some View {
+    @MainActor @ViewBuilder private var tagPills: some View {
         if !genres.isEmpty { GenrePill(genres: genres, gameColors: gameColors).modifier(DuoWhole()) }
         if !themes.isEmpty { ThemePill(themes: themes, gameColors: gameColors).modifier(DuoWhole()) }
     }

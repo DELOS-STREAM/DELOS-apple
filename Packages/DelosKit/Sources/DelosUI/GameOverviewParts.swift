@@ -358,19 +358,22 @@ struct OverviewTag: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let dark = colors.dark, ink = hue.map { hsl($0, 80, dark ? 86 : 24) }
-        HStack(spacing: stage.px(8)) {
-            if let icon { SymbolView(symbol: icon, size: 23, color: ink ?? (genre ? colors.text : colors.accent2Text)) }
-            Text(label).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle((ink ?? (genre ? colors.text : colors.text2)).color).lineLimit(1)
+        let dark = colors.dark, own = hue.map { hsl($0, 80, dark ? 86 : 24) }, words = own ?? (genre ? colors.text : colors.text2)
+        let fill = hue.map { hsl($0, 70, dark ? 34 : 50, dark ? 0.3 : 0.2) } ?? (genre ? colors.accent2.opacity(0.18) : RGBA(red: 1, green: 1, blue: 1, alpha: 0.06))
+        let line = hue.map { hsl($0, 70, dark ? 55 : 40, 0.5) } ?? (genre ? colors.accent2.opacity(0.45) : colors.line)
+        TagInk(words: words, rim: line, glass: fill, share: 1) { ink, rim in
+            HStack(spacing: stage.px(8)) {
+                if let icon { SymbolView(symbol: icon, size: 23, color: own != nil || genre || ink != words ? ink : colors.accent2Text) }
+                Text(label).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(ink.color).lineLimit(1)
+            }
+            .padding(.horizontal, stage.px(16))
+            .frame(height: stage.px(40))
+            .background {
+                let edge = Capsule().strokeBorder(rim.color, lineWidth: stage.px(1))
+                if onCard { Capsule().fill(fill.color).overlay(edge) } else { GlassShape(Capsule(), tint: fill, role: .badge, share: 1).overlay(edge) }
+            }
+            .fixedSize()
         }
-        .padding(.horizontal, stage.px(16))
-        .frame(height: stage.px(40))
-        .background {
-            let fill = hue.map { hsl($0, 70, dark ? 34 : 50, dark ? 0.3 : 0.2) } ?? (genre ? colors.accent2.opacity(0.18) : RGBA(red: 1, green: 1, blue: 1, alpha: 0.06))
-            let edge = Capsule().strokeBorder((hue.map { hsl($0, 70, dark ? 55 : 40, 0.5) } ?? (genre ? colors.accent2.opacity(0.45) : colors.line)).color, lineWidth: stage.px(1))
-            if onCard { Capsule().fill(fill.color).overlay(edge) } else { GlassShape(Capsule(), tint: fill, role: .badge, share: 1).overlay(edge) }
-        }
-        .fixedSize()
     }
 }
 

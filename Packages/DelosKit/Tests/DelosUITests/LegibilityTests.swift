@@ -57,6 +57,46 @@ import Testing
         #expect(luma.color(left: 0, top: 0.5, right: 1, bottom: 1) == nil)
     }
 
+    /// Every tint a tag may have, over every grey: its words read, in both themes.
+    @Test func aTagsWordsReadOverEveryPicture() {
+        for dark in [true, false] {
+            for hue in stride(from: 0.0, to: 360, by: 45) {
+                let words = dark ? hsl(hue, 56, 80, 0.9) : hsl(hue, 56, 26, 0.92)
+                for level in 0...10 {
+                    let v = Double(level) / 10, behind = Legibility.luminance(RGBA(red: v, green: v, blue: v))
+                    for other in [false, true] {
+                        let ink = Legibility.readable(words, background: behind, dark: dark, other: other).ink
+                        #expect(ink == words || Legibility.contrast(Legibility.luminance(ink), behind) >= Legibility.minContrast, "\(dark) \(hue) \(level)")
+                    }
+                }
+            }
+        }
+        let words = hsl(20, 56, 80)
+        #expect(Legibility.readable(words, background: 0.02, dark: true, other: false) == (words, false), "over a dark picture nothing changes")
+    }
+
+    /// The system's clear glass as it was measured (ground, glass).
+    @Test func clearGlassIsAsMeasured() {
+        let measured: [(RGBA, RGBA)] = [
+            (.black, RGBA(red: 0.125, green: 0.125, blue: 0.125)), (RGBA(red: 0.533, green: 0.533, blue: 0.533), RGBA(red: 0.635, green: 0.635, blue: 0.635)),
+            (RGBA(red: 0.867, green: 0.867, blue: 0.867), RGBA(red: 0.953, green: 0.953, blue: 0.953)), (.white, .white),
+            (RGBA(red: 0.898, green: 0.098, blue: 0.098), RGBA(red: 1, green: 0.2, blue: 0.2)), (RGBA(red: 0.098, green: 0.898, blue: 0.098), RGBA(red: 0.157, green: 1, blue: 0.157)),
+            (RGBA(red: 0.098, green: 0.4, blue: 0.4), RGBA(red: 0.192, green: 0.514, blue: 0.514)), (RGBA(red: 0.251, green: 0.098, blue: 0.4), RGBA(red: 0.376, green: 0.212, blue: 0.533)),
+        ]
+        for (ground, glass) in measured {
+            let shown = GlassShare.clear(ground)
+            #expect(max(abs(shown.red - glass.red), abs(shown.green - glass.green), abs(shown.blue - glass.blue)) < 0.012, "\(ground)")
+        }
+    }
+
+    /// The fades over the background are counted as they are drawn.
+    @Test @MainActor func theFadesLieOverThePicturesEdges() {
+        #expect(abs(HeroFade.share(0, 0.1, duo: false) - 0.9) < 1e-9 && HeroFade.share(0.38, 0.42, duo: false) == 0 && abs(HeroFade.share(0.8, 1, duo: false) - 0.9) < 1e-9)
+        #expect(abs(HeroFade.share(0.19, 0.2, duo: false) - 0.45) < 1e-9 && abs(HeroFade.share(0.3, 0.2, duo: true) - 0.54) < 1e-9)
+        #expect(OverviewBackdrop.share(0, 0.1, height: 1080, duo: nil, dark: true) == 0, "clear down to 140 px")
+        #expect(abs(OverviewBackdrop.share(0, 0.3, height: 1080, duo: nil, dark: true) - OverviewMotion.shade * 0.7) < 1e-9)
+    }
+
     @Test func theGridAveragesTheDrawnBackgroundOverTheThemeColorUnderIt() {
         let w = 48, h = 24
         let pixels = (0..<(w * h)).map { $0 % w < w / 2 ? UInt32(0xFFFF_FFFF) : 0 }

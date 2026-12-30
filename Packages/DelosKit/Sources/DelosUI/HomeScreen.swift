@@ -2652,18 +2652,20 @@ struct InfoChip: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        HStack(spacing: stage.px(8)) {
-            SymbolView(symbol: icon, size: 22, color: colors.text2)
-            Text(label)
-                .font(DelosFonts.figtree(stage.tpx(19)))
-                .foregroundStyle(colors.text2.color)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, stage.px(16))
-        .padding(.vertical, stage.px(6))
-        .background {
-            GlassShape(Capsule(), tint: colors.surface, role: .badge)
-                .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+        TagInk(words: colors.text2, rim: colors.line, glass: colors.surface) { ink, rim in
+            HStack(spacing: stage.px(8)) {
+                SymbolView(symbol: icon, size: 22, color: ink)
+                Text(label)
+                    .font(DelosFonts.figtree(stage.tpx(19)))
+                    .foregroundStyle(ink.color)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, stage.px(16))
+            .padding(.vertical, stage.px(6))
+            .background {
+                GlassShape(Capsule(), tint: colors.surface, role: .badge)
+                    .overlay(Capsule().strokeBorder(rim.color, lineWidth: stage.px(1)))
+            }
         }
     }
 }

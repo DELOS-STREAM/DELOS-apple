@@ -150,6 +150,23 @@ enum GlassShare {
     static let tint = 0.5
 }
 
+extension GlassShare {
+    /// What a small ``GlassShape`` with [tint] shows of a ground of color [behind], as it draws itself: clear glass under [share] of the tint, or where it is
+    /// [flat] (``SwiftUI/EnvironmentValues/glassFlat``, an older system) the tint alone.
+    static func shown(_ behind: RGBA, tint: RGBA, share: Double?, flat: Bool) -> RGBA {
+        guard #available(iOS 26, tvOS 26, macOS 26, *), !flat else { return tint.over(behind) }
+        return tint.opacity(tint.alpha * (share ?? Self.tint)).over(clear(behind))
+    }
+
+    /// What small, clear glass shows of a flat ground of color [behind], before its tint: measured on the system's own glass in both themes (iPadOS 27.2
+    /// simulator, 2026-12-30; 16 greys and 16 colors, off by 0.01 at most). It lifts the dark, keeps the bright and strengthens the color a little.
+    static func clear(_ behind: RGBA) -> RGBA {
+        let light = 0.2126 * behind.red + 0.7152 * behind.green + 0.0722 * behind.blue
+        func shown(_ c: Double) -> Double { min(max(0.125 + 0.955 * light + 1.052 * (c - light), 0), 1) }
+        return RGBA(red: shown(behind.red), green: shown(behind.green), blue: shown(behind.blue))
+    }
+}
+
 /// How the glass is drawn: in groups, and as plates in the light look (``LightLook``). An A12 at 4K drew the stream menu at 22 fps with
 /// Liquid Glass and at 54 without glass and blur (DELOS-apple#93; docs/ARCHITECTURE.md, "Glass").
 enum GlassDetail {

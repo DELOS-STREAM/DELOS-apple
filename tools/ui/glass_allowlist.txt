@@ -92,7 +92,7 @@ GameOverview.swift | .background(Circle().fill(colors.accent2.opacity(0.12).colo
 GameOverview.swift | .background(shape.fill(ink.opacity(0.04))) | a facts tile's quiet plate inside the card's glass
 GameOverview.swift | Rectangle().fill(colors.text3.opacity(0.4).color) | timeline tick
 SettingsScreen.swift | Rectangle().fill(colors.text.color.opacity(0.7)) | bitrate-zone tick on the slider track, not a surface
-MetadataChips.swift | Capsule().fill(text.opacity(0.55).color) | separator between facts
+MetadataChips.swift | Capsule().fill(ink.opacity(0.55).color) | separator between facts
 MetadataChips.swift | Capsule().fill(colors.text3.opacity(0.55).color) | separator between facts and tags
 SideMenuHeader.swift | Circle().fill(colors.accent2.color).opacity( | the status dot's pulse
 ToastHost.swift | with: .color(.black.opacity(ToastTiming.shadowPeak * opacity)) | the toast's drawn shadow
