@@ -504,6 +504,50 @@ private final class Record {
         #expect(sink.states.last?.buttons == .touchpad)
     }
 
+    /// Share on a PC stream is one screenshot per press and nothing for the PC (`ShareIsScreenshotTest` of DELOS for Android).
+    @Test func shareIsOneScreenshotAPressAndNothingForThePC() async throws {
+        let (input, sink, id, _) = stream()
+        var shots = 0
+        input.onShare = { shots += 1 }
+        for pad in [snapshot { $0.share = true }, snapshot { $0.share = true; $0.a = true }, snapshot { $0.share = true }, GamepadSnapshot()] { input.send(pad, from: id) }
+        #expect(shots == 1 && sink.states.map(\.buttons) == [[], .a, [], []])
+        // A Guide pulse that ends while Share is held is no second press, and Share makes no chord of Home
+        input.send(snapshot { $0.home = true }, from: id)
+        input.send(snapshot { $0.home = true; $0.share = true }, from: id)
+        #expect(shots == 2 && sink.states.last?.buttons == [])
+        input.send(snapshot { $0.share = true }, from: id)
+        #expect(sink.states.last?.buttons == .special)
+        try await Task.sleep(for: .milliseconds(250))
+        input.send(snapshot { $0.share = true; $0.b = true }, from: id)
+        #expect(shots == 2 && sink.states.last?.buttons == .b)
+    }
+
+    /// With the menu or the full keyboard open nothing happens, then or when it closes with Share still held.
+    @Test(arguments: [false, true]) func shareIsNoScreenshotWhileSomethingElseHasTheController(keyboard: Bool) {
+        let (input, sink, id, _) = stream()
+        var shots = 0
+        input.onShare = { shots += 1 }
+        if keyboard { input.padCapture = { _, _ in } } else { input.paused = true }
+        input.send(snapshot { $0.share = true }, from: id)
+        if keyboard { input.padCapture = nil } else { input.paused = false }
+        input.send(snapshot { $0.share = true }, from: id)
+        #expect(shots == 0 && !sink.states.contains { $0.buttons != [] })
+        input.send(GamepadSnapshot(), from: id)
+        input.send(snapshot { $0.share = true }, from: id)
+        #expect(shots == 1)
+    }
+
+    /// Recorded for the stream menu, on a console and where nothing can be saved it stays the button it was.
+    @Test func shareStaysAButtonWhereItIsNoScreenshot() {
+        for recorded in [true, false] {
+            let (input, sink, id, _) = stream(own: recorded ? [.share, .x] : [])
+            if recorded { input.onShare = { Issue.record("Share is the stream menu's") } }
+            input.send(snapshot { $0.share = true }, from: id)
+            input.send(GamepadSnapshot(), from: id)
+            #expect(sink.states.map(\.buttons) == [.misc, []])
+        }
+    }
+
     /// Razer's Kishi V3 Pro XL names its rear buttons Paddle 1 and 3, and L4 and R4 bumpers (DELOS-android#341).
     @Test func aBumperIsTheUpperPaddleWhereThePadHasNoneThere() {
         let elite = ["Paddle 1", "Paddle 2", "Paddle 3", "Paddle 4", "Left Bumper", "Right Bumper", "Left Shoulder", "Right Shoulder"]

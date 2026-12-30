@@ -145,6 +145,27 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
         #expect(steps.sink.controllers.last?.mask == 0, "controller 0 left the PC's mask")
     }
 
+    /// Share takes a screenshot of the running stream only, on a PC only, and not while the menu has the input.
+    @Test func shareIsForAPCStreamInPlay() async throws {
+        let (controller, _, _) = await geranos()
+        var shots = 0
+        controller.screenshotOverStream = { shots += 1 }
+        let share = try #require(controller.input?.onShare)
+        share()
+        #expect(shots == 1)
+        controller.openMenu()
+        share()
+        controller.closeMenu()
+        #expect(shots == 1)
+        share()
+        #expect(shots == 2)
+        let console = StreamController { TouchSteps() }
+        console.menuVariant = .playStation
+        console.start(display: DisplayInfo(pixelWidth: 1500, pixelHeight: 700, maxFramesPerSecond: 60))
+        for _ in 0..<500 where console.input == nil { try? await Task.sleep(for: .milliseconds(2)) }
+        #expect(console.input != nil && console.input?.onShare == nil)
+    }
+
     /// The Touch page's vibration rows change the running stream at once, and each keeps its own setting.
     @Test func theTouchPagesVibrationRowsAreTheStreamsOwn() async throws {
         let (pad, _, _) = await geranos()

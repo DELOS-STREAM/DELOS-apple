@@ -24,6 +24,28 @@ import Testing
         #expect(sounds.cues.withLock { $0 } == [.screenshot])
     }
 
+    /// From the camera at the top right the sparks fly left and down, from the middle of the picture to every side.
+    @Test func theSparksFlyWhereThereIsRoom() {
+        func quarters(_ everywhere: Bool) -> Set<Int> {
+let turn = 2 * Double.pi
+            let angles = (1...4).flatMap { shot in ScreenshotEffect.motes(shot, everywhere: everywhere).map(\.angle) }
+            return Set(angles.map { angle in Int((angle + turn).truncatingRemainder(dividingBy: turn) / (turn / 4)) })
+        }
+        #expect(quarters(true) == [0, 1, 2, 3])
+        #expect(!quarters(false).contains(3))
+    }
+
+    /// The menu's own capture does not know it, and one over the stream makes way for the opening menu.
+    @Test func anEffectOverTheStreamEndsAsTheMenuOpens() async {
+        let screenshot = StreamScreenshot()
+        for over in [true, false] {
+            await withCheckedContinuation { done in screenshot.capture(feedback: nil, overStream: over) { done.resume() } }
+            #expect(screenshot.overStream == over && screenshot.started != nil)
+            screenshot.menuOpens()
+            #expect((screenshot.started == nil) == over)
+        }
+    }
+
     @Test func pillPulseUsesTheCaptureKeyframes() {
         #expect(StreamCamera.pulse(0) == 1)
         #expect(abs(StreamCamera.pulse(0.094) - 0.93) < 0.000001)

@@ -230,7 +230,7 @@ struct StreamMenu: View {
                 let exitT = closedAt.map { now.timeIntervalSince($0) * 1000 } ?? 0
                 ZStack(alignment: .topLeading) {
                     // Over a picture that stays sharp (the clamshell) only the flash is needed
-                    if !clamshell { ScreenshotEffect(controller: controller).streamWindow(duo?.shot, of: duo) }
+                    if !clamshell, !controller.screenshot.overStream { ScreenshotEffect(controller: controller).streamWindow(duo?.shot, of: duo) }
                     backdrop(t: t, exitT: exitT).streamWindow(duo?.dims, of: duo)
                     // Of the whole window in every pose, so a change of the pose shows no edge of it
                     scrim(t: t, exitT: exitT).streamWindow(duo?.duo.window, of: duo)
@@ -263,7 +263,7 @@ struct StreamMenu: View {
                     },
                     onClose: { controller.closePicker() })
             }
-            ScreenshotEffect(controller: controller, burst: true).streamWindow(duo?.shot, of: duo)
+            if !controller.screenshot.overStream { ScreenshotEffect(controller: controller, burst: true).streamWindow(duo?.shot, of: duo) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlayPreferenceValue(HintLiftKey.self) { lifts in

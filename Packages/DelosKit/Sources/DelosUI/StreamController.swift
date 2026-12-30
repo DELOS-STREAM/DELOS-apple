@@ -162,6 +162,8 @@ final class StreamController {
     /// The popover of the stream menu: which page is open and what has the focus in it.
     let menu = StreamMenuState()
     let screenshot = StreamScreenshot()
+    /// Takes the screenshot over the stream, set by the screen, which has the sound and the toasts.
+    @ObservationIgnored var screenshotOverStream: (@MainActor () -> Void)?
     /// The stream's first-use hints and the stream menu's (``StreamFirstUseHints``).
     let firstUse = StreamFirstUseHints()
     /// The live bitrate of the stream (the Bitrate page's Apply, ``applyBitrate(_:)``).
@@ -606,6 +608,10 @@ final class StreamController {
             if menuVariant.isConsole { options.pcHost = false }
             let input = GameInput(sink: sink, menuButtons: menuButtons, options: options) { [weak self] in self?.openMenu() }
             input.onMenuShortcut = { [weak self] in self?.toggleMenuShortcut() }
+            #if os(iOS) || os(macOS)
+            // An Apple TV has nowhere to save a picture: Share stays the PC's there
+            if !menuVariant.isConsole { input.onShare = { [weak self] in self?.takeStreamScreenshot() } }
+            #endif
             input.onGuideReleased = { [weak self] in self?.firstUse.finish(.guide) }
             input.rumbleConfiguration = rumbleConfiguration
             input.onEvent = { [weak self] event in self?.inputEvent(event) }
@@ -781,11 +787,18 @@ final class StreamController {
         }
     }
 
+    /// The controller's Share: the camera's screenshot without the menu, of a picture that is there (`takeStreamScreenshot` of DELOS for Android).
+    func takeStreamScreenshot() {
+        guard phase == .streaming, !inputOnly, !menuOpen, !menuLeaving, !loader.cancellable, !fullKeyboard.open, !pictureInPictureShown else { return }
+        screenshotOverStream?()
+    }
+
     func openMenu() {
         guard phase == .streaming, !menuOpen, !menuLeaving else { return }
         menuOpen = true
         menuOpenedAt = .now
         menuOpened?()
+        screenshot.menuOpens()
         input?.paused = true
         // What the fingers and the pencil hold comes up at the PC
         releaseTouches()

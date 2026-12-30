@@ -70,6 +70,8 @@ public final class GameInput {
     /// Recorded combinations toggle an armed menu; Home and Escape retain their open-only action.
     public var onMenuShortcut: (@MainActor () -> Void)?
     public var onGuideReleased: (@MainActor () -> Void)?
+    /// Share of a controller takes DELOS' own screenshot instead of reaching the host: a PC stream on a device that can save one. Nil: it is the host's.
+    public var onShare: (@MainActor () -> Void)?
     private let options: ControllerOptions
     /// Called with what the screen shows or does (``Event``).
     public var onEvent: (@MainActor (Event) -> Void)?
@@ -168,6 +170,8 @@ public final class GameInput {
         let number: UInt8
         let haptics: ControllerHaptics
         var announced = false
+        /// Its Create is Select, and what else it calls Share is its own.
+        var isPlayStation = false
         /// Home as Guide from the press on.
         var guide = GuideTapHold()
         /// Home on a PC stream until its press is decided, and whether it is down now.
@@ -581,6 +585,7 @@ public final class GameInput {
             touchpadEmulation: emulated && !options.pcHost, selectIsTouchpad: emulated && options.pcHost)
         let pad = Pad(controller: controller, number: number, motionSource: source, combos: combos, touchpadAsMouse: options.touchpadAsMouse)
         pad.haptics.configuration = rumbleConfiguration
+        pad.isPlayStation = Self.type(of: controller) == .playStation
         pads[id] = pad
         padOrder.append(id)
         for element in controller.physicalInputProfile.allElements {
@@ -753,8 +758,12 @@ public final class GameInput {
 
     func send(_ snapshot: GamepadSnapshot, from id: ObjectIdentifier) {
         guard let pad = pads[id] else { return }
-        let previous = pad.last
+        var previous = pad.last, snapshot = snapshot
         pad.last = snapshot
+        if let onShare, !pad.isPlayStation, !shortcut.recorded.contains(.share) {
+            if snapshot.share, !previous.share, !paused, padCapture == nil { onShare() }
+            (snapshot.share, previous.share) = (false, false)
+        }
         var state = GamepadMapping.state(snapshot, options: options)
         let (swallowed, open) = updateShortcut(pad: ShortcutButton.pressed(snapshot), from: id)
         ShortcutButton.remove(swallowed, from: &state, flippedFaceButtons: options.flipFaceButtons)

@@ -361,6 +361,14 @@ struct StreamScreen: View {
             }
         }
         controller.toast = { [toasts] text, kind, duration in toasts?.show(text, durationMs: duration, kind: kind) }
+        controller.screenshotOverStream = { [weak controller, toasts, layers] in
+            controller?.screenshot.capture(feedback: layers?.feedback, overStream: true, onSaved: {
+                toasts?.show(L("stream_menu_screenshot_saved"), kind: .success)
+            }, failure: { toasts?.show(L("stream_screenshot_failed"), icon: Symbols.error, kind: .error) })
+        }
+        #if DEBUG
+        DemoHarness.share = { [weak controller] in controller?.takeStreamScreenshot() }
+        #endif
         let keys = StreamSpecialKeys.options(
             clearDefaults: settings.bool(.enableClearDefaultSpecialButton), custom: profileID.flatMap { CustomSpecialKeys().load(profile: $0) })
         controller.specialKeys = keys.options
@@ -769,6 +777,15 @@ struct StreamContent: View {
                     #if os(iOS)
                     if let duo { menuButton(duo) }
                     #endif
+                    // There only while it runs, over the video view, whose middle the picture is
+                    if controller.screenshot.overStream, controller.screenshot.started != nil {
+                        ZStack {
+                            ScreenshotEffect(controller: controller)
+                            ScreenshotEffect(controller: controller, burst: true)
+                        }
+                        .ignoresSafeArea(edges: duo != nil ? [] : controller.besideCutout ? .vertical : .all)
+                        .streamPart(duo?.surface, of: duo)
+                    }
                     if let notice = controller.connectionNotice {
                         StreamConnectionNotice(text: notice).streamPart(duo?.picture ?? duo?.single, of: duo)
                     }

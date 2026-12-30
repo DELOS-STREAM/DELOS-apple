@@ -14,6 +14,8 @@ final class StreamScreenshot {
     private(set) var busy = false
     private(set) var shot = 0
     private(set) var saved = false
+    /// It was taken with the stream menu closed: over the whole stream, from the middle of the picture.
+    private(set) var overStream = false
     private(set) var started: Date?
     private(set) var picture: CGImage?
     private(set) var arrived: Date?
@@ -22,10 +24,11 @@ final class StreamScreenshot {
     private var effectTask: Task<Void, Never>?
     private var savedTask: Task<Void, Never>?
 
-    func capture(feedback: Feedback?, failure: @escaping @MainActor () -> Void) {
+    func capture(feedback: Feedback?, overStream: Bool = false, onSaved: (@MainActor () -> Void)? = nil, failure: @escaping @MainActor () -> Void) {
         guard !busy else { return }
         busy = true
         shot += 1
+        self.overStream = overStream
         started = .now
         picture = nil
         arrived = nil
@@ -33,9 +36,7 @@ final class StreamScreenshot {
         effectTask = Task {
             try? await Task.sleep(for: .milliseconds(1300))
             guard !Task.isCancelled else { return }
-            started = nil
-            picture = nil
-            arrived = nil
+            endEffect()
         }
         feedback?.play(.screenshot)
         Task {
@@ -45,18 +46,20 @@ final class StreamScreenshot {
             guard let capture = await Task.detached(priority: .userInitiated, operation: { ScreenshotImage.make(frame) }).value else {
                 failure(); return
             }
-            picture = capture.image
-            arrived = .now
+            if started != nil {
+                picture = capture.image
+                arrived = .now
+            }
             #if os(iOS)
             do {
                 try await ScreenshotPhotos.save(capture.png)
-                markSaved()
+                if let onSaved { onSaved() } else { markSaved() }
             } catch { failure() }
             #elseif os(macOS)
             let png = capture.png
             do {
                 _ = try await Task.detached(priority: .utility) { try ScreenshotFolder.save(png) }.value
-                markSaved()
+                if let onSaved { onSaved() } else { markSaved() }
             } catch {
                 DiagLog.w("Screenshot", "The screenshot could not be saved: \(type(of: error))")
                 failure()
@@ -66,6 +69,19 @@ final class StreamScreenshot {
             failure()
             #endif
         }
+    }
+
+    /// The menu opens: an effect over the stream makes way for it.
+    func menuOpens() {
+        guard overStream else { return }
+        effectTask?.cancel()
+        endEffect()
+    }
+
+    private func endEffect() {
+        started = nil
+        picture = nil
+        arrived = nil
     }
 
     private func markSaved() {
