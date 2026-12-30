@@ -51,6 +51,9 @@ public struct Profiles: Codable, Equatable, Sendable {
     /// The current profile; the first one when the stored id is missing or unknown, nil when there is none.
     public var current: Profile? { all.first { $0.id == currentID } ?? all.first }
 
+    /// Where they are stored.
+    static let key = "profiles"
+
     /// Reads stored profiles leniently: an unreadable profile is skipped (and a second profile with an id already read),
     /// the others are kept.
     public init(from decoder: any Decoder) throws {
@@ -97,7 +100,7 @@ public final class ProfileStore {
     @ObservationIgnored private var deleted: [String: Deleted] = [:]
     /// The pending purge of each deleted profile, cancelled by Undo or by a newer delete of the same id.
     @ObservationIgnored private var purgeTasks: [String: Task<Void, Never>] = [:]
-    private static let key = "profiles"
+    private static let key = Profiles.key
     /// The ids of deleted profiles whose settings are still kept: when DELOS ends before the grace is over, the next
     /// start removes them.
     private static let deletedKey = "profiles.deleted"

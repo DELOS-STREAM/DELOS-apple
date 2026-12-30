@@ -3,7 +3,8 @@ import DelosMedia
 import Foundation
 import Observation
 
-/// Console preferences are isolated from PC profiles, with the protocol's original keys.
+/// A console's settings: its own suite with the protocol's original keys, and the rows every platform shares, which are the profile's
+/// (``ConsoleStorage``).
 @MainActor @Observable
 public final class PlayStationSettings {
     @ObservationIgnored private let defaults: UserDefaults
@@ -16,8 +17,8 @@ public final class PlayStationSettings {
         self.defaults = defaults
         self.profileID = profileID
         self.streamStore = streamStore
-        // A mode's parked Sharpness has no default: it is there only once the mode was left
-        for key in SettingKey.allCases where key != .controllerRumbleIntensity && !Self.parkedSharpness.contains(key) {
+        // A mode's parked Sharpness has no default: it is there only once the mode was left; nor has a shared row, whose value is the profile's
+        for key in SettingKey.allCases where !ConsoleStorage.shared.contains(key) && !Self.parkedSharpness.contains(key) {
             let value: Any = switch key.defaultValue {
             case .bool(let value): value
             case .int(let value): value
@@ -53,6 +54,7 @@ public final class PlayStationSettings {
     nonisolated public static func defaults(ps5: Bool, ps5Suite: String = "ps_settings", ps4Suite: String = "ps_settings_ps4") -> UserDefaults {
         StoredSettings.migrate(suite: ps5Suite)
         if !ps5 { StoredSettings.migrate(suite: ps4Suite) }
+        ConsoleStorage.carry(suite: ps5Suite)
         guard !ps5 else { return UserDefaults(suiteName: ps5Suite)! }
         let ps4 = UserDefaults(suiteName: ps4Suite)!
         // Its own stored values only: the registered defaults are the whole process's
@@ -65,6 +67,7 @@ public final class PlayStationSettings {
             ps4.set(false, forKey: "checkbox_enable_hdr")
             ps4.set(12_000, forKey: "seekbar_bitrate_kbps")
         }
+        ConsoleStorage.carry(suite: ps4Suite)
         return ps4
     }
 
@@ -97,21 +100,36 @@ public final class PlayStationSettings {
         }
     }
 
-    public func bool(_ key: String) -> Bool { _ = revision; return defaults.bool(forKey: key) }
-    public func string(_ key: String) -> String { _ = revision; return defaults.string(forKey: key) ?? "" }
-    public func integer(_ key: String) -> Int {
-        _ = revision
-        if key == "controller_rumble_intensity" {
-            return profileID.map { streamStore.load(profile: $0).rumble.controllerIntensity } ?? 100
-        }
-        return defaults.integer(forKey: key)
+    public func bool(_ key: String) -> Bool { _ = revision; return shared(key)?.bool ?? defaults.bool(forKey: key) }
+    public func string(_ key: String) -> String { _ = revision; return shared(key)?.text ?? defaults.string(forKey: key) ?? "" }
+    public func integer(_ key: String) -> Int { _ = revision; return shared(key)?.int ?? defaults.integer(forKey: key) }
+
+    /// The profile's value of a row every platform shares; nil for the console's own rows, and where its suite still keeps a value.
+    private func shared(_ key: String) -> StoredSetting? {
+        guard ConsoleStorage.sharedKeys.contains(key), defaults.object(forKey: key) == nil, let setting = SettingKey(rawValue: key) else { return nil }
+        return profileID.map { streamStore.load(profile: $0).value(setting) } ?? setting.defaultValue
     }
+
+    /// Writes a shared row where every platform reads it; false: it is the console's own.
+    private func share(_ key: String, _ value: StoredSetting) -> Bool {
+        guard let profileID, ConsoleStorage.sharedKeys.contains(key), let setting = SettingKey(rawValue: key) else { return false }
+        streamStore.share(setting, value, profile: profileID)
+        defaults.removeObject(forKey: key)
+        revision &+= 1
+        return true
+    }
+
     public func set(_ key: String, _ value: Bool) {
+        guard !share(key, .bool(value)) else { return }
         defaults.set(value, forKey: key)
         if key == "ps_unlock_bitrate", !value, bitrateKbps > 50000 { defaults.set(50000, forKey: "seekbar_bitrate_kbps") }
         revision &+= 1
     }
-    public func set(_ key: String, _ value: String) { defaults.set(value, forKey: key); revision &+= 1 }
+    public func set(_ key: String, _ value: String) {
+        guard !share(key, .text(value)) else { return }
+        defaults.set(value, forKey: key)
+        revision &+= 1
+    }
 
     /// A choice made on the settings screen (Android `StreamSettingsStore.write`): a new upscaler mode parks the old one's
     /// Sharpness and brings back its own (``UpscalerMode/sharpnessSwap(from:to:stored:)``).
@@ -128,13 +146,8 @@ public final class PlayStationSettings {
     private static let parkedSharpness = Set(UpscalerMode.allCases.map(\.parkedSharpnessKey))
 
     public func set(_ key: String, _ value: Int) {
-        if key == "controller_rumble_intensity" {
-            if let profileID {
-                var saved = streamStore.load(profile: profileID)
-                saved.set(.controllerRumbleIntensity, .int(value))
-                streamStore.save(saved, profile: profileID)
-            }
-        } else { defaults.set(value, forKey: key) }
+        guard !share(key, .int(value)) else { return }
+        defaults.set(value, forKey: key)
         revision &+= 1
     }
 
@@ -191,7 +204,7 @@ public final class PlayStationSettings {
     /// The data an hour of a stream at [kbps] uses at most, in gigabytes (10^9 bytes).
     nonisolated public static func gigabytesPerHour(_ kbps: Int) -> Double { Double(kbps) * 3600 / 8 / 1_000_000 }
 
-    /// The console's renderer, input and overlay settings never inherit a PC profile.
+    /// What a stream of the console plays with: its own renderer, input and overlay settings, and the shared rows.
     public var streamSettings: StreamSettings {
         var stream = StreamSettings(fps: framesPerSecond, bitrateKbps: bitrateKbps)
         let parts = resolution.split(separator: "x").compactMap { Int($0) }

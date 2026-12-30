@@ -474,10 +474,17 @@ public enum StreamChoices {
 public struct StreamSettingsStore: Sendable {
     public static let didSave = Notification.Name("DelosStreamSettingsDidSave")
     private let suiteName: String?
+    /// The consoles whose own value of a shared row ends when it changes here (``ConsoleStorage``).
+    private let consoles: [String]
 
     /// - Parameter suiteName: a `UserDefaults` suite; nil is the app's standard defaults.
     public init(suiteName: String? = nil) {
+        self.init(suiteName: suiteName, consoles: suiteName == nil ? ConsoleStorage.suites : [])
+    }
+
+    init(suiteName: String?, consoles: [String]) {
         self.suiteName = suiteName
+        self.consoles = consoles
     }
 
     private var defaults: UserDefaults { suiteName.flatMap(UserDefaults.init(suiteName:)) ?? .standard }
@@ -493,8 +500,21 @@ public struct StreamSettingsStore: Sendable {
 
     public func save(_ settings: StreamSettings, profile: String) {
         guard let data = try? JSONEncoder().encode(settings) else { return }
+        if !consoles.isEmpty {
+            let before = load(profile: profile)
+            ConsoleStorage.settle(ConsoleStorage.shared.filter { before.value($0) != settings.value($0) }.map(\.rawValue), suites: consoles)
+        }
         defaults.set(data, forKey: key(profile))
         NotificationCenter.default.post(name: Self.didSave, object: profile)
+    }
+
+    /// The player chose [value] for a row every platform shares: the profile's, and no console keeps one of its own any more, also when the profile
+    /// had that value already.
+    func share(_ key: SettingKey, _ value: StoredSetting, profile: String) {
+        var settings = load(profile: profile)
+        settings.set(key, value)
+        save(settings, profile: profile)
+        ConsoleStorage.settle([key.rawValue], suites: consoles)
     }
 
     /// Forgets a removed profile's settings.

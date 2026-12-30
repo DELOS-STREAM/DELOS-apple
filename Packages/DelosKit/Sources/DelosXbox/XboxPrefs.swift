@@ -55,6 +55,7 @@ package enum XboxPrefs {
     /// The settings, with what a console streams written the first time (the classic keys' own defaults are a PC's).
     package static func prefs() -> UserDefaults {
         StoredSettings.migrate(suite: suite)
+        ConsoleStorage.carry(suite: suite)
         return prepared(UserDefaults(suiteName: suite)!)
     }
 

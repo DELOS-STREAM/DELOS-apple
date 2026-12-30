@@ -290,7 +290,7 @@ let package = Package(
         // IOKitLib.h for Swift on iPhone and iPad (the iOS SDK has no IOKit module): DELOS's Kishi haptics driver connection
         .target(name: "CDelosIOKit", linkerSettings: [.linkedFramework("IOKit", .when(platforms: [.iOS]))]),
         .target(name: "DelosShelf", swiftSettings: strict),
-        .target(name: "DelosData", dependencies: ["DelosHost", "DelosMedia", "DelosInput", "DelosPlayStation"], swiftSettings: strict),
+        .target(name: "DelosData", dependencies: ["DelosHost", "DelosMedia", "DelosInput", "DelosPlayStation"], swiftSettings: strict + xboxParts),
         // The liquid focus border's drops and mesh, worked out 60 times a second while a border runs: optimized in Debug builds too, as the media
         // pipeline is (a settings row's took 2.4 ms unoptimized, 0.04 ms optimized).
         .target(name: "DelosMercury", swiftSettings: strict + [.unsafeFlags(["-O"])]),

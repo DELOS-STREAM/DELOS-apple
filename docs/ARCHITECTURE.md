@@ -3021,6 +3021,16 @@ sends `LiSendEmptyPayload` every 20 ms from 1 s after the connection (`StreamSes
 on the US layout (`TypedKeys`, text only for a character without one), and a fractional `custom_refresh_rate` is its own
 choice next to the whole rates (`StreamSettings.customFrameRateChosen`) that launches at the exact rate.
 
+### Rows every platform shares
+
+Camera cutout, Ignore benchmark limits, the statistics' size and corner, Several gamepads and the system keyboard have one value for a PC, a PlayStation
+and an XBOX: the profile's. `PlayStationSettings`, which reads every console's settings, takes them from the profile and writes them there (`ConsoleStorage`).
+Everything else of a console stays in its own suite, the gamepad's rumble strength too.
+
+Each suite is carried over once, when it is opened (`ui_shared_settings` says that it was). A value of its own that differs from the profile's stays in the
+suite and is read first, so an update changes nobody's stream; the first change of that row, on any side, is the one value from then on. The rumble strength,
+which was the profile's for every stream, is copied into the suite. What the suite held before is kept next to it, in `<suite>.before-shared`.
+
 ### Subpages of Controls
 
 Controls is a list of entries, each opening its own page (owner, 2026-12-31; prototype `build/ovladani-1` of DELOS for Android, variant A). `ControlsPages`

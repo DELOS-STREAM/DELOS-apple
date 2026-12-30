@@ -41,7 +41,7 @@ struct RumbleSettingsTests {
         #expect(form.rows(.controls).filter { rumbleIDs.contains($0.id) && !$0.enabled }.count == 3)
     }
 
-    @MainActor @Test func consoleIntensityUsesTheSameProfileAsControls() {
+    @MainActor @Test func aConsoleHasItsOwnIntensity() {
         let suite = "RumbleIntensity." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -49,13 +49,12 @@ struct RumbleSettingsTests {
         let console = PlayStationSettings(defaults: defaults, profileID: "player", streamStore: store)
         #expect(console.integer("controller_rumble_intensity") == 100)
         console.set("controller_rumble_intensity", 75)
-        #expect(store.load(profile: "player").rumble.controllerIntensity == 75)
+        #expect(store.load(profile: "player").rumble.controllerIntensity == 100)
         #expect(console.streamSettings.rumble.controllerIntensity == 75)
         var pc = store.load(profile: "player")
         pc.rumble.controllerIntensity = 40
         store.save(pc, profile: "player")
-        #expect(console.integer("controller_rumble_intensity") == 40)
-        #expect(defaults.object(forKey: "controller_rumble_intensity") == nil)
+        #expect(console.integer("controller_rumble_intensity") == 75)
     }
 
     @Test func intensityRowStepsAndSlidesWithIndependentDeviceStrength() {
