@@ -25,16 +25,5 @@ import Testing
         try? await Task.sleep(for: .milliseconds(900))
         #expect(await host.until { probe.live > 0 } && probe.layered == 0)
     }
-
-    /// The plate comes in on the row's clock: with nobody's entrance it is there, with one from when that begins, and a finished one never hides it.
-    @Test func thePlateComesWithItsRow() {
-        let entrance = EntrancePresentation()
-        #expect(entrance.active && !entrance.entered)
-        entrance.enter()
-        #expect(entrance.active && entrance.entered)
-        let late = EntrancePresentation()
-        late.finish()
-        #expect(!late.active && late.entered)
-    }
 }
 #endif

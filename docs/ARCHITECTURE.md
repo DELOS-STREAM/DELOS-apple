@@ -175,8 +175,9 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   geometry change reports: `FocusItem` then registers that frame again as it appears.
 - **Context menus unfolded** (`DuoMenuPlacement`): beside, over or under the element, clear of its focus ring; where no side has the room, on the other
   side of the fold (`Duo.menuRoom(anchor:rows:)`).
-- **The settings' focus plate** (`SettingsFocusPlate`) lives outside its row, so it cannot inherit the row's entrance. `EntrancePresentation.whenFinished`
-  tells it when to appear; observing `active` alone sometimes missed the end. On iPhone Duo the plate is a plain fill (`RowPlateFill`): Liquid Glass inside
+- **The settings' focus plate** (`SettingsFocusPlate`) lives outside its row and comes in with it by itself, at the time the row's entrance names
+  (`SettingsPlateEntrance`, `EntrancePresentation.starts`). A plate drawn in the row's fading layer was dark until the layer was gone: Liquid Glass sees no
+  background there (owner, 2026-12-30). `EntrancePresentation.whenFinished` tells it the end; observing `active` alone sometimes missed it. On iPhone Duo the plate is a plain fill (`RowPlateFill`): Liquid Glass inside
   a list with dissolving edges can show its raw colours.
 - **The focused row that opens** (`rowCarriesHelp`: Settings, an app's settings, PlayStation settings; `DuoRows`). The plate, the row that opens, the
   one that closes, the rows that make room and the list's scroll are one movement: 520 ms on `SettingsPlateGeometry.opening`, which never overshoots.

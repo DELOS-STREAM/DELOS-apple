@@ -114,14 +114,20 @@ struct SettingsRowPlate: View {
 /// changed to the palette's).
 struct SettingsPlateEntrance: ViewModifier {
     let entrance: EntrancePresentation?
+    /// The entrance the plate has come in with.
+    @State private var came: ObjectIdentifier?
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.stage) private var stage
 
     func body(content: Content) -> some View {
-        let shown = entrance?.entered != false
+        let id = entrance.map(ObjectIdentifier.init), shown = entrance?.active != true || came == id
         content
             .opacity(shown ? 1 : 0)
             .offset(y: shown || reduced ? 0 : stage.px(Motion.rise))
+            .onChange(of: entrance?.starts, initial: true) { _, starts in
+                guard let starts, entrance?.active == true, came != id else { return }
+                withAnimation(Motion.rowEntrance.delay(max(starts - EntranceWindow.uptime(), 0) / 1000)) { came = id }
+            }
     }
 }
 
