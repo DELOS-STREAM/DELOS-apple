@@ -708,16 +708,16 @@
     "zh-Hans": "已就绪"
   },
   "stream_test_description": {
-    "en": "Compares several settings in one PC stream, for a problem you want to report. Turn it on, start a game and keep moving in it. For about 5 minutes DELOS tries the settings in turn and reconnects between them, while the game keeps running on the PC. Once it says the test is finished, leave the stream and use Report a problem here in Debug info. Your settings stay as they are.",
-    "cs": "Porovná několik nastavení v jednom streamu z PC, když chceš nahlásit problém. Zapni ho, spusť hru a pořád se v ní hýbej. Asi 5 minut se nastavení postupně střídají a mezi nimi se stream znovu připojí, hra na PC běží dál. Až se ukáže, že test skončil, odejdi ze streamu a použij tady v Informacích pro ladění Nahlásit problém. Tvoje nastavení se nezmění.",
-    "de": "Vergleicht mehrere Einstellungen in einem PC-Stream, wenn du ein Problem melden möchtest. Schalte ihn ein, starte ein Spiel und bewege dich darin ständig. Etwa 5 Minuten lang probiert DELOS die Einstellungen nacheinander aus und verbindet sich dazwischen neu, das Spiel läuft auf dem PC weiter. Wenn der Test als beendet gemeldet wird, verlasse den Stream und nutze hier in der Debug-Info „Problem melden“. Deine Einstellungen bleiben, wie sie sind.",
-    "es": "Compara varios ajustes en un mismo stream desde el PC, para un problema que quieras comunicar. Actívala, inicia un juego y no dejes de moverte en él. Durante unos 5 minutos DELOS prueba los ajustes uno tras otro y se reconecta entre ellos, mientras el juego sigue en marcha en el PC. Cuando avise de que la prueba ha terminado, sal del stream y usa Informar de un problema aquí, en Información de depuración. Tus ajustes no cambian.",
-    "fr": "Compare plusieurs réglages dans un même stream depuis un PC, pour un problème que tu veux signaler. Active-le, lance un jeu et continue à bouger dedans. Pendant environ 5 minutes, DELOS essaie les réglages l’un après l’autre et se reconnecte entre chacun, pendant que le jeu continue sur le PC. Quand la fin du test est annoncée, quitte le stream et utilise Signaler un problème ici, dans Infos de débogage. Tes réglages ne changent pas.",
-    "ja": "問題を報告したいときに、1 回の PC ストリームで複数の設定を比べます。オンにしてからゲームを始め、ゲーム内で動き続けてください。約 5 分間、DELOS が設定を順番に試し、切り替えのたびに再接続します。その間もゲームは PC で動き続けます。テスト終了の表示が出たら、ストリームを終了し、このデバッグ情報の「問題を報告」を使ってください。設定は変わりません。",
-    "ko": "문제를 신고하고 싶을 때 PC 스트림 한 번으로 여러 설정을 비교해요. 켠 다음 게임을 시작하고 게임 안에서 계속 움직이세요. 약 5분 동안 DELOS가 설정을 차례로 시험하고 그사이마다 다시 연결하며, 게임은 PC에서 계속 실행돼요. 테스트가 끝났다고 나오면 스트림에서 나와 여기 디버그 정보에서 문제 신고를 사용하세요. 내 설정은 바뀌지 않아요.",
-    "pt-BR": "Compara várias configurações em um único stream do PC, para um problema que você queira relatar. Ative, inicie um jogo e continue se movendo nele. Por cerca de 5 minutos, o DELOS testa as configurações uma após a outra e se reconecta entre elas, enquanto o jogo continua rodando no PC. Quando aparecer que o teste terminou, saia do stream e use Relatar um problema aqui em Informações de depuração. Suas configurações não mudam.",
-    "uk": "Порівнює кілька налаштувань в одному стрімі з ПК, якщо хочеш повідомити про проблему. Увімкни його, запусти гру й постійно рухайся в ній. Близько 5 хвилин DELOS по черзі пробує налаштування й перепідключається між ними, а гра далі працює на ПК. Коли з’явиться повідомлення, що тест завершено, вийди зі стріму й скористайся пунктом «Повідомити про проблему» тут, у «Налагодженні». Твої налаштування не зміняться.",
-    "zh-Hans": "想报告问题时，可在一次 PC 串流中比较多种设置。开启后启动一款游戏，并在游戏中持续移动。约 5 分钟内，DELOS 会依次尝试各种设置，并在切换时重新连接，游戏会继续在 PC 上运行。提示测试完成后，请退出串流，并在此处的调试信息中使用“报告问题”。你的设置不会改变。"
+    "en": "Compares several settings in one PC stream, for a problem you want to report. Turn it on, start a game and keep moving in it. For about 5 minutes DELOS tries the settings in turn and reconnects between them, while the game keeps running on the PC. Once it says the test is finished, leave the stream and use Report a problem here. Your settings stay as they are.",
+    "cs": "Porovná několik nastavení v jednom streamu z PC, když chceš nahlásit problém. Zapni ho, spusť hru a pořád se v ní hýbej. Asi 5 minut se nastavení postupně střídají a mezi nimi se stream znovu připojí, hra na PC běží dál. Až se ukáže, že test skončil, odejdi ze streamu a použij tady Nahlásit problém. Tvoje nastavení se nezmění.",
+    "de": "Vergleicht mehrere Einstellungen in einem PC-Stream, wenn du ein Problem melden möchtest. Schalte ihn ein, starte ein Spiel und bewege dich darin ständig. Etwa 5 Minuten lang probiert DELOS die Einstellungen nacheinander aus und verbindet sich dazwischen neu, das Spiel läuft auf dem PC weiter. Wenn der Test als beendet gemeldet wird, verlasse den Stream und nutze hier „Problem melden“. Deine Einstellungen bleiben, wie sie sind.",
+    "es": "Compara varios ajustes en un mismo stream desde el PC, para un problema que quieras comunicar. Actívala, inicia un juego y no dejes de moverte en él. Durante unos 5 minutos DELOS prueba los ajustes uno tras otro y se reconecta entre ellos, mientras el juego sigue en marcha en el PC. Cuando avise de que la prueba ha terminado, sal del stream y usa Informar de un problema aquí. Tus ajustes no cambian.",
+    "fr": "Compare plusieurs réglages dans un même stream depuis un PC, pour un problème que tu veux signaler. Active-le, lance un jeu et continue à bouger dedans. Pendant environ 5 minutes, DELOS essaie les réglages l’un après l’autre et se reconnecte entre chacun, pendant que le jeu continue sur le PC. Quand la fin du test est annoncée, quitte le stream et utilise Signaler un problème ici. Tes réglages ne changent pas.",
+    "ja": "問題を報告したいときに、1 回の PC ストリームで複数の設定を比べます。オンにしてからゲームを始め、ゲーム内で動き続けてください。約 5 分間、DELOS が設定を順番に試し、切り替えのたびに再接続します。その間もゲームは PC で動き続けます。テスト終了の表示が出たら、ストリームを終了し、ここの「問題を報告」を使ってください。設定は変わりません。",
+    "ko": "문제를 신고하고 싶을 때 PC 스트림 한 번으로 여러 설정을 비교해요. 켠 다음 게임을 시작하고 게임 안에서 계속 움직이세요. 약 5분 동안 DELOS가 설정을 차례로 시험하고 그사이마다 다시 연결하며, 게임은 PC에서 계속 실행돼요. 테스트가 끝났다고 나오면 스트림에서 나와 여기에서 문제 신고를 사용하세요. 내 설정은 바뀌지 않아요.",
+    "pt-BR": "Compara várias configurações em um único stream do PC, para um problema que você queira relatar. Ative, inicie um jogo e continue se movendo nele. Por cerca de 5 minutos, o DELOS testa as configurações uma após a outra e se reconecta entre elas, enquanto o jogo continua rodando no PC. Quando aparecer que o teste terminou, saia do stream e use Relatar um problema aqui. Suas configurações não mudam.",
+    "uk": "Порівнює кілька налаштувань в одному стрімі з ПК, якщо хочеш повідомити про проблему. Увімкни його, запусти гру й постійно рухайся в ній. Близько 5 хвилин DELOS по черзі пробує налаштування й перепідключається між ними, а гра далі працює на ПК. Коли з’явиться повідомлення, що тест завершено, вийди зі стріму й скористайся пунктом «Повідомити про проблему» тут. Твої налаштування не зміняться.",
+    "zh-Hans": "想报告问题时，可在一次 PC 串流中比较多种设置。开启后启动一款游戏，并在游戏中持续移动。约 5 分钟内，DELOS 会依次尝试各种设置，并在切换时重新连接，游戏会继续在 PC 上运行。提示测试完成后，请退出串流，并在此处使用“报告问题”。你的设置不会改变。"
   },
   "stream_test_armed_toast": {
     "en": "Stream test is ready. Start a game from a PC and keep moving in it.",
@@ -768,28 +768,28 @@
     "zh-Hans": "串流测试 %1$d / %2$d"
   },
   "stream_test_finished": {
-    "en": "Stream test finished. Leave the stream and send the log with Report a problem in Debug info.",
-    "cs": "Test streamu skončil. Odejdi ze streamu a pošli záznam přes Nahlásit problém v Informacích pro ladění.",
-    "de": "Stream-Test beendet. Verlasse den Stream und sende das Protokoll mit „Problem melden“ in der Debug-Info.",
-    "es": "Prueba de stream terminada. Sal del stream y envía el registro con Informar de un problema en Información de depuración.",
-    "fr": "Test du stream terminé. Quitte le stream et envoie le journal avec Signaler un problème dans Infos de débogage.",
-    "ja": "ストリームテストが終わりました。ストリームを終了し、デバッグ情報の「問題を報告」からログを送ってください。",
-    "ko": "스트림 테스트가 끝났어요. 스트림에서 나와 디버그 정보의 문제 신고로 로그를 보내세요.",
-    "pt-BR": "Teste de stream concluído. Saia do stream e envie o log em Relatar um problema, nas Informações de depuração.",
-    "uk": "Тест стріму завершено. Вийди зі стріму й надішли журнал через «Повідомити про проблему» в «Налагодженні».",
-    "zh-Hans": "串流测试已完成。请退出串流，并在调试信息中用“报告问题”发送日志。"
+    "en": "Stream test finished. Leave the stream and send the log with Report a problem in Settings → About → Diagnostics.",
+    "cs": "Test streamu skončil. Odejdi ze streamu a pošli záznam přes Nahlásit problém v Nastavení → O aplikaci → Diagnostika.",
+    "de": "Stream-Test beendet. Verlasse den Stream und sende das Protokoll mit „Problem melden“ unter Einstellungen → Über → Diagnose.",
+    "es": "Prueba de stream terminada. Sal del stream y envía el registro con Informar de un problema en Ajustes → Acerca de → Diagnóstico.",
+    "fr": "Test du stream terminé. Quitte le stream et envoie le journal avec Signaler un problème dans Réglages → À propos → Diagnostic.",
+    "ja": "ストリームテストが終わりました。ストリームを終了し、設定 → バージョン情報 → 診断の「問題を報告」からログを送ってください。",
+    "ko": "스트림 테스트가 끝났어요. 스트림에서 나와 설정 → 정보 → 진단의 문제 신고로 로그를 보내세요.",
+    "pt-BR": "Teste de stream concluído. Saia do stream e envie o log em Relatar um problema, em Configurações → Sobre → Diagnóstico.",
+    "uk": "Тест стріму завершено. Вийди зі стріму й надішли журнал через «Повідомити про проблему» в Налаштування → Про застосунок → Діагностика.",
+    "zh-Hans": "串流测试已完成。请退出串流，并在设置 → 关于 → 诊断中用“报告问题”发送日志。"
   },
   "stream_test_stopped": {
-    "en": "Stream test stopped. You can start it again in Debug info.",
-    "cs": "Test streamu se zastavil. Znovu ho spustíš v Informacích pro ladění.",
-    "de": "Stream-Test abgebrochen. Du kannst ihn in der Debug-Info erneut starten.",
-    "es": "La prueba de stream se ha detenido. Puedes volver a iniciarla en Información de depuración.",
-    "fr": "Test du stream interrompu. Tu peux le relancer dans Infos de débogage.",
-    "ja": "ストリームテストは中止されました。デバッグ情報からもう一度始められます。",
-    "ko": "스트림 테스트가 중단됐어요. 디버그 정보에서 다시 시작할 수 있어요.",
-    "pt-BR": "O teste de stream foi interrompido. Você pode iniciá-lo de novo em Informações de depuração.",
-    "uk": "Тест стріму зупинено. Його можна запустити знову в «Налагодженні».",
-    "zh-Hans": "串流测试已停止。你可以在调试信息中重新开始。"
+    "en": "Stream test stopped. You can start it again in Settings → About → Diagnostics.",
+    "cs": "Test streamu se zastavil. Znovu ho spustíš v Nastavení → O aplikaci → Diagnostika.",
+    "de": "Stream-Test abgebrochen. Du kannst ihn unter Einstellungen → Über → Diagnose erneut starten.",
+    "es": "La prueba de stream se ha detenido. Puedes volver a iniciarla en Ajustes → Acerca de → Diagnóstico.",
+    "fr": "Test du stream interrompu. Tu peux le relancer dans Réglages → À propos → Diagnostic.",
+    "ja": "ストリームテストは中止されました。設定 → バージョン情報 → 診断からもう一度始められます。",
+    "ko": "스트림 테스트가 중단됐어요. 설정 → 정보 → 진단에서 다시 시작할 수 있어요.",
+    "pt-BR": "O teste de stream foi interrompido. Você pode iniciá-lo de novo em Configurações → Sobre → Diagnóstico.",
+    "uk": "Тест стріму зупинено. Його можна запустити знову в Налаштування → Про застосунок → Діагностика.",
+    "zh-Hans": "串流测试已停止。你可以在设置 → 关于 → 诊断中重新开始。"
   },
   "debug_interface_test_label": {
     "en": "Interface test",
@@ -864,16 +864,16 @@
     "zh-Hans": "完整测试"
   },
   "full_test_description": {
-    "en": "First DELOS walks through its own screens for about three minutes: leave everything alone, any press ends it. Then start a game from a PC and keep moving in it for about 5 minutes while DELOS tries several settings. At the end leave the stream and use Report a problem here in Debug info. Your settings stay as they are.",
-    "cs": "DELOS nejdřív asi tři minuty sám prochází svoje obrazovky: na nic nemačkej, jakýkoli stisk test ukončí. Potom spusť hru z PC a asi 5 minut se v ní pořád hýbej, DELOS mezitím vyzkouší několik nastavení. Na konci odejdi ze streamu a použij tady v Informacích pro ladění Nahlásit problém. Tvoje nastavení zůstane, jak je.",
-    "de": "Zuerst geht DELOS etwa drei Minuten lang selbst durch seine Bildschirme: Fass nichts an, jeder Tastendruck beendet den Test. Starte danach ein Spiel von einem PC und bewege dich etwa 5 Minuten lang ständig darin, während DELOS mehrere Einstellungen ausprobiert. Verlasse am Ende den Stream und wähle hier in der Debug-Info „Problem melden“. Deine Einstellungen bleiben, wie sie sind.",
-    "es": "Primero DELOS recorre solo sus pantallas durante unos tres minutos: no toques nada, cualquier pulsación lo termina. Después inicia un juego desde un PC y no dejes de moverte en él durante unos 5 minutos mientras DELOS prueba varios ajustes. Al final sal del stream y usa Informar de un problema aquí, en la información de depuración. Tus ajustes se quedan como están.",
-    "fr": "DELOS parcourt d’abord ses écrans tout seul pendant environ trois minutes : ne touche à rien, la moindre pression y met fin. Lance ensuite un jeu depuis un PC et bouge sans arrêt pendant environ 5 minutes, le temps que DELOS essaie plusieurs réglages. À la fin, quitte le stream et utilise Signaler un problème ici, dans les infos de débogage. Tes réglages restent tels quels.",
-    "ja": "まず DELOS が約3分間、自分で画面を順に開いていきます。何か押すと終了するので、触らずに待ってください。次に PC のゲームを起動し、DELOS がいくつかの設定を試す約5分間、ゲーム内で動き続けてください。最後にストリームを終了し、このデバッグ情報の「問題を報告」を使ってください。設定は変わりません。",
-    "ko": "먼저 DELOS가 약 3분 동안 스스로 화면을 돌아다녀요. 아무 버튼이나 누르면 끝나니 그대로 두세요. 그다음 PC 게임을 시작하고, DELOS가 여러 설정을 시험하는 약 5분 동안 게임에서 계속 움직이세요. 끝나면 스트림을 나와 여기 디버그 정보에서 문제 신고를 사용하세요. 설정은 그대로 유지돼요.",
-    "pt-BR": "Primeiro o DELOS percorre sozinho as próprias telas por cerca de três minutos: não mexa em nada, qualquer toque encerra o teste. Depois inicie um jogo de um PC e continue se movendo nele por cerca de 5 minutos enquanto o DELOS testa várias configurações. No fim, saia do stream e use Relatar um problema aqui nas informações de depuração. Suas configurações ficam como estão.",
-    "uk": "Спочатку DELOS приблизно три хвилини сам проходить свої екрани: нічого не чіпай, будь-яке натискання завершить тест. Потім запусти гру з ПК і приблизно 5 хвилин постійно рухайся в ній, поки DELOS пробує кілька налаштувань. Наприкінці вийди зі стріму й обери тут, у «Налагодженні», «Повідомити про проблему». Твої налаштування залишаться без змін.",
-    "zh-Hans": "首先 DELOS 会用约三分钟自动浏览自己的界面：请不要操作，按任何键都会结束测试。然后从电脑启动一款游戏，在约 5 分钟内持续移动，DELOS 会依次尝试几种设置。最后退出串流，在此处的调试信息中使用“报告问题”。你的设置保持不变。"
+    "en": "First DELOS walks through its own screens for about three minutes: leave everything alone, any press ends it. Then start a game from a PC and keep moving in it for about 5 minutes while DELOS tries several settings. At the end leave the stream and use Report a problem here. Your settings stay as they are.",
+    "cs": "DELOS nejdřív asi tři minuty sám prochází svoje obrazovky: na nic nemačkej, jakýkoli stisk test ukončí. Potom spusť hru z PC a asi 5 minut se v ní pořád hýbej, DELOS mezitím vyzkouší několik nastavení. Na konci odejdi ze streamu a použij tady Nahlásit problém. Tvoje nastavení zůstane, jak je.",
+    "de": "Zuerst geht DELOS etwa drei Minuten lang selbst durch seine Bildschirme: Fass nichts an, jeder Tastendruck beendet den Test. Starte danach ein Spiel von einem PC und bewege dich etwa 5 Minuten lang ständig darin, während DELOS mehrere Einstellungen ausprobiert. Verlasse am Ende den Stream und wähle hier „Problem melden“. Deine Einstellungen bleiben, wie sie sind.",
+    "es": "Primero DELOS recorre solo sus pantallas durante unos tres minutos: no toques nada, cualquier pulsación lo termina. Después inicia un juego desde un PC y no dejes de moverte en él durante unos 5 minutos mientras DELOS prueba varios ajustes. Al final sal del stream y usa Informar de un problema aquí. Tus ajustes se quedan como están.",
+    "fr": "DELOS parcourt d’abord ses écrans tout seul pendant environ trois minutes : ne touche à rien, la moindre pression y met fin. Lance ensuite un jeu depuis un PC et bouge sans arrêt pendant environ 5 minutes, le temps que DELOS essaie plusieurs réglages. À la fin, quitte le stream et utilise Signaler un problème ici. Tes réglages restent tels quels.",
+    "ja": "まず DELOS が約3分間、自分で画面を順に開いていきます。何か押すと終了するので、触らずに待ってください。次に PC のゲームを起動し、DELOS がいくつかの設定を試す約5分間、ゲーム内で動き続けてください。最後にストリームを終了し、ここの「問題を報告」を使ってください。設定は変わりません。",
+    "ko": "먼저 DELOS가 약 3분 동안 스스로 화면을 돌아다녀요. 아무 버튼이나 누르면 끝나니 그대로 두세요. 그다음 PC 게임을 시작하고, DELOS가 여러 설정을 시험하는 약 5분 동안 게임에서 계속 움직이세요. 끝나면 스트림을 나와 여기에서 문제 신고를 사용하세요. 설정은 그대로 유지돼요.",
+    "pt-BR": "Primeiro o DELOS percorre sozinho as próprias telas por cerca de três minutos: não mexa em nada, qualquer toque encerra o teste. Depois inicie um jogo de um PC e continue se movendo nele por cerca de 5 minutos enquanto o DELOS testa várias configurações. No fim, saia do stream e use Relatar um problema aqui. Suas configurações ficam como estão.",
+    "uk": "Спочатку DELOS приблизно три хвилини сам проходить свої екрани: нічого не чіпай, будь-яке натискання завершить тест. Потім запусти гру з ПК і приблизно 5 хвилин постійно рухайся в ній, поки DELOS пробує кілька налаштувань. Наприкінці вийди зі стріму й обери тут «Повідомити про проблему». Твої налаштування залишаться без змін.",
+    "zh-Hans": "首先 DELOS 会用约三分钟自动浏览自己的界面：请不要操作，按任何键都会结束测试。然后从电脑启动一款游戏，在约 5 分钟内持续移动，DELOS 会依次尝试几种设置。最后退出串流，在此处使用“报告问题”。你的设置保持不变。"
   },
   "full_test_stream_next": {
     "en": "The interface part is done. Now start a game from a PC and keep moving in it.",

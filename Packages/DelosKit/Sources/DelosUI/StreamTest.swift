@@ -4,13 +4,13 @@ import DelosMedia
 import Foundation
 import Observation
 
-/// Whether the next PC stream is a guided stream test (the Debug info screen's Stream test row, in every build): armed
+/// Whether the next PC stream is a guided stream test (the Stream test row of Settings → About → Diagnostics): armed
 /// there, taken by the stream that starts next. Kept in memory only.
 @MainActor
 @Observable
 final class StreamTest {
     static let shared = StreamTest()
-    static let rowID = "stream_test"
+    nonisolated static let rowID = "stream_test"
 
     private(set) var armed = false
 
@@ -23,11 +23,6 @@ final class StreamTest {
         guard armed, !console else { return false }
         armed = false
         return true
-    }
-
-    var row: DebugRow {
-        DebugRow(id: Self.rowID, section: .diagnostics, icon: Symbols.speed, label: L("stream_test_label"),
-                 value: .action(label: armed ? L("stream_test_ready") : nil), description: L("stream_test_description"))
     }
 }
 

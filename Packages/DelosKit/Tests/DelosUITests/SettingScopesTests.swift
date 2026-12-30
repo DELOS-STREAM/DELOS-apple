@@ -30,8 +30,8 @@ import Testing
     /// About holds what reports a problem on every side; Share says so while it puts the log together and does nothing then.
     @Test func aboutHoldsTheDiagnosticsRows() {
         let all = DiagnosticsActions.rows(.about, reading: false, uploads: true, handOver: true)
-        #expect(all.map(\.id).last == DiagnosticsActions.clear && all.first?.id == DiagnosticsActions.report)
-        #expect(DiagnosticsActions.rows(.about, reading: false, uploads: false, handOver: true).map(\.id) == [DiagnosticsActions.share, DiagnosticsActions.clear])
+        #expect(all.first?.id == DiagnosticsActions.report && all.map(\.id).suffix(4) == [DiagnosticsActions.clear] + DiagnosticsActions.tests)
+        #expect(DiagnosticsActions.rows(.about, reading: false, uploads: false, handOver: true).map(\.id) == [DiagnosticsActions.share, DiagnosticsActions.clear] + DiagnosticsActions.tests)
         let share = DiagnosticsActions.rows(.about, reading: true, uploads: true, handOver: true).first { $0.id == DiagnosticsActions.share }
         #expect(share?.value == .info(L("debug_log_reading")))
         for row in all { #expect(SettingScopes.global(row.id) && SettingsSections.place(row.id)?.title == L("settings_native_section_diagnostics"), "\(row.id)") }

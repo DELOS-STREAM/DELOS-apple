@@ -2,7 +2,7 @@ import DelosCore
 import DelosData
 import SwiftUI
 
-/// Reporting a problem, saving, sharing and clearing the diagnostic log (`DiagnosticsActions.kt`; docs/DIAGNOSTICS.md): the rows of Settings → About →
+/// Reporting a problem, saving, sharing and clearing the diagnostic log (`DiagnosticsActions.kt`; docs/DIAGNOSTICS.md) and the testers' ``tests``: the rows of Settings → About →
 /// Diagnostics and of a Debug build's Debug info.
 @MainActor
 struct DiagnosticsActions {
@@ -11,8 +11,11 @@ struct DiagnosticsActions {
     let actions: ShellActions
     var export: DiagnosticsExport { DiagnosticsExport(hosts: actions.hosts, profiles: actions.profiles, artwork: actions.artwork) }
 
-    /// [reading]: the text to share is being put together.
-    nonisolated static func rows(_ tab: SettingsTab, reading: Bool, uploads: Bool = ReportUploader.shared.enabled, handOver: Bool = DiagnosticsExport.canHandOver) -> [SettingRow] {
+    /// The rows made for testers, in every build (DELOS-apple#93, #103): the interface test and then the stream test, each of them alone.
+    nonisolated static let tests = [InterfaceTest.fullRowID, InterfaceTest.rowID, StreamTest.rowID]
+
+    /// [reading]: the text to share is being put together. [armed]: the next PC stream is a stream test.
+    nonisolated static func rows(_ tab: SettingsTab, reading: Bool, armed: Bool = false, uploads: Bool = ReportUploader.shared.enabled, handOver: Bool = DiagnosticsExport.canHandOver) -> [SettingRow] {
         guard tab == .about else { return [] }
         func row(_ id: String, _ icon: String, _ label: String, _ help: String, value: SettingValue = .action(label: nil), enabled: Bool = true) -> SettingRow {
             SettingRow(id: id, tab: .about, section: L("settings_native_section_diagnostics"), icon: icon, label: label, value: value, help: help, enabled: enabled)
@@ -40,6 +43,9 @@ struct DiagnosticsActions {
                         handOver ? L("debug_share_description_apple") : uploads ? L("debug_share_description_tv") : L("debug_unavailable_tv"),
                         value: reading ? .info(L("debug_log_reading")) : .action(label: nil), enabled: handOver || uploads))
         rows.append(row(clear, Symbols.delete, L("debug_clear_label"), L("debug_clear_description")))
+        rows.append(row(InterfaceTest.fullRowID, Symbols.speed, L("full_test_label"), L("full_test_description")))
+        rows.append(row(InterfaceTest.rowID, Symbols.speed, L("debug_interface_test_label"), L("debug_interface_test_description")))
+        rows.append(row(StreamTest.rowID, Symbols.speed, L("stream_test_label"), L("stream_test_description"), value: .action(label: armed ? L("stream_test_ready") : nil)))
         return rows
     }
 
@@ -51,9 +57,24 @@ struct DiagnosticsActions {
         case Self.save: submit(.save)
         case Self.share: share(ready, reading)
         case Self.clear: clear(cleared)
+        case InterfaceTest.fullRowID: actions.interfaceTest.startFull()
+        case InterfaceTest.rowID: actions.interfaceTest.start()
+        case StreamTest.rowID: toggleStreamTest()
         default: return false
         }
         return true
+    }
+
+    /// Arms the next PC stream as a stream test, or not; its results go into the log, so it needs one.
+    private func toggleStreamTest() {
+        let test = StreamTest.shared
+        guard test.armed || DiagLog.isEnabled else {
+            actions.feedback?.play(.error)
+            actions.toasts.show(L("stream_test_needs_logs"), icon: Symbols.warning)
+            return
+        }
+        test.toggle()
+        actions.toasts.show(L(test.armed ? "stream_test_armed_toast" : "stream_test_off_toast"), icon: test.armed ? Symbols.checkCircle : Symbols.info)
     }
 
     /// Opens a code's page over the screen it was asked for on; not once the user has left it.

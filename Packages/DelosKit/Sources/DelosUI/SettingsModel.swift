@@ -486,11 +486,26 @@ struct StreamSettingsForm: Equatable {
             + steps.map { choice in
                 switch choice {
                 case .preset(let r): (r, AspectRatios.name(r))
-                case .native(let r, let portrait): (r, L(portrait ? "settings_resolution_native_portrait" : "settings_resolution_native", AspectRatios.name(r)))
+                case .native(let r, let portrait): (r, Self.nativeLabel(r, portrait: portrait))
                 case .custom(let r): (r, L("settings_resolution_custom", AspectRatios.name(r)))
                 }
             }
     }
+
+    private static func nativeLabel(_ size: StreamResolution, portrait: Bool) -> String {
+        L(portrait ? "settings_resolution_native_portrait" : "settings_resolution_native", AspectRatios.name(size))
+    }
+
+    /// The name of [size] where it is this screen's own, as in a PC's list (`SettingsCapabilities.named`); nil: another size.
+    func nativeName(_ size: StreamResolution) -> String? {
+        for case .native(let own, let portrait) in StreamChoices.resolutions(displayWidth: screen.width, displayHeight: screen.height) where own == size {
+            return Self.nativeLabel(own, portrait: portrait)
+        }
+        return nil
+    }
+
+    /// The name of a frame rate a console streams at, "Native" where it is the screen's highest.
+    func rateName(_ fps: Int) -> String { fps == device.maxFramesPerSecond ? L("settings_fps_native", fps) : Self.presetLabel(fps: fps) }
 
     /// The aspect ratios, Device native first labelled with the screen's ratio ("Device native (16:9)").
     var aspectRatioOptions: [(value: String, label: String)] {

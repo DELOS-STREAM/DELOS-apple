@@ -53,6 +53,20 @@ import Testing
         for section in SettingsSections.sections { #expect(L(section.titleKey) != section.titleKey, "\(section.titleKey)") }
     }
 
+    /// The size and the frame rate that are this screen's own say so, as in a PC's lists.
+    @Test func theScreensOwnValuesAreNative() throws {
+        func options(_ id: String, _ width: Int, _ height: Int, _ fps: Int) throws -> [String] {
+            let device = StreamDevice(pixelWidth: width, pixelHeight: height, maxFramesPerSecond: fps, decodable: [.h264, .hevc])
+            let row = try #require(ShellFixture().playStationRows(on: device)[.stream]!.first { $0.id == id })
+            guard case .choice(_, let options, _) = row.value else { return [] }
+            return options
+        }
+        #expect(try options("list_resolution", 1920, 1080, 60) == ["640 × 360", "1280 × 720", "Native (1920 × 1080)"])
+        #expect(try options("list_resolution", 2796, 1290, 120) == ["640 × 360", "1280 × 720", "1920 × 1080"])
+        #expect(try options("list_fps", 1920, 1080, 60) == [L("fps_30"), "Native (60 FPS)"])
+        #expect(try options("list_fps", 1920, 1080, 120) == [L("fps_30"), L("fps_60")])
+    }
+
     /// What a PC's row does over a console's settings is kept in them, and nothing else changes there.
     @Test func aChangedRowIsKeptByTheConsole() throws {
         let fixture = ShellFixture(), console = ConsoleSettings.playStation(ps5: true, settings: fixture.playStationSettings, actions: fixture.actions)

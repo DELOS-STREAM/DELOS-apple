@@ -419,12 +419,12 @@ public enum StreamChoices {
 
     /// The presets up to the display's highest refresh rate (at least 60, with 2 Hz to spare; every preset when
     /// [unlocked], `checkbox_unlock_fps`), then that rate when the presets do not have it, then the [custom] rate unless
-    /// it is one of them ("59.94" is its own choice next to 60, "60" is not). A display of 144, 165 or 240 Hz keeps its
-    /// Native name in the place of that preset (those rates were the display's own entry before they became presets).
+    /// it is one of them ("59.94" is its own choice next to 60, "60" is not). The rate that is the display's highest says so,
+    /// whether it is a preset or not.
     public static func frameRates(maxFramesPerSecond: Int, unlocked: Bool = false, custom: FrameRate? = nil) -> [FrameRate] {
         let limit = max(60, maxFramesPerSecond + 2)
         let presets = presetFrameRates.filter { unlocked || $0 <= limit }
-            .map { $0 > 120 && $0 == maxFramesPerSecond ? FrameRate.native($0) : .preset($0) }
+            .map { $0 == maxFramesPerSecond ? FrameRate.native($0) : .preset($0) }
         let list = presets + [.native(maxFramesPerSecond)] + (custom.map { [$0] } ?? [])
         return unique(list.filter { $0.fps > 0 }, by: \.value)
     }

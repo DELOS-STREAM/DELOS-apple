@@ -141,17 +141,17 @@ private func eventually(_ condition: @MainActor () -> Bool) async {
 @Suite struct StreamTestRunTests {
     @Test func armingIsForTheNextStreamOnlyAndCanBeTakenBack() {
         let test = StreamTest()
+        func value() -> SettingValue? { DiagnosticsActions.rows(.about, reading: false, armed: test.armed).first { $0.id == StreamTest.rowID }?.value }
         #expect(!test.take(), "not armed: a normal stream")
         test.toggle()
-        #expect(test.armed && test.row.value == .action(label: L("stream_test_ready")))
+        #expect(test.armed && value() == .action(label: L("stream_test_ready")))
         test.toggle()
-        #expect(!test.armed && test.row.value == .action(label: nil))
+        #expect(!test.armed && value() == .action(label: nil))
         #expect(!test.take())
         test.toggle()
         #expect(!test.take(console: true) && test.armed, "a PlayStation stream is no test and keeps it for the next PC stream")
         #expect(test.take())
         #expect(!test.armed && !test.take())
-        #expect(test.row.section == .diagnostics && test.row.enabled)
     }
 
     @Test func thePhasesReconnectWithTheirOwnSettingsAndTheGameKeepsRunning() async {

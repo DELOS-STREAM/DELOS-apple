@@ -33,22 +33,11 @@ extension RendererChoice {
     }
 }
 
-/// The Debug info screen's row that starts the interface test, in every build (DELOS-apple#93).
+/// The rows of About → Diagnostics that start the interface test, in every build (DELOS-apple#93).
 extension InterfaceTest {
-    static let rowID = "interface_test"
-
-    static let fullRowID = "full_test"
-
+    nonisolated static let rowID = "interface_test"
     /// The interface test and then the stream test, for one report of both.
-    static var fullRow: DebugRow {
-        DebugRow(id: fullRowID, section: .diagnostics, icon: Symbols.speed, label: L("full_test_label"), value: .action(label: nil),
-                 description: L("full_test_description"))
-    }
-
-    static var row: DebugRow {
-        DebugRow(id: rowID, section: .diagnostics, icon: Symbols.speed, label: L("debug_interface_test_label"), value: .action(label: nil),
-                 description: L("debug_interface_test_description"))
-    }
+    nonisolated static let fullRowID = "full_test"
 }
 
 /// The groups of the Debug info screen, in the order their rows appear (`DebugSection` of DELOS for Android's

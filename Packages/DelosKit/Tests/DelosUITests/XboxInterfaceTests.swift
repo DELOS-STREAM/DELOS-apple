@@ -168,15 +168,18 @@ import Testing
         let suite = "xbox-settings-test-\(UUID())", defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let fixture = ShellFixture(), settings = PlayStationSettings(defaults: defaults)
-        let kind = XboxSettings.kind(world("ready"), settings, defaults, fixture.actions)
+        let form = StreamSettingsForm(settings: settings.streamSettings, device: .current)
+        let kind = XboxSettings.kind(world("ready"), settings, defaults, fixture.actions, form)
         #expect(SettingsTab.on(.xbox) == [.stream, .display, .audio, .controls, .appearance, .devices, .account, .about])
         for id in ["list_resolution", "video_format", "checkbox_enable_hdr", "ps_unlock_bitrate", "ps_touchscreen_touchpad", "ps_internet_play"] {
             #expect(SettingScopes.of(id, .xbox) == nil, "\(id)")
         }
-        let console = ConsoleSettings(settings: settings, actions: fixture.actions, supportsHDR: false) { kind }
+        let console = ConsoleSettings(.xbox, settings: settings, actions: fixture.actions, supportsHDR: false) { _ in kind }
         let rows = console.rows(console.form(device: .current), status: StatusInks())
         #expect(rows.rows(.stream).map(\.id).prefix(4) == ["xbox_resolution", "list_fps", "seekbar_bitrate_kbps", "ps_auto_bitrate"])
         #expect(!SettingsTab.on(.xbox).flatMap(rows.rows).contains { $0.id == "ps_microphone" })
+        let screen = StreamDevice(pixelWidth: 1920, pixelHeight: 1080, maxFramesPerSecond: 60, decodable: [.h264])
+        #expect(XboxPrefs.sizes.map { XboxSettings.sizeName($0, console.form(device: screen)) } == ["Automatic", "720p", "Native (1920 × 1080)", "1440p"])
         // The slider ends at 30 Mbit/s, locked or not, and its zones lie within it
         #expect(kind.bitrate.most(false) == 30_000 && kind.bitrate.most(true) == 30_000)
         for lines in [720, 1080, 1440] {
@@ -184,7 +187,7 @@ import Testing
         }
         // Signed in there is the player and the way out, else only the way in
         #expect(kind.own[XboxSettings.who] != nil && kind.own[XboxSettings.signOut] != nil && kind.own[XboxSettings.signIn] == nil)
-        let out = XboxSettings.kind(world("setup"), settings, defaults, fixture.actions)
+        let out = XboxSettings.kind(world("setup"), settings, defaults, fixture.actions, form)
         #expect(out.own[XboxSettings.who] == nil && out.own[XboxSettings.signOut] == nil && out.own[XboxSettings.signIn] != nil)
         #if DELOS_XBOX_CLOUD
         #expect(kind.own[XboxSettings.hours]?.progress != nil && out.own[XboxSettings.plan] == nil)

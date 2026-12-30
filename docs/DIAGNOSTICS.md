@@ -69,7 +69,8 @@ After them comes a line `An app's own settings` for each app of the profile that
 ## The rows in About
 
 Settings → About → Diagnostics has, on every side and in every build, **Keep diagnostic logs**, **Report a problem** and **Save the log … instead** (only with
-the report service), **Share diagnostic log** and **Clear diagnostic logs** (`DelosUI/DiagnosticsActions.swift`). Share puts the log together on the press; its
+the report service), **Share diagnostic log**, **Clear diagnostic logs** and the testers' **Full test**, **Interface test** and **Stream test**
+(`DelosUI/DiagnosticsActions.swift`). Share puts the log together on the press; its
 row says Reading… meanwhile.
 
 ## Debug info

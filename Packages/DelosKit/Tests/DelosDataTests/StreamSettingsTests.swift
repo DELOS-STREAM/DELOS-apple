@@ -199,9 +199,9 @@ import Testing
     func theFrameRatesFollowTheDisplay(maxFPS: Int, expected: [Int]) {
         let list = StreamChoices.frameRates(maxFramesPerSecond: maxFPS)
         #expect(list.map(\.fps) == expected)
-        // A rate the presets do not have, or a display of 144, 165 or 240 Hz, is the display's own
+        // The display's highest rate says so, whether it is a preset or not
         let natives = list.filter { if case .native = $0 { true } else { false } }
-        #expect(natives.map(\.fps) == (StreamChoices.presetFrameRates.contains(maxFPS) && maxFPS <= 120 ? [] : [maxFPS]))
+        #expect(natives.map(\.fps) == [maxFPS])
     }
 
     @Test func onlyDecodableCodecsAreOffered() {

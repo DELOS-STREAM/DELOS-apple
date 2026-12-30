@@ -176,6 +176,7 @@ struct SettingsScreen: View {
             linkHost: host, guidance: linkGuidance, transport: .current, minute: minute, gpuRevision: revision)
         #endif
         source.readingLog = readingLog
+        source.streamTest = StreamTest.shared.armed
         source.console = console?.rows(shownForm, status: colors.status)
         return source
     }

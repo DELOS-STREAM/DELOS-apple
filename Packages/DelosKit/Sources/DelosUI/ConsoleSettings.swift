@@ -55,7 +55,7 @@ struct ConsoleSettingsKind {
 /// The settings of one console model behind ``SettingsScreen``: what its rows are made from (``rows(device:status:)``) and what they do.
 @MainActor @Observable
 final class ConsoleSettings {
-    @ObservationIgnored private let makeKind: () -> ConsoleSettingsKind
+    @ObservationIgnored private let makeKind: (StreamSettingsForm) -> ConsoleSettingsKind
     let settings: PlayStationSettings
     let ps5: Bool?
     @ObservationIgnored let actions: ShellActions
@@ -77,12 +77,13 @@ final class ConsoleSettings {
     /// Internet play's rows: a PS5's only (a PS4 keeps the LAN path).
     nonisolated static let internetRows: Set<String> = [internetPlay, "ps_internet_handover", psnSignOut]
 
-    var kind: ConsoleSettingsKind { makeKind() }
-    var side: PlatformSide { kind.side }
+    var kind: ConsoleSettingsKind { makeKind(form(device: StreamDevice.last ?? .current)) }
+    let side: PlatformSide
 
-    /// [ps5]: a PlayStation's model. [kind]: made anew for every drawing, since an XBOX's rows follow its account.
-    init(settings: PlayStationSettings, ps5: Bool? = nil, actions: ShellActions, supportsHDR: Bool = PlayStationStreamTarget.supportsHDR,
-         kind: @escaping () -> ConsoleSettingsKind) {
+    /// [ps5]: a PlayStation's model. [kind]: made anew for every drawing, since an XBOX's rows follow its account; it gets ``form(device:)``.
+    init(_ side: PlatformSide, settings: PlayStationSettings, ps5: Bool? = nil, actions: ShellActions, supportsHDR: Bool = PlayStationStreamTarget.supportsHDR,
+         kind: @escaping (StreamSettingsForm) -> ConsoleSettingsKind) {
+        self.side = side
         self.settings = settings
         self.ps5 = ps5
         self.actions = actions
@@ -91,7 +92,7 @@ final class ConsoleSettings {
     }
 
     static func playStation(ps5: Bool, settings: PlayStationSettings? = nil, actions: ShellActions, supportsHDR: Bool = PlayStationStreamTarget.supportsHDR) -> ConsoleSettings {
-        ConsoleSettings(settings: settings ?? PlayStationSettings(ps5: ps5), ps5: ps5, actions: actions, supportsHDR: supportsHDR) { .playStation(ps5: ps5) }
+        ConsoleSettings(.playStation, settings: settings ?? PlayStationSettings(ps5: ps5), ps5: ps5, actions: actions, supportsHDR: supportsHDR) { _ in .playStation(ps5: ps5) }
     }
 
     /// The PSN sign-in changed elsewhere.
@@ -105,7 +106,7 @@ final class ConsoleSettings {
 
     /// Everything its rows are made from now. [form]: ``form(device:)`` with what the rows show beside it.
     func rows(_ form: StreamSettingsForm, status: StatusInks) -> ConsoleRows {
-        let kind = kind, lines = settings.height, unlocked = settings.unlockBitrate
+        let kind = makeKind(form), lines = settings.height, unlocked = settings.unlockBitrate
         return ConsoleRows(
             side: kind.side, hidden: kind.hidden, help: kind.help, gyroAimHeld: kind.gyroAimHeld, addLabel: kind.add.label, own: kind.own, form: form,
             values: Dictionary(uniqueKeysWithValues: ConsoleRows.keys.compactMap { key in settings.stored(key).map { (key, $0) } }),
@@ -281,6 +282,8 @@ struct ConsoleRows: Equatable, Sendable {
     func names(_ key: String) -> [String] {
         switch key {
         case "video_format": ["H.264", "HEVC"]
+        case "list_resolution": PlayStationSettingsHelp.sizes.map { form.nativeName($0) ?? AspectRatios.name($0) }
+        case "list_fps": Self.choices(key).map { Int($0).map(form.rateName) ?? $0 }
         case "frame_pacing": [L("pacing_fast_vsync"), L("pacing_latency"), L("pacing_balanced"), L("pacing_smoothness")]
         case "ps_audio_buffer": [L("ps_settings_audio_buffer_low"), L("ps_settings_audio_buffer_normal"), L("ps_settings_audio_buffer_high")]
         case "ps_gyro_aim": [L("ps_settings_gyro_aim_off"), gyroAimHeld, L("ps_settings_gyro_aim_always")]
@@ -429,7 +432,8 @@ struct PlayStationSettingsScreen: View {
 
 /// Console-specific descriptions from Android's PsSettingsScreen.
 enum PlayStationSettingsHelp {
-    static let resolutions = ["640x360", "1280x720", "1920x1080"]
+    static let sizes = [StreamResolution(width: 640, height: 360), StreamResolution(width: 1280, height: 720), StreamResolution(width: 1920, height: 1080)]
+    static let resolutions = sizes.map(\.text)
     static func key(for setting: String) -> String? {
         switch setting {
         case "list_resolution": "ps_help_list_resolution"

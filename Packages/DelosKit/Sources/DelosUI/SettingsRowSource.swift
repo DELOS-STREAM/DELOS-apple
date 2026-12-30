@@ -14,6 +14,8 @@ struct SettingsRowSource: Equatable, Sendable {
     var hintsReset: Bool
     /// The log to share is being put together.
     var readingLog = false
+    /// The next PC stream is a stream test.
+    var streamTest = false
     /// The PC the link guidance talks about, and the guidance for it and the profile's stream.
     var linkHost: HostRecord?
     var guidance: LinkGuidance?
@@ -51,7 +53,7 @@ struct SettingsRowSource: Equatable, Sendable {
         form.nativeRows(tab) + DeviceBenchmarkSetting.rows(tab, offered: form.device.upscaler) + startup.rows(tab)
             + DevicesSetting.rows(tab) + covers.rows(tab)
             + AboutSetting.rows(tab, diagnosticLogs: diagnosticLogs, hintsReset: hintsReset)
-            + DiagnosticsActions.rows(tab, reading: readingLog) + updateRows(tab) + GameDataSetting.rows(tab)
+            + DiagnosticsActions.rows(tab, reading: readingLog, armed: streamTest) + updateRows(tab) + GameDataSetting.rows(tab)
     }
 
     /// About > Updates: DELOS for Mac only (iPhone, iPad and Apple TV update through the App Store and TestFlight).

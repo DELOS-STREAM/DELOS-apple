@@ -130,16 +130,12 @@ struct DebugInfoScreen: View {
     private var diagnosticRows: [DebugRow] {
         let handOver = DiagnosticsExport.canHandOver
         // What About lists too (``DiagnosticsActions``)
-        let shared = DiagnosticsActions.rows(.about, reading: false).map {
+        let shared = DiagnosticsActions.rows(.about, reading: false, armed: StreamTest.shared.armed).map {
             DebugRow(id: $0.id, section: .diagnostics, icon: $0.icon, label: $0.label, value: $0.value, description: $0.help, enabled: $0.enabled)
         }
         func about(_ id: String) -> [DebugRow] { shared.filter { $0.id == id } }
-        var rows = [
-            // The tests and the report above the log: a D-pad scrolls through the log's whole preview before it leaves that row
-            InterfaceTest.fullRow,
-            InterfaceTest.row,
-            StreamTest.shared.row,
-        ]
+        // The tests and the report above the log: a D-pad scrolls through the log's whole preview before it leaves that row
+        var rows = DiagnosticsActions.tests.flatMap(about)
         rows += about(DiagnosticsActions.report) + about(DiagnosticsActions.save)
         let logRow = DebugRow(id: "diag_log", section: .diagnostics, icon: Symbols.diagnosticLogs, label: L("debug_log_label"), value: .info(logValue),
             description: L("debug_log_description"), details: report.map(preview) ?? L("debug_log_preview_reading"))
@@ -214,10 +210,7 @@ struct DebugInfoScreen: View {
             feedback?.play(.open)
             rendererPopup = RowPopupState.open(row.settingRow) { _ in }
         case "diag_copy": copySummary()
-        case StreamTest.rowID: toggleStreamTest()
         case "osc_preview": go { navigator.push(.oscPreview) }
-        case InterfaceTest.fullRowID: actions.interfaceTest.startFull()
-        case InterfaceTest.rowID: actions.interfaceTest.start()
         #if DEBUG
         case "diag_test_crash": fatalError("Test crash from Debug info") // l10n-ignore
         #endif
@@ -225,19 +218,6 @@ struct DebugInfoScreen: View {
             if diagnostics.run(row.id, ready: report, cleared: { report = nil; reportRun += 1 }) { return }
             _ = lab?.activate(row.id)
         }
-    }
-
-    /// Arms the next PC stream as a stream test, or not; its results go into the log, so it needs one.
-    private func toggleStreamTest() {
-        let test = StreamTest.shared
-        guard test.armed || DiagLog.isEnabled else {
-            feedback?.play(.error)
-            actions.toasts.show(L("stream_test_needs_logs"), icon: Symbols.warning)
-            return
-        }
-        test.toggle()
-        actions.toasts.show(L(test.armed ? "stream_test_armed_toast" : "stream_test_off_toast"),
-                            icon: test.armed ? Symbols.checkCircle : Symbols.info)
     }
 
     private func pickRenderer(_ index: Int) {

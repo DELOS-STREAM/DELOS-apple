@@ -14,7 +14,7 @@ import SwiftUI
     nonisolated static let server = "xbox_server"
 
     /// What the rows of an XBOX differ in (`xboxKind`), its own rows with them.
-    static func kind(_ xbox: XboxWorld, _ settings: PlayStationSettings, _ prefs: UserDefaults, _ actions: ShellActions) -> ConsoleSettingsKind {
+    static func kind(_ xbox: XboxWorld, _ settings: PlayStationSettings, _ prefs: UserDefaults, _ actions: ShellActions, _ form: StreamSettingsForm) -> ConsoleSettingsKind {
         #if DELOS_XBOX_CLOUD
         // With what the plan gives in the cloud, or a sentence for every plan
         let best = XboxPlanPicture.of(xbox.source.player?.plan)
@@ -29,7 +29,7 @@ import SwiftUI
             help: ["ps_metered_bitrate": L("xbox_settings_metered_bitrate_help"), "ps_gyro_aim": L("xbox_settings_gyro_aim_help")],
             bitrate: .init(most: { _ in XboxPrefs.maxBitrateKbps }, sure: { XboxPrefs.sureKbps($0) }, reported: { XboxPrefs.reportedKbps($0) }, note: bitrateNote),
             gyroAimHeld: L("xbox_settings_gyro_aim_lt"), note: L("xbox_settings_note"), add: (L("xbox_add_console"), { $0.navigator.push(.xbox(.notice(.console)), focus: XboxPages.first) }),
-            own: Dictionary(uniqueKeysWithValues: ids.compactMap { id in row(id, xbox, settings).map { (id, $0) } }), list: { list($0, xbox) },
+            own: Dictionary(uniqueKeysWithValues: ids.compactMap { id in row(id, xbox, settings, form).map { (id, $0) } }), list: { list($0, xbox) },
             change: { row, step, pick in change(row, step, pick, xbox, settings, prefs, actions) })
     }
 
@@ -47,7 +47,11 @@ import SwiftUI
     static func servers(_ xbox: XboxWorld) -> (any XboxServers)? { xbox.offersCloud && xbox.source.account.signedIn == true ? xbox.servers : nil }
     #endif
 
-    static func sizeName(_ size: String) -> String { size == XboxPrefs.auto ? L("xbox_settings_resolution_auto") : "\(size)p" }
+    /// The sizes an XBOX is asked for; the one that is this screen's own says so, as in a PC's list.
+    static func sizeName(_ size: String, _ form: StreamSettingsForm) -> String {
+        guard let lines = Int(size) else { return L("xbox_settings_resolution_auto") }
+        return form.nativeName(StreamResolution(width: lines * 16 / 9, height: lines)) ?? "\(size)p"
+    }
 
     #if DELOS_XBOX_CLOUD
     /// What the resolution's help says of the cloud.
@@ -57,7 +61,7 @@ import SwiftUI
     }
     #endif
 
-    private static func row(_ key: String, _ xbox: XboxWorld, _ settings: PlayStationSettings) -> SettingRow? {
+    private static func row(_ key: String, _ xbox: XboxWorld, _ settings: PlayStationSettings, _ form: StreamSettingsForm) -> SettingRow? {
         func row(_ icon: String, _ label: String, _ help: String, _ value: SettingValue, progress: Double? = nil) -> SettingRow {
             var row = SettingRow(id: key, tab: .stream, section: "", icon: icon, label: L(label), value: value, help: help)
             row.progress = progress
@@ -66,7 +70,7 @@ import SwiftUI
         let signedIn = xbox.source.account.signedIn == true
         switch key {
         case XboxPrefs.size:
-            let names = XboxPrefs.sizes.map(sizeName), at = XboxPrefs.sizes.firstIndex(of: settings.string(key)) ?? 0
+            let names = XboxPrefs.sizes.map { sizeName($0, form) }, at = XboxPrefs.sizes.firstIndex(of: settings.string(key)) ?? 0
             var help = L("xbox_settings_resolution_help")
             #if DELOS_XBOX_CLOUD
             if xbox.offersCloud { help += "\n\n\(planHelp(.of(xbox.source.player?.plan)))" }
@@ -149,7 +153,7 @@ struct XboxSettingsScreen: View {
         private let xbox: XboxWorld, actions: ShellActions
         private(set) lazy var console: ConsoleSettings = {
             let prefs = XboxPrefs.prefs(), settings = PlayStationSettings(defaults: prefs)
-            return ConsoleSettings(settings: settings, actions: actions, supportsHDR: false) { [xbox, actions] in XboxSettings.kind(xbox, settings, prefs, actions) }
+            return ConsoleSettings(.xbox, settings: settings, actions: actions, supportsHDR: false) { [xbox, actions] in XboxSettings.kind(xbox, settings, prefs, actions, $0) }
         }()
         init(_ xbox: XboxWorld, _ actions: ShellActions) { (self.xbox, self.actions) = (xbox, actions) }
     }
