@@ -268,4 +268,22 @@ final class TouchTests: XCTestCase {
 
     func testTheSidesTurnAfterTheScreenLeftUnderAFinger() { sides("w9 accept w6 back w8 nexttab w5 nexttab w5 nexttab", back: 10) }
     func testTheSidesTurnAfterAMenuOpenedOverAFinger() { sides("w9 options w3 back w10 nexttab w5 nexttab w5 nexttab", back: 8) }
+
+    /// With DELOS Geranos the stream menu's swipe begins in the free middle of the bottom edge alone: under the stick and among the right hand's buttons a swipe is the game's.
+    func testTheStreamMenusSwipeBeginsInTheFreeMiddle() throws {
+        for (layout, others) in [("clean", [0.1, 0.83]), ("action", [0.1]), ("gamepad", [0.25])] {
+            launch("stream", ["-hint_done_stream", "YES", "-hint_done_stream_menu", "YES", "-DelosDemoStreamStats", "off",
+                              "-DelosDemoStreamSettings", "checkbox_geranos=true seekbar_geranos_opacity=100 list_geranos_layout=\(layout)"])
+            rest(9)
+            func swipe(_ x: Double, up: Double = 14) { drag(CGPoint(x: window.width * x, y: window.height - up), y: -window.height * 0.35) }
+            for x in others {
+                swipe(x)
+                XCTAssertFalse(any("Resume").waitForExistence(timeout: 1.5), "\(layout) \(x)")
+            }
+            // On an iPhone L3 and R3 of the gamepad fill the middle: the place is above them
+            if layout == "gamepad", window.height < 500 { swipe(0.5, up: 85) } else { swipe(0.4) }
+            XCTAssertTrue(any("Resume").waitForExistence(timeout: 4), "\(layout): the free middle")
+            app.terminate()
+        }
+    }
 }
