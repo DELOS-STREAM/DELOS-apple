@@ -165,7 +165,16 @@ final class TouchTests: XCTestCase {
         drag(middle(row), y: window.height * 0.25)
         rest(1)
         XCTAssertTrue(row.exists, "a drag presses nothing")
-        if window.height < 500 { XCTAssertGreaterThan(row.frame.minY - low.minY, 10, "the rows scroll from \(before)") }
+        if window.height < 500 {
+            // Low and narrow (the tent) has no room for all of them; on an iPhone they have to fit
+            if window.width < 700 {
+                XCTAssertGreaterThan(row.frame.minY - low.minY, 10, "the rows scroll from \(before)")
+            } else {
+                let rows = buttons("Play from the c") + buttons("Download to the console")
+                XCTAssertEqual(rows.count, 4)
+                XCTAssertTrue(rows.allSatisfy { window.contains($0.frame) }, "every row is there without a scroll")
+            }
+        }
         let pressed = buttons("Play from the console").last { window.contains(self.middle($0)) }
         at(middle(pressed ?? row)).tap()
         rest(1.5)
