@@ -60,6 +60,7 @@ struct DebugInfoScreen: View {
                 }
             }
             .coordinateSpace(.named(Self.rendererSpace))
+            .wavesStill(under: rendererPopup != nil)
             .screenModal(rendererPopup?.focus)
             .onAppear {
                 navigator.takeInput(focus) { command in capture(command) }
@@ -494,8 +495,7 @@ struct DebugInfoScreen: View {
             }
             .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
                 GeometryReader { proxy in
-                    let anchor = (focus.focused as? String).flatMap { anchors[$0] }
-                    SettingsFocusPlate(anchor: anchor, in: proxy)
+                    SettingsFocusPlate(focus.focused as? String, anchors, in: proxy)
                 }
             }
             // Room for the focused row's scale and glow, which the scroll view would cut

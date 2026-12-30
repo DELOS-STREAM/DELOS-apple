@@ -16,7 +16,7 @@ enum Motion {
     /// CSS `ease-in-out` (Android `Motion.EaseInOut`, ui/Motion.kt:41): a breathing gap closing.
     static let easeInOut = CubicBezier(0.42, 0, 0.58, 1)
 
-    /// The online pulse (`.online-ring`, Android's `pulse` and `focusPulse`): one wave every 2.4 s, eased out; 0 as a wave
+    /// The online pulse (`.online-ring`, Android's `pulse`): one wave every 2.4 s, eased out; 0 as a wave
     /// starts, 1 as it ends. The ring grows with it and fades as `1 - wave`.
     static func onlinePulse(at date: Date) -> Double {
         easeOut(date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4)

@@ -1,4 +1,5 @@
 #if DELOS_XBOX_CLOUD
+import DelosMercury
 import CryptoKit
 import DelosInput
 import DelosXbox
@@ -311,10 +312,9 @@ private struct CloudWayRow: View {
             ZStack {
                 shape.fill(colors.text.opacity(0.05).color)
                 ZStack {
-                    shape.fill(colors.fill.opacity(0.34).color)
-                    shape.strokeBorder(colors.accent.color, lineWidth: stage.px(4))
+                    shape.fill(colors.fill.opacity(0.34).color).opacity(lit ? 1 : 0)
+                    FocusBorder(corner: stage.px(26), band: 4, drops: Mercury.letter, shown: lit)
                 }
-                .opacity(lit ? 1 : 0)
                 .animation(LightLook.on || reduced ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: lit)
             }
         }

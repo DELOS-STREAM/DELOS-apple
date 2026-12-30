@@ -810,6 +810,7 @@ private struct ArtworkSheetLayer: View {
                     tab: model.tab, filters: model.filters, images: model.images?.count, total: model.total, refreshing: model.refreshing),
                 focus: model.sheetFocus, onChange: { model.filtersByTab[model.tab] = $0 }, onReset: onReset, onClose: onClose,
                 optionsMax: optionsMax)
+                .wavesOver()
                 .frame(width: stage.px(stage.width - left - right))
                 .duoTravel("sheet", wraps: true, anchor: .topTrailing)
                 .offset(x: stage.px(left), y: stage.px(top))

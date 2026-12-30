@@ -1,3 +1,4 @@
+import DelosMercury
 import Observation
 import SwiftUI
 
@@ -105,9 +106,9 @@ struct SettingsRowPlate: View {
 
     var body: some View {
         RowPlateFill()
-            .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
             .background { GeometryReader { PlateGlow(size: $0.size, tint: tint) } }
             .opacity(focused ? 1 : 0)
+            .overlay { FocusBorder(corner: stage.px(24), band: 3, drops: Mercury.row, color: tint, shown: focused) }
     }
 }
 
@@ -150,13 +151,15 @@ private struct RowPlateFill: View {
 struct PlateSurface: View {
     let size: CGSize
     let tint: RGBA?
-    @Environment(\.delosColors) private var colors
+    /// The row it is on (``FocusBorder/key``), and whether a row has it at all.
+    let row: String?
+    let shown: Bool
     @Environment(\.stage) private var stage
 
     var body: some View {
         DuoSized(rest: size) { size in
             RowPlateFill()
-                .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
+                .overlay { FocusBorder(corner: stage.px(24), band: 3, drops: Mercury.row, color: tint, shown: shown, key: row) }
                 .background { PlateGlow(size: size, tint: tint) }
                 .frame(width: size.width, height: size.height)
         }
@@ -200,12 +203,13 @@ struct SettingsRows<Content: View>: View {
         let anchors: [String: SettingsRowAnchor]
         let proxy: GeometryProxy
 
-        var body: some View { SettingsFocusPlate(anchor: (focus.focused as? String).flatMap { anchors[$0] }, in: proxy) }
+        var body: some View { SettingsFocusPlate(focus.focused as? String, anchors, in: proxy) }
     }
 }
 
 /// Lives in the scrolling content's coordinate system: scrolling carries the plate with its target row.
 struct SettingsFocusPlate: View {
+    let row: String?
     let target: CGRect?
     let entrance: EntrancePresentation?
     let pressed: Bool
@@ -223,8 +227,10 @@ struct SettingsFocusPlate: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
 
-    /// The plate on the focused row of [anchor] (nil: no row has the focus), in the scrolling content's [proxy].
-    init(anchor: SettingsRowAnchor?, in proxy: GeometryProxy) {
+    /// The plate on the focused row [id] of [anchors] (nil: no row has the focus), in the scrolling content's [proxy].
+    init(_ id: String?, _ anchors: [String: SettingsRowAnchor], in proxy: GeometryProxy) {
+        let anchor = id.flatMap { anchors[$0] }
+        row = id
         target = anchor.map { SettingsPlateGeometry.target(proxy[$0.bounds]) }
         entrance = anchor?.entrance
         pressed = anchor?.pressed == true
@@ -235,7 +241,7 @@ struct SettingsFocusPlate: View {
         let follows = duo != rested, _ = ended
         Group {
             if let frame = target ?? previous {
-                PlateSurface(size: frame.size, tint: tint)
+                PlateSurface(size: frame.size, tint: tint, row: row, shown: target != nil)
                     // The row's press, on the row's own spring (``View/pressLook(_:)``): plate, ring and row squeeze as one
                     .scaleEffect(SettingsPlateGeometry.pressScale(pressed: pressed))
                     .animation(.focusScale(pressed: pressed, reduced: reduced), value: pressed)

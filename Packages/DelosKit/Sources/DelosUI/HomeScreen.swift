@@ -366,6 +366,7 @@ struct HomeScreen: View {
         }
         .erased()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .wavesStill(under: sheetOpen)
         .screenModal(sheetOpen ? sheetFocus : overview?.focus ?? duoLink.pictures?.focus)
         // iPhone Duo: the library's filter is in the rail
         .duoRailActions(duo?.rail != nil && offeredNow && overview == nil
@@ -759,6 +760,7 @@ struct HomeScreen: View {
             LibraryFilterSheet(
                 state: LibraryFilterState(filters: choices, games: games, matching: matching), focus: sheetFocus,
                 onEdit: { $0(&draft.filters) }, onReset: resetChoices, onConfirm: confirmSheet)
+                .wavesOver()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // Centred in the content area, clear of the status bar and the hint bar (FilterModal.kt, L1–L2)
                 .contentAreaPadding()
@@ -2570,8 +2572,6 @@ private struct Cover: View, Equatable {
         .erased()
         .frame(width: size.width, height: size.height)
         .clipShape(shape)
-        // The online pulse of the start screen, around the selected game (`focusPulse`), inside the scaled layer
-        .background { if focused, !LightLook.on { FocusPulse(corner: geometry.corner, copy: copy) } }
         // Android's TILE_FOCUS_SCALE; the wide first cover grows only to the left, so it never covers its neighbour. The
         // ring is `FocusRing(5, 5)` with the gap in the background color, the glow `FocusGlow(30, 80, -18)`
         .modifier(CoverLook(focused: focused, corner: geometry.corner, wide: wide, turn: turn))
@@ -2644,48 +2644,6 @@ enum HomeHintAim {
         let s = CoverGeometry.focusScale
         let w = laid.width * s, h = laid.height * s
         return CGRect(x: wide ? laid.maxX - w : laid.midX - w / 2, y: laid.midY - h / 2, width: w, height: h)
-    }
-}
-
-/// The online pulse (`focusPulse`, `.online-ring`) of a rounded element: a 2 px outline in the third accent starts just
-/// outside the focus ring, grows outwards by 26 stage pixels and fades, every 2.4 s.
-private struct FocusPulse: View {
-    let corner: Double
-    /// Drawn inside a layer effect (a mirror or a lifted copy): the timeline, which a layer effect can draw.
-    var copy = false
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-    @Environment(\.reducedMotion) private var reduceMotion
-
-    var body: some View {
-        if copy || reduceMotion { timeline } else { outline }
-    }
-
-    /// The same outline played by Core Animation (``PulseOutline``), in a frame grown by its farthest reach.
-    private var outline: some View {
-        let reach = stage.px(36 + 2)
-        let stage = stage
-        let corner = corner
-        return PulseOutline(shape: { wave, size in
-            let offset = 10 + 26 * wave
-            let rect = CGRect(origin: .zero, size: size).insetBy(dx: reach - stage.px(offset + 2), dy: reach - stage.px(offset + 2))
-            let path = RoundedRectangle(cornerRadius: stage.px(corner + offset + 1)).inset(by: stage.px(2) / 2).path(in: rect)
-            return (path, 0.7 * (1 - wave))
-        }, color: colors.accent2, lineWidth: stage.px(2))
-        .padding(-reach)
-        .allowsHitTesting(false)
-    }
-
-    private var timeline: some View {
-        TimelineView(.ambient(paused: reduceMotion)) { timeline in
-            let wave = Motion.onlinePulse(at: timeline.date)
-            // From just outside the focus ring (5 px gap + 5 px ring) outwards
-            let offset = 10 + 26 * wave
-            RoundedRectangle(cornerRadius: stage.px(corner + offset + 1))
-                .strokeBorder(colors.accent2.opacity(0.7 * (1 - wave)).color, lineWidth: stage.px(2))
-                .padding(-stage.px(offset + 2))
-        }
-        .allowsHitTesting(false)
     }
 }
 

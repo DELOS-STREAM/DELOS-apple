@@ -1,3 +1,4 @@
+import DelosMercury
 /// The spacing rule of every focusable element (docs/ENGINEERING_RULES.md, "Focus never touches the neighbour"; Android
 /// `ui/FocusSpacing.kt`): a focused element's growth and ring never touch or overlap the next element. Between two focusable
 /// siblings, on the axis they are neighbours on, there is at least twice the reach of a focused one (the one leaving and the
@@ -76,6 +77,14 @@ struct FocusLook: Equatable, Sendable {
     var outset = 0.0
     var band = 0.0
     var ringScales = true
+    /// The share of a whole drop of its liquid ring (``Mercury``); nil: the largest that keeps ``Mercury/air`` of the focus air.
+    var drops: Double?
+
+    /// The ``reach(_:)`` with the ring's highest drop on it: it runs into the focus air, but leaves at least ``Mercury/air`` of it, and in a
+    /// dense group touches neither a neighbour nor the list's clip.
+    func tip(_ size: Double) -> Double {
+        reach(size) + (band > 0 ? Mercury.past(band: (ringScales ? scale : 1) * band, drops: drops ?? Mercury.fitting(band)) : 0)
+    }
 
     /// The reach toward a neighbour of an element [size] long along that axis (an inset ring: negative).
     func reach(_ size: Double) -> Double {
@@ -120,9 +129,14 @@ struct FocusGap: Equatable, Sendable {
     var air: Double { look.air(size, gap: gap) }
 }
 
+extension Mercury {
+    /// The largest drops of a [band] wide border that leave ``air`` of the focus air.
+    static func fitting(_ band: Double) -> Double { min(1, (FocusSpacing.air - air + (0.5 - Double(film)) * band) / Double(drop)) }
+}
+
 /// The gaps between the overview's focusable siblings (``FocusSpacing``), stage pixels. The overview's ring
 /// (``View/overviewRingTarget(focused:corner:pad:scale:)``) is 4 px wide around the grown element and does not grow
-/// itself; Play and App settings carry their own ring, 4 px wide 2–6 px out, and Play's sweep band 4 px wide 7–11 px out,
+/// itself; Play and App settings carry their own ring, 4 px wide 3–7 px out, and Play's sweep band 4 px wide 7–11 px out,
 /// both inside the pill's scale.
 enum OverviewSpacing {
     /// The overview ring's width.
@@ -141,9 +155,9 @@ enum OverviewSpacing {
     static let similarScale = 1.06, similarGap = 36.0
     /// Links: 64 px pills, up to ``linkMaxWidth`` wide in any language, that grow by 5 %.
     static let linkHeight = 64.0, linkMaxWidth = 480.0, linkScale = 1.05, linkGap = 40.0
-    /// Play and App settings: 86 px pills that grow by 6 % with their ring's outer edge ``buttonRingOut`` out; Play also has its
-    /// sweep band reaching ``playReachOut`` out.
-    static let buttonScale = 1.06, buttonRingOut = 6.0, playReachOut = 11.0
+    /// Play and App settings: 86 px pills that grow by 6 % with their ring ``buttonGap`` out, its outer edge ``buttonRingOut`` out; Play also has
+    /// its sweep band reaching ``playReachOut`` out.
+    static let buttonScale = 1.06, buttonGap = 3.0, buttonRingOut = 7.0, playReachOut = 11.0
     /// Their look (Android `OverviewGaps.BUTTONS`): 1.06, and Play's sweep band 7–11 px outside the pill, inside its scale; a
     /// breathing ``FocusRow`` resting ``buttonsGap`` (at the focus air), ``buttonHeight`` high.
     static let buttonLook = FocusLook(scale: buttonScale, outset: 7, band: 4)

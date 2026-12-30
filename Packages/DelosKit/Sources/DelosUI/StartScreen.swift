@@ -1187,6 +1187,8 @@ public struct DelosRoot: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     /// Low Power Mode is on: the edges fade without their blur (``EdgeDissolve``; Android's Battery Saver).
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    /// The moving focus borders (``FocusBorder``).
+    @State private var waves = FocusWaves()
     #if os(tvOS)
     @Namespace private var focusScope
     @Environment(\.resetFocus) private var resetFocus
@@ -1442,6 +1444,9 @@ public struct DelosRoot: View {
                     // The scrim of the side menu or a dialog blurs the screen under it; while a touch drag moves the side menu, by
                     // its progress
                     .modifier(LayerBackdropBlur(active: sideMenu != nil || layers.blursScreen, progress: sideProgress))
+                    // The focus border moves only on the level on top: under a layer, the launch or a card it stands still as it is
+                    .wavesStill(under: sideMenu != nil || layers.isOpen || actions.connection.portal != nil || offerShown || router.updateCard() != nil
+                        || actions.hints.hint != nil)
                     #if os(iOS)
                     // Touch: a drag in from the left edge opens the side menu (the controller's left menu button) and the panel
                     // follows the finger
@@ -1457,6 +1462,7 @@ public struct DelosRoot: View {
                                 profile: profiles.current, pc: sidePC, playtime: router.sidePlaytime, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
                                 hidden: actions.hiddenRow(pcName: connectedPC?.name), own: ownSideMenu, progress: sideProgress)
                                 .duoLayer(\.menu)
+                                .wavesStill(under: layers.isOpen)
                         }
                         #if os(iOS)
                         // Touch: a drag to the left on the open menu closes it, the panel following the finger
@@ -1635,6 +1641,8 @@ public struct DelosRoot: View {
         .environment(\.edgeBlur, actions.interfaceTest.off == .glass ? 0
             : EdgeDissolve.sigma(appearance.edgeBlur, lowPower: lowPower, reducedMotion: systemReduceMotion || appearance.reducedMotion))
         .environment(\.glassFlat, actions.interfaceTest.off == .glass)
+        // Nothing moves over a stream's video but what the stream itself needs
+        .environment(\.focusWaves, !streamOnScreen && FocusWaves.move(reduced: systemReduceMotion || appearance.reducedMotion, light: LightLook.on, lowPower: lowPower) ? waves : nil)
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }

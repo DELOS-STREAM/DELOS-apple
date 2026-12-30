@@ -1,3 +1,4 @@
+import DelosMercury
 import DelosInput
 import SwiftUI
 #if canImport(UIKit)
@@ -350,8 +351,8 @@ private struct OptionsList: View {
         .background {
             RoundedRectangle(cornerRadius: stage.px(28))
                 .fill(colors.accent.opacity(0.17).color)
-                .overlay(RoundedRectangle(cornerRadius: stage.px(28)).strokeBorder(colors.accent.color, lineWidth: stage.px(3)))
                 .opacity(focused ? 1 : 0)
+                .overlay { FocusBorder(corner: stage.px(28), band: 3, drops: Mercury.option, shown: focused) }
         }
     }
 }

@@ -26,6 +26,8 @@ final class OverviewRing {
     private(set) var glide = RingGlide()
     /// What the ring's corner still differs from the target's by when the glide starts.
     private(set) var cornerCarry = 0.0
+    /// How often it glided on to another element: its drops rush each time (``FocusBorder/key``).
+    private(set) var moves = 0
     /// A glide is running: the host's timeline draws every frame until it is over.
     private(set) var gliding = false
     private(set) var alpha = 0.0
@@ -53,6 +55,7 @@ final class OverviewRing {
             glide = RingGlide(from: from.frame, to: next.frame, at: now, duration: Self.duration)
             cornerCarry = from.corner - next.corner
             gliding = true
+            moves += 1
             glides += 1
             let glide = glides
             Task { @MainActor in
@@ -169,11 +172,12 @@ private struct OverviewRingHost: ViewModifier {
                     // One layer as large as the page: only its path changes while the ring glides, nothing is laid out
                     TimelineView(.animation(paused: !ring.gliding)) { context in
                         if let shown = ring.shown(at: context.date.timeIntervalSinceReferenceDate) {
-                            OverviewRingShape(frame: shown.frame, corner: shown.corner, width: stage.px(OverviewSpacing.ring))
-                                .stroke(colors.accent.color, lineWidth: stage.px(OverviewSpacing.ring))
+                            let width = stage.px(OverviewSpacing.ring)
+                            GlowingBorder(corner: shown.corner + width, band: OverviewSpacing.ring, glow: 15, key: ring.moves)
+                                .frame(width: shown.frame.width + 2 * width, height: shown.frame.height + 2 * width)
+                                .position(x: shown.frame.midX, y: shown.frame.midY)
                         }
                     }
-                    .softShadow(color: colors.glow.color, radius: stage.px(15))
                     .opacity(ring.alpha * ring.share)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -182,16 +186,6 @@ private struct OverviewRingHost: ViewModifier {
     }
 }
 
-/// The ring's outline: a band [width] wide around [frame] (in the host's space), its inner corner [corner].
-private struct OverviewRingShape: Shape {
-    let frame: CGRect
-    let corner: Double
-    let width: Double
-
-    func path(in _: CGRect) -> Path {
-        RoundedRectangle(cornerRadius: corner + width / 2, style: .continuous).path(in: frame.insetBy(dx: -width / 2, dy: -width / 2))
-    }
-}
 
 // MARK: Count-up and rings
 

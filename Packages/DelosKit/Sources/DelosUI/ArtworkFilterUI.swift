@@ -1,3 +1,4 @@
+import DelosMercury
 import DelosCore
 import DelosData
 import DelosInput
@@ -28,9 +29,11 @@ struct GlideLook: Equatable, Sendable {
     /// Stage px.
     let ring: Double
     let glow: Bool
+    /// The share of a whole drop of the liquid ring (``Mercury``); nil: the largest that fits the focus air.
+    var drops: Double?
 
     /// The chips of the filter strip and the sheet (`FocusRing(3f, 3f)`, `focusScale = 1.05f`, no glow).
-    static let chip = GlideLook(scale: 1.05, ring: 3, glow: false)
+    static let chip = GlideLook(scale: 1.05, ring: 3, glow: false, drops: Mercury.chip)
     /// The toolbar's pills (`PillButton(compact = true)`: scale 1.08, ring 4, the glow of `focusLook`).
     static let pill = GlideLook(scale: 1.08, ring: 4, glow: true)
     /// The space between neighbouring chips of the Artwork screen, up to ``chipMaxWidth`` wide in any language (the longest,
@@ -42,7 +45,7 @@ struct GlideLook: Equatable, Sendable {
     func reach(width: Double) -> Double { width * (scale - 1) / 2 + 2 * ring }
 
     /// The same look as a ``FocusLook``: the ring ``ring`` wide, ``ring`` out around the scaled bounds (Android `ChipFocus.LOOK`).
-    var focusLook: FocusLook { FocusLook(scale: scale, outset: ring, band: ring, ringScales: false) }
+    var focusLook: FocusLook { FocusLook(scale: scale, outset: ring, band: ring, ringScales: false, drops: drops) }
 }
 
 extension EnvironmentValues {
@@ -111,21 +114,23 @@ struct RingGlide: Equatable {
     }
 }
 
-/// The ring around [rect] grown around its center to [scale] times its size, its stroke's middle [outset] beyond that. Only
+/// The ring around [rect] grown around its center to [scale] times its size, its outer edge [outset] beyond that. Only
 /// the scale animates (the element's spring); the bounds are those of the moment.
-private struct GlideRingShape: Shape {
+private struct GlideRingFrame<Ring: View>: View, Animatable {
     var rect: CGRect
     var scale: Double
     var outset: Double
+    @ViewBuilder let ring: Ring
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { scale }
         set { scale = newValue }
     }
 
-    func path(in _: CGRect) -> Path {
-        let dx = rect.width * (scale - 1) / 2 + outset, dy = rect.height * (scale - 1) / 2 + outset
-        return Capsule().path(in: rect.insetBy(dx: -dx, dy: -dy))
+    var body: some View {
+        ring
+            .frame(width: rect.width * scale + 2 * outset, height: rect.height * scale + 2 * outset)
+            .position(x: rect.midX, y: rect.midY)
     }
 }
 
@@ -153,12 +158,12 @@ private struct ChipGlideRing: View {
                 TimelineView(.animation(paused: !gliding)) { context in
                     // The ring lies a gap of its own width outside the element as it grows, and is that wide; at rest it is
                     // on the element's bounds themselves
-                    GlideRingShape(
+                    GlideRingFrame(
                         rect: gliding ? glide.rect(on: holder.frame, at: context.date.timeIntervalSinceReferenceDate) : holder.frame,
-                        scale: scale, outset: stage.px(1.5 * look.ring))
-                        .stroke(colors.accent.color, lineWidth: stage.px(look.ring))
+                        scale: scale, outset: stage.px(2 * look.ring)) {
+                            FocusBorder(band: look.ring, drops: look.drops, shown: target != nil, key: glides)
+                        }
                 }
-                .opacity(target == nil ? 0 : 1)
                 .animation(
                     target == nil
                         ? .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000).delay(0.07)

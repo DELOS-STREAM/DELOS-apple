@@ -1,3 +1,4 @@
+import DelosMercury
 import DelosInput
 import SwiftUI
 
@@ -423,10 +424,7 @@ private struct TextEntryCap: View {
                      : done ? palette.hide : key.quiet ? palette.quiet : palette.key).color,
                     in: RoundedRectangle(cornerRadius: stage.px(KeyRing.corner)))
         .overlay {
-            if focused {
-                RoundedRectangle(cornerRadius: stage.px(KeyRing.corner))
-                    .strokeBorder(colors.accent.color, lineWidth: stage.px(KeyRing.width))
-            }
+            FocusBorder(corner: stage.px(KeyRing.corner), band: KeyRing.width, drops: Mercury.key, shown: focused)
         }
         .contentShape(Rectangle())
         #if os(tvOS)

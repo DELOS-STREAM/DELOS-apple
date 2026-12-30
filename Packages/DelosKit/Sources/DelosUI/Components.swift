@@ -227,10 +227,9 @@ struct CircleItem: View {
             if glide == nil || leaves != nil {
                 // Ring: 5 px wide, 5 px outside the circle, the gap in the background color
                 ZStack {
-                    Circle().strokeBorder(colors.bg.color, lineWidth: stage.px(5)).padding(-stage.px(5))
-                    Circle().strokeBorder(colors.accent.color, lineWidth: stage.px(5)).padding(-stage.px(10))
+                    Circle().strokeBorder(colors.bg.color, lineWidth: stage.px(5)).padding(-stage.px(5)).opacity(focused ? 1 : 0)
+                    FocusBorder(band: 5, shown: focused, scale: 1.16).padding(-stage.px(10))
                 }
-                .opacity(focused ? 1 : 0)
             }
         }
         .background { if pulse, !LightLook.on { PulseRing(side: side) } }

@@ -72,9 +72,10 @@ WheelScroll.swift | clock | 1 | absent: the Mac's mouse wheel
 VolumeDial.swift | clock | 1 | absent: VolumeDialModel.isSupported is iPhone and iPad
 
 # Loops
+FocusWave.swift | clock | 2 | absent: no liquid focus border, the still band (FocusWaves.move)
+FocusWave.swift | shader | 1 | absent: the same gate
 HeldBlocks.swift | endless animation | 1 | off: LightLook.loops, the bars stand still; in the full look only while a direction is held
-PulseOutline.swift | endless animation | 1 | off: its callers, the start screen's PulseRing and the cover's FocusPulse, ask LightLook.on
-HomeScreen.swift | clock | 1 | off: FocusPulse, the same gate
+PulseOutline.swift | endless animation | 1 | off: its caller, the start screen's PulseRing, asks LightLook.on
 LayerBob.swift | endless animation | 1 | off: GameInfoHint.bobPaused (LightLook.loops)
 SideMenuHeader.swift | endless animation | 1 | off: SidePCDot by LightLook.loops; the colour tells the state
 StatusDot.swift | endless animation | 1 | bounded: a 14 px dot that pulses only while something is being checked

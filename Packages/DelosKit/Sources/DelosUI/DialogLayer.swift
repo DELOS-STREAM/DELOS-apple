@@ -1,3 +1,4 @@
+import DelosMercury
 import DelosInput
 import SwiftUI
 #if os(iOS)
@@ -292,7 +293,7 @@ enum DialogLayout {
     /// typing began ([held]): the other arrangement is made of new fields, which would close the keyboard when the device is folded.
     static func paired(low: Bool, fields: Int, held: Bool?) -> Bool { held ?? (low && fields == 2) }
     /// A text field's focus look (Android `FIELD_LOOK`): 84 px high, 1.05 with a 4 px ring 4 px out inside its scale.
-    static let fieldLook = FocusLook(scale: 1.05, outset: 4, band: 4)
+    static let fieldLook = FocusLook(scale: 1.05, outset: 4, band: 4, drops: Mercury.field)
     static let fieldHeight = 84.0
     /// A text field's width (Android `TextFieldPill`'s 560): centred in the card, its focus edge keeps the focus air from the card's
     /// inner edge on a compact stage too (L13), where a field across the card's whole width came within 10 px of it.

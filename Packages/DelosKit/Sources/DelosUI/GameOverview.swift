@@ -1,3 +1,4 @@
+import DelosMercury
 import DelosData
 import DelosHost
 import DelosInput
@@ -1324,9 +1325,13 @@ struct OverviewButton: View {
                 .overlay {
                     // The ring only once the pill itself has risen in (``Rise`` index 3), never ahead of it
                     if focused && active {
-                        // A 4 px band 2–6 px outside the pill, the pill's own capsule
-                        Capsule().strokeBorder(colors.accent.color, lineWidth: stage.px(4)).padding(-stage.px(OverviewSpacing.buttonRingOut))
-                            .softShadow(color: colors.glow.color, radius: stage.px(primary && reduced ? 22 : 15))
+                        // A 4 px band 3–7 px outside the pill, the pill's own capsule, the gap in the background's colour: Play is filled with
+                        // the ring's own colour, and the two would melt together
+                        ZStack {
+                            Capsule().strokeBorder(colors.bg.color, lineWidth: stage.px(OverviewSpacing.buttonGap)).padding(stage.px(OverviewSpacing.ring))
+                            GlowingBorder(band: OverviewSpacing.ring, glow: primary && reduced ? 22 : 15, scale: OverviewSpacing.buttonScale, rushes: true)
+                        }
+                        .padding(-stage.px(OverviewSpacing.buttonRingOut))
                             .matchedGeometryEffect(id: "overview-button-ring", in: ringNamespace)
                             .animation(.timingCurve(0.3, 1.22, 0.42, 1, duration: 0.56), value: focused)
                         if primary && scenePhase == .active && !covered && !reduced && ControllerGlyphs.shared.kind != .touch { PlayPerimeterSweep() }
@@ -2173,7 +2178,7 @@ private struct OverviewFlightLayer: View {
                        targets: session.targets, liveHeader: session.flightSlot == nil, closeStart: session.closeStart,
                        fromCorner: stage.px(covers.corner * CoverGeometry.focusScale), toCorner: stage.px(30),
                        fromArt: session.flightFrom, toArt: session.flightTo, wide: session.wide, coverScale: covers.scale,
-                       fromOpacity: session.fromOpacity, probe: session.drawn, progress: session.flight)
+                       fromOpacity: session.fromOpacity, probe: session.drawn, flying: !session.landed && !session.handedBack, progress: session.flight)
             // One layer: handed back, it fades out over the card as a whole (each part fading by itself let its black shadow fill
             // darken the card under it halfway through)
             .compositingGroup()
@@ -2212,9 +2217,12 @@ struct OverviewFlight: View {
     var fromOpacity = 1.0
     /// Notes the progress each drawn frame had.
     var probe: FlightProbe?
+    /// It has not landed yet: at rest nothing draws its border.
+    var flying = true
     let progress: Double
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
+    @Environment(\.focusWaves) private var waves
 
     var body: some View {
         let path = FlightPath(from: from, to: to, back: back, targets: targets, liveHeader: liveHeader, closeStart: closeStart, lift: stage.px(OverviewMotion.arc),
@@ -2238,8 +2246,13 @@ struct OverviewFlight: View {
             let gap = stage.px(CoverGeometry.ringGap * CoverGeometry.focusScale), band = stage.px(CoverGeometry.ring * CoverGeometry.focusScale)
             ZStack {
                 clip.outset(gap / 2).stroke(colors.bg.color, lineWidth: gap)
-                clip.outset(gap + band / 2).stroke(colors.accent.color, lineWidth: band)
+                // The card's drops fly along and are handed back where they are then; what casts the glow is as wide as their film
+                let film = waves == nil ? band : band * (0.5 + Double(Mercury.film))
+                clip.outset(gap + film / 2).stroke(colors.accent.color, lineWidth: film)
                     .softShadow(color: colors.glow.color.opacity(1 - p), radius: stage.px(30))
+                if waves != nil, flying {
+                    FlightBorder(path: path, fromCorner: fromCorner, toCorner: toCorner, outset: gap + band, progress: progress)
+                }
             }
             .opacity(1 - p)
         }
@@ -2337,6 +2350,28 @@ private struct FlightClip: Shape {
         // The spring may pass its end a little; the corners never do
         return RoundedRectangle(cornerRadius: Motion.lerp(fromCorner, toCorner, min(max(progress, 0), 1)) + outset, style: .continuous)
             .path(in: path.frame(progress).insetBy(dx: -outset, dy: -outset))
+    }
+}
+
+/// The flying cover's liquid border (``FocusBorder``), its outer edge [outset] points outside the cover as ``FlightClip`` has it in this frame.
+private struct FlightBorder: View, Animatable {
+    let path: FlightPath
+    let fromCorner: Double
+    let toCorner: Double
+    let outset: Double
+    var progress: Double
+
+    nonisolated var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        let frame = path.frame(progress).insetBy(dx: -outset, dy: -outset)
+        FocusBorder(corner: Motion.lerp(fromCorner, toCorner, min(max(progress, 0), 1)) + outset, band: CoverGeometry.ring * CoverGeometry.focusScale,
+                    drops: Mercury.fitting(CoverGeometry.ring), flies: true)
+            .frame(width: frame.width, height: frame.height)
+            .position(x: frame.midX, y: frame.midY)
     }
 }
 

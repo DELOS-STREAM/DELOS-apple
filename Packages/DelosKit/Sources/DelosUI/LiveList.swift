@@ -1,3 +1,4 @@
+import DelosMercury
 import SwiftUI
 
 /// An entry of a ``RowList``: its label, what goes with it ([detail], quieter) and a measured value. [enabled] false: it is only shown.
@@ -199,8 +200,8 @@ struct LiveList: View {
         .contentShape(Rectangle())
         .background {
             RoundedRectangle(cornerRadius: stage.px(28)).fill(colors.accent.opacity(0.17).color)
-                .overlay(RoundedRectangle(cornerRadius: stage.px(28)).strokeBorder(colors.accent.color, lineWidth: stage.px(3)))
                 .opacity(focused ? 1 : 0)
+                .overlay { FocusBorder(corner: stage.px(28), band: 3, drops: Mercury.option, shown: focused) }
         }
     }
 }

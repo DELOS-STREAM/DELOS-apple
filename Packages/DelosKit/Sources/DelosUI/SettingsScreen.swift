@@ -237,6 +237,7 @@ struct SettingsScreen: View {
         }
         .coordinateSpace(.named(Self.space))
         // The rows cannot take the system focus (tvOS) while the list of values or the search is open
+        .wavesStill(under: popup != nil)
         .screenModal(searchFocus ?? popup?.focus)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: form.settings) { _, now in store.save(now, profile: profileID) }

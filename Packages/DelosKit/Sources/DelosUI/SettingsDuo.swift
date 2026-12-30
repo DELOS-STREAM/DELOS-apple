@@ -450,7 +450,7 @@ struct DuoRows<Content: View>: View {
             let inset = rows.filter(\.inset).compactMap { anchors[$0.id] }
             if !inset.isEmpty { GeometryReader { proxy in DuoInsetBox(frame: inset.map { proxy[$0.bounds] }.reduce(.null) { $0.union($1) }) } }
             if let on, let focused = anchors[on], let plate = anchors[DuoRowsLayout.plate] {
-                GeometryReader { DuoFocusPlate(frame: $0[plate.bounds], row: focused, shown: row != nil) }
+                GeometryReader { DuoFocusPlate(frame: $0[plate.bounds], id: on, row: focused, shown: row != nil) }
             }
         }
         .animation(opening, value: row)
@@ -577,6 +577,7 @@ extension View {
 /// The focus plate where ``DuoRowsLayout`` has it in this frame: it is on its way there already, so nothing here may animate its place or its size.
 private struct DuoFocusPlate: View {
     let frame: CGRect
+    let id: String
     let row: SettingsRowAnchor
     let shown: Bool
     /// The entrances of its rows that have ended (``EntrancePresentation/whenFinished(_:)``).
@@ -585,7 +586,7 @@ private struct DuoFocusPlate: View {
 
     var body: some View {
         let _ = ended
-        PlateSurface(size: frame.size, tint: row.tint)
+        PlateSurface(size: frame.size, tint: row.tint, row: id, shown: shown)
             // The row's press, on the row's own spring (``View/pressLook(_:)``)
             .animation(.focusScale(pressed: row.pressed, reduced: reduced)) { $0.scaleEffect(SettingsPlateGeometry.pressScale(pressed: row.pressed)) }
             .position(x: frame.midX, y: frame.midY)

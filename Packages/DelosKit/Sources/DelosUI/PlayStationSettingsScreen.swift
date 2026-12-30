@@ -164,6 +164,7 @@ struct PlayStationSettingsScreen: View {
         }
         .erased()
         .coordinateSpace(.named(Self.space))
+        .wavesStill(under: popup != nil)
         .screenModal(searchFocus ?? popup?.focus)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: focus.focused) { _, now in

@@ -284,8 +284,13 @@ private struct MirroredDissolveItem<Mirror: View>: ViewModifier {
     @Environment(\.focusPlace) private var place
     @State private var inStrip = false
 
-    @ViewBuilder
+    /// The moving border lies over both the live item and its mirror: the live one's, drawn outside its own hiding.
     func body(content: Content) -> some View {
+        dissolved(content.environment(\.liftsBorders, true), mirror.environment(\.liftsBorders, true).transformPreference(LiftedBorders.self) { $0 = [] })
+            .modifier(LiftsBorders())
+    }
+
+    @ViewBuilder private func dissolved(_ content: some View, _ mirror: some View) -> some View {
         if let dissolve, let spot, let place {
             // From the row's spot (``ScrollSpot``): no geometry read, and a layered glide's frames are followed. Only an item near an
             // edge has its mirror; what changes on every frame (where it lies in the strips) is read by the two leaf modifiers
@@ -298,7 +303,7 @@ private struct MirroredDissolveItem<Mirror: View>: ViewModifier {
                     if inStrip {
                         mirror.environment(\.dissolveMirrored, false)
                             .environment(\.scrollDissolve, nil)
-                            .modifier(SpottedMirror(dissolve: spotted))
+                                            .modifier(SpottedMirror(dissolve: spotted))
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
@@ -311,7 +316,7 @@ private struct MirroredDissolveItem<Mirror: View>: ViewModifier {
                 .overlay {
                     if inStrip {
                         mirror.environment(\.dissolveMirrored, false)
-                            .dissolvedItem(dissolve, room: room, displayScale: displayScale)
+                                            .dissolvedItem(dissolve, room: room, displayScale: displayScale)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
@@ -412,6 +417,7 @@ private extension View {
                 return effect.dissolved(passes, stays: stays && to > 0 && from < length)
             }
             .padding(-room)
+            .modifier(LiftsBorders())
     }
 }
 

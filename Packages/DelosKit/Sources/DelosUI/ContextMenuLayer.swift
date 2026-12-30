@@ -1,3 +1,4 @@
+import DelosMercury
 import SwiftUI
 
 extension DelosColors {
@@ -227,7 +228,7 @@ private struct MenuCard: View {
         .backgroundPreferenceValue(MenuRowEntrances.self) { entrances in
             GeometryReader { _ in
                 if let focusedIndex {
-                    RowPlate(color: danger ? colors.menuDanger : colors.accent)
+                    RowPlate(color: danger ? colors.menuDanger : colors.accent, row: focusedIndex)
                         .frame(height: stage.px(L.rowHeight))
                         .padding(.horizontal, stage.px(10))
                         .offset(y: stage.px(6 + Double(focusedIndex) * (L.rowHeight + L.rowGap)))
@@ -242,13 +243,19 @@ private struct MenuCard: View {
 /// The plate of the focused row: the color at 17 %, a 3 px ring and a soft glow around it.
 private struct RowPlate: View {
     let color: RGBA
+    var row: Int?
     @Environment(\.stage) private var stage
+
+    private func border(_ part: FocusBorder.Part) -> FocusBorder {
+        FocusBorder(corner: stage.px(ContextMenuLayout.rowRadius), band: ContextMenuLayout.rowRing, drops: Mercury.menuRow, color: color, key: row, part: part)
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(ContextMenuLayout.rowRadius), style: .continuous)
         shape.fill(color.opacity(0.17).color)
-            .overlay { shape.strokeBorder(color.color, lineWidth: stage.px(ContextMenuLayout.rowRing)) }
+            .overlay { border(.under) }
             .softShadow(color: color.opacity(0.45).color, radius: stage.px(10))
+            .overlay { border(.metal) }
             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.rowFocus / 1000), value: color)
     }
 }

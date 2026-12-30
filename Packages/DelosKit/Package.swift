@@ -291,9 +291,12 @@ let package = Package(
         .target(name: "CDelosIOKit", linkerSettings: [.linkedFramework("IOKit", .when(platforms: [.iOS]))]),
         .target(name: "DelosShelf", swiftSettings: strict),
         .target(name: "DelosData", dependencies: ["DelosHost", "DelosMedia", "DelosInput", "DelosPlayStation"], swiftSettings: strict),
+        // The liquid focus border's drops and mesh, worked out 60 times a second while a border runs: optimized in Debug builds too, as the media
+        // pipeline is (a settings row's took 2.4 ms unoptimized, 0.04 ms optimized).
+        .target(name: "DelosMercury", swiftSettings: strict + [.unsafeFlags(["-O"])]),
         .target(
             name: "DelosUI",
-            dependencies: ["DelosData", "DelosInput", "DelosMedia", "DelosPlayStation", "DelosShelf"] + (xbox ? ["DelosXbox"] : []),
+            dependencies: ["DelosData", "DelosInput", "DelosMedia", "DelosMercury", "DelosPlayStation", "DelosShelf"] + (xbox ? ["DelosXbox"] : []),
             // The bundled artwork of DELOS's own entries is copied as it is (`process` would flatten the four folders of the same file names)
             resources: [.process("Resources"), .copy("Artwork")],
             swiftSettings: strict + xboxParts,

@@ -18,6 +18,8 @@ final class GlideRing {
     /// How much its element is seen on its way between two layouts of iPhone Duo.
     private(set) var carried = 1.0
     private(set) var entrance: EntrancePresentation?
+    /// How often the ring glided on: its drops rush each time (``FocusBorder/key``).
+    private(set) var glides = 0
     let focusScale: Double
     let ring: Double
     let gap: Double
@@ -40,6 +42,7 @@ final class GlideRing {
         self.entrance = entrance
         guard frame != .zero else { return }
         if alpha > 0, shown != nil, !reduced, !travels, entrance?.active != true {
+            glides += 1
             withAnimation(.timingCurve(0.3, 1.22, 0.42, 1, duration: Motion.ring / 1000)) { shown = frame }
         } else {
             shown = frame
@@ -123,7 +126,7 @@ private struct GlideRingHost: ViewModifier {
             .environment(\.entrancePresentation, nil)
             .background(alignment: .topLeading) {
                 if let rect = model.shown, model.alpha > 0 {
-                    CircleFocusRing(size: rect.size, focusScale: focusScale, ring: ring, gap: gap)
+                    CircleFocusRing(size: rect.size, focusScale: focusScale, ring: ring, gap: gap, glides: model.glides)
                         .opacity(model.hostedAlpha)
                         .offset(x: rect.minX, y: rect.minY)
                         .allowsHitTesting(false)
@@ -137,6 +140,7 @@ private struct CircleFocusRing: View {
     let focusScale: Double
     let ring: Double
     let gap: Double
+    var glides = 0
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
 
@@ -145,7 +149,7 @@ private struct CircleFocusRing: View {
         let width = size.width * focusScale, height = size.height * focusScale
         ZStack {
             Circle().strokeBorder(colors.bg.color, lineWidth: g).frame(width: width + 2 * g, height: height + 2 * g)
-            Circle().strokeBorder(colors.accent.color, lineWidth: r)
+            FocusBorder(band: ring, key: glides)
                 .frame(width: RingGeometry.outerDiameter(layout: size.width, focusScale: focusScale, ring: r, gap: g),
                        height: RingGeometry.outerDiameter(layout: size.height, focusScale: focusScale, ring: r, gap: g))
         }

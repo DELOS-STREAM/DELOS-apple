@@ -606,7 +606,7 @@ struct TutorialChoiceCard: View {
                     }
                 }
                 .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-                .overlay(shape.inset(by: -stage.px(6)).stroke(colors.accent.color, lineWidth: stage.px(4)).opacity(focused ? 1 : 0))
+                .overlay { FocusBorder(corner: stage.px(TutorialInputFit.cardCorner * scale + 8), band: 4, shown: focused).padding(-stage.px(8)) }
             }
             .duoTravel(element)
             if let stack {
@@ -918,6 +918,10 @@ struct TutorialStartButton: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
+    private func border(_ part: FocusBorder.Part) -> FocusBorder {
+        FocusBorder(band: OverviewSpacing.ring, shown: focused, scale: OverviewSpacing.buttonScale, part: part)
+    }
+
     var body: some View {
         HStack(spacing: stage.px(14)) {
             SymbolView(symbol: icon, size: 32, color: colors.onAccent, filled: focused)
@@ -926,8 +930,16 @@ struct TutorialStartButton: View {
         .padding(.horizontal, stage.px(54))
         .frame(height: stage.px(86))
         .background(Capsule().fill(colors.accent.color))
-        .overlay(Capsule().inset(by: -stage.px(4)).stroke(colors.accent.color, lineWidth: stage.px(4)).opacity(focused ? 1 : 0))
+        // The overview's ring round a button: a 4 px band 3 px out, the gap in the background's colour, with its soft glow
+        .overlay {
+            ZStack {
+                Capsule().strokeBorder(colors.bg.color, lineWidth: stage.px(OverviewSpacing.buttonGap)).padding(stage.px(OverviewSpacing.ring)).opacity(focused ? 1 : 0)
+                border(.under)
+            }
+            .padding(-stage.px(OverviewSpacing.buttonRingOut))
+        }
         .softShadow(color: focused ? colors.glow.color : .clear, radius: stage.px(30))
+        .overlay { border(.metal).padding(-stage.px(OverviewSpacing.buttonRingOut)) }
         .scaleEffect(focused ? 1.06 : 1)
         .animation(Motion.spring(Motion.focus), value: focused)
         .padding(stage.px(room))

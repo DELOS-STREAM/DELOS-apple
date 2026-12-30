@@ -112,6 +112,8 @@ struct HintLiftLayer: View {
                     let r = proxy[lift.bounds]
                     lift.copy
                         .environment(\.hintLiftEnters, first != nil && lift.id != first)
+                        // The original's border under the scrim stands still, and this one as that does
+                        .wavesStill(under: true)
                         .frame(width: r.width, height: r.height)
                         .offset(x: r.minX, y: r.minY)
                         .id(lift.id)

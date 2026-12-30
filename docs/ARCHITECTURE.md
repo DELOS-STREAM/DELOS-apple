@@ -17,6 +17,7 @@ The app target (`App/`) only starts the interface. All code is in the Swift pack
 | `DelosCore` | The C streaming core `delos-common-c` (C target `CDelosCommon`) and its Swift wrapper | No |
 | `DelosMedia` | Video decoding and rendering, audio; Opus decoding (C target `COpus`) | No |
 | `DelosInput` | Controllers, keyboard, touch, rumble, motion; on iPhone and iPad IOKit's calls through the C target `CDelosIOKit` (the connection to the [Kishi haptics driver](#kishi-haptics-driver)) | No |
+| `DelosMercury` | The drops and the mesh of the [liquid focus border](#the-liquid-focus-border), pure numbers; optimized in Debug builds too | No |
 | `DelosShelf` | The recent games of the Apple TV Top Shelf, shared with the Top Shelf extension (Foundation only) | No |
 
 Modules that are still empty contain one file that names their phase.
@@ -36,6 +37,7 @@ graph LR
   CDelosCommon --> OpenSSL
   DelosInput --> DelosCore
   DelosInput --> CDelosIOKit
+  DelosUI --> DelosMercury
   DelosUI --> DelosShelf
   TopShelf --> DelosShelf
 ```
@@ -349,7 +351,8 @@ The shared patterns (Android docs/DESIGN_SYSTEM.md, "Patterns": one implementati
 
 | Pattern | Apple API | Tests |
 |---|---|---|
-| Focus air | `FocusSpacing.air`, `FocusLook.reach/minGap/clearGap/air/peakReach`, `FocusGap` | `FocusSpacingTests` |
+| Focus air | `FocusSpacing.air`, `FocusLook.reach/minGap/clearGap/air/peakReach/tip`, `FocusGap` | `FocusSpacingTests` |
+| Mercury, the liquid focus border | `FocusBorder`, `GlowingBorder`, `FocusWaves`, `View.wavesStill(under:)`, `View.wavesOver()`; `DelosMercury` ([below](#the-liquid-focus-border)) | `MercuryTests` |
 | Breathing row and column | `Breathing.swift`: `FocusRow`, `FocusColumn`, `breathingItem` (applied by `focusLook` and `ChipFocus`), `gapBefore`, `BreathingPair` with `breathingOffset` / `breathingSpace` | `BreathingTests`, `HeaderAirTests` |
 | Label slide-away | `Breathing.labelSlide(air:)`, `View.labelSlide(_:distance:duration:axis:)` | `CompactLayoutTests`, `StartFitTests` |
 | Anchored row inertia, long-press menu at rest | `AnchorRow.swift`: `RowAnchor`, `View.anchoredRow(_:position:)`, `AnchorRow.menuRest` | `AnchorRowTests` |
@@ -2660,8 +2663,33 @@ entry that no longer matches a line fails the check too.
 Focus rings are Android's `drawFocusRing`: the ring (5 px; 4 px on the profile chip) lies a gap of its own width outside the
 element and the gap is filled with the background color; the glow is a box-shadow with a spread (a cover's `0 30 80 -18`,
 the chip's `14 / 40 / -12`; `focusLook(glowSpread:gap:)`), drawn as a blurred, shrunk copy of the element's shape and
-never under the element itself (its glass would show it through). A focused cover also has the online pulse. The circles of
+never under the element itself (its glass would show it through). The circles of
 a row (`CircleRow`) share one ring that glides to the focused one over 560 ms (`GlideRing`, `glideRingHost`).
+
+### The liquid focus border
+
+Every focus border of the shell is a `FocusBorder` (Android `ui/Mercury.kt`, DESIGN_SYSTEM.md "Mercury, the liquid focus border"): a thin film of
+the accent on the band's own line, with drops that run round it, stretch and flow into each other. All its numbers are in `Mercury`.
+
+- **Motion** (`MercuryMotion`): the drops run one way only. With each change of the focus they rush like a flywheel that gets a push: they gather speed
+  softly, are fastest about 0.15 s later, as the border lands, and coast down for long. They run 1.15 rounds ahead, a round being the outline but at most
+  830 px, that of a Home circle: round a wide row they run as far and as fast as round the circle. A border that appears starts its drops on the
+  side the focus came from; one that glides on, and the cover that flies into Game info and back, take them along (`FocusWaveHub`).
+- **Size:** the share of a whole drop is `FocusLook.drops` or the call's `drops`; without one it is the largest that leaves 12 of the 24 px of
+  focus air (`Mercury.fitting`). Rows, menus, keys, chips, options, fields and the segmented switch have lower ones (`Mercury.row` and the others).
+- **Still, the plain band:** with reduced motion, in Low Power Mode, on Apple TV (`FocusWaves.move`) and over a stream, where nobody provides
+  `focusWaves`. Under another level (the side menu, a layer, the launch, a card, a hint, a row's popover, a sheet) a border stands as it is and
+  goes on afterwards: `wavesStill(under:)` on what is covered, `wavesOver()` on a popover or a sheet inside the screen.
+- **Drawing:** one mesh and one draw in a `CAMetalLayer` of its own on a display link at the effects' rate (`MercuryRenderer`), outside SwiftUI as
+  the backgrounds are. The link exists only while the border shows and rests while its level is covered. While the border changes its size
+  it is drawn with the interface's own frame (`presentsWithTransaction`), so picture and frame never part.
+- **In a dissolve layer** a platform view shows a placeholder, and the layer would be drawn anew with each frame of the drops. There the border only
+  says where it lies (`LiftedBorders`), and the item's dissolve draws it over its layer (`LiftsBorders`): at a scroll view's edge it fades and does
+  not blur. Home's covers do the same for the live cover and its mirror.
+- **Glow:** a border that casts a shadow is drawn in two parts: what casts it lies still under the film (`FocusBorder.Part.under`), so the
+  shadow is not made anew with every frame.
+- **Cost:** one frame of a cover's border takes 0.02 ms of the processor on an M-series Mac, a wide row's 0.04 ms; unoptimized it was 1 and
+  2.4 ms, so `DelosMercury` is optimized in Debug builds too.
 
 **Long rows of circles.** A row stands still in the middle while it fits with the focused ring of its first and last circle on the screen
 (`CircleRowLayout.endRoom`). Else it scrolls (`LogoScroll`): the focused circle glides to the start, its ring at the logo's left edge, the last one stops
@@ -2729,6 +2757,7 @@ one place; `-DelosLook light` or `full` forces either look in a debug build.
 |---|---|---|
 | Glass, materials | Liquid Glass | Plates (`GlassPlate`), the compact statistics too |
 | Blur of the video behind the stream menu, of the screen under a dialog, the side menu or the portal, and of what enters or leaves | yes | none (`softBlur`): the scrims and the plates carry the texts; the portal's scrim is 94 % |
+| Focus borders | liquid ([Mercury](#the-liquid-focus-border)) | the still band (`FocusWaves.move`) |
 | Focus glows, drop shadows | blurred | none (`softShadow`, `GlowDisc`, `PlateGlow`): ring, scale and plate show the focus |
 | A change of the theme or the palette | cross-fades in 600 ms | at once (`ThemeFade.runs`) |
 | Shadows under texts | blurred | sharp (`textShadow`), none under a dark text of the light theme |
@@ -2799,7 +2828,7 @@ therefore runs outside SwiftUI, looking exactly as before:
 | Contour and the shader backgrounds | `AmbientMetalBackground`: its own `CAMetalLayer` and display link at the ambient clock's rate | The fragment functions `delosAmbientContour` and `delosAmbientLights` call the same `[[stitchable]]` functions (linked into the pipeline) with the same uniforms and composite as the SwiftUI layers did (base gradient at its opacity, then the glow and the lines or the lights plus-lighter dark / source-over light); the view is blended with "screen" in the dark theme as before. Measured against the SwiftUI path at a fixed clock: 0.03 % of the pixels differ by more than 2 levels (the glow's gradient rounding) |
 | Aurora, Tide and Silk | `AmbientMetalBackground` too | `delosAmbientAurora`, `delosAmbientTide` and `delosAmbientSilk` (AmbientCanvas.metal) draw the shapes `CanvasBackgrounds` works out, waves and ribbons sampled as its paths are. `CanvasBackgroundMetalTests` renders both at one instant: under 0.04 % of the values differ by more than 4 levels, 9 at most (the edges' antialiasing) |
 | The game background's tilt (still hero) | `HeroTiltLayer`: a layer with the render and a Core Animation keyframe animation of `HeroTiltEffect`'s matrix, 40 samples a second, in phase with the shared clock | Same matrix (`HeroTiltLayer.transform`); compared at the same phase: no visible difference |
-| The online pulse (start screen's PC, the focused cover) | `PulseOutline`: a shape layer with keyframes of the same SwiftUI shape at 160 phases per 2.4 s, in phase with the shared clock | Same shapes, easing and opacity |
+| The online pulse (start screen's PC) | `PulseOutline`: a shape layer with keyframes of the same SwiftUI shape at 160 phases per 2.4 s, in phase with the shared clock | Same shapes, easing and opacity |
 
 Every background is drawn at the screen's full pixel size, less only where its GPU time passes a quarter of a frame (`AmbientResolution`,
 down to half). Nebula and Bokeh are always drawn at half the width and height and scaled up linearly (`AmbientMetalBackground.canvasShare`,
@@ -2826,8 +2855,8 @@ because it missed frames at 144 Hz (DELOS-apple#102). A display of 60 Hz, Apple 
 
 | Driver | Limit | Effects |
 |---|---|---|
-| Core Animation, in the render server | `preferredFrameRateRange = .effect()` on the animation and on its group | The game background's tilt (`HeroTiltLayer`), the online and focus pulse (`PulseOutline`), the Game info hint's bob (`LayerBob`) |
-| `CADisplayLink` | the same range on the link | Animated backgrounds (`AmbientMetal`, 30 under a game background), animated covers and game backgrounds, the welcome film |
+| Core Animation, in the render server | `preferredFrameRateRange = .effect()` on the animation and on its group | The game background's tilt (`HeroTiltLayer`), the online pulse (`PulseOutline`), the Game info hint's bob (`LayerBob`) |
+| `CADisplayLink` | the same range on the link | Animated backgrounds (`AmbientMetal`, 30 under a game background), the liquid focus border (`MercuryRenderer`), animated covers and game backgrounds, the welcome film |
 | `TimelineView` | `.ambient()` | The battery, spinners, the stream menu's breathing ring, badges that do not fit, the PlayStation background in either theme (30) |
 | `TimelineView` with a clock of its own | `.animation(minimumInterval: AmbientSchedule.interval)` | The tutorial's breathing card, glyph and ghost finger, the running device benchmark, the Ambient mode preview, the portal's rings and the launch tunnel; these two go to the display's rate for their burst and opening |
 | A SwiftUI animation that repeats for ever | `.atEffectPace()` | The highlight round Play, the held bars' breathing, the PC's dot in the side menu, the dot of a running check |

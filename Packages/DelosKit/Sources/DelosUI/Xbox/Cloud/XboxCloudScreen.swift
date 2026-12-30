@@ -154,8 +154,9 @@ private struct XboxCloudDashboard: View {
             .animation(LightLook.on ? nil : .easeOut(duration: (model.info == nil || model.info?.page.phase == .closing ? Motion.fade : Motion.exit) / 1000), value: model.info?.page.shown == true)
             .accessibilityHidden(model.info != nil || model.sheet != nil)
             if let info = model.info { XboxCloudInfo(model: model, info: info).id(ObjectIdentifier(info)).modifier(LayerBackdropBlur(active: model.sheet?.shown == true)).erased().zIndex(1) }
-            if let sheet = model.sheet { layer(sheet).erased().zIndex(2) }
+            if let sheet = model.sheet { layer(sheet).wavesOver().erased().zIndex(2) }
         }
+        .wavesStill(under: model.sheet?.shown == true)
         .background(alignment: .topLeading) { CloudHero(library: state.library, game: state.info ?? model.current, appearance: appearance) }
         .onChange(of: shape, initial: true) { old, now in
             model.configure(now.stage, keyboard: now.keyboard, split: now.split)

@@ -366,8 +366,7 @@ struct SideMenu: View {
                     // One plate glides between the rows (`SettingRowList`'s `RowGlideHost`), as in Settings
                     .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
                         GeometryReader { proxy in
-                            let anchor = (focus.focused as? String).flatMap { anchors[$0] }
-                            SettingsFocusPlate(anchor: anchor, in: proxy)
+                            SettingsFocusPlate(focus.focused as? String, anchors, in: proxy)
                         }
                     }
                     .padding(.horizontal, stage.px(14 + Self.glowSide))

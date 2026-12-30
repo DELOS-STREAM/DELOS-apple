@@ -2,6 +2,7 @@ import CoreGraphics
 #if os(macOS)
 import SwiftUI
 #endif
+import DelosMercury
 import Testing
 @testable import DelosUI
 
@@ -47,6 +48,28 @@ import Testing
         #expect(O.storyGap >= gap(O.storyHeight, scale: O.storyScale, outset: 0, ring: O.ring, scales: false))
         // The carousel's step is one thumbnail and one gap; Similar games' 36 keeps the focus air
         #expect(O.mediaGap == 48 && O.similarGap == 36)
+    }
+
+    /// L11: the drops of the liquid ring run into the focus air, but at least ``Mercury/air`` of it stays to a neighbour at rest, a label or a clip; in
+    /// a dense group they stay clear of the neighbour.
+    @Test func theDropsLeaveTwelvePixelsToTheNeighbourAndTouchNothingInADenseGroup() {
+        let open = [FocusSpacing.tile, FocusSpacing.pill, LetterPicker.fieldLook, StreamResultLayout.detailsLook, GlideLook.chip.focusLook, GlideLook.pill.focusLook,
+                    OverviewSpacing.buttonLook, OverviewSpacing.mediaLook]
+        for look in open { #expect(look.tip(100) - look.reach(100) <= FocusSpacing.air - Mercury.air + 1e-6) }
+        // Rows and keys whose ring lies inside their edge
+        let menu = FocusLook(scale: 1, outset: -ContextMenuLayout.rowRing, band: ContextMenuLayout.rowRing, ringScales: false, drops: Mercury.menuRow)
+        #expect(ContextMenuLayout.rowGap - menu.tip(ContextMenuLayout.rowHeight) >= 2)
+        let option = FocusLook(scale: 1, outset: -3, band: 3, drops: Mercury.option)
+        #expect(RowPopoverLayout.optionGap - option.tip(RowPopoverLayout.option) >= 2 && option.tip(RowPopoverLayout.option) <= RowPopoverLayout.listRoom)
+        for ring in [LetterPicker.ring, LetterPicker.compactRing] {
+            #expect(LetterPicker.gap - FocusLook(scale: 1, outset: -ring, band: ring, drops: Mercury.letter).tip(LetterPicker.key) >= 2)
+        }
+        #expect(KeyboardMetrics.gap - FocusLook(scale: 1, outset: -KeyRing.width, band: KeyRing.width, drops: Mercury.key).tip(60) >= 2)
+        // The plate of a list's row, its 3 px ring inside its edge, and the row's growth
+        let row = FocusLook(scale: 1.02, outset: -3, band: 3, ringScales: false, drops: Mercury.row)
+        #expect(row.tip(SettingsLayout.rowMaxHeight) - row.reach(SettingsLayout.rowMaxHeight) <= SettingsRowsRoom.top)
+        // The segmented switch grows nothing and its ring stands between two segments
+        #expect(Mercury.past(band: 4, drops: Mercury.segment) < 0.1)
     }
 
     @Test func theDashboardsCoversKeepTheirNeighboursClear() {

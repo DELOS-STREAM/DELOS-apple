@@ -1,3 +1,4 @@
+import DelosMercury
 import DelosData
 import DelosInput
 import Foundation
@@ -171,11 +172,12 @@ enum LetterPicker {
     static let compactRows = 2, compactKey = 64.0
     /// The focused key's ring, inside its edge, wide and compact.
     static let ring = 5.0, compactRing = 4.0
+    static let corner = 18.0
     /// Between two compact keys, and from the keys to the Delete / Clear circles: the circle's reach (64 px growing by 8 % with
     /// its 4 px ring 4 px out, inside its scale: 11.2) and the clearance.
     static let compactGap = 26.0
     /// The search field's focus look (Android `FIELD_LOOK`): 1.05, a 4 px ring 4 px out inside its scale.
-    static let fieldLook = FocusLook(scale: 1.05, outset: 4, band: 4)
+    static let fieldLook = FocusLook(scale: 1.05, outset: 4, band: 4, drops: Mercury.field)
     /// Under the field to the keys (Android `FIELD_TO_KEYS`, `COMPACT_FIELD_TO_KEYS`, SettingsSearchText.kt): the gap breathes, it
     /// opens under the focused field (docs/DESIGN_SYSTEM.md, "Breathing row"); a key's ring lies inside it, so the keys never
     /// open it.
@@ -749,15 +751,14 @@ private struct KeyFace: ViewModifier {
     @Environment(\.stage) private var stage
 
     /// The plate of a key; the picker's keys share one ``GlassGroup`` (``View/glassGroupHost(_:)``).
-    static func shape(_ stage: Stage) -> RoundedRectangle { RoundedRectangle(cornerRadius: stage.px(18)) }
+    static func shape(_ stage: Stage) -> RoundedRectangle { RoundedRectangle(cornerRadius: stage.px(LetterPicker.corner)) }
 
     func body(content: Content) -> some View {
         content
             .edgeDissolvePart()
             .groupedGlass(Self.shape(stage), tint: focused ? colors.surface2 : colors.surface)
             .overlay(
-                Self.shape(stage).strokeBorder(colors.accent.color, lineWidth: stage.px(ring))
-                    .opacity(focused ? 1 : 0)
+                FocusBorder(corner: stage.px(LetterPicker.corner), band: ring, drops: Mercury.letter, shown: focused)
                     .animation(.focusRing(focused: focused), value: focused))
     }
 }

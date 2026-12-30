@@ -1,3 +1,4 @@
+import DelosMercury
 import DelosInput
 import SwiftUI
 
@@ -38,7 +39,7 @@ struct SegmentedSwitch: View {
                     if let focus, focus.ids.indices.contains(i) {
                         FocusItem(id: focus.ids[i], model: focus.model, action: { if i != selected { onSelect(i) } }) { focused in
                             pill(i, label)
-                                .focusLook(focused, scale: 1, ring: 4, glowBlur: 0, glowY: 0, gap: 3)
+                                .focusLook(focused, scale: 1, ring: 4, glowBlur: 0, glowY: 0, gap: 3, drops: Mercury.segment)
                                 .onChange(of: focused) { _, now in if now, i != selected { onSelect(i) } }
                         }
                     } else {

@@ -212,6 +212,10 @@ struct TutorialCovers: View {
         complete()
     }
 
+    private func border(_ part: FocusBorder.Part, _ focused: Bool) -> FocusBorder {
+        FocusBorder(corner: stage.px(26 * scale + 8), band: 4, shown: focused, scale: HomeCompact.focusScale, part: part)
+    }
+
     private func cover(_ i: Int, selected: Int) -> some View {
         // A long press opens the options only in their step (`LocalContextMenuOpener`)
         let infoChip = goal == .info && !state.success
@@ -244,9 +248,9 @@ struct TutorialCovers: View {
             }
             .frame(width: stage.px(tile), height: stage.px(height))
             .clipShape(RoundedRectangle(cornerRadius: stage.px(26 * scale), style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: stage.px(26 * scale + 6), style: .continuous)
-                .inset(by: -stage.px(6)).stroke(colors.accent.color, lineWidth: stage.px(4)).opacity(focused ? 1 : 0))
+            .overlay { border(.under, focused).padding(-stage.px(8)) }
             .softShadow(color: focused ? colors.glow.color : .clear, radius: stage.px(30))
+            .overlay { border(.metal, focused).padding(-stage.px(8)) }
             .scaleEffect((focused ? HomeCompact.focusScale : 1) * (state.launching && i == selected ? 1.08 : 1))
             .offset(y: i == selected && goal == .info ? pull : 0)
             .animation(Motion.spring(Motion.focus), value: focused)

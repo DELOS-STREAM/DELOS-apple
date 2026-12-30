@@ -1,3 +1,4 @@
+import DelosMercury
 import DelosInput
 import SwiftUI
 
@@ -147,7 +148,7 @@ struct TextPill: View {
         #if os(tvOS)
         .overlay { field.opacity(0.02) }
         #endif
-        .focusLook(focused || editing.wrappedValue, scale: 1.05, ring: 4, glowBlur: 0, glowY: 0)
+        .focusLook(focused || editing.wrappedValue, scale: 1.05, ring: 4, glowBlur: 0, glowY: 0, drops: Mercury.field)
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { source = $0 }
         .onChange(of: activation) { _, _ in
             if !openShellKeyboard() { editing.wrappedValue = true }
@@ -216,11 +217,12 @@ extension View {
     /// [glowBlur] (CSS box-shadow blur) moved down by [glowY]; no glow when [glowBlur] is 0. [corner] makes the ring a
     /// rounded rectangle around a shape with that corner radius (a cover) instead of a pill. [gap] (stage pixels) is the
     /// band between the element and its ring, filled with the background color as `drawFocusRing` of DELOS for Android does
-    /// (nil: transparent, as many pills have it); [glowSpread] is the box-shadow's spread (negative: smaller than the element).
+    /// (nil: transparent, as many pills have it); [drops] the share of a whole drop of the liquid ring (``Mercury``; nil: the
+    /// largest that fits the focus air); [glowSpread] is the box-shadow's spread (negative: smaller than the element).
     func focusLook(_ focused: Bool, scale: Double, ring: Double, glowBlur: Double, glowY: Double, corner: Double? = nil, anchor: UnitPoint = .center, sweep: Bool = false,
-        glowSpread: Double = 0, gap: Double? = nil) -> some View {
+        glowSpread: Double = 0, gap: Double? = nil, drops: Double? = nil) -> some View {
         modifier(FocusLookModifier(focused: focused, scale: scale, ring: ring, glowBlur: glowBlur, glowY: glowY, corner: corner, anchor: anchor, sweep: sweep,
-                           glowSpread: glowSpread, gap: gap))
+                           glowSpread: glowSpread, gap: gap, drops: drops))
     }
 }
 
@@ -262,6 +264,7 @@ private struct FocusLookModifier: ViewModifier {
     let sweep: Bool
     var glowSpread = 0.0
     var gap: Double?
+    var drops: Double?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
@@ -270,6 +273,14 @@ private struct FocusLookModifier: ViewModifier {
     /// cover at once instead of springing, so a dozen springs at a time do not pile up while the row glides (DELOS-apple#102,
     /// owner 2026-12-21). A step at a normal pace springs as before.
     @Environment(\.focusRun) private var focusRun
+    @Environment(\.focusWaves) private var waves
+
+    /// A shadow of the element and its ring is its glow.
+    private var glows: Bool { glowBlur > 0 && (glowSpread == 0 || PlainCovers.on) }
+
+    private func border(_ part: FocusBorder.Part) -> FocusBorder {
+        FocusBorder(corner: corner.map { Double(stage.px($0 + (gap ?? ring) + ring)) }, band: ring, drops: drops, shown: part == .under || focused, scale: scale, part: part)
+    }
 
     func body(content: Content) -> some View {
         // Keep every decoration in the item's subtree: the enclosing entrance effect composites the ring, glow and sweep
@@ -316,14 +327,8 @@ private struct FocusLookModifier: ViewModifier {
                             Capsule().strokeBorder(colors.bg.color, lineWidth: stage.px(gap)).padding(-stage.px(gap))
                         }
                     }
-                    Group {
-                        if let corner {
-                            RoundedRectangle(cornerRadius: stage.px(corner + gap + ring)).strokeBorder(colors.accent.color, lineWidth: stage.px(ring))
-                        } else {
-                            Capsule().strokeBorder(colors.accent.color, lineWidth: stage.px(ring))
-                        }
-                    }
-                    .padding(-stage.px(gap + ring))
+                    // The ring, or what of the liquid one casts the glow below
+                    if glows || waves == nil { border(.under).padding(-stage.px(gap + ring)) }
                 }
                 .opacity(focused ? 1 : 0)
             }
@@ -332,8 +337,9 @@ private struct FocusLookModifier: ViewModifier {
                     if let corner { SweepLight(shape: RoundedRectangle(cornerRadius: stage.px(corner)), focused: focused) } else { SweepLight(shape: Capsule(), focused: focused) }
                 }
             }
-            .softShadow(color: focused && glowBlur > 0 && (glowSpread == 0 || PlainCovers.on) ? colors.glow.color : .clear,
+            .softShadow(color: focused && glows ? colors.glow.color : .clear,
                     radius: stage.px(focusGlow(glowBlur, pressed: pressed) / 2), y: stage.px(glowY))
+            .overlay { border(.metal).padding(-stage.px((gap ?? ring) + ring)) }
             .animation(focusRun ? nil : .focusRing(focused: focused), value: focused)
             .scaleEffect(focusScale(focused: focused, pressed: pressed, focus: scale), anchor: anchor)
             .zIndex(focused ? 1 : 0)
