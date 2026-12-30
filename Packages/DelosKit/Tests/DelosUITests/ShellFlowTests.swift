@@ -109,7 +109,7 @@ import Testing
     /// The PlayStation settings' header row: Up from the first row reaches the search circle, Down returns to the row.
     @Test func upFromThePlayStationSettingsFirstRowReachesTheSearchCircle() async {
         let shell = await library()
-        shell.navigator.push(.playStationSettings(ps5: true))
+        shell.navigator.push(.playStationSettings(ps5: true), focus: ConsoleSettings.firstRow)
         await shell.waitFor(SettingsScreen.searchID)
         // The Stream tab's first row, the list back at its top
         let first = "list_resolution"

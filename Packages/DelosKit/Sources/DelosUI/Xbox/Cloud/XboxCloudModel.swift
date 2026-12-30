@@ -694,7 +694,7 @@ enum XboxCloudIDs {
             MenuItem(icon: Symbols.info, label: L("overview_game_info")) { [weak self] in self?.openInfo(game, item) },
         ]
         if !game.categories.isEmpty { items.append(MenuItem(icon: Symbols.genreUnknown, label: L("xbox_cloud_similar")) { [weak self] in self?.similar(game) }) }
-        items.append(MenuItem(icon: Symbols.settings, label: L("xbox_settings_title")) { [actions] in go { actions.navigator.push(.xboxSettings) } })
+        items.append(MenuItem(icon: Symbols.settings, label: L("xbox_settings_title")) { [actions] in go { actions.navigator.push(.xboxSettings, focus: XboxSettings.firstRow) } })
         return ContextMenu(title: game.name, items: items)
     }
 

@@ -68,6 +68,8 @@ final class ConsoleSettings {
     /// One switch at a time: turning on may wait for PSN's refresh.
     @ObservationIgnored private var switching = false
 
+    /// The row a PlayStation's settings open with.
+    nonisolated static let firstRow = "list_resolution"
     /// The internet play switch's row id: not a stored setting (``PSNTokenStore``).
     nonisolated static let internetPlay = "ps_internet_play"
     /// Sign out of PSN's row id: an action, shown while a PSN sign-in is kept.

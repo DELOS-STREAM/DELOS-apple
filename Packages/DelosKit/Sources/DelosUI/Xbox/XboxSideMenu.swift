@@ -42,7 +42,7 @@ import SwiftUI
             case "xbox-side-refresh": xbox.refresh()
             case "xbox-side-sign-out": xbox.signOut(actions.toasts, actions.startFocusMemory)
             case "xbox-side-sign-in": go { actions.navigator.push(.xbox(.notice(.console)), focus: XboxPages.first) }
-            default: go { actions.navigator.push(.xboxSettings) }
+            default: go { actions.navigator.push(.xboxSettings, focus: XboxSettings.firstRow) }
             }
         }
     }

@@ -239,7 +239,7 @@ enum DemoHarness {
         case "xbox-problem":
             let name = UserDefaults.standard.string(forKey: "DelosXboxProblem")
             navigator.push(.xbox(.problem(XboxProblemPage.allCases.first { "\($0)" == name } ?? .off, console: "Obývák", details: "session · CONSOLE_OFFLINE")), focus: ResultFocus.retry)
-        case "xbox-settings": navigator.push(.xboxSettings)
+        case "xbox-settings": navigator.push(.xboxSettings, focus: XboxSettings.firstRow)
         // A stream without a console (``XboxStreamDemo``)
         case "xbox-stream":
             #if DELOS_XBOX_CLOUD
@@ -250,7 +250,7 @@ enum DemoHarness {
             #endif
             navigator.push(.xboxStream(target: XboxTarget.console("DEMO").text, name: "Obývák"))
         #endif
-        case "pssettings": navigator.push(.playStationSettings(ps5: true))
+        case "pssettings": navigator.push(.playStationSettings(ps5: true), focus: ConsoleSettings.firstRow)
         case "phonekey": navigator.push(.phoneKey)
         case "reportcode", "reportcode:log":
             let link = "https://reports.example/r/AbCdEfGhIjKlMnOpQrStUv"

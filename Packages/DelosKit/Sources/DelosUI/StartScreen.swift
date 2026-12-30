@@ -1630,7 +1630,7 @@ public struct DelosRoot: View {
         // The PlayStation tab's settings button and its console circles' Connect
         // "Which console?" first (#180): the card goes, then the chosen model's settings open
         .environment(\.openPlayStationSettings) { [navigator, layers] in
-            layers.openPsModel { ps5 in go { navigator.push(.playStationSettings(ps5: ps5)) } }
+            layers.openPsModel { ps5 in go { navigator.push(.playStationSettings(ps5: ps5), focus: ConsoleSettings.firstRow) } }
         }
         .environment(\.playStationLauncher, NavigatorPlayStationLauncher(navigator: navigator))
         #if DELOS_XBOX
@@ -2221,7 +2221,7 @@ public struct DelosRoot: View {
 
     private func openSettings(from screen: Screen) {
         #if DELOS_XBOX
-        if screen.isXboxCloud { return navigator.push(.xboxSettings) }
+        if screen.isXboxCloud { return navigator.push(.xboxSettings, focus: XboxSettings.firstRow) }
         #endif
         navigator.openFromNavigation(.settings, focus: SettingsScreen.initialFocus)
     }

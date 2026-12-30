@@ -84,7 +84,7 @@ struct XboxStartSide: View {
             StartPill(notice: PlatformSide.xbox.notice, place: min(order.line.count + 1, Motion.staggerCap), plan: plan, follows: sides.first?.notice) {
                 FocusItem(id: XboxStartFocus.settings, model: focus,
                           moves: order.fromSettings(xbox.lastInLine, xbox.console).map { [.up: AnyHashable($0)] } ?? [:],
-                          action: { go { actions.navigator.push(.xboxSettings) } }) { focused in
+                          action: { go { actions.navigator.push(.xboxSettings, focus: XboxSettings.firstRow) } }) { focused in
                     PillButton(label: L("xbox_settings_title"), icon: Symbols.settings, focused: focused)
                 }
             }

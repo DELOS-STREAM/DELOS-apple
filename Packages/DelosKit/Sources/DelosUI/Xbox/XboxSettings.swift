@@ -6,6 +6,8 @@ import SwiftUI
 /// What the settings of an XBOX have besides the rows every console has (`XboxSettingsRows.kt`): its picture's size and format, the cloud's server and the
 /// account. The values are the console's own (``XboxPrefs``).
 @MainActor enum XboxSettings {
+    /// The row the settings open with.
+    nonisolated static let firstRow = XboxPrefs.size
     nonisolated static let format = "xbox_format", who = "xbox_who", signIn = "xbox_sign_in", signOut = "xbox_sign_out"
     nonisolated static let plan = "xbox_plan", hours = "xbox_hours", pictures = "xbox_pictures"
     /// Not a setting of the file: the choice is kept for each account (``DelosXbox/XboxPrefs``).
