@@ -152,7 +152,7 @@ final class XboxLiveStream: StreamSteps, PlayStationStreamActions {
     }
     /// A session does not wait for an app in the background: the stream ends there (``StreamController/enteredBackground()``).
     func park() {}
-    func takeBack() {}
+    func takeBack(_ streams: @escaping @MainActor () -> Void) { streams() }
 
     // MARK: What the connection tells
 

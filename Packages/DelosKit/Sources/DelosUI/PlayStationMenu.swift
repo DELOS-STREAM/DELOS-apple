@@ -116,8 +116,9 @@ public protocol PlayStationStreamActions: AnyObject {
     /// The app went to the background with the stream running: the session stays open but its pictures and sound are
     /// dropped and the microphone is muted (PsSessionPark of DELOS for Android).
     func park()
-    /// The app is back while the session was kept: pictures and sound play again from the next keyframe.
-    func takeBack()
+    /// The app is back while the session was kept: pictures and sound play again from the next keyframe. [streams]: the session is really
+    /// back, or a new one stands in its place.
+    func takeBack(_ streams: @escaping @MainActor () -> Void)
 }
 
 extension PlayStationStreamActions {

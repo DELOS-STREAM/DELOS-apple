@@ -276,6 +276,9 @@ struct StreamScreen: View {
             controller.shortAbsence = StreamController.shortAbsenceKeep
             #endif
         }
+        #if os(macOS)
+        controller.videoInSight = { NSApplication.shared.occlusionState.contains(.visible) }
+        #endif
         controller.presentedFrames = { await renderer.cumulativeCounters()?.shown ?? 0 }
         // The Release log's video readings every 10 s (DELOS-apple#103), without closing the overlay's windows
         if !inputOnly { StreamVideoLog.standard.start { await renderer.cumulativeCounters() } }
@@ -891,6 +894,8 @@ struct StreamContent: View {
                 statsArrived = false
             case .streaming:
                 director?.gameRuns()
+                let scene = director
+                controller.onTakeBack = { [weak scene] in scene?.takenBack() }
             case .leaving(let text):
                 director?.stop()
                 guard controller.leavingScene else { break }
@@ -1201,13 +1206,15 @@ struct StreamContent: View {
     private func watchStart() async {
         guard controller.phase == .streaming, !controller.inputOnly else { return }
         var flow = LaunchFlow()
-        let asked = controller.askedPicture, source = asked != nil ? LaunchSource.restarting : controller.menuVariant.isConsole ? .console : .pc
+        let source = controller.askedPicture != nil ? LaunchSource.restarting : controller.menuVariant.isConsole ? .console : .pc
         while !Task.isCancelled {
             if let counters = await renderer.cumulativeCounters() {
                 let picture = renderer.screenshotBuffer()
                 let video = LaunchVideo(
                     counters, since: controller.firstFrameBaseline, source: source,
-                    size: picture.map { .init(width: CVPixelBufferGetWidth($0), height: CVPixelBufferGetHeight($0)) } ?? .init(), asked: asked ?? .init())
+                    size: picture.map { .init(width: CVPixelBufferGetWidth($0), height: CVPixelBufferGetHeight($0)) } ?? .init(), 
+                    // The console may be asked for a smaller one on the way
+                    asked: controller.askedPicture ?? .init())
                 if flow.runs(at: Int64(LaunchDirector.now() * 1000), video) {
                     director?.streamRuns()
                     return

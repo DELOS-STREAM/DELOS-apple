@@ -48,6 +48,9 @@ import Testing
         hold.connected(at: 100)
         hold.connected(at: 5000)
         #expect(hold.gain(at: 99 + LaunchSound.longest) == 0 && hold.gain(at: 100 + LaunchSound.longest) == 1)
+        // One that waited in the background has its whole time again
+        hold.takenBack(at: LaunchSound.longest)
+        #expect(hold.gain(at: 100 + LaunchSound.longest) == 0 && hold.gain(at: 2 * LaunchSound.longest) == 1)
         // A stream that ends behind its scene stays silent to its end
         let ended = LaunchSound.hold()
         ended.connected(at: 0)

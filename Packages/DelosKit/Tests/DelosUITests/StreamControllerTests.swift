@@ -1389,6 +1389,24 @@ extension StreamControllerTests {
         #expect(steps.stops == 1)
     }
 
+    /// A covered window on the Mac shows no picture of a stream that runs well: judged once it is in sight.
+    @Test func aCoveredWindowIsNotJudged() async {
+        let steps = FakeSteps(), controller = StreamController { steps }
+        var inSight = false
+        controller.presentedFrames = { 0 }
+        controller.videoInSight = { inSight }
+        controller.noFrameDeadline = .milliseconds(50)
+        controller.start(display: iPhone)
+        await eventually { steps.isConnecting }
+        steps.finishConnect()
+        await eventually { controller.phase == .streaming }
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(controller.phase == .streaming)
+        inSight = true
+        await eventually { controller.phase != .streaming }
+        #expect(controller.phase == .failed(StreamText.noVideoFrame()))
+    }
+
     @Test func aShownFrameKeepsTheStream() async {
         let steps = FakeSteps()
         let frames = PresentedFrameCount()

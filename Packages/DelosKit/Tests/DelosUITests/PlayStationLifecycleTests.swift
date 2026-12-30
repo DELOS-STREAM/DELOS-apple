@@ -39,7 +39,13 @@ import Testing
     func setMicrophoneMuted(_ muted: Bool) { microphoneMuted = muted }
     func setGyroAim(_ mode: String) {}
     func park() { calls.values.append("park") }
-    func takeBack() { calls.values.append("takeBack") }
+    /// The session streams at once when it is taken back; nil: it was told to wait, and ``streams`` says when.
+    var streamsAtOnce = true
+    private(set) var streams: (@MainActor () -> Void)?
+    func takeBack(_ streams: @escaping @MainActor () -> Void) {
+        calls.values.append("takeBack")
+        if streamsAtOnce { streams() } else { self.streams = streams }
+    }
 }
 
 /// The system's background time as a test sets it: `granted` nil grants none.
@@ -224,6 +230,27 @@ private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFrames
         #expect(controller.phase == .streaming && controller.consoleParked)
         controller.returnedToForeground()
         #expect(controller.phase == .streaming)
+        await eventually { controller.phase == .failed(StreamText.noVideoFrame()) }
+        #expect(controller.phase == .failed(StreamText.noVideoFrame()))
+    }
+
+    /// Back on another network the session is opened anew, which may take longer than the first picture may: its wait begins with the session.
+    @Test func aSessionOpenedAnewAfterTheParkHasItsWholeTimeForThePicture() async {
+        let calls = ConsoleCalls(), actions = ConsoleActions(calls)
+        actions.streamsAtOnce = false
+        let controller = StreamController { ConsoleSteps(calls) }
+        controller.menuVariant = .playStation
+        controller.playStationActions = actions
+        controller.backgroundGrace = FakeGrace(.seconds(30))
+        controller.presentedFrames = { 0 }
+        controller.noFrameDeadline = .milliseconds(200)
+        controller.start(display: display)
+        await eventually { controller.phase == .streaming }
+        _ = controller.enteredBackground()
+        controller.returnedToForeground()
+        try? await Task.sleep(for: .milliseconds(500))
+        #expect(controller.phase == .streaming, "it still connects")
+        actions.streams?()
         await eventually { controller.phase == .failed(StreamText.noVideoFrame()) }
         #expect(controller.phase == .failed(StreamText.noVideoFrame()))
     }
