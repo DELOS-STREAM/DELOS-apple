@@ -233,6 +233,7 @@ import Testing
 
     /// The letter keeps its share of the disc where the smallest text size raises small texts, and stands in its middle.
     @Test(arguments: [0.0, 40.0]) func theScoreMarksLetterStandsInItsDisc(smallest: Double) throws {
+        _ = DelosFonts.register()
         let stage = Stage(size: CGSize(width: 1920, height: 1080), minimumText: smallest)
         let colors = DelosColors.xbox(dark: true), renderer = ImageRenderer(content: XboxScoreMark(size: 26).environment(\.stage, stage).environment(\.delosColors, colors))
         renderer.scale = 8
