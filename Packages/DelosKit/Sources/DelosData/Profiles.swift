@@ -54,6 +54,11 @@ public struct Profiles: Codable, Equatable, Sendable {
     /// Where they are stored.
     static let key = "profiles"
 
+    /// The stored profiles, for whoever only reads them: the start of a ``ProfileStore`` also takes deleted profiles' settings away for good.
+    public static func stored(in defaults: UserDefaults = .standard) -> Profiles {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Profiles.self, from: $0) } ?? Profiles()
+    }
+
     /// Reads stored profiles leniently: an unreadable profile is skipped (and a second profile with an id already read),
     /// the others are kept.
     public init(from decoder: any Decoder) throws {
@@ -132,8 +137,7 @@ public final class ProfileStore {
         self.deleteGrace = deleteGrace
         GeranosMigration.run(defaults)
         ControlsMigration.run(defaults)
-        let stored = defaults.data(forKey: Self.key)
-            .flatMap { try? JSONDecoder().decode(Profiles.self, from: $0) } ?? Profiles()
+        let stored = Profiles.stored(in: defaults)
         profiles = stored
         startup = stored.current.map { startups.load(profile: $0.id) } ?? Startup()
         for id in defaults.stringArray(forKey: Self.deletedKey) ?? [] where !stored.all.contains(where: { $0.id == id }) {

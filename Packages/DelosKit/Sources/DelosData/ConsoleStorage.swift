@@ -75,8 +75,6 @@ public enum ConsoleStorage {
 
     /// The current profile's settings, as they are stored.
     package static func currentProfile() -> StreamSettings {
-        guard let data = UserDefaults.standard.data(forKey: Profiles.key), let profiles = try? JSONDecoder().decode(Profiles.self, from: data),
-              let id = profiles.current?.id else { return StreamSettings() }
-        return StreamSettingsStore().load(profile: id)
+        Profiles.stored().current.map { StreamSettingsStore().load(profile: $0.id) } ?? StreamSettings()
     }
 }

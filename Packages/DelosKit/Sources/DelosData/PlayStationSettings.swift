@@ -13,7 +13,7 @@ public final class PlayStationSettings {
     private var revision = 0
 
     public init(defaults: UserDefaults = PlayStationSettings.defaults(ps5: true),
-                profileID: String? = ProfileStore().current?.id, streamStore: StreamSettingsStore = StreamSettingsStore()) {
+                profileID: String? = Profiles.stored().current?.id, streamStore: StreamSettingsStore = StreamSettingsStore()) {
         self.defaults = defaults
         self.profileID = profileID
         self.streamStore = streamStore
