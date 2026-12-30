@@ -274,6 +274,7 @@ public final class GameInput {
                     pad.state = ControllerState()
                 }
                 // The host sends a level once: what the game holds goes on, as the menu's rows have it now
+                pads.values.forEach { $0.haptics.muted = false }
                 refreshDeviceRumble()
             }
             guard paused, !oldValue else { return }
@@ -281,7 +282,7 @@ public final class GameInput {
             releaseAll()
             deviceRumble.stop()
             deviceHaptics.stop()
-            pads.values.forEach { $0.haptics.stop() }
+            pads.values.forEach { $0.haptics.muted = true }
         }
     }
 
@@ -383,7 +384,6 @@ public final class GameInput {
     public func rumble(controller number: UInt16, low: UInt16, high: UInt16, fromWaveform: Bool = false) {
         guard running else { return }
         if number == 0 { (deviceRumble.low, deviceRumble.high) = (low, high) }
-        guard !paused else { return }
         let matching = pads(number)
         // A Joy-Con pair (two halves on this number, or the combined pair): each half gets the stronger value on both motors
         // (JoyConRumble, ControllerHandler.java:2406-2420)
@@ -398,16 +398,16 @@ public final class GameInput {
                 pad.haptics.rumble(low: low, high: high)
             }
         }
-        let supports = matching.contains { ControllerHaptics.capabilities(of: $0.controller).rumble }
         if !loggedRumbleRoute, low != 0 || high != 0 {
             loggedRumbleRoute = true
+            let supports = matching.contains { ControllerHaptics.capabilities(of: $0.controller).rumble }
             let device = rumbleConfiguration.usesDevice(controllerCanRumble: supports, controllerNumber: number)
             DiagLog.i("Rumble", "First rumble for controller \(number): \(matching.count) pad(s), "
                 + "controller motors \(supports ? "yes" : "no"), device \(device ? "yes" : "no"), "
                 + "enabled \(rumbleConfiguration.enabled ? "yes" : "no"), feel \(rumbleConfiguration.profile.rawValue)"
                 + "\(rumbleConfiguration.custom == nil ? "" : " (custom)"), controller intensity \(rumbleConfiguration.controllerIntensity) %")
         }
-        if number == 0 { playDeviceRumble() }
+        if number == 0, !paused { playDeviceRumble() }
     }
 
     /// Plays player 1's rumble on this device where the settings ask for it; where they no longer do, the rumble that still plays ends. Its feel and
@@ -426,6 +426,7 @@ public final class GameInput {
     public func forgetRumble() {
         deviceRumble = DeviceRumble()
         deviceHaptics.stop()
+        pads.values.forEach { $0.haptics.stop() }
     }
 
     /// The stream menu changed what this device vibrates for: a rumble the game holds follows, with the menu open once it closes.
@@ -449,12 +450,12 @@ public final class GameInput {
     }
 
     public func rumbleTriggers(controller number: UInt16, left: UInt16, right: UInt16) {
-        guard running, !paused else { return }
+        guard running else { return }
         pads(number).forEach { $0.haptics.rumbleTriggers(left: left, right: right) }
     }
 
     public func adaptiveTriggers(controller number: UInt16, flags: UInt8, typeLeft: UInt8, typeRight: UInt8, left: [UInt8], right: [UInt8]) {
-        guard running, !paused else { return }
+        guard running else { return }
         pads(number).forEach {
             $0.haptics.adaptiveTriggers(flags: flags, typeLeft: typeLeft, typeRight: typeRight, left: left, right: right)
         }
@@ -590,6 +591,7 @@ public final class GameInput {
             touchpadEmulation: emulated && !options.pcHost, selectIsTouchpad: emulated && options.pcHost)
         let pad = Pad(controller: controller, number: number, motionSource: source, combos: combos, touchpadAsMouse: options.touchpadAsMouse)
         pad.haptics.configuration = rumbleConfiguration
+        pad.haptics.muted = paused
         pad.isPlayStation = Self.type(of: controller) == .playStation
         pads[id] = pad
         padOrder.append(id)
@@ -748,6 +750,9 @@ public final class GameInput {
     func emulateTouchpad(on id: ObjectIdentifier) {
         pads[id]?.combos = ButtonCombos(hasSelect: true, hasHome: true, touchpadEmulation: false, selectIsTouchpad: true)
     }
+
+    /// For tests: what plays the rumble of the pad.
+    func haptics(of id: ObjectIdentifier) -> ControllerHaptics? { pads[id]?.haptics }
 
     /// For tests: the pad as a PlayStation controller.
     func usePlayStationPad(_ id: ObjectIdentifier) { pads[id]?.isPlayStation = true }

@@ -4413,7 +4413,9 @@ vibration and 1–200% device strength. Interface haptics are independent.
 `RumbleChannel` preserves eight-bit motor truncation, weighted single-motor mixing, immediate zero cancellation,
 100 ms kick settling and fractional smoothing. `ControllerHaptics` uses CoreHaptics looping patterns for continuous
 output and 20 ms on / 20 ms off pulses. Steady output and silence require no polling task; only kick/smoothing
-transitions schedule a settling task. Pause, disconnect and stream stop release motors and adaptive triggers.
+transitions schedule a settling task. Disconnect and stream stop release motors and adaptive triggers. A pause (the
+stream menu, picture in picture) only silences them (`ControllerHaptics.muted`): the host sends each level and each
+trigger's effect once, so what the game holds then goes on after it.
 Only player zero may use device vibration. Device fallback does not duplicate a supported controller's rumble
 unless forced device vibration is enabled.
 
