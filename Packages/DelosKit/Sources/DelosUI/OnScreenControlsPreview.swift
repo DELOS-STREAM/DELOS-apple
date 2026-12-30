@@ -56,6 +56,13 @@ struct OnScreenControlsPreview: View {
         .onDisappear { geranos?.stop() }
     }
 
+    /// The profile's [settings] with the controls on: Debug info shows them whatever the switch says.
+    static func shown(_ settings: StreamSettings) -> StreamSettings {
+        var settings = settings
+        settings.set(.geranos, .bool(true))
+        return settings
+    }
+
     private func start() {
         guard geranos == nil else { return }
         var output = GeranosOutput()
@@ -63,6 +70,6 @@ struct OnScreenControlsPreview: View {
         let ticks = GeranosHaptics()
         output.tick = { ticks.tick() }
         #endif
-        geranos = GeranosControls(values: StreamSettingsStore().load(profile: profileID), output: output)
+        geranos = GeranosControls(values: Self.shown(StreamSettingsStore().load(profile: profileID)), output: output)
     }
 }

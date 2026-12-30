@@ -531,6 +531,12 @@ import Testing
         #expect(!controls.visible)
     }
 
+    /// Debug info opens the preview whatever the profile's switch says (`OscPreviewControls`).
+    @Test func thePreviewShowsThemAlsoWhereTheyAreOff() {
+        #expect(!StreamSettings().bool(.geranos))
+        #expect(GeranosControls(values: OnScreenControlsPreview.shown(StreamSettings())).visible)
+    }
+
     @Test func aConsoleGetsTheStickAndCreate() {
         let sent = Sent(), controls = controls(sent, [.geranosCamera: .text("mouse"), .geranosLayout: .text("action")], playStation: true)
         #expect(controls.settings.camera == .stick && controls.settings.touchpad)
