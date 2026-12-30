@@ -363,7 +363,7 @@ struct StreamScreen: View {
         controller.toast = { [toasts] text, kind, duration in toasts?.show(text, durationMs: duration, kind: kind) }
         controller.screenshotOverStream = { [weak controller, toasts, layers] in
             controller?.screenshot.capture(feedback: layers?.feedback, overStream: true, onSaved: {
-                toasts?.show(L("stream_menu_screenshot_saved"), kind: .success)
+                toasts?.show(L("stream_screenshot_saved"), kind: .success)
             }, failure: { toasts?.show(L("stream_screenshot_failed"), icon: Symbols.error, kind: .error) })
         }
         #if DEBUG

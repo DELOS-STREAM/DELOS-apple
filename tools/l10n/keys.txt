@@ -1932,6 +1932,7 @@ stream_menu_section_pc
 stream_screenshot_failed
 stream_menu_screenshot
 stream_menu_screenshot_saved
+stream_screenshot_saved
 title_aspect_ratio
 help_list_aspect_ratio
 settings_aspect_native
