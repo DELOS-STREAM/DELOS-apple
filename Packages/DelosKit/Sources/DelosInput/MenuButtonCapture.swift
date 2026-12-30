@@ -19,6 +19,11 @@ public final class MenuButtonCapture {
     @ObservationIgnored private var recorder = MenuButtonRecorder()
     @ObservationIgnored private var held: [ObjectIdentifier: Set<ShortcutButton>] = [:]
     @ObservationIgnored private var keysHeld: Set<Int> = []
+    /// What was down as the capture began, or went down right after: the press that opened it. It counts once it was let go and pressed again.
+    @ObservationIgnored private var ignored: [ObjectIdentifier: Set<ShortcutButton>] = [:]
+    @ObservationIgnored private var settled: ContinuousClock.Instant?
+    /// How long a press after the start is still the one that opened it (the layers' `acceptGrace`): a double press, or one that comes here late.
+    private static let opening = Duration.milliseconds(300)
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var idleTimer: Task<Void, Never>?
     @ObservationIgnored private var onDone: (@MainActor (Set<ShortcutButton>?) -> Void)?
@@ -38,12 +43,27 @@ public final class MenuButtonCapture {
                 MainActor.assumeIsolated { self?.attachAll() }
             })
         }
+        let pads = GCController.controllers().compactMap { controller in
+            controller.extendedGamepad.map { (ObjectIdentifier(controller), ShortcutButton.pressed(GameInput.snapshot($0))) }
+        }
+        let keyboard = GCKeyboard.coalesced?.keyboardInput
+        begin(holding: Dictionary(pads) { first, _ in first },
+              keys: Set(KeyboardMapping.mappedUsages.filter { keyboard?.button(forKeyCode: GCKeyCode(rawValue: $0))?.isPressed == true }))
         attachAll()
         let idle = self.idle
         idleTimer = Task { [weak self] in
             do { try await Task.sleep(for: idle) } catch { return }
             self?.finish(nil)
         }
+    }
+
+    /// The capture begins with these [buttons] and [keys] down: they are the press that opened it.
+    func begin(holding buttons: [ObjectIdentifier: Set<ShortcutButton>], keys: Set<Int>, at now: ContinuousClock.Instant = .now) {
+        settled = now + Self.opening
+        held = buttons
+        keysHeld = keys
+        held[Self.keyboardID] = ShortcutButton.pressed(keys: keys)
+        ignored = held
     }
 
     /// Ends the capture unchanged.
@@ -66,19 +86,21 @@ public final class MenuButtonCapture {
     }
 
     /// A key went down or up.
-    func key(_ usage: Int, pressed: Bool) {
+    func key(_ usage: Int, pressed: Bool, at now: ContinuousClock.Instant = .now) {
         if pressed { keysHeld.insert(usage) } else { keysHeld.remove(usage) }
-        update(ShortcutButton.pressed(keys: keysHeld), from: Self.keyboardID)
+        update(ShortcutButton.pressed(keys: keysHeld), from: Self.keyboardID, at: now)
     }
 
     /// The keyboard's place among the controllers' held buttons.
     private static let keyboardID = ObjectIdentifier(MenuButtonCapture.self)
 
     /// The buttons [controller] holds now.
-    func update(_ pressed: Set<ShortcutButton>, from controller: ObjectIdentifier) {
+    func update(_ pressed: Set<ShortcutButton>, from controller: ObjectIdentifier, at now: ContinuousClock.Instant = .now) {
         guard onDone != nil else { return }
+        if let settled, now < settled { ignored[controller, default: []].formUnion(pressed.subtracting(held[controller] ?? [])) }
+        ignored[controller]?.formIntersection(pressed)
         held[controller] = pressed
-        let all = held.values.reduce(into: Set<ShortcutButton>()) { $0.formUnion($1) }
+        let all = held.reduce(into: Set<ShortcutButton>()) { $0.formUnion($1.value.subtracting(ignored[$1.key] ?? [])) }
         let result = recorder.update(all)
         if combination != recorder.combination {
             combination = recorder.combination

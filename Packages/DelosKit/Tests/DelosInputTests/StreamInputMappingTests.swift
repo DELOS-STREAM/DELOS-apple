@@ -246,6 +246,66 @@ import Testing
         #expect(saved == .some(nil))
     }
 
+    /// The A that opened the recording is still down as it begins: it counts only once it was let go and pressed again.
+    @Test func whatIsHeldAtTheStartCountsOnlyAfterItWasLetGo() {
+        var saved: Set<ShortcutButton>??
+        let capture = MenuButtonCapture { saved = .some($0) }
+        let pad = NSObject(), id = ObjectIdentifier(pad)
+        capture.begin(holding: [id: [.a]], keys: [0x28])
+        capture.update([.a], from: id, at: .now + .seconds(1))
+        capture.key(0x28, pressed: true, at: .now + .seconds(1))
+        #expect(capture.combination.isEmpty)
+        // Another button beside it is the player's choice
+        capture.update([.a, .paddle1], from: id, at: .now + .seconds(1))
+        capture.update([.a], from: id, at: .now + .seconds(1))
+        #expect(saved == .some([.paddle1]), "the held A is not waited for")
+        saved = nil
+        let again = MenuButtonCapture { saved = .some($0) }
+        again.begin(holding: [id: [.a]], keys: [0x28])
+        again.update([], from: id, at: .now + .seconds(1))
+        again.key(0x28, pressed: false, at: .now + .seconds(1))
+        #expect(saved == nil && again.combination.isEmpty, "letting go of it saves nothing")
+        again.update([.a], from: id, at: .now + .seconds(2))
+        again.key(0x28, pressed: true, at: .now + .seconds(2))
+        again.update([], from: id, at: .now + .seconds(2))
+        again.key(0x28, pressed: false, at: .now + .seconds(2))
+        #expect(saved == .some([.a, .key(0x28)]))
+    }
+
+    /// The press that opened it may reach this listener only after the start (the Mac's keys come to the interface another way), and a double press
+    /// is still the opening one.
+    @Test func aPressRightAfterTheStartIsTheOneThatOpenedIt() {
+        var saved: Set<ShortcutButton>??
+        let capture = MenuButtonCapture { saved = .some($0) }
+        capture.begin(holding: [:], keys: [])
+        capture.key(0x28, pressed: true)
+        capture.key(0x28, pressed: false, at: .now + .seconds(1))
+        #expect(saved == nil && capture.combination.isEmpty)
+        capture.key(0x28, pressed: true, at: .now + .seconds(1))
+        capture.key(0x28, pressed: false, at: .now + .seconds(1))
+        #expect(saved == .some([.key(0x28)]))
+    }
+
+    /// The interface acts on a press and the recording ends with a release: the button that ends it does nothing under it.
+    @Test func theButtonThatEndsItIsNoCommand() {
+        var commands: [MenuCommand] = [], recording = true
+        let input = MenuInput(repeatAfter: .seconds(9), repeatEvery: .seconds(9), glyphs: ControllerGlyphs()) { command, _ in
+            if !recording { commands.append(command) }
+        }
+        let capture = MenuButtonCapture { _ in recording = false }
+        let pad = NSObject(), id = ObjectIdentifier(pad)
+        for (command, button) in [(MenuCommand.accept, ShortcutButton.a), (.back, .b), (.accept, .key(0x28))] {
+            input.press(command, from: AnyHashable("\(button)"))
+            capture.update([button], from: id)
+        }
+        capture.update([], from: id)
+        #expect(!recording)
+        for button in [ShortcutButton.a, .b, .key(0x28)] { input.lift(AnyHashable("\(button)")) }
+        #expect(commands.isEmpty)
+        input.press(.accept, from: AnyHashable("a"))
+        #expect(commands == [.accept], "the next one is")
+    }
+
     @Test func aCancelEndsItUnchangedOnce() {
         var calls = 0
         let capture = MenuButtonCapture { result in

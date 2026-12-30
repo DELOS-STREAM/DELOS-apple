@@ -2173,7 +2173,8 @@ completes a combination is kept from the PC, so every button the game saw go dow
 Nothing recorded, Not set and Select + Start itself, the default stored by earlier versions, mean none of one's own. "Record buttons" opens a
 layer (`ButtonCaptureLayer`,
 `MenuButtonCapture`) that takes every controller button and keyboard key until the ones held together are let go; ten
-seconds without a press, or a tap anywhere, end it unchanged. The D-pad, the arrow keys and a touchpad's click cannot be
+seconds without a press, or a tap anywhere, end it unchanged. What is down as it begins, the A or Return that opened it, counts only once
+it was let go and pressed again. The D-pad, the arrow keys and a touchpad's click cannot be
 recorded; a key is stored as `key:` and its HID usage and named like Android's key code ("Ctrl left", "F5"). A quick
 double Start, held the second time for more than 750 ms, opens it too (`StartButtonHold`).
 
