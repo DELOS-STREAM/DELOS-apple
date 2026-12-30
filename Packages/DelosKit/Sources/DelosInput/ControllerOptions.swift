@@ -17,8 +17,8 @@ public struct ControllerOptions: Sendable, Equatable {
     public var deadzonePercent = 5
     /// Every controller is its own player (`checkbox_multi_controller`, on); off, all of them are player 1.
     public var multiController = true
-    /// Home held for 300 ms is Task View and a short press Guide; off, Home is the host's own button from the press. PC streams only.
-    public var homeTaskView = true
+    /// The host is a PC, not a console: Home held for 300 ms is Task View, and Select the touchpad's press of a PlayStation controller the PC emulates.
+    public var pcHost = true
     /// Holding Start (Menu, Options) for ¾ s turns the sticks into the mouse (`checkbox_mouse_emulation`, on).
     public var mouseEmulation = true
     /// `analog_scrolling`, "right".

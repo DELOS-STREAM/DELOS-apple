@@ -141,8 +141,11 @@ public struct ControllerSlots<Key: Hashable> {
 /// buttons as the PC gets them:
 /// - without Select (Options, View): Start + L1 is Select;
 /// - without Home: Start + Select is Guide (Start + R1 when it has no Select either);
-/// - the touchpad click emulation of a controller announced as a generic one so the PC emulates motion on it (its type
-///   is not PlayStation, ``GameInput``): Select + L1 is the touchpad button.
+/// - on a console, the touchpad click of a controller with motion that is not a PlayStation one: Select + L1 is the touchpad button.
+///
+/// On a PC such a controller is announced as a generic one, so the PC shows its games a PlayStation controller. There Select arrives as Create, which
+/// PC games ignore: their left menu, the map, is the touchpad's press. So Select is that from its press to its release (``selectIsTouchpad``), and Create
+/// is Select + L1 (owner, 2026-12-30; `InputDeviceContext.hostButtons` of DELOS for Android).
 ///
 /// A combination counts when its buttons are all that is held as one of them goes down, or when the second one goes down
 /// within ``bumperUpDelayMilliseconds`` after the shoulder button came up. Its buttons stay off at the PC until each is
@@ -154,22 +157,26 @@ public struct ButtonCombos: Sendable {
     public let hasSelect: Bool
     public let hasHome: Bool
     public let touchpadEmulation: Bool
+    public let selectIsTouchpad: Bool
 
     private var physical: ControllerButtons = []
     /// Android's `inputMap`: the physical buttons, without the ones a combination took, with the ones it made.
     private var map: ControllerButtons = []
     private var emulating: ControllerButtons = []
+    /// Select went down with L1: it is Create until it is let go, and L1 is kept from the PC until its own release.
+    private var selectIsCreate = false, bumperKept = false
     private var lastL1Up: Int64 = .min / 2
     private var lastR1Up: Int64 = .min / 2
 
-    public init(hasSelect: Bool, hasHome: Bool, touchpadEmulation: Bool) {
+    public init(hasSelect: Bool, hasHome: Bool, touchpadEmulation: Bool, selectIsTouchpad: Bool = false) {
+        self.selectIsTouchpad = selectIsTouchpad
         self.hasSelect = hasSelect
         self.hasHome = hasHome
         self.touchpadEmulation = touchpadEmulation
     }
 
     /// Whether this controller needs any of the combinations.
-    public var isActive: Bool { !hasSelect || !hasHome || touchpadEmulation }
+    public var isActive: Bool { !hasSelect || !hasHome || touchpadEmulation || selectIsTouchpad }
 
     /// The buttons for the PC, from the `buttons` held at `now` (milliseconds).
     public mutating func apply(_ buttons: ControllerButtons, now: Int64) -> ControllerButtons {
@@ -222,7 +229,20 @@ public struct ButtonCombos: Sendable {
                 }
             }
         }
-        return map
+        return selectIsTouchpad ? hostButtons() : map
+    }
+
+    /// The buttons that are down as the PC gets them where Select is the touchpad's press.
+    private mutating func hostButtons() -> ControllerButtons {
+        var out = map
+        if !out.contains(.back) { selectIsCreate = false } else if out == [.back, .leftShoulder] { (selectIsCreate, bumperKept) = (true, true) }
+        if !out.contains(.leftShoulder) { bumperKept = false }
+        if bumperKept { out.remove(.leftShoulder) }
+        if out.contains(.back), !selectIsCreate {
+            out.remove(.back)
+            out.insert(.touchpad)
+        }
+        return out
     }
 
     /// Forgets everything held (the input paused or stopped).
@@ -230,5 +250,6 @@ public struct ButtonCombos: Sendable {
         physical = []
         map = []
         emulating = []
+        (selectIsCreate, bumperKept) = (false, false)
     }
 }

@@ -199,7 +199,7 @@ enum SettingsCatalog {
                 label: L("title_checkbox_gamepad_motion_other_pads"), help: L("help_checkbox_gamepad_motion_other_pads"), kind: .toggle, dependency: "checkbox_gamepad_motion_sensors"),
             CatalogSpec(
                 id: "checkbox_gamepad_motion_fallback", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.motionFallback,
-                label: L("title_checkbox_gamepad_motion_fallback"), help: nil, kind: .toggle),
+                label: L("title_checkbox_gamepad_motion_fallback"), help: L("help_checkbox_gamepad_motion_fallback"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_force_device_motion", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.deviceMotion,
                 label: L("title_checkbox_force_device_motion"), help: L("help_checkbox_force_device_motion"), kind: .toggle, dependency: "checkbox_gamepad_motion_fallback"),

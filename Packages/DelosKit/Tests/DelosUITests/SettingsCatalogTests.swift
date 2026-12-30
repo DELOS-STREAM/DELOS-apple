@@ -123,7 +123,7 @@ import Testing
         }
         // The rows whose Android help and summary both name Android have none
         #expect(SettingsCatalog.all.filter { $0.help == nil }.map(\.id).sorted()
-            == ["checkbox_gamepad_motion_fallback", "checkbox_gamepad_motion_sensors", "checkbox_mouse_local_cursor"])
+            == ["checkbox_gamepad_motion_sensors", "checkbox_mouse_local_cursor"])
     }
 
     @Test func storedValuesAreReadLeniently() throws {

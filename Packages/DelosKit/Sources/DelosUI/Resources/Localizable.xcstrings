@@ -42718,67 +42718,132 @@
         }
       }
     },
+    "help_checkbox_gamepad_motion_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použije gyroskop a akcelerometr tohoto zařízení, pokud připojený gamepad nemá čitelné pohybové senzory. Pohybový vstup pak dodává pohyb handheldu; hra může vidět ovladač PlayStation. Select je pak tlačítko touchpadu, ve většině her mapa nebo menu, a Select + L1 je Vytvořit."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzt Gyroskop und Beschleunigungssensor dieses Geräts, wenn das verbundene Gamepad keine lesbaren Bewegungssensoren hat. Bewegungen des Handhelds liefern dann die Bewegungseingabe, und das Spiel erkennt eventuell einen PlayStation-Controller. Select ist dann die Touchpad-Taste, in den meisten Spielen Karte oder Menü, und Select + L1 ist Erstellen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses this device's gyroscope and accelerometer if the connected gamepad has no readable motion sensors. Moving the handheld then supplies motion input, and the game may see a PlayStation controller. Select is then the touchpad button, the map or menu in most games, and Select + L1 is Create."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa el giroscopio y el acelerómetro de este dispositivo si el mando conectado no tiene sensores de movimiento legibles. Así, al mover la consola portátil se envía la entrada de movimiento, y el juego puede ver un mando de PlayStation. Select es entonces el botón del panel táctil, el mapa o el menú en la mayoría de los juegos, y Select + L1 es Crear."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilise le gyroscope et l'accéléromètre de cet appareil si la manette connectée n'a pas de capteurs de mouvement lisibles. Bouger la console portable envoie alors les mouvements, et le jeu peut voir une manette PlayStation. Select est alors le bouton du pavé tactile, la carte ou le menu dans la plupart des jeux, et Select + L1 est Créer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続中のコントローラーに読み取り可能なモーションセンサーがない場合、このデバイスのジャイロスコープと加速度センサーを使用します。携帯機を動かすとモーション入力が送られ、ゲームからはPlayStationコントローラーとして認識されることがあります。このときSelectはタッチパッドボタン（多くのゲームでマップやメニュー）になり、Select + L1がクリエイトになります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결된 게임패드에 읽을 수 있는 모션 센서가 없으면 이 기기의 자이로스코프와 가속도계를 사용해요. 이 경우 휴대용 기기를 움직여 모션 입력을 보내며, 게임에서는 PlayStation 컨트롤러로 인식될 수 있어요. 이때 Select는 터치패드 버튼(대부분의 게임에서 지도나 메뉴)이 되고, Select + L1은 만들기예요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa o giroscópio e o acelerômetro deste dispositivo se o controle conectado não tiver sensores de movimento legíveis. Assim, mover o portátil fornece a entrada de movimento, e o jogo pode ver um controle PlayStation. Select passa a ser o botão do touchpad, o mapa ou o menu na maioria dos jogos, e Select + L1 é Criar."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Використовує гіроскоп і акселерометр цього пристрою, якщо підключений геймпад не має доступних датчиків руху. Тоді рухи портативного пристрою передаються як керування рухом, а гра може бачити контролер PlayStation. Select тоді — кнопка сенсорної панелі, у більшості ігор карта або меню, а Select + L1 — Створити."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当连接的手柄没有可读取的体感传感器时，使用本设备的陀螺仪和加速度计。此时移动掌机即可提供体感输入，游戏可能会识别为PlayStation手柄。此时 Select 是触摸板按键（在多数游戏中为地图或菜单），Select + L1 是 创建。"
+          }
+        }
+      }
+    },
     "help_checkbox_gamepad_motion_other_pads": {
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ve výchozím stavu vypnuto: pohybové senzory posílají jen ovladače PlayStation, takže PC pro každý jiný gamepad nechá ovladač XBOX. Zapni to, pokud chceš používat gyroskop jiného gamepadu; PC ho pak uvidí jako ovladač PlayStation s tlačítky PlayStation."
+            "value": "Ve výchozím stavu vypnuto: pohybové senzory posílají jen ovladače PlayStation, takže PC pro každý jiný gamepad nechá ovladač XBOX. Zapni to, pokud chceš používat gyroskop jiného gamepadu; PC ho pak uvidí jako ovladač PlayStation s tlačítky PlayStation. Select je pak tlačítko touchpadu, ve většině her mapa nebo menu, a Select + L1 je Vytvořit."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Standardmäßig aus: Nur PlayStation-Controller senden ihre Bewegungssensoren, daher behält der PC für jedes andere Gamepad einen XBOX-Controller. Schalte es ein, um das Gyroskop eines anderen Gamepads zu nutzen; der PC erkennt es dann als PlayStation-Controller mit PlayStation-Tasten."
+            "value": "Standardmäßig aus: Nur PlayStation-Controller senden ihre Bewegungssensoren, daher behält der PC für jedes andere Gamepad einen XBOX-Controller. Schalte es ein, um das Gyroskop eines anderen Gamepads zu nutzen; der PC erkennt es dann als PlayStation-Controller mit PlayStation-Tasten. Select ist dann die Touchpad-Taste, in den meisten Spielen Karte oder Menü, und Select + L1 ist Erstellen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Off by default: only PlayStation controllers send their motion sensors, so the PC keeps an XBOX controller for every other gamepad. Turn it on to use the gyroscope of another gamepad; the PC then sees it as a PlayStation controller, with PlayStation button prompts."
+            "value": "Off by default: only PlayStation controllers send their motion sensors, so the PC keeps an XBOX controller for every other gamepad. Turn it on to use the gyroscope of another gamepad; the PC then sees it as a PlayStation controller, with PlayStation button prompts. Select is then the touchpad button, the map or menu in most games, and Select + L1 is Create."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desactivado por defecto: solo los mandos de PlayStation envían sus sensores de movimiento, así el PC mantiene un mando de XBOX para cualquier otro mando. Actívalo para usar el giroscopio de otro mando; el PC lo verá como un mando de PlayStation, con botones de PlayStation."
+            "value": "Desactivado por defecto: solo los mandos de PlayStation envían sus sensores de movimiento, así el PC mantiene un mando de XBOX para cualquier otro mando. Actívalo para usar el giroscopio de otro mando; el PC lo verá como un mando de PlayStation, con botones de PlayStation. Select es entonces el botón del panel táctil, el mapa o el menú en la mayoría de los juegos, y Select + L1 es Crear."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Désactivé par défaut : seules les manettes PlayStation envoient leurs capteurs de mouvement, le PC garde donc une manette XBOX pour toute autre manette. Active-le pour utiliser le gyroscope d’une autre manette ; le PC la voit alors comme une manette PlayStation, avec les boutons PlayStation."
+            "value": "Désactivé par défaut : seules les manettes PlayStation envoient leurs capteurs de mouvement, le PC garde donc une manette XBOX pour toute autre manette. Active-le pour utiliser le gyroscope d’une autre manette ; le PC la voit alors comme une manette PlayStation, avec les boutons PlayStation. Select est alors le bouton du pavé tactile, la carte ou le menu dans la plupart des jeux, et Select + L1 est Créer."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "初期設定はオフです。モーションセンサーを送るのはPlayStationコントローラーだけなので、ほかのコントローラーはPCでXBOXコントローラーのままになります。ほかのコントローラーのジャイロを使うにはオンにしてください。PCはそれをPlayStationコントローラーとして認識し、PlayStationのボタンが表示されます。"
+            "value": "初期設定はオフです。モーションセンサーを送るのはPlayStationコントローラーだけなので、ほかのコントローラーはPCでXBOXコントローラーのままになります。ほかのコントローラーのジャイロを使うにはオンにしてください。PCはそれをPlayStationコントローラーとして認識し、PlayStationのボタンが表示されます。このときSelectはタッチパッドボタン（多くのゲームでマップやメニュー）になり、Select + L1がクリエイトになります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기본값은 꺼짐이에요. PlayStation 컨트롤러만 모션 센서를 보내므로 PC는 다른 모든 게임패드를 XBOX 컨트롤러로 유지해요. 다른 게임패드의 자이로스코프를 쓰려면 켜세요. PC가 그 게임패드를 PlayStation 컨트롤러로 인식하고 PlayStation 버튼이 표시돼요."
+            "value": "기본값은 꺼짐이에요. PlayStation 컨트롤러만 모션 센서를 보내므로 PC는 다른 모든 게임패드를 XBOX 컨트롤러로 유지해요. 다른 게임패드의 자이로스코프를 쓰려면 켜세요. PC가 그 게임패드를 PlayStation 컨트롤러로 인식하고 PlayStation 버튼이 표시돼요. 이때 Select는 터치패드 버튼(대부분의 게임에서 지도나 메뉴)이 되고, Select + L1은 만들기예요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desativado por padrão: só controles PlayStation enviam seus sensores de movimento, então o PC mantém um controle XBOX para qualquer outro controle. Ative para usar o giroscópio de outro controle; o PC passa a vê-lo como um controle PlayStation, com botões do PlayStation."
+            "value": "Desativado por padrão: só controles PlayStation enviam seus sensores de movimento, então o PC mantém um controle XBOX para qualquer outro controle. Ative para usar o giroscópio de outro controle; o PC passa a vê-lo como um controle PlayStation, com botões do PlayStation. Select passa a ser o botão do touchpad, o mapa ou o menu na maioria dos jogos, e Select + L1 é Criar."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Типово вимкнено: датчики руху надсилають лише контролери PlayStation, тож для будь-якого іншого контролера ПК залишає контролер XBOX. Увімкни, щоб використовувати гіроскоп іншого контролера; тоді ПК бачить його як контролер PlayStation із кнопками PlayStation."
+            "value": "Типово вимкнено: датчики руху надсилають лише контролери PlayStation, тож для будь-якого іншого контролера ПК залишає контролер XBOX. Увімкни, щоб використовувати гіроскоп іншого контролера; тоді ПК бачить його як контролер PlayStation із кнопками PlayStation. Select тоді — кнопка сенсорної панелі, у більшості ігор карта або меню, а Select + L1 — Створити."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "默认关闭：只有 PlayStation 手柄会发送体感传感器数据，因此 PC 会将其他手柄保持为 XBOX 手柄。开启后可使用其他手柄的陀螺仪；PC 会将其识别为 PlayStation 手柄，并显示 PlayStation 按键。"
+            "value": "默认关闭：只有 PlayStation 手柄会发送体感传感器数据，因此 PC 会将其他手柄保持为 XBOX 手柄。开启后可使用其他手柄的陀螺仪；PC 会将其识别为 PlayStation 手柄，并显示 PlayStation 按键。此时 Select 是触摸板按键（在多数游戏中为地图或菜单），Select + L1 是 创建。"
           }
         }
       }

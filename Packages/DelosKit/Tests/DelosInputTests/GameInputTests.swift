@@ -316,15 +316,16 @@ private final class Record {
     }
 
     /// One controller on a PC stream; not [home]: on a console.
-    private func stream(home: Bool = true, own: Set<ShortcutButton> = []) -> (input: GameInput, sink: EventSink, id: ObjectIdentifier, record: Record) {
+    private func stream(home: Bool = true, selectIsTouchpad: Bool = false, own: Set<ShortcutButton> = []) -> (input: GameInput, sink: EventSink, id: ObjectIdentifier, record: Record) {
         let sink = EventSink(), record = Record()
         var options = ControllerOptions()
         options.motionSensors = false
-        options.homeTaskView = home
+        options.pcHost = home
         let input = GameInput(sink: sink, menuButtons: own, options: options) {}
         input.clock = { record.now }
         let pad = GCController.withExtendedGamepad()
         input.attach(pad)
+        if selectIsTouchpad { input.emulateTouchpad(on: ObjectIdentifier(pad)) }
         input.send(GamepadSnapshot(), from: ObjectIdentifier(pad))
         sink.clear()
         return (input, sink, ObjectIdentifier(pad), record)
@@ -480,6 +481,27 @@ private final class Record {
         let (input, sink, id, _) = stream()
         input.send(snapshot { $0.home = true; $0.x = true }, from: id)
         #expect(sink.states.map(\.buttons) == [.special, [.special, .x]])
+    }
+
+    /// A pad that sends motion and is no PlayStation one: Select is the touchpad's press, but not of what opens the menu or was held over it.
+    @Test func selectAsTheTouchpadLeavesNothingBehind() {
+        let (input, sink, id, _) = stream(selectIsTouchpad: true)
+        input.send(snapshot { $0.options = true }, from: id)
+        #expect(sink.states.last?.buttons == .touchpad)
+        input.send(snapshot { $0.options = true; $0.menu = true }, from: id)
+        input.send(snapshot { $0.menu = true }, from: id)
+        input.send(GamepadSnapshot(), from: id)
+        #expect(sink.states.last?.buttons == [] && !sink.states.contains { $0.buttons.contains(.play) })
+        input.send(snapshot { $0.options = true }, from: id)
+        input.paused = true
+        #expect(sink.states.last?.buttons == [])
+        input.paused = false
+        sink.clear()
+        input.send(snapshot { $0.options = true; $0.a = true }, from: id)
+        #expect(sink.states.last?.buttons == .a, "still held from the menu")
+        input.send(GamepadSnapshot(), from: id)
+        input.send(snapshot { $0.options = true }, from: id)
+        #expect(sink.states.last?.buttons == .touchpad)
     }
 
     /// Razer's Kishi V3 Pro XL names its rear buttons Paddle 1 and 3, and L4 and R4 bumpers (DELOS-android#341).

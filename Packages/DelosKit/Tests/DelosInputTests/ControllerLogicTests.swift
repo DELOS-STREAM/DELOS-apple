@@ -336,6 +336,25 @@ import Testing
         #expect(noSelect.apply([.play, .rightShoulder], now: 0) == [.special])
     }
 
+    /// What the PC is told for each reading in turn (`SelectIsTouchpadTest` of DELOS for Android).
+    private func told(_ readings: [ControllerButtons], motion: Bool = true) -> [ControllerButtons] {
+        var combos = ButtonCombos(hasSelect: true, hasHome: true, touchpadEmulation: false, selectIsTouchpad: motion)
+        return readings.enumerated().map { combos.apply($1, now: Int64($0) * 20) }
+    }
+
+    @Test func selectIsTheTouchpadFromThePressToTheRelease() {
+        #expect(told([.back, [.back, .a], .back, []]) == [.touchpad, [.touchpad, .a], .touchpad, []])
+        #expect(told([.leftShoulder, [], .back]) == [.leftShoulder, [], .touchpad], "a tap of L1 just before it is no combination")
+    }
+
+    @Test func withL1SelectIsCreateUntilItIsLetGo() {
+        let both: ControllerButtons = [.back, .leftShoulder]
+        #expect(told([.leftShoulder, both, .back, []]) == [.leftShoulder, .back, .back, []], "no touchpad on the way out")
+        #expect(told([.leftShoulder, both, .leftShoulder, [], .leftShoulder]) == [.leftShoulder, .back, [], [], .leftShoulder], "L1 does not come back by itself")
+        #expect(told([[.leftShoulder, .a], [.leftShoulder, .a, .back]]).last == [.leftShoulder, .a, .touchpad], "only the two alone")
+        #expect(told([.leftShoulder, both, .back, []], motion: false) == [.leftShoulder, both, .back, []])
+    }
+
     @Test func selectAndL1AreTheTouchpadOfAGenericControllerWithMotion() {
         var combos = ButtonCombos(hasSelect: true, hasHome: true, touchpadEmulation: true)
         #expect(combos.apply([.back, .leftShoulder], now: 0) == [.touchpad])

@@ -574,9 +574,11 @@ public final class GameInput {
             number = 0
         }
         let source = motionSource(of: controller, number: number)
+        // With motion the PC shows its games a PlayStation controller
+        let emulated = source != nil && Self.type(of: controller) != .playStation
         let combos = ButtonCombos(
             hasSelect: gamepad.buttonOptions != nil, hasHome: gamepad.buttonHome != nil,
-            touchpadEmulation: source != nil && Self.type(of: controller) != .playStation)
+            touchpadEmulation: emulated && !options.pcHost, selectIsTouchpad: emulated && options.pcHost)
         let pad = Pad(controller: controller, number: number, motionSource: source, combos: combos, touchpadAsMouse: options.touchpadAsMouse)
         pad.haptics.configuration = rumbleConfiguration
         pads[id] = pad
@@ -732,6 +734,11 @@ public final class GameInput {
         pad.battery = report
     }
 
+    /// For tests: the pad as one with motion that is no PlayStation controller; one of the system's has none here.
+    func emulateTouchpad(on id: ObjectIdentifier) {
+        pads[id]?.combos = ButtonCombos(hasSelect: true, hasHome: true, touchpadEmulation: false, selectIsTouchpad: true)
+    }
+
     /// How far a trigger or a stick goes to count as used.
     private nonisolated static let used: Float = 0.5
 
@@ -768,9 +775,10 @@ public final class GameInput {
         if pad.guide.isGuideDown || pad.guidePulse {
             state.buttons.insert(.special)
         }
-        state.buttons = pad.combos.apply(state.buttons, now: clock())
+        // Taken out before the combinations, which make other buttons of them
         pad.resumeSwallowed.formIntersection(state.buttons)
         state.buttons.subtract(pad.resumeSwallowed)
+        state.buttons = pad.combos.apply(state.buttons, now: clock())
         pad.state = state
         if open { (onMenuShortcut ?? onMenu)() }
         guard !paused else { return }
@@ -812,7 +820,7 @@ public final class GameInput {
         return shortcut.update(all)
     }
 
-    /// Home went down or up. On a PC stream (``ControllerOptions/homeTaskView``) a short press is a Guide pulse and a held one Task View; it is Guide
+    /// Home went down or up. On a PC stream (``ControllerOptions/pcHost``) a short press is a Guide pulse and a held one Task View; it is Guide
     /// from the press on a console, where it is the host's own button, and where the player recorded it for the stream menu. A press while the menu, the
     /// loader or the full keyboard has the controller is none.
     private func home(_ down: Bool, on pad: Pad, id: ObjectIdentifier) {
@@ -828,7 +836,7 @@ public final class GameInput {
             return
         }
         guard !paused, padCapture == nil else { return }
-        guard options.homeTaskView, !shortcut.recorded.contains(.home) else {
+        guard options.pcHost, !shortcut.recorded.contains(.home) else {
             _ = pad.guide.pressGuide(clock())
             return
         }
