@@ -59,4 +59,31 @@ import Testing
         #expect(opened == 1)
         #expect(seen.buttons.allSatisfy { $0 == 0 })
     }
+
+    #if DELOS_XBOX
+    /// An XBOX stream takes how the menu opens from the current profile too, and nothing else (the recorded buttons did nothing there; owner,
+    /// 2026-12-30). The same for a console, the cloud and the demo, whose targets all come through here; read once per stream.
+    @Test func anXboxStreamTakesTheProfilesWayToOpenTheMenuAndNothingElse() throws {
+        let fixture = ShellFixture()
+        var profile = Self.profile
+        profile.bitrateKbps = 77_000
+        fixture.actions.streams.save(profile, profile: try #require(fixture.profiles.current?.id))
+        defer { fixture.actions.streams.remove(profile: fixture.profiles.current!.id) }
+        let cache = StreamRouteCache(), entry = FocusModel()
+        var made = 0
+        func screen() -> StreamScreen {
+            let (target, settings) = cache.console(for: entry, hostID: "xbox-1", actions: fixture.actions) {
+                made += 1
+                return ConsoleStreamTarget(name: "XBOX", side: .xbox, settings: StreamSettings(fps: 60, bitrateKbps: 30_000), store: fixture.playStationSettings) { _ in
+                    fatalError("nothing starts here")
+                }
+            }
+            return StreamScreen(hostID: "xbox-1", appID: 0, settings: settings, console: target)
+        }
+        var expected = StreamSettings(fps: 60, bitrateKbps: 30_000)
+        (expected.streamMenuButtons, expected.streamMenuSwipe) = (["paddle1"], false)
+        #expect(screen().settings == expected)
+        #expect(screen().settings == expected && made == 1)
+    }
+    #endif
 }

@@ -1914,12 +1914,9 @@ public struct DelosRoot: View {
         case .xboxSettings:
             if let xbox { XboxSettingsScreen(focus: entry.focus, xbox: xbox, actions: actions, profileID: profiles.current?.id ?? "", appearance: $appearance) }
         case .xboxStream(let id, let name):
-            if let target = streamRoute.console(for: entry.focus, make: { xboxStream(.read(id), name) }) {
-                StreamScreen(
-                    hostID: "xbox-\(id)", appID: 0, profileID: nil, settings: target.settings,
-                    console: target)
+            let (target, settings) = streamRoute.console(for: entry.focus, hostID: "xbox-\(id)", actions: actions) { xboxStream(.read(id), name) }
+            StreamScreen(hostID: "xbox-\(id)", appID: 0, profileID: nil, settings: settings, console: target)
                 .modifier(PlayStationPassage(result: navigator.chrome.streamResult, side: .xbox))
-            }
         #if DELOS_XBOX_CLOUD
         case .xboxCloud:
             if let xbox { XboxCloudScreen(world: xbox, focus: entry.focus, actions: actions, appearance: appearance) }

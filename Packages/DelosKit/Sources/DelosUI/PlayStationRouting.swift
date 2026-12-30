@@ -45,13 +45,15 @@ struct PlayStationSessionPlan: Sendable {
         return value
     }
 
-    private var consoleTarget: ConsoleStreamTarget?
-    /// The same for the stream of another console.
-    func console(for entry: FocusModel, make: () -> ConsoleStreamTarget?) -> ConsoleStreamTarget? {
-        if self.entry === entry, let consoleTarget { return consoleTarget }
+    private var consoleValue: (ConsoleStreamTarget, StreamSettings)?
+    /// The same for the stream of another console: its target, and the current profile's settings for ``StreamScreen/streamSettings(profile:console:)``.
+    func console(for entry: FocusModel, hostID: String, actions: ShellActions, make: () -> ConsoleStreamTarget) -> (ConsoleStreamTarget, StreamSettings) {
+        if self.entry === entry, let consoleValue { return consoleValue }
         self.entry = entry
-        consoleTarget = make()
-        return consoleTarget
+        let target = make()
+        let value = (target, actions.streamSettings(hostID: hostID, appID: 0))
+        consoleValue = value
+        return value
     }
 }
 
