@@ -235,17 +235,26 @@ import SwiftUI
 /// A whole number with the app language's own grouping: 48 250.
 func groupedNumber(_ value: Int) -> String { value.formatted(.number.grouping(.automatic)) }
 
-/// Gamerscore's mark: a "G" on a small disc, which grows with the text.
+/// Gamerscore's mark: a "G" on a small disc, which grows with the text. The letter keeps its share of the disc, also under the smallest text size, and
+/// stands in its middle by its ink.
 struct XboxScoreMark: View {
     let size: Double
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
+    /// The letter's size as a share of the disc: its ink is a little over half as high.
+    private static let letter = 0.68
+
     var body: some View {
-        Text(verbatim: "G").font(DelosFonts.unbounded(stage.tpx(size * 0.6), .bold)).foregroundStyle(colors.onAccent.color)
-            .frame(width: stage.tpx(size), height: stage.tpx(size))
-            .background(Circle().fill(colors.accent.color))
-            .accessibilityHidden(true)
+        let disc = stage.tpx(size), em = disc * Self.letter, ink = colors.onAccent.color, fill = colors.accent.color
+        Canvas { context, size in
+            context.fill(Path(ellipseIn: CGRect(origin: .zero, size: size)), with: .color(fill))
+            let letter = context.resolve(Text(verbatim: "G").font(DelosFonts.unbounded(em, .bold)).foregroundStyle(ink))
+            // The ink of the bold G in Unbounded, in ems: 0.038 to 0.91 across, -0.016 to 0.766 over the baseline
+            context.draw(letter, at: CGPoint(x: size.width / 2 - em * 0.474, y: size.height / 2 + em * 0.375 - letter.firstBaseline(in: CGSize(width: 1000, height: 1000))), anchor: .topLeading)
+        }
+        .frame(width: disc, height: disc)
+        .accessibilityHidden(true)
     }
 }
 

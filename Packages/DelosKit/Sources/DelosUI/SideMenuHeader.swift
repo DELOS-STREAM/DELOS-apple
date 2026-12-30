@@ -46,61 +46,71 @@ struct SideLine: Equatable {
     }
 }
 
-/// The card's first reading: an accent [eyebrow] over its amount, each number large with its smaller unit after it.
+/// The card's first reading: its amount, each number strong with its quieter unit after it, over a small [caption].
 struct SideLead: Equatable {
-    let eyebrow: String
+    let caption: String
     let amount: [PlaytimeTexts.Parts]
 }
 
-/// The card's second reading: a quiet [eyebrow] over a line of text, which a [mark] may stand before, ``SideStats/mark`` stage px large.
+/// The card's second reading: a short text over its [caption]; a [mark] may stand before it, ``SideStats/mark`` stage px large.
 struct SideAside {
-    let eyebrow: String
+    let caption: String
     let text: String
     var mark: AnyView?
 }
 
-/// What the header's card says: two readings with the divider between them, one alone without it, or no card at all (Android `SideStats`).
+/// What the header's card says: two readings beside each other, one alone, or no card at all (Android `SideStats`).
 struct SideStats {
     var lead: SideLead?
     var aside: SideAside?
 
-    static let mark = 22.0
-    /// Between a number and its unit and after the mark, between two amounts of one reading, on each side of the divider: stage px.
-    static let unitGap = 8.0, amountGap = 12.0, dividerGap = 28.0
-    /// The card's air: at its sides, over the capitals and under the values (about 28 to the eye on both), and between an eyebrow and its value: stage px.
-    static let side = 30.0, bottom = 24.0, readingGap = 14.0
-
-    /// The padding over an eyebrow on [stage]: about 28 to its capitals as drawn, which rise out of their line where the smallest text size raises them (``Eyebrow``).
-    static func top(_ stage: Stage) -> Double { 29.5 - (StatLines.eyebrow / 2 + 14 * 0.35) + 0.7 * stage.textStagePx(14) }
+    static let mark = 26.0
+    /// Between a number and its unit, between two amounts of one reading, and after the mark: stage px.
+    static let unitGap = 8.0, amountGap = 12.0, markGap = 10.0
+    /// The card (owner, 2026-12-30, prototype `build/statistiky-1`, 1): its margin and air, between the two readings beside each other and one under the
+    /// other, and between a value and its caption: stage px.
+    static let margin = 12.0, side = 28.0, air = 22.0, readingsGap = 28.0, stackGap = 16.0, captionGap = 5.0
+    /// The sizes of a value and its caption, and the heights of their lines as shares of them.
+    static let value = 28.0, caption = 22.0, valueLine = 1.15, captionLine = 1.2
 
     /// The profile's whole streaming time and its last stream: the card of the PC and PlayStation sides.
     static func playtime(_ playtime: Playtime) -> SideStats {
         let texts = PlaytimeTexts(playtime)
-        return SideStats(lead: SideLead(eyebrow: texts.eyebrowTime, amount: [texts.full]), aside: SideAside(eyebrow: texts.eyebrowLast, text: texts.last))
+        return SideStats(lead: SideLead(caption: L("playtime_eyebrow_time"), amount: [texts.full]), aside: SideAside(caption: L("playtime_eyebrow_last"), text: texts.last))
     }
 
     /// Which readings there are: one that comes while the menu is open opens its room.
     var shape: [Bool] { [lead != nil, aside != nil] }
 
-    /// The width the card needs for its texts on one line at their full size, stage pixels from the card's outer edges (its margin included):
+    /// How wide the two readings are on one line each at their full size, stage px; 0 for one that is not there.
+    @MainActor func widths(_ stage: Stage) -> (lead: Double, aside: Double) {
+        let k = max(stage.scale, 0.0001)
+        func w(_ text: String, _ size: Double, _ weight: Double) -> Double { Double(DelosFonts.width(text, DelosFonts.figtreeFont(Double(stage.tpx(size)), weight: weight))) / k }
+        // One more for rounding
+        let first = lead.map { lead in
+            max(w(lead.caption, Self.caption, 400),
+                lead.amount.map { w($0.number, Self.value, 600) + Self.unitGap + w($0.unit, Self.value, 500) }.reduce(0, +) + Self.amountGap * Double(lead.amount.count - 1)) + 1
+        }
+        let second = aside.map { aside in
+            max(w(aside.caption, Self.caption, 400), w(aside.text, Self.value, 600) + (aside.mark == nil ? 0 : stage.textStagePx(Self.mark) + Self.markGap)) + 1
+        }
+        return (first ?? 0, second ?? 0)
+    }
+
+    /// The width the card needs for its readings beside each other at their full size, stage pixels from the card's outer edges (its margin included):
     /// the side menu widens to it (``SideMenuStyle/width(need:stageWidth:)``) instead of shrinking a reading (Android
     /// `SideMenuHeader.kt · sideMenuHeaderNeed`). 0 without a card.
     @MainActor func need(_ stage: Stage) -> Double {
-        let k = max(stage.scale, 0.0001)
-        func w(_ text: String, _ size: Double, _ weight: Double, tracking: Double = 0) -> Double {
-            let points = Double(stage.tpx(size))
-            return (Double(DelosFonts.width(text, DelosFonts.figtreeFont(points, weight: weight))) + points * tracking * Double(text.count)) / k
-        }
-        let first = lead.map { lead in
-            max(w(lead.eyebrow, 14, 700, tracking: 0.16),
-                lead.amount.map { w($0.number, 31, 700) + Self.unitGap + w($0.unit, 21, 600) }.reduce(0, +) + Self.amountGap * Double(lead.amount.count - 1))
-        }
-        let second = aside.map { aside in
-            max(w(aside.eyebrow, 14, 700, tracking: 0.16), w(aside.text, 24, 600) + (aside.mark == nil ? 0 : stage.textStagePx(Self.mark) + Self.unitGap))
-        }
-        if first == nil, second == nil { return 0 }
-        // margin 12 + padding ``side`` on each side, the two gaps around the 2 px divider; +1 for rounding
-        return 2 * (12 + Self.side) + (first ?? 0) + (first != nil && second != nil ? 2 * Self.dividerGap + 2 : 0) + (second ?? 0) + 1
+        let (lead, aside) = widths(stage)
+        if lead == 0, aside == 0 { return 0 }
+        return 2 * (Self.margin + Self.side) + lead + (lead > 0 && aside > 0 ? Self.readingsGap : 0) + aside
+    }
+
+    /// How wide the first reading's column is in a card with [room] for both: half of it, as wide as its text where that is more, and never so wide that
+    /// the second one would not fit. Nil: they do not fit beside each other and stand one under the other (Android `sideLeadColumn`).
+    static func leadColumn(room: Double, lead: Double, aside: Double) -> Double? {
+        let free = room - readingsGap
+        return lead + aside > free ? nil : max(lead, min(free / 2, free - aside))
     }
 }
 
@@ -119,13 +129,13 @@ struct SideHeader {
     }
 }
 
-/// The side menu's header on every side (prototype A, "Status card"): the picture and name, under the name a line with its live dot, then a card in
-/// the stat-block language of the home screen with the side's two readings, and the rule above the rows.
+/// The side menu's header on every side (prototype A, "Status card"): the picture and name, under the name a line with its live dot, then a card
+/// with the side's two readings, and the rule above the rows.
 struct SideMenuHeader: View {
     let header: SideHeader
     @Environment(\.duo) private var duo
-    /// The two values stand one under the other: kept while the menu is open, so nothing jumps out of the card as it unfolds.
-    @State private var stacked: Bool?
+    /// On iPhone Duo the two readings stand one under the other: kept while the menu is open, so nothing jumps out of the card as it unfolds.
+    @State private var stacked = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
@@ -158,21 +168,20 @@ struct SideMenuHeader: View {
     }
 
     private func card(_ stats: SideStats) -> some View {
-        Group {
-            if duo == nil { if tight(stats) { stack(stats) } else { besides(stats) } } else {
-                // The closed iPhone Duo has no room for both beside each other in every language
-                if stacked == true { stack(stats) } else {
-                    ViewThatFits(in: .horizontal) {
-                        besides(stats)
-                        stack(stats).onAppear { stacked = true }
-                    }
+        let column = column(stats), both = stats.lead != nil && stats.aside != nil, under = both && (column == nil || stacked)
+        return Group {
+            if under {
+                VStack(alignment: .leading, spacing: stage.px(SideStats.stackGap)) { lead(stats); aside(stats) }
+            } else {
+                HStack(alignment: .top, spacing: stage.px(SideStats.readingsGap)) {
+                    lead(stats).frame(width: column.map { stage.px($0) }, alignment: .leading)
+                    aside(stats)
                 }
             }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .padding(.top, stage.px(SideStats.top(stage)))
-        .padding(.bottom, stage.px(SideStats.bottom))
+        .padding(.vertical, stage.px(SideStats.air))
         .padding(.horizontal, stage.px(SideStats.side))
         .frame(maxWidth: .infinity, alignment: .leading)
         .duoInk()
@@ -181,61 +190,57 @@ struct SideMenuHeader: View {
             DuoSurface { shape.fill(colors.surface.color).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
         }
         .duoTravel("playtime", surface: true)
-        .padding(.horizontal, stage.px(12))
-        .padding(.top, stage.px(28))
+        .padding(.horizontal, stage.px(SideStats.margin))
+        .padding(.top, stage.px(24))
+        .onChange(of: under, initial: true) { if duo != nil, under { stacked = true } }
     }
 
-    /// The box could not widen to the two values beside each other (a narrow window).
-    private func tight(_ stats: SideStats) -> Bool {
-        let need = stats.need(stage)
-        return need + 2 * SideMenuStyle.padding > SideMenuStyle.frame(stage, need: need).width + 0.5
-    }
-
-    private func stack(_ stats: SideStats) -> some View {
-        VStack(alignment: .leading, spacing: stage.px(SideStats.dividerGap)) { lead(stats); aside(stats) }
-    }
-
-    private func besides(_ stats: SideStats) -> some View {
-        HStack(spacing: stage.px(SideStats.dividerGap)) {
-            lead(stats)
-            if stats.lead != nil, stats.aside != nil { StatDivider() }
-            aside(stats)
-        }
+    /// The first reading's column in the box as it is now; nil with one reading, or where the two do not fit beside each other.
+    private func column(_ stats: SideStats) -> Double? {
+        guard stats.lead != nil, stats.aside != nil else { return nil }
+        let (lead, aside) = stats.widths(stage)
+        let room = SideMenuStyle.frame(stage, need: stats.need(stage)).width - 2 * (SideMenuStyle.sides(stage) + SideStats.margin + SideStats.side)
+        return SideStats.leadColumn(room: room, lead: lead, aside: aside)
     }
 
     @ViewBuilder private func lead(_ stats: SideStats) -> some View {
         if let lead = stats.lead {
-            VStack(alignment: .leading, spacing: stage.px(SideStats.readingGap)) {
-                Eyebrow(text: lead.eyebrow, color: colors.accentText)
+            reading(lead.caption) {
                 HStack(alignment: .firstTextBaseline, spacing: stage.px(SideStats.amountGap)) {
                     ForEach(lead.amount.indices, id: \.self) { i in
                         HStack(alignment: .firstTextBaseline, spacing: stage.px(SideStats.unitGap)) {
-                            Text(lead.amount[i].number)
-                                .font(DelosFonts.figtree(stage.tpx(31), .bold).monospacedDigit())
-                                .foregroundStyle(colors.text.color)
+                            value(lead.amount[i].number)
                             Text(lead.amount[i].unit)
-                                .font(DelosFonts.figtree(stage.tpx(21), .semibold))
+                                .font(DelosFonts.figtree(stage.tpx(SideStats.value), .medium))
                                 .foregroundStyle(colors.text2.color)
                         }
                     }
                 }
-                .frame(height: stage.tpx(StatLines.value))
             }
         }
     }
 
     @ViewBuilder private func aside(_ stats: SideStats) -> some View {
         if let aside = stats.aside {
-            VStack(alignment: .leading, spacing: stage.px(SideStats.readingGap)) {
-                Eyebrow(text: aside.eyebrow, color: colors.text3)
-                HStack(spacing: stage.px(SideStats.unitGap)) {
+            reading(aside.caption) {
+                HStack(spacing: stage.px(SideStats.markGap)) {
                     aside.mark
-                    Text(aside.text)
-                        .font(DelosFonts.figtree(stage.tpx(24), .semibold).monospacedDigit())
-                        .foregroundStyle(colors.text2.color)
+                    value(aside.text)
                 }
-                .frame(height: stage.tpx(StatLines.value))
             }
+        }
+    }
+
+    private func value(_ text: String) -> some View {
+        Text(text).font(DelosFonts.figtree(stage.tpx(SideStats.value), .semibold).monospacedDigit()).foregroundStyle(colors.text.color)
+    }
+
+    /// A value over its small, quiet [caption].
+    private func reading(_ caption: String, @ViewBuilder _ value: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: stage.px(SideStats.captionGap)) {
+            value().frame(height: stage.tpx(SideStats.value) * SideStats.valueLine)
+            Text(caption).font(DelosFonts.figtree(stage.tpx(SideStats.caption))).foregroundStyle(colors.text3.color)
+                .frame(height: stage.tpx(SideStats.caption) * SideStats.captionLine)
         }
     }
 

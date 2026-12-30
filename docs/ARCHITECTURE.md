@@ -86,7 +86,7 @@ smallest text (`Stage.minimumText`): 11 points on iPhone, iPad and the Mac whate
 (`Stage.smallestText(scale:)`; a player on an iPhone Duo found the text "teeny tiny", 2026-12-24; Android L18), Apple TV's own there. A layout
 counts the size that is drawn (`Stage.textStagePx`), never the design's constant: the stream menu's labels and pills, the popover's help,
 the badges, the start screen (`StartFit`). Where the raised size has no room the box keeps its design: the capitals over the streaming
-time fill their line and rise over it (`Eyebrow`), and shrink in the side menu's card. The statistics, the glyphs in a button's disc, the full
+time fill their line and rise over it (`Eyebrow`). The statistics, the glyphs in a button's disc, the full
 keyboard's legends and the on-screen controls keep their own sizes. Only a font size goes into `tpx`: a line's or a letter's spacing is a share of
 it (`stage.tpx(24) * 0.45`, never `stage.tpx(24 * 0.45)`, which that floor raises to a whole letter's height).
 
@@ -409,7 +409,7 @@ The screens of Android's top navigation (`Screen.main`: the library, Settings, P
 `TopNav` in the middle of the status bar: Settings, Profile and Devices (Android's order) as round buttons in a glass
 capsule; Settings, Profile and Devices take each other's place on the stack; the buttons are items of the shown screen's focus, so Up from the library or the first settings
 row reaches them. On those screens and on the start screen (`hasSideMenu`), the left menu button opens the side menu
-(`SideMenu`, Android's `SideMenuLayer`): its header at the top (`SideMenuHeader`, the same on every side: `SideHeader` has a picture, a name, a line with its live dot, `SideLine`, and a card with up to two readings, `SideStats`; the PC and PlayStation sides show the profile, the connected PC's `SidePCState`, and the profile's whole streaming time and last stream, `PlaytimeStore.total`, read as the menu opens). The panel widens to its readings, and one that comes while the menu is open opens its room. It takes every
+(`SideMenu`, Android's `SideMenuLayer`): its header at the top (`SideMenuHeader`, the same on every side: `SideHeader` has a picture, a name, a line with its live dot, `SideLine`, and a card with up to two readings, `SideStats`: each a value over a small caption, in two equal columns, one under the other where both do not fit; the PC and PlayStation sides show the profile, the connected PC's `SidePCState`, and the profile's whole streaming time and last stream, `PlaytimeStore.total`, read as the menu opens). The panel widens to its readings, and one that comes while the menu is open opens its room. It takes every
 command while it is open, and B, the menu button or a tap beside it closes it. The quick settings (theme, background, sounds, haptics) are its first rows on every side, a side's own rows follow under a rule (`SideMenu.Own`), and the hint for A follows the focused row: Change or Select; the rows scroll
 (`FocusScroll` with edge fades) where the stage is too short, the menu is one rounded glass box on every device (`SideMenuStyle`, `panel` role, 680 px wide, continuous 40 px corners; owner, 2026-12-30). Its gaps:
 

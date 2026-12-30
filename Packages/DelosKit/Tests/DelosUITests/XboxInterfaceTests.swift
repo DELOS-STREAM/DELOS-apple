@@ -4,6 +4,7 @@ import DelosCore
 import DelosData
 import Foundation
 import Metal
+import SwiftUI
 import Testing
 @testable import DelosUI
 @testable import DelosXbox
@@ -225,10 +226,29 @@ import Testing
         let stage = Stage(size: CGSize(width: 1376, height: 1032))
         func need(_ state: String) -> Double { XboxSideMenu.header(world(state)).stats.need(stage) }
         #expect(need("bare") == 0)
-        // The card's margins once, the divider with its gaps once
-        #expect(abs(need("ready") - (need("no_hours") + need("no_score") - 85 + 58)) < 0.01)
+        // The card's margins once, the gap between the readings once
+        #expect(abs(need("ready") - (need("no_hours") + need("no_score") - 80 + 28)) < 0.01)
     }
     #endif
+
+    /// The letter keeps its share of the disc where the smallest text size raises small texts, and stands in its middle.
+    @Test(arguments: [0.0, 40.0]) func theScoreMarksLetterStandsInItsDisc(smallest: Double) throws {
+        let stage = Stage(size: CGSize(width: 1920, height: 1080), minimumText: smallest)
+        let colors = DelosColors.xbox(dark: true), renderer = ImageRenderer(content: XboxScoreMark(size: 26).environment(\.stage, stage).environment(\.delosColors, colors))
+        renderer.scale = 8
+        let image = try #require(renderer.cgImage), side = image.width
+        var data = [UInt8](repeating: 0, count: side * side * 4)
+        let context = try #require(CGContext(data: &data, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        // The letter is far darker than the disc
+        let half = (colors.accent.red + colors.onAccent.red) / 2 * 255
+        var xs: [Int] = [], ys: [Int] = []
+        for y in 0..<side { for x in 0..<side where data[(y * side + x) * 4 + 3] == 255 && Double(data[(y * side + x) * 4]) < half { xs.append(x); ys.append(y) } }
+        let box = (try #require(xs.min()), try #require(xs.max()), try #require(ys.min()), try #require(ys.max())), whole = Double(side)
+        #expect(abs(Double(box.0 + box.1) / 2 / whole - 0.5) < 0.015 && abs(Double(box.2 + box.3) / 2 / whole - 0.5) < 0.015, "\(box) of \(side)")
+        #expect(abs(Double(box.3 - box.2) / whole - 0.53) < 0.03, "\(box) of \(side)")
+    }
 
     // MARK: The stream menu
 

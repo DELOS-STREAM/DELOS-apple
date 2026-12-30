@@ -12,10 +12,10 @@ import SwiftUI
         #if DELOS_XBOX_CLOUD
         let facts = XboxAccountFacts(player, cloud: xbox.offersCloud)
         plan = facts.plan
-        lead = facts.playtime.map { SideLead(eyebrow: L("xbox_side_left").uppercased(with: .current), amount: amounts(xboxTime($0.left))) }
+        lead = facts.playtime.map { SideLead(caption: L("xbox_side_left"), amount: amounts(xboxTime($0.left))) }
         #endif
         let score = player?.gamerscore.map {
-            SideAside(eyebrow: "GAMERSCORE", text: groupedNumber($0), mark: AnyView(XboxScoreMark(size: SideStats.mark)))
+            SideAside(caption: "Gamerscore", text: groupedNumber($0), mark: AnyView(XboxScoreMark(size: SideStats.mark)))
         }
         return SideHeader(
             avatar: AnyView(XboxPlayerPicture(player: player, side: 72)), name: player?.gamertag ?? L(signedIn ? "xbox_account" : "xbox_name"),
