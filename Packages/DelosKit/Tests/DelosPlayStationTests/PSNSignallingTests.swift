@@ -232,16 +232,29 @@ struct PSNSignallingTests {
 
     /// PSN answered in place (no network): records each request's method, path and Authorization header.
     final class FakePSN: PSNHTTP, @unchecked Sendable {
-        let code: Int
+        let code: Int, body: String
         private let lock = NSLock()
         private var list: [String] = []
-        init(code: Int = 204) { self.code = code }
+        init(code: Int = 204, body: String = "") { (self.code, self.body) = (code, body) }
         var seen: [String] { lock.withLock { list } }
 
         func execute(_ request: URLRequest) throws -> (status: Int, body: Data) {
             let line = "\(request.httpMethod ?? "") \(request.url!.path) \(request.value(forHTTPHeaderField: "Authorization") ?? "")"
             lock.withLock { list.append(line) }
-            return (code, Data())
+            return (code, Data(body.utf8))
+        }
+    }
+
+    /// The access token goes to the host this answer names.
+    @Test func thePushServerIsSonysOrNone() throws {
+        func host(_ name: String) throws -> String {
+            try PSNApi(token: { "t" }, http: FakePSN(code: 200, body: "{\"fqdn\":\(PSJSON.quote(name))}"), base: "https://psn.example").pushServer()
+        }
+        let sonys = "44-234-166-159-pushcl.np.communication.playstation.net"
+        #expect(try host(sonys) == sonys)
+        for name in ["", "playstation.net", ".playstation.net", "evil.example", "evil.example/x.playstation.net", "evil.example#.playstation.net", "evil.example:1@a.playstation.net",
+                     "a.playstation.net:444", "a.playstation.net.evil.example", "aplaystation.net", "a b.playstation.net", "a.playstation.net\n", "a%2F.playstation.net", "ä.playstation.net"] {
+            #expect(throws: PSRemoteError.self, "\(name)") { try host(name) }
         }
     }
 

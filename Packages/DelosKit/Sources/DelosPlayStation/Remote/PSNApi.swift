@@ -79,7 +79,13 @@ final class PSNApi: Sendable {
         guard let fqdn = (try call(url, what: "PSN push server") as? [String: Any])?["fqdn"] as? String else {
             throw PSRemoteError.failed("PSN push server: no fqdn")
         }
+        guard Self.isPushHost(fqdn) else { throw PSRemoteError.failed("PSN push server: not Sony's") }
         return fqdn
+    }
+
+    /// Whether the access token may go to `host`: a plain name under Sony's domain (`44-234-166-159-pushcl.np.communication.playstation.net`).
+    static func isPushHost(_ host: String) -> Bool {
+        host.allSatisfy(\.isASCII) && host.lowercased().wholeMatch(of: /(?:[a-z0-9-]+\.)+playstation\.net/) != nil
     }
 
     static func parseConsoles(_ o: Any?) -> [PSNConsole] {
