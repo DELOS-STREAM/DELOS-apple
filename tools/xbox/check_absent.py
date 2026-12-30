@@ -19,6 +19,7 @@ CONSOLE = {
     "usrsctp": b"usrsctp",
     "libsrtp": b"srtp_protect",
     "libjuice": b"juice_",
+    "the libraries' licences": b"github.com/paullouisageneau",
     "the service": b"xboxlive.com",
     "the sign-in": b"login.microsoftonline.com",
     "the client id": b"1f907974-e22b-4810-a9de-d9647380c97e",

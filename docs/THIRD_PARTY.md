@@ -18,8 +18,10 @@ for binaries, checksum (rule of [ENGINEERING_RULES.md](ENGINEERING_RULES.md)).
 | usrsctp, SCTP (submodule of libdatachannel; built as `CUsrsctp`) | `ThirdParty/libdatachannel/deps/usrsctp` | [paullouisageneau/usrsctp](https://github.com/paullouisageneau/usrsctp) | `6a768c4618ca2442cfda21064075f84ff94c1863` | BSD-3-Clause |
 | plog, headers of libdatachannel's logger, never switched on (submodule of libdatachannel) | `ThirdParty/libdatachannel/deps/plog` | [SergiusTheBest/plog](https://github.com/SergiusTheBest/plog) | `94899e0b926ac1b0f4750bfbd495167b4a6ae9ef` | MIT |
 
-`ThirdParty/libdatachannel/deps/json` comes with the submodule and is not built. MPL-2.0 files may be combined with GPL-3.0 code (MPL-2.0, 3.3);
-no source of the MPL libraries is changed. A build that ships the XBOX part must show these licence texts in the app.
+`ThirdParty/libdatachannel/deps/json` (about 200 MB of history) is not built. It stays because libdatachannel's own `.gitmodules` names it: only a
+fork, or a clone command of our own in place of `--recurse-submodules`, could leave it out. MPL-2.0 files may be combined with GPL-3.0 code (MPL-2.0, 3.3);
+no source of the MPL libraries is changed. Their licence texts and the addresses of their sources are in
+`Packages/DelosKit/Sources/DelosXbox/Licenses/` and so in every app that links them (`tools/xbox/test_licenses.py` compares them).
 
 ## Derived code
 

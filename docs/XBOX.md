@@ -146,8 +146,8 @@ on the Mac with the address and undefined-behaviour sanitizers, a whole stream o
 ## Limits
 
 - No real console and no cloud session has been streamed to an Apple device yet.
-- The licence texts of the libraries ([THIRD_PARTY.md](THIRD_PARTY.md)) are not shown in the app. A build that ships this part has to show
-  them: libdatachannel and libjuice are under MPL-2.0, the others under BSD and MIT licences.
+- The app carries the licence texts of the libraries and the addresses of their sources (`DelosKit_DelosXbox.bundle/Licenses`), as it carries
+  those of its fonts, but has no screen that shows either.
 - The cloud's page was tried with invented libraries only, not with a real account.
 - An asleep iPhone, iPad or Apple TV ends the stream; there is no kept session in the background as with a PlayStation.
 - Video is H.264 without HDR, sound is stereo: the service offers nothing else to this kind of client.
