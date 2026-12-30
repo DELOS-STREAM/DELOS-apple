@@ -120316,61 +120316,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV neumí otevřít GitHub ani ukládat soubory, takže se nic neodešle. Nahlas problém na GitHubu z jiného zařízení; vyčištěný záznam najdeš v Informacích pro ladění."
+            "value": "Apple TV neumí otevřít GitHub ani ukládat soubory, takže se nic neodešle. Nahlas problém na GitHubu z jiného zařízení."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV kann GitHub nicht öffnen und keine Dateien speichern, daher wird nichts gesendet. Melde das Problem auf GitHub von einem anderen Gerät; die Debug-Infos zeigen das bereinigte Protokoll."
+            "value": "Apple TV kann GitHub nicht öffnen und keine Dateien speichern, daher wird nichts gesendet. Melde das Problem auf GitHub von einem anderen Gerät."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV cannot open GitHub or save files, so nothing is sent. Report the problem on GitHub from another device; Debug info shows the cleaned log."
+            "value": "Apple TV cannot open GitHub or save files, so nothing is sent. Report the problem on GitHub from another device."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV no puede abrir GitHub ni guardar archivos, así que no se envía nada. Informa del problema en GitHub desde otro dispositivo; la información de depuración muestra el registro limpio."
+            "value": "Apple TV no puede abrir GitHub ni guardar archivos, así que no se envía nada. Informa del problema en GitHub desde otro dispositivo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’Apple TV ne peut ni ouvrir GitHub ni enregistrer de fichiers, donc rien n’est envoyé. Signale le problème sur GitHub depuis un autre appareil ; les infos de débogage affichent le journal nettoyé."
+            "value": "L’Apple TV ne peut ni ouvrir GitHub ni enregistrer de fichiers, donc rien n’est envoyé. Signale le problème sur GitHub depuis un autre appareil."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TVではGitHubを開くこともファイルを保存することもできないため、何も送信されません。別の端末からGitHubで問題を報告してください。整理済みのログはデバッグ情報で確認できます。"
+            "value": "Apple TVではGitHubを開くこともファイルを保存することもできないため、何も送信されません。別の端末からGitHubで問題を報告してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV는 GitHub를 열거나 파일을 저장할 수 없어서 아무것도 전송되지 않아요. 다른 기기에서 GitHub에 문제를 신고해 주세요. 정리된 로그는 디버그 정보에서 볼 수 있어요."
+            "value": "Apple TV는 GitHub를 열거나 파일을 저장할 수 없어서 아무것도 전송되지 않아요. 다른 기기에서 GitHub에 문제를 신고해 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A Apple TV não consegue abrir o GitHub nem salvar arquivos, então nada é enviado. Relate o problema no GitHub de outro dispositivo; as informações de depuração mostram o log limpo."
+            "value": "A Apple TV não consegue abrir o GitHub nem salvar arquivos, então nada é enviado. Relate o problema no GitHub de outro dispositivo."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV не може відкрити GitHub чи зберегти файли, тож нічого не надсилається. Повідом про проблему на GitHub з іншого пристрою; очищений журнал є в Інформації для налагодження."
+            "value": "Apple TV не може відкрити GitHub чи зберегти файли, тож нічого не надсилається. Повідом про проблему на GitHub з іншого пристрою."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV 无法打开 GitHub，也无法保存文件，因此不会发送任何内容。请在其他设备上到 GitHub 报告问题；调试信息中可查看清理后的日志。"
+            "value": "Apple TV 无法打开 GitHub，也无法保存文件，因此不会发送任何内容。请在其他设备上到 GitHub 报告问题。"
           }
         }
       }

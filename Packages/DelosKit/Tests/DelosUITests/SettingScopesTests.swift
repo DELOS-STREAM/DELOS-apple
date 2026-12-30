@@ -27,6 +27,16 @@ import Testing
         }
     }
 
+    /// About holds what reports a problem on every side; Share says so while it puts the log together and does nothing then.
+    @Test func aboutHoldsTheDiagnosticsRows() {
+        let all = DiagnosticsActions.rows(.about, reading: false, uploads: true, handOver: true)
+        #expect(all.map(\.id).last == DiagnosticsActions.clear && all.first?.id == DiagnosticsActions.report)
+        #expect(DiagnosticsActions.rows(.about, reading: false, uploads: false, handOver: true).map(\.id) == [DiagnosticsActions.share, DiagnosticsActions.clear])
+        let share = DiagnosticsActions.rows(.about, reading: true, uploads: true, handOver: true).first { $0.id == DiagnosticsActions.share }
+        #expect(share?.value == .info(L("debug_log_reading")))
+        for row in all { #expect(SettingScopes.global(row.id) && SettingsSections.place(row.id)?.title == L("settings_native_section_diagnostics"), "\(row.id)") }
+    }
+
     @Test func aRowKeptUnderAnotherKeyIsOneRow() {
         #expect(SettingScopes.key("seekbar_metered_bitrate_kbps", on: .playStation) == "ps_metered_bitrate")
         #expect(SettingScopes.key("ps_sound_on_device", on: .pc) == "checkbox_sound_on_device")

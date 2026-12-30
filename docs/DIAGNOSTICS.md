@@ -18,7 +18,7 @@ unless the user starts it**: there is no analytics, no automatic upload, no acco
 - `DiagLogWriter` does the disk work on a background queue. A call formats the line and offers it to a queue of 1024 lines; a
   full queue drops the line and a later line says how many were dropped. Nothing blocks the stream, the render or the input.
 - **Switch:** Settings → About → Diagnostics → **Keep diagnostic logs** (on by default, device-wide, key `diag_logs_enabled` in
-  the standard defaults). Off stops new lines and the crash file; what is on disk stays until Debug info clears it.
+  the standard defaults). Off stops new lines and the crash file; what is on disk stays until **Clear diagnostic logs** is chosen.
 
 | Source | Tag | What |
 |---|---|---|
@@ -66,9 +66,15 @@ list of stream settings (codec, resolution, frame rate, bitrate, PyroWave chroma
 upscaler). No PC names, addresses, keys or game list.
 After them comes a line `An app's own settings` for each app of the profile that overrides one of these, without its name.
 
+## The rows in About
+
+Settings → About → Diagnostics has, on every side and in every build, **Keep diagnostic logs**, **Report a problem** and **Save the log … instead** (only with
+the report service), **Share diagnostic log** and **Clear diagnostic logs** (`DelosUI/DiagnosticsActions.swift`). Share puts the log together on the press; its
+row says Reading… meanwhile.
+
 ## Debug info
 
-Settings → About → MISC → **Debug info** (`DelosUI/DebugInfoScreen.swift`). The panel on the right (a dock under the list on a
+Settings → About → Diagnostics → **Debug info** (`DelosUI/DebugInfoScreen.swift`), in a Debug build only; it has the rows of About too. The panel on the right (a dock under the list on a
 compact stage) shows the focused row's description and its technical details.
 
 | Section | Rows |
@@ -102,7 +108,7 @@ the same page as on an Android TV (`ReportNext`, `ReportCodeScreen`, both named 
   title is ever cut). Device, build and settings are in the log.
 - A failed upload says why in a toast and nothing opens: an Apple TV cannot save the log.
 
-**Done** and Back return to the screen, and to the row, the report was started from. A code whose upload ends after Debug info was left
+**Done** and Back return to the screen, and to the row, the report was started from. A code whose upload ends after its screen was left
 is not shown; the card's waits until a stream started meanwhile is over. The texts of the card and of the rows say this before anything
 is sent.
 

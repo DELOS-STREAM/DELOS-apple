@@ -48,7 +48,7 @@ enum SettingScopes {
         AppearanceForm.theme, AppearanceForm.interfaceSize, AppearanceForm.motion, AppearanceForm.edgeBlur, AppearanceForm.clock, AppearanceForm.discordPresence,
         // The app
         AboutSetting.versionID, AboutSetting.deviceID, AppLanguageSetting.id, AboutSetting.welcomeID, "about_update_check", "about_update_now",
-        AboutSetting.diagLogsID, DebugInfoSetting.id, AboutSetting.hintsResetID, "about_igdb", "about_pcgw", "about_steam", "about_hltb",
+        AboutSetting.diagLogsID, DiagnosticsActions.report, DiagnosticsActions.save, DiagnosticsActions.share, DiagnosticsActions.clear, DebugInfoSetting.id, AboutSetting.hintsResetID, "about_igdb", "about_pcgw", "about_steam", "about_hltb",
     ] + ConsoleStorage.shared.map(\.rawValue))
 
     private static let owns: [String: Set<PlatformSide>] = {

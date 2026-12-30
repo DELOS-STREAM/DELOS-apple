@@ -785,7 +785,7 @@ under half the stream's rate). `tools/bench/apple-ab-report.sh` prints the last 
 
 ### Stream test
 
-A guided test for testers whose device we do not have (DELOS-apple#103), in every build: Debug info → Diagnostics →
+A guided test for testers whose device we do not have (DELOS-apple#103), in a Debug build: Debug info → Diagnostics →
 **Stream test** arms the next PC stream (`StreamTest`, in memory only; the row says Ready, a second activation takes it
 back; it needs Keep diagnostic logs). That stream then runs up to five phases of 40 s, each a connection of its own to the
 game that keeps running on the PC, and writes what it measured into the diagnostic log. A PlayStation stream is never a
@@ -4087,8 +4087,8 @@ Debug info's first row, **Full test** (`InterfaceTest.startFull`), is what a tes
 the [stream test](#stream-test) for the next PC stream, so one report holds both. Ended early, it arms nothing. The two tests' lines
 together can be longer than what else fits a report (128 KiB), so `ReportUploader.fit` leaves their lines out last.
 
-Testers report that the interface is slow on their Apple TV (DELOS-apple#93) and DELOS has none to measure on, so every build, Release
-too, can measure itself: Debug info → Diagnostics → **Interface test**. It walks through the real screens for about three minutes with
+Testers report that the interface is slow on their Apple TV (DELOS-apple#93) and DELOS has none to measure on, so a Debug build
+can measure itself: Debug info → Diagnostics → **Interface test**. It walks through the real screens for about three minutes with
 the user's own library and settings and writes what every step cost into the diagnostic log; the tester then sends the log with Report a
 problem. Any press ends it. It needs **Keep diagnostic logs** on (a toast says so).
 

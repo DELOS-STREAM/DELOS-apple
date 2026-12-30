@@ -71,6 +71,8 @@ struct SettingsScreen: View {
     /// The file picker of Import Custom Keys is open.
     @State private var importingSpecialKeys = false
     @State private var hintsReset = false
+    /// The log to share is being put together (``DiagnosticsActions``).
+    @State private var readingLog = false
     /// "Keep diagnostic logs" (device-wide, ``DiagLog``).
     @State private var diagnosticLogs = DiagLog.isEnabled
     #if os(macOS)
@@ -173,6 +175,7 @@ struct SettingsScreen: View {
             appearance: appearanceForm, form: form, covers: coversForm, startup: startupSetting, diagnosticLogs: diagnosticLogs, hintsReset: hintsReset,
             linkHost: host, guidance: linkGuidance, transport: .current, minute: minute, gpuRevision: revision)
         #endif
+        source.readingLog = readingLog
         source.console = console?.rows(shownForm, status: colors.status)
         return source
     }
@@ -608,6 +611,7 @@ struct SettingsScreen: View {
             #else
             importingSpecialKeys = true
             #endif
+        case _ where DiagnosticsActions(actions: actions).run(row.id, reading: { readingLog = $0 }): return
         default:
             if case .appSettings = row.value {
                 #if os(iOS)

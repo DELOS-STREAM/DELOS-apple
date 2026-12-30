@@ -488,7 +488,7 @@ struct DiagnosticsExport {
     }
 
     /// Apple TV cannot save, share or copy, nor open a browser: a log or a draft goes to the phone as a QR code (``ReportCodeScreen``).
-    static var canHandOver: Bool {
+    nonisolated static var canHandOver: Bool {
         #if os(tvOS)
         false
         #else
