@@ -39,7 +39,7 @@ import Testing
         checkbox_smart_clipboard_sync_toast checkbox_hide_clipboard_content seekbar_keyboard_axi_opacity checkbox_system_text_keyboard \
         checkbox_enable_sticky_modifier_key_virtual_keyboard checkbox_disable_warnings checkbox_ambient_mode list_ambient_style seekbar_ambient_opacity \
         seekbar_ambient_blur checkbox_ambient_remove_letterbox checkbox_remember_zoom_pan checkbox_enable_pip \
-        checkbox_geranos list_geranos_layout list_geranos_pins list_geranos_main list_geranos_camera seekbar_geranos_sensitivity \
+        checkbox_geranos checkbox_geranos_only_without_controller list_geranos_layout list_geranos_pins list_geranos_main list_geranos_camera seekbar_geranos_sensitivity \
         checkbox_geranos_invert seekbar_geranos_dead_zone seekbar_geranos_scale seekbar_geranos_opacity checkbox_geranos_toggle checkbox_geranos_haptics checkbox_geranos_rumble \
         \
         \

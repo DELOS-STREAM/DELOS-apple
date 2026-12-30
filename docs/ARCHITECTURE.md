@@ -377,7 +377,8 @@ and returns that row's leftmost item on screen; a restoring group then redirects
 
 `Navigator` (DelosUI) is the screen router: an `@Observable` back stack of `Screen` values (`boot`, `createProfile`,
 `start`, `profile`, `pair`, `pairAddress`, `pin`, `home`, `stream`, `settings`), each entry with its own `FocusModel`, so
-going back returns the focus to where it was. `DelosRoot` uses `ScreenMotion`: the incoming screen fades in over
+going back returns the focus to where it was, after a stream too; a D-pad press while the focused item is gone brings the focus back first
+(`ScreenFocusTests`). `DelosRoot` uses `ScreenMotion`: the incoming screen fades in over
 280 ms and settles from scale 1.035 over 560 ms; the old screen fades and scales outward to 1.035 over 240 ms,
 matching Android's `screenTransition`. Reduced motion keeps only the asymmetric fades. `PolishMotionTests` checks
 the timing contract. The root provides the navigator and the one `HostStore` in the environment.
