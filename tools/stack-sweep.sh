@@ -63,6 +63,8 @@ try xboxcloud 9 -DelosScreen xboxcloud
 try xboxcloud-start 11 -DelosScreen xboxcloud -DelosDemoCommands "w4 accept"
 try xboxcloud-filter 11 -DelosScreen xboxcloud -DelosDemoCommands "w4 toast"
 try xboxcloud-info 13 -DelosScreen xboxcloud -DelosDemoCommands "w4 x w3 down down"
+# The list of servers in Settings, XBOX, Region: a list that stands in the row's own window
+try xboxcloud-servers 14 -DelosScreen xbox-settings -DelosXboxPreview ready -DelosXboxServers chosen -DelosDemoCommands "pad w1 nexttab nexttab w1 accept"
 try psdock 12 -DelosScreen psdock -DelosPlayStationDemo YES -DelosPlayStationDock YES
 [ $failed = 0 ] && echo "== every screen fits half a device's stack"
 exit $failed
