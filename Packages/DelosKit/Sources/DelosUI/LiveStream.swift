@@ -130,10 +130,13 @@ final class LiveStream: StreamSteps {
         }
         self.client = (client, pin)
         clipboard = ClipboardSync(options: ClipboardSync.Options(settings), host: PairedClipboardHost(client: client, pin: pin), toast: toast)
-        // The PC's commands for the menu's Commands page: asked in the background, the stream does not wait for them
+        // The PC's commands for the menu's Commands page and what it lets this device do: asked in the background, the stream does not
+        // wait for them
         Task { [weak self] in
             guard let reply = try? await client.serverInfo(pin: pin), reply.source == .pinnedHTTPS else { return }
             self?.serverCommands = reply.info.serverCommands
+            self?.permission = reply.info.permission
+            self?.watchInput()
         }
         self.plan = (StreamPlan.serverInformation(record, address: client.address, sessionURL: sessionURL), plan.configuration)
         warnings = StreamWarnings.of(settings: settings, decodable: formats, displaySupportsHDR: HDRDisplay.isSupported, metered: metered,
@@ -167,8 +170,19 @@ final class LiveStream: StreamSteps {
             throw error
         }
         negotiatedVideo = await session.negotiatedVideo
+        connected = true
+        watchInput()
         // `checkbox_prevent_packet_loss`: empty payloads keep the device's Wi-Fi awake between frames
         if settings.bool(.preventPacketLoss) { await session.keepWiFiAwake() }
+    }
+
+    /// `Permission` of this launch's own serverinfo; nil before it answered. Never the stored PC's: the player may have changed it since.
+    private var permission: Int?
+    private var connected = false
+
+    /// The input counts once the stream runs and the PC has said what it allows, whichever comes last.
+    private func watchInput() {
+        if connected, let permission { session.inputPermission(permission) }
     }
 
     func stop() async {

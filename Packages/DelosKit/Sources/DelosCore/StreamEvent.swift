@@ -76,6 +76,8 @@ public enum StreamEvent: Sendable, Equatable {
     /// All stages are done; video and audio flow.
     case connectionStarted
     case connectionStatus(ConnectionStatus)
+    /// The player used an input the PC does not allow this device (``StreamSession/inputPermission(_:)``); once per session and input.
+    case inputDenied(HostInput)
     /// The stream ended without `StreamSession.stop()`; the last event of the session.
     case terminated(StreamTermination)
     case hdrMode(enabled: Bool)

@@ -1975,6 +1975,13 @@ renderer’s cumulative frame count before connecting; only a frame beyond that 
 A console stream that goes to the background is parked for the system's background time (`BackgroundGrace`, see
 PLAYSTATION.md "Platform limits"); ending it when that time runs out, or at once without it, is client-initiated and shows
 no host-closed toast.
+A PC that streams but does not take an input from this device (Apollo's and Vibepollo's permissions of a paired device,
+`Permission` in the serverinfo) drops it without an answer. The first time the player uses such an input, a warning toast says so and where
+to change it (`conn_input_denied_*`, 6.5 s): once per stream and kind (`HostInput`: controller or DELOS Geranos `0x0100`, touch `0x0200`, pen
+`0x0400`, mouse `0x0800`, keyboard `0x1000`). `StreamSession` counts what the player sends (`InputPermissionWatch`; a connected controller, a
+released key or button and a cancelled touch are no use) and reports `StreamEvent.inputDenied`. The permission comes from the serverinfo
+`LiveStream` asks for after the launch, over the pinned connection, never from the stored PC; until it is there, and for a host that names
+none, there is no toast. Consoles never report it, and "Hide connection warnings" hides it.
 On a bent iPhone Duo it is spread over both sides of the fold (`StreamDuo.halves`): the face, the title and the sentence on the left or upper half,
 the actions and Details on the other, the buttons one under the other where a language's labels have no room side by side.
 

@@ -51,6 +51,17 @@ enum StreamWarnings {
         return warnings
     }
 
+    /// The toast when the player uses an input the PC does not allow this device (`HostInput.denied`).
+    static func denied(_ input: HostInput) -> String {
+        switch input {
+        case .controller: L("conn_input_denied_controller")
+        case .touch: L("conn_input_denied_touch")
+        case .pen: L("conn_input_denied_pen")
+        case .mouse: L("conn_input_denied_mouse")
+        case .keyboard: L("conn_input_denied_keyboard")
+        }
+    }
+
     /// The notice over a running stream while the core judges the connection poor (`connectionStatusUpdate`,
     /// DelosStreamActivity.java:1731-1752): "slow" above 5 Mbps, where a lower bitrate helps, else "poor". Nil when okay or
     /// when the profile turned warnings off.

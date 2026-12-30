@@ -101,6 +101,31 @@ private let display = DisplayInfo(pixelWidth: 2000, pixelHeight: 1000, maxFrames
         #expect(StreamWarnings.connection(.poor, bitrateKbps: 50000, disabled: true) == nil)
     }
 
+    @Test func anInputThePCDoesNotAllowIsALongWarningOnceAStream() async {
+        let steps = NoticeSteps()
+        let toasts = Box()
+        let controller = await streaming(steps, toasts: toasts)
+        steps.continuation.yield(.inputDenied(.controller))
+        // A connection made again after the background has a session of its own, which tells it again
+        steps.continuation.yield(.inputDenied(.controller))
+        steps.continuation.yield(.inputDenied(.mouse))
+        await eventually { toasts.items.count >= 2 }
+        #expect(toasts.items.map(\.0) == [L("conn_input_denied_controller"), L("conn_input_denied_mouse")])
+        #expect(toasts.items.allSatisfy { $0.1 == .warning && $0.2 == ToastTiming.streamLongMs })
+        // Nothing while the profile hides the connection's warnings
+        controller.warningsDisabled = true
+        steps.continuation.yield(.inputDenied(.touch))
+        steps.continuation.yield(.notice("after"))
+        await eventually { toasts.items.last?.0 == "after" }
+        #expect(toasts.items.count == 3)
+    }
+
+    @Test func everyInputHasItsOwnText() {
+        let texts = HostInput.allCases.map(StreamWarnings.denied)
+        #expect(Set(texts).count == HostInput.allCases.count)
+        #expect(!texts.contains { $0.hasPrefix("conn_") })
+    }
+
     @Test func aQuitGameSaysItSucceeded() async {
         let steps = NoticeSteps()
         let toasts = Box()

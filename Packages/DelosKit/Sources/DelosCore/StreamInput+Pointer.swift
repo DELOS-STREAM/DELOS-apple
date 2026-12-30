@@ -27,6 +27,7 @@ extension StreamSession {
         _ type: TouchEventType, tool: PenTool, buttons: PenButtons, x: Float, y: Float, pressureOrDistance: Float,
         contactAreaMajor: Float, contactAreaMinor: Float, rotation: UInt16?, tilt: UInt8?
     ) throws(InputError) {
+        if type == .down { inputWatch.used(.pen) }
         let code = LiSendPenEvent(
             type.rawValue, tool.rawValue, buttons.rawValue, x, y, pressureOrDistance, contactAreaMajor, contactAreaMinor,
             rotation ?? UInt16(LI_ROT_UNKNOWN), tilt ?? UInt8(LI_TILT_UNKNOWN))
@@ -38,6 +39,7 @@ extension StreamSession {
     public nonisolated func sendMouseMoveAsMousePosition(
         deltaX: Int16, deltaY: Int16, referenceWidth: Int16, referenceHeight: Int16
     ) throws(InputError) {
+        inputWatch.used(.mouse)
         if let error = InputError(code: LiSendMouseMoveAsMousePositionEvent(deltaX, deltaY, referenceWidth, referenceHeight)) {
             throw error
         }
