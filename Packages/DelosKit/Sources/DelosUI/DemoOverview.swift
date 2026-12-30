@@ -75,6 +75,7 @@ enum DemoOverview {
     struct ImageTransport: MetadataTransport {
         func response(for request: URLRequest) async throws -> MetadataHTTPResponse {
             let url = request.url!
+            if let painted = DemoFilm.picture(for: url) { return MetadataHTTPResponse(data: painted, status: 200) }
             // A stable seed per picture
             let seed = url.path().unicodeScalars.reduce(7) { ($0 * 31 + Int($1.value)) % 9973 } + 1
             let cover = url.path().contains("cover")

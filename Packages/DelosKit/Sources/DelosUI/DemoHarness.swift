@@ -52,6 +52,7 @@ import UniformTypeIdentifiers
 ///   -DelosDuoPose <pose>                iPhone Duo's layout in that pose at the top right of a larger simulator (an iPad), which cannot fold
 ///   -DelosDemoPCs <n>                   how many PCs are paired (default 2)
 ///   -DelosDemoApps <n>                  how many apps (default 16; 0 empty)
+///   -DelosDemoFilm <folder>             the showcase film's world with the pictures of that folder (``DemoFilm``)
 ///   -DelosDemoSky YES                   every game background is a bright sky, for the signs and tags that stand on it
 ///   -DelosDemoCovers <folder>           covers for the demo's apps: <app id>.jpg in that folder (a simulator reads the Mac's files)
 ///   -DelosDemoLibraryDelay <seconds>    the PC's apps come this long after the start (the library still loads when Home shows)
@@ -69,6 +70,7 @@ enum DemoHarness {
     static var appCount: Int { UserDefaults.standard.object(forKey: "DelosDemoApps") != nil ? UserDefaults.standard.integer(forKey: "DelosDemoApps") : 16 }
 
     static var apps: [HostApp] {
+        if DemoFilm.on { return DemoFilm.apps }
         let titles = UserDefaults.standard.bool(forKey: "DelosDemoUtilities")
             ? ["Virtual Display", "Terminate", "Resume", "Disconnect Monitor", "Playnite", "Xbox Game", "Desktop", "Remote Input"]
             : ["Desktop", "Starfall Odyssey: Definitive Edition", "Hades", "Celeste", "Portal 2", "Hollow Knight: Silksong",
@@ -91,7 +93,7 @@ enum DemoHarness {
         let defaults = UserDefaults(suiteName: "delos-demo-art-\(UUID().uuidString)")!
         return ArtworkStore(secrets: Secrets(), defaults: defaults, matches: dir,
                             cache: DiskCache(directory: dir.appending(path: "cache"), budget: 256 << 20, maxEntryBytes: 32 << 20),
-                            transport: transport)
+                            transport: DemoFilm.on ? DemoFilm.transport : transport)
     }
 
     struct Providers: MetadataProviders {
@@ -115,7 +117,7 @@ enum DemoHarness {
 
     static func metadataStore() -> MetadataStore {
         let dir = FileManager.default.temporaryDirectory.appending(path: "delos-demo-meta-\(UUID().uuidString)", directoryHint: .isDirectory)
-        return MetadataStore(providers: Providers(), cache: DiskCache(directory: dir, budget: 1 << 20, maxEntryBytes: 1 << 16))
+        return MetadataStore(providers: DemoFilm.on ? DemoFilm.Providers() : Providers(), cache: DiskCache(directory: dir, budget: 1 << 20, maxEntryBytes: 1 << 16))
     }
 
     /// The overview's images: generated pictures for IGDB's and Steam's image URLs, in a temporary cache.
@@ -132,6 +134,7 @@ enum DemoHarness {
     static let suite = "io.github.meitoncz.delos.demo"
 
     @MainActor static func seed(hosts: HostStore, profiles: ProfileStore) {
+        if DemoFilm.on { return DemoFilm.seed(hosts: hosts, profiles: profiles) }
         if profiles.isFirstRun { _ = profiles.create(name: "Player", avatar: 3) }
         let running = apps.count > 3 ? apps[3].id : 0, delay = UserDefaults.standard.double(forKey: "DelosDemoLibraryDelay")
         hosts.demoInstall(id: hostID, name: "Meiton-PC", online: true, apps: delay > 0 ? nil : apps, running: running)
@@ -190,6 +193,8 @@ enum DemoHarness {
                                                       subject: "Fatal error: Index out of range", detail: ""))
             }
         }
+        // The start screen's cards show the covers of a library that was open before
+        if DemoFilm.on { Task { for host in [hostID, "demo-pc-2"] { await actions.downloadArtwork(hostID: host, refresh: false, quiet: true) } } }
         let screen = UserDefaults.standard.string(forKey: "DelosScreen") ?? "start"
         switch screen {
         case "stats", "tidedock", "tunnel", TunnelBenchmark.screen: navigator.openStream(hostID: hostID, appID: 1)

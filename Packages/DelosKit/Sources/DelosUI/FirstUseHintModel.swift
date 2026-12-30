@@ -487,7 +487,10 @@ enum HintCaretOutline {
 
     /// Whether [kind] shows on this occasion.
     static func shows(_ kind: HintKind, _ defaults: UserDefaults = .standard) -> Bool {
-        FirstUseHints.eligible(done: done(kind, defaults), showings: defaults.integer(forKey: shownKey(kind)))
+        #if DEBUG
+        if DemoFilm.on { return false }
+        #endif
+        return FirstUseHints.eligible(done: done(kind, defaults), showings: defaults.integer(forKey: shownKey(kind)))
     }
 
     /// [kind] appeared once more.

@@ -100,7 +100,7 @@ extension BatteryStatus {
     #endif
     #if DEBUG
     /// Screenshots: `-DelosBattery <percent>` (`c` after it: charging) stands in for the battery a simulator lacks.
-    @ObservationIgnored private let debugBattery: BatteryStatus? = UserDefaults.standard.string(forKey: "DelosBattery").flatMap { text in
+    @ObservationIgnored private let debugBattery: BatteryStatus? = (DemoFilm.on ? "100" : UserDefaults.standard.string(forKey: "DelosBattery")).flatMap { text in
         Double(text.trimmingCharacters(in: CharacterSet(charactersIn: "c"))).map { level in
             BatteryStatus(level: level / 100, charging: text.hasSuffix("c"))
         }
@@ -133,6 +133,7 @@ extension BatteryStatus {
                 self.readCellularName()
                 self.scheduleNetworkCheck()
                 #if DEBUG
+                if DemoFilm.on { self.wifi = .connected }
                 if let previewProblem = self.previewProblem {
                     self.networkProblem = previewProblem
                     self.cellularName = "5G"
@@ -278,6 +279,9 @@ enum StatusClock {
         formatter.locale = locale
         formatter.timeZone = timeZone
         formatter.dateFormat = pattern(format, locale: locale)
+        #if DEBUG
+        if DemoFilm.on { return DemoFilm.clock }
+        #endif
         return formatter.string(from: date).replacingOccurrences(of: "\u{202F}", with: " ")
     }
 }

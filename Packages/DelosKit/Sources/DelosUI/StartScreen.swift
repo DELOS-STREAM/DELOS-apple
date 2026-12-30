@@ -1723,8 +1723,11 @@ public struct DelosRoot: View {
         .onChange(of: scenePhase) { _, now in if now == .background { TunnelRenderer.shared.restSoon() } }
         #if DEBUG
         .task {
+            var due = ContinuousClock.now
             for step in DemoHarness.script {
-                try? await Task.sleep(for: .seconds(step.wait))
+                // The film's moves keep their beat: each wait counts from when the one before was due
+                due = (DemoFilm.on ? due : .now) + .seconds(step.wait)
+                try? await Task.sleep(until: due)
                 if step.command == "toast-undo" {
                     toasts.show(L("profile_deleted", "Player"), icon: Symbols.delete, action: ToastAction(label: L("profile_undo")) {})
                     continue

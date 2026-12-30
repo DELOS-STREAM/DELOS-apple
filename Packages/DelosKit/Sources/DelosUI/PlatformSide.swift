@@ -19,6 +19,7 @@ enum PlatformSide: Int, CaseIterable, Sendable {
     static var shown: [PlatformSide] {
         #if DELOS_XBOX && DEBUG
         // -DelosXbox NO: the two sides of a build without the part
+        if DemoFilm.on { return [.pc, .playStation] }
         if UserDefaults.standard.object(forKey: "DelosXbox") != nil, !UserDefaults.standard.bool(forKey: "DelosXbox") { return [.pc, .playStation] }
         #endif
         return allCases

@@ -121,6 +121,8 @@ fresh simulator, launches the demo on that screen, saves an upright screenshot a
 `-DelosDuoPose closed|tent|open|book|clamshell|tall` lays DELOS out in that window of iPhone Duo on a larger simulator (an iPad), for `simctl` folds no
 device; the commands `duo-closed` … `duo-tall` change the pose on the way, so the travel between two layouts can be filmed.
 `-DelosDemoSky YES` makes every game background of the demo a bright sky, to look at the signs and tags on it.
+`-DelosDemoFilm <folder>` is the showcase film's world (`DemoFilm`): profile Alex, three PCs, a PS5, eight invented games with the pictures `<n>-cover.png` and
+`<n>-hero.png` of that folder, 9:41, a full battery, no first-use hints and no XBOX side; the waits of `-DelosDemoCommands` keep their beat in it.
 `-DelosDemoCovers <folder>` gives the demo's apps real covers (`<app id>.jpg` there, 3 is Hades), to look at small pictures magnified.
 `-DelosScreen tutorial` opens the tutorial, `-DelosTutorialPage intro|input|lesson_<name>|end` on one page (`lesson_open`, `lesson_book` and
 `lesson_clamshell` are iPhone Duo's) and `-DelosTutorialInput controller|touch|keyboard|remote` for one input.

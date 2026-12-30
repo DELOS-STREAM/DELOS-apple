@@ -21,7 +21,7 @@ import Foundation
         guard DemoHarness.on else { return PSConsoleStore() }
         let defaults = UserDefaults(suiteName: DemoHarness.suite + ".playstation")!
         defaults.removePersistentDomain(forName: DemoHarness.suite + ".playstation")
-        if page == "home" {
+        if page == "home" || DemoFilm.on {
             let record = PSConsoleRecord(id: "preview-console", name: "PS5", address: "192.0.2.5",
                                          mac: [2, 0, 0, 0, 0, 5], targetRawValue: "1.0", nickname: "PS5", hostID: "preview-console")
             // -DelosPSHosts 6: more paired consoles
