@@ -2146,9 +2146,13 @@ Remote's surface and click drive it (`SiriRemoteKeyboard`, Back closes it). Its 
 `GameInput.sendVirtualKey`, with the modifiers its own keys and the hardware keyboard hold down; hiding it releases every
 key and latch.
 
-A controller's Home button is Guide on the PC from the press, a short press too, and is released with the button; it
-never opens the menu (`GuideTapHold.pressGuide`, owner 2026-12-20, DELOS-android#320; a press while the menu or the
-loader has the input is no Guide). The Home button's system gestures (the games overlay) are off while the
+A controller's Home button on a PC stream is Guide by a short press and Task View (Win+Tab) held for 300 ms (`WindowsBackGesture`, owner 2026-12-30,
+DELOS-android#341; until then Guide from the press, DELOS-android#320). It is decided at the release, which sends a 100 ms Guide pulse, or by the hold,
+after which no Guide follows. A button that goes down, or a trigger or stick that goes past half its way, while Home is down and undecided makes it Guide
+until its release, sent before that input, so Steam's Guide chords stay (`GuideTapHold`); what was held before Home does not count. Recorded for the
+stream menu, Home is Guide from the press. On a console it is the console's own button from the press. It never opens the menu. A press while the menu, the
+full keyboard or the loader has the input is none, and one that is undecided when they take it, or when the app loses the focus, comes to nothing.
+The Home button's system gestures (the games overlay) are off while the
 stream runs, so the press reaches the app, unless the system keeps the button: on iOS, iPadOS and macOS 27 the per-app
 Home action of Settings → General → Game Controller must defer to the app first. `HomeButtonHint` (DelosInput) reads
 it through `GCControllerHomeButtonSettingsManager` when a controller with a Home button connects (on the interface or
@@ -2158,6 +2162,10 @@ language), Home can be neither Guide on the PC nor the PS button; its action ope
 are not in it, for Select + Start opens the menu in any case. A change of the settings to an action that lets Home reach the app takes the toast back. Older systems and tvOS,
 which has no such setting, never show it. The Siri Remote's Back button opens the menu when no game controller is
 connected; SwiftUI reports it only as the exit command, without its duration, so its hold cannot be Guide.
+
+**L4 and R4** of Razer's Kishi V3 Pro XL, which GameController calls bumpers, are paddles 4 and 2 for the PC and the stream menu's recording, as is the bumper of any
+pad that has no paddle of its own there; its rear M1 and M2 are paddles 1 and 3 (`GameInput.paddles`).
+
 **Select + Start** pressed together always open the menu, on every stream and every controller (owner, 2026-12-28), and the player's own button
 or combination of Settings → Controls → **Extra stream menu button** does beside it (`MenuShortcuts`, one for every controller and the keyboard as
 Android's `ButtonShortcuts` takes every key event: held together in any order, the menu opens when the last is let go; only the button that

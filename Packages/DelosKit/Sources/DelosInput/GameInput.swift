@@ -44,8 +44,8 @@ extension StreamSession: StreamInputSink {}
 /// rumble, trigger rumble, the light, the battery, the touchpad and the motion sensors. Its state is sent whenever an
 /// element changes, through the stick dead zone and flipped face buttons of ``ControllerOptions``. The system gestures of
 /// the controllers' buttons (the Home button's Game Center overlay and the system's games overlay, a held Share button's
-/// screenshot) are off while the input runs, so the stream gets those buttons. Home is Guide on the PC from the press
-/// (``GuideTapHold``, DELOS-android#320) and never opens the stream menu. Select + Start pressed together always
+/// screenshot) are off while the input runs, so the stream gets those buttons. Home is Guide on the PC by a short press and
+/// Task View held (``WindowsBackGesture``), and never opens the stream menu. Select + Start pressed together always
 /// open the menu, the player's own buttons beside them (``MenuShortcuts``), and so does a quick double Start held the second time; a held
 /// Start (¾ s) toggles the mouse emulation (``MouseEmulation``). While ``paused`` (the menu is open) nothing is sent and
 /// every held control is released at the host.
@@ -162,18 +162,30 @@ public final class GameInput {
         case device
     }
 
+    /// A button that is Guide by a tap and Task View by a hold (``WindowsBackGesture``).
+    @MainActor
+    private final class WindowsButton {
+        var gesture = WindowsBackGesture()
+        var down = false
+        var timer: Task<Void, Never>?
+
+        /// Forgets a press that is not decided yet: its release sends nothing.
+        func forget() {
+            timer?.cancel()
+            timer = nil
+            gesture.reset()
+        }
+    }
+
     @MainActor
     private final class Pad {
         let controller: GCController
         let number: UInt8
         let haptics: ControllerHaptics
         var announced = false
-        /// Home as Guide on the PC, and whether it is down now.
+        /// Home as Guide from the press on.
         var guide = GuideTapHold()
-        var homeDown = false
-        var windowsBack = WindowsBackGesture()
-        var backDown = false
-        var backTimer: Task<Void, Never>?
+        let home = WindowsButton(), back = WindowsButton()
         var guidePulse = false
         var pulseTimer: Task<Void, Never>?
         /// Start's hold (mouse emulation, double Start).
@@ -206,24 +218,18 @@ public final class GameInput {
             haptics = ControllerHaptics(controller: controller)
         }
 
-        /// Forgets Home's and Start's presses and Back's timers.
+        /// Forgets Home's, Back's and Start's presses.
         func forgetGestures() {
             guide.reset()
-            forgetBack()
+            home.forget()
+            back.forget()
+            back.down = false
             pulseTimer?.cancel()
             pulseTimer = nil
-            backDown = false
             guidePulse = false
             start.reset()
             startDown = false
             combos.reset()
-        }
-
-        /// Forgets a press of Back that is not decided yet: its release sends nothing.
-        func forgetBack() {
-            backTimer?.cancel()
-            backTimer = nil
-            windowsBack.reset()
         }
 
         var touchpads: [GCControllerDirectionPad] {
@@ -733,6 +739,18 @@ public final class GameInput {
         pad.battery = report
     }
 
+    /// How far a trigger or a stick goes to count as used.
+    private nonisolated static let used: Float = 0.5
+
+    /// A button went down, or a trigger or a stick went past half its way: what was held before does not count, nor what is let go.
+    private nonisolated static func hasNewInput(_ now: GamepadSnapshot, after before: GamepadSnapshot) -> Bool {
+        func passed(_ now: Float, _ before: Float) -> Bool { now >= used && before < used }
+        return !GamepadMapping.buttons(now).subtracting(GamepadMapping.buttons(before)).subtracting(.special).isEmpty
+            || passed(now.leftTrigger, before.leftTrigger) || passed(now.rightTrigger, before.rightTrigger)
+            || passed(hypotf(now.leftStickX, now.leftStickY), hypotf(before.leftStickX, before.leftStickY))
+            || passed(hypotf(now.rightStickX, now.rightStickY), hypotf(before.rightStickX, before.rightStickY))
+    }
+
     func send(_ snapshot: GamepadSnapshot, from id: ObjectIdentifier) {
         guard let pad = pads[id] else { return }
         let previous = pad.last
@@ -741,14 +759,28 @@ public final class GameInput {
         let (swallowed, open) = updateShortcut(pad: ShortcutButton.pressed(snapshot), from: id)
         ShortcutButton.remove(swallowed, from: &state, flippedFaceButtons: options.flipFaceButtons)
         home(snapshot.home && !swallowed.contains(.home), on: pad, id: id)
+        // Part of the buttons that open the menu, it is no press of its own; Steam's Guide chords need it down before what is used with it
+        if shortcut.waiting || open { pad.home.forget() }
+        if pad.home.gesture.undecided, Self.hasNewInput(snapshot, after: previous) {
+            pad.home.forget()
+            _ = pad.guide.pressGuide(clock())
+            if pad.announced, pad.emulation == nil {
+                pad.state.buttons.insert(.special)
+                sendState(of: pad.number)
+            }
+        }
         startButton(snapshot.menu && !swallowed.contains(.start) && padCapture == nil, on: pad)
         if options.backGameBar {
             // A Select that turned out to be part of Select + Start is no Back, and the full keyboard's controller sends nothing
-            if shortcut.waiting || open { pad.forgetBack() }
-            windowsBack(snapshot.options && !swallowed.contains(.select) && padCapture == nil, on: pad, id: id)
+            if shortcut.waiting || open { pad.back.forget() }
+            let down = snapshot.options && !swallowed.contains(.select) && padCapture == nil
+            if down != pad.back.down {
+                pad.back.down = down
+                if !paused { performWindowsBack(windowsEdge(down, of: pad.back, on: pad, id: id), on: pad, id: id) }
+            }
             state.buttons.remove(.back)
         }
-        // Home reaches the PC as Guide from the press (GuideTapHold), the Windows Back tap as a Guide pulse
+        // Guide: Home while it is held as Guide (GuideTapHold), a tap of Home or of the Windows Back as a pulse
         state.buttons.remove(.special)
         if pad.guide.isGuideDown || pad.guidePulse {
             state.buttons.insert(.special)
@@ -797,38 +829,39 @@ public final class GameInput {
         return shortcut.update(all)
     }
 
-    /// Home went down or up: Guide on the PC from the press, a short one too, released with the button (`ControllerHandler`
-    /// of DELOS for Android, DELOS-android#320). A press while the menu is open (or the loader) is no Guide.
+    /// Home went down or up. On a PC stream (``ControllerOptions/homeTaskView``) a short press is a Guide pulse and a held one Task View; it is Guide
+    /// from the press on a console, where it is the host's own button, and where the player recorded it for the stream menu. A press while the menu, the
+    /// loader or the full keyboard has the controller is none.
     private func home(_ down: Bool, on pad: Pad, id: ObjectIdentifier) {
-        guard down != pad.homeDown else { return }
-        pad.homeDown = down
+        guard down != pad.home.down else { return }
+        pad.home.down = down
         Self.logger.info("home \(down ? "down" : "up", privacy: .public)")
         if down {
-            guard !paused else { return }
-            _ = pad.guide.pressGuide(clock())
-        } else {
-            let sent = pad.guide.isGuideDown
-            _ = pad.guide.onUp()
-            if sent, !paused { onGuideReleased?() }
+            guard !paused, padCapture == nil else { return }
+            if options.homeTaskView, !shortcut.recorded.contains(.home) {
+                performWindowsBack(windowsEdge(true, of: pad.home, on: pad, id: id), on: pad, id: id)
+            } else {
+                _ = pad.guide.pressGuide(clock())
+            }
+            return
         }
+        let action = windowsEdge(false, of: pad.home, on: pad, id: id)
+        performWindowsBack(action, on: pad, id: id)
+        if pad.guide.onUp() == .guideUp || action == .guideTap, !paused { onGuideReleased?() }
     }
 
-    private func windowsBack(_ down: Bool, on pad: Pad, id: ObjectIdentifier) {
-        guard down != pad.backDown else { return }
-        pad.backDown = down
-        guard !paused else { return }
-        if down {
-            guard pad.windowsBack.press(at: clock()) else { return }
-            pad.backTimer = Task { [weak self, weak pad] in
-                do { try await Task.sleep(for: .milliseconds(WindowsBackGesture.holdMilliseconds)) } catch { return }
-                guard let self, let pad, !self.paused else { return }
-                self.performWindowsBack(pad.windowsBack.timeout(at: self.clock()), on: pad, id: id)
-            }
-        } else {
-            pad.backTimer?.cancel()
-            pad.backTimer = nil
-            performWindowsBack(pad.windowsBack.release(at: clock()), on: pad, id: id)
+    /// The gesture of [button] at its press or release; while it stays down its hold is decided by a timer.
+    private func windowsEdge(_ down: Bool, of button: WindowsButton, on pad: Pad, id: ObjectIdentifier) -> WindowsBackGesture.Action {
+        button.timer?.cancel()
+        button.timer = nil
+        guard down else { return button.gesture.release(at: clock()) }
+        guard button.gesture.press(at: clock()) else { return .none }
+        button.timer = Task { [weak self, weak pad] in
+            do { try await Task.sleep(for: .milliseconds(WindowsBackGesture.holdMilliseconds)) } catch { return }
+            guard let self, let pad, !self.paused else { return }
+            self.performWindowsBack(button.gesture.timeout(at: self.clock()), on: pad, id: id)
         }
+        return .none
     }
 
     private func performWindowsBack(_ action: WindowsBackGesture.Action, on pad: Pad, id: ObjectIdentifier) {
@@ -990,6 +1023,19 @@ public final class GameInput {
         } catch {}
     }
 
+    /// Paddles 1 to 4 by their names. Where a pad has no paddle 2 or 4, its extra button beside the right or left shoulder is that one (R4 and L4 of
+    /// Razer's Kishi V3 Pro XL, whose rear M1 and M2 are paddles 1 and 3; DELOS-android#341).
+    nonisolated static func paddles<Button: Equatable>(_ button: (String) -> Button?) -> [Button?] {
+        func bumper(_ name: GCButtonElementName, beside shoulder: String) -> Button? {
+            let bumper = button(name.rawValue)
+            return bumper == button(shoulder) ? nil : bumper
+        }
+        return [
+            button(GCInputXboxPaddleOne), button(GCInputXboxPaddleTwo) ?? bumper(.rightBumper, beside: GCInputRightShoulder),
+            button(GCInputXboxPaddleThree), button(GCInputXboxPaddleFour) ?? bumper(.leftBumper, beside: GCInputLeftShoulder),
+        ]
+    }
+
     nonisolated static func snapshot(_ pad: GCExtendedGamepad) -> GamepadSnapshot {
         var s = GamepadSnapshot()
         s.a = pad.buttonA.isPressed
@@ -1008,10 +1054,8 @@ public final class GameInput {
         s.options = pad.buttonOptions?.isPressed ?? false
         s.home = pad.buttonHome?.isPressed ?? false
         if let buttons = pad.controller?.physicalInputProfile.buttons {
-            s.paddle1 = buttons[GCInputXboxPaddleOne]?.isPressed ?? false
-            s.paddle2 = buttons[GCInputXboxPaddleTwo]?.isPressed ?? false
-            s.paddle3 = buttons[GCInputXboxPaddleThree]?.isPressed ?? false
-            s.paddle4 = buttons[GCInputXboxPaddleFour]?.isPressed ?? false
+            let paddles = paddles { buttons[$0] }.map { $0?.isPressed ?? false }
+            (s.paddle1, s.paddle2, s.paddle3, s.paddle4) = (paddles[0], paddles[1], paddles[2], paddles[3])
             s.touchpadButton = buttons[GCInputDualShockTouchpadButton]?.isPressed ?? false
             s.share = buttons[GCInputButtonShare]?.isPressed ?? false
         }
@@ -1035,10 +1079,10 @@ public final class GameInput {
         if pad.buttonHome != nil { buttons.insert(.special) }
         let profile = controller.physicalInputProfile.buttons
         let extra: [(String, ControllerButtons)] = [
-            (GCInputXboxPaddleOne, .paddle1), (GCInputXboxPaddleTwo, .paddle2), (GCInputXboxPaddleThree, .paddle3),
-            (GCInputXboxPaddleFour, .paddle4), (GCInputDualShockTouchpadButton, .touchpad), (GCInputButtonShare, .misc),
+            (GCInputDualShockTouchpadButton, .touchpad), (GCInputButtonShare, .misc),
         ]
         for (name, flag) in extra where profile[name] != nil { buttons.insert(flag) }
+        for (paddle, flag) in zip(paddles { profile[$0] }, [ControllerButtons.paddle1, .paddle2, .paddle3, .paddle4]) where paddle != nil { buttons.insert(flag) }
         return buttons
     }
 
@@ -1139,7 +1183,13 @@ public final class GameInput {
         setInputGrabbed(true)
     }
 
-    /// The window lost the focus (another app or window took the keyboard): a key released meanwhile never reaches the
+    /// The window lost the focus: the keys come up, and a Home or a Back that is not decided yet comes to nothing.
+    public func focusLost() {
+        releaseKeys()
+        pads.values.forEach { $0.home.forget(); $0.back.forget() }
+    }
+
+    /// Another app or window took the keyboard: a key released meanwhile never reaches the
     /// app, so every key down at the PC is released there now, the last pressed first (`releaseHeldKeys` of DELOS for
     /// Android), and the modifiers start from nothing.
     public func releaseKeys() {

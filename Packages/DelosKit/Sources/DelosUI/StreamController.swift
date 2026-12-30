@@ -603,7 +603,7 @@ final class StreamController {
         negotiatedVideo = steps.negotiatedVideo
         if let sink = steps.input, input == nil {
             var options = controllerOptions
-            if menuVariant.isConsole { options.backGameBar = false }
+            if menuVariant.isConsole { (options.backGameBar, options.homeTaskView) = (false, false) }
             let input = GameInput(sink: sink, menuButtons: menuButtons, options: options) { [weak self] in self?.openMenu() }
             input.onMenuShortcut = { [weak self] in self?.toggleMenuShortcut() }
             input.onGuideReleased = { [weak self] in self?.firstUse.finish(.guide) }
@@ -687,7 +687,7 @@ final class StreamController {
     /// DelosStreamActivity.java:1536-1540).
     @discardableResult
     func focusLost() -> Task<Void, Never>? {
-        input?.releaseKeys()
+        input?.focusLost()
         // A latched LT, LB or L3 has no finger the system could take away
         geranos?.release()
         return steps.clipboard?.handleFocusChange(false, connected: phase == .streaming)

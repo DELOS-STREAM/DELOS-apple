@@ -316,11 +316,12 @@ private final class Record {
     }
 
     /// One controller on a PC stream; [back]: "Back as Guide and Task View".
-    private func stream(back: Bool, own: Set<ShortcutButton> = []) -> (input: GameInput, sink: EventSink, id: ObjectIdentifier, record: Record) {
+    private func stream(back: Bool, home: Bool = true, own: Set<ShortcutButton> = []) -> (input: GameInput, sink: EventSink, id: ObjectIdentifier, record: Record) {
         let sink = EventSink(), record = Record()
         var options = ControllerOptions()
         options.motionSensors = false
         options.backGameBar = back
+        options.homeTaskView = home
         let input = GameInput(sink: sink, menuButtons: own, options: options) {}
         input.clock = { record.now }
         let pad = GCController.withExtendedGamepad()
@@ -377,6 +378,148 @@ private final class Record {
         input.send(GamepadSnapshot(), from: id)
         #expect(sink.keys.isEmpty)
         #expect(!sink.states.contains { !$0.buttons.isDisjoint(with: [.back, .special]) })
+    }
+
+    private static let holdAndMore = Duration.milliseconds(WindowsBackGesture.holdMilliseconds + 150)
+
+    /// Home on a PC stream: a short press is a Guide pulse, sent at the release; held it is Task View, and no Guide follows.
+    @Test func homeIsGuideByAShortPressAndTaskViewByAHold() async throws {
+        let (input, sink, id, record) = stream(back: false)
+        var released = 0
+        input.onGuideReleased = { released += 1 }
+        input.send(snapshot { $0.home = true }, from: id)
+        #expect(!sink.states.contains { $0.buttons != [] }, "not decided yet")
+        record.now = 100
+        input.send(GamepadSnapshot(), from: id)
+        #expect(sink.states.last?.buttons == .special && released == 1)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(sink.states.last?.buttons == [] && sink.keys.isEmpty, "the pulse ends by itself")
+        sink.clear()
+        input.send(snapshot { $0.home = true }, from: id)
+        record.now = 100 + WindowsBackGesture.holdMilliseconds
+        try await Task.sleep(for: Self.holdAndMore)
+        #expect(sink.keys.filter(\.pressed).count == 2, "Win + Tab while still held")
+        // What is pressed after it is the game's alone
+        input.send(snapshot { $0.home = true; $0.a = true }, from: id)
+        #expect(sink.states.last?.buttons == .a)
+        input.send(GamepadSnapshot(), from: id)
+        #expect(!sink.states.contains { $0.buttons.contains(.special) } && released == 1)
+    }
+
+    /// Steam's Guide chords: a button, a trigger or a stick used while Home is down makes it Guide until its release, however long that takes.
+    @Test func homeIsGuideFromTheFirstOtherButtonOrStick() async throws {
+        let uses: [(inout GamepadSnapshot) -> Void] = [
+            { $0.a = true }, { $0.down = true }, { $0.paddle1 = true }, { $0.leftTrigger = 0.6 }, { $0.rightStickX = -0.5 },
+        ]
+        for use in uses {
+            let (input, sink, id, record) = stream(back: false)
+            input.send(snapshot { $0.home = true }, from: id)
+            input.send(snapshot { $0.home = true; use(&$0) }, from: id)
+            #expect(sink.states.last?.buttons.contains(.special) == true)
+            #expect(sink.states.dropLast().last == ControllerState(buttons: .special), "Guide is down before it")
+            record.now = 5000
+            try await Task.sleep(for: Self.holdAndMore)
+            input.send(snapshot { $0.home = true }, from: id)
+            #expect(sink.states.last?.buttons == .special, "held until its release")
+            input.send(GamepadSnapshot(), from: id)
+            #expect(sink.states.last?.buttons == [] && sink.keys.isEmpty)
+        }
+    }
+
+    /// What was held before Home, and a stick that only trembles, is no use of it.
+    @Test func whatWasHeldBeforeHomeLeavesItUndecided() async throws {
+        let (input, sink, id, record) = stream(back: false)
+        input.send(snapshot { $0.a = true; $0.leftStickY = 1 }, from: id)
+        input.send(snapshot { $0.a = true; $0.leftStickY = 1; $0.home = true }, from: id)
+        input.send(snapshot { $0.a = true; $0.leftStickY = 0.95; $0.rightStickX = 0.4; $0.rightTrigger = 0.4; $0.home = true }, from: id)
+        input.send(snapshot { $0.leftStickY = 0.95; $0.home = true }, from: id)
+        #expect(!sink.states.contains { $0.buttons.contains(.special) })
+        record.now = 1000
+        try await Task.sleep(for: Self.holdAndMore)
+        #expect(sink.keys.filter(\.pressed).count == 2)
+    }
+
+    /// A console's own button, from the press to the release.
+    @Test func onAConsoleHomeIsItsOwnButtonFromThePress() async throws {
+        let (input, sink, id, record) = stream(back: false, home: false)
+        input.send(snapshot { $0.home = true }, from: id)
+        #expect(sink.states.last?.buttons == .special)
+        record.now = 1000
+        try await Task.sleep(for: Self.holdAndMore)
+        #expect(sink.states.last?.buttons == .special && sink.keys.isEmpty)
+        input.send(GamepadSnapshot(), from: id)
+        #expect(sink.states.last?.buttons == [])
+    }
+
+    private enum Taken: CaseIterable { case menu, keyboard, focus, chord }
+
+    /// Nothing of a Home that is not decided comes later once something else has the controller, or it is part of what opens the menu.
+    @Test(arguments: Taken.allCases) private func anUndecidedHomeIsForgotten(_ by: Taken) async throws {
+        let (input, sink, id, record) = stream(back: false)
+        var held = snapshot { if by == .chord { $0.options = true; $0.menu = true } }
+        if by == .chord { input.send(held, from: id) }
+        held.home = true
+        input.send(held, from: id)
+        switch by {
+        case .menu: input.paused = true
+        case .keyboard: input.padCapture = { _, _ in }
+        case .focus: input.focusLost()
+        case .chord: break
+        }
+        sink.clear()
+        record.now = 1000
+        try await Task.sleep(for: Self.holdAndMore)
+        input.send(GamepadSnapshot(), from: id)
+        #expect(sink.keys.isEmpty && !sink.states.contains { $0.buttons.contains(.special) })
+        // A press while the menu or the keyboard has the controller is nobody's either
+        if by == .menu || by == .keyboard {
+            input.send(snapshot { $0.home = true }, from: id)
+            record.now = 2000
+            try await Task.sleep(for: Self.holdAndMore)
+            input.send(GamepadSnapshot(), from: id)
+            #expect(sink.keys.isEmpty && !sink.states.contains { $0.buttons != [] })
+        }
+    }
+
+    /// Recorded for the stream menu, Home is Guide from the press: holding the combination opens no Task View.
+    @Test func aRecordedHomeIsGuideFromThePress() async throws {
+        let (input, sink, id, record) = stream(back: false, own: [.home, .paddle1])
+        input.send(snapshot { $0.home = true }, from: id)
+        #expect(sink.states.last?.buttons == .special)
+        record.now = 1000
+        try await Task.sleep(for: Self.holdAndMore)
+        input.send(GamepadSnapshot(), from: id)
+        #expect(sink.states.last?.buttons == [] && sink.keys.isEmpty)
+    }
+
+    /// Home and a button in one report: the PC still sees Guide first.
+    @Test func homeAndAButtonInOneReportAreAChord() {
+        let (input, sink, id, _) = stream(back: false)
+        input.send(snapshot { $0.home = true; $0.x = true }, from: id)
+        #expect(sink.states.map(\.buttons) == [.special, [.special, .x]])
+    }
+
+    /// Razer's Kishi V3 Pro XL names its rear buttons Paddle 1 and 3, and L4 and R4 bumpers (DELOS-android#341).
+    @Test func aBumperIsTheUpperPaddleWhereThePadHasNoneThere() {
+        let elite = ["Paddle 1", "Paddle 2", "Paddle 3", "Paddle 4", "Left Bumper", "Right Bumper", "Left Shoulder", "Right Shoulder"]
+        func paddles(_ names: [String]) -> [String?] { GameInput.paddles { names.contains($0) ? $0 : nil } }
+        #expect(paddles(elite) == ["Paddle 1", "Paddle 2", "Paddle 3", "Paddle 4"])
+        #expect(paddles(["Paddle 1", "Paddle 3", "Left Bumper", "Right Bumper", "Left Shoulder", "Right Shoulder"]) == ["Paddle 1", "Right Bumper", "Paddle 3", "Left Bumper"])
+        #expect(paddles(["Left Shoulder", "Right Shoulder"]) == [nil, nil, nil, nil])
+        // One button under both names is the shoulder
+        #expect(GameInput.paddles { $0.hasSuffix("Bumper") || $0.hasSuffix("Shoulder") ? String($0.prefix(4)) : nil } == [nil, nil, nil, nil])
+    }
+
+    /// The rear buttons under the system's newer names are the paddles the PC and the menu's recording know.
+    @Test func theRearButtonsArriveAsPaddles() throws {
+        let controller = GCController.withExtendedGamepad(), pad = try #require(controller.extendedGamepad)
+        for (name, button) in [("Back Right Button 0", ShortcutButton.paddle1), ("Back Left Button 0", .paddle3)] {
+            let rear = try #require(pad.buttons[name])
+            rear.setValue(1)
+            #expect(ShortcutButton.pressed(GameInput.snapshot(pad)) == [button])
+            rear.setValue(0)
+        }
+        withExtendedLifetime(controller) {}
     }
 
     /// While the menu or the full keyboard has the controller, Back and Home send nothing, and nothing of them comes later.

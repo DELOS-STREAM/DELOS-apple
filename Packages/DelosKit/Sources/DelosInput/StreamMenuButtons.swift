@@ -210,6 +210,9 @@ public struct MenuShortcuts: Sendable {
         return buttons == MenuShortcut.always ? [] : buttons
     }
 
+    /// The player's own, beside Select + Start.
+    public var recorded: Set<ShortcutButton> { own.buttons }
+
     /// Buttons that open the menu are complete and not all let go yet.
     public var waiting: Bool { always.waiting || own.waiting }
 

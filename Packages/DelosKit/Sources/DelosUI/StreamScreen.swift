@@ -11,7 +11,7 @@ import UIKit
 /// menu (Resume, Overlay, Disconnect, Quit app), the statistics panel and the result overlay when the stream failed.
 ///
 /// The stream menu opens with Select + Start pressed together and with the profile's own buttons beside them (``MenuShortcuts``; Home is
-/// Guide on the PC, ``GuideTapHold``), and with a swipe up from the band above the bottom
+/// Guide and Task View on the PC, ``WindowsBackGesture``), and with a swipe up from the band above the bottom
 /// edge of the touch screen (``StreamMenuSwipe``, unless the profile turned it off).
 struct StreamScreen: View {
     let hostID: String
