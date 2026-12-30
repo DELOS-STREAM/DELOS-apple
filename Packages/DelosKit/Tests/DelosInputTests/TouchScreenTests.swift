@@ -214,11 +214,11 @@ private func finger(_ id: Int, _ x: Double, _ y: Double) -> TouchSample { TouchS
     }
 
     @Test func theGamingTrackpadScalesToItsReferenceAndTheSensitivity() {
-        let (screen, sink, _, _) = touchScreen(.trackpadGaming) { $0.touchpadSensitivityX = 200 }
+        let (screen, sink, _, _) = touchScreen(.trackpadGaming) { $0.touchpadSensitivity = 200 }
         screen.touches(.began, [finger(1, 500, 500)], time: 0)
         screen.touches(.moved, [finger(1, 596, 554)], time: 10)
-        // 96 × 1280/1920 = 64, × 200 % = 128; 54 × 720/1080 = 36
-        #expect(sink.sent == [.move(128, 36)])
+        // 96 × 1280/1920 = 64, × 200 % = 128; 54 × 720/1080 = 36, × 200 % = 72
+        #expect(sink.sent == [.move(128, 72)])
 
         let (absolute, absoluteSink, _, _) = touchScreen(.trackpadGaming) { $0.absoluteMouseMode = true }
         absolute.touches(.began, [finger(1, 500, 500)], time: 0)
@@ -306,8 +306,7 @@ private func finger(_ id: Int, _ x: Double, _ y: Double) -> TouchSample { TouchS
     @Test func theTouchSensitivityScalesTheMotionOnTheSensitiveSide() {
         let (screen, sink, _, _) = touchScreen(.multiTouch) {
             $0.touchSensitivity = true
-            $0.touchSensitivityX = 200
-            $0.touchSensitivityY = 200
+            $0.touchSensitivityLevel = 200
         }
         // The right half: 96 pixels of motion are 192
         screen.touches(.began, [finger(1, 1000, 100)], time: 0)

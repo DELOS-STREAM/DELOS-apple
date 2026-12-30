@@ -48,21 +48,18 @@ public struct TouchOptions: Sendable, Equatable {
     public var multiTouchGestures = false
     /// The mouse and the Trackpad gaming mode move the PC's pointer to absolute positions (`checkbox_absolute_mouse_mode`).
     public var absoluteMouseMode = false
-    /// The Trackpad gaming mode's speed in percent (`seekbar_touchpad_sensitivity_opacity`, `_y_opacity`, 10…300).
-    public var touchpadSensitivityX = 100
-    public var touchpadSensitivityY = 100
-    /// A trackpad's scrolling speed in percent (`seekbar_trackpad_sensitivity_x`, `_y`, −200…200) and its axes swapped
+    /// The Trackpad gaming mode's speed in percent (`seekbar_touchpad_sensitivity_opacity`, 10…300).
+    public var touchpadSensitivity = 100
+    /// A trackpad's scrolling speed in percent (`seekbar_trackpad_sensitivity_x`, −200…200) and its axes swapped
     /// (`checkbox_trackpad_swap_axis`).
-    public var trackpadSensitivityX = 100
-    public var trackpadSensitivityY = 100
+    public var trackpadSensitivity = 100
     public var trackpadSwapAxis = false
     /// The touch sensitivity of the Multi touch mode and the pen (`checkbox_enable_touch_sensitivity`, off; the stream menu
-    /// toggles it): finger motion scaled by X and Y percent (`seekbar_touch_sensitivity_opacity_x`, `_y`, 10…300), on the
+    /// toggles it): finger motion scaled by a percentage (`seekbar_touch_sensitivity_opacity_x`, 10…300), on the
     /// right half of the screen or everywhere (`checkbox_enable_global_touch_sensitivity`), a finger that leaves the picture
     /// put back to its middle (`checkbox_enable_touch_sensitivity_rotation_auto`, on).
     public var touchSensitivity = false
-    public var touchSensitivityX = 100
-    public var touchSensitivityY = 100
+    public var touchSensitivityLevel = 100
     public var touchSensitivityGlobal = false
     public var touchSensitivityRotationAuto = true
     /// The zoom and pan stay for the next stream (`checkbox_remember_zoom_pan`, off).
@@ -245,8 +242,8 @@ public struct TouchSample: Sendable, Equatable {
             case .trackpadGaming:
                 RelativeTouchContext(
                     sink: sink, actionIndex: index, referenceWidth: Self.referenceWidth, referenceHeight: Self.referenceHeight,
-                    view: view, absoluteMouseMode: options.absoluteMouseMode, sensitivityX: options.touchpadSensitivityX,
-                    sensitivityY: options.touchpadSensitivityY, scheduler: scheduler)
+                    view: view, absoluteMouseMode: options.absoluteMouseMode, sensitivity: options.touchpadSensitivity,
+                    scheduler: scheduler)
             default:
                 TrackpadContext(sink: sink, actionIndex: index, scheduler: scheduler)
             }
@@ -470,7 +467,7 @@ public struct TouchSample: Sendable, Equatable {
     private func normalized(_ sample: TouchSample, key: Int, action: Action) -> (Float, Float) {
         guard let surface else { return (0, 0) }
         var x = sample.x, y = sample.y
-        if touchSensitivityOn, options.touchSensitivityX != 100 || options.touchSensitivityY != 100 {
+        if touchSensitivityOn, options.touchSensitivityLevel != 100 {
             (x, y) = sensitive(
                 x: x, y: y, key: key, action: action,
                 sensitiveSide: options.touchSensitivityGlobal || sample.x >= surface.width / 2, surface: surface)
@@ -480,7 +477,7 @@ public struct TouchSample: Sendable, Equatable {
         return (Float(min(max(point.x, 0), width) / width), Float(min(max(point.y, 0), height) / height))
     }
 
-    /// The touch sensitivity (`getStreamViewRelativeSensitivityXY`): a finger's motion scaled by X and Y percent from where
+    /// The touch sensitivity (`getStreamViewRelativeSensitivityXY`): a finger's motion scaled by a percentage from where
     /// it went down, on the sensitive side only.
     private func sensitive(x: Double, y: Double, key: Int, action: Action, sensitiveSide: Bool, surface: TouchSurface) -> (Double, Double) {
         // A pointer that just went down starts afresh
@@ -494,8 +491,8 @@ public struct TouchSample: Sendable, Equatable {
         if action == .move {
             var state = sensitivity[key] ?? Sensitivity()
             if state.lastAbsoluteX != -1 {
-                x2 = state.lastRelativeX + (x - state.lastAbsoluteX) * 0.01 * Double(options.touchSensitivityX)
-                y2 = state.lastRelativeY + (y - state.lastAbsoluteY) * 0.01 * Double(options.touchSensitivityY)
+                x2 = state.lastRelativeX + (x - state.lastAbsoluteX) * 0.01 * Double(options.touchSensitivityLevel)
+                y2 = state.lastRelativeY + (y - state.lastAbsoluteY) * 0.01 * Double(options.touchSensitivityLevel)
             }
             if options.touchSensitivityRotationAuto {
                 if x2 >= surface.pictureWidth { x2 = surface.pictureWidth / 2 }

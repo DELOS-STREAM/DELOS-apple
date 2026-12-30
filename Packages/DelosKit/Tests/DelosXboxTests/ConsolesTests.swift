@@ -334,7 +334,7 @@ extension XboxTests {
         @Test func aNewFileHoldsWhatAConsoleStreams() {
             let prefs = prefs
             #expect([XboxPrefs.size, "list_resolution", "list_fps", "video_format"].map { prefs.string(forKey: $0) } == ["auto", "2560x1440", "60", "neverh265"])
-            #expect(!prefs.bool(forKey: "checkbox_enable_hdr") && prefs.bool(forKey: "checkbox_vibrate_fallback"))
+            #expect(!prefs.bool(forKey: "checkbox_enable_hdr") && prefs.string(forKey: "list_device_vibration") == "fallback")
             var expected = XboxStreamSettings(bitsPerSecond: 30_000_000)
             expected.automaticBitrate = true
             #expect(XboxStreamSettings.of(prefs, metered: false) == expected, "nothing is asked of the console, and the bitrate follows the network")

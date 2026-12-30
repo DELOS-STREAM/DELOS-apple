@@ -12,8 +12,7 @@ extension ControllerOptions {
         touchpadAsMouse = settings.bool(.gamepadTouchpadAsMouse)
         motionSensors = settings.bool(.gamepadMotionSensors)
         motionOtherPads = settings.bool(.gamepadMotionOtherPads)
-        motionFallbackToDevice = settings.bool(.gamepadMotionFallback)
-        forceDeviceMotion = settings.bool(.forceDeviceMotion)
+        deviceMotion = DeviceUse(rawValue: settings.text(.deviceMotion)) ?? .off
         gyroSmoothing = settings.int(.gyroSmoothing)
         batteryReport = settings.bool(.gamepadEnableBatteryReport)
         rightAltAsMeta = settings.bool(.rightAltAsMeta)

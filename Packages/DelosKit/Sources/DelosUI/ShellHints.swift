@@ -9,6 +9,8 @@ struct ScreenHints: Equatable, Sendable {
     /// Options opens something on the focused settings row (``RowOptions``): its list of values, its slider, or the menu of a
     /// custom app setting.
     var rowOptions = false
+    /// The focused settings row is a subpage's entry: A opens it.
+    var opensPage = false
     /// A filter sheet is open (the artwork's or the library's): its own buttons, reset and done or close.
     var sheetOpen = false
     /// The home screen's label for Y ("Filter", "Filter • 2 active"); nil: the library has nothing to filter.
@@ -149,6 +151,7 @@ enum ShellHints {
         let adjust = Hint(button: .adjust, label: L("shell_hint_adjust"))
         let options = hint(.menuRight, L("shell_hint_options"))
         let select = hint(.south, L("shell_hint_select"))
+        let change = hint(.south, L(c.screenHints.opensPage ? "shell_hint_open" : "shell_hint_change"))
         let back = hint(.east, L("shell_hint_back"))
         let tabs = [hint(.leftShoulder, L("shell_hint_previous_tab")), hint(.rightShoulder, L("shell_hint_next_tab"))]
         let menu = hint(.menuLeft, L("shell_hint_menu"))
@@ -186,7 +189,7 @@ enum ShellHints {
             return [HomeDuoPicture.holds(c.focused) ? select : hint(.south, L("shell_hint_start"))] + filter + [menu] + optionsHint + [back]
         case .settings:
             if c.screenHints.settingsSearch { return [select, back] }
-            return adjustHint + tabs + [hint(.north, L("shell_hint_search")), hint(.south, L("shell_hint_change"))]
+            return adjustHint + tabs + [hint(.north, L("shell_hint_search")), change]
                 + (c.screenHints.rowOptions ? [options] : []) + [back]
         case .start:
             let south = StartFocus.southLabel(c.focused)
@@ -198,7 +201,7 @@ enum ShellHints {
         case .xbox: return c.screenHints.searching ? [back] : [select, back]
         case .xboxSettings:
             if c.screenHints.settingsSearch { return [select, back] }
-            return adjustHint + tabs + [hint(.north, L("shell_hint_search")), hint(.south, L("shell_hint_change")), back]
+            return adjustHint + tabs + [hint(.north, L("shell_hint_search")), change, back]
         case .xboxStream: return c.screenHints.streamResult ? [select, hint(.east, L("ps_back_to_start"), short: L("shell_hint_back"))] : []
         #endif
         case .boot: return [select] + (c.canGoBack ? [back] : [])
@@ -208,7 +211,7 @@ enum ShellHints {
         case .playStationSettings:
             // The search as in Settings (Android `Screen.PsSettingsSearch`)
             if c.screenHints.settingsSearch { return [select, back] }
-            return adjustHint + tabs + [hint(.north, L("shell_hint_search")), hint(.south, L("shell_hint_change")), back]
+            return adjustHint + tabs + [hint(.north, L("shell_hint_search")), change, back]
         case .stream, .playStationStream:
             return c.screenHints.streamResult
                 ? [select, hint(.east, L("shell_hint_back_to_library"), short: L("shell_hint_back"))] : []
@@ -241,7 +244,7 @@ enum ShellHints {
             // X is the search by name here and resets the filters only inside the sheet, which has its own buttons above
             return tabs + [south, hint(.west, L("shell_hint_search_name"), short: L("shell_hint_search")), hint(.north, L("shell_hint_filter")), back]
         case .appSettings:
-            return adjustHint + tabs + [hint(.south, L("shell_hint_change"))] + (c.screenHints.rowOptions ? [options] : []) + [back]
+            return adjustHint + tabs + [change] + (c.screenHints.rowOptions ? [options] : []) + [back]
         case .profile, .devices: return [select, back, menu]
         }
     }

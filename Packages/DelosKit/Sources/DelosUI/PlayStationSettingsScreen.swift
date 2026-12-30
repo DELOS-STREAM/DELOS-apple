@@ -24,6 +24,8 @@ struct ConsoleSettingsKind {
         let sections: [PlayStationSettingsScreen.Section]
         /// Its rows are settings, saved as they change; an account's are not, so its help has no autosave note.
         var saves = true
+        /// Its subpages, whose rows are the [sections]' (none: the tab lists its rows itself).
+        var pages: [SettingsPage] = []
     }
 
     let tabs: [Tab]
@@ -46,7 +48,7 @@ struct ConsoleSettingsKind {
         return ConsoleSettingsKind(
             // Appearance last, after Controls and Audio, as in Settings on a PC, with its name and icon
             tabs: zip([L("settings_tab_stream"), L("ps_settings_tab_picture"), L("ps_settings_tab_network"), L("settings_tab_controls"), L("settings_tab_audio"),
-                       L("settings_tab_appearance")], zip(icons, PlayStationSettingsScreen.tabSections)).map { Tab(label: $0, icon: $1.0, sections: $1.1) },
+                       L("settings_tab_appearance")], zip(icons, PlayStationSettingsScreen.tabSections)).map { Tab(label: $0, icon: $1.0, sections: $1.1, pages: $1.0 == Symbols.sportsEsports ? ControlsPages.console : []) },
             bitrate: Bitrate(most: { $0 ? PlayStationSettings.unlockedMaxBitrateKbps : 50000 }, sure: PlayStationSettings.idealBitrateKbps(height:),
                              reported: PlayStationSettings.autoCeilingKbps(height:)),
             gyroAimHeld: L("ps_settings_gyro_aim_l2"), note: L("ps_settings_note"))
@@ -72,7 +74,9 @@ struct PlayStationSettingsScreen: View {
     private var settings: PlayStationSettings { store.settings }
     @State private var tab = 0
     /// The content's turn to the selected [tab] (L16, ``TabTurn``): the header follows [tab] at once, the list and its help ``TabTurn/shown``.
-    @State private var turn = TabTurn(0)
+    @State private var turn = TabTurn(SettingsSpot(0))
+    /// Where the player stands inside the tab (``SettingsPages``).
+    @State private var place = SettingsPlace()
     @State private var popup: RowPopupState?
     @State private var rowFrames: [String: CGRect] = [:]
     /// Internet play is on: switched on with a PSN sign-in kept (``PSNTokenStore``); follows its changes.
@@ -121,7 +125,7 @@ struct PlayStationSettingsScreen: View {
         if let back = Self.returnTo {
             Self.returnTo = nil
             _tab = State(wrappedValue: back.tab)
-            _turn = State(wrappedValue: TabTurn(back.tab))
+            _turn = State(wrappedValue: TabTurn(SettingsSpot(back.tab)))
             _startRow = State(wrappedValue: back.row)
         }
     }
@@ -138,6 +142,8 @@ struct PlayStationSettingsScreen: View {
     private var tabs: [TabSpec<Int>] {
         kind.tabs.enumerated().map { TabSpec(id: $0.offset, icon: $0.element.icon, label: $0.element.label) }
     }
+    private var spot: SettingsSpot<Int> { SettingsSpot(tab, place.page) }
+    private func paged(_ spot: SettingsSpot<Int>) -> PagedRows { PagedRows(rows(tab: spot.tab), pages: kind.tabs[spot.tab].pages, page: spot.page, open: place.advanced) }
     private var focused: SettingRow? { rows.first { AnyHashable($0.id) == focus.focused } }
     static let searchID = "ps-settings-search"
 
@@ -163,9 +169,10 @@ struct PlayStationSettingsScreen: View {
         .onChange(of: focus.focused) { _, now in
             if let id = now as? String, rows.contains(where: { $0.id == id }) { lastRow = id }
         }
-        .onChange(of: HintKey(focus: focus.focused, popup: popup?.kind, searching: searchFocus != nil), initial: true) {
-            navigator.setHints(ScreenHints(adjustable: searchFocus == nil && ShellHints.adjustable(focused), settingsSearch: searchFocus != nil,
-                                           rowPopup: popup?.kind), from: focus)
+        .onChange(of: HintKey(focus: focus.focused, popup: popup?.kind, searching: searchFocus != nil,
+                            opensPage: focused.map { SettingsPage.isEntry($0.id) } == true), initial: true) {
+            navigator.setHints(ScreenHints(adjustable: searchFocus == nil && ShellHints.adjustable(focused), opensPage: searchFocus == nil && focused.map { SettingsPage.isEntry($0.id) } == true,
+                                           settingsSearch: searchFocus != nil, rowPopup: popup?.kind), from: focus)
         }
         .task {
             let now = StreamDevice.current
@@ -204,7 +211,7 @@ struct PlayStationSettingsScreen: View {
 
     /// Every tab's rows with the tab they are on, for the search.
     private var searchRows: [(tab: Int, row: SettingRow)] {
-        tabs.indices.flatMap { index in rows(tab: index).map { (tab: index, row: $0) } }
+        tabs.indices.flatMap { index in PagedRows.searched(rows(tab: index), kind.tabs[index].pages).map { (tab: index, row: $0) } }
     }
 
     private var content: some View {
@@ -216,7 +223,7 @@ struct PlayStationSettingsScreen: View {
             // each a focus section across the stage, so Up and Down always find the other
             SettingsHeader(tabs: tabs, selected: tab, focus: focus, focusID: { "ps-tab-\($0)" },
                            buttonID: Self.searchID, onSelect: { select($0) },
-                           title: { HeaderTitle(text: L("settings_screen_title")) },
+                           title: { SettingsTitle(page: place.page, over: tabs[tab].label) },
                            button: { SearchCircle(focus: focus, id: Self.searchID, down: downFromHeader, action: openSearch) })
                 .offset(y: stage.px(SettingsLayout.top(stage)))
                 .erased()
@@ -228,7 +235,7 @@ struct PlayStationSettingsScreen: View {
                     .environment(\.rowCarriesHelp, true)
                     .padding(.horizontal, -stage.px(DuoSettings.listReach(stage)))
                     .frame(width: stage.px(stage.width - left - right), height: stage.px(stage.height - top - bottom))
-                    .tabSwipe(turn: turn, selected: tab, place: { $0 }, count: tabs.count) { select(tab + $0) }
+                    .tabSwipe(turn: turn, selected: spot, place: \.tab, count: tabs.count, depth: SettingsSpot.depth) { select(tab + $0) }
                     .offset(x: stage.px(left), y: stage.px(top))
                     .background { DuoHelpSource(help: duoHelp, pick: { index in if let focused { pick(focused, index) } }) }
                     .erased()
@@ -248,7 +255,7 @@ struct PlayStationSettingsScreen: View {
             .frame(width: stage.px(stage.width - left - right), height: stage.px(stage.height - top - bottom))
             .tvFocusSection(alignment: .leading)
             // The content under the header turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
-            .tabSwipe(turn: turn, selected: tab, place: { $0 }, count: tabs.count) { select(tab + $0) }
+            .tabSwipe(turn: turn, selected: spot, place: \.tab, count: tabs.count, depth: SettingsSpot.depth) { select(tab + $0) }
             .offset(x: stage.px(left), y: stage.px(top))
             .background { if tall { DuoHelpSource(help: duoHelp, pick: { index in if let focused { pick(focused, index) } }) } }
             .erased()
@@ -267,15 +274,12 @@ struct PlayStationSettingsScreen: View {
         // Worked out once per body; a heading opens each section (PsSettingsScreen.kt:160-166). The list is Settings' own
         // (`SettingRowList` on Android, PsSettingsScreen.kt:160-170): one plate glides between the rows, the same padding, fades
         // and scroll margins; the rows report their frames in the content, where the scroll reads them
-        let rows = self.rows(tab: turn.shown)
+        let paged = paged(turn.shown), rows = paged.shown
         // Reached by the controller: the selected tab's rows only; the leaving tab's are drawn, never reached (``TabTurn``)
-        let reachable = turn.shown == tab ? rows : self.rows
+        let reachable = turn.shown == spot ? rows : self.rows
         return ScrollView(.vertical, showsIndicators: false) {
             SettingsRows(rows: rows, focus: focus) {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    if index == 0 || rows[index - 1].section != row.section {
-                        SectionHeading(label: row.section, first: index == 0)
-                    }
+                SettingsPagedRows(rows: paged) { index, row in
                     FocusItem(id: row.id, model: focus, moves: SettingsHeaderLayout.rowMoves(index: index, button: Self.searchID),
                               clickCue: row.value.pressCue, action: { activate(row) },
                               tap: { wasFocused in tapped(row, wasFocused: wasFocused) }) { on in
@@ -311,7 +315,7 @@ struct PlayStationSettingsScreen: View {
     /// iPhone Duo's upright inner display, whose dock holds the autosave note too.
     private var tall: Bool { duo?.pose == .tall }
     /// The shown tab's rows are settings.
-    private var saves: Bool { kind.tabs[min(turn.shown, kind.tabs.count - 1)].saves }
+    private var saves: Bool { kind.tabs[min(turn.shown.tab, kind.tabs.count - 1)].saves }
     private func noted(_ row: SettingRow) -> SettingRow {
         var row = DuoHelp.unnamed(row)
         if saves { row.help += "\n\n" + L("settings_game_saved_note") }
@@ -323,7 +327,7 @@ struct PlayStationSettingsScreen: View {
             if stage.compact && !beside {
                 // One height for the list: the longest of its rows' help (Android `HelpDock`)
                 CompactHelpDock(tab: .stream, row: tall ? noted(helpRow) : helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings,
-                                rows: (rows(tab: turn.shown) + [tabHelpRow]).map { tall ? noted($0) : $0 }, cap: tall ? DuoSettings.gameDock : nil)
+                                rows: (paged(turn.shown).whole + [tabHelpRow]).map { tall ? noted($0) : $0 }, cap: tall ? DuoSettings.gameDock : nil)
             } else {
                 // The autosave note at the panel's foot, in its scroll (Android PsSettingsScreen.kt `PsSettingsPanel`)
                 DescriptionPanel(tab: .stream, row: helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings,
@@ -340,8 +344,8 @@ struct PlayStationSettingsScreen: View {
     }
     /// What iPhone Duo's panel says about the focused row, or about the shown tab.
     private var duoHelp: DuoHelp {
-        let row = helpRow, tab = tabs[min(turn.shown, tabs.count - 1)].label
-        guard row.id != "ps-tab-help" else { return DuoHelp(id: "ps-\(turn.shown)", icon: row.icon, place: L("settings_screen_title"), title: tab, about: row.help, foot: saves ? L("settings_game_saved_note") : nil) }
+        let row = helpRow, tab = tabs[min(turn.shown.tab, tabs.count - 1)].label
+        guard row.id != "ps-tab-help" else { return DuoHelp(id: "ps-\(turn.shown.tab)", icon: row.icon, place: L("settings_screen_title"), title: tab, about: row.help, foot: saves ? L("settings_game_saved_note") : nil) }
         // Not the catalog's texts: they speak of a PC
         var help = DuoHelp.row(row, tab: tab, foot: saves ? L("settings_game_saved_note") : nil)
         if AmbientPreview.rows.contains(row.id) { help.preview = .ambient(settings.streamSettings.ambientSettings, reduced: false) }
@@ -349,11 +353,11 @@ struct PlayStationSettingsScreen: View {
     }
     private var helpRow: SettingRow {
         // The content that is drawn (``TabTurn/shown``): the help leaves with the old tab's content
-        (turn.shown == tab ? focused : nil) ?? tabHelpRow
+        (turn.shown == spot ? focused : nil) ?? tabHelpRow
     }
     /// The help with nothing focused: the shown tab's name over the console's note.
     private var tabHelpRow: SettingRow {
-        let shown = min(turn.shown, tabs.count - 1)
+        let shown = min(turn.shown.tab, tabs.count - 1)
         return SettingRow(id: "ps-tab-help", tab: .stream, section: "", icon: tabs[shown].icon ?? "",
                           label: tabs[shown].label, value: .toggle(false), help: kind.note)
     }
@@ -362,13 +366,14 @@ struct PlayStationSettingsScreen: View {
         guard next != tab else { return }
         layers?.feedback?.play(.tab)
         tab = next
+        place.leave()
         if let first = rows.first { focus.focus(first.id) }
     }
     private func capture(_ command: MenuCommand) -> Bool {
         if let searchFocus { return captureSearch(command, searchFocus) }
         if let popup { popup.capture(command, navigator: navigator, feedback: layers?.feedback, close: closePopup); return true }
         // The tab before is still leaving: the moves wait for the new tab's rows (``TabTurn/holds(_:selected:)``)
-        if turn.holds(command, selected: tab) { return true }
+        if turn.holds(command, selected: spot) { return true }
         switch command {
         case .previousTab, .nextTab: select(tab + (command == .nextTab ? 1 : -1)); return true
         case .toastAction:
@@ -388,6 +393,13 @@ struct PlayStationSettingsScreen: View {
             guard let focused, focused.enabled, RowPopupKind.of(focused) != nil else { return false }
             layers?.feedback?.play(.menuOpen)
             popup = RowPopupState.open(focused, list: kind.list(focused)) { value in slide(focused.id, value) }
+            return true
+        case .back:
+            // A subpage closes on its entry; a second B leaves
+            guard let entry = place.close() else { return false }
+            layers?.feedback?.play(.back)
+            layers?.feedback?.silenceNextFocus()
+            focus.focus(AnyHashable(entry))
             return true
         default: return false
         }
@@ -430,7 +442,8 @@ struct PlayStationSettingsScreen: View {
     /// A result: its tab opens with the focus on that row.
     private func openResult(_ row: SettingRow, tab next: Int) {
         tab = next
-        turn.show(next)
+        place.reveal(row.id, kind.tabs[next].pages)
+        turn.show(spot)
         searchFocus = nil
         focus.focus(AnyHashable(row.id))
     }
@@ -497,9 +510,23 @@ struct PlayStationSettingsScreen: View {
         let focus: AnyHashable?
         let popup: RowPopupKind?
         let searching: Bool
+        let opensPage: Bool
     }
     private func change(_ row: SettingRow, _ direction: Int) {
         guard row.enabled else { return }
+        if row.id == SettingsPage.advancedID {
+            place.advanced.toggle()
+            layers?.feedback?.play(.toggle)
+            return
+        }
+        if let page = kind.tabs[tab].pages.first(where: { $0.entry == row.id }) {
+            place.open(page)
+            if let first = rows.first {
+                layers?.feedback?.silenceNextFocus()
+                focus.focus(first.id)
+            }
+            return
+        }
         if kind.change(row, direction, nil) {
             layers?.feedback?.play(row.value.changeCue)
             return
@@ -655,17 +682,11 @@ struct PlayStationSettingsScreen: View {
             // home stream to it, and the sign-out of the PSN sign-in it keeps
             Section(titleKey: "ps_settings_section_internet", keys: [internetPlayKey, "ps_internet_handover", psnSignOutKey]),
         ],
-        // Controller
-        [
-            Section(titleKey: "settings_section_controllers", keys: ["seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad"]),
-            Section(titleKey: "settings_section_rumble", keys: [
-                "checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "checkbox_vibrate_fallback",
-            ]),
-            Section(titleKey: "settings_section_motion", keys: [
-                "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing", "ps_gyro_aim", "ps_gyro_aim_h",
-                "ps_gyro_aim_v",
-            ]),
-        ],
+        // Controller, page by page (``ControlsPages``)
+        ControlsPages.console.flatMap { page in
+            page.groups.map { Section(titleKey: $0.titleKey ?? page.labelKey, keys: $0.keys) }
+                + (page.advanced.isEmpty ? [] : [Section(titleKey: "debug_advanced_label", keys: page.advanced)])
+        },
         // Audio
         [Section(titleKey: "settings_section_stream_audio", keys: ["ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone"])],
         // Appearance: Ambient mode (DELOS-android #174), the same section as Settings → Appearance on a PC, with the console's own
@@ -682,7 +703,7 @@ struct PlayStationSettingsScreen: View {
     /// Each tab's rows in order.
     static var tabKeys: [[String]] { tabSections.map { $0.flatMap(\.keys) } }
 
-    private var rows: [SettingRow] { rows(tab: tab) }
+    private var rows: [SettingRow] { paged(spot).shown }
 
     /// The rows the GPU verdict decides on (StreamSettingsStore.kt:64-70).
     private static let gpuRows: Set<String> = [

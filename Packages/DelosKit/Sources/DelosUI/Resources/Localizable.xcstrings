@@ -25323,6 +25323,136 @@
         }
       }
     },
+    "device_motion_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Když ho gamepad nemá"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn das Gamepad keins hat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the gamepad has none"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si el mando no tiene"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si la manette n’en a pas"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラーにないとき"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임패드에 없을 때"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando o controle não tem"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коли контролер його не має"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手柄没有时"
+          }
+        }
+      }
+    },
+    "device_vibration_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Když to gamepad neumí"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn das Gamepad es nicht kann"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the gamepad cannot"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si el mando no puede"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si la manette ne peut pas"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラーが非対応のとき"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임패드가 못 할 때"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando o controle não consegue"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коли контролер не вміє"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手柄不支持时"
+          }
+        }
+      }
+    },
     "devices_add_no_answer": {
       "extractionState": "manual",
       "localizations": {
@@ -41483,71 +41613,6 @@
         }
       }
     },
-    "help_checkbox_enable_device_rumble": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Přehrává herní vibrace vibračním motorkem tohoto zařízení, i když vibrovat umí i připojený gamepad. S USB ovladačem gamepadu se tato možnost nepoužívá."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gibt Spielvibration über den Vibrationsmotor dieses Geräts wieder, auch wenn der verbundene Controller ebenfalls vibrieren kann. Diese Option wird mit dem USB-Gamepad-Treiber nicht genutzt."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plays game rumble through this device's vibration motor even if the connected controller can rumble too. This option is not used with the USB gamepad driver."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reproduce la vibración del juego con el motor de vibración de este dispositivo aunque el mando conectado también pueda vibrar. Esta opción no se usa con el controlador USB de mandos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restitue les vibrations du jeu via le moteur de vibration de cet appareil, même si la manette connectée peut aussi vibrer. Cette option n'est pas utilisée avec le pilote de manette USB."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接続中のコントローラーが振動できる場合でも、このデバイスの振動モーターでゲームの振動を再生します。USBコントローラードライバー使用時はこのオプションは使われません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "연결된 컨트롤러가 럼블을 지원해도 이 기기의 진동 모터로 게임 럼블을 재생해요. 이 옵션은 USB 게임패드 드라이버에서는 사용되지 않아요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reproduz a vibração do jogo pelo motor de vibração deste dispositivo mesmo que o controle conectado também possa vibrar. Esta opção não é usada com o driver USB de controle."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відтворює ігрову вібрацію через вібромотор цього пристрою, навіть якщо підключений контролер теж підтримує вібрацію. Цей параметр не використовується з USB-драйвером геймпада."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "即使连接的手柄也能震动，仍通过本设备的振动马达播放游戏震动。使用USB手柄驱动时此选项无效。"
-          }
-        }
-      }
-    },
     "help_checkbox_enable_fullexdisplay": {
       "extractionState": "manual",
       "localizations": {
@@ -42328,71 +42393,6 @@
         }
       }
     },
-    "help_checkbox_force_device_motion": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pohybový vstup vždy bere z tohoto zařízení, i když má externí gamepad funkční senzory. Zapni také Vestavěný gyroskop zařízení. Hodí se, když chceš mířit pohybem handheldu místo gamepadu."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nimmt die Bewegungseingabe immer von diesem Gerät, auch wenn das externe Gamepad funktionierende Sensoren hat. Aktiviere zusätzlich „Integriertes Gerätegyroskop“. Nutze das, wenn du durch Bewegen des Handhelds statt des Controllers zielen willst."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Always takes motion input from this device, even when the external gamepad has working sensors. Enable Built-in device gyroscope too. Use it when you want to aim by moving the handheld rather than the controller."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toma siempre la entrada de movimiento de este dispositivo, aunque el mando externo tenga sensores que funcionen. Activa también Giroscopio integrado del dispositivo. Úsalo si quieres apuntar moviendo la consola portátil en lugar del mando."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prend toujours les mouvements de cet appareil, même quand la manette externe a des capteurs fonctionnels. Active aussi Gyroscope intégré de l'appareil. Utilise-le si tu veux viser en bougeant la console portable plutôt que la manette."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "外部コントローラーのセンサーが動作していても、常にこのデバイスからモーション入力を取得します。「内蔵デバイスのジャイロスコープ」も有効にしてください。コントローラーではなく携帯機を動かして照準を合わせたい場合に使用します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "외부 게임패드에 작동하는 센서가 있어도 항상 이 기기에서 모션 입력을 받아요. 기기 내장 자이로스코프도 켜세요. 컨트롤러 대신 휴대용 기기를 움직여 조준하고 싶을 때 사용하세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sempre usa a entrada de movimento deste dispositivo, mesmo quando o controle externo tem sensores funcionando. Ative também Giroscópio do dispositivo. Use quando quiser mirar movendo o portátil em vez do controle."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Завжди бере дані руху з цього пристрою, навіть якщо датчики зовнішнього геймпада працюють. Також увімкни «Вбудований гіроскоп пристрою». Використовуй, якщо хочеш цілитися рухом портативного пристрою, а не контролера."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "即使外接手柄的传感器正常工作，也始终从本设备获取体感输入。请同时开启“设备内置陀螺仪”。适合想通过移动掌机而非手柄来瞄准时使用。"
-          }
-        }
-      }
-    },
     "help_checkbox_full_range": {
       "extractionState": "manual",
       "localizations": {
@@ -42519,71 +42519,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "向电脑报告已连接手柄的电量。部分设备在读取电量时会短暂中断触控或鼠标输入；如果发现输入周期性卡顿，请关闭此项。"
-          }
-        }
-      }
-    },
-    "help_checkbox_gamepad_motion_fallback": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Použije gyroskop a akcelerometr tohoto zařízení, pokud připojený gamepad nemá čitelné pohybové senzory. Pohybový vstup pak dodává pohyb handheldu; hra může vidět ovladač PlayStation. Select je pak tlačítko touchpadu, ve většině her mapa nebo menu, a Select + L1 je Vytvořit."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nutzt Gyroskop und Beschleunigungssensor dieses Geräts, wenn das verbundene Gamepad keine lesbaren Bewegungssensoren hat. Bewegungen des Handhelds liefern dann die Bewegungseingabe, und das Spiel erkennt eventuell einen PlayStation-Controller. Select ist dann die Touchpad-Taste, in den meisten Spielen Karte oder Menü, und Select + L1 ist Erstellen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uses this device's gyroscope and accelerometer if the connected gamepad has no readable motion sensors. Moving the handheld then supplies motion input, and the game may see a PlayStation controller. Select is then the touchpad button, the map or menu in most games, and Select + L1 is Create."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa el giroscopio y el acelerómetro de este dispositivo si el mando conectado no tiene sensores de movimiento legibles. Así, al mover la consola portátil se envía la entrada de movimiento, y el juego puede ver un mando de PlayStation. Select es entonces el botón del panel táctil, el mapa o el menú en la mayoría de los juegos, y Select + L1 es Crear."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utilise le gyroscope et l'accéléromètre de cet appareil si la manette connectée n'a pas de capteurs de mouvement lisibles. Bouger la console portable envoie alors les mouvements, et le jeu peut voir une manette PlayStation. Select est alors le bouton du pavé tactile, la carte ou le menu dans la plupart des jeux, et Select + L1 est Créer."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接続中のコントローラーに読み取り可能なモーションセンサーがない場合、このデバイスのジャイロスコープと加速度センサーを使用します。携帯機を動かすとモーション入力が送られ、ゲームからはPlayStationコントローラーとして認識されることがあります。このときSelectはタッチパッドボタン（多くのゲームでマップやメニュー）になり、Select + L1がクリエイトになります。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "연결된 게임패드에 읽을 수 있는 모션 센서가 없으면 이 기기의 자이로스코프와 가속도계를 사용해요. 이 경우 휴대용 기기를 움직여 모션 입력을 보내며, 게임에서는 PlayStation 컨트롤러로 인식될 수 있어요. 이때 Select는 터치패드 버튼(대부분의 게임에서 지도나 메뉴)이 되고, Select + L1은 만들기예요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa o giroscópio e o acelerômetro deste dispositivo se o controle conectado não tiver sensores de movimento legíveis. Assim, mover o portátil fornece a entrada de movimento, e o jogo pode ver um controle PlayStation. Select passa a ser o botão do touchpad, o mapa ou o menu na maioria dos jogos, e Select + L1 é Criar."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Використовує гіроскоп і акселерометр цього пристрою, якщо підключений геймпад не має доступних датчиків руху. Тоді рухи портативного пристрою передаються як керування рухом, а гра може бачити контролер PlayStation. Select тоді — кнопка сенсорної панелі, у більшості ігор карта або меню, а Select + L1 — Створити."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当连接的手柄没有可读取的体感传感器时，使用本设备的陀螺仪和加速度计。此时移动掌机即可提供体感输入，游戏可能会识别为PlayStation手柄。此时 Select 是触摸板按键（在多数游戏中为地图或菜单），Select + L1 是 创建。"
           }
         }
       }
@@ -44014,71 +43949,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "让Vibepollo或Apollo按所选分辨率和帧率为串流创建一个电脑显示器。这样就不必依赖实体电脑显示器的分辨率。需要电脑支持虚拟显示器。"
-          }
-        }
-      }
-    },
-    "help_checkbox_vibrate_fallback": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Přehrává herní vibrace vibračním motorkem tohoto zařízení, když připojený gamepad vibrovat neumí. Vyžaduje vestavěný vibrační motorek; gamepadu vibrace nepřidá."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gibt Spielvibration über den Vibrationsmotor dieses Geräts wieder, wenn das verbundene Gamepad nicht vibrieren kann. Erfordert einen eingebauten Vibrationsmotor; einem Controller wird damit keine Vibrationshardware hinzugefügt."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plays game rumble through this device's vibration motor when the connected gamepad cannot rumble. Requires a built-in vibration motor; it does not add rumble hardware to a controller."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reproduce la vibración del juego con el motor de vibración de este dispositivo cuando el mando conectado no puede vibrar. Requiere un motor de vibración integrado; no añade hardware de vibración a un mando."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restitue les vibrations du jeu via le moteur de vibration de cet appareil quand la manette connectée ne peut pas vibrer. Nécessite un moteur de vibration intégré ; cela n'ajoute pas de matériel de vibration à une manette."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接続中のコントローラーが振動できない場合、このデバイスの振動モーターでゲームの振動を再生します。内蔵の振動モーターが必要です。コントローラーに振動機能を追加するものではありません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "연결된 게임패드가 럼블을 지원하지 않으면 이 기기의 진동 모터로 게임 럼블을 재생해요. 내장 진동 모터가 필요하며, 컨트롤러에 럼블 하드웨어를 추가하지는 않아요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reproduz a vibração do jogo pelo motor de vibração deste dispositivo quando o controle conectado não consegue vibrar. Requer um motor de vibração integrado; não adiciona hardware de vibração ao controle."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відтворює ігрову вібрацію через вібромотор цього пристрою, якщо підключений геймпад не підтримує вібрацію. Потрібен вбудований вібромотор; контролер від цього не отримує вібрації."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当连接的手柄无法震动时，通过本设备的振动马达播放游戏震动。需要内置振动马达；它不会为手柄增加震动硬件。"
           }
         }
       }
@@ -46224,6 +46094,526 @@
           "stringUnit": {
             "state": "translated",
             "value": "在串流开始时选择声道：设备的输出或其空间音频能够播放时选择 7.1 或 5.1（HDMI、USB、功放、耳机或扬声器上的空间音频），否则为立体声。"
+          }
+        }
+      }
+    },
+    "help_list_device_motion": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kdy hra dostává pohyb tohoto zařízení místo pohybu gamepadu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wann das Spiel die Bewegung dieses Geräts statt der des Gamepads erhält."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the game gets this device's motion instead of the gamepad's."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuándo el juego recibe el movimiento de este dispositivo en lugar del mando."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand le jeu reçoit les mouvements de cet appareil au lieu de ceux de la manette."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラーの代わりに、この端末の動きをゲームに送るタイミングです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임패드 대신 이 기기의 움직임을 게임에 보낼 때를 정해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando o jogo recebe o movimento deste dispositivo em vez do controle."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коли гра отримує рух цього пристрою замість руху контролера."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "何时向游戏发送本设备而非手柄的体感。"
+          }
+        }
+      }
+    },
+    "help_list_device_motion_always": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pohybový vstup vždy bere z tohoto zařízení, i když má externí gamepad funkční senzory. Hodí se, když chceš mířit pohybem handheldu místo gamepadu. Select je pak tlačítko touchpadu, ve většině her mapa nebo menu, a Select + L1 je Vytvořit."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nimmt die Bewegungseingabe immer von diesem Gerät, auch wenn das externe Gamepad funktionierende Sensoren hat. Nutze das, wenn du durch Bewegen des Handhelds statt des Controllers zielen willst. Select ist dann die Touchpad-Taste, in den meisten Spielen Karte oder Menü, und Select + L1 ist Erstellen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always takes motion input from this device, even when the external gamepad has working sensors. Use it when you want to aim by moving the handheld rather than the controller. Select is then the touchpad button, the map or menu in most games, and Select + L1 is Create."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toma siempre la entrada de movimiento de este dispositivo, aunque el mando externo tenga sensores que funcionen. Úsalo si quieres apuntar moviendo la consola portátil en lugar del mando. Select es entonces el botón del panel táctil, el mapa o el menú en la mayoría de los juegos, y Select + L1 es Crear."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prend toujours les mouvements de cet appareil, même quand la manette externe a des capteurs fonctionnels. Utilise-le si tu veux viser en bougeant la console portable plutôt que la manette. Select est alors le bouton du pavé tactile, la carte ou le menu dans la plupart des jeux, et Select + L1 est Créer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部コントローラーのセンサーが動作していても、常にこのデバイスからモーション入力を取得します。コントローラーではなく携帯機を動かして照準を合わせたい場合に使用します。このときSelectはタッチパッドボタン（多くのゲームでマップやメニュー）になり、Select + L1がクリエイトになります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "외부 게임패드에 작동하는 센서가 있어도 항상 이 기기에서 모션 입력을 받아요. 컨트롤러 대신 휴대용 기기를 움직여 조준하고 싶을 때 사용하세요. 이때 Select는 터치패드 버튼(대부분의 게임에서 지도나 메뉴)이 되고, Select + L1은 만들기예요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre usa a entrada de movimento deste dispositivo, mesmo quando o controle externo tem sensores funcionando. Use quando quiser mirar movendo o portátil em vez do controle. Select passa a ser o botão do touchpad, o mapa ou o menu na maioria dos jogos, e Select + L1 é Criar."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завжди бере дані руху з цього пристрою, навіть якщо датчики зовнішнього геймпада працюють. Використовуй, якщо хочеш цілитися рухом портативного пристрою, а не контролера. Select тоді — кнопка сенсорної панелі, у більшості ігор карта або меню, а Select + L1 — Створити."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即使外接手柄的传感器正常工作，也始终从本设备获取体感输入。适合想通过移动掌机而非手柄来瞄准时使用。此时 Select 是触摸板按键（在多数游戏中为地图或菜单），Select + L1 是 创建。"
+          }
+        }
+      }
+    },
+    "help_list_device_motion_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použije gyroskop a akcelerometr tohoto zařízení, pokud připojený gamepad nemá čitelné pohybové senzory. Pohybový vstup pak dodává pohyb handheldu; hra může vidět ovladač PlayStation. Select je pak tlačítko touchpadu, ve většině her mapa nebo menu, a Select + L1 je Vytvořit."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzt Gyroskop und Beschleunigungssensor dieses Geräts, wenn das verbundene Gamepad keine lesbaren Bewegungssensoren hat. Bewegungen des Handhelds liefern dann die Bewegungseingabe, und das Spiel erkennt eventuell einen PlayStation-Controller. Select ist dann die Touchpad-Taste, in den meisten Spielen Karte oder Menü, und Select + L1 ist Erstellen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses this device's gyroscope and accelerometer if the connected gamepad has no readable motion sensors. Moving the handheld then supplies motion input, and the game may see a PlayStation controller. Select is then the touchpad button, the map or menu in most games, and Select + L1 is Create."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa el giroscopio y el acelerómetro de este dispositivo si el mando conectado no tiene sensores de movimiento legibles. Así, al mover la consola portátil se envía la entrada de movimiento, y el juego puede ver un mando de PlayStation. Select es entonces el botón del panel táctil, el mapa o el menú en la mayoría de los juegos, y Select + L1 es Crear."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilise le gyroscope et l'accéléromètre de cet appareil si la manette connectée n'a pas de capteurs de mouvement lisibles. Bouger la console portable envoie alors les mouvements, et le jeu peut voir une manette PlayStation. Select est alors le bouton du pavé tactile, la carte ou le menu dans la plupart des jeux, et Select + L1 est Créer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続中のコントローラーに読み取り可能なモーションセンサーがない場合、このデバイスのジャイロスコープと加速度センサーを使用します。携帯機を動かすとモーション入力が送られ、ゲームからはPlayStationコントローラーとして認識されることがあります。このときSelectはタッチパッドボタン（多くのゲームでマップやメニュー）になり、Select + L1がクリエイトになります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결된 게임패드에 읽을 수 있는 모션 센서가 없으면 이 기기의 자이로스코프와 가속도계를 사용해요. 이 경우 휴대용 기기를 움직여 모션 입력을 보내며, 게임에서는 PlayStation 컨트롤러로 인식될 수 있어요. 이때 Select는 터치패드 버튼(대부분의 게임에서 지도나 메뉴)이 되고, Select + L1은 만들기예요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa o giroscópio e o acelerômetro deste dispositivo se o controle conectado não tiver sensores de movimento legíveis. Assim, mover o portátil fornece a entrada de movimento, e o jogo pode ver um controle PlayStation. Select passa a ser o botão do touchpad, o mapa ou o menu na maioria dos jogos, e Select + L1 é Criar."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Використовує гіроскоп і акселерометр цього пристрою, якщо підключений геймпад не має доступних датчиків руху. Тоді рухи портативного пристрою передаються як керування рухом, а гра може бачити контролер PlayStation. Select тоді — кнопка сенсорної панелі, у більшості ігор карта або меню, а Select + L1 — Створити."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当连接的手柄没有可读取的体感传感器时，使用本设备的陀螺仪和加速度计。此时移动掌机即可提供体感输入，游戏可能会识别为PlayStation手柄。此时 Select 是触摸板按键（在多数游戏中为地图或菜单），Select + L1 是 创建。"
+          }
+        }
+      }
+    },
+    "help_list_device_motion_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pohyb tohoto zařízení se do hry neposílá."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Bewegung dieses Geräts wird nicht an das Spiel gesendet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device's motion is not sent to the game."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El movimiento de este dispositivo no se envía al juego."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les mouvements de cet appareil ne sont pas envoyés au jeu."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末の動きはゲームに送られません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기의 움직임을 게임에 보내지 않아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O movimento deste dispositivo não é enviado ao jogo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рух цього пристрою не надсилається до гри."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不向游戏发送本设备的体感。"
+          }
+        }
+      }
+    },
+    "help_list_device_vibration": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kdy herní vibrace přehrává vibrační motorek tohoto zařízení. Vyžaduje vestavěný vibrační motorek."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wann Spielvibration über den Vibrationsmotor dieses Geräts läuft. Erfordert einen eingebauten Vibrationsmotor."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When game rumble plays through this device's vibration motor. Requires a built-in vibration motor."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuándo se reproduce la vibración del juego con el motor de vibración de este dispositivo. Requiere un motor de vibración integrado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand les vibrations du jeu passent par le moteur de vibration de cet appareil. Nécessite un moteur de vibration intégré."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲームの振動をこの端末の振動モーターで再生するタイミングです。内蔵の振動モーターが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임 진동을 이 기기의 진동 모터로 재생할 때를 정해요. 내장 진동 모터가 필요해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando a vibração do jogo é reproduzida pelo motor de vibração deste dispositivo. Requer um motor de vibração integrado."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коли ігрову вібрацію відтворює вібромотор цього пристрою. Потрібен вбудований вібромотор."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "何时通过本设备的振动马达播放游戏震动。需要内置振动马达。"
+          }
+        }
+      }
+    },
+    "help_list_device_vibration_always": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přehrává herní vibrace vibračním motorkem tohoto zařízení, i když vibrovat umí i připojený gamepad. S USB ovladačem gamepadu se tato možnost nepoužívá."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gibt Spielvibration über den Vibrationsmotor dieses Geräts wieder, auch wenn der verbundene Controller ebenfalls vibrieren kann. Diese Option wird mit dem USB-Gamepad-Treiber nicht genutzt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plays game rumble through this device's vibration motor even if the connected controller can rumble too. This option is not used with the USB gamepad driver."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduce la vibración del juego con el motor de vibración de este dispositivo aunque el mando conectado también pueda vibrar. Esta opción no se usa con el controlador USB de mandos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restitue les vibrations du jeu via le moteur de vibration de cet appareil, même si la manette connectée peut aussi vibrer. Cette option n'est pas utilisée avec le pilote de manette USB."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続中のコントローラーが振動できる場合でも、このデバイスの振動モーターでゲームの振動を再生します。USBコントローラードライバー使用時はこのオプションは使われません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결된 컨트롤러가 럼블을 지원해도 이 기기의 진동 모터로 게임 럼블을 재생해요. 이 옵션은 USB 게임패드 드라이버에서는 사용되지 않아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduz a vibração do jogo pelo motor de vibração deste dispositivo mesmo que o controle conectado também possa vibrar. Esta opção não é usada com o driver USB de controle."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відтворює ігрову вібрацію через вібромотор цього пристрою, навіть якщо підключений контролер теж підтримує вібрацію. Цей параметр не використовується з USB-драйвером геймпада."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即使连接的手柄也能震动，仍通过本设备的振动马达播放游戏震动。使用USB手柄驱动时此选项无效。"
+          }
+        }
+      }
+    },
+    "help_list_device_vibration_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přehrává herní vibrace vibračním motorkem tohoto zařízení, když připojený gamepad vibrovat neumí. Vyžaduje vestavěný vibrační motorek; gamepadu vibrace nepřidá."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gibt Spielvibration über den Vibrationsmotor dieses Geräts wieder, wenn das verbundene Gamepad nicht vibrieren kann. Erfordert einen eingebauten Vibrationsmotor; einem Controller wird damit keine Vibrationshardware hinzugefügt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plays game rumble through this device's vibration motor when the connected gamepad cannot rumble. Requires a built-in vibration motor; it does not add rumble hardware to a controller."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduce la vibración del juego con el motor de vibración de este dispositivo cuando el mando conectado no puede vibrar. Requiere un motor de vibración integrado; no añade hardware de vibración a un mando."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restitue les vibrations du jeu via le moteur de vibration de cet appareil quand la manette connectée ne peut pas vibrer. Nécessite un moteur de vibration intégré ; cela n'ajoute pas de matériel de vibration à une manette."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続中のコントローラーが振動できない場合、このデバイスの振動モーターでゲームの振動を再生します。内蔵の振動モーターが必要です。コントローラーに振動機能を追加するものではありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결된 게임패드가 럼블을 지원하지 않으면 이 기기의 진동 모터로 게임 럼블을 재생해요. 내장 진동 모터가 필요하며, 컨트롤러에 럼블 하드웨어를 추가하지는 않아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduz a vibração do jogo pelo motor de vibração deste dispositivo quando o controle conectado não consegue vibrar. Requer um motor de vibração integrado; não adiciona hardware de vibração ao controle."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відтворює ігрову вібрацію через вібромотор цього пристрою, якщо підключений геймпад не підтримує вібрацію. Потрібен вбудований вібромотор; контролер від цього не отримує вібрації."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当连接的手柄无法震动时，通过本设备的振动马达播放游戏震动。需要内置振动马达；它不会为手柄增加震动硬件。"
+          }
+        }
+      }
+    },
+    "help_list_device_vibration_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toto zařízení při hře nevibruje."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Gerät vibriert während des Spiels nicht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device does not vibrate during a game."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo no vibra durante el juego."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet appareil ne vibre pas pendant le jeu."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲーム中、この端末は振動しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임 중에 이 기기는 진동하지 않아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo não vibra durante o jogo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей пристрій не вібрує під час гри."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "游戏时本设备不震动。"
           }
         }
       }
@@ -52344,126 +52734,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nastaví vodorovnou citlivost pro herní vstup více prsty. Vyšší hodnoty dají při stejném pohybu prstu větší vodorovný pohyb nebo otočení; nižší umožní jemnější ovládání."
+            "value": "Nastaví citlivost pro herní vstup více prsty, do všech stran stejně. Vyšší hodnoty dají při stejném pohybu prstu větší pohyb nebo otočení; nižší umožní jemnější ovládání."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legt die horizontale Empfindlichkeit für Multi-Touch-Eingaben im Spiel fest. Höhere Werte erzeugen bei gleicher Fingerbewegung mehr horizontale Bewegung oder Drehung, niedrigere erlauben feinere Steuerung."
+            "value": "Legt die Empfindlichkeit für Multi-Touch-Eingaben im Spiel fest, in alle Richtungen gleich. Höhere Werte erzeugen bei gleicher Fingerbewegung mehr Bewegung oder Drehung, niedrigere erlauben feinere Steuerung."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sets horizontal sensitivity for multi-touch game input. Higher values produce more horizontal movement or turning from the same finger movement; lower values allow finer control."
+            "value": "Sets the sensitivity of multi-touch game input, the same in every direction. Higher values produce more movement or turning from the same finger movement; lower values allow finer control."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajusta la sensibilidad horizontal de la entrada multitáctil en juegos. Los valores altos producen más movimiento o giro horizontal con el mismo movimiento del dedo; los bajos permiten un control más fino."
+            "value": "Ajusta la sensibilidad de la entrada multitáctil en juegos, igual en todas las direcciones. Los valores altos producen más movimiento o giro con el mismo movimiento del dedo; los bajos permiten un control más fino."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Règle la sensibilité horizontale des commandes de jeu multitouch. Une valeur élevée produit plus de déplacement ou de rotation horizontale pour le même mouvement du doigt ; une valeur basse permet un contrôle plus fin."
+            "value": "Règle la sensibilité des commandes de jeu multitouch, identique dans toutes les directions. Une valeur élevée produit plus de déplacement ou de rotation pour le même mouvement du doigt ; une valeur basse permet un contrôle plus fin."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "マルチタッチによるゲーム入力の横方向の感度を設定します。値を高くすると同じ指の動きで横方向の移動や回転が大きくなり、低くするとより細かく操作できます。"
+            "value": "マルチタッチによるゲーム入力の感度をすべての方向で同じに設定します。値を高くすると同じ指の動きで移動や回転が大きくなり、低くするとより細かく操作できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "멀티 터치 게임 입력의 가로 감도를 설정해요. 값이 높을수록 같은 손가락 움직임으로 더 많이 가로 이동하거나 회전하고, 낮을수록 더 세밀하게 조작할 수 있어요."
+            "value": "멀티 터치 게임 입력의 감도를 모든 방향에 똑같이 설정해요. 값이 높을수록 같은 손가락 움직임으로 더 많이 이동하거나 회전하고, 낮을수록 더 세밀하게 조작할 수 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Define a sensibilidade horizontal da entrada multitoque no jogo. Valores maiores geram mais movimento ou giro horizontal com o mesmo movimento do dedo; valores menores permitem controle mais fino."
+            "value": "Define a sensibilidade da entrada multitoque no jogo, igual em todas as direções. Valores maiores geram mais movimento ou giro com o mesmo movimento do dedo; valores menores permitem controle mais fino."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Задає горизонтальну чутливість для мультитач-введення в грі. Вищі значення дають більше горизонтального руху чи повороту від того самого руху пальця; нижчі — точніше керування."
+            "value": "Задає чутливість для мультитач-введення в грі, однаково в усіх напрямках. Вищі значення дають більше руху чи повороту від того самого руху пальця; нижчі — точніше керування."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设置多点触控游戏输入的水平灵敏度。数值越高，同样的手指移动产生的水平移动或转向越大；数值越低，控制越精细。"
-          }
-        }
-      }
-    },
-    "help_seekbar_touch_sensitivity_opacity_y": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nastaví svislou citlivost pro herní vstup více prsty. Vyšší hodnoty dají při stejném pohybu prstu větší svislý pohyb nebo otočení; nižší umožní jemnější ovládání."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Legt die vertikale Empfindlichkeit für Multi-Touch-Eingaben im Spiel fest. Höhere Werte erzeugen bei gleicher Fingerbewegung mehr vertikale Bewegung oder Drehung, niedrigere erlauben feinere Steuerung."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sets vertical sensitivity for multi-touch game input. Higher values produce more vertical movement or turning from the same finger movement; lower values allow finer control."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajusta la sensibilidad vertical de la entrada multitáctil en juegos. Los valores altos producen más movimiento o giro vertical con el mismo movimiento del dedo; los bajos permiten un control más fino."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Règle la sensibilité verticale des commandes de jeu multitouch. Une valeur élevée produit plus de déplacement ou de rotation verticale pour le même mouvement du doigt ; une valeur basse permet un contrôle plus fin."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "マルチタッチによるゲーム入力の縦方向の感度を設定します。値を高くすると同じ指の動きで縦方向の移動や回転が大きくなり、低くするとより細かく操作できます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "멀티 터치 게임 입력의 세로 감도를 설정해요. 값이 높을수록 같은 손가락 움직임으로 더 많이 세로 이동하거나 회전하고, 낮을수록 더 세밀하게 조작할 수 있어요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Define a sensibilidade vertical da entrada multitoque no jogo. Valores maiores geram mais movimento ou giro vertical com o mesmo movimento do dedo; valores menores permitem controle mais fino."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Задає вертикальну чутливість для мультитач-введення в грі. Вищі значення дають більше вертикального руху чи повороту від того самого руху пальця; нижчі — точніше керування."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置多点触控游戏输入的垂直灵敏度。数值越高，同样的手指移动产生的垂直移动或转向越大；数值越低，控制越精细。"
+            "value": "设置多点触控游戏输入的灵敏度，各方向相同。数值越高，同样的手指移动产生的移动或转向越大；数值越低，控制越精细。"
           }
         }
       }
@@ -52474,126 +52799,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nastaví vodorovnou rychlost ukazatele pro režimy trackpadu na dotykové obrazovce a vlastní virtuální touchpady. Zvyš ji, abys přejel plochu kratšími tahy; sniž ji pro přesnější umístění."
+            "value": "Nastaví rychlost ukazatele pro režimy trackpadu na dotykové obrazovce a vlastní virtuální touchpady, do všech stran stejně. Zvyš ji, abys přejel plochu kratšími tahy; sniž ji pro přesnější umístění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legt die horizontale Zeigergeschwindigkeit für Trackpad-Modi des Touchscreens und eigene virtuelle Touchpads fest. Erhöhe sie, um den Desktop mit kürzeren Wischbewegungen zu durchqueren, verringere sie für präzisere Positionierung."
+            "value": "Legt die Zeigergeschwindigkeit für Trackpad-Modi des Touchscreens und eigene virtuelle Touchpads fest, in alle Richtungen gleich. Erhöhe sie, um den Desktop mit kürzeren Wischbewegungen zu durchqueren, verringere sie für präzisere Positionierung."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sets horizontal pointer speed for touchscreen trackpad modes and custom virtual touchpads. Increase it to cross the desktop with shorter swipes; reduce it for more precise positioning."
+            "value": "Sets pointer speed for touchscreen trackpad modes and custom virtual touchpads, the same in every direction. Increase it to cross the desktop with shorter swipes; reduce it for more precise positioning."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajusta la velocidad horizontal del puntero en los modos de trackpad de la pantalla táctil y en los touchpads virtuales personalizados. Auméntala para cruzar el escritorio con deslizamientos más cortos; redúcela para un posicionamiento más preciso."
+            "value": "Ajusta la velocidad del puntero en los modos de trackpad de la pantalla táctil y en los touchpads virtuales personalizados, igual en todas las direcciones. Auméntala para cruzar el escritorio con deslizamientos más cortos; redúcela para un posicionamiento más preciso."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Règle la vitesse horizontale du pointeur pour les modes pavé tactile de l'écran et les pavés tactiles virtuels personnalisés. Augmente-la pour traverser le bureau avec des glissements plus courts ; baisse-la pour un positionnement plus précis."
+            "value": "Règle la vitesse du pointeur pour les modes trackpad de l’écran tactile et les pavés tactiles virtuels personnalisés, identique dans toutes les directions. Augmente-la pour traverser le bureau avec des glissements plus courts ; baisse-la pour un positionnement plus précis."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "タッチスクリーンのトラックパッドモードとカスタム仮想タッチパッドで、ポインターの横方向の速度を設定します。上げると短いスワイプでデスクトップを横切れ、下げるとより正確に位置を合わせられます。"
+            "value": "タッチスクリーンのトラックパッドモードとカスタム仮想タッチパッドで、ポインターの速度をすべての方向で同じに設定します。上げると短いスワイプでデスクトップを横切れ、下げるとより正確に位置を合わせられます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "터치스크린 트랙패드 모드와 사용자 지정 가상 터치패드의 가로 포인터 속도를 설정해요. 높이면 짧은 스와이프로 데스크톱을 가로지르고, 낮추면 더 정확하게 위치를 잡을 수 있어요."
+            "value": "터치스크린 트랙패드 모드와 사용자 지정 가상 터치패드의 포인터 속도를 모든 방향에 똑같이 설정해요. 높이면 짧은 스와이프로 데스크톱을 가로지르고, 낮추면 더 정확하게 위치를 잡을 수 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Define a velocidade horizontal do ponteiro nos modos de trackpad da tela touch e nos touchpads virtuais personalizados. Aumente para cruzar a área de trabalho com deslizes mais curtos; reduza para um posicionamento mais preciso."
+            "value": "Define a velocidade do ponteiro nos modos de trackpad da tela touch e nos touchpads virtuais personalizados, igual em todas as direções. Aumente para cruzar a área de trabalho com deslizes mais curtos; reduza para um posicionamento mais preciso."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Задає горизонтальну швидкість курсора для режимів трекпада на сенсорному екрані та власних віртуальних тачпадів. Збільш, щоб перетинати робочий стіл коротшими свайпами; зменш для точнішого позиціювання."
+            "value": "Задає швидкість курсора для режимів трекпада на сенсорному екрані та власних віртуальних тачпадів, однаково в усіх напрямках. Збільш, щоб перетинати робочий стіл коротшими свайпами; зменш для точнішого позиціювання."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设置触屏触控板模式和自定义虚拟触控板的水平指针速度。调高可用更短的滑动划过桌面；调低可更精确地定位。"
-          }
-        }
-      }
-    },
-    "help_seekbar_touchpad_sensitivity_y_opacity": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nastaví svislou rychlost ukazatele pro režimy trackpadu na dotykové obrazovce a vlastní virtuální touchpady. Zvyš ji pro rychlejší pohyb nahoru a dolů; sniž ji pro přesnější umístění."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Legt die vertikale Zeigergeschwindigkeit für Trackpad-Modi des Touchscreens und eigene virtuelle Touchpads fest. Erhöhe sie für schnellere Auf- und Abbewegungen, verringere sie für präzisere Positionierung."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sets vertical pointer speed for touchscreen trackpad modes and custom virtual touchpads. Increase it for faster up-and-down movement; reduce it for more precise positioning."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajusta la velocidad vertical del puntero en los modos de trackpad de la pantalla táctil y en los touchpads virtuales personalizados. Auméntala para moverte más rápido arriba y abajo; redúcela para un posicionamiento más preciso."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Règle la vitesse verticale du pointeur pour les modes pavé tactile de l'écran et les pavés tactiles virtuels personnalisés. Augmente-la pour des mouvements verticaux plus rapides ; baisse-la pour un positionnement plus précis."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "タッチスクリーンのトラックパッドモードとカスタム仮想タッチパッドで、ポインターの縦方向の速度を設定します。上げると上下の移動が速くなり、下げるとより正確に位置を合わせられます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "터치스크린 트랙패드 모드와 사용자 지정 가상 터치패드의 세로 포인터 속도를 설정해요. 높이면 위아래로 더 빠르게 움직이고, 낮추면 더 정확하게 위치를 잡을 수 있어요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Define a velocidade vertical do ponteiro nos modos de trackpad da tela touch e nos touchpads virtuais personalizados. Aumente para um movimento mais rápido para cima e para baixo; reduza para um posicionamento mais preciso."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Задає вертикальну швидкість курсора для режимів трекпада на сенсорному екрані та власних віртуальних тачпадів. Збільш для швидшого руху вгору й униз; зменш для точнішого позиціювання."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置触屏触控板模式和自定义虚拟触控板的垂直指针速度。调高可加快上下移动；调低可更精确地定位。"
+            "value": "设置触屏触控板模式和自定义虚拟触控板的指针速度，各方向相同。调高可用更短的滑动划过桌面；调低可更精确地定位。"
           }
         }
       }
@@ -52604,126 +52864,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Určuje, jak daleko se ukazatel posune vodorovně při pohybu na fyzickém trackpadu. Vyšší hodnoty posouvají dál; záporná hodnota obrátí vodorovný směr."
+            "value": "Určuje, jak daleko se ukazatel posune při pohybu na fyzickém trackpadu, do všech stran stejně. Vyšší hodnoty posouvají dál; záporná hodnota obrátí směr."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legt fest, wie weit sich der Zeiger bei Bewegung auf einem physischen Trackpad horizontal bewegt. Höhere Werte bewegen ihn weiter; ein negativer Wert kehrt die horizontale Richtung um."
+            "value": "Legt fest, wie weit sich der Zeiger bei Bewegung auf einem physischen Trackpad bewegt, in alle Richtungen gleich. Höhere Werte bewegen ihn weiter; ein negativer Wert kehrt die Richtung um."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sets how far the pointer moves horizontally for movement on a physical trackpad. Larger values move farther; a negative value reverses the horizontal direction."
+            "value": "Sets how far the pointer moves for movement on a physical trackpad, the same in every direction. Larger values move farther; a negative value reverses the direction."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Define cuánto se mueve el puntero en horizontal al moverte por un trackpad físico. Los valores más altos lo mueven más lejos; un valor negativo invierte la dirección horizontal."
+            "value": "Define cuánto se mueve el puntero al moverte por un trackpad físico, igual en todas las direcciones. Los valores más altos lo mueven más lejos; un valor negativo invierte la dirección."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Définit la distance horizontale parcourue par le pointeur pour un mouvement sur un pavé tactile physique. Une valeur plus élevée le déplace plus loin ; une valeur négative inverse le sens horizontal."
+            "value": "Définit la distance parcourue par le pointeur pour un mouvement sur un trackpad physique, identique dans toutes les directions. Une valeur plus élevée le déplace plus loin ; une valeur négative inverse le sens."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "物理トラックパッドでの操作に対し、ポインターが横方向にどれだけ動くかを設定します。値が大きいほど遠くまで動き、負の値にすると横方向が反転します。"
+            "value": "物理トラックパッドでの操作に対し、ポインターがどれだけ動くかをすべての方向で同じに設定します。値が大きいほど遠くまで動き、負の値にすると方向が反転します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "실제 트랙패드에서 움직일 때 포인터가 가로로 얼마나 이동할지 설정해요. 값이 클수록 더 멀리 이동하고, 음수 값은 가로 방향을 반대로 바꿔요."
+            "value": "실제 트랙패드에서 움직일 때 포인터가 얼마나 이동할지 모든 방향에 똑같이 설정해요. 값이 클수록 더 멀리 이동하고, 음수 값은 방향을 반대로 바꿔요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Define o quanto o ponteiro se move na horizontal com o movimento em um trackpad físico. Valores maiores movem mais; um valor negativo inverte a direção horizontal."
+            "value": "Define o quanto o ponteiro se move com o movimento em um trackpad físico, igual em todas as direções. Valores maiores movem mais; um valor negativo inverte a direção."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Визначає, наскільки далеко вказівник рухається по горизонталі під час руху на фізичному трекпаді. Більші значення — далі; від’ємне значення змінює горизонтальний напрямок на протилежний."
+            "value": "Визначає, наскільки далеко вказівник рухається під час руху на фізичному трекпаді, однаково в усіх напрямках. Більші значення — далі; від’ємне значення змінює напрямок на протилежний."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设置在实体触控板上移动时指针的水平移动距离。数值越大移动越远；负值会反转水平方向。"
-          }
-        }
-      }
-    },
-    "help_seekbar_trackpad_sensitivity_y": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Určuje, jak daleko se ukazatel posune svisle při pohybu na fyzickém trackpadu. Vyšší hodnoty posouvají dál; záporná hodnota obrátí svislý směr."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Legt fest, wie weit sich der Zeiger bei Bewegung auf einem physischen Trackpad vertikal bewegt. Höhere Werte bewegen ihn weiter; ein negativer Wert kehrt die vertikale Richtung um."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sets how far the pointer moves vertically for movement on a physical trackpad. Larger values move farther; a negative value reverses the vertical direction."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Define cuánto se mueve el puntero en vertical al moverte por un trackpad físico. Los valores más altos lo mueven más lejos; un valor negativo invierte la dirección vertical."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Définit la distance verticale parcourue par le pointeur pour un mouvement sur un pavé tactile physique. Une valeur plus élevée le déplace plus loin ; une valeur négative inverse le sens vertical."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "物理トラックパッドでの操作に対し、ポインターが縦方向にどれだけ動くかを設定します。値が大きいほど遠くまで動き、負の値にすると縦方向が反転します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "실제 트랙패드에서 움직일 때 포인터가 세로로 얼마나 이동할지 설정해요. 값이 클수록 더 멀리 이동하고, 음수 값은 세로 방향을 반대로 바꿔요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Define o quanto o ponteiro se move na vertical com o movimento em um trackpad físico. Valores maiores movem mais; um valor negativo inverte a direção vertical."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Визначає, наскільки далеко вказівник рухається по вертикалі під час руху на фізичному трекпаді. Більші значення — далі; від’ємне значення змінює вертикальний напрямок на протилежний."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置在实体触控板上移动时指针的垂直移动距离。数值越大移动越远；负值会反转垂直方向。"
+            "value": "设置在实体触控板上移动时指针的移动距离，各方向相同。数值越大移动越远；负值会反转方向。"
           }
         }
       }
@@ -108389,6 +108584,2230 @@
         }
       }
     },
+    "settings_page_advanced_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukáže volby, které většina hráčů nepotřebuje:"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt Optionen, die die meisten nicht brauchen:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows the options most players do not need:"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra opciones que la mayoría no necesita:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche des options dont la plupart des joueurs n’ont pas besoin :"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多くの人には必要のない項目を表示します："
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대부분의 플레이어에게 필요 없는 옵션을 보여줘요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra opções de que a maioria não precisa:"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показує параметри, які більшості гравців не потрібні:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示大多数玩家不需要的选项："
+          }
+        }
+      }
+    },
+    "settings_page_custom_values": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d hodnoty"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d hodnoty"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d hodnota"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d hodnot"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d Wert"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d Werte"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d value"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d values"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d de valores"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d valor"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d valores"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d de valeurs"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d valeur"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d valeurs"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d件"
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d개"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d de valores"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d valor"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d valores"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d значення"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d значень"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d значення"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d значення"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d 项"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings_page_gamepad": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gamepad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gamepad"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gamepad"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manette"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임패드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controle"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контролер"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手柄"
+          }
+        }
+      }
+    },
+    "settings_page_gamepad_xbox_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páčky a tlačítka."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sticks und Tasten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sticks and buttons."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sticks y botones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sticks et boutons."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スティックとボタン。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스틱과 버튼이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analógicos e botões."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стіки та кнопки."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摇杆和按键。"
+          }
+        }
+      }
+    },
+    "settings_page_geranos_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dotykové ovládání: páčka a tlačítka na obrazovce pro hraní bez gamepadu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch-Steuerung: ein Stick und Tasten auf dem Bildschirm zum Spielen ohne Gamepad."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch controls: a stick and buttons on the screen for playing without a gamepad."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controles táctiles: un stick y botones en pantalla para jugar sin mando."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commandes tactiles : un stick et des boutons à l’écran pour jouer sans manette."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タッチコントロール：コントローラーなしで遊ぶための画面上のスティックとボタン。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터치 컨트롤: 게임패드 없이 플레이하는 화면 속 스틱과 버튼이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controles por toque: um analógico e botões na tela para jogar sem controle."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сенсорне керування: стік і кнопки на екрані для гри без контролера."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触摸控制：无需手柄即可游玩的屏幕摇杆和按键。"
+          }
+        }
+      }
+    },
+    "settings_page_gyroscope": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyroskop"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyroskop"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyroscope"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giroscopio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyroscope"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ジャイロ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자이로스코프"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giroscópio"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гіроскоп"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "陀螺仪"
+          }
+        }
+      }
+    },
+    "settings_page_gyroscope_console_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Míření pohybem tohoto zařízení."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zielen durch Bewegen dieses Geräts."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aiming by moving this device."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apuntar moviendo este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viser en bougeant cet appareil."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末を動かして狙います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기를 움직여 조준해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirar movendo este dispositivo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прицілювання рухом цього пристрою."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过移动本设备来瞄准。"
+          }
+        }
+      }
+    },
+    "settings_page_gyroscope_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Míření pohybem gamepadu nebo tohoto zařízení."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zielen durch Bewegen des Gamepads oder dieses Geräts."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aiming by moving the gamepad or this device."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apuntar moviendo el mando o este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viser en bougeant la manette ou cet appareil."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラーまたはこの端末を動かして狙います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임패드나 이 기기를 움직여 조준해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirar movendo o controle ou este dispositivo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прицілювання рухом контролера або цього пристрою."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过移动手柄或本设备来瞄准。"
+          }
+        }
+      }
+    },
+    "settings_page_keyboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klávesnice"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tastatur"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keyboard"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teclado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clavier"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーボード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키보드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teclado"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клавіатура"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "键盘"
+          }
+        }
+      }
+    },
+    "settings_page_keyboard_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klávesnice na obrazovce i fyzická, vlastní zkratky a schránka."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirmtastatur und physische Tastatur, eigene Tastenkürzel und die Zwischenablage."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The on-screen and the physical keyboard, your own shortcuts and the clipboard."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El teclado en pantalla y el físico, tus propios atajos y el portapapeles."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le clavier à l’écran et le clavier physique, tes propres raccourcis et le presse-papiers."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面上のキーボードと物理キーボード、自分のショートカット、クリップボード。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 키보드와 물리 키보드, 나만의 단축키, 클립보드예요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teclado na tela e o físico, seus próprios atalhos e a área de transferência."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Екранна й фізична клавіатура, власні сполучення клавіш і буфер обміну."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕键盘和实体键盘、自定义快捷键以及剪贴板。"
+          }
+        }
+      }
+    },
+    "settings_page_line_aiming": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Míření: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zielen: %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aiming: %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apuntado: %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visée : %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エイム：%1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "조준: %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mira: %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прицілювання: %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "瞄准：%1$@"
+          }
+        }
+      }
+    },
+    "settings_page_line_buttons": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tlačítka jako na gamepadu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasten wie auf dem Gamepad"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "buttons as on the gamepad"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "botones como en el mando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "boutons comme sur la manette"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボタンは表示どおり"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버튼은 게임패드 그대로"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "botões como no controle"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "кнопки як на контролері"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按键与手柄一致"
+          }
+        }
+      }
+    },
+    "settings_page_line_buttons_swapped": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A/B a X/Y prohozené"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A/B und X/Y getauscht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A/B and X/Y swapped"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A/B y X/Y intercambiados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A/B et X/Y échangés"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A/BとX/Yを入れ替え"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A/B와 X/Y 바뀜"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A/B e X/Y trocados"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A/B і X/Y поміняно"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A/B和X/Y已交换"
+          }
+        }
+      }
+    },
+    "settings_page_line_clipboard_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "schránka: nepřenáší se"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwischenablage: nicht synchronisiert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "clipboard: not synced"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "portapapeles: sin sincronizar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "presse-papiers : non synchronisé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップボード：同期しない"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클립보드: 동기화 안 함"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "área de transferência: sem sincronizar"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "буфер обміну: не синхронізується"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板：不同步"
+          }
+        }
+      }
+    },
+    "settings_page_line_clipboard_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "schránka: přenáší se sama"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwischenablage: automatisch"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "clipboard: syncs by itself"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "portapapeles: se sincroniza solo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "presse-papiers : synchronisé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップボード：自動で同期"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클립보드: 자동 동기화"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "área de transferência: sincroniza sozinha"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "буфер обміну: синхронізується сам"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板：自动同步"
+          }
+        }
+      }
+    },
+    "settings_page_line_dead_zone": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mrtvá zóna %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadzone %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dead zone %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zona muerta %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zone morte %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デッドゾーン %1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "데드존 %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zona morta %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мертва зона %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "死区 %1$@"
+          }
+        }
+      }
+    },
+    "settings_page_line_device": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "zařízení: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerät: %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "device: %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dispositivo: %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "appareil : %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末：%1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기: %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dispositivo: %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "пристрій: %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备：%1$@"
+          }
+        }
+      }
+    },
+    "settings_page_line_gamepad": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gamepad: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gamepad: %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gamepad: %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mando: %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manette : %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラー：%1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임패드: %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controle: %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контролер: %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手柄：%1$@"
+          }
+        }
+      }
+    },
+    "settings_page_line_keyboard_own": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klávesnice DELOS"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS-Tastatur"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS keyboard"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teclado de DELOS"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clavier DELOS"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOSのキーボード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS 키보드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teclado do DELOS"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клавіатура DELOS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS 键盘"
+          }
+        }
+      }
+    },
+    "settings_page_line_keyboard_system": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systémová klávesnice"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systemtastatur"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System keyboard"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teclado del sistema"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clavier du système"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システムのキーボード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 키보드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teclado do sistema"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Системна клавіатура"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统键盘"
+          }
+        }
+      }
+    },
+    "settings_page_line_menu_buttons": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nebo %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "oder %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "or %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "o %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ou %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "または %1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "또는 %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ou %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "або %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "或 %1$@"
+          }
+        }
+      }
+    },
+    "settings_page_line_menu_swipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nebo přejetí nahoru"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "oder nach oben wischen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "or a swipe up"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "o deslizar hacia arriba"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ou un glissement vers le haut"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "または上スワイプ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "또는 위로 스와이프"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ou deslizar para cima"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "або свайп угору"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "或上滑"
+          }
+        }
+      }
+    },
+    "settings_page_line_mouse": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gamepad jako myš: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gamepad als Maus: %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gamepad as mouse: %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mando como ratón: %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manette comme souris : %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラーをマウスに：%1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임패드를 마우스로: %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controle como mouse: %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контролер як миша: %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手柄用作鼠标：%1$@"
+          }
+        }
+      }
+    },
+    "settings_page_line_size": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "velikost %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größe %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "size %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tamaño %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "taille %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイズ %1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "크기 %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tamanho %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "розмір %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大小 %1$@"
+          }
+        }
+      }
+    },
+    "settings_page_line_touch": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dotyk: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch: %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch: %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque: %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toucher : %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タッチ：%1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터치: %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque: %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дотик: %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触摸：%1$@"
+          }
+        }
+      }
+    },
+    "settings_page_line_trackpad": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "trackpad %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trackpad %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "trackpad %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "trackpad %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "trackpad %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トラックパッド %1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "트랙패드 %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "trackpad %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "трекпад %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触控板 %1$@"
+          }
+        }
+      }
+    },
+    "settings_page_menu_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Čím se při hře otevře menu streamu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Womit sich das Stream-Menü während des Spiels öffnet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What opens the stream menu during a game."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué abre el menú del stream durante el juego."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qui ouvre le menu du stream pendant le jeu."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲーム中にストリームメニューを開く方法。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임 중에 스트림 메뉴를 여는 방법이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que abre o menu do stream durante o jogo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чим відкривається меню стріму під час гри."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "游戏时用什么打开串流菜单。"
+          }
+        }
+      }
+    },
+    "settings_page_mouse": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Myš a trackpad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maus und Trackpad"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mouse and trackpad"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ratón y trackpad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Souris et trackpad"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マウスとトラックパッド"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마우스와 트랙패드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mouse e trackpad"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Миша й трекпад"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鼠标与触控板"
+          }
+        }
+      }
+    },
+    "settings_page_mouse_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co dělá dotyk na obrazovce, myš a trackpad."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was eine Berührung des Bildschirms, eine Maus und ein Trackpad tun."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What a touch on the screen, a mouse and a trackpad do."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué hacen un toque en la pantalla, un ratón y un trackpad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que font un toucher de l’écran, une souris et un trackpad."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面へのタッチ、マウス、トラックパッドの動作。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 터치, 마우스, 트랙패드가 하는 일이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que fazem um toque na tela, um mouse e um trackpad."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Що роблять дотик до екрана, миша й трекпад."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触摸屏幕、鼠标和触控板的作用。"
+          }
+        }
+      }
+    },
+    "settings_page_now": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teď: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt: %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now: %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora: %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actuellement : %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在：%1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재: %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora: %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зараз: %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前：%1$@"
+          }
+        }
+      }
+    },
+    "settings_page_rumble_console_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrace ze hry v gamepadu a v tomto zařízení."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielvibration im Gamepad und in diesem Gerät."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game rumble in the gamepad and in this device."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vibración del juego en el mando y en este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les vibrations du jeu dans la manette et dans cet appareil."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラーとこの端末でのゲームの振動。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임패드와 이 기기의 게임 진동이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A vibração do jogo no controle e neste dispositivo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ігрова вібрація в контролері та в цьому пристрої."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手柄和本设备上的游戏震动。"
+          }
+        }
+      }
+    },
+    "settings_page_rumble_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrace ze hry v gamepadu a v tomto zařízení a odezva při procházení aplikace DELOS."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielvibration im Gamepad und in diesem Gerät sowie die Rückmeldung beim Bedienen von DELOS."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game rumble in the gamepad and in this device, and the feedback while you move through DELOS."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vibración del juego en el mando y en este dispositivo, y la respuesta al moverte por DELOS."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les vibrations du jeu dans la manette et dans cet appareil, et le retour quand tu parcours DELOS."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラーとこの端末でのゲームの振動と、DELOSの操作時の反応。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임패드와 이 기기의 게임 진동, 그리고 DELOS를 조작할 때의 반응이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A vibração do jogo no controle e neste dispositivo, e a resposta ao navegar pelo DELOS."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ігрова вібрація в контролері та в цьому пристрої, а також відгук під час роботи з DELOS."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手柄和本设备上的游戏震动，以及操作 DELOS 时的反馈。"
+          }
+        }
+      }
+    },
     "settings_resolution_custom": {
       "extractionState": "manual",
       "localizations": {
@@ -110353,71 +112772,6 @@
         }
       }
     },
-    "settings_section_controllers": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gamepady"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controller"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controllers"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mandos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manettes"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コントローラー"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "컨트롤러"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controles"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Контролери"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手柄"
-          }
-        }
-      }
-    },
     "settings_section_enhancement": {
       "extractionState": "manual",
       "localizations": {
@@ -110479,136 +112833,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "画质增强"
-          }
-        }
-      }
-    },
-    "settings_section_motion": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pohybové senzory"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bewegungssensoren"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Motion sensors"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sensores de movimiento"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capteurs de mouvement"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "モーションセンサー"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "모션 센서"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sensores de movimento"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Датчики руху"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "运动传感器"
-          }
-        }
-      }
-    },
-    "settings_section_mouse": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Myš a dotyk"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maus und Touch"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mouse and touch"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ratón y táctil"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Souris et tactile"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "マウスとタッチ"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "마우스와 터치"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mouse e toque"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Миша й дотик"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "鼠标与触控"
           }
         }
       }
@@ -111194,6 +113418,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "时序与解码"
+          }
+        }
+      }
+    },
+    "settings_section_touchscreen": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dotyková obrazovka"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touchscreen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touchscreen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pantalla táctil"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écran tactile"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タッチスクリーン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터치스크린"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tela touch"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сенсорний екран"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触摸屏"
           }
         }
       }
@@ -123682,25 +125971,25 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vyžaduje zapnutou volbu „Gyroskop externího gamepadu“ nebo „Vestavěný gyroskop zařízení“ v Nastavení; platí od příštího streamu."
+            "value": "Vyžaduje zapnutou volbu „Gyroskop externího gamepadu“ nebo „Gyroskop zařízení“ v Nastavení; platí od příštího streamu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Externes Gamepad-Gyroskop oder Geräte-Gyroskop in Einstellungen aktivieren. Gilt ab nächstem Stream."
+            "value": "Externes Gamepad-Gyroskop oder Gyroskop des Geräts in Einstellungen aktivieren. Gilt ab nächstem Stream."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Needs External gamepad gyroscope or Built-in device gyroscope turned on in Settings; applies from the next stream."
+            "value": "Needs External gamepad gyroscope or Device gyroscope turned on in Settings; applies from the next stream."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Requiere activar Giroscopio del mando externo o Giroscopio integrado del dispositivo en Ajustes; se aplica desde el próximo stream."
+            "value": "Requiere activar Giroscopio del mando externo o Giroscopio del dispositivo en Ajustes; se aplica desde el próximo stream."
           }
         },
         "fr": {
@@ -123712,13 +126001,13 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定で「外部コントローラーのジャイロ」または「端末内蔵のジャイロ」をオンにする必要があります。次回のストリームから適用されます。"
+            "value": "設定で「外部コントローラーのジャイロ」または「端末のジャイロ」をオンにする必要があります。次回のストリームから適用されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "설정에서 외장 게임패드 자이로스코프 또는 기기 내장 자이로스코프를 켜야 해요. 다음 스트림부터 적용돼요."
+            "value": "설정에서 외장 게임패드 자이로스코프 또는 기기 자이로스코프를 켜야 해요. 다음 스트림부터 적용돼요."
           }
         },
         "pt-BR": {
@@ -123730,13 +126019,13 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Потрібно ввімкнути «Гіроскоп зовнішнього контролера» або «Вбудований гіроскоп пристрою» в налаштуваннях; діє з наступного стріму."
+            "value": "Потрібно ввімкнути «Гіроскоп зовнішнього контролера» або «Гіроскоп пристрою» в налаштуваннях; діє з наступного стріму."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要在设置中开启外接手柄陀螺仪或内置设备陀螺仪；从下次串流起生效。"
+            "value": "需要在设置中开启外接手柄陀螺仪或设备陀螺仪；从下次串流起生效。"
           }
         }
       }
@@ -144606,71 +146895,6 @@
         }
       }
     },
-    "title_checkbox_force_device_motion": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upřednostnit vestavěný gyroskop"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eingebautes Gyroskop bevorzugen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prefer built-in gyroscope"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preferir el giroscopio integrado"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Préférer le gyroscope intégré"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "内蔵ジャイロを優先"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "내장 자이로스코프 우선"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preferir o giroscópio integrado"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перевага вбудованому гіроскопу"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "优先使用内置陀螺仪"
-          }
-        }
-      }
-    },
     "title_checkbox_gamepad_enable_battery_report": {
       "extractionState": "manual",
       "localizations": {
@@ -144732,71 +146956,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "手柄电量"
-          }
-        }
-      }
-    },
-    "title_checkbox_gamepad_motion_fallback": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vestavěný gyroskop zařízení"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eingebautes Gyroskop des Geräts"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Built-in device gyroscope"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Giroscopio integrado del dispositivo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gyroscope intégré de l’appareil"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "端末内蔵のジャイロ"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "기기 내장 자이로스코프"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Giroscópio integrado do dispositivo"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вбудований гіроскоп пристрою"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设备内置陀螺仪"
           }
         }
       }
@@ -146101,71 +148260,6 @@
         }
       }
     },
-    "title_checkbox_vibrate_fallback": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Náhradní vibrace zařízení"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ersatz-Rumble am Gerät"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rumble fallback on device"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vibración de respaldo en el dispositivo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vibration de secours sur l’appareil"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "端末の振動で代用"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "기기 진동으로 대체"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vibração alternativa no dispositivo"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запасна вібрація пристрою"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用设备震动代替"
-          }
-        }
-      }
-    },
     "title_checkbox_vibrate_keyboard": {
       "extractionState": "manual",
       "localizations": {
@@ -146556,67 +148650,132 @@
         }
       }
     },
-    "title_device_rumble": {
+    "title_device_motion": {
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vždy vibrovat zařízením"
+            "value": "Gyroskop zařízení"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gerät immer vibrieren lassen"
+            "value": "Gyroskop des Geräts"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Always rumble on device"
+            "value": "Device gyroscope"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibrar siempre en el dispositivo"
+            "value": "Giroscopio del dispositivo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toujours vibrer sur l’appareil"
+            "value": "Gyroscope de l’appareil"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "常に端末で振動"
+            "value": "端末のジャイロ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "항상 기기 진동"
+            "value": "기기 자이로스코프"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sempre vibrar no dispositivo"
+            "value": "Giroscópio do dispositivo"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Завжди вібрувати пристроєм"
+            "value": "Гіроскоп пристрою"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "始终使用设备震动"
+            "value": "设备陀螺仪"
+          }
+        }
+      }
+    },
+    "title_device_vibration": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrace zařízení"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibration des Geräts"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device rumble"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibración del dispositivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibration de l’appareil"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末の振動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 진동"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibração do dispositivo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вібрація пристрою"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备震动"
           }
         }
       }
@@ -148311,6 +150470,71 @@
         }
       }
     },
+    "title_screen_trackpad_speed": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rychlost trackpadu na obrazovce"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirm-Trackpad-Tempo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen trackpad speed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velocidad del trackpad en pantalla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse du trackpad à l’écran"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面トラックパッドの速度"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 트랙패드 속도"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velocidade do trackpad na tela"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Швидкість екранного трекпада"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕触控板速度"
+          }
+        }
+      }
+    },
     "title_seekbar_bitrate": {
       "extractionState": "manual",
       "localizations": {
@@ -149676,262 +151900,67 @@
         }
       }
     },
-    "title_touch_sensitivity_x": {
+    "title_touch_sensitivity_level": {
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Citlivost dotyku, vodorovně"
+            "value": "Citlivost dotyku"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touch-Empfindlichkeit, horizontal"
+            "value": "Touch-Empfindlichkeit"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touch sensitivity, horizontal"
+            "value": "Touch sensitivity"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sensibilidad táctil, horizontal"
+            "value": "Sensibilidad táctil"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sensibilité tactile, horizontale"
+            "value": "Sensibilité tactile"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "タッチ感度（横）"
+            "value": "タッチ感度"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "터치 감도(가로)"
+            "value": "터치 감도"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sensibilidade do toque, horizontal"
+            "value": "Sensibilidade do toque"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Чутливість дотику, по горизонталі"
+            "value": "Чутливість дотику"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "触摸灵敏度（水平）"
-          }
-        }
-      }
-    },
-    "title_touch_sensitivity_y": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Citlivost dotyku, svisle"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touch-Empfindlichkeit, vertikal"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touch sensitivity, vertical"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sensibilidad táctil, vertical"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sensibilité tactile, verticale"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "タッチ感度（縦）"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "터치 감도(세로)"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sensibilidade do toque, vertical"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Чутливість дотику, по вертикалі"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "触摸灵敏度（垂直）"
-          }
-        }
-      }
-    },
-    "title_touchpad_sensitivity_x": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rychlost trackpadu na obrazovce, vodorovně"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildschirm-Trackpad-Tempo, horizontal"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Screen trackpad speed, horizontal"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Velocidad del trackpad en pantalla, horizontal"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vitesse du trackpad à l’écran, horizontale"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面トラックパッドの速度（横）"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 트랙패드 속도(가로)"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Velocidade do trackpad na tela, horizontal"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Швидкість екранного трекпада, по горизонталі"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "屏幕触控板速度（水平）"
-          }
-        }
-      }
-    },
-    "title_touchpad_sensitivity_y": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rychlost trackpadu na obrazovce, svisle"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildschirm-Trackpad-Tempo, vertikal"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Screen trackpad speed, vertical"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Velocidad del trackpad en pantalla, vertical"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vitesse du trackpad à l’écran, verticale"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面トラックパッドの速度（縦）"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 트랙패드 속도(세로)"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Velocidade do trackpad na tela, vertical"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Швидкість екранного трекпада, по вертикалі"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "屏幕触控板速度（垂直）"
+            "value": "触摸灵敏度"
           }
         }
       }
@@ -150001,132 +152030,67 @@
         }
       }
     },
-    "title_trackpad_sensitivity_x": {
+    "title_trackpad_speed": {
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rychlost trackpadu, vodorovně"
+            "value": "Rychlost trackpadu"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trackpad-Tempo, horizontal"
+            "value": "Trackpad-Tempo"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trackpad speed, horizontal"
+            "value": "Trackpad speed"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Velocidad del trackpad, horizontal"
+            "value": "Velocidad del trackpad"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vitesse du trackpad, horizontale"
+            "value": "Vitesse du trackpad"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "トラックパッドの速度（横）"
+            "value": "トラックパッドの速度"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "트랙패드 속도(가로)"
+            "value": "트랙패드 속도"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Velocidade do trackpad, horizontal"
+            "value": "Velocidade do trackpad"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Швидкість трекпада, по горизонталі"
+            "value": "Швидкість трекпада"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "触控板速度（水平）"
-          }
-        }
-      }
-    },
-    "title_trackpad_sensitivity_y": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rychlost trackpadu, svisle"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trackpad-Tempo, vertikal"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trackpad speed, vertical"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Velocidad del trackpad, vertical"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vitesse du trackpad, verticale"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "トラックパッドの速度（縦）"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "트랙패드 속도(세로)"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Velocidade do trackpad, vertical"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Швидкість трекпада, по вертикалі"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "触控板速度（垂直）"
+            "value": "触控板速度"
           }
         }
       }

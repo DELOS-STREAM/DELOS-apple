@@ -53,6 +53,13 @@ struct CatalogSpec: Equatable, Sendable {
 }
 
 enum SettingsCatalog {
+    /// The choices of Device rumble, in ``DelosInput/DeviceUse``'s order.
+    static var deviceVibration: [CatalogChoice] {
+        [CatalogChoice(value: "off", label: L("common_off"), help: L("help_list_device_vibration_off")),
+         CatalogChoice(value: "fallback", label: L("device_vibration_fallback"), help: L("help_list_device_vibration_fallback")),
+         CatalogChoice(value: "always", label: L("ps_settings_gyro_aim_always"), help: L("help_list_device_vibration_always"))]
+    }
+
     /// Every row, in Android's order, in the app's language (built once: the app language does not change while it runs).
     static let all: [CatalogSpec] = [
             CatalogSpec(
@@ -198,11 +205,12 @@ enum SettingsCatalog {
                 id: "checkbox_gamepad_motion_other_pads", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.playstationMark,
                 label: L("title_checkbox_gamepad_motion_other_pads"), help: L("help_checkbox_gamepad_motion_other_pads"), kind: .toggle, dependency: "checkbox_gamepad_motion_sensors"),
             CatalogSpec(
-                id: "checkbox_gamepad_motion_fallback", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.motionFallback,
-                label: L("title_checkbox_gamepad_motion_fallback"), help: L("help_checkbox_gamepad_motion_fallback"), kind: .toggle),
-            CatalogSpec(
-                id: "checkbox_force_device_motion", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.deviceMotion,
-                label: L("title_checkbox_force_device_motion"), help: L("help_checkbox_force_device_motion"), kind: .toggle, dependency: "checkbox_gamepad_motion_fallback"),
+                id: "list_device_motion", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.deviceMotion,
+                label: L("title_device_motion"), help: L("help_list_device_motion"), kind: .choice([
+                CatalogChoice(value: "off", label: L("common_off"), help: L("help_list_device_motion_off")),
+                CatalogChoice(value: "fallback", label: L("device_motion_fallback"), help: L("help_list_device_motion_fallback")),
+                CatalogChoice(value: "always", label: L("ps_settings_gyro_aim_always"), help: L("help_list_device_motion_always")),
+            ])),
             CatalogSpec(
                 id: "seekbar_gyro_smoothing", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.smoothing,
                 label: L("title_seekbar_gyro_smoothing"), help: L("help_seekbar_gyro_smoothing"), kind: .slider(range: 0...100, step: 5, divisor: 1, unit: CatalogSpec.unit(L("suffix_seekbar_gyro_smoothing")))),
@@ -220,14 +228,11 @@ enum SettingsCatalog {
                 label: L("title_controller_rumble_intensity"), help: L("help_controller_rumble_intensity"),
                 kind: .slider(range: 0...100, step: 5, divisor: 1, unit: "%"), dependency: "checkbox_enable_rumble"),
             CatalogSpec(
-                id: "checkbox_vibrate_fallback", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.deviceVibration,
-                label: L("title_checkbox_vibrate_fallback"), help: L("help_checkbox_vibrate_fallback"), kind: .typed, dependency: "checkbox_enable_rumble"),
-            CatalogSpec(
-                id: "checkbox_enable_device_rumble", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.deviceForce,
-                label: L("title_device_rumble"), help: L("help_checkbox_enable_device_rumble"), kind: .typed, dependency: "checkbox_vibrate_fallback"),
+                id: "list_device_vibration", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.deviceVibration,
+                label: L("title_device_vibration"), help: L("help_list_device_vibration"), kind: .choice(deviceVibration), dependency: "checkbox_enable_rumble"),
             CatalogSpec(
                 id: "seekbar_vibrate_fallback_strength", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.strength,
-                label: L("title_seekbar_vibrate_fallback_strength"), help: L("help_seekbar_vibrate_fallback_strength"), kind: .typed, dependency: "checkbox_vibrate_fallback"),
+                label: L("title_seekbar_vibrate_fallback_strength"), help: L("help_seekbar_vibrate_fallback_strength"), kind: .typed, dependency: "list_device_vibration"),
             CatalogSpec(
                 id: "mouse_mode_list", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.touchApp,
                 label: L("title_touchscreen_mode"), help: L("help_mouse_mode_list"), kind: .choice([
@@ -251,11 +256,8 @@ enum SettingsCatalog {
                 id: "checkbox_absolute_mouse_mode", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.absoluteMouse,
                 label: L("title_checkbox_absolute_mouse_mode"), help: L("help_checkbox_absolute_mouse_mode"), kind: .toggle),
             CatalogSpec(
-                id: "seekbar_trackpad_sensitivity_x", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.axisX,
-                label: L("title_trackpad_sensitivity_x"), help: L("help_seekbar_trackpad_sensitivity_x"), kind: .slider(range: -200...200, step: 10, divisor: 1, unit: "%")),
-            CatalogSpec(
-                id: "seekbar_trackpad_sensitivity_y", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.axisY,
-                label: L("title_trackpad_sensitivity_y"), help: L("help_seekbar_trackpad_sensitivity_y"), kind: .slider(range: -200...200, step: 10, divisor: 1, unit: "%")),
+                id: "seekbar_trackpad_sensitivity_x", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.pointerSpeed,
+                label: L("title_trackpad_speed"), help: L("help_seekbar_trackpad_sensitivity_x"), kind: .slider(range: -200...200, step: 10, divisor: 1, unit: "%")),
             CatalogSpec(
                 id: "checkbox_trackpad_swap_axis", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.axisSwap,
                 label: L("title_trackpad_swap_axis"), help: L("help_checkbox_trackpad_swap_axis"), kind: .toggle),
@@ -386,17 +388,11 @@ enum SettingsCatalog {
                 id: "checkbox_enable_touch_sensitivity_rotation_auto", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.autoSensitivity,
                 label: L("title_auto_touch_sensitivity"), help: L("help_checkbox_enable_touch_sensitivity_rotation_auto"), kind: .toggle, dependency: "checkbox_enable_touch_sensitivity"),
             CatalogSpec(
-                id: "seekbar_touch_sensitivity_opacity_x", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.touchAxisX,
-                label: L("title_touch_sensitivity_x"), help: L("help_seekbar_touch_sensitivity_opacity_x"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%"), dependency: "checkbox_enable_touch_sensitivity"),
+                id: "seekbar_touch_sensitivity_opacity_x", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.touchLevel,
+                label: L("title_touch_sensitivity_level"), help: L("help_seekbar_touch_sensitivity_opacity_x"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%"), dependency: "checkbox_enable_touch_sensitivity"),
             CatalogSpec(
-                id: "seekbar_touch_sensitivity_opacity_y", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.touchAxisY,
-                label: L("title_touch_sensitivity_y"), help: L("help_seekbar_touch_sensitivity_opacity_y"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%"), dependency: "checkbox_enable_touch_sensitivity"),
-            CatalogSpec(
-                id: "seekbar_touchpad_sensitivity_opacity", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.touchpadAxisX,
-                label: L("title_touchpad_sensitivity_x"), help: L("help_seekbar_touchpad_sensitivity_opacity"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%")),
-            CatalogSpec(
-                id: "seekbar_touchpad_sensitivity_y_opacity", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.touchpadAxisY,
-                label: L("title_touchpad_sensitivity_y"), help: L("help_seekbar_touchpad_sensitivity_y_opacity"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%")),
+                id: "seekbar_touchpad_sensitivity_opacity", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.pointerSpeed,
+                label: L("title_screen_trackpad_speed"), help: L("help_seekbar_touchpad_sensitivity_opacity"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%")),
             CatalogSpec(
                 id: "checkbox_enable_perf_overlay", tab: .display, category: "category_perf_monitor_settings", section: L("category_perf_monitor_settings"), icon: Symbols.overlay,
                 label: L("title_enable_perf_overlay"), help: L("help_checkbox_enable_perf_overlay"), kind: .typed),

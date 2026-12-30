@@ -1,3 +1,4 @@
+import DelosInput
 import Foundation
 import enum DelosMedia.PearlNet
 import enum DelosMedia.UpscalerMode
@@ -63,8 +64,8 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case gamepadTouchpadAsMouse = "checkbox_gamepad_touchpad_as_mouse"
     case gamepadMotionSensors = "checkbox_gamepad_motion_sensors"
     case gamepadMotionOtherPads = "checkbox_gamepad_motion_other_pads"
-    case gamepadMotionFallback = "checkbox_gamepad_motion_fallback"
-    case forceDeviceMotion = "checkbox_force_device_motion"
+    /// When the device's own motion sensors answer the game (``DeviceUse``).
+    case deviceMotion = "list_device_motion"
     case gyroSmoothing = "seekbar_gyro_smoothing"
     case gamepadEnableBatteryReport = "checkbox_gamepad_enable_battery_report"
     case touchMode = "mouse_mode_list"
@@ -72,8 +73,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case multiTouchGestures = "checkbox_multi_touch_gestures"
     case mouseNavButtons = "checkbox_mouse_nav_buttons"
     case absoluteMouseMode = "checkbox_absolute_mouse_mode"
-    case trackpadSensitivityX = "seekbar_trackpad_sensitivity_x"
-    case trackpadSensitivityY = "seekbar_trackpad_sensitivity_y"
+    case trackpadSensitivity = "seekbar_trackpad_sensitivity_x"
     case trackpadSwapAxis = "checkbox_trackpad_swap_axis"
     case rightAltAsMeta = "checkbox_right_alt_as_meta"
     case enableCommitText = "checkbox_enable_commit_text"
@@ -107,10 +107,8 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case enableTouchSensitivity = "checkbox_enable_touch_sensitivity"
     case enableGlobalTouchSensitivity = "checkbox_enable_global_touch_sensitivity"
     case enableTouchSensitivityRotationAuto = "checkbox_enable_touch_sensitivity_rotation_auto"
-    case touchSensitivityOpacityX = "seekbar_touch_sensitivity_opacity_x"
-    case touchSensitivityOpacityY = "seekbar_touch_sensitivity_opacity_y"
-    case touchpadSensitivityOpacity = "seekbar_touchpad_sensitivity_opacity"
-    case touchpadSensitivityYOpacity = "seekbar_touchpad_sensitivity_y_opacity"
+    case touchSensitivityLevel = "seekbar_touch_sensitivity_opacity_x"
+    case touchpadSensitivity = "seekbar_touchpad_sensitivity_opacity"
     /// PyroWave's colour detail: "420" or "444" (`PreferenceConfiguration.pyroWaveChroma444`), only an offer the host
     /// may decline; never with HDR.
     case pyroWaveChroma = "list_pyrowave_chroma"
@@ -167,8 +165,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .gamepadTouchpadAsMouse: .bool(false)
         case .gamepadMotionSensors: .bool(true)
         case .gamepadMotionOtherPads: .bool(false)
-        case .gamepadMotionFallback: .bool(false)
-        case .forceDeviceMotion: .bool(false)
+        case .deviceMotion: .text(DeviceUse.off.rawValue)
         case .gyroSmoothing: .int(0)
         case .gamepadEnableBatteryReport: .bool(true)
         case .touchMode: .text("0")
@@ -176,8 +173,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .multiTouchGestures: .bool(false)
         case .mouseNavButtons: .bool(false)
         case .absoluteMouseMode: .bool(false)
-        case .trackpadSensitivityX: .int(100)
-        case .trackpadSensitivityY: .int(100)
+        case .trackpadSensitivity: .int(100)
         case .trackpadSwapAxis: .bool(false)
         case .rightAltAsMeta: .bool(false)
         case .enableCommitText: .bool(false)
@@ -204,10 +200,8 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .enableTouchSensitivity: .bool(false)
         case .enableGlobalTouchSensitivity: .bool(false)
         case .enableTouchSensitivityRotationAuto: .bool(true)
-        case .touchSensitivityOpacityX: .int(100)
-        case .touchSensitivityOpacityY: .int(100)
-        case .touchpadSensitivityOpacity: .int(100)
-        case .touchpadSensitivityYOpacity: .int(100)
+        case .touchSensitivityLevel: .int(100)
+        case .touchpadSensitivity: .int(100)
         case .unlockFps: .bool(false)
         case .reduceRefreshRate: .bool(false)
         case .fullRange: .bool(false)
@@ -231,18 +225,15 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .deadzone: -20...20
         case .controllerRumbleIntensity: 0...100
         case .gyroSmoothing: 0...100
-        case .trackpadSensitivityX: -200...200
-        case .trackpadSensitivityY: -200...200
+        case .trackpadSensitivity: -200...200
         case .keyboardOpacity: 0...100
         case .geranosSensitivity: 40...250
         case .geranosDeadZone: 0...40
         case .geranosSize: 80...130
         case .geranosOpacity: 0...100
         case .statsSize: StatsSize.min...StatsSize.max
-        case .touchSensitivityOpacityX: 10...300
-        case .touchSensitivityOpacityY: 10...300
-        case .touchpadSensitivityOpacity: 10...300
-        case .touchpadSensitivityYOpacity: 10...300
+        case .touchSensitivityLevel: 10...300
+        case .touchpadSensitivity: 10...300
         case .ambientOpacity: 5...100
         case .ambientBlur: 20...100
         default: nil
@@ -263,6 +254,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .audioConfiguration: ["2", "51", "71", "auto"]
         case .pyroWaveChroma: ["420", "444"]
         case .analogScrolling: ["none", "right", "left"]
+        case .deviceMotion: DeviceUse.allCases.map(\.rawValue)
         case .touchMode: ["0", "1", "2", "3", "4", "5"]
         case .geranosLayout: ["clean", "action", "gamepad"]
         case .geranosPins: ["none", "shoulders", "dpad", "both"]

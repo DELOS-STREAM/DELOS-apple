@@ -41,7 +41,7 @@ import Testing
             ["settings_section_video", "settings_section_timing"],
             ["settings_section_picture", "settings_section_enhancement", "settings_native_section_displays", "settings_native_section_statistics"],
             ["settings_section_network", "ps_settings_section_internet"],
-            ["settings_section_controllers", "settings_section_rumble", "settings_section_motion"],
+            ["settings_page_gamepad", "settings_section_rumble", "settings_page_gyroscope"],
             ["settings_section_stream_audio"],
             ["title_ambient_mode", "settings_native_section_interface"],
         ])
@@ -56,8 +56,8 @@ import Testing
                     "checkbox_ambient_remove_letterbox", "ui_edge_blur"])
         #expect(PlayStationSettingsScreen.tabKeys[3] == [
             "seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad",
-            "checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "checkbox_vibrate_fallback",
-            "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v",
+            "checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "list_device_vibration",
+            "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v", "list_device_motion", "seekbar_gyro_smoothing",
         ])
         // PsSettingsLayout.kt:46-53,76-83: Prevent packet loss opens Network, Sound on device opens Stream audio; the
         // video queue has no Apple counterpart (no queue before the decoder)

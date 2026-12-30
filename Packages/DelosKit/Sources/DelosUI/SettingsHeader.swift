@@ -102,8 +102,11 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
     @ViewBuilder let button: () -> Button
     @Environment(\.stage) private var stage
     @Environment(\.duo) private var duo
+    @Environment(\.reducedMotion) private var reduced
     /// The title's and the labels' own widths (stage px), measured: the room and the collapse rule are worked out from them.
     @State private var titleWidth = 0.0
+    /// The title's width as the tabs follow it: a change glides.
+    @State private var tabsAfter = 0.0
     @State private var labelWidths: [ID: Double] = [:]
     /// The tab row's x (stage px), for the title that takes what the row leaves.
     @State private var tabsX = 0.0
@@ -140,7 +143,7 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
             && right - edges.left - titleWidth - SettingsHeaderLayout.titleGap < DuoSettings.tabsNeed(count: tabs.count, label: (duo?.unfolded == true ? labelWidths.values.max() : labelWidths[selected]) ?? 0) - DuoSettings.tabSlack
         let free = duo == nil ? 0 : right - edges.left - SettingsHeaderLayout.titleGap - DuoSettings.tabsWant(count: tabs.count, label: labelWidths[selected] ?? 0)
         let kept = untitled ? 0 : min(titleWidth, max(titleKeeps, free))
-        let left = edges.left + (untitled ? 0 : kept + SettingsHeaderLayout.titleGap)
+        let left = edges.left + (untitled ? 0 : min(tabsAfter, max(titleKeeps, free)) + SettingsHeaderLayout.titleGap)
         let collapse = SettingsHeaderLayout.collapses(stage, room: right - left, tabs: tabs, labelWidths: labelWidths)
         // The title has what the placed row leaves it, never less than it keeps (a row may overhang its room by TabRowLayout.overhang)
         let titleRoom = duo != nil ? kept : max(kept, tabsX + ShoulderLabel.outset - SettingsHeaderLayout.titleGap - edges.left)
@@ -177,7 +180,13 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
         ZStack(alignment: .topLeading) {
             title()
                 .fixedSize()
-                .onGeometryChange(for: Double.self) { $0.size.width } action: { titleWidth = $0 / stage.px(1) }
+                .environment(\.titleMeasured, true)
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { width in
+                    // A title of another width (a subpage's): the tabs glide to their new place, they never jump
+                    let first = titleWidth == 0
+                    titleWidth = width / stage.px(1)
+                    withAnimation(first || reduced ? nil : geometrySpring) { tabsAfter = titleWidth }
+                }
                 .opacity(0)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)

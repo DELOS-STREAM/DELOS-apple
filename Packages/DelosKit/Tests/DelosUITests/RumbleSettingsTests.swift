@@ -10,7 +10,7 @@ struct RumbleSettingsTests {
         let store = StreamSettingsStore(suiteName: suite)
         var settings = StreamSettings(fps: 120)
         settings.rumble.profile = .pulsing
-        settings.rumble.deviceFallback = true
+        settings.rumble.device = .fallback
         settings.rumble.deviceStrength = 173
         store.save(settings, profile: "test")
         #expect(store.load(profile: "test") == settings)
@@ -25,7 +25,7 @@ struct RumbleSettingsTests {
         var form = StreamSettingsForm(settings: StreamSettings(), device: device)
         let changedWhileDisabled = form.step(StreamSettingsForm.rumbleStrength, by: 10)
         #expect(!changedWhileDisabled)
-        let enabledFallback = form.step(StreamSettingsForm.rumbleFallback, by: 1)
+        let enabledFallback = form.step(StreamSettingsForm.rumbleDevice, by: 1)
         #expect(enabledFallback)
         let changedStrength = form.step(StreamSettingsForm.rumbleStrength, by: 10)
         #expect(changedStrength)
@@ -36,9 +36,9 @@ struct RumbleSettingsTests {
         #expect(disabledRumble)
         let changedDisabledFeel = form.step(StreamSettingsForm.rumbleFeel, by: 1)
         #expect(!changedDisabledFeel)
-        let rumbleIDs: Set = [StreamSettingsForm.rumbleFeel, StreamSettingsForm.rumbleFallback, StreamSettingsForm.rumbleDevice,
+        let rumbleIDs: Set = [StreamSettingsForm.rumbleFeel, StreamSettingsForm.rumbleDevice,
                               StreamSettingsForm.rumbleStrength]
-        #expect(form.rows(.controls).filter { rumbleIDs.contains($0.id) && !$0.enabled }.count == 4)
+        #expect(form.rows(.controls).filter { rumbleIDs.contains($0.id) && !$0.enabled }.count == 3)
     }
 
     @MainActor @Test func consoleIntensityUsesTheSameProfileAsControls() {

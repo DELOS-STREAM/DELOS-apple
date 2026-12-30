@@ -22,7 +22,7 @@ import Testing
         #expect(PlayStationSettingsScreen.shows("list_display_cutout", device: phone))
         #expect(!PlayStationSettingsScreen.shows("list_display_cutout", device: iPad))
         // The device's own motion rows go with its motion sensors, as on a PC
-        #expect(!PlayStationSettingsScreen.shows("checkbox_force_device_motion", device: iPad))
+        #expect(!PlayStationSettingsScreen.shows("list_device_motion", device: iPad))
         // The console's own rows are not the catalog's
         #expect(PlayStationSettingsScreen.shows("ps_gyro_aim", device: iPad))
     }

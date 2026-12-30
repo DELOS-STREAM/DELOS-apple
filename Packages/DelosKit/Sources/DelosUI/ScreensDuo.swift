@@ -459,7 +459,7 @@ struct DeviceDuoSide: View {
         let abilities: [(id: String, on: Bool)] = [
             (StreamSettingsForm.hdr, device.hdrDisplay), (SettingKey.upscaler.rawValue, device.upscaler), (SettingKey.frameGeneration.rawValue, device.upscaler),
             (SettingKey.pyroWaveChroma.rawValue, device.pyroWave), ("checkbox_enable_pip", device.pictureInPicture),
-            (SettingKey.gamepadMotionFallback.rawValue, device.deviceMotion),
+            (SettingKey.deviceMotion.rawValue, device.deviceMotion),
         ]
         DuoCards(bare: true, columns: 1) {
             DuoCard(title: L("device_details_your_device"), list: true) {

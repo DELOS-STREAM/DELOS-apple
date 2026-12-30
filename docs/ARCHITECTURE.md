@@ -2309,7 +2309,7 @@ The one touch gamepad (Beta), on iPhone and iPad, ported one for one from DELOS 
 |---|---|---|
 | `GeranosLayout.swift` | `GeranosLayout.kt` | The three layouts in millimetres along the thumb's arc |
 | `GeranosTouch.swift` | `GeranosTouch.kt` | One owner of every finger, the sticks, the camera (`OwedTurn`); no drawing |
-| `GeranosPrefs.swift` | `GeranosPrefs.kt` | The rows of Settings → Controls → Touch controls and when each shows |
+| `GeranosPrefs.swift` | `GeranosPrefs.kt` | The rows of Settings → Controls → DELOS Geranos and when each shows |
 | `GeranosControls.swift` | `GeranosControls.kt` | The overlay: `CADisplayLink` frames while something moves, sending (with three repeats 25 ms apart), `GeranosCanvas` in the style of `OscStyle` |
 
 `StreamController.touches` gives it every finger that the menu's swipe did not take. Its size comes from the panel's millimetres per point (`PanelSize`).
@@ -2345,7 +2345,7 @@ Differences from Android:
 - iOS reports the same safe area on both sides of a landscape iPhone, so the free band goes only to the side the interface
   orientation puts the camera cutout on (`GeranosCanvas.cutout`).
 - An iPad has no Taptic Engine: Vibrate on touch is hidden there.
-- Settings → Controls → Preview on-screen controls, the last of its rows, shows it without a stream.
+- Settings → Controls → DELOS Geranos → Preview on-screen controls shows it without a stream.
 - It has no key grid beside it, so nothing of the old gamepad's opacity and floating sticks goes elsewhere.
 
 The free on-screen gamepad, its editor and its stored layouts are gone (owner, 2026-12-29). `GeranosMigration` runs at every start, before the profiles are read, over
@@ -2991,6 +2991,53 @@ sends `LiSendEmptyPayload` every 20 ms from 1 s after the connection (`StreamSes
 on the US layout (`TypedKeys`, text only for a character without one), and a fractional `custom_refresh_rate` is its own
 choice next to the whole rates (`StreamSettings.customFrameRateChosen`) that launches at the exact rate.
 
+### Subpages of Controls
+
+Controls is a list of entries, each opening its own page (owner, 2026-12-31; prototype `build/ovladani-1` of DELOS for Android, variant A). `ControlsPages`
+(`SettingsPages.swift`) is the one table: the sections, an app's rows and keys, the console's settings and the search follow it. A row the device does not
+have is simply not met, and a page without rows is not listed.
+
+| Page | Rows | Under Advanced |
+|---|---|---|
+| Gamepad | Stick dead zone, swap A/B and X/Y | Automatic detection, battery state |
+| Rumble | Gamepad rumble, rumble feel, its strength, **Device rumble**, its strength, interface haptics | |
+| Gyroscope | External gamepad gyroscope, **Device gyroscope**, gyro smoothing | Gyroscope on other gamepads |
+| DELOS Geranos | The switch and, while it is on, its rows and the preview | The game's dead zone; rumble feel and device strength once more |
+| Mouse and trackpad | Touchscreen: mode, **screen trackpad speed**, custom touch sensitivity, **touch sensitivity**, multi-touch gestures, remember zoom and pan. Mouse and trackpad: remote desktop mouse, **trackpad speed**. Gamepad as mouse: the switch, the scrolling stick, the pad's touchpad | Sensitivity on the whole screen, recenter at the edge, local cursor, Back and Forward buttons, swap axes |
+| Keyboard | On-screen keyboard, Physical keyboard, Send keys, Clipboard | Swipe and voice typing, hide the built-in keys, clipboard messages, hide the clipboard's content |
+| Stream menu | Extra button, swipe up | |
+
+A console's pages are Gamepad (dead zone, swapped buttons; PlayStation: the touchscreen as a touchpad), Rumble (gamepad rumble, feel, strength, Device rumble) and Gyroscope
+(gyro aiming and its two axes, Device gyroscope, smoothing).
+
+| Event | What happens |
+|---|---|
+| A or a tap on an entry | The page comes in from the right (`TabTurn` with a `depth`), the focus on its first row; the hint bar says Open |
+| B on a page | Back to the entries, the focus on the page's entry; B there leaves the screen |
+| L1 / R1, a tab, a swipe | The next tab; Controls opens at its entries again |
+| Advanced | Its rows open under it in an `InsetGroup`, the focus stays on the switch |
+| A search result | Its page at the row, Advanced open when the row is one of its rows; the result names the way ("Controls · Gyroscope · Advanced") |
+| Back from a screen a row opened | Its page again |
+
+An entry's second line says its one or two main values (`SettingsPageText.line`), and its help repeats them. In an app's settings it carries the CUSTOM badge with the number
+of the app's own values behind it (`SettingRow.inside`). The title is the page's name under the tab's (`SettingsTitle`, `EyebrowTitle`); the tabs glide to the room it leaves.
+iPhone Duo's title has one line and shows the page's name alone.
+
+**Merged rows.** The rows in bold replace two each. A speed has one value for every direction, kept under the key of the horizontal one. `list_device_vibration`
+(with the rumble, `RumbleConfiguration.device`) and `list_device_motion` are `off`, `fallback` (where the gamepad cannot) or `always` (`DeviceUse`). `ControlsMigration`
+carries over what an older version stored, at every start, in every profile, app and console (`StoredSettings`, shared with `GeranosMigration`):
+
+| Stored before | Becomes |
+|---|---|
+| A horizontal and a vertical speed | The horizontal one; a vertical one alone is dropped |
+| `checkbox_vibrate_fallback` off / on | `off` / `fallback` |
+| `checkbox_enable_device_rumble` on, whatever the fallback | `always` (the device vibrated without the fallback as well) |
+| `checkbox_gamepad_motion_fallback` off / on | `off` / `fallback` |
+| `checkbox_force_device_motion` on | `always` with the fallback on, else `off` (it did nothing alone) |
+| An app's override of one switch of a pair | The app's own choice, from that switch and the profile's other one |
+
+A choice that is already stored wins, and the old keys are deleted, so a second run changes nothing.
+
 | Input | Rows |
 |---|---|
 | Up, down | Move between the rows; a held Up stops at the first row, a new press goes on to the top navigation |
@@ -3003,10 +3050,10 @@ choice next to the whole rates (`StreamSettings.customFrameRateChosen`) that lau
 Light, Dark; [The theme and the system's mode](#the-theme-and-the-systems-mode)), Color palette (all eight; the value shows a dot of the palette's main hue, `hsl(accent, 90, 60)`, and the panel
 the main, secondary and accent colors as 120 × 72 swatches), Clock (System, 12-hour, 24-hour), DELOS background (all
 eleven; in the light look its help says that it stands still), Interface scale (Automatic, or 80 to 120 % in steps of 5;
-the arrows hold at both ends) and Animations (Full, Reduced); Interface sounds sits in the Audio tab and Interface haptics in the Controls tab, all under the Interface section (Interface haptics, and its side
+the arrows hold at both ends) and Animations (Full, Reduced); Interface sounds sits in the Audio tab under Interface and Interface haptics on the Rumble page of Controls (Interface haptics, and its side
 menu switch, only where something can vibrate: the device's own motor or a connected controller with rumble motors,
-`DeviceHardware.interfaceHaptics`; an Apple TV with only the Siri Remote has neither). Under it, the Controls tab's
-Stream menu section (`StreamSettingsForm.streamMenuRows`, kept in the profile's `StreamSettings`) has Extra stream menu button
+`DeviceHardware.interfaceHaptics`; an Apple TV with only the Siri Remote has neither). The Stream menu
+page of Controls (`StreamSettingsForm.streamMenuRows`, kept in the profile's `StreamSettings`) has Extra stream menu button
 ("Not set" or the recorded buttons such as "L3 + R3", beside Select + Start, which always open the menu; its list clears them or records new
 ones, and a step records)
 and Swipe up to open the menu (on by default). Both are the profile's on every stream: a console stream plays with its

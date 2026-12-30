@@ -41,7 +41,7 @@ import SwiftUI
             #if DELOS_XBOX_CLOUD
             if tab.icon == Symbols.networkCheck, servers(xbox) != nil { sections.insert(.init(titleKey: "xbox_side_cloud", keys: [server]), at: 0) }
             #endif
-            return ConsoleSettingsKind.Tab(label: tab.label, icon: tab.icon, sections: sections)
+            return ConsoleSettingsKind.Tab(label: tab.label, icon: tab.icon, sections: sections, pages: tab.pages.compactMap { $0.without(leftOut) })
         }
         #if DELOS_XBOX_CLOUD
         // With what the plan gives in the cloud, or a sentence for every plan

@@ -121,9 +121,9 @@ public final class GameInput {
     /// pointer (``TouchScreen/pointerMoved(x:y:)``), so the mouse's relative motion is not sent.
     public var localCursor = false
     /// A trackpad's scrolling (the Mac's, ``scrollWheel(dx:dy:precise:)``): its axes swapped and its speed in percent
-    /// (`checkbox_trackpad_swap_axis`, `seekbar_trackpad_sensitivity_x`, `_y`).
+    /// (`checkbox_trackpad_swap_axis`, `seekbar_trackpad_sensitivity_x`).
     public var trackpadSwapAxis = false
-    public var trackpadSensitivity = (x: 100, y: 100)
+    public var trackpadSensitivity = 100
     private var running = false
     /// The on-screen controls' state while they are on (controller 0, `defaultContext` of Android's `ControllerHandler`):
     /// fused with the physical controllers of number 0, if any, and counted in the mask. Nil: off.
@@ -634,7 +634,7 @@ public final class GameInput {
             type: Self.type(of: controller), motionSensors: options.motionSensors, otherPads: options.motionOtherPads)
         let own = ownMotion ? controller.motion : nil
         let deviceHasSensors = MotionSensor.allCases.contains(where: DeviceMotion.has)
-        if options.motionFallbackToDevice, number == 0, own == nil || options.forceDeviceMotion, deviceHasSensors {
+        if options.deviceMotion != .off, number == 0, own == nil || options.deviceMotion == .always, deviceHasSensors {
             return .device
         }
         return own.map(MotionSource.controller)
@@ -1303,8 +1303,8 @@ public final class GameInput {
         guard !paused, inputGrabbed else { return }
         if precise {
             let (x, y) = trackpadSwapAxis ? (dy, dx) : (dx, dy)
-            wheelRemainder.x -= x * Self.trackpadScrollFactor.x * Double(trackpadSensitivity.x) / 100
-            wheelRemainder.y += y * Self.trackpadScrollFactor.y * Double(trackpadSensitivity.y) / 100
+            wheelRemainder.x -= x * Self.trackpadScrollFactor.x * Double(trackpadSensitivity) / 100
+            wheelRemainder.y += y * Self.trackpadScrollFactor.y * Double(trackpadSensitivity) / 100
         } else {
             wheelRemainder.x -= dx * Self.wheelUnitsPerLine
             wheelRemainder.y += dy * Self.wheelUnitsPerLine

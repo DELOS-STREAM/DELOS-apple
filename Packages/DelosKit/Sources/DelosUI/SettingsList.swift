@@ -220,6 +220,11 @@ struct SettingsListScroll: ViewModifier {
                     travel.leads = false
                 }
                 glide.jump(to: 0)
+                // One that opens on a row further down (a subpage's entry, its page closed) is there before it has come in
+                Task {
+                    try? await Task.sleep(for: .milliseconds(30))
+                    if let id = focus.focused as? String, contains(id) { bringIntoView(id, jumps: true) }
+                }
             }
             .task(id: reveal) {
                 guard let id = reveal else { return }
@@ -231,9 +236,9 @@ struct SettingsListScroll: ViewModifier {
     }
 
     /// Keeps the focused row inside the list with room for the faded edges, only when it would leave it.
-    private func bringIntoView(_ id: String) {
+    private func bringIntoView(_ id: String, jumps: Bool = false) {
         // Where the focused row opens, the rows' layout does it from the first move on (``DuoRows``)
-        if rowCarriesHelp, state.moved { return }
+        if rowCarriesHelp, state.moved, !jumps { return }
         let metrics = state.metrics
         guard let frame = frames.frames[id], metrics.viewport > 0 else { return }
         let scale = stage.scale
@@ -243,7 +248,7 @@ struct SettingsListScroll: ViewModifier {
             room: SettingsLayout.listRoom(compact) * scale, opens: rowCarriesHelp)
         else { return }
         state.goal = next
-        if reduced || (duo != nil && !state.moved) {
+        if jumps || reduced || (duo != nil && !state.moved) {
             glide.jump(to: next)
         } else {
             // One glide: a new focus while it runs retargets it and keeps its speed

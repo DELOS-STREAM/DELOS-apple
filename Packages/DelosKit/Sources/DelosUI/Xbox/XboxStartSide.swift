@@ -3,11 +3,6 @@ import DelosInput
 import DelosXbox
 import SwiftUI
 
-extension Symbols {
-    static let person = "\u{E4C2}"
-    static let cloud = "\u{E1AA}"
-}
-
 /// What the XBOX side of the start screen shows now (`XboxStart.kt · XboxStart`): its [content], the account behind it and the player.
 @MainActor
 struct XboxStart {

@@ -7,6 +7,8 @@ import SwiftUI
 final class SettingsSession {
     static let shared = SettingsSession()
     var tab = SettingsTab.stream
+    /// Where the screen stands inside that tab, for its return from a screen it opened.
+    var place = SettingsPlace()
 
     func opening(_ explicit: SettingsTab? = nil) -> SettingsTab {
         let requested = explicit ?? tab

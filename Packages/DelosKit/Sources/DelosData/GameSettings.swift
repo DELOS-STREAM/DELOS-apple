@@ -51,8 +51,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         public static let perfOverlayLite = Key("checkbox_enable_perf_overlay_lite")
         public static let rumbleEnabled = Key("checkbox_enable_rumble")
         public static let rumbleFeel = Key("list_rumble_feel")
-        public static let rumbleFallback = Key("checkbox_vibrate_fallback")
-        public static let rumbleDevice = Key("checkbox_enable_device_rumble")
+        public static let rumbleDevice = Key("list_device_vibration")
         public static let rumbleStrength = Key("seekbar_vibrate_fallback_strength")
 
         /// `STREAM_KEYS`: Video (the aspect ratio first, then the codec's PyroWave colour detail and HDR under the codec,
@@ -80,29 +79,24 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         /// `AUDIO_KEYS`: Stream audio.
         public static let audio: [Key] = [Key("list_audio_config"), Key("checkbox_sound_on_device"), .hostAudio]
 
-        /// `CONTROLS_KEYS`: DELOS Geranos, Controllers, Rumble, Motion, Mouse and touch, Physical keyboard, On-screen
-        /// keyboard, Send keys, Clipboard.
+        /// `CONTROLS_KEYS`, page by page (`ControlsPages`), the advanced rows after a page's others.
         public static let controls: [Key] = [
+            Key("seekbar_deadzone"), Key("checkbox_flip_face_buttons"), Key("checkbox_multi_controller"), Key("checkbox_gamepad_enable_battery_report"),
+            .rumbleEnabled, .rumbleFeel, Key("controller_rumble_intensity"), .rumbleDevice, .rumbleStrength,
+            Key("checkbox_gamepad_motion_sensors"), Key(SettingKey.deviceMotion.rawValue), Key("seekbar_gyro_smoothing"), Key("checkbox_gamepad_motion_other_pads"),
             Key("checkbox_geranos"), Key("list_geranos_layout"), Key("list_geranos_pins"), Key("list_geranos_main"), Key("list_geranos_camera"),
-            Key("seekbar_geranos_sensitivity"), Key("checkbox_geranos_invert"), Key("seekbar_geranos_dead_zone"), Key("seekbar_geranos_scale"),
-            Key("seekbar_geranos_opacity"), Key("checkbox_geranos_toggle"), Key("checkbox_geranos_haptics"), Key("checkbox_geranos_rumble"),
-            Key("checkbox_multi_controller"), Key("seekbar_deadzone"), Key("checkbox_flip_face_buttons"),
-            Key("checkbox_gamepad_enable_battery_report"),
-            .rumbleEnabled, .rumbleFeel, Key("controller_rumble_intensity"), .rumbleFallback, .rumbleDevice, .rumbleStrength,
-            Key("checkbox_gamepad_motion_sensors"), Key("checkbox_gamepad_motion_other_pads"), Key("checkbox_gamepad_motion_fallback"),
-            Key("checkbox_force_device_motion"), Key("seekbar_gyro_smoothing"),
-            Key("checkbox_mouse_emulation"), Key("analog_scrolling"), Key("mouse_mode_list"), Key("checkbox_absolute_mouse_mode"),
-            Key("seekbar_trackpad_sensitivity_x"), Key("seekbar_trackpad_sensitivity_y"), Key("checkbox_trackpad_swap_axis"),
-            Key("checkbox_enable_touch_sensitivity"), Key("checkbox_enable_global_touch_sensitivity"),
-            Key("checkbox_enable_touch_sensitivity_rotation_auto"), Key("seekbar_touch_sensitivity_opacity_x"),
-            Key("seekbar_touch_sensitivity_opacity_y"), Key("seekbar_touchpad_sensitivity_opacity"),
-            Key("seekbar_touchpad_sensitivity_y_opacity"), Key("checkbox_remember_zoom_pan"), Key("checkbox_gamepad_touchpad_as_mouse"),
-            Key("checkbox_mouse_local_cursor"), Key("checkbox_mouse_nav_buttons"), Key("checkbox_multi_touch_gestures"),
-            Key("checkbox_right_alt_as_meta"), Key("checkbox_enable_commit_text"),
-            Key("seekbar_keyboard_axi_opacity"), Key("checkbox_vibrate_keyboard"),
-            Key("checkbox_enable_sticky_modifier_key_virtual_keyboard"),
-            Key("checkbox_enable_clear_default_special_button"),
-            Key("checkbox_smart_clipboard_sync"), Key("checkbox_smart_clipboard_sync_toast"), Key("checkbox_hide_clipboard_content"),
+            Key("seekbar_geranos_sensitivity"), Key("checkbox_geranos_invert"), Key("seekbar_geranos_scale"), Key("seekbar_geranos_opacity"),
+            Key("checkbox_geranos_toggle"), Key("checkbox_geranos_haptics"), Key("checkbox_geranos_rumble"), Key("seekbar_geranos_dead_zone"),
+            Key("mouse_mode_list"), Key("seekbar_touchpad_sensitivity_opacity"), Key("checkbox_enable_touch_sensitivity"),
+            Key("seekbar_touch_sensitivity_opacity_x"), Key("checkbox_multi_touch_gestures"), Key("checkbox_remember_zoom_pan"),
+            Key("checkbox_absolute_mouse_mode"), Key("seekbar_trackpad_sensitivity_x"),
+            Key("checkbox_mouse_emulation"), Key("analog_scrolling"), Key("checkbox_gamepad_touchpad_as_mouse"),
+            Key("checkbox_enable_global_touch_sensitivity"), Key("checkbox_enable_touch_sensitivity_rotation_auto"),
+            Key("checkbox_mouse_local_cursor"), Key("checkbox_mouse_nav_buttons"), Key("checkbox_trackpad_swap_axis"),
+            Key("seekbar_keyboard_axi_opacity"), Key("checkbox_vibrate_keyboard"), Key("checkbox_enable_sticky_modifier_key_virtual_keyboard"),
+            Key("checkbox_right_alt_as_meta"), Key("checkbox_smart_clipboard_sync"),
+            Key("checkbox_enable_commit_text"), Key("checkbox_enable_clear_default_special_button"), Key("checkbox_smart_clipboard_sync_toast"),
+            Key("checkbox_hide_clipboard_content"),
         ]
 
         /// Every per-game row (`ROW_KEYS`), Stream, Display, Audio and Controls in turn.
@@ -140,8 +134,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
             case .perfOverlayLite: return .bool(settings.statisticsOverlay == .compact)
             case .rumbleEnabled: return .bool(rumble.enabled)
             case .rumbleFeel: return rumble.activePreset.map { .text($0.rawValue) }
-            case .rumbleFallback: return .bool(rumble.deviceFallback)
-            case .rumbleDevice: return .bool(rumble.deviceEnabled)
+            case .rumbleDevice: return .text(rumble.device.rawValue)
             case .rumbleStrength: return .int(rumble.deviceStrength)
             default: return nil
             }
@@ -164,8 +157,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
                 settings.statisticsOverlay = compact ? .compact : .full
             case .rumbleEnabled: if let on = value.bool { settings.rumble.enabled = on }
             case .rumbleFeel: if let preset = value.text.flatMap(RumblePreset.init(rawValue:)) { settings.rumble.applyPreset(preset) }
-            case .rumbleFallback: if let on = value.bool { settings.rumble.deviceFallback = on }
-            case .rumbleDevice: if let on = value.bool { settings.rumble.deviceEnabled = on }
+            case .rumbleDevice: if let use = value.text.flatMap(DeviceUse.init) { settings.rumble.device = use }
             case .rumbleStrength: if let strength = value.int { settings.rumble.deviceStrength = strength }
             default: break
             }
@@ -182,8 +174,9 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
                 return settings.values[setting.rawValue]
             }
             switch self {
-            case .perfOverlay, .perfOverlayLite, .rumbleEnabled, .rumbleFallback, .rumbleDevice: return value.bool.map(StoredSetting.bool)
+            case .perfOverlay, .perfOverlayLite, .rumbleEnabled: return value.bool.map(StoredSetting.bool)
             case .rumbleFeel: return value.text.flatMap(RumblePreset.init(rawValue:)).map { .text($0.rawValue) }
+            case .rumbleDevice: return value.text.flatMap(DeviceUse.init).map { .text($0.rawValue) }
             case .rumbleStrength:
                 guard value.int != nil else { return nil }
                 apply(value, to: &settings)

@@ -292,11 +292,6 @@ enum LetterPicker {
 enum SettingsSearch {
     static let maxLength = 80
 
-    /// The order of Android's `nativeSettings`, which the results keep (they are not sorted by tab): the appearance form's rows
-    /// of these tabs first (Theme … Animations, Haptics, Sounds), then the shell's other rows of these tabs, then the catalog.
-    static let appearanceOrder: [SettingsTab] = [.appearance, .controls, .audio]
-    static let shellOrder: [SettingsTab] = [.controls, .display, .devices, .covers, .about, .stream, .audio, .appearance]
-
     /// The extra words a row can be found by besides its own texts (`SearchAliases`): the English words (earlier names and the
     /// terms gamers search for in any language; data, not interface text) and the localized synonyms, which are never shown.
     static func aliases(_ id: String) -> String {
@@ -305,10 +300,13 @@ enum SettingsSearch {
             "allow use of gamepad motion sensors motion sensor " + L("settings_search_alias_motion_sensors")
         case SettingKey.gamepadMotionOtherPads.rawValue:
             "gyro xbox steam deck controller playstation motion sensors " + L("settings_search_alias_motion_sensors")
-        case SettingKey.gamepadMotionFallback.rawValue:
-            "emulate gamepad motion sensor support motion sensors " + L("settings_search_alias_motion_sensors")
-        case SettingKey.forceDeviceMotion.rawValue:
-            "always use device's motion sensors motion sensors " + L("settings_search_alias_motion_sensors")
+        case SettingKey.deviceMotion.rawValue:
+            "emulate gamepad motion sensor support motion sensors always use device's motion sensors always use built-in device gyroscope prefer "
+                + L("settings_search_alias_motion_sensors")
+        case StreamSettingsForm.rumbleDevice: "emulate rumble support with vibration force vibration on device rumble fallback always"
+        case SettingKey.trackpadSensitivity.rawValue: "trackpad sensitivity x y horizontal vertical"
+        case SettingKey.touchSensitivityLevel.rawValue: "screen sensitivity adjustment x y axis horizontal vertical"
+        case SettingKey.touchpadSensitivity.rawValue: "touchpad sensitivity x y axis horizontal vertical"
         case SettingKey.gyroSmoothing.rawValue:
             "gyroscope stabilisation stabilization motion sensors " + L("settings_search_alias_gyro_smoothing")
         case SettingKey.ambientMode.rawValue, SettingKey.ambientStyle.rawValue, SettingKey.ambientOpacity.rawValue,

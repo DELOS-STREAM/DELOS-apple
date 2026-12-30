@@ -74,17 +74,23 @@ struct RumbleProfilesTests {
 
     @Test func deviceFallbackDoesNotDoubleRumbleOrUseOtherPlayers() throws {
         var configuration = RumbleConfiguration()
-        configuration.deviceFallback = true
+        configuration.device = .fallback
         #expect(configuration.usesDevice(controllerCanRumble: false, controllerNumber: 0))
         #expect(!configuration.usesDevice(controllerCanRumble: true, controllerNumber: 0))
         #expect(!configuration.usesDevice(controllerCanRumble: false, controllerNumber: 1))
-        configuration.deviceEnabled = true
+        configuration.device = .always
         #expect(configuration.usesDevice(controllerCanRumble: true, controllerNumber: 0))
         configuration.enabled = false
         #expect(!configuration.usesDevice(controllerCanRumble: false, controllerNumber: 0))
         let restored = try JSONDecoder().decode(RumbleConfiguration.self, from: Data(#"{"deviceStrength":999,"profile":"removed"}"#.utf8))
         #expect(restored.deviceStrength == 200)
         #expect(restored.profile == .original)
+        // The two switches of an older version; the second one acted without the first
+        for (fallback, always, use) in [(false, false, DeviceUse.off), (true, false, .fallback), (true, true, .always), (false, true, .always)] {
+            let old = try JSONDecoder().decode(RumbleConfiguration.self, from: Data(#"{"deviceFallback":\#(fallback),"deviceEnabled":\#(always)}"#.utf8))
+            #expect(old.device == use)
+            #expect(try JSONDecoder().decode(RumbleConfiguration.self, from: JSONEncoder().encode(old)) == old)
+        }
     }
 
     @Test func positionalAdaptiveEffectsDecodeIndependentZones() {

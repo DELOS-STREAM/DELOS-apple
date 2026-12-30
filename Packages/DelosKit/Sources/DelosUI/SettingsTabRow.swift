@@ -115,7 +115,8 @@ struct TabRow<ID: Hashable>: View {
             stageWidth: stage.width, rowWidth: natural / stage.scale, outset: ShoulderLabel.outset, left: left, right: right, centred: centred,
             spill: !stage.compact && !between, between: between)
         ZStack(alignment: .topLeading) {
-            if placement.scrolls && anchored {
+            // One view whether it scrolls or not: with a title of another width it glides from one to the other
+            if anchored {
                 anchoredRow(width: stage.px(placement.width))
                     .offset(x: stage.px(placement.x))
             } else if placement.scrolls {
@@ -184,6 +185,9 @@ struct TabRow<ID: Hashable>: View {
                 .onGeometryChange(for: Double.self) { $0.size.width } action: { badges.next = $0 }
         }
         .onChange(of: selected, initial: true) { _, _ in anchorSelected() }
+        // The row or its room got another length (a subpage's title, a count on a tab): the selected tab stays whole
+        .onChange(of: width) { _, _ in anchorSelected() }
+        .onChange(of: natural) { _, _ in anchorSelected() }
         .onChange(of: starts[selected]) { _, _ in if !anchoredOnce { anchorSelected() } }
         #if os(tvOS)
         .onChange(of: focusedTab) { _, _ in anchorSelected() }

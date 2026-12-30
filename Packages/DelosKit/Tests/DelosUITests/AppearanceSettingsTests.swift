@@ -23,7 +23,7 @@ import Testing
             let all = (form.rows(tab) + stream.nativeRows(tab) + startup.rows(tab)
                 + DevicesSetting.rows(tab) + CoversForm(enabled: false, automatic: true, pcName: nil).rows(tab) + AboutSetting.rows(tab)
                 + stream.catalogRows(tab) + AppLanguageSetting.rows(tab)).groupedBySection()
-            #expect(all.first?.id == SettingsScreen.firstRow(tab))
+            #expect(PagedRows(all, pages: ControlsPages.of(tab), page: nil, open: false).shown.first?.id == SettingsScreen.firstRow(tab))
         }
     }
 

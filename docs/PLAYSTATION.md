@@ -191,8 +191,8 @@ The console resolution choices are 360p, 720p and 1080p, with console-specific h
 Choice help starts with the current value. Settings use the same safe-area spacing and help components as PC settings.
 The tabs, section headings and row order are Android's `PsSettingsTab` (`PlayStationSettingsScreen.tabSections`):
 Stream has Video (resolution, frame rate, bitrate, automatic bitrate, codec, HDR, higher bitrate) and Timing (frame
-pacing); Picture has Picture, Enhancement, Displays and Statistics; Network, Controller (Controllers, Rumble, Motion)
-and Audio follow. Android rows without a setting here (`ps_video_queue`, `ps_dualsense_usb`) are left out; see the
+pacing); Picture has Picture, Enhancement, Displays and Statistics; Network, Controls (the subpages Gamepad, Rumble and Gyroscope,
+[ARCHITECTURE.md](ARCHITECTURE.md#subpages-of-controls)) and Audio follow. Android rows without a setting here (`ps_video_queue`, `ps_dualsense_usb`) are left out; see the
 platform limits.
 Frame pacing never uses Phase lock in a console stream (owner, 2026-12-05; Android `PsPrefs.FRAME_PACING`): it needs
 frame timing (a pacing timer) on the host as well, and a console has none. Warp Drive, Warp 2 and Balanced with FPS limit ask a PC for

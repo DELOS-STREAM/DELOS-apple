@@ -286,4 +286,24 @@ final class TouchTests: XCTestCase {
             app.terminate()
         }
     }
+
+    /// Settings, Controls: one tap opens a subpage, a tap on Advanced opens its rows, a swipe goes on to the next tab and Controls comes back at its entries.
+    func testASubpageOfControlsOpensWithOneTap() {
+        launch("settings:controls")
+        XCTAssertTrue(any("Gyroscope").waitForExistence(timeout: 20), "the entries are there")
+        rest(1)
+        at(middle(any("Gyroscope"))).tap()
+        XCTAssertTrue(any("External gamepad gyroscope").waitForExistence(timeout: 3), "one tap opens the page")
+        rest(1)
+        // Its value alone: the switch takes a tap at once
+        let more = any("Advanced").frame.intersection(window)
+        at(CGPoint(x: more.maxX - 40, y: more.midY)).tap()
+        XCTAssertTrue(any("Gyroscope on other").waitForExistence(timeout: 3), "the advanced rows open")
+        rest(1)
+        drag(CGPoint(x: window.width * 0.35, y: window.height * 0.7), x: -window.width * 0.25)
+        XCTAssertTrue(any("Theme").waitForExistence(timeout: 3), "the next tab")
+        rest(1)
+        drag(CGPoint(x: window.width * 0.15, y: window.height * 0.7), x: window.width * 0.25)
+        XCTAssertTrue(any("Mouse and trackpad").waitForExistence(timeout: 3), "Controls opens at its entries again")
+    }
 }

@@ -55,7 +55,7 @@ extension StreamController {
         zoomOn = screen.zoomMode
         touchSensitivityOn = screen.touchSensitivityOn
         input.trackpadSwapAxis = options.trackpadSwapAxis
-        input.trackpadSensitivity = (options.trackpadSensitivityX, options.trackpadSensitivityY)
+        input.trackpadSensitivity = options.trackpadSensitivity
         setLocalCursor(options.localCursor)
         if let area = touchArea { surfaceLaidOut(area) }
     }

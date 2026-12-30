@@ -43,15 +43,17 @@ public struct RumbleConfiguration: Codable, Equatable, Sendable {
     public var controllerIntensity = 100 {
         didSet { controllerIntensity = min(Self.intensityRange.upperBound, max(Self.intensityRange.lowerBound, controllerIntensity)) }
     }
-    public var deviceFallback = false
-    public var deviceEnabled = false
+    /// When this device's motor plays the game's rumble (`list_device_vibration`).
+    public var device = DeviceUse.off
     public var adaptiveTriggers = true
 
     public init() {}
     private enum CodingKeys: String, CodingKey {
-        case enabled, profile, custom, deviceStrength, deviceFallback, deviceEnabled, adaptiveTriggers
+        case enabled, profile, custom, deviceStrength, device, adaptiveTriggers
         case controllerIntensity = "controller_rumble_intensity"
     }
+    /// The two switches the choice was until 2026-12-31; the second one acted without the first.
+    private enum OldKeys: String, CodingKey { case deviceFallback, deviceEnabled }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -61,8 +63,9 @@ public struct RumbleConfiguration: Codable, Equatable, Sendable {
         custom = try? c.decodeIfPresent(RumbleCustom.self, forKey: .custom)
         deviceStrength = min(200, max(1, value(.deviceStrength, 100)))
         controllerIntensity = min(Self.intensityRange.upperBound, max(Self.intensityRange.lowerBound, value(.controllerIntensity, 100)))
-        deviceFallback = value(.deviceFallback, false)
-        deviceEnabled = value(.deviceEnabled, false)
+        let old = try? decoder.container(keyedBy: OldKeys.self)
+        func was(_ key: OldKeys) -> Bool { (try? old?.decode(Bool.self, forKey: key)) ?? false }
+        device = value(.device, DeviceUse(fallback: was(.deviceFallback), always: was(.deviceEnabled)))
         adaptiveTriggers = value(.adaptiveTriggers, true)
     }
 
@@ -91,7 +94,7 @@ public struct RumbleConfiguration: Codable, Equatable, Sendable {
     }
 
     public func usesDevice(controllerCanRumble: Bool, controllerNumber: UInt16) -> Bool {
-        enabled && controllerNumber == 0 && (deviceEnabled || (deviceFallback && !controllerCanRumble))
+        enabled && controllerNumber == 0 && (device == .always || (device == .fallback && !controllerCanRumble))
     }
 }
 

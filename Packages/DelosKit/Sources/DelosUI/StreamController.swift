@@ -1179,7 +1179,7 @@ final class StreamController {
 
     private var gyroSmoothingRows: [StreamMenuRow] {
         // Applies at once and is kept where its value comes from (MenuSaveRule); usable while a gyroscope source is on
-        let gyroOn = controllerOptions.motionSensors || controllerOptions.motionFallbackToDevice
+        let gyroOn = controllerOptions.motionSensors || controllerOptions.deviceMotion != .off
         return [StreamMenuRow(
             id: MenuRowID.gyroSmoothing.rawValue, icon: Symbols.smoothing, label: L("stream_menu_row_gyro_smoothing"),
             value: .slider(value: controllerOptions.gyroSmoothing, range: 0...100, step: 5, unit: " %", minText: L("stream_menu_gyro_off", 0)),

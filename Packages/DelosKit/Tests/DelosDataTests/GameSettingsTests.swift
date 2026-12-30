@@ -181,7 +181,7 @@ import Testing
             #expect(GameSettingsOverride.Key(rawValue: key) == nil, "\(key)")
         }
         // Every catalog setting of the four tabs is a key (the typed rows have keys of their own)
-        #expect(GameSettingsOverride.Key.allCases.filter { $0.setting != nil }.count == GameSettingsOverride.Key.allCases.count - 14)
+        #expect(GameSettingsOverride.Key.allCases.filter { $0.setting != nil }.count == GameSettingsOverride.Key.allCases.count - 13)
     }
 
     @Test func catalogOverridesLayOverTheProfileAndOnlyTheirKeys() throws {

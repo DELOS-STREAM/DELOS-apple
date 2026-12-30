@@ -3,15 +3,20 @@
 
     python3 tools/fonts/sync_symbols.py /path/to/DELOS          # the Android checkout
 
-The icon fonts (phosphor_regular.ttf, phosphor_fill.ttf) and their notices are copied byte for byte from Android;
-Symbols.swift records the exact source digest, including when syncing an uncommitted build.
-Standard library only.
+The icon fonts (phosphor_regular.ttf, phosphor_fill.ttf) come without the icons of the XBOX part, which every build would hold
+(xbox_glyphs.py, docs/XBOX.md); their notices are copied byte for byte. Symbols.swift records the exact source digest,
+including when syncing an uncommitted build. Needs fontTools.
 """
 import re
 import hashlib
 import shutil
 import sys
 from pathlib import Path
+
+from fontTools import subset
+from fontTools.ttLib import TTFont
+
+from xbox_glyphs import GLYPHS as XBOX
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "Packages/DelosKit/Sources/DelosUI/Symbols.swift"
@@ -31,6 +36,15 @@ def camel(name: str) -> str:
     return f"`{ident}`" if ident in SWIFT_KEYWORDS else ident
 
 
+def copy_font(source: Path, target: Path) -> None:
+    """The font without the XBOX part's glyphs."""
+    font = TTFont(source, recalcTimestamp=False)
+    subsetter = subset.Subsetter(subset.Options(notdef_outline=True, name_IDs=["*"], layout_features=["*"], hinting=True, glyph_names=True))
+    subsetter.populate(unicodes=set(font.getBestCmap()) - {code for code, _ in XBOX.values()})
+    subsetter.subset(font)
+    font.save(target)
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__)
@@ -38,7 +52,7 @@ def main() -> int:
     android = Path(sys.argv[1])
     kt = (android / SOURCE).read_text(encoding="utf-8")
     digest = hashlib.sha256(kt.encode("utf-8")).hexdigest()
-    rows = [(camel(m.group(1)), m.group(2)) for line in kt.splitlines() if (m := CONST.match(line))]
+    rows = [(camel(m.group(1)), m.group(2)) for line in kt.splitlines() if (m := CONST.match(line)) and int(m.group(2), 16) not in {code for code, _ in XBOX.values()}]
     if not rows:
         print("no symbols found", file=sys.stderr)
         return 1
@@ -54,7 +68,7 @@ def main() -> int:
     OUT.write_text("\n".join(lines), encoding="utf-8")
     resources = OUT.parent / "Resources"
     for name in ("phosphor_regular.ttf", "phosphor_fill.ttf"):
-        shutil.copyfile(android / "app/src/main/res/font" / name, resources / "Fonts" / name)
+        copy_font(android / "app/src/main/res/font" / name, resources / "Fonts" / name)
     for name in ("Phosphor-LICENSE.txt", "Figtree-OFL.txt", "Simple-Icons-CC0.txt"):
         shutil.copyfile(android / "app/src/main/assets/licenses" / name, resources / "Licenses" / name)
     print(f"{OUT.relative_to(ROOT)}: {len(rows)} symbols")

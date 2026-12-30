@@ -124,6 +124,9 @@ final class GameSettingsModel {
     /// How many settings of [tab] the app overrides (`customCount` over `rowKeys`).
     func customCount(_ tab: SettingsTab) -> Int { Self.keys(tab).filter(overrides.isCustom).count }
 
+    /// How many of the settings behind the rows [ids] the app overrides.
+    func customCount(_ ids: [String]) -> Int { Set(ids.compactMap { GameSettingsOverride.Key(rawValue: $0) }).filter(overrides.isCustom).count }
+
     /// The custom counts of ``tabs``, in that order (`customCounts`, GameSettingsLogic.kt:27).
     var customCounts: [Int] { Self.tabs.map(customCount) }
 

@@ -6,7 +6,7 @@ import Testing
 @Suite struct DeviceRumbleTests {
     private func configuration(enabled: Bool = true, fallback: Bool = false) -> RumbleConfiguration {
         var configuration = RumbleConfiguration()
-        (configuration.enabled, configuration.deviceFallback) = (enabled, fallback)
+        (configuration.enabled, configuration.device) = (enabled, fallback ? .fallback : .off)
         return configuration
     }
 

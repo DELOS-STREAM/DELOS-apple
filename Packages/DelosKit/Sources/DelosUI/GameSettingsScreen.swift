@@ -17,6 +17,7 @@ struct GameSettingsScreen: View {
         let focus: AnyHashable?
         let custom: Int
         let popup: RowPopupKind?
+        let opensPage: Bool
     }
 
     let hostID: String
@@ -55,9 +56,18 @@ struct GameSettingsScreen: View {
 
     @State private var tab = SettingsTab.stream
     /// The content's turn to the selected [tab] (L16, ``TabTurn``): the header follows [tab] at once, the list and its help ``TabTurn/shown``.
-    @State private var turn = TabTurn(SettingsTab.stream)
+    @State private var turn = TabTurn(SettingsSpot(SettingsTab.stream))
+    /// Where the player stands inside the tab (``SettingsPages``).
+    @State private var place = SettingsPlace()
     @State private var heroBlur: Int
-    private var rows: [SettingRow] { model.rows(tab, compact: stage.compact) }
+    private var spot: SettingsSpot<SettingsTab> { SettingsSpot(tab, place.page) }
+    private var rows: [SettingRow] { paged(spot).shown }
+    /// Controls lists its subpages, as in Settings: a page of app-wide rows alone is not here.
+    private func paged(_ spot: SettingsSpot<SettingsTab>) -> PagedRows {
+        PagedRows(model.rows(spot.tab, compact: stage.compact), pages: ControlsPages.of(spot.tab), page: spot.page, open: place.advanced) {
+            SettingsPageText.custom(model.customCount($0))
+        }
+    }
     private var focusedRow: SettingRow? { rows.first { focus.focused == AnyHashable($0.id) } }
 
     var body: some View {
@@ -72,8 +82,8 @@ struct GameSettingsScreen: View {
         let _ = GpuFitRunner.shared.revision
         // The header follows the selected tab at once, the content (rows, help) the one it shows (``TabTurn``)
         let current = turn.shown
-        let rows = model.rows(current, compact: compact)
-        let focusedRow = current == tab ? rows.first { focus.focused == AnyHashable($0.id) } : nil
+        let paged = paged(current), rows = paged.shown
+        let focusedRow = current == spot ? rows.first { focus.focused == AnyHashable($0.id) } : nil
         let count = model.overrides.count
         let counts = model.customCounts
         // One header row on the banner (``SettingsHeader``: the name, the tabs and Reset all as a circle); compact: the list at full
@@ -88,7 +98,7 @@ struct GameSettingsScreen: View {
         let info = { (row: SettingRow) in (tall ? DuoHelp.unnamed(row) : row, model.isCustom(row.id), model.profileLabel(row.id), GameSettingsModel.valueLabel(row)) }
         // The compact dock measures every row's help for its one height
         let panel = GameSettingsPanel(app: app.title, row: focusedRow.map(info), counts: counts, docked: docked,
-                                      rows: docked ? rows.map { Optional(info($0)) } + [nil] : [nil])
+                                      rows: docked ? paged.whole.map { Optional(info($0)) } + [nil] : [nil])
         ZStack(alignment: .topLeading) {
             GameBanner(hostID: hostID, app: app, blur: heroBlur)
                 .modifier(DuoBannerEdge())
@@ -99,7 +109,7 @@ struct GameSettingsScreen: View {
                 SettingsHeader(
                     tabs: GameSettingsModel.tabs.enumerated().map { index, tab in TabSpec(id: tab, icon: tab.icon, label: tab.label, badge: counts[index]) },
                     selected: tab, focus: focus, focusID: { "game-tab-\($0)" }, height: GameSettingsLayout.headHeight(stage),
-                    titleKeeps: GameSettingsLayout.titleMin, buttonID: Self.resetAllID,
+                    titleKeeps: place.page == nil ? GameSettingsLayout.titleMin : .infinity, buttonID: Self.resetAllID,
                     // Choosing a tab moves the focus silently into its rows, as in Settings (Android `selectTab`)
                     onSelect: { next in select(next, sound: .select, intoRows: true) },
                     title: { title }, button: { resetCircle(count: count, size: SettingsLayout.searchSize(stage)) })
@@ -108,17 +118,17 @@ struct GameSettingsScreen: View {
                 ZStack(alignment: .topLeading) {
                     if duo?.listAlone == true {
                         // iPhone Duo and its tent: the list alone, as in Settings; unfolded, its help and where a value comes from stand in the panel
-                        list(rows, current: current)
+                        list(paged, current: current)
                             .environment(\.rowCarriesHelp, true)
                             .padding(.leading, stage.px(edges.left - DuoSettings.listReach(stage)))
                             .padding(.trailing, stage.px(edges.right - DuoSettings.listReach(stage)))
                             .padding(.bottom, stage.px(bottom))
-                            .background { DuoHelpSource(help: duoHelp(focusedRow, tab: current, counts: counts), pick: { index in if let focusedRow { pick(focusedRow.id, index) } }) }
+                            .background { DuoHelpSource(help: duoHelp(focusedRow, tab: current.tab, counts: counts), pick: { index in if let focusedRow { pick(focusedRow.id, index) } }) }
                             .duoSwap()
                     } else if besideList {
                         // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
                         let panelWidth = SettingsFit.panelWidth(stage)
-                        list(rows, current: current)
+                        list(paged, current: current)
                             .environment(\.rowValueUnder, true)
                             .frame(width: stage.px(stage.width - 2 * margin - panelWidth - SettingsFit.panelGap + 18))
                             .padding(.leading, stage.px(margin - 18))
@@ -131,7 +141,7 @@ struct GameSettingsScreen: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     } else if compact {
                         let reach = tall ? DuoSettings.listReach(stage) : 18
-                        list(rows, current: current)
+                        list(paged, current: current)
                             .frame(width: stage.px(stage.width - 2 * (margin - reach)))
                             .padding(.leading, stage.px(margin - reach))
                             .tvFocusSection(alignment: .leading)
@@ -144,11 +154,11 @@ struct GameSettingsScreen: View {
                             .padding(.horizontal, stage.px(margin))
                             .padding(.bottom, stage.px(bottom))
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                            .background { if tall { DuoHelpSource(help: duoHelp(focusedRow, tab: current, counts: counts), pick: { index in if let focusedRow { pick(focusedRow.id, index) } }) } }
+                            .background { if tall { DuoHelpSource(help: duoHelp(focusedRow, tab: current.tab, counts: counts), pick: { index in if let focusedRow { pick(focusedRow.id, index) } }) } }
                         .duoSwap()
                     } else {
                         // The list spans from 132 to 38 short of the panel, which starts where the global settings' panel does
-                        list(rows, current: current)
+                        list(paged, current: current)
                             .frame(width: stage.px(GameSettingsLayout.listWidth(stage)))
                             .padding(.leading, stage.px(GameSettingsLayout.listX + stage.safe.leading))
                             // tvOS: the list's focus section spans the stage, under the help too, so Down from any tab lands on its
@@ -165,7 +175,7 @@ struct GameSettingsScreen: View {
                 }
                 .erased()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .tabSwipe(turn: turn, selected: tab, place: { GameSettingsModel.tabs.firstIndex(of: $0) ?? 0 }, count: GameSettingsModel.tabs.count) {
+                .tabSwipe(turn: turn, selected: spot, place: { GameSettingsModel.tabs.firstIndex(of: $0.tab) ?? 0 }, count: GameSettingsModel.tabs.count, depth: SettingsSpot.depth) {
                     select(GameSettingsModel.step(tab, by: $0), sound: .tab)
                 }
                 .padding(.top, stage.px(listTop))
@@ -198,10 +208,11 @@ struct GameSettingsScreen: View {
         .onDisappear { navigator.releaseInput(focus) }
         // iPhone Duo: Reset all is a button of the rail while anything is the app's own
         .duoRailActions(model.overrides.isEmpty ? [] : [DuoRailAction(id: Self.resetAllID, icon: Symbols.reset, label: L("settings_game_reset_all"), run: resetAll)])
-        .onChange(of: HintKey(focus: focus.focused, custom: model.overrides.count, popup: popup?.kind), initial: true) {
+        .onChange(of: HintKey(focus: focus.focused, custom: model.overrides.count, popup: popup?.kind, opensPage: focusedRow.map { SettingsPage.isEntry($0.id) } == true), initial: true) {
             navigator.setHints(ScreenHints(
                 adjustable: ShellHints.adjustable(focusedRow),
                 rowOptions: RowOptions.of(focusedRow, custom: focusedRow.map { model.isCustom($0.id) } ?? false).opens,
+                opensPage: focusedRow.map { SettingsPage.isEntry($0.id) } == true,
                 rowPopup: popup?.kind), from: focus)
         }
         .onChange(of: focus.focused) { _, now in
@@ -212,13 +223,14 @@ struct GameSettingsScreen: View {
     /// Another tab: the focus goes to its first row. [intoRows]: the tab was chosen on the tab itself, so the focus moves
     /// silently into the rows: a new tab's first row, the already selected tab's remembered row (Android `selectTab`).
     private func select(_ next: SettingsTab, sound: Cue, intoRows: Bool = false) {
-        let rows = model.rows(next)
-        var target = rows.first?.id
+        var target: String?
         if next != tab {
             actions.feedback?.play(.tab)
             tab = next
+            place.leave()
+            target = rows.first?.id
         } else if intoRows {
-            if let lastRow, rows.contains(where: { $0.id == lastRow }) { target = lastRow }
+            target = lastRow.flatMap { id in rows.contains { $0.id == id } ? id : nil } ?? rows.first?.id
         } else {
             return
         }
@@ -235,6 +247,11 @@ struct GameSettingsScreen: View {
             return help
         }
         var help = DuoHelp.settings(row, tab: tab, form: model.form, appearance: nil)
+        if SettingsPage.isPart(row.id) {
+            help.foot = L("settings_game_saved_note")
+            help.source = .init(custom: !model.overrides.isEmpty, title: GameSettingsText.customLabel(model.overrides.count), text: GameSettingsText.summary(counts))
+            return help
+        }
         // The app's value goes back to the profile's, with the row's own Reset
         help.standard = nil
         help.foot = L("settings_game_saved_note")
@@ -269,36 +286,21 @@ struct GameSettingsScreen: View {
         }
     }
 
-    /// The eyebrow ("App settings · the PC") over the app's name (`GameTitle`), with the prototype's text shadows, which keep
-    /// the text legible on a bright game background.
+    /// The eyebrow ("App settings · the PC") over the app's name (`GameTitle`); on a subpage the app and the tab over the page's.
     private var title: some View {
-        let shadow = colors.dark ? Color.black.opacity(0.5) : .clear
-        return VStack(alignment: .leading, spacing: stage.px(GameSettingsLayout.titleGap)) {
-            Text(L("settings_game_eyebrow", hosts.host(hostID)?.name ?? "").uppercased(with: .current))
-                .font(DelosFonts.figtree(stage.tpx(GameSettingsLayout.eyebrowSize), .bold))
-                .tracking(stage.tpx(GameSettingsLayout.eyebrowSize) * 0.06)
-                .foregroundStyle(colors.accent2Text.color)
-                .lineLimit(1)
-                .textShadow(color: shadow, radius: stage.px(12), y: stage.px(3))
-            MarqueeLabel(text: app.title, active: true)
-                .font(DelosFonts.unbounded(stage.tpx(SettingsHeaderLayout.titleSize(stage))))
-                .foregroundStyle(colors.text.color)
-                .textShadow(color: shadow, radius: stage.px(12), y: stage.px(3))
+        SettingsTitle(page: place.page, over: SettingsPageText.joined([app.title, tab.label])) {
+            EyebrowTitle(eyebrow: L("settings_game_eyebrow", hosts.host(hostID)?.name ?? ""), name: app.title)
         }
     }
 
     // MARK: List
 
-    private func list(_ rows: [SettingRow], current: SettingsTab) -> some View {
+    private func list(_ paged: PagedRows, current: SettingsSpot<SettingsTab>) -> some View {
         // Reached by the controller: the selected tab's rows only; the leaving tab's are drawn, never reached (``TabTurn``)
-        let reachable = current == tab ? rows : model.rows(tab, compact: stage.compact)
+        let rows = paged.shown, reachable = current == spot ? rows : self.rows
         return ScrollView(.vertical, showsIndicators: false) {
             SettingsRows(rows: rows, focus: focus) {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    // Settings' section headings, over the first row of each section (GameSettingsScreen.kt:300-306)
-                    if index == 0 || rows[index - 1].section != row.section {
-                        SectionHeading(label: row.section, first: index == 0)
-                    }
+                SettingsPagedRows(rows: paged) { index, row in
                     FocusItem(
                         id: row.id, model: focus, moves: SettingsHeaderLayout.rowMoves(index: index, button: Self.resetAllID),
                         menu: { model.isCustom(row.id) ? resetMenu(row) : nil },
@@ -348,7 +350,7 @@ struct GameSettingsScreen: View {
     private func capture(_ command: MenuCommand) -> Bool {
         if let popup { popup.capture(command, navigator: navigator, feedback: actions.feedback, close: closePopup); return true }
         // The tab before is still leaving: the moves wait for the new tab's rows (``TabTurn/holds(_:selected:)``)
-        if turn.holds(command, selected: tab) { return true }
+        if turn.holds(command, selected: spot) { return true }
         switch command {
         case .previousTab, .nextTab:
             select(GameSettingsModel.step(tab, by: command == .nextTab ? 1 : -1), sound: .tab)
@@ -376,9 +378,33 @@ struct GameSettingsScreen: View {
                 return false
             }
             return true
-        case .down, .accept, .back, .menu, .toastAction, .mute, .previousSubTab, .nextSubTab:
+        case .back:
+            // A subpage closes on its entry; a second B leaves
+            guard let entry = place.close() else { return false }
+            actions.feedback?.play(.back)
+            actions.feedback?.silenceNextFocus()
+            focus.focus(AnyHashable(entry))
+            return true
+        case .down, .accept, .menu, .toastAction, .mute, .previousSubTab, .nextSubTab:
             return false
         }
+    }
+
+    /// An entry opens its subpage on the first row, the switch shows the advanced rows; false: [row] is a setting.
+    private func turned(_ row: SettingRow) -> Bool {
+        if row.id == SettingsPage.advancedID {
+            place.advanced.toggle()
+            actions.feedback?.play(.toggle)
+        } else if let page = ControlsPages.of(tab).first(where: { $0.entry == row.id }) {
+            place.open(page)
+            if let first = rows.first {
+                actions.feedback?.silenceNextFocus()
+                focus.focus(AnyHashable(first.id))
+            }
+        } else {
+            return false
+        }
+        return true
     }
 
     /// Disabled rows consume the arrows without changing, as Android's `GameSettingsScreen` enabled rows do.
@@ -397,6 +423,7 @@ struct GameSettingsScreen: View {
             actions.feedback?.play(.error)
             return
         }
+        if turned(row) { return }
         // A text row opens the same dialog as in Settings and writes this app's value
         if case .text = row.value {
             openTextDialog(row)
@@ -448,6 +475,7 @@ struct GameSettingsScreen: View {
             actions.feedback?.play(.error)
             return
         }
+        if turned(row) { return }
         if model.step(row.id, by: direction) { actions.feedback?.play(row.value.changeCue) }
     }
 
@@ -608,7 +636,8 @@ private struct GameSettingsPanel: View {
     }
 
     /// The panel's source box (`.src`): a quiet frame, violet while the value is custom.
-    private func sourceBox(_ row: RowInfo?) -> some View {
+    private func sourceBox(_ info: RowInfo?) -> some View {
+        let row = info.flatMap { SettingsPage.isPart($0.row.id) ? nil : $0 }
         let custom = row?.custom ?? (count > 0)
         let tint = colors.accent3
         let icon = row == nil ? (count > 0 ? Symbols.tune : Symbols.checkCircle) : custom ? Symbols.tune : Symbols.accountCircle
@@ -675,40 +704,42 @@ struct CustomBadge: View {
 /// focused row (the controller's X resets it too).
 struct RowResetButton: View {
     let focused: Bool
+    var word = true
     let onReset: () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let tint = colors.accent3
-        #if os(iOS)
-        let visible = true
-        #else
-        let visible = focused
-        #endif
-        if visible {
-            Button(action: onReset) {
-                HStack(spacing: stage.px(10)) {
-                    SymbolView(symbol: Symbols.reset, size: touch ? 28 : 24, color: colors.accent3Text)
-                    if !touch {
-                        Text(L("row_reset"))
-                            .font(DelosFonts.figtree(stage.tpx(19), .bold))
-                            .foregroundStyle(colors.text.color)
-                            .lineLimit(1)
-                    }
-                }
-                .padding(.horizontal, stage.px(touch ? 0 : 16))
-                .frame(minWidth: stage.px(touch ? 52 : 0), minHeight: stage.px(touch ? 52 : 46))
-                .background(GlassShape(Capsule(), tint: tint.opacity(0.22), share: 1))
-                .overlay(Capsule().strokeBorder(tint.opacity(0.5).color, lineWidth: stage.px(1)))
+        let tint = colors.accent3, visible = Self.touch || focused
+        let look = HStack(spacing: stage.px(10)) {
+            SymbolView(symbol: Symbols.reset, size: Self.touch ? 28 : 24, color: colors.accent3Text)
+            if !Self.touch, word {
+                Text(L("row_reset"))
+                    .font(DelosFonts.figtree(stage.tpx(19), .bold))
+                    .foregroundStyle(colors.text.color)
+                    .lineLimit(1)
             }
-            .pressButton()
-            .fixedSize()
-            .accessibilityLabel(L("row_reset_to_profile"))
         }
+        .padding(.horizontal, stage.px(Self.touch ? 0 : 16))
+        .frame(minWidth: stage.px(Self.touch ? 52 : 0), minHeight: stage.px(Self.touch ? 52 : 46))
+        .background(GlassShape(Capsule(), tint: tint.opacity(0.22), share: 1))
+        .overlay(Capsule().strokeBorder(tint.opacity(0.5).color, lineWidth: stage.px(1)))
+        Group {
+            // On an Apple TV it only says what the controller's button does: a button of its own would take the focus
+            #if os(tvOS)
+            look
+            #else
+            Button(action: onReset) { look }.pressButton()
+            #endif
+        }
+        .fixedSize()
+        .accessibilityLabel(L("row_reset_to_profile"))
+        // On the focused row alone; its room is always kept
+        .opacity(visible ? 1 : 0)
+        .allowsHitTesting(visible)
     }
 
-    private var touch: Bool {
+    static var touch: Bool {
         #if os(iOS)
         true
         #else

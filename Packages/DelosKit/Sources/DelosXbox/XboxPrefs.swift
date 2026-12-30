@@ -54,7 +54,7 @@ package enum XboxPrefs {
 
     /// The settings, with what a console streams written the first time (the classic keys' own defaults are a PC's).
     package static func prefs() -> UserDefaults {
-        GeranosMigration.run(suite: suite)
+        StoredSettings.migrate(suite: suite)
         return prepared(UserDefaults(suiteName: suite)!)
     }
 
@@ -67,7 +67,7 @@ package enum XboxPrefs {
             prefs.set("neverh265", forKey: "video_format")
             prefs.set(false, forKey: "checkbox_enable_hdr")
             // As on PlayStation: a device without motors in its controller still plays the console's rumble
-            prefs.set(true, forKey: "checkbox_vibrate_fallback")
+            prefs.set("fallback", forKey: "list_device_vibration")
         }
         let classic = classicSize(size(prefs))
         if prefs.string(forKey: resolution) != classic { prefs.set(classic, forKey: resolution) }

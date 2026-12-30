@@ -782,11 +782,11 @@ private final class Record {
         input.scrollWheel(dx: 0, dy: 0.5, precise: true)
         #expect(sink.sent == [.highResolutionScroll(31), .highResolutionScroll(2)])
         sink.clear()
-        // Swapped axes at half and double speed
+        // Swapped axes at half speed
         input.trackpadSwapAxis = true
-        input.trackpadSensitivity = (x: 50, y: 200)
+        input.trackpadSensitivity = 50
         input.scrollWheel(dx: 10, dy: 4, precise: true)
-        #expect(sink.sent == [.highResolutionScroll(60), .highResolutionHorizontalScroll(-4)])
+        #expect(sink.sent == [.highResolutionScroll(15), .highResolutionHorizontalScroll(-4)])
         // Nothing while the menu is open
         sink.clear()
         input.paused = true

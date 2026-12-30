@@ -35,9 +35,9 @@ deletes it; nothing of MoltenVK or of PyroWave's SPIR-V is stored in this reposi
 
 ## Fonts
 
-Copied byte for byte from DELOS for Android (`app/src/main/res/font/`), where `tools/fonts/subset_fonts.py` makes them
-from verified sources; the licence files are next to them in `Packages/DelosKit/Sources/DelosUI/Resources/Licenses/`.
-`tools/fonts/sync_symbols.py` copies both icon fonts and notices and generates `Symbols.swift`, recording the exact Android source SHA-256.
+From DELOS for Android (`app/src/main/res/font/`), where `tools/fonts/subset_fonts.py` makes them
+from verified sources: the text fonts byte for byte, the icon fonts without the XBOX part's three glyphs; the licence files are next to them in `Packages/DelosKit/Sources/DelosUI/Resources/Licenses/`.
+`tools/fonts/sync_symbols.py` writes both icon fonts, copies the notices and generates `Symbols.swift`, recording the exact Android source SHA-256.
 
 | File (in `Packages/DelosKit/Sources/DelosUI/Resources/Fonts/`) | Source | Version | License | SHA-256 |
 |---|---|---|---|---|
@@ -45,8 +45,8 @@ from verified sources; the licence files are next to them in `Packages/DelosKit/
 | `figtree.ttf` | google/fonts `ofl/figtree` | same commit | OFL-1.1 | `723c2843a782299a5473cbbe9ad44b685fe0994d17a4b7dc75e4644ae695e962` |
 | `unbounded.woff2`, `figtree.woff2` (phone key page) | DELOS for Android `app/src/main/assets/phone-key/`: the two fonts above, subset with fontTools (Latin, Latin Extended, Cyrillic; Unbounded instanced at weight 600) | same commit | OFL-1.1 | `9ebcc345c4bb853b06ace2953db0bf66d53b6dc77ae66ac1263420438f2ad11b`, `977a9a86c27e5d88b5bb1e24eb55ff4e4fcab25b4a0aecc27150a178f84f16ea` |
 | `jetbrains_mono.ttf` (the statistics overlay's readings) | [google/fonts](https://github.com/google/fonts/tree/main/ofl/jetbrainsmono) `ofl/jetbrainsmono`, unmodified variable font, as in DELOS for Android | DELOS for Android `63ec36fb7` | OFL-1.1 (`JetBrainsMono-OFL.txt`) | `48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda` |
-| `phosphor_regular.ttf` (subset with input glyphs) | [phosphor-icons/web](https://github.com/phosphor-icons/web), original input artwork | `v2.1.2` plus approved local SVGs | MIT base, OFL-1.1 lettering, CC0-1.0 brand paths | `45fa35be41190030cb4983b8eb492d823d2ea79f7db9a213676ad24d75b8d7db` |
-| `phosphor_fill.ttf` (subset with input glyphs) | same sources | same versions | same component licences | `bb9f10750487c0a6873923868ecf87934f431f2749a50d1176f25b3f5956f2f0` |
+| `phosphor_regular.ttf` (subset with input glyphs) | [phosphor-icons/web](https://github.com/phosphor-icons/web), original input artwork | `v2.1.2` plus approved local SVGs | MIT base, OFL-1.1 lettering, CC0-1.0 brand paths | `718e949ca30b5ee4f6f03530e5649bcd98e930150c5aed96cc6cba53b1aa3b0d` |
+| `phosphor_fill.ttf` (subset with input glyphs) | same sources | same versions | same component licences | `9ab19ed027cbc038040917990c907af1f861e5b6d0676fcad09afeee186e0bb2` |
 
 The icon subsets add the approved Xbox, DualSense, DualShock 4, Joy-Con and Mac input controls
 from Android's `tools/fonts/controller/` and `tools/fonts/mac/`. Figtree-derived lettering retains
@@ -56,7 +56,7 @@ screen's PlayStation tab (glyph `F153`, the same path scaled into the 256 grid) 
 `Simple-Icons-CC0.txt` bundled beside the other notices. CC0 does not waive trademark rights.
 The source SHA-256 inventory remains in Android's `third_party/CHECKSUMS.sha256`.
 
-The icon fonts include the approved PS5 console and PlayStation mark. Both files were imported byte for byte from
+The icon fonts include the approved PS5 console and PlayStation mark. Both files were imported from
 `DELOS-android` integration commit `cd146fc184b0bc2a58f5c60344b2e9098651499f`; all 693 previously bundled character
 mappings remain present (707 mappings in each updated font). The PlayStation mark remains a trademark of Sony
 Interactive Entertainment Inc.; DELOS is an unofficial community app and is not affiliated with or endorsed by Sony.

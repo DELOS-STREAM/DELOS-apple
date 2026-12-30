@@ -100,4 +100,8 @@ import Testing
         #expect(at.blockTop + 34 == at.height / 2)
         #expect(at.valueTop + 20 == at.height / 2)
     }
+
+    @Test func aResetPillLosesItsWordBeforeItLiesOverTheText() {
+        #expect(RowValueFit.wholeReset(room: 600, text: 420, gap: 14, pill: 166) && !RowValueFit.wholeReset(room: 600, text: 421, gap: 14, pill: 166))
+    }
 }

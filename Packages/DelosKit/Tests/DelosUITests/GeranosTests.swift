@@ -404,7 +404,9 @@ import Testing
             StreamSettingsForm(settings: settings(values), device: phone).rows(.controls).groupedBySection().map(\.id).filter(own.contains)
         }
         #expect(rows([:]) == ["checkbox_geranos"])
-        #expect(rows([.geranos: .bool(true)]) == GeranosPrefs.keys.map(\.rawValue) + [GeranosPrefs.feelRow, GeranosPrefs.strengthRow, StreamSettingsForm.oscPreview])
+        // The usual ones, then the advanced
+        let advanced = [SettingKey.geranosDeadZone.rawValue, GeranosPrefs.feelRow, GeranosPrefs.strengthRow]
+        #expect(rows([.geranos: .bool(true)]) == GeranosPrefs.keys.map(\.rawValue).filter { !advanced.contains($0) } + [StreamSettingsForm.oscPreview] + advanced)
         #expect(!rows([.geranos: .bool(true), .geranosRumble: .bool(false)]).contains(GeranosPrefs.feelRow))
     }
 

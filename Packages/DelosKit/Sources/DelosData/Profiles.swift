@@ -128,6 +128,7 @@ public final class ProfileStore {
         specialKeys = CustomSpecialKeys(suiteName: suiteName)
         self.deleteGrace = deleteGrace
         GeranosMigration.run(defaults)
+        ControlsMigration.run(defaults)
         let stored = defaults.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(Profiles.self, from: $0) } ?? Profiles()
         profiles = stored

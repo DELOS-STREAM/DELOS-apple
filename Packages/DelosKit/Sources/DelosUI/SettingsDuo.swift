@@ -275,14 +275,14 @@ struct DuoSettingRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .duoTravel(row.element("name"), size: DuoSettings.nameSize, wraps: true)
             if let subtitle = row.productSubtitle { small(subtitle, "subtitle") }
-            if row.isBeta || row.customLine != nil {
+            if row.isBeta || row.customLine != nil || row.inside != nil {
                 HStack(spacing: stage.px(10)) {
                     if row.isBeta { BetaBadge().duoTravel(row.element("beta")) }
-                    if row.customLine != nil { CustomBadge().duoTravel(row.element("custom")) }
+                    if row.customLine != nil || row.inside != nil { CustomBadge().duoTravel(row.element("custom")) }
                 }
                 .padding(.top, stage.px(2))
             }
-            if let line = row.customLine ?? row.note { small(line, "note") }
+            if let line = row.customLine ?? row.inside ?? row.note { small(line, "note") }
         }
     }
 
@@ -447,6 +447,8 @@ struct DuoRows<Content: View>: View {
         }
         .coordinateSpace(.named(DuoRowsLayout.space))
         .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
+            let inset = rows.filter(\.inset).compactMap { anchors[$0.id] }
+            if !inset.isEmpty { GeometryReader { proxy in DuoInsetBox(frame: inset.map { proxy[$0.bounds] }.reduce(.null) { $0.union($1) }) } }
             if let on, let focused = anchors[on], let plate = anchors[DuoRowsLayout.plate] {
                 GeometryReader { DuoFocusPlate(frame: $0[plate.bounds], row: focused, shown: row != nil) }
             }
@@ -472,6 +474,24 @@ struct DuoRows<Content: View>: View {
         scroll.list = .init(offset: travel.offset, viewport: travel.viewport, room: stage.px(SettingsLayout.listRoom(stage.compact)),
                             top: stage.px(SettingsRowsRoom.top), bottom: stage.px(SettingsRowsRoom.bottom), pixels: displayScale)
         return scroll
+    }
+}
+
+/// The faint group behind a subpage's advanced rows (``InsetGroup``), where the rows are laid out one by one.
+private struct DuoInsetBox: View {
+    let frame: CGRect
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let box = frame.insetBy(dx: 0, dy: -stage.px(InsetGroupLayout.paddingY))
+        let shape = RoundedRectangle(cornerRadius: stage.px(InsetGroupLayout.radius), style: .continuous)
+        shape.fill(colors.insetFill.color)
+            .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(InsetGroupLayout.line)))
+            .frame(width: box.width, height: box.height)
+            .position(x: box.midX, y: box.midY)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -648,6 +668,8 @@ extension DuoHelp {
 
     /// A row's help without the chosen value in its first line, which its control names.
     static func text(of row: SettingRow) -> String {
+        // An entry's line stands whole under its name
+        if SettingsPage.isEntry(row.id), let line = row.line { return String(row.help.dropLast(("\n\n" + L("settings_page_now", line)).count)) }
         guard case .choice(let label, _, _) = row.value, row.help.hasPrefix(label + "\n") else { return row.help }
         return row.help.dropFirst(label.count).trimmingCharacters(in: .newlines)
     }

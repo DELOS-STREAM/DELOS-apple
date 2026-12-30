@@ -32,13 +32,8 @@ struct SettingsRowSource: Equatable, Sendable {
         (appearance.rows(tab) + shellRows(tab) + catalogRows(tab)).groupedBySection()
     }
 
-    /// The rows of every tab, which the search looks through, in the order of Android's list (`nativeSettings` + the catalog,
-    /// not sorted by tab): the appearance rows first, then the shell's other rows, then the stream settings.
-    func allRows() -> [SettingRow] {
-        SettingsSearch.appearanceOrder.flatMap { appearance.rows($0) }
-            + SettingsSearch.shellOrder.flatMap { shellRows($0) }
-            + SettingsTab.availableCases.flatMap { catalogRows($0) }
-    }
+    /// The rows of every tab, which the search looks through, tab by tab; a subpage's entry before the rows, and where they stand for their section.
+    func allRows() -> [SettingRow] { SettingsTab.availableCases.flatMap { PagedRows.searched(rows($0), ControlsPages.of($0)) } }
 
     /// The shell's own rows of [tab] besides the appearance (the rest of `nativeSettings`).
     private func shellRows(_ tab: SettingsTab) -> [SettingRow] {

@@ -1,4 +1,5 @@
 import DelosData
+import DelosInput
 import DelosMedia
 import Foundation
 import Testing
@@ -9,6 +10,11 @@ import Testing
     @Test func everyCatalogChoiceIsAcceptedByItsStoredKey() throws {
         for spec in SettingsCatalog.all {
             guard case .choice(let choices) = spec.kind else { continue }
+            // Kept with the rumble, not under a key of its own
+            if spec.id == StreamSettingsForm.rumbleDevice {
+                #expect(choices.map(\.value) == DeviceUse.allCases.map(\.rawValue))
+                continue
+            }
             let key = try #require(spec.key)
             for choice in choices { #expect(key.accepts(.text(choice.value)), "\(spec.id): \(choice.value)") }
         }
@@ -24,10 +30,10 @@ import Testing
         checkbox_enforce_display_mode checkbox_enable_hdr checkbox_enable_fullexdisplay list_audio_config checkbox_enable_audiofx checkbox_sound_on_device \
         seekbar_deadzone checkbox_multi_controller checkbox_usb_driver checkbox_usb_bind_all checkbox_mouse_emulation analog_scrolling \
         checkbox_flip_face_buttons checkbox_gamepad_touchpad_as_mouse checkbox_gamepad_motion_sensors checkbox_gamepad_motion_other_pads \
-        checkbox_gamepad_motion_fallback checkbox_force_device_motion seekbar_gyro_smoothing checkbox_enable_joyconfix checkbox_gamepad_enable_battery_report \
-        checkbox_enable_rumble list_rumble_feel controller_rumble_intensity checkbox_vibrate_fallback checkbox_enable_device_rumble seekbar_vibrate_fallback_strength \
+        list_device_motion seekbar_gyro_smoothing checkbox_enable_joyconfix checkbox_gamepad_enable_battery_report \
+        checkbox_enable_rumble list_rumble_feel controller_rumble_intensity list_device_vibration seekbar_vibrate_fallback_strength \
         mouse_mode_list checkbox_mouse_local_cursor checkbox_multi_touch_gestures checkbox_mouse_nav_buttons \
-        checkbox_absolute_mouse_mode seekbar_trackpad_sensitivity_x seekbar_trackpad_sensitivity_y checkbox_trackpad_drag_drop_vibration \
+        checkbox_absolute_mouse_mode seekbar_trackpad_sensitivity_x checkbox_trackpad_drag_drop_vibration \
         seekbar_trackpad_drag_drop_threshold checkbox_trackpad_swap_axis checkbox_force_qwerty checkbox_right_alt_as_meta \
         checkbox_ignore_synth_events checkbox_enable_commit_text checkbox_host_audio checkbox_smart_clipboard_sync \
         checkbox_smart_clipboard_sync_toast checkbox_hide_clipboard_content seekbar_keyboard_axi_opacity checkbox_system_text_keyboard \
@@ -40,8 +46,8 @@ import Testing
         checkbox_enable_keyboard checkbox_enable_clear_default_special_button checkbox_vibrate_keyboard \
         keyboard_axi_list checkbox_enable_keyboard_square option_reset_osc import_keyboard_file export_keyboard_file \
         checkbox_enable_touch_sensitivity checkbox_enable_global_touch_sensitivity checkbox_enable_touch_sensitivity_rotation_auto \
-        seekbar_touch_sensitivity_opacity_x seekbar_touch_sensitivity_opacity_y seekbar_touchpad_sensitivity_opacity \
-        seekbar_touchpad_sensitivity_y_opacity checkbox_enable_perf_overlay checkbox_enable_perf_overlay_lite seekbar_stats_size video_format \
+        seekbar_touch_sensitivity_opacity_x seekbar_touchpad_sensitivity_opacity \
+        checkbox_enable_perf_overlay checkbox_enable_perf_overlay_lite seekbar_stats_size video_format \
         list_pyrowave_chroma checkbox_unlock_fps checkbox_reduce_refresh_rate checkbox_full_range checkbox_prevent_packet_loss \
         list_languages import_special_button_file option_help_custom_keys pref_debug_info
         """.split(separator: " ").map(String.init)
@@ -217,8 +223,8 @@ import Testing
     @Test func hardwareHidesItsRows() {
         let phoneIDs = Set(StreamSettingsForm(settings: StreamSettings(), device: phone).rows(.controls).map(\.id))
         let macIDs = Set(StreamSettingsForm(settings: StreamSettings(), device: mac).rows(.controls).map(\.id))
-        #expect(phoneIDs.isSuperset(of: ["checkbox_gamepad_motion_fallback", "checkbox_geranos", "checkbox_vibrate_keyboard"]))
-        #expect(macIDs.isDisjoint(with: ["checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "checkbox_geranos",
+        #expect(phoneIDs.isSuperset(of: ["list_device_motion", "checkbox_geranos", "checkbox_vibrate_keyboard"]))
+        #expect(macIDs.isDisjoint(with: ["list_device_motion", "checkbox_geranos",
                                          "checkbox_vibrate_keyboard", "checkbox_enable_clear_default_special_button"]))
         // The touch-mouse and on-screen gamepad rows show on a touchscreen (issue #143 of DELOS for Android)
         #expect(phoneIDs.isSuperset(of: ["mouse_mode_list", "checkbox_absolute_mouse_mode",
@@ -229,7 +235,7 @@ import Testing
         // scrolls (the Mac); the absolute mouse and rumble intensity (the controller's rumble) show everywhere
         let touchRows: Set = ["mouse_mode_list", "checkbox_multi_touch_gestures", "checkbox_remember_zoom_pan", "checkbox_enable_touch_sensitivity",
                               "seekbar_touchpad_sensitivity_opacity"]
-        let trackpadRows: Set = ["seekbar_trackpad_sensitivity_x", "seekbar_trackpad_sensitivity_y", "checkbox_trackpad_swap_axis"]
+        let trackpadRows: Set = ["seekbar_trackpad_sensitivity_x", "checkbox_trackpad_swap_axis"]
         var macBook = mac
         macBook.trackpad = true
         let macBookIDs = Set(StreamSettingsForm(settings: StreamSettings(), device: macBook).rows(.controls).map(\.id))

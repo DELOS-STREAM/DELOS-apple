@@ -9,7 +9,7 @@ enum SettingsSections {
         let keys: [String]
     }
 
-    static let sections: [Section] = [
+    static let sections: [Section] = controls + [
         // SettingsLayout.kt:14-31 (owner's order, 2026-11-29): the aspect ratio first (it filters the resolutions, 2026-12-01),
         // the four basics, HDR under the codec and its PyroWave colour detail (part of the stream's format), the link test and
         // its advice, the custom values in the same order, then the rest
@@ -44,51 +44,6 @@ enum SettingsSections {
             "list_audio_config", "checkbox_enable_audiofx", "checkbox_sound_on_device", "checkbox_host_audio",
         ]),
         Section(titleKey: "settings_native_section_interface", keys: ["ui_sounds"]),
-        // The first thing in Controls (owner, 2026-12-22): on a phone the touch controls are the gamepad
-        Section(titleKey: "subtitle_geranos", keys: [
-            "checkbox_geranos", "list_geranos_layout", "list_geranos_pins", "list_geranos_main", "list_geranos_camera",
-            "seekbar_geranos_sensitivity", "checkbox_geranos_invert", "seekbar_geranos_dead_zone", "seekbar_geranos_scale",
-            "seekbar_geranos_opacity", "checkbox_geranos_toggle", "checkbox_geranos_haptics", "checkbox_geranos_rumble",
-            GeranosPrefs.feelRow, GeranosPrefs.strengthRow, "osc_preview",
-        ]),
-        Section(titleKey: "settings_section_controllers", keys: [
-            "checkbox_multi_controller", "seekbar_deadzone", "checkbox_flip_face_buttons", "checkbox_usb_driver", "checkbox_usb_bind_all",
-            "checkbox_dualsense_usb", "checkbox_enable_joyconfix", "checkbox_gamepad_enable_battery_report",
-        ]),
-        Section(titleKey: "settings_section_rumble", keys: [
-            "checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "checkbox_vibrate_fallback",
-            "checkbox_enable_device_rumble", "seekbar_vibrate_fallback_strength",
-        ]),
-        Section(titleKey: "settings_section_motion", keys: [
-            "checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_other_pads", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion",
-            "seekbar_gyro_smoothing",
-        ]),
-        Section(titleKey: "settings_section_mouse", keys: [
-            "checkbox_mouse_emulation", "analog_scrolling", "mouse_mode_list", "checkbox_absolute_mouse_mode",
-            "seekbar_trackpad_sensitivity_x", "seekbar_trackpad_sensitivity_y", "checkbox_trackpad_swap_axis",
-            "checkbox_trackpad_drag_drop_vibration", "seekbar_trackpad_drag_drop_threshold", "checkbox_enable_touch_sensitivity",
-            "checkbox_enable_global_touch_sensitivity", "checkbox_enable_touch_sensitivity_rotation_auto",
-            "seekbar_touch_sensitivity_opacity_x", "seekbar_touch_sensitivity_opacity_y", "seekbar_touchpad_sensitivity_opacity",
-            "seekbar_touchpad_sensitivity_y_opacity", "checkbox_remember_zoom_pan", "checkbox_gamepad_touchpad_as_mouse",
-            "checkbox_mouse_local_cursor", "checkbox_mouse_nav_buttons", "checkbox_multi_touch_gestures",
-        ]),
-        Section(titleKey: "settings_section_physical_keyboard", keys: [
-            "checkbox_force_qwerty", "checkbox_right_alt_as_meta", "checkbox_ignore_synth_events", "checkbox_enable_commit_text",
-        ]),
-        Section(titleKey: "settings_section_onscreen_keyboard", keys: [
-            "checkbox_system_text_keyboard", "seekbar_keyboard_axi_opacity", "checkbox_vibrate_keyboard",
-            "checkbox_enable_sticky_modifier_key_virtual_keyboard",
-        ]),
-        Section(titleKey: "settings_section_send_keys", keys: [
-            "checkbox_enable_clear_default_special_button", "import_special_button_file", "option_help_custom_keys",
-        ]),
-        Section(titleKey: "settings_section_clipboard", keys: [
-            "checkbox_smart_clipboard_sync", "checkbox_smart_clipboard_sync_toast", "checkbox_hide_clipboard_content",
-        ]),
-        Section(titleKey: "settings_native_section_stream_menu", keys: [
-            "ui_stream_menu_buttons", "ui_stream_menu_swipe",
-        ]),
-        Section(titleKey: "settings_native_section_interface", keys: ["ui_haptics"]),
         Section(titleKey: "settings_section_colors", keys: ["ui_dark", "ui_material_you", "ui_palette", "ui_match_game_colors"]),
         Section(titleKey: "settings_section_backgrounds", keys: ["ui_background", "ui_hero_background", "ui_hero_blur", "ui_hero_opacity"]),
         // Ambient mode (DELOS-android #174): between Backgrounds and Interface, as in the approved prototype
@@ -114,6 +69,13 @@ enum SettingsSections {
         Section(titleKey: "settings_native_section_game_data", keys: ["about_igdb", "about_pcgw", "about_steam", "about_hltb"]),
     ]
 
+    /// Controls, page by page (``ControlsPages``).
+    private static var controls: [Section] {
+        ControlsPages.pc.flatMap { page in
+            page.groups.map { Section(titleKey: $0.titleKey ?? page.labelKey, keys: $0.keys) } + [Section(titleKey: "debug_advanced_label", keys: page.advanced)]
+        }
+    }
+
     private static let places: [String: (titleKey: String, order: Int)] = {
         var map: [String: (String, Int)] = [:]
         var order = 0
@@ -128,6 +90,7 @@ enum SettingsSections {
 
     /// Where Android shows the row [id]: its section title and its place in the presentation order, nil if not listed.
     static func place(_ id: String) -> (title: String, order: Int)? {
-        places[id].map { (L($0.titleKey), $0.order) }
+        // The rows of two pages never share a section: "Advanced" is a page's own
+        places[id].map { (SettingsPageText.way(id, ControlsPages.pc) ?? L($0.titleKey), $0.order) }
     }
 }

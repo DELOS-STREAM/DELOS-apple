@@ -256,8 +256,7 @@ private func press(_ sink: any StreamInputSink, _ button: MouseButton, _ pressed
     private let referenceHeight: Int
     private let view: @MainActor () -> TouchViewSize
     private let absoluteMouseMode: Bool
-    private let sensitivityX: Int
-    private let sensitivityY: Int
+    private let sensitivity: Int
     private let timers: TouchTimers<Timer>
 
     private var lastTouchX = 0, lastTouchY = 0
@@ -272,10 +271,10 @@ private func press(_ sink: any StreamInputSink, _ button: MouseButton, _ pressed
     private var pointerCount = 0
     private var maxPointerCountInGesture = 0
 
-    /// `sensitivityX`/`Y`: percent (`seekbar_touchpad_sensitivity_opacity`, `_y_opacity`).
+    /// `sensitivity`: percent (`seekbar_touchpad_sensitivity_opacity`).
     public init(
         sink: any StreamInputSink, actionIndex: Int, referenceWidth: Int, referenceHeight: Int,
-        view: @escaping @MainActor () -> TouchViewSize, absoluteMouseMode: Bool, sensitivityX: Int, sensitivityY: Int,
+        view: @escaping @MainActor () -> TouchViewSize, absoluteMouseMode: Bool, sensitivity: Int,
         scheduler: any TouchScheduler
     ) {
         self.sink = sink
@@ -284,8 +283,7 @@ private func press(_ sink: any StreamInputSink, _ button: MouseButton, _ pressed
         self.referenceHeight = referenceHeight
         self.view = view
         self.absoluteMouseMode = absoluteMouseMode
-        self.sensitivityX = sensitivityX
-        self.sensitivityY = sensitivityY
+        self.sensitivity = sensitivity
         timers = TouchTimers(scheduler)
     }
 
@@ -384,8 +382,8 @@ private func press(_ sink: any StreamInputSink, _ button: MouseButton, _ pressed
                 deltaX: Int16(clamping: deltaX), deltaY: Int16(clamping: deltaY), referenceWidth: Int16(clamping: size.width),
                 referenceHeight: Int16(clamping: size.height))
         } else {
-            let dx = Int16(clamping: Int((Double(deltaX) * Double(sensitivityX) * 0.01).rounded(.towardZero)))
-            let dy = Int16(clamping: Int((Double(deltaY) * Double(sensitivityY) * 0.01).rounded(.towardZero)))
+            let dx = Int16(clamping: Int((Double(deltaX) * Double(sensitivity) * 0.01).rounded(.towardZero)))
+            let dy = Int16(clamping: Int((Double(deltaY) * Double(sensitivity) * 0.01).rounded(.towardZero)))
             try? sink.sendMouseMove(deltaX: dx, deltaY: dy)
         }
         // Deltas the scaling rounded to zero wait until they are not, so frequent small reports still move
@@ -430,8 +428,7 @@ private func press(_ sink: any StreamInputSink, _ button: MouseButton, _ pressed
     private let sink: any StreamInputSink
     private let timers: TouchTimers<Timer>
     private let swapAxis: Bool
-    private let sensitivityX: Double
-    private let sensitivityY: Double
+    private let sensitivity: Double
 
     private var pendingDeltaX = 0.0, pendingDeltaY = 0.0
     private var lastTouchX = 0, lastTouchY = 0
@@ -452,16 +449,15 @@ private func press(_ sink: any StreamInputSink, _ button: MouseButton, _ pressed
     private var lastMoveTime: Int64 = 0
     private var isScrollTransitioning = false
 
-    /// `sensitivityX`/`Y` in percent (−200…200); the touch screen's own contexts use 100 and no swap.
+    /// `sensitivity` in percent (−200…200); the touch screen's own contexts use 100 and no swap.
     public init(
-        sink: any StreamInputSink, actionIndex: Int, swapAxis: Bool = false, sensitivityX: Int = 100, sensitivityY: Int = 100,
+        sink: any StreamInputSink, actionIndex: Int, swapAxis: Bool = false, sensitivity: Int = 100,
         scheduler: any TouchScheduler
     ) {
         self.sink = sink
         self.actionIndex = actionIndex
         self.swapAxis = swapAxis
-        self.sensitivityX = Double(sensitivityX) / 100
-        self.sensitivityY = Double(sensitivityY) / 100
+        self.sensitivity = Double(sensitivity) / 100
         timers = TouchTimers(scheduler)
     }
 
@@ -653,8 +649,8 @@ private func press(_ sink: any StreamInputSink, _ button: MouseButton, _ pressed
         var deltaY = Double(swapAxis ? rawDeltaX : rawDeltaY)
         let absDeltaX = abs(swapAxis ? rawDeltaY : rawDeltaX)
         let absDeltaY = abs(swapAxis ? rawDeltaX : rawDeltaY)
-        deltaX = Double(Float(deltaX * precision) * Float(sensitivityX))
-        deltaY = Double(Float(deltaY * precision) * Float(sensitivityY))
+        deltaX = Double(Float(deltaX * precision) * Float(sensitivity))
+        deltaY = Double(Float(deltaY * precision) * Float(sensitivity))
         // The velocity of a flick, smoothed
         if deltaTime > 0, confirmedMove || confirmedDrag {
             let currentX = deltaX / Double(deltaTime), currentY = deltaY / Double(deltaTime)

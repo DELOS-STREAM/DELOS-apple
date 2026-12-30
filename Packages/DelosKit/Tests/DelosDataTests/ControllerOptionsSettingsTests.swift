@@ -12,11 +12,11 @@ import Testing
         settings.set(.gyroSmoothing, .int(40))
         settings.set(.rightAltAsMeta, .bool(true))
         settings.set(.mouseNavButtons, .bool(true))
-        settings.set(.gamepadMotionFallback, .bool(true))
+        settings.set(.deviceMotion, .text("always"))
         settings.set(.gamepadMotionOtherPads, .bool(true))
         let options = ControllerOptions(settings: settings)
         #expect(options.deadzonePercent == -7 && !options.multiController && options.scrollStick == .left)
         #expect(options.gyroSmoothing == 40 && options.rightAltAsMeta && options.mouseNavButtons)
-        #expect(options.motionFallbackToDevice && options.mouseEmulation && options.batteryReport && options.motionOtherPads)
+        #expect(options.deviceMotion == .always && options.mouseEmulation && options.batteryReport && options.motionOtherPads)
     }
 }

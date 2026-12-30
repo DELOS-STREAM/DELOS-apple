@@ -125,6 +125,9 @@ enum DemoHarness {
     }
 
     /// The separate suite the demo's profiles and PCs live in: the app's own data is never read or written.
+    /// `-DelosSettingsPage <key>`: Settings opens the subpage with that row, its advanced rows shown when it is one of them.
+    static var settingsPage: String? { UserDefaults.standard.string(forKey: "DelosSettingsPage") }
+
     static let suite = "io.github.meitoncz.delos.demo"
 
     @MainActor static func seed(hosts: HostStore, profiles: ProfileStore) {
@@ -274,6 +277,7 @@ enum DemoHarness {
         default:
             if screen.hasPrefix("settings"), let tab = SettingsTab.allCases.first(where: { "\($0)" == screen.split(separator: ":").last.map(String.init) }) {
                 navigator.openHome(hostID: hostID)
+                SettingsSession.shared.tab = tab
                 navigator.openFromNavigation(.settings, focus: SettingsScreen.firstRow(tab))
             }
         }

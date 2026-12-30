@@ -2,11 +2,6 @@
 import DelosXbox
 import Foundation
 
-extension Symbols {
-    /// The crown of the plan, and a grid's own mark (Android `Symbols.PLAN`, `GRID_VIEW`).
-    static let plan = themeFantasy, gridView = viewCompact
-}
-
 /// The service's own choices of games (`XboxCloudCatalog.kt`).
 enum CloudShelf: CaseIterable, Sendable {
     case all, new, leaving, popular, recent

@@ -4,14 +4,14 @@ extension StreamSettingsForm {
     static let rumbleEnabled = "checkbox_enable_rumble"
     static let rumbleFeel = "list_rumble_feel"
     static let rumbleIntensity = "controller_rumble_intensity"
-    static let rumbleFallback = "checkbox_vibrate_fallback"
-    static let rumbleDevice = "checkbox_enable_device_rumble"
+    static let rumbleDevice = "list_device_vibration"
     static let rumbleStrength = "seekbar_vibrate_fallback_strength"
 
     var rumbleRows: [SettingRow] {
         let config = settings.rumble
         let presets = RumblePreset.allCases
         // The advanced edits of Debug info read Custom; picking a preset replaces them
+        let uses = SettingsCatalog.deviceVibration, device = DeviceUse.allCases.firstIndex(of: config.device) ?? 0
         let feel = config.activePreset.map { L($0.labelKey) } ?? L("debug_preset_custom")
         func toggle(_ id: String, icon: String, title: String, help: String, value: Bool, enabled: Bool = true) -> SettingRow {
             SettingRow(id: id, tab: .controls, section: L("category_gamepad_settings"), icon: icon,
@@ -30,14 +30,15 @@ extension StreamSettingsForm {
                 label: L("title_controller_rumble_intensity"),
                 value: .slider(value: config.controllerIntensity, range: RumbleConfiguration.intensityRange, step: 5, divisor: 1, unit: "%"),
                 help: L("help_controller_rumble_intensity"), enabled: config.enabled),
-            toggle(Self.rumbleFallback, icon: Symbols.deviceVibration, title: "title_checkbox_vibrate_fallback", help: "help_checkbox_vibrate_fallback",
-                value: config.deviceFallback, enabled: config.enabled),
-            toggle(Self.rumbleDevice, icon: Symbols.deviceForce, title: "title_device_rumble", help: "help_checkbox_enable_device_rumble",
-                value: config.deviceEnabled, enabled: config.enabled && config.deviceFallback),
+            SettingRow(id: Self.rumbleDevice, tab: .controls, section: L("category_gamepad_settings"), icon: Symbols.deviceVibration,
+                label: L("title_device_vibration"),
+                value: .choice(label: uses[device].label, options: uses.map(\.label), selected: device),
+                help: Self.details(value: uses[device].label, explanation: uses[device].help, unavailable: false, about: L("help_list_device_vibration")),
+                enabled: config.enabled),
             SettingRow(id: Self.rumbleStrength, tab: .controls, section: L("category_gamepad_settings"), icon: Symbols.strength,
                 label: L("title_seekbar_vibrate_fallback_strength"),
                 value: .slider(value: config.deviceStrength, range: 1...200, step: 1, divisor: 1, unit: "%"),
-                help: L("help_seekbar_vibrate_fallback_strength"), enabled: config.enabled && config.deviceFallback),
+                help: L("help_seekbar_vibrate_fallback_strength"), enabled: config.enabled && config.device != .off),
         ]
     }
 
@@ -52,9 +53,10 @@ extension StreamSettingsForm {
             let next = ((index + direction) % options + options) % options
             if presets.indices.contains(next) { settings.rumble.applyPreset(presets[next]) }
         case Self.rumbleIntensity where settings.rumble.enabled: settings.rumble.controllerIntensity += direction * 5
-        case Self.rumbleFallback where settings.rumble.enabled: settings.rumble.deviceFallback.toggle()
-        case Self.rumbleDevice where settings.rumble.enabled && settings.rumble.deviceFallback: settings.rumble.deviceEnabled.toggle()
-        case Self.rumbleStrength where settings.rumble.enabled && settings.rumble.deviceFallback:
+        case Self.rumbleDevice where settings.rumble.enabled:
+            let uses = DeviceUse.allCases, index = uses.firstIndex(of: settings.rumble.device) ?? 0
+            settings.rumble.device = uses[((index + direction) % uses.count + uses.count) % uses.count]
+        case Self.rumbleStrength where settings.rumble.enabled && settings.rumble.device != .off:
             settings.rumble.deviceStrength += direction
         default: break
         }

@@ -53,6 +53,12 @@ enum RowValueFit {
     /// [room]: the row stacks. Any one unit for all four.
     static func under(room: Double, name: Double, value: Double, gap: Double) -> Bool { name + gap + value > room }
 
+    /// From a custom row's reset pill to the value and to the text before it, stage px.
+    static let resetGap = 14.0
+
+    /// Whether a custom row's reset pill with its word ([pill] wide) stands [gap] after the text ([text] wide) in the [room] left of the value.
+    static func wholeReset(room: Double, text: Double, gap: Double, pill: Double) -> Bool { text + gap + pill <= room }
+
     /// Where a one-line row puts its parts (``oneLine(block:value:extra:lineMin:)``): its height, the text column's top and the value's
     /// top, all from the row's top (Android RowValueFit.kt `OneLine`).
     struct OneLine: Equatable {
@@ -106,6 +112,10 @@ struct RowBodyLayout: Layout {
     /// (``RowValueFit/nameLines``) adds its second line to it, so the row keeps the insets it has with the name on one line
     /// (Rows.kt `oneLineRow` `lineMin`).
     var minHeight: CGFloat = 0
+    /// From the reset pill to what is beside it. A custom row's pill comes twice after the other parts, with its word and without it: where the text leaves
+    /// the room it has its word; where the word would lie over the text it is the icon and the button's glyph alone and the text gives it that room, focused
+    /// or not, so nothing moves when the focus arrives (Rows.kt `ResetSlots`).
+    var resetGap: CGFloat = 0
 
     private func arrange(_ proposed: CGFloat?, _ subviews: Subviews) -> (size: CGSize, frames: [CGRect]) {
         let chips = subviews[0], name = subviews[1], value = subviews[2], notes = subviews[3]
@@ -113,7 +123,18 @@ struct RowBodyLayout: Layout {
         let width = proposed ?? (name.sizeThatFits(.unspecified).width + gap + valueIdeal.width)
         // The value hugs its content (a choice's label never spreads its arrows apart), never wider than the row
         let valueSize = value.sizeThatFits(ProposedViewSize(width: min(valueIdeal.width, width), height: nil))
-        let textWidth = max(width - valueSize.width - gap, 0)
+        let free = max(width - valueSize.width - gap, 0)
+        var textWidth = free, pills: [CGRect] = []
+        if subviews.count > 5 {
+            let sizes = subviews[4...5].map { $0.sizeThatFits(.unspecified) }
+            let text = max(name.sizeThatFits(.unspecified).width, notes.sizeThatFits(.unspecified).width)
+            let whole = RowValueFit.wholeReset(room: free, text: text, gap: resetGap, pill: sizes[0].width)
+            if !whole { textWidth = max(free - sizes[1].width - resetGap, 0) }
+            // The other one is out of sight
+            pills = sizes.enumerated().map { i, size in
+                CGRect(x: (i == 0) == whole ? free + gap - resetGap - size.width : -100_000, y: 0, width: size.width, height: size.height)
+            }
+        }
         let c = chips.sizeThatFits(ProposedViewSize(width: textWidth, height: nil))
         let n = name.sizeThatFits(ProposedViewSize(width: textWidth, height: nil))
         let o = notes.sizeThatFits(ProposedViewSize(width: textWidth, height: nil))
@@ -129,7 +150,7 @@ struct RowBodyLayout: Layout {
             CGRect(x: 0, y: top + chipsH, width: textWidth, height: n.height),
             CGRect(x: width - valueSize.width, y: at.valueTop, width: valueSize.width, height: valueSize.height),
             CGRect(x: 0, y: top + column - o.height, width: textWidth, height: o.height),
-        ])
+        ] + pills.map { $0.offsetBy(dx: 0, dy: at.valueTop + (valueSize.height - $0.height) / 2) })
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

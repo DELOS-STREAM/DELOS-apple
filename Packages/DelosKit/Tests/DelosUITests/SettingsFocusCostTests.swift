@@ -72,7 +72,10 @@ import Testing
     /// The tab's own rows show, not those of the tab the search was opened from.
     @Test func aResultOfAnotherTabOpensThatTabsRows() async {
         let (shell, focus) = await search()
-        focus.focus(AnyHashable(SettingsSearchView.resultID(AppearanceForm.theme)))
+        // Far down the results, it is made as the focus gets there
+        let theme = AnyHashable(SettingsSearchView.resultID(AppearanceForm.theme))
+        focus.focus(theme)
+        await shell.host.until { focus.registeredFrames[theme] != nil }
         shell.letGatesPass()
         shell.press(.accept)
         #expect(await shell.waitFor(AnyHashable(AppearanceForm.theme)))

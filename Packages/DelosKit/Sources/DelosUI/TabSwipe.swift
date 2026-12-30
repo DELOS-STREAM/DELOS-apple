@@ -173,12 +173,12 @@ extension View {
     /// touch only (iPhone, iPad): never on Apple TV or with the Mac's pointer; the turn is drawn everywhere. Put it on the content's
     /// area only (under the header), so the tabs themselves stay tappable and scrollable, and around its scroll view: inside of one the
     /// drag takes every touch from the scroll. [starts]: whether a finger put down there (global points) may swipe; a row that scrolls
-    /// sideways keeps its own.
+    /// sideways keeps its own. [depth]: how far inside its tab a view is, for a tab with subpages: deeper comes in from the right.
     func tabSwipe<Tab: Hashable>(
-        turn: TabTurn<Tab>, selected: Tab, place: @escaping (Tab) -> Int, count: Int, wraps: Bool = true,
+        turn: TabTurn<Tab>, selected: Tab, place: @escaping (Tab) -> Int, count: Int, wraps: Bool = true, depth: @escaping (Tab) -> Int = { _ in 0 },
         canStep: @escaping (Int) -> Bool = { _ in true }, starts: @escaping (CGPoint) -> Bool = { _ in true }, onStep: @escaping (Int) -> Void
     ) -> some View {
-        modifier(TabSwipeModifier(turn: turn, selected: selected, place: place, count: count, wraps: wraps, canStep: canStep, starts: starts, onStep: onStep))
+        modifier(TabSwipeModifier(turn: turn, selected: selected, place: place, count: count, wraps: wraps, depth: depth, canStep: canStep, starts: starts, onStep: onStep))
     }
 }
 
@@ -188,6 +188,7 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
     let place: (Tab) -> Int
     let count: Int
     let wraps: Bool
+    let depth: (Tab) -> Int
     let canStep: (Int) -> Bool
     let starts: (CGPoint) -> Bool
     let onStep: (Int) -> Void
@@ -200,7 +201,9 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
         content
             .onChange(of: selected) { _, next in
                 guard next != turn.shown || turn.fade < 1 else { return }
-                let travel = TabSwipe.travel(from: place(turn.shown), to: place(next), count: count, wraps: wraps, hint: turn.hint)
+                let from = place(turn.shown), to = place(next)
+                let hint = turn.hint != 0 || from != to ? turn.hint : depth(next) - depth(turn.shown)
+                let travel = TabSwipe.travel(from: from, to: to, count: count, wraps: wraps, hint: hint)
                 turn.hint = 0
                 turn.select(next, travel: travel, look: TabSwipe.look(reducedMotion: reduceMotion), distance: stage.px(Motion.infoSlide))
             }

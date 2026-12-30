@@ -32,11 +32,13 @@ import Testing
 
     /// Walks the tab's rows from its first to its last and back: each focused row lies inside the list, the last one with the
     /// list scrolled to its end (more room under it than the scroll's margin), the first one where it opened.
-    private func walk(_ shell: ShellHarness, _ name: String) async {
+    private func walk(_ shell: ShellHarness, _ name: String, heading: Bool = true) async {
         let scale = shell.host.stage.scale
         let after = SettingsLayout.listRoom(shell.host.stage.compact) * scale
         guard let first = frame(shell) else { Issue.record("\(name): no focused row"); return }
-        #expect(first.row.minY - first.list.minY >= SettingsLayout.sectionHeading * scale - 1, "\(name): the first row opens under its heading")
+        // A tab's entries and a page named after its rows have no heading
+        let over = heading ? SettingsLayout.sectionHeading : SettingsRowsRoom.top
+        #expect(first.row.minY - first.list.minY >= over * scale - 1, "\(name): the first row opens under its heading")
         var last = first
         while true {
             let was = shell.focused
@@ -68,9 +70,66 @@ import Testing
         await layout(shell)
         #expect(frame(shell)?.row == opened?.row, "\(d.name): the list did not scroll when it opened")
         for tab in PlayStationSettingsScreen.tabSections.indices {
-            await walk(shell, "\(d.name) PS tab \(tab)")
+            await walk(shell, "\(d.name) PS tab \(tab)", heading: tab != 3)
             shell.press(.nextTab)
             await layout(shell)
+        }
+    }
+
+    /// Controls: an entry opens its page on the first row, the switch opens the advanced rows under it, and B leads back to the entry and then out.
+    @Test(arguments: devices) func aSubpageOpensItsAdvancedRowsAndBackLeadsToItsEntry(_ d: TestDevice) async throws {
+        let shell = ShellHarness(device: d, root: .settings)
+        await shell.host.until { shell.focused == SettingsScreen.firstRow(.stream) && frame(shell) != nil }
+        shell.letGatesPass()
+        shell.press(.nextTab)
+        shell.press(.nextTab)
+        shell.press(.nextTab)
+        await layout(shell)
+        #expect(shell.focused == ControlsPages.pc[0].entry)
+        await walk(shell, "\(d.name) Controls", heading: false)
+        let mouse = try #require(ControlsPages.pc.first { $0.id == ControlsPages.mouse })
+        while shell.focused != mouse.entry {
+            let was = shell.focused
+            shell.press(.down)
+            try #require(shell.focused != was, "\(d.name): the entry is there")
+        }
+        await layout(shell)
+        shell.press(.accept)
+        await layout(shell)
+        #expect(shell.focused.map(mouse.keys.contains) == true, "\(d.name): on the page's first row, \(shell.focused ?? "")")
+        while shell.focused != SettingsPage.advancedID {
+            let was = shell.focused
+            shell.press(.down)
+            try #require(shell.focused != was)
+        }
+        await layout(shell)
+        shell.press(.down)
+        #expect(shell.focused == SettingsPage.advancedID, "\(d.name): closed, nothing is under the switch")
+        shell.press(.accept)
+        await layout(shell)
+        #expect(shell.focused == SettingsPage.advancedID, "\(d.name): the focus stays on the switch")
+        shell.press(.down)
+        #expect(shell.focused.map(mouse.advanced.contains) == true, "\(d.name): open, the rows follow")
+        await walkDown(shell, d.name)
+        #expect(shell.focused == mouse.advanced.last, "\(d.name)")
+        shell.press(.back)
+        await layout(shell)
+        #expect(shell.focused == mouse.entry, "\(d.name): back on the entry")
+        let now = try #require(frame(shell))
+        #expect(now.row.minY >= now.list.minY - 1 && now.row.maxY <= now.list.maxY + 1, "\(d.name): which is in sight")
+        shell.press(.previousTab)
+        shell.press(.nextTab)
+        await layout(shell)
+        #expect(shell.focused == ControlsPages.pc[0].entry, "\(d.name): Controls opens at its entries again")
+    }
+
+    private func walkDown(_ shell: ShellHarness, _ name: String) async {
+        while true {
+            let was = shell.focused
+            shell.press(.down)
+            await layout(shell)
+            guard shell.focused != was, let now = frame(shell) else { break }
+            #expect(now.row.minY >= now.list.minY - 1 && now.row.maxY <= now.list.maxY + 1, "\(name): \(shell.focused ?? "") inside the list")
         }
     }
 

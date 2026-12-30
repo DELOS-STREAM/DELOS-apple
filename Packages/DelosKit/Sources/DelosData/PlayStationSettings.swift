@@ -31,7 +31,7 @@ public final class PlayStationSettings {
             "ps_audio_buffer": "low", "ps_gyro_aim": "off",
             "ps_gyro_aim_h": 100, "ps_gyro_aim_v": 180, "ps_touchscreen_touchpad": true,
             "frame_pacing": "latency", "checkbox_enable_rumble": true, "list_rumble_feel": "ORIGINAL",
-            "checkbox_vibrate_fallback": true, "seekbar_vibrate_fallback_strength": 100, "ps_sound_on_device": true,
+            "list_device_vibration": DeviceUse.fallback.rawValue, "seekbar_vibrate_fallback_strength": 100, "ps_sound_on_device": true,
             "ps_metered_bitrate": Self.meteredBitrateDefaultKbps, "ps_metered_auto_bitrate": true, "ps_internet_handover": false
         ])
         if let old = defaults.string(forKey: "ps_gyro_aim_sensitivity") {
@@ -51,8 +51,8 @@ public final class PlayStationSettings {
     /// The PS5's store (`ps_settings`, every console's before #180) or the PS4's (`ps_settings_ps4`), which starts as a copy
     /// of the PS5's with a PS4's picture: 720p (1080p needs a PS4 Pro), H.264, no HDR, the 720p bitrate (Android `seedPs4`).
     nonisolated public static func defaults(ps5: Bool, ps5Suite: String = "ps_settings", ps4Suite: String = "ps_settings_ps4") -> UserDefaults {
-        GeranosMigration.run(suite: ps5Suite)
-        if !ps5 { GeranosMigration.run(suite: ps4Suite) }
+        StoredSettings.migrate(suite: ps5Suite)
+        if !ps5 { StoredSettings.migrate(suite: ps4Suite) }
         guard !ps5 else { return UserDefaults(suiteName: ps5Suite)! }
         let ps4 = UserDefaults(suiteName: ps4Suite)!
         // Its own stored values only: the registered defaults are the whole process's
@@ -211,7 +211,7 @@ public final class PlayStationSettings {
         stream.rumble.enabled = bool("checkbox_enable_rumble")
         stream.rumble.profile = RumblePreset(rawValue: string("list_rumble_feel")) ?? .original
         stream.rumble.controllerIntensity = integer("controller_rumble_intensity")
-        stream.rumble.deviceFallback = bool("checkbox_vibrate_fallback")
+        stream.rumble.device = DeviceUse(rawValue: string("list_device_vibration")) ?? .off
         stream.rumble.deviceStrength = integer("seekbar_vibrate_fallback_strength")
         stream.set(.touchMode, .text(String(TouchMode.multiTouch.rawValue)))
         return stream

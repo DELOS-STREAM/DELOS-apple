@@ -33,11 +33,8 @@ public struct ControllerOptions: Sendable, Equatable {
     /// A controller that is not a PlayStation one sends its motion sensors too, and the PC then sees it as a PlayStation
     /// one (`checkbox_gamepad_motion_other_pads`, off; ``PadArrival``).
     public var motionOtherPads = false
-    /// Player 1 uses this device's motion sensors when its controller has none (`checkbox_gamepad_motion_fallback`, off).
-    public var motionFallbackToDevice = false
-    /// With the fallback on, player 1 uses this device's sensors even when its controller has its own
-    /// (`checkbox_force_device_motion`, off).
-    public var forceDeviceMotion = false
+    /// When player 1 uses this device's motion sensors (`list_device_motion`, off).
+    public var deviceMotion = DeviceUse.off
     /// Gyro smoothing, 0 (off) … 100 (`seekbar_gyro_smoothing`, 0; ``GyroSmoother``).
     public var gyroSmoothing = GyroSmoother.off
     /// The controllers' battery reaches the PC (`checkbox_gamepad_enable_battery_report`, on).
@@ -49,4 +46,13 @@ public struct ControllerOptions: Sendable, Equatable {
     public var mouseNavButtons = false
 
     public init() {}
+}
+
+/// When this device's own part does what a controller's would: its motor plays the game's rumble, its motion sensors answer the game
+/// (`PreferenceConfiguration.DEVICE_*`).
+public enum DeviceUse: String, Codable, CaseIterable, Sendable {
+    /// `fallback`: where the controller cannot.
+    case off, fallback, always
+
+    public init(fallback: Bool, always: Bool) { self = always ? .always : fallback ? .fallback : .off }
 }

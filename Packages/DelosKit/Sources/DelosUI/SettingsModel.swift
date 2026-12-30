@@ -146,6 +146,12 @@ struct SettingRow: Identifiable, Equatable {
     var gpuFit: GpuFitNote? = nil
     /// A bar before a fact (`RowValue.Info(progress)`), 0 to 1.
     var progress: Double? = nil
+    /// The second line of a subpage's entry (its main values) and of the switch over the advanced rows (their names; ``PagedRows``).
+    var line: String? = nil
+    /// What an app has of its own behind this row (a subpage's entry): the CUSTOM badge with this after it (Rows.kt `custom`).
+    var inside: String? = nil
+    /// One of a subpage's advanced rows, which stand in an inset group.
+    var inset = false
 }
 
 /// A slider segment ends at this value; the next segment starts there.
@@ -245,7 +251,7 @@ struct StreamDevice: Equatable, Sendable {
         // Ignoring the benchmark's limits only means something where DELOS Pearl or DELOS Tide can run (SettingsCapabilities.kt:138-139)
         case SettingKey.ignoreGpuFit.rawValue: return !upscaler
         case SettingKey.pyroWaveChroma.rawValue: return !pyroWave
-        case SettingKey.gamepadMotionFallback.rawValue, SettingKey.forceDeviceMotion.rawValue: return !deviceMotion
+        case SettingKey.deviceMotion.rawValue: return !deviceMotion
         case SettingKey.enablePip.rawValue: return !pictureInPicture
         // Camera cutout only on a screen that has one (Android SettingsCapabilities.kt, #166)
         case SettingKey.displayCutout.rawValue: return cutoutFree == nil
@@ -255,10 +261,10 @@ struct StreamDevice: Equatable, Sendable {
         case SettingKey.enableCommitText.rawValue: return !touchscreen
         // What a finger does on the screen (Android's touch-only rows, hidden without a touchscreen)
         case SettingKey.touchMode.rawValue, SettingKey.multiTouchGestures.rawValue, SettingKey.rememberZoomPan.rawValue: return !touchscreen
-        case SettingKey.trackpadSensitivityX.rawValue, SettingKey.trackpadSensitivityY.rawValue, SettingKey.trackpadSwapAxis.rawValue:
+        case SettingKey.trackpadSensitivity.rawValue, SettingKey.trackpadSwapAxis.rawValue:
             return !touchscreen && !trackpad
         // Rumble intensity scales the controller's rumble, not the device's motor: shown everywhere (Android)
-        case "checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_enable_device_rumble", "list_rumble_feel",
+        case "list_device_vibration", "seekbar_vibrate_fallback_strength", "list_rumble_feel",
              SettingKey.vibrateKeyboard.rawValue, SettingKey.geranosHaptics.rawValue,
              SettingKey.geranosRumble.rawValue:
             return !haptics
@@ -633,6 +639,8 @@ struct StreamSettingsForm: Equatable {
             row = SettingRow(
                 id: spec.id, tab: spec.tab, section: spec.section, icon: spec.icon, label: spec.label,
                 value: .toggle(spec.key.map(settings.bool) ?? false), help: details(spec, value: nil, explanation: nil))
+        case .choice where spec.id == Self.rumbleDevice:
+            row = typedRow(spec)
         case .choice where spec.id == SettingKey.upscalerSupersampling.rawValue:
             row = supersamplingRow(spec)
         case .choice:
@@ -666,8 +674,8 @@ struct StreamSettingsForm: Equatable {
         return row
     }
 
-    /// The rows with a field of their own in ``StreamSettings``. The five rumble rows (`checkbox_enable_rumble`,
-    /// `list_rumble_feel`, `checkbox_vibrate_fallback`, `checkbox_enable_device_rumble`, `seekbar_vibrate_fallback_strength`)
+    /// The rows with a field of their own in ``StreamSettings``. The rumble rows (`checkbox_enable_rumble`,
+    /// `list_rumble_feel`, `list_device_vibration`, `seekbar_vibrate_fallback_strength`)
     /// belong to the rumble settings (`StreamSettings.rumble`), which build them in this slot; the language row is
     /// ``AppLanguageSetting``'s.
     private func typedRow(_ spec: CatalogSpec) -> SettingRow? {
@@ -682,7 +690,7 @@ struct StreamSettingsForm: Equatable {
         case Self.hostAudio: toggleRow(spec, settings.playAudioOnHost)
         case Self.perfOverlay: toggleRow(spec, settings.statisticsOverlay.isShown)
         case Self.perfOverlayLite: toggleRow(spec, settings.statisticsOverlay == .compact)
-        case Self.rumbleEnabled, Self.rumbleFeel, Self.rumbleFallback, Self.rumbleDevice, Self.rumbleStrength:
+        case Self.rumbleEnabled, Self.rumbleFeel, Self.rumbleDevice, Self.rumbleStrength:
             rumbleRows.first { $0.id == spec.id }
         default: nil
         }
@@ -890,11 +898,12 @@ struct StreamSettingsForm: Equatable {
 
     /// Whether a gyroscope source is on, which Gyro smoothing acts on (`gyroSourceEnabled`): the gamepad's sensors
     /// (GameController reads them on every supported system) or the device's own.
-    var gyroSourceOn: Bool { settings.bool(.gamepadMotionSensors) || settings.bool(.gamepadMotionFallback) }
+    var gyroSourceOn: Bool { settings.bool(.gamepadMotionSensors) || settings.text(.deviceMotion) != DeviceUse.off.rawValue }
 
     /// A row's value as a dependency sees it: on, or not empty.
     private func dependencyValue(_ spec: CatalogSpec) -> Bool {
         if spec.id == Self.perfOverlay { return settings.statisticsOverlay.isShown }
+        if spec.id == Self.rumbleDevice { return settings.rumble.device != .off }
         guard let key = spec.key else { return true }
         switch settings.value(key) {
         case .bool(let on): return on
@@ -1094,6 +1103,7 @@ struct StreamSettingsForm: Equatable {
         case Self.statsPosition: if StatsPosition.allCases.indices.contains(index) { settings.set(.statsPosition, .text(StatsPosition.allCases[index].rawValue)) }
         case Self.rumbleFeel where settings.rumble.enabled, GeranosPrefs.feelRow where settings.rumble.enabled:
             if RumblePreset.allCases.indices.contains(index) { settings.rumble.applyPreset(RumblePreset.allCases[index]) }
+        case Self.rumbleDevice where settings.rumble.enabled: if DeviceUse.allCases.indices.contains(index) { settings.rumble.device = DeviceUse.allCases[index] }
         // "Not set"; "Record buttons" is the screen's (it opens the recording)
         case Self.menuButtons: if index == 0 { settings.streamMenuButtons = [] }
         default:
