@@ -5,6 +5,12 @@ import Testing
 /// ``AudioCatchUp`` in front of the real ring, between a network that delivers packets and an output that takes blocks of 4 ms,
 /// on simulated clocks (`AudioCatchUpTest.kt` of DELOS for Android).
 struct AudioCatchUpTests {
+    /// The same stalls in every run.
+    private struct Seeded {
+        var state: UInt64
+        mutating func next() -> UInt64 { state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407; return state >> 33 }
+    }
+
     private static let rate = 48000
 
     /// What a replay heard: the times the output ran dry, the lowest backlog per second, the packets changed and the sound.
@@ -114,6 +120,73 @@ struct AudioCatchUpTests {
             // Nothing under 2 ms is worth a cut, and a packet can be too short for one
             #expect(AudioCut.find(in: samples, rate: Self.rate, channels: 2, mostMs: 1.5) == nil)
             #expect(AudioCut.find(in: UnsafeMutableBufferPointer(rebasing: samples.prefix(300)), rate: Self.rate, channels: 2, mostMs: 40) == nil)
+        }
+    }
+
+    /// A console on Wi-Fi that holds everything back for 82 ms every one to two seconds, with a calm stretch now and then (owner, 2026-12-30): its
+    /// units of 20 ms through the jitter buffer, the catch-up and the ring as `AudioOutput` limits it. `held`: whether the console says what the ring
+    /// may hold. Returns the gaps heard, the milliseconds cut away and the lowest backlog per second.
+    private static func console(seconds: Int, held: Bool, stalls until: Double) -> (gaps: [Double], cut: [Double], lowest: [Float]) {
+        let unit = 20, block = rate * 5 / 1000, start = ContinuousClock.now
+        var random = Seeded(state: 7)
+        var stalls: [Double] = [], at = 1.0
+        while at < until {
+            stalls.append(at)
+            at += stalls.count % 6 == 0 ? 3 : Double(1000 + random.next() % 1000) / 1000
+        }
+        var jitter = ConsoleAudioJitter(startFrames: 1, maxFrames: 6)
+        let limit = AudioIOBuffer.short.ringFrames(sampleRate: rate, held: held ? jitter.heldMs(frameMs: unit) : 0)
+        let ring = AudioRing(channels: 1, capacityFrames: rate / 4, maxFrames: limit)
+        var catchUp = AudioCatchUp(keepMs: 20, rate: rate, channels: 1)
+        var gaps: [Double] = [], cut: [Double] = [], lowest = [Float](repeating: .infinity, count: seconds), packet = 0
+        var out = [Float](repeating: 0, count: block)
+        for read in 1...(seconds * rate / block) {
+            let now = Double(read * block) / Double(rate)
+            while true {
+                let sent = Double(packet * unit) / 1000
+                guard stalls.reduce(sent, { stall($0, $1, 0.082) }) <= now else { break }
+                for _ in jitter.offer([1], index: packet, now: start + .milliseconds(Int(now * 1000))) {
+                    var samples = (0..<(rate * unit / 1000)).map { Float(music(packet * rate * unit / 1000 + $0)) }
+                    let low = ring.takeLowestFrames()
+                    samples.withUnsafeMutableBufferPointer {
+                        let played = catchUp.play($0, backlogMs: low.map { Float($0) * 1000 / Float(rate) }, ranDry: low == 0, nowMs: Int(now * 1000))
+                        ring.write(UnsafeBufferPointer(rebasing: $0.prefix(played)))
+                    }
+                }
+                packet += 1
+            }
+            let before = ring.health
+            out.withUnsafeMutableBufferPointer { _ = ring.read(into: $0) }
+            if ring.health.underruns > before.underruns, now - (gaps.last ?? -1) > 0.1 { gaps.append(now) }
+            if ring.health.staleFrames > before.staleFrames { cut.append(now) }
+            let second = min(seconds - 1, Int(now))
+            lowest[second] = min(lowest[second], Float(ring.queuedFrames) * 1000 / Float(rate))
+        }
+        return (gaps, cut, lowest)
+    }
+
+    @Test func aConsolesStallsAreHeardOnlyUntilTheRingHasRoomForThem() {
+        let before = Self.console(seconds: 120, held: false, stalls: 120)
+        #expect(before.gaps.count > 60 && before.cut.count > 60, "60 ms cut every burst, and the next stall was heard again")
+        let heard = Self.console(seconds: 120, held: true, stalls: 120)
+        #expect(heard.gaps.count <= 4 && heard.gaps.allSatisfy { $0 < 60 }, "\(heard.gaps)")
+        #expect(heard.cut.isEmpty, "\(heard.cut)")
+    }
+
+    /// Once the network is calm the sound is as early again as the chosen buffer has it.
+    @Test func aConsolesSoundComesBackToTheChosenBufferInACalmNetwork() {
+        let heard = Self.console(seconds: 60, held: true, stalls: 3)
+        #expect(heard.cut.isEmpty && heard.gaps.allSatisfy { $0 < 3.2 }, "\(heard.gaps)")
+        #expect(heard.lowest[4] > 45, "\(heard.lowest)")
+        #expect(heard.lowest.suffix(20).allSatisfy { (5...35).contains($0) }, "\(heard.lowest)")
+    }
+
+    /// PC streams keep their 60 ms, and what a console holds stays when the I/O buffer is raised.
+    @Test func whatAConsoleHoldsIsOnTopOfEveryBlock() {
+        for buffer in [AudioIOBuffer.short, .medium, .long] {
+            #expect(buffer.ringFrames(sampleRate: 48_000) == (55 + buffer.rawValue) * 48)
+            #expect(buffer.ringFrames(sampleRate: 48_000, held: 140) == (140 + buffer.rawValue) * 48)
+            #expect(buffer.ringFrames(sampleRate: 48_000, held: 40) == buffer.ringFrames(sampleRate: 48_000), "never less than a PC's")
         }
     }
 }

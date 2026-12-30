@@ -38,6 +38,10 @@ public struct ConsoleAudioJitter: Sendable {
         self.maxFrames = max(self.startFrames, maxFrames)
     }
 
+    /// The most sound the output may hold behind this buffer of frames of `frameMs`, in milliseconds. This buffer hands everything on at once, so its
+    /// own maximum is the output's to keep; the frame more is the one that comes while the burst plays.
+    public func heldMs(frameMs: Int) -> Int { (maxFrames + 1) * frameMs }
+
     private func distance(_ index: Int) -> Int { (index - next) & 0xFFFF }
 
     /// A copy of an earlier unit: taken only for a unit that is missing and still to be played. Before playback starts a copy

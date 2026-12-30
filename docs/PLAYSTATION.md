@@ -47,7 +47,7 @@ over 20 ms between datagrams, timed on the reader, are listed too: they belong t
 
 The `Audio` log reports every five seconds while sound comes (`PS audio 5 s`): units received, units that came after
 their turn (`late`), single missing units concealed, missing units jumped over, restarts after a 200 ms gap, output
-underruns (gaps heard), and sound the output dropped as stale (a burst over its 60 ms) or for a full ring.
+underruns (gaps heard), and sound the output dropped as stale (a burst over what its ring holds) or for a full ring.
 
 A packet may repeat earlier Opus units behind its new ones. A copy is used only for a unit that is missing and still to be played
 (`ConsoleAudioJitter.offerRepeat`, counted as `repaired`); before playback starts copies are ignored, because they would fill the

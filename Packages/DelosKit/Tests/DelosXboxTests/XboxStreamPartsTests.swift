@@ -180,7 +180,9 @@ extension XboxTests {
             init(opens: Bool = true) { self.opens = opens }
             func open(samples: Int, swapChannels: Bool) -> Bool { calls.value += ["open \(samples)\(swapChannels ? " swapped" : "")"]; return opens }
             func received() { calls.value += ["received"] }
-            func play(_ units: [[UInt8]?], keepMs: Int) { if !units.isEmpty { calls.value += ["play \(units.map { $0.map { "\($0[1])" } ?? "-" }.joined(separator: " ")) keep \(keepMs)"] } }
+            let held = Box<[Int]>([])
+            func hold(keepMs: Int, atMostMs: Int) -> Int { held.value = [keepMs, atMostMs]; return atMostMs + 5 }
+            func play(_ units: [[UInt8]?]) { if !units.isEmpty { calls.value += ["play \(units.map { $0.map { "\($0[1])" } ?? "-" }.joined(separator: " "))"] } }
             func close() { calls.value += ["close"] }
         }
 
@@ -204,8 +206,9 @@ extension XboxTests {
             sound.close()
             offer(sound, 7)
             sound.close()
-            #expect(speaker.calls.value.filter { $0 != "received" } == ["open 960 swapped", "play 1 keep 20", "play 2 keep 20", "play 3 keep 20", "play - 5 keep 20", "play 6 keep 20", "close"])
-            #expect(lines.all == ["sound: frames of 20 ms"])
+            #expect(speaker.calls.value.filter { $0 != "received" } == ["open 960 swapped", "play 1", "play 2", "play 3", "play - 5", "play 6", "close"])
+            #expect(speaker.held.value == [20, 140], "six frames and the next one, whatever is chosen")
+            #expect(lines.all == ["sound: frames of 20 ms, buffer 20 to 120 ms, ring 145 ms"])
         }
 
         @Test func anOutputThatWasNotThereIsTriedAgainAfterAWhile() {

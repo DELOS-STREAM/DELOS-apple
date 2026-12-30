@@ -98,8 +98,9 @@ package enum XboxPrefs {
     /// What a Series X sends when nothing is asked of it.
     package static let autoLines = 1440
 
-    /// Opus frames of `frameMs` that wait before playback starts, and at most: the time the PlayStation's setting gives its 10 ms frames, with
-    /// room for the bursts of a Wi-Fi, and one of them more over the `internet`.
+    /// Opus frames of `frameMs` that wait before playback starts, and at most: the time the PlayStation's setting gives its 10 ms frames, one
+    /// of them more over the `internet`, and room for ``stallRoomMs``. After a stall the sound waits that much longer; ``AudioCatchUp`` takes it back
+    /// once the network is calm.
     static func audioBuffer(_ prefs: UserDefaults, frameMs: Int, internet: Bool = false) -> (initial: Int, maximum: Int) {
         let chosen = switch prefs.string(forKey: "ps_audio_buffer") {
         case "normal": (initial: 3, maximum: 8)
@@ -109,8 +110,12 @@ package enum XboxPrefs {
         let buffer = PlayStationSettings.audioBuffer(chosen, internet: internet)
         func frames(_ count: Int) -> Int { max(1, (count * 10 + frameMs - 1) / frameMs) }
         let start = frames(buffer.initial)
-        return (start, max(frames(buffer.maximum), start + 3))
+        return (start, max(frames(buffer.maximum), start + 3, (stallRoomMs + frameMs - 1) / frameMs))
     }
+
+    /// A Series X on Wi-Fi held everything back for about 80 ms every second or two (owner, 2026-12-30): with less room each burst after it was cut, and
+    /// the next stall was heard again.
+    private static let stallRoomMs = 120
 
     /// `key` as a flag, `standard` until it was chosen.
     static func flag(_ prefs: UserDefaults, _ key: String, _ standard: Bool) -> Bool { prefs.object(forKey: key) == nil ? standard : prefs.bool(forKey: key) }

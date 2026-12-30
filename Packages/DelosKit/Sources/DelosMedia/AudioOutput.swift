@@ -8,7 +8,7 @@ import UIKit
 
 /// Plays the stream's audio: the core's Opus packets are decoded on the core's audio thread into an ``AudioRing``,
 /// and an `AVAudioEngine` source node pulls them on its render thread. The ring holds at most 60 ms (more with a
-/// longer ``AudioIOBuffer``), so a burst from the network cannot build up delay. A surround stream takes the path its route needs (``AudioRendererPath``): every
+/// longer ``AudioIOBuffer`` and for a console, ``keepSound(ms:atMost:)``), so a burst from the network cannot build up delay. A surround stream takes the path its route needs (``AudioRendererPath``): every
 /// channel through the engine, the engine's spatial mixer on the built-in speakers, or the system's renderer on
 /// spatial headphones and on the Mac, which keeps every channel so the system can spatialize it; the path follows the
 /// route, and the engine takes over if the system renderer keeps failing.
@@ -37,6 +37,8 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     /// Silent behind a start's launch scene; belongs to the decoder thread.
     private var fade = LaunchFade()
     private var keptSoundMs = 0
+    /// The most the source may hold in the ring (``keepSound(ms:atMost:)``).
+    private let heldSoundMs = Atomic<Int>(0)
     private var engine: AVAudioEngine?
     /// The system renderer of a surround stream (``AudioRendererPath/system``); it stays allocated after a fallback to the
     /// engine, which ``usesSystem`` marks for the decoder thread.
@@ -433,7 +435,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                         if self.ioWatch.misses(at: DispatchTime.now().uptimeNanoseconds, askedFrames: ring.askedFrames, sampleRate: self.sampleRate),
                            let longer = buffer.longer {
                             self.ioBuffer.store(longer, ordering: .relaxed)
-                            ring.keep(frames: longer.ringFrames(sampleRate: self.sampleRate))
+                            ring.keep(frames: longer.ringFrames(sampleRate: self.sampleRate, held: self.heldSoundMs.load(ordering: .relaxed)))
                             #if os(macOS)
                             // A running engine keeps its block: it takes the longer one as it starts again
                             restarter.handle(.configurationChange)
@@ -585,8 +587,17 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         decodeAndPlay(packet, countUnit: true)
     }
 
-    /// The backlog a source wants to keep in the ring (the chosen buffer of a console stream); called on the thread that decodes.
-    public func keepSound(ms: Int) { keptSoundMs = ms }
+    /// The backlog a source wants to keep in the ring (the chosen buffer of a console stream), and the most it may hold there: what a stall held back
+    /// comes at once, and the ring would cut it. Called on the thread that decodes, before each packet; returns what the ring keeps at most, in ms.
+    @discardableResult
+    public func keepSound(ms: Int, atMost: Int) -> Int {
+        keptSoundMs = ms
+        heldSoundMs.store(atMost, ordering: .relaxed)
+        // With every packet: a longer I/O buffer raises the limit from another thread
+        let frames = ioBuffer.load(ordering: .relaxed).ringFrames(sampleRate: sampleRate, held: atMost)
+        ring?.keep(frames: frames)
+        return frames * 1000 / sampleRate
+    }
 
     public func decodeAndPlay(_ packet: UnsafeRawBufferPointer?, countUnit: Bool) {
         guard let ring, let decoding else { return }
@@ -633,8 +644,8 @@ public enum AudioIOBuffer: Int, AtomicRepresentable, Sendable {
     #endif
 
     public var seconds: Double { Double(rawValue) / 1000 }
-    /// What the ring keeps with it: 60 ms with 5 ms blocks, and as much more as the block is longer.
-    func ringFrames(sampleRate: Int) -> Int { sampleRate * (55 + rawValue) / 1000 }
+    /// What the ring keeps with it: 60 ms with 5 ms blocks, and as much more as the block is longer; more for a source that asks for `held` ms.
+    func ringFrames(sampleRate: Int, held: Int = 0) -> Int { sampleRate * (max(55, held) + rawValue) / 1000 }
     /// The next longer one.
     var longer: AudioIOBuffer? {
         switch self {

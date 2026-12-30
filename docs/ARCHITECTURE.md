@@ -1701,6 +1701,11 @@ ring threw the rest away, 2.5 s in every 11 s, heard as crackling (DELOS-apple#1
 HDMI adds about 80 ms by itself), every device goes on to 10 and 20 ms while less than 95 % of the sound is asked for two seconds in
 a row (`AudioIOWatch`, `The output misses cycles`), and the ring keeps as much more as the block is longer.
 
+A console's stream says what the ring may hold (`AudioOutput.keepSound(ms:atMost:)`): the maximum of its chosen buffer, one frame more and the block,
+never less than a PC's 60 ms. Its jitter buffer hands everything on at once, so the burst after a stall waits in the ring. An XBOX on Wi-Fi held its
+data back for 74 to 82 ms about every other second (owner, 2026-12-30): the 60 ms cut every burst, so each next stall was heard again. An XBOX's maximum
+is therefore at least 120 ms (`XboxPrefs.audioBuffer`), and the `sound: frames of` line of the log names the buffer and the ring.
+
 Below those 60 ms a stall would still leave the sound late, because playback and network run at the same speed. `AudioCatchUp`
 (DELOS for Android's rules and numbers) sits in front of the ring: when even the lowest backlog of 2 s is 10 ms or more above what
 the stream keeps (the output's block and 5 ms; a console stream its chosen start depth), it shortens packets by 2 to 5 ms with a

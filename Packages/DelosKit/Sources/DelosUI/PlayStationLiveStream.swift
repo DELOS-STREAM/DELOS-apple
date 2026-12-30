@@ -607,7 +607,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
 
     private func play(_ units: [[UInt8]?]) {
         // The chosen start depth stays in the output's ring, which this buffer fills at once
-        audio.keepSound(ms: jitter.startFrames * audioUnitMs)
+        audio.keepSound(ms: jitter.startFrames * audioUnitMs, atMost: jitter.heldMs(frameMs: audioUnitMs))
         for packet in units {
             if let packet { packet.withUnsafeBytes { audio.decodeAndPlay($0, countUnit: false) } }
             else { audio.decodeAndPlay(nil, countUnit: false) }

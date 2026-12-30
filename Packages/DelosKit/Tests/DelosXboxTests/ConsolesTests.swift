@@ -375,9 +375,9 @@ extension XboxTests {
                 let buffer = XboxPrefs.audioBuffer(prefs, frameMs: frame, internet: internet)
                 return [buffer.initial, buffer.maximum]
             }
-            #expect(["low", "normal", "high"].map { buffer($0, 20) } == [[1, 4], [2, 5], [3, 6]])
+            #expect(["low", "normal", "high"].map { buffer($0, 20) } == [[1, 6], [2, 6], [3, 6]], "room for a stall of 80 ms and the frame after it")
             #expect(buffer("high", 10) == [6, 12])
-            #expect(["low", "normal", "high"].map { buffer($0, 20, true) } == [[2, 5], [2, 5], [4, 7]], "the way to the cloud is less even")
+            #expect(["low", "normal", "high"].map { buffer($0, 20, true) } == [[2, 6], [2, 6], [4, 7]], "the way to the cloud is less even")
         }
     }
 }

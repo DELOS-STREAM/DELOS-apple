@@ -32,7 +32,8 @@ extension XboxTests {
         private struct Speaker: XboxSpeaker {
             func open(samples: Int, swapChannels: Bool) -> Bool { true }
             func received() {}
-            func play(_ units: [[UInt8]?], keepMs: Int) {}
+            func hold(keepMs: Int, atMostMs: Int) -> Int { atMostMs }
+            func play(_ units: [[UInt8]?]) {}
             func close() {}
         }
 

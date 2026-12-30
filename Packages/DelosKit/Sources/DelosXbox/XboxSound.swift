@@ -9,8 +9,10 @@ protocol XboxSpeaker: Sendable {
     func open(samples: Int, swapChannels: Bool) -> Bool
     /// A packet came, before the jitter buffer.
     func received()
-    /// Plays packets in order (nil: conceal a lost one), the ring holding up to `keepMs` of them.
-    func play(_ units: [[UInt8]?], keepMs: Int)
+    /// The sound to keep waiting and the most the output's ring may hold, in ms; returns what the ring holds at most.
+    func hold(keepMs: Int, atMostMs: Int) -> Int
+    /// Plays packets in order (nil: conceal a lost one).
+    func play(_ units: [[UInt8]?])
     func close()
 }
 
@@ -28,8 +30,9 @@ struct XboxAudioOutput: XboxSpeaker {
 
     func received() { audio.receiveAudioUnit() }
 
-    func play(_ units: [[UInt8]?], keepMs: Int) {
-        audio.keepSound(ms: keepMs)
+    func hold(keepMs: Int, atMostMs: Int) -> Int { audio.keepSound(ms: keepMs, atMost: atMostMs) }
+
+    func play(_ units: [[UInt8]?]) {
         for unit in units {
             if let unit { unit.withUnsafeBytes { audio.decodeAndPlay($0, countUnit: false) } } else { audio.decodeAndPlay(nil, countUnit: false) }
         }
@@ -73,8 +76,11 @@ final class XboxSound: @unchecked Sendable {
         speaker.received()
         let units = jitter!.offer(packet, index: sequence)
         // The chosen start depth stays in the output's ring, which this buffer fills at once
-        speaker.play(units, keepMs: jitter!.startFrames * frameMs)
+        _ = hold(jitter!)
+        speaker.play(units)
     }
+
+    private func hold(_ jitter: ConsoleAudioJitter) -> Int { speaker.hold(keepMs: jitter.startFrames * frameMs, atMostMs: jitter.heldMs(frameMs: frameMs)) }
 
     private func open(_ packet: [UInt8]) {
         guard !closed, tries < Self.maxTries, now() >= againAt else { return }
@@ -90,9 +96,10 @@ final class XboxSound: @unchecked Sendable {
             return
         }
         frameMs = max(1, samples * 1000 / Self.rate)
-        log.line("sound: frames of \(frameMs) ms")
         let frames = XboxPrefs.audioBuffer(prefs, frameMs: frameMs, internet: internet)
-        jitter = ConsoleAudioJitter(startFrames: frames.initial, maxFrames: frames.maximum)
+        let made = ConsoleAudioJitter(startFrames: frames.initial, maxFrames: frames.maximum)
+        jitter = made
+        log.line("sound: frames of \(frameMs) ms, buffer \(frames.initial * frameMs) to \(frames.maximum * frameMs) ms, ring \(hold(made)) ms")
     }
 
     /// Waits until everything offered so far was taken (tests).
