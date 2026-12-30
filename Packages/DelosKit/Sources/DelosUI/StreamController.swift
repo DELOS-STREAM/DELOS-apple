@@ -625,21 +625,24 @@ final class StreamController {
     }
 
     @ObservationIgnored private var firstFrameWatch: Task<Void, Never>?
+    /// The system shows the video's window; a Mac's covered one shows no picture, however well the stream runs.
+    @ObservationIgnored var videoInSight: () -> Bool = { true }
 
     /// The connection runs, but a decoder that rejects every frame would leave the player in front of a black stream: with no
     /// presented frame ``noFrameDeadline`` after the connection started, the start fails with the result of a video decoder that
     /// could not start and the attempt stops (`firstFrameDeadline`, DelosStreamActivity.java:246-261 of DELOS for Android). The
     /// connection's own watchdog only covers the network. After Lee's (@waspsoton) NO_VIDEO readiness rule. An input-only stream never
     /// shows a frame and stays; a lost connection still ends it on its own path. A parked console session shows nothing: its wait
-    /// begins anew once it is taken back.
+    /// begins anew once it streams again. The Picture in Picture window has a counter of its own, so nothing is judged by it.
     private func watchFirstFrame(_ id: Int) {
         guard !inputOnly, let presentedFrames else { return }
         let deadline = noFrameDeadline
         firstFrameWatch?.cancel()
         firstFrameWatch = Task { [weak self] in
             guard (try? await Task.sleep(for: deadline)) != nil, let self, self.isCurrent(id), self.phase == .streaming, !self.suspended else { return }
+            guard self.videoInSight() else { return self.watchFirstFrame(id) }
             let frames = await presentedFrames()
-            guard !Task.isCancelled, self.isCurrent(id), self.phase == .streaming, frames <= self.firstFrameBaseline else { return }
+            guard !Task.isCancelled, self.isCurrent(id), self.phase == .streaming, !self.pictureInPictureShown, frames <= self.firstFrameBaseline else { return }
             DiagLog.e("Stream", "No video frame was shown \(StreamController.noFrameMs / 1000) s after the connection started")
             self.fail(StreamText.noVideoFrame())
             // The stream test may have started its next attempt already
@@ -1995,6 +1998,8 @@ final class StreamController {
     /// A console session waits in the background (``parkConsole()``).
     @ObservationIgnored private(set) var consoleParked = false
     @ObservationIgnored private var parkTimer: Task<Void, Never>?
+    /// The parked session is about to play again.
+    @ObservationIgnored var onTakeBack: (() -> Void)?
 
     /// Keeps the running console session while the app is away (PsSessionPark, DelosStreamActivity.java:1501): its
     /// heartbeats and controller state go on, pictures and sound are dropped. Android keeps it for 5 minutes; iOS suspends
@@ -2052,8 +2057,13 @@ final class StreamController {
         // A session opened anew never ends what the old one let rumble
         input?.forgetRumble()
         if !loader.cancellable { input?.paused = false }
-        playStationActions?.takeBack()
-        watchFirstFrame(attemptID)
+        onTakeBack?()
+        let id = attemptID
+        // A session opened anew may take longer than the first picture may
+        playStationActions?.takeBack { [weak self] in
+            guard let self, !self.consoleParked else { return }
+            self.watchFirstFrame(id)
+        }
         focusGained()
     }
 
@@ -2124,6 +2134,7 @@ final class StreamController {
         pictureInPictureShown = false
         if let brightnessChosen { brightness?.set(brightnessChosen) }
         if phase == .streaming, !menuOpen, !loader.cancellable { input?.paused = false }
+        if phase == .streaming { watchFirstFrame(attemptID) }
     }
 
     /// The stream ends or is closed: whatever the window did, nothing is resumed.

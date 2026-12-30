@@ -99,6 +99,11 @@ private final class Brightness: ScreenBrightness {
 }
 
 @MainActor
+private final class PictureCounter {
+    var value = 0
+}
+
+@MainActor
 private final class Made {
     var steps: [Steps] = []
 }
@@ -177,6 +182,28 @@ private func streaming(
         try? await Task.sleep(for: .milliseconds(20))
         #expect(made.steps[0].stops == 0)
         #expect(controller.phase == .streaming && !controller.suspended)
+    }
+
+    /// The window's layer counts its own pictures: they say nothing about the first one of an attempt that began in the app.
+    @Test func theWindowsCounterDoesNotEndTheStream() async {
+        let steps = Steps(), counter = PictureCounter()
+        let controller = StreamController { steps }
+        controller.presentedFrames = { counter.value }
+        controller.noFrameDeadline = .milliseconds(200)
+        controller.pictureInPictureEnabled = true
+        counter.value = 900
+        controller.start(display: screen)
+        await eventually { controller.phase == .streaming }
+        controller.loaderEnded()
+        controller.pictureInPicture(.starting)
+        counter.value = 5
+        try? await Task.sleep(for: .milliseconds(500))
+        #expect(controller.phase == .streaming)
+        // Back in the app without a picture there: judged again
+        counter.value = 900
+        controller.pictureInPicture(.stopped(restored: true))
+        await eventually { controller.phase != .streaming }
+        #expect(controller.phase == .failed(StreamText.noVideoFrame()))
     }
 
     @Test func backFromTheWindowTheStreamIsThePlayersAgain() async throws {

@@ -54,9 +54,15 @@ public struct VideoPresentationCounters: Sendable, Equatable {
     /// The client's part of the total latency, cumulative (``ClientTime``); nil while the renderer measures none.
     public var client: ClientTime?
 
-    /// Whether a start has a picture is judged by what was shown or handed to the display, whichever is more: a simulator never reports a drawable
-    /// as shown, and a picture handed over is on the screen a refresh or two later. A dropped frame is no picture.
-    public var shown: Int { max(totalFrames - droppedFrames, client?.frames ?? 0) }
+    /// Pictures the display confirmed, which a start is judged by: one that was dropped, or handed over and never shown, is none. A simulator
+    /// confirms nothing, so there what was handed over counts.
+    public var shown: Int {
+        #if targetEnvironment(simulator)
+        max(totalFrames - droppedFrames, client?.frames ?? 0)
+        #else
+        totalFrames - droppedFrames
+        #endif
+    }
 
     public init(
         totalFrames: Int, droppedFrames: Int, accumulatedDelaySeconds: Double, decodedFrames: Int? = nil,

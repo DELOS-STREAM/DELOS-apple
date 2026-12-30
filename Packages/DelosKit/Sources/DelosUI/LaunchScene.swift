@@ -93,6 +93,9 @@ final class LaunchDirector {
         timeline.gameRuns(at: Self.now())
     }
 
+    /// The console's session waited in the background and is taken back.
+    func takenBack() { sound.takenBack() }
+
     /// Pictures run (``LaunchFlow``).
     func streamRuns() {
         timeline.streamRuns()

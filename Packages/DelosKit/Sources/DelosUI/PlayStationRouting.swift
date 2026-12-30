@@ -150,5 +150,5 @@ struct PlayStationStreamTarget {
         stream?.setGyroAim(mode: mode, horizontal: settings.gyroHorizontal, vertical: settings.gyroVertical)
     }
     func park() { stream?.park() }
-    func takeBack() { stream?.takeBack() }
+    func takeBack(_ streams: @escaping @MainActor () -> Void) { stream?.takeBack(streams) }
 }

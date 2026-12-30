@@ -54,5 +54,5 @@ extension PlatformSide {
     func setMicrophoneMuted(_ muted: Bool) { actions?.setMicrophoneMuted(muted) }
     func setGyroAim(_ mode: String) { actions?.setGyroAim(mode) }
     func park() { actions?.park() }
-    func takeBack() { actions?.takeBack() }
+    func takeBack(_ streams: @escaping @MainActor () -> Void) { actions?.takeBack(streams) }
 }

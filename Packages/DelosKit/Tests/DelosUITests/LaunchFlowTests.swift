@@ -13,6 +13,15 @@ import Testing
         #expect(LaunchVideo(one, since: 0, source: .pc, size: .init(), asked: .init()).presented)
     }
 
+    /// Handed to the display, and then its drawing failed or the drawable was skipped.
+    @Test func aPictureHandedOverAndNotShownIsNoPicture() {
+        var counters = VideoPresentationCounters(totalFrames: 1, droppedFrames: 1, accumulatedDelaySeconds: 0)
+        var client = ClientTime()
+        client.record(complete: 1, handedOver: 2)
+        counters.client = client
+        #expect(!LaunchVideo(counters, since: 0, source: .pc, size: .init(), asked: .init()).presented)
+    }
+
     /// Asks as the launch scene does; when the tunnel may open, in ms, or nil.
     private func opens(_ video: (Int64) -> LaunchVideo) -> Int64? {
         var flow = LaunchFlow()

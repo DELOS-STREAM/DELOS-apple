@@ -42,6 +42,11 @@ public enum LaunchSound {
             state.withLock { if $0.until == nil { $0.until = now + LaunchSound.longest } }
         }
 
+        /// A stream that waited in the background is back: what it waited does not count (Android's return is a new start with a hold of its own).
+        public func takenBack(at now: UInt64 = DispatchTime.now().uptimeNanoseconds) {
+            state.withLock { if $0.until != nil { $0.until = now + LaunchSound.longest } }
+        }
+
         public func opening(_ opening: Double, from: Double) {
             state.withLock { $0.gain = max($0.gain, LaunchSound.rise(opening: opening, from: from)) }
         }

@@ -261,6 +261,7 @@ final class PlayStationLiveStream: StreamSteps {
             guard let self else { return }
             let reconnected = await reconnectSession()
             reconnecting = nil
+            if reconnected { streamsAgain() }
             if !reconnected, !stopped { emit.yield(.terminated(.error(-1))) }
         }
     }
@@ -338,6 +339,15 @@ final class PlayStationLiveStream: StreamSteps {
     }
     func setGyroAim(mode: String, horizontal: Int, vertical: Int) { controls.setGyroAim(mode: mode, horizontal: horizontal, vertical: vertical) }
 
+    /// Who waits for the session taken back to stream (``takeBack(_:)``), told once.
+    private var takenBack: (@MainActor () -> Void)?
+
+    private func streamsAgain() {
+        let told = takenBack
+        takenBack = nil
+        told?()
+    }
+
     /// The microphone was muted for the park and is turned on again when the session is taken back.
     private var mutedForPark = false
 
@@ -354,8 +364,9 @@ final class PlayStationLiveStream: StreamSteps {
     /// The app is back within the park: sound plays again and the picture from the next keyframe, which is asked for now.
     /// When this device is on another network than when the session opened (a hotspot left for home Wi-Fi), or no packet
     /// arrives within ``resumePacketMs``, the session's path is gone: a new one opens at once, LAN first, instead of waiting
-    /// for the silence (PsConnection.resumeParked and PsSessionPark.take of DELOS for Android).
-    func takeBack() {
+    /// for the silence (PsConnection.resumeParked and PsSessionPark.take of DELOS for Android). [streams] is told once pictures can come.
+    func takeBack(_ streams: @escaping @MainActor () -> Void) {
+        takenBack = streams
         receiver.takeBack()
         if mutedForPark {
             mutedForPark = false
@@ -366,8 +377,9 @@ final class PlayStationLiveStream: StreamSteps {
         Task { [weak self] in
             let parked = await session.network
             let now = await Task.detached { PSRoutes.localAddress() }.value
-            guard let why = await Self.notTakenBack(parkedNetwork: parked, network: now, quietMs: { current.stream?.quietMs }),
-                  let self else { return }
+            let why = await Self.notTakenBack(parkedNetwork: parked, network: now, quietMs: { current.stream?.quietMs })
+            guard let self else { return }
+            guard let why else { return streamsAgain() }
             DiagLog.i("PlayStation", "kept session not taken back: \(why)")
             silenceReached()
         }

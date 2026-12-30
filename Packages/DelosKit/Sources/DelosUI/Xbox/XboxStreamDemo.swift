@@ -85,6 +85,6 @@ final class XboxStreamDemo: StreamSteps, PlayStationStreamActions {
     func create() {}
     func setGyroAim(_ mode: String) {}
     func park() {}
-    func takeBack() {}
+    func takeBack(_ streams: @escaping @MainActor () -> Void) { streams() }
 }
 #endif
