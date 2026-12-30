@@ -67,6 +67,11 @@ struct SideStats {
     static let mark = 22.0
     /// Between a number and its unit and after the mark, between two amounts of one reading, on each side of the divider: stage px.
     static let unitGap = 8.0, amountGap = 12.0, dividerGap = 28.0
+    /// The card's air: at its sides, over the capitals and under the values (about 28 to the eye on both), and between an eyebrow and its value: stage px.
+    static let side = 30.0, bottom = 24.0, readingGap = 14.0
+
+    /// The padding over an eyebrow on [stage]: about 28 to its capitals as drawn, which rise out of their line where the smallest text size raises them (``Eyebrow``).
+    static func top(_ stage: Stage) -> Double { 29.5 - (StatLines.eyebrow / 2 + 14 * 0.35) + 0.7 * stage.textStagePx(14) }
 
     /// The profile's whole streaming time and its last stream: the card of the PC and PlayStation sides.
     static func playtime(_ playtime: Playtime) -> SideStats {
@@ -94,8 +99,8 @@ struct SideStats {
             max(w(aside.eyebrow, 14, 700, tracking: 0.16), w(aside.text, 24, 600) + (aside.mark == nil ? 0 : stage.textStagePx(Self.mark) + Self.unitGap))
         }
         if first == nil, second == nil { return 0 }
-        // margin 12 + padding 24 on each side, the two gaps around the 2 px divider; +1 for rounding
-        return 2 * (12 + 24) + (first ?? 0) + (first != nil && second != nil ? 2 * Self.dividerGap + 2 : 0) + (second ?? 0) + 1
+        // margin 12 + padding ``side`` on each side, the two gaps around the 2 px divider; +1 for rounding
+        return 2 * (12 + Self.side) + (first ?? 0) + (first != nil && second != nil ? 2 * Self.dividerGap + 2 : 0) + (second ?? 0) + 1
     }
 }
 
@@ -143,7 +148,7 @@ struct SideMenuHeader: View {
             if stats.lead != nil || stats.aside != nil {
                 card(stats).transition(reduced ? .identity : .opacity)
             }
-            DuoSurface { Rectangle().fill(colors.line.color) }.frame(height: stage.px(1)).duoTravel("line").padding(.top, stage.px(24))
+            DuoSurface { Rectangle().fill(colors.line.color) }.frame(height: stage.px(1)).duoTravel("line").padding(.top, stage.px(28))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, stage.px(14))
@@ -166,8 +171,9 @@ struct SideMenuHeader: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .padding(.vertical, stage.px(18))
-        .padding(.horizontal, stage.px(24))
+        .padding(.top, stage.px(SideStats.top(stage)))
+        .padding(.bottom, stage.px(SideStats.bottom))
+        .padding(.horizontal, stage.px(SideStats.side))
         .frame(maxWidth: .infinity, alignment: .leading)
         .duoInk()
         .background {
@@ -176,7 +182,7 @@ struct SideMenuHeader: View {
         }
         .duoTravel("playtime", surface: true)
         .padding(.horizontal, stage.px(12))
-        .padding(.top, stage.px(22))
+        .padding(.top, stage.px(28))
     }
 
     /// The box could not widen to the two values beside each other (a narrow window).
@@ -186,7 +192,7 @@ struct SideMenuHeader: View {
     }
 
     private func stack(_ stats: SideStats) -> some View {
-        VStack(alignment: .leading, spacing: stage.px(20)) { lead(stats); aside(stats) }
+        VStack(alignment: .leading, spacing: stage.px(SideStats.dividerGap)) { lead(stats); aside(stats) }
     }
 
     private func besides(_ stats: SideStats) -> some View {
@@ -199,7 +205,7 @@ struct SideMenuHeader: View {
 
     @ViewBuilder private func lead(_ stats: SideStats) -> some View {
         if let lead = stats.lead {
-            VStack(alignment: .leading, spacing: stage.px(6)) {
+            VStack(alignment: .leading, spacing: stage.px(SideStats.readingGap)) {
                 Eyebrow(text: lead.eyebrow, color: colors.accentText)
                 HStack(alignment: .firstTextBaseline, spacing: stage.px(SideStats.amountGap)) {
                     ForEach(lead.amount.indices, id: \.self) { i in
@@ -220,7 +226,7 @@ struct SideMenuHeader: View {
 
     @ViewBuilder private func aside(_ stats: SideStats) -> some View {
         if let aside = stats.aside {
-            VStack(alignment: .leading, spacing: stage.px(6)) {
+            VStack(alignment: .leading, spacing: stage.px(SideStats.readingGap)) {
                 Eyebrow(text: aside.eyebrow, color: colors.text3)
                 HStack(spacing: stage.px(SideStats.unitGap)) {
                     aside.mark

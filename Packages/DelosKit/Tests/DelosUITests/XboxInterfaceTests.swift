@@ -226,7 +226,7 @@ import Testing
         func need(_ state: String) -> Double { XboxSideMenu.header(world(state)).stats.need(stage) }
         #expect(need("bare") == 0)
         // The card's margins once, the divider with its gaps once
-        #expect(abs(need("ready") - (need("no_hours") + need("no_score") - 73 + 58)) < 0.01)
+        #expect(abs(need("ready") - (need("no_hours") + need("no_score") - 85 + 58)) < 0.01)
     }
     #endif
 
