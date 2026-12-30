@@ -108923,7 +108923,7 @@
         }
       }
     },
-    "settings_page_gamepad_xbox_help": {
+    "settings_page_gamepad_plain_help": {
       "extractionState": "manual",
       "localizations": {
         "cs": {

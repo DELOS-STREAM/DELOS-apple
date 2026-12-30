@@ -1174,5 +1174,17 @@
     "pt-BR": "A vibração do jogo no controle.",
     "uk": "Ігрова вібрація в контролері.",
     "zh-Hans": "手柄上的游戏震动。"
+  },
+  "settings_page_gamepad_plain_help": {
+    "en": "Sticks and buttons.",
+    "cs": "Páčky a tlačítka.",
+    "de": "Sticks und Tasten.",
+    "es": "Sticks y botones.",
+    "fr": "Sticks et boutons.",
+    "ja": "スティックとボタン。",
+    "ko": "스틱과 버튼이에요.",
+    "pt-BR": "Analógicos e botões.",
+    "uk": "Стіки та кнопки.",
+    "zh-Hans": "摇杆和按键。"
   }
 }

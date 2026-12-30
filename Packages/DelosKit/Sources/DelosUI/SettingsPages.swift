@@ -48,7 +48,7 @@ enum ControlsPages {
     static let gamepad = "gamepad", rumble = "rumble", gyroscope = "gyroscope", geranos = "geranos", mouse = "mouse", keyboard = "keyboard", menu = "menu"
 
     static let pc: [SettingsPage] = [
-        SettingsPage(id: gamepad, labelKey: "settings_page_gamepad", icon: Symbols.sportsEsports, helpKey: "settings_page_gamepad_xbox_help", groups: [
+        SettingsPage(id: gamepad, labelKey: "settings_page_gamepad", icon: Symbols.sportsEsports, helpKey: "settings_page_gamepad_plain_help", groups: [
             .init(keys: ["seekbar_deadzone", "checkbox_flip_face_buttons"]),
         ], advanced: ["checkbox_multi_controller", "checkbox_gamepad_enable_battery_report"]),
         SettingsPage(id: rumble, labelKey: "settings_section_rumble", icon: Symbols.vibration, helpKey: "settings_page_rumble_help", groups: [
@@ -84,7 +84,7 @@ enum ControlsPages {
 
     /// A PlayStation's; an XBOX leaves out what it does not have.
     static let console: [SettingsPage] = [
-        SettingsPage(id: gamepad, labelKey: "settings_page_gamepad", icon: Symbols.sportsEsports, helpKey: "settings_page_gamepad_xbox_help", groups: [
+        SettingsPage(id: gamepad, labelKey: "settings_page_gamepad", icon: Symbols.sportsEsports, helpKey: "settings_page_gamepad_plain_help", groups: [
             .init(keys: ["seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad"]),
         ]),
         SettingsPage(id: rumble, labelKey: "settings_section_rumble", icon: Symbols.vibration, helpKey: "settings_page_rumble_console_help", groups: [

@@ -2338,7 +2338,6 @@ settings_page_geranos_help
 settings_page_mouse_help
 settings_page_keyboard_help
 settings_page_menu_help
-settings_page_gamepad_xbox_help
 settings_page_advanced_help
 settings_page_now
 settings_page_line_dead_zone
