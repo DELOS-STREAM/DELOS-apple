@@ -272,6 +272,12 @@ final class TunnelRenderer: @unchecked Sendable {
             p0: light(shades.deep), p1: light(shades.main), p2: light(shades.accent), p3: light(shades.third), pw: light(shades.white),
             pg: light(shades.glint), text: text, ceiling: SIMD4(Float(TunnelText.ceiling(colours.ink)), 0, 0, 0))
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<SceneUniforms>.stride, index: 0)
+        if tunnel == .classic {
+            let travel = (frame.travel + LaunchTravel.exit(smoothed: frame.progress, opening: frame.opening)) * recipe.pace
+            let still = ClassicTunnel.uniforms(shades, time: Float(frame.time), travel: Float(travel), progress: Float(frame.progress),
+                                               opening: Float(LaunchLook.unit(frame.opening)))
+            encoder.setFragmentBytes(still, length: MemoryLayout<SIMD4<Float>>.stride * still.count, index: 1)
+        }
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
 

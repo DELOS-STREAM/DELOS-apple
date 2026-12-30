@@ -1892,19 +1892,23 @@ the tunnel: they fly with it and have a small motion of their own, are hidden by
 
       xcrun devicectl device process launch --console --terminate-existing --device <id> io.github.meitoncz.delos.debug -- -DelosDemo YES -DelosMuteMedia YES -DelosScreen tunnelbenchmark
 
-GPU time per frame at full speed, tunnel and particles, on the build Mac (Apple M6, 2026-12-29; average, ms). Android
+GPU time per frame at full speed, tunnel and particles, on the build Mac (Apple M6, 2026-12-29, Classic 2026-12-30; average, ms). Android
 draws fewer particles where a device cannot keep up (`TunnelBudget`); nothing here has shown that need.
 
 | Tunnel | 1920 × 1080 | 2868 × 1320 | 2752 × 2064 | 3840 × 2160 |
 |---|---|---|---|---|
-| Classic | 1.47 | 2.58 | 3.89 | 5.48 |
+| Classic | 0.53 | 0.94 | 1.80 | 2.01 |
 | Gates | 0.67 | 1.05 | 1.72 | 2.77 |
 | Honeycomb | 0.36 | 0.60 | 0.93 | 1.92 |
 | Roller coaster | 0.63 | 0.93 | 1.61 | 2.77 |
 | Equalizer | 0.74 | 1.17 | 2.02 | 3.31 |
 | Spiral | 0.35 | 0.58 | 0.93 | 1.41 |
 
-On devices (2026-12-30, GPU average / 95th percentile in ms). The iPad was measured at 120 frames per second, all six held it. The iPhone was asked for
+Classic took 1.43, 2.49, 3.79 and 5.33 ms until its 24 streaks and 12 clouds were worked out once a frame (`ClassicTunnel`) instead of at every pixel,
+as Android's shader does, and left out where they are too far away to be seen. The picture is the same: over 24 moments (three sides, flight and opening) no
+channel moved by more than 2 of 255, at most 0.023 % of them moved at all.
+
+On devices (2026-12-30, Classic before that change; GPU average / 95th percentile in ms). The iPad was measured at 120 frames per second, all six held it. The iPhone was asked for
 120 with `-DelosTunnelRate 120`; without it a `TimelineView` runs at 60 there and the GPU slows its clock, so those times say nothing about the reserve.
 
 | Tunnel | iPad17,3 (M5), 3200 × 2400 | iPhone15,3 (A16), 2796 × 1290 | iPhone's frames |
