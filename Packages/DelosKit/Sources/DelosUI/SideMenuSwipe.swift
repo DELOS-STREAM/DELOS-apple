@@ -123,9 +123,7 @@ struct SideMenuSwipeGesture: ViewModifier {
     @State private var claimed: Bool?
 
     func body(content: Content) -> some View {
-        content.simultaneousGesture(
-            DragGesture(minimumDistance: 4, coordinateSpace: .global)
-                .onChanged { drag in
+        content.sureDrag(minimumDistance: 4, coordinateSpace: .global, simultaneous: true, onChanged: { drag in
                     let dx = drag.translation.width, dy = drag.translation.height
                     if claimed == nil {
                         claimed = SideMenuSwipe.claims(opening: opening, dx: dx, dy: dy)
@@ -137,11 +135,13 @@ struct SideMenuSwipeGesture: ViewModifier {
                         }
                     }
                     if claimed == true { router.moveSideDrag(travel: dx) }
-                }
-                .onEnded { drag in
+                }, onEnded: { drag in
                     defer { claimed = nil }
                     guard claimed == true else { return }
                     router.endSideDrag(opening: opening, travel: drag.translation.width, velocity: drag.velocity.width)
+                }, onCancelled: { _ in
+                    if claimed == true { router.cancelSideDrag(opening: opening) }
+                    claimed = nil
                 })
     }
 }

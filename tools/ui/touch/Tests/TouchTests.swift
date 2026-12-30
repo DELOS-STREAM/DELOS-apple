@@ -230,4 +230,42 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(any("New profile").exists || any("Settings").exists, "\(side): the profiles' menu")
         }
     }
+
+    /// The sides of the start screen while a finger has moved them a little and its drag ends without being let go: the screen leaves under it, or
+    /// something opens over it. Then every press of L1 / R1 shows the side it goes to (owner, 2026-12-30: the tabs stood still, the focus went on).
+    private func shows(_ side: String, _ seconds: Double) -> Bool {
+        let shown = expectation(for: NSPredicate(format: "exists == YES AND isSelected == YES"), evaluatedWith: button(side))
+        return XCTWaiter.wait(for: [shown], timeout: seconds) == .completed
+    }
+
+    private func sides(_ commands: String, back: Double) {
+        // The preview begins on the XBOX side: first to the PC
+        launch("startscreen", ["-DelosXboxPreview", "ready", "-DelosDemoCommands", "w4 nexttab " + commands])
+        XCTAssertTrue(shows("PC", 20))
+        rest(1)
+        let from = CGPoint(x: window.width * 0.7, y: window.height * 0.82)
+        at(from).press(forDuration: 0.02, thenDragTo: at(CGPoint(x: from.x - window.width * 0.1, y: from.y)), withVelocity: 300, thenHoldForDuration: back)
+        for side in ["PlayStation", "XBOX", "PC"] {
+            XCTAssertTrue(shows(side, 20), "\(side) is shown")
+        }
+    }
+
+    /// A swipe that is let go turns the side, and a short one does not.
+    func testASwipeTurnsTheSides() {
+        launch("startscreen", ["-DelosXboxPreview", "ready"])
+        XCTAssertTrue(shows("XBOX", 20), "the preview begins there")
+        rest(2)
+        let from = CGPoint(x: window.width * 0.8, y: window.height * 0.82)
+        drag(from, x: -window.width * 0.08, hold: 0.4)
+        rest(1)
+        XCTAssertTrue(button("XBOX").isSelected, "a short drag goes back")
+        for side in ["PC", "PlayStation", "XBOX"] {
+            drag(from, x: -window.width * 0.4)
+            rest(1.2)
+            XCTAssertTrue(button(side).isSelected, "\(side) is shown")
+        }
+    }
+
+    func testTheSidesTurnAfterTheScreenLeftUnderAFinger() { sides("w9 accept w6 back w8 nexttab w5 nexttab w5 nexttab", back: 10) }
+    func testTheSidesTurnAfterAMenuOpenedOverAFinger() { sides("w9 options w3 back w10 nexttab w5 nexttab w5 nexttab", back: 8) }
 }

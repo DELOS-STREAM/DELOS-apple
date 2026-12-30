@@ -179,7 +179,7 @@ struct TutorialCovers: View {
             }, ended: { _ in
                 if drag < -stage.px(90), goal == .focusMove { complete() }
                 withAnimation(Motion.out(Motion.focus)) { drag = 0 }
-            }))
+            }, cancelled: { withAnimation(Motion.out(Motion.focus)) { drag = 0 } }))
             .animation(Motion.out(Motion.focus), value: selected)
             // Game info: the overview's opening lines rise over the row, then go again for the next step
             if state.info {
@@ -267,7 +267,7 @@ struct TutorialCovers: View {
         }, ended: { d in
             if d.translation.height < -stage.px(120) { openInfo() }
             withAnimation(Motion.out(Motion.focus)) { pull = 0 }
-        }))
+        }, cancelled: { withAnimation(Motion.out(Motion.focus)) { pull = 0 } }))
         #if os(iOS)
         // The mouse wheel or a trackpad's scroll down opens Game info, as on Home
         .onScrollWheelDown { openInfo() }
@@ -405,21 +405,19 @@ struct TutorialDrag: ViewModifier {
     var simultaneous = false
     var changed: @MainActor (Drag) -> Void = { _ in }
     let ended: @MainActor (Drag) -> Void
+    var cancelled: @MainActor () -> Void = {}
     @State private var size = CGSize.zero
 
     func body(content: Content) -> some View {
         #if os(tvOS)
         content
         #else
-        let gesture = DragGesture(minimumDistance: minimumDistance)
-            .onChanged { changed(Drag(start: $0.startLocation, location: $0.location, translation: $0.translation, size: size)) }
-            .onEnded { ended(Drag(start: $0.startLocation, location: $0.location, translation: $0.translation, size: size)) }
-        let measured = content.onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-        if simultaneous {
-            measured.simultaneousGesture(enabled ? gesture : nil)
-        } else {
-            measured.gesture(enabled ? gesture : nil)
-        }
+        content.onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .sureDrag(minimumDistance: minimumDistance, simultaneous: simultaneous, including: enabled ? .all : .subviews, onChanged: {
+                changed(Drag(start: $0.startLocation, location: $0.location, translation: $0.translation, size: size))
+            }, onEnded: {
+                ended(Drag(start: $0.startLocation, location: $0.location, translation: $0.translation, size: size))
+            }, onCancelled: { _ in cancelled() })
         #endif
     }
 }

@@ -1668,12 +1668,15 @@ struct SettingSlider: View {
         track
         #else
         // The track holds its drag: the tab swipe around the list leaves it alone (``TabSwipe/controlHolds``)
-        track.gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+        track.sureDrag(minimumDistance: 0, onChanged: { drag in
             TabSwipe.controlHolds = true
             dragging = snapped(drag.location.x / width)
-        }.onEnded { drag in
+        }, onEnded: { drag in
             TabSwipe.controlHolds = false
             onChange(snapped(drag.location.x / width))
+            dragging = nil
+        }, onCancelled: { _ in
+            TabSwipe.controlHolds = false
             dragging = nil
         })
         #endif

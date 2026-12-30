@@ -13,6 +13,8 @@ final class ShellHarness {
     let fx: ShellFixture
     let router: ShellRouter
     let host: ScreenHost
+    /// The start screen's side, which outlives its screen as the app's does.
+    let side = ShellSide()
 
     init(device: TestDevice = TestDevice.all[0], root: Screen = .start, pcs: [(id: String, name: String, online: Bool)]? = nil,
          apps: [HostApp] = ShellFixture.library, key: String? = nil, metadataOn: Bool = true) {
@@ -23,9 +25,9 @@ final class ShellHarness {
         router.transition = { $0() }
         router.animate = { _, change in change() }
         fixture.navigator.reset(to: root, focus: fixture.actions.startFocus())
-        let router = router
+        let (router, side) = (router, side)
         host = ScreenHost(size: device.size, safeArea: device.safe, sizing: device.sizing) {
-            HarnessRoot(fx: fixture, router: router)
+            HarnessRoot(fx: fixture, router: router, side: side)
         }
     }
 
@@ -70,6 +72,7 @@ final class ShellHarness {
 struct HarnessRoot: View {
     let fx: ShellFixture
     let router: ShellRouter
+    let side: ShellSide
     @State private var appearance = Appearance()
 
     var body: some View {
@@ -114,7 +117,7 @@ struct HarnessRoot: View {
             CreateProfileScreen(editing: editing, initial: editing ? fx.profiles.current : nil, focus: entry.focus, actions: fx.actions) { _, _ in }
         case .start:
             StartScreen(focus: entry.focus, profile: fx.profiles.current, defaultPC: nil, actions: fx.actions, onPC: { fx.actions.connect($0.id) },
-                        onPair: { navigator.push(.pair, focus: PairPCScreen.firstFocus(fx.hosts.hosts)) })
+                        onPair: { navigator.push(.pair, focus: PairPCScreen.firstFocus(fx.hosts.hosts)) }, side: side)
         case .profile:
             ProfileScreen(profile: fx.profiles.current!, count: 1, focus: entry.focus, actions: fx.actions,
                           onChangeAvatar: { navigator.push(.createProfile(editing: true), focus: CreateProfileScreen.avatarID(0)) },

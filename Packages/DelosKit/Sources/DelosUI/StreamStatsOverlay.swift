@@ -622,6 +622,13 @@ private struct StatsRow<Content: View>: View {
     @Environment(\.edgeBlur) private var edgeBlur
     @Environment(\.stage) private var stage
 
+    #if !os(tvOS)
+    private func release() {
+        dragging = false
+        ticker.release(now: Date().timeIntervalSinceReferenceDate, hold: hold)
+    }
+    #endif
+
     /// The most times a second the row moves: a step of about 1.8 stage px at its speed, not every refresh of the display.
     static var frameRate: Double { 30 }
 
@@ -665,15 +672,10 @@ private struct StatsRow<Content: View>: View {
         .allowsHitTesting(false)
         #else
         .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 4)
-            .onChanged { value in
-                dragging = true
-                ticker.drag(to: Double(value.translation.width))
-            }
-            .onEnded { _ in
-                dragging = false
-                ticker.release(now: Date().timeIntervalSinceReferenceDate, hold: hold)
-            })
+        .sureDrag(minimumDistance: 4, onChanged: { value in
+            dragging = true
+            ticker.drag(to: Double(value.translation.width))
+        }, onEnded: { _ in release() }, onCancelled: { _ in release() })
         #endif
     }
 }

@@ -163,14 +163,12 @@ struct DeviceBenchmarkScreen: View {
         // The whole screen drags the result's slides (owner, 2026-12-16: not only the slide boxes; the empty background too, by
         // its content shape); while measuring or on the Cannot page only the children see the touch
         .contentShape(Rectangle())
-        .simultaneousGesture(DragGesture(minimumDistance: 20)
-            .onChanged { value in
+        .sureDrag(minimumDistance: 20, simultaneous: true, including: isDone ? .all : .subviews, onChanged: { value in
                 let dx = value.translation.width, dy = value.translation.height
                 guard isDone, slideDragging || abs(dx) > abs(dy) else { return }
                 slideDragging = true
                 slidePosition = WorldSwipe.position(from: slide, dx: dx, width: slideWidth, count: 2)
-            }
-            .onEnded { value in
+            }, onEnded: { value in
                 guard slideDragging else { return }
                 let target = WorldSwipe.target(from: slide, position: slidePosition, predictedDx: value.predictedEndTranslation.width - value.translation.width,
                                                width: slideWidth, count: 2)
@@ -182,7 +180,11 @@ struct DeviceBenchmarkScreen: View {
                     show(target)
                     actions.feedback?.play(.tab)
                 }
-            }, including: isDone ? .all : .subviews)
+            }, onCancelled: { _ in
+                guard slideDragging else { return }
+                slideDragging = false
+                withAnimation(reducedMotion ? .easeOut(duration: 0.1) : .spring(response: 0.35, dampingFraction: 0.85)) { slidePosition = Double(slide) }
+            })
         #endif
         .entranceScope()
         .onAppear {

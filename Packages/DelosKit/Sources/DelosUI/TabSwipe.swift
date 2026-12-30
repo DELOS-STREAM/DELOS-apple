@@ -208,16 +208,14 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
             .contentShape(Rectangle())
             .onGeometryChange(for: Double.self) { $0.size.width } action: { width = max($0, 1) }
             // Alongside the list's scroll (simultaneous): a vertical drag is the scroll's, a clearly sideways one the swipe's
-            .simultaneousGesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                .onChanged { value in
+            .sureDrag(minimumDistance: 0, coordinateSpace: .global, simultaneous: true, onChanged: { value in
                     let dx = value.translation.width
                     if axis == .undecided {
                         axis = TabSwipe.controlHolds || !starts(value.startLocation) ? .other : TabSwipe.axis(dx: dx, dy: value.translation.height)
                     }
                     guard axis == .horizontal else { return }
                     turn.drag = TabSwipe.offset(travel: dx, width: width, canStep: canStep)
-                }
-                .onEnded { value in
+                }, onEnded: { value in
                     defer { axis = .undecided }
                     guard axis == .horizontal else { return }
                     let dir = TabSwipe.step(travel: value.translation.width, velocity: value.velocity.width, width: width, canStep: canStep)
@@ -236,6 +234,9 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
                     } else {
                         springBack()
                     }
+                }, onCancelled: { onScreen in
+                    if axis == .horizontal { if onScreen { springBack() } else { turn.drag = 0 } }
+                    axis = .undecided
                 })
             #endif
             // The leaving content is drawn only: no tap or click reaches its rows (their focus: the list's reach, ``SettingsListScroll``)

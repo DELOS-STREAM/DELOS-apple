@@ -626,13 +626,10 @@ private struct PopoverSlider: View {
         .animation(dragging == nil && !reducedMotion ? .timingCurve(0.16, 1, 0.3, 1, duration: 0.28) : nil, value: shown)
         .animation(reducedMotion ? nil : Motion.spring(Motion.focus), value: focused)
         #if !os(tvOS)
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { drag in dragging = snapped(at: drag.location.x, width: width) }
-                .onEnded { drag in
-                    onChange(snapped(at: drag.location.x, width: width))
-                    dragging = nil
-                })
+        .sureDrag(minimumDistance: 0, onChanged: { drag in dragging = snapped(at: drag.location.x, width: width) }, onEnded: { drag in
+            onChange(snapped(at: drag.location.x, width: width))
+            dragging = nil
+        }, onCancelled: { _ in dragging = nil })
         #endif
     }
 

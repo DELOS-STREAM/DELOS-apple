@@ -575,14 +575,18 @@ struct DockTimeline: View {
             }
             .contentShape(Rectangle())
             #if !os(tvOS)
-            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+            .sureDrag(minimumDistance: 0, onChanged: { value in
                 video.controls.onInput()
                 video.controls.dragging = true
                 scrub = min(max(value.location.x / w, 0), 1)
-            }.onEnded { value in
+            }, onEnded: { value in
                 video.controls.dragging = false
                 video.controls.onInput()
                 video.seek(to: min(max(value.location.x / w, 0), 1))
+                scrub = nil
+            }, onCancelled: { _ in
+                video.controls.dragging = false
+                video.controls.onInput()
                 scrub = nil
             })
             .onContinuousHover { phase in
@@ -687,11 +691,14 @@ struct DockVolume: View {
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             #if !os(tvOS)
-            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+            .sureDrag(minimumDistance: 0, onChanged: { value in
                 video.controls.onInput()
                 video.controls.dragging = true
                 video.setVolume(min(max(value.location.x / w, 0), 1) * 100)
-            }.onEnded { _ in
+            }, onEnded: { _ in
+                video.controls.dragging = false
+                video.controls.onInput()
+            }, onCancelled: { _ in
                 video.controls.dragging = false
                 video.controls.onInput()
             })

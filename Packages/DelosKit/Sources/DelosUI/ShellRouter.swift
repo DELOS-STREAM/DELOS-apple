@@ -141,9 +141,17 @@ final class ShellRouter {
             if opening { openSideMenu() } else { closeSideMenu(sound: .back) }
             return
         }
+        guard sideDrag.engaged else { return }
+        settleSideDrag(open: SideMenuSwipe.settlesOpen(opening: opening, progress: sideDrag.progress, velocity: velocity), opening: opening, velocity: velocity)
+    }
+
+    /// The drag was taken away, not let go: the menu goes back to how it was before.
+    func cancelSideDrag(opening: Bool) {
+        if sideDrag.engaged { settleSideDrag(open: !opening, opening: opening, velocity: 0) }
+    }
+
+    private func settleSideDrag(open: Bool, opening: Bool, velocity: Double) {
         let drag = sideDrag
-        guard drag.engaged else { return }
-        let open = SideMenuSwipe.settlesOpen(opening: opening, progress: drag.progress, velocity: velocity)
         if open && opening { feedback?.play(.open) }
         if !open && !opening { feedback?.play(.back) }
         drag.settles += 1

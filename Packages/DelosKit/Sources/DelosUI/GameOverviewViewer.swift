@@ -105,7 +105,7 @@ struct OverviewViewer: View {
         .contentShape(Rectangle())
         .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { origin = $0 }
         #if !os(tvOS)
-        .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged {
+        .sureDrag(minimumDistance: 12, simultaneous: true, onChanged: {
             controls.onInput()
             // A slider's drag is not a swipe
             guard !controls.dragging, !video.slideCommitting else { return }
@@ -115,7 +115,7 @@ struct OverviewViewer: View {
             } else {
                 drag = t
             }
-        }.onEnded { value in
+        }, onEnded: { value in
             controls.onInput()
             guard !controls.dragging, !video.slideCommitting else { return }
             if track.offset != 0 {
@@ -126,6 +126,12 @@ struct OverviewViewer: View {
             let t = value.translation
             withAnimation(reduced ? nil : Motion.spring(400)) { drag = .zero }
             if t.height > stage.px(120), abs(t.height) > abs(t.width) { close() }
+        }, onCancelled: { _ in
+            controls.onInput()
+            withAnimation(reduced ? nil : Motion.spring(400)) {
+                if !video.slideCommitting { track.offset = 0 }
+                drag = .zero
+            }
         })
         .onContinuousHover { _ in controls.onInput() }
         .onKeyPress(phases: [.down, .up, .repeat]) { _ in controls.onInput(); return .ignored }

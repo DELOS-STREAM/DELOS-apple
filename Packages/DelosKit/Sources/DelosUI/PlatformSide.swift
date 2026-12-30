@@ -104,6 +104,10 @@ enum PlatformSide: Int, CaseIterable, Sendable {
 @MainActor @Observable
 final class ShellSide {
     var active = PlatformSide.pc
+    /// Counts the swipes: one that was ended moves and settles nothing any more.
+    @ObservationIgnored private var turn = 0
+    /// What a let-go swipe does as it comes to rest; nil while none settles.
+    @ObservationIgnored private var landing: (@MainActor () -> Void)?
     /// Where a touch swipe between the start screen's pages is, in pages of ``PlatformSide/shown``, while the finger moves it or it settles; nil
     /// otherwise. The backgrounds and the palette follow it.
     var swipe: Double?
@@ -113,6 +117,43 @@ final class ShellSide {
     init(_ active: PlatformSide = .pc) {
         self.active = active
         fades = SideFades(active)
+    }
+
+    /// A finger takes the pages; the number its moves belong to, nil while the swipe before still settles.
+    func beginSwipe() -> Int? {
+        guard landing == nil else { return nil }
+        turn += 1
+        swipe = Double(page)
+        return turn
+    }
+
+    func moveSwipe(_ own: Int, to position: Double) {
+        if own == turn, landing == nil, swipe != nil { swipe = position }
+    }
+
+    /// The finger is gone: the pages glide to [page], then [land] gets its side and the swipe is over.
+    func settleSwipe(_ own: Int, on page: Int, _ animation: Animation, land: @escaping @MainActor (PlatformSide) -> Void) {
+        guard own == turn, landing == nil, swipe != nil else { return }
+        landing = { [weak self] in
+            guard let self else { return }
+            land(PlatformSide.shown[WorldSwipe.wrapped(page, PlatformSide.shown.count)])
+            endSwipe()
+        }
+        withAnimation(animation) { swipe = Double(page) } completion: { [weak self] in if let self, own == turn { landSwipe() } }
+    }
+
+    /// A swipe that settles is at its page now: nothing may wait for an animation nobody sees.
+    func landSwipe() {
+        let land = landing
+        landing = nil
+        land?()
+    }
+
+    /// The pages stand on the active side, whatever a finger or a settling swipe was about to do.
+    func endSwipe() {
+        turn += 1
+        landing = nil
+        if swipe != nil { swipe = nil }
     }
 
     /// The side whose look shows: the page a swipe is nearest to, else the active one.

@@ -668,13 +668,13 @@ struct RowPopupState {
 }
 
 extension View {
-    /// A touch that begins at once and follows the finger ([onChanged] with its location), until it lifts ([onEnded]). Nothing on
+    /// A touch that begins at once and follows the finger ([onChanged] with its location), until it lifts or is taken away ([onEnded]). Nothing on
     /// tvOS, which has no touch.
     @ViewBuilder fileprivate func touching(onChanged: @escaping (CGPoint) -> Void, onEnded: @escaping () -> Void = {}) -> some View {
         #if os(tvOS)
         self
         #else
-        gesture(DragGesture(minimumDistance: 0).onChanged { onChanged($0.location) }.onEnded { _ in onEnded() })
+        sureDrag(minimumDistance: 0, onChanged: { onChanged($0.location) }, onEnded: { _ in onEnded() }, onCancelled: { _ in onEnded() })
         #endif
     }
 }

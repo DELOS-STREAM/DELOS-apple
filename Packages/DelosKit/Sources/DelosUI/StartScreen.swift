@@ -37,8 +37,9 @@ struct StartScreen: View {
     @Environment(\.shellCoversArt) private var shellCoversArt
     /// The touch drag on the start screen is a vertical one (not a swipe between the worlds) until the finger lifts.
     @State private var swipeRefused = false
-    /// A swipe let go is settling on its page.
-    @State private var swipeSettling = false
+    /// The swipe the finger has begun (``ShellSide/beginSwipe()``).
+    @State private var swipeTurn: Int?
+    @Environment(\.scenePhase) private var scenePhase
     /// Where a row of circles scrolls sideways itself: a drag that begins there is the row's.
     @State private var scrollingRows: [CGRect] = []
     /// A tablet's card follows the circle the focus is on (a PC's id or "pair"); the pill keeps the last one (Android `cardKey`).
@@ -54,8 +55,9 @@ struct StartScreen: View {
     }
 
     /// The sides (L1 / R1, a tab, a swipe): only a change of side moves the focus, to the first place of the new one, as Android's `switchSide`
-    /// does. The current side's tab does nothing: the focus stays where the D-pad put it.
+    /// does. The current side's tab does nothing: the focus stays where the D-pad put it. The side picked shows, whatever a swipe was about to do.
     private func pick(_ to: PlatformSide) {
+        side.endSwipe()
         guard side.active != to else { return }
         actions.startFocusMemory.keep(focus.focused)
         side.active = to
@@ -156,7 +158,10 @@ struct StartScreen: View {
             actions.startFocusMemory.keep(focus.focused)
             hosts.stopDiscovery()
             actions.navigator.releaseInput(focus)
+            side.endSwipe()
         }
+        // No animation is sure to come to its end while the app is away
+        .onChange(of: scenePhase) { _, _ in side.landSwipe() }
         .onChange(of: initialPC) { _, next in if side.active == .pc { focus.focus(next) } }
         .onChange(of: focus.focused) { _, focused in if let key = Self.cardKey(focused) { cardKey = key } }
         .task { await hosts.refreshPaired() }
@@ -233,7 +238,7 @@ struct StartScreen: View {
             // On the open iPhone Duo a page leaves at the fold, not over the panel
             .clipShape(Rectangle().inset(by: stage.duo == nil || position == nil ? -2 * width : 0))
             #if !os(tvOS)
-            .simultaneousGesture(sideSwipe(width: width))
+            .modifier(sideSwipe(width: width))
             .onPreferenceChange(ScrollingRows.self) { rows in Task { @MainActor in scrollingRows = rows } }
             #endif
         }
@@ -256,44 +261,54 @@ struct StartScreen: View {
     #if !os(tvOS)
     /// A sideways touch drag moves the pages 1:1; let go, it settles on the nearer page, or on the other one when flung
     /// toward it (``WorldSwipe``). A drag that starts vertical is no swipe, nor one on a row that scrolls (StartWorldSwipe.kt:109-110).
-    private func sideSwipe(width: CGFloat) -> some Gesture {
-        let count = PlatformSide.shown.count
-        return DragGesture(minimumDistance: 12, coordinateSpace: .global)
-            .onChanged { value in
-                guard pairing == nil, !swipeSettling, !swipeRefused else { return }
-                let t = value.translation
-                if side.swipe == nil, abs(t.height) >= abs(t.width) || scrollingRows.contains(where: { $0.contains(value.startLocation) }) {
+    private func sideSwipe(width: CGFloat) -> SideSwipe {
+        SideSwipe(changed: { value in
+            guard pairing == nil, !swipeRefused else { return }
+            let t = value.translation
+            if swipeTurn == nil {
+                if abs(t.height) >= abs(t.width) || scrollingRows.contains(where: { $0.contains(value.startLocation) }) {
                     swipeRefused = true
                     return
                 }
-                side.swipe = WorldSwipe.position(from: side.page, dx: t.width, width: width, count: count)
+                swipeTurn = side.beginSwipe()
             }
-            .onEnded { value in
-                swipeRefused = false
-                guard let position = side.swipe, !swipeSettling else { return }
-                settleSwipe(on: WorldSwipe.target(from: side.page, position: position,
-                                                  predictedDx: value.predictedEndTranslation.width - value.translation.width, width: width, count: count))
+            guard let swipeTurn else { return }
+            side.moveSwipe(swipeTurn, to: WorldSwipe.position(from: side.page, dx: t.width, width: width, count: PlatformSide.shown.count))
+        }, ended: { value in
+            if let position = side.swipe {
+                settleSwipe(on: WorldSwipe.target(from: side.page, position: position, predictedDx: value.predictedEndTranslation.width - value.translation.width,
+                                                  width: width, count: PlatformSide.shown.count))
             }
+            (swipeRefused, swipeTurn) = (false, nil)
+        }, cancelled: { onScreen in
+            // Taken away is not let go: back to the side it began on
+            if onScreen { settleSwipe(on: side.page) } else { side.endSwipe() }
+            (swipeRefused, swipeTurn) = (false, nil)
+        })
     }
-    #endif
 
-    /// Brings a let-go swipe to its page (the gallery's 0.34 s spring; reduced motion a short ease), then changes the side
-    /// if it changed: the background is already there, the focus goes where a tab change puts it.
-    private func settleSwipe(on page: Int) {
-        swipeSettling = true
-        withAnimation(reducedMotion ? .easeOut(duration: 0.1) : .spring(response: 0.34, dampingFraction: 0.92)) {
-            side.swipe = Double(page)
-        } completion: {
-            swipeSettling = false
-            let target = PlatformSide.shown[WorldSwipe.wrapped(page, PlatformSide.shown.count)]
-            if target != side.active {
-                // The swipe has brought the background in: nothing is left to cross-fade
-                side.fades.turn(to: target, nil)
-                pick(target)
-            }
-            side.swipe = nil
+    private struct SideSwipe: ViewModifier {
+        let changed: @MainActor (DragGesture.Value) -> Void
+        let ended: @MainActor (DragGesture.Value) -> Void
+        let cancelled: @MainActor (Bool) -> Void
+
+        func body(content: Content) -> some View {
+            content.sureDrag(minimumDistance: 12, coordinateSpace: .global, simultaneous: true, onChanged: changed, onEnded: ended, onCancelled: cancelled)
         }
     }
+
+    /// Brings the finger's swipe to its page (the gallery's 0.34 s spring; reduced motion a short ease), then changes the side
+    /// if it changed: the background is already there, the focus goes where a tab change puts it.
+    private func settleSwipe(on page: Int) {
+        guard let swipeTurn else { return }
+        side.settleSwipe(swipeTurn, on: page, reducedMotion ? .easeOut(duration: 0.1) : .spring(response: 0.34, dampingFraction: 0.92)) { target in
+            guard target != side.active else { return }
+            // The swipe has brought the background in: nothing is left to cross-fade
+            side.fades.turn(to: target, nil)
+            pick(target)
+        }
+    }
+    #endif
 
     /// The PC side's texts (Android `pcStartSide`): the paired PCs (online first, their dot [online]) and "Pair a new PC".
     static func pcSide(_ paired: [HostRecord], defaultPC: String?, online: RGBA) -> StartSide {

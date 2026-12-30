@@ -91,6 +91,22 @@ import Testing
         return shell
     }
 
+    /// A drag that is taken away leaves the menu as it was before, however far it had moved it.
+    @Test func aDragThatIsTakenAwayPutsTheMenuBack() {
+        let shell = shell()
+        shell.router.beginSideDrag(opening: true)
+        shell.router.moveSideDrag(travel: 900)
+        shell.router.cancelSideDrag(opening: true)
+        #expect(shell.router.sideMenu == nil && !shell.router.sideDrag.engaged)
+        shell.router.openSideMenu()
+        shell.router.beginSideDrag(opening: false)
+        shell.router.moveSideDrag(travel: -900)
+        shell.router.cancelSideDrag(opening: false)
+        #expect(shell.router.sideMenu != nil && !shell.router.sideDrag.engaged && shell.router.sideDrag.progress == 1)
+        shell.router.closeSideMenu(sound: nil)
+        #expect(shell.router.sideMenu == nil)
+    }
+
     @Test func aDragFromTheEdgeOpensTheMenuAtOnceAndThePanelFollowsTheFinger() {
         let shell = shell()
         #expect(shell.router.sideSwipeOpens)
