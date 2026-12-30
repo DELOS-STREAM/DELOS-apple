@@ -6,7 +6,6 @@ import Testing
 /// what they ask for, where Back goes, which inputs wear a badge.
 @Suite struct TutorialPlanTests {
     private let odin = TutorialDevice(pad: .handheld)
-    private let odinBackOpens = TutorialDevice(pad: .handheld, windowsBack: false)
     private let phoneXbox = TutorialDevice(pad: .xbox)
     private let phoneDualSense = TutorialDevice(pad: .playStation)
     private let tv = TutorialDevice(tv: true, touchscreen: false)
@@ -75,8 +74,6 @@ import Testing
         #expect(handheld.glyphs.allSatisfy { !$0.contains(TutorialPlan.guide) })
         // A handheld's Back is the stream's own button; with the preference off a tap opens the menu too
         #expect(!handheld.backIsAction)
-        #expect(TutorialPlan.streamControl(.controller, odinBackOpens).chord == selectStart)
-        #expect(TutorialPlan.streamControl(.controller, odinBackOpens).backIsAction)
         // A Steam Deck: R4 on release, text only. L4 is Guide and Steam keeps its own button.
         let deckControl = TutorialPlan.streamControl(.controller, deck)
         #expect(deckControl.key == .deckR4)
@@ -129,7 +126,6 @@ import Testing
 
     @Test func backIsTheLessonOnlyWhereItTeachesIt() {
         #expect(TutorialPlan.backIsLesson(.back, .controller, odin))
-        #expect(TutorialPlan.backIsLesson(.stream, .controller, odinBackOpens))
         #expect(!TutorialPlan.backIsLesson(.stream, .controller, odin))
         #expect(!TutorialPlan.backIsLesson(.move, .controller, odin))
         #expect(!TutorialPlan.backIsLesson(.info, .remote, tv))

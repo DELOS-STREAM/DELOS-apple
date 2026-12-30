@@ -1,9 +1,9 @@
 import Testing
 @testable import DelosInput
 
-@Suite struct WindowsBackGestureTests {
+@Suite struct HomeGestureTests {
     @Test func tapBeforeThresholdRequestsGuide() {
-        var gesture = WindowsBackGesture()
+        var gesture = HomeGesture()
         #expect(gesture.press(at: 100) == true)
         #expect(gesture.press(at: 200) == false)
         #expect(gesture.timeout(at: 399) == .none)
@@ -11,14 +11,14 @@ import Testing
         #expect(gesture.timeout(at: 400) == .none)
     }
     @Test func holdAtThresholdRequestsTaskViewExactlyOnce() {
-        var gesture = WindowsBackGesture()
+        var gesture = HomeGesture()
         #expect(gesture.press(at: 100) == true)
         #expect(gesture.timeout(at: 400) == .taskView)
         #expect(gesture.timeout(at: 500) == .none)
         #expect(gesture.release(at: 600) == .none)
     }
     @Test func delayedTimerAndCancellationAreSafe() {
-        var gesture = WindowsBackGesture()
+        var gesture = HomeGesture()
         #expect(gesture.press(at: 0) == true)
         #expect(gesture.release(at: 300) == .taskView)
         #expect(gesture.press(at: 500) == true)

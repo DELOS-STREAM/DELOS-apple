@@ -315,12 +315,11 @@ private final class Record {
         return pad
     }
 
-    /// One controller on a PC stream; [back]: "Back as Guide and Task View".
-    private func stream(back: Bool, home: Bool = true, own: Set<ShortcutButton> = []) -> (input: GameInput, sink: EventSink, id: ObjectIdentifier, record: Record) {
+    /// One controller on a PC stream; not [home]: on a console.
+    private func stream(home: Bool = true, own: Set<ShortcutButton> = []) -> (input: GameInput, sink: EventSink, id: ObjectIdentifier, record: Record) {
         let sink = EventSink(), record = Record()
         var options = ControllerOptions()
         options.motionSensors = false
-        options.backGameBar = back
         options.homeTaskView = home
         let input = GameInput(sink: sink, menuButtons: own, options: options) {}
         input.clock = { record.now }
@@ -332,10 +331,10 @@ private final class Record {
     }
 
     /// Select + Start open the menu whatever the player set, and the PC keeps nothing pressed, gets no Guide and no Task View from them.
-    @Test(arguments: [false, true], [[], [.paddle1], [.start]] as [Set<ShortcutButton>])
-    func selectAndStartOpenTheMenuAndLeaveNothingBehind(back: Bool, own: Set<ShortcutButton>) async throws {
+    @Test(arguments: [[], [.paddle1], [.start]] as [Set<ShortcutButton>])
+    func selectAndStartOpenTheMenuAndLeaveNothingBehind(own: Set<ShortcutButton>) async throws {
         for selectFirst in [true, false] {
-            let (input, sink, id, _) = stream(back: back, own: own)
+            let (input, sink, id, _) = stream(own: own)
             var opened = 0
             input.onMenuShortcut = { opened += 1 }
             input.send(snapshot { if selectFirst { $0.options = true } else { $0.menu = true } }, from: id)
@@ -345,46 +344,30 @@ private final class Record {
             input.send(GamepadSnapshot(), from: id)
             #expect(opened == 1)
             #expect(sink.states.last?.buttons == [])
-            // A Back that was pressed for the menu is not decided later either
-            try await Task.sleep(for: .milliseconds(WindowsBackGesture.holdMilliseconds + 150))
+            try await Task.sleep(for: .milliseconds(HomeGesture.holdMilliseconds + 150))
             #expect(sink.keys.isEmpty)
             #expect(!sink.states.contains { $0.buttons.contains(.special) })
         }
     }
 
-    @Test func selectIsSelectUntilThePlayerMakesItBack() {
-        let (input, sink, id, _) = stream(back: ControllerOptions().backGameBar)
+    /// Options is the game's left menu button however long it is held, also for a profile that had "Back as Guide and Task View" on.
+    @Test func selectIsAlwaysSelect() async throws {
+        let (input, sink, id, record) = stream()
         input.send(snapshot { $0.options = true }, from: id)
         #expect(sink.states.last?.buttons == .back)
+        record.now = 1000
+        try await Task.sleep(for: Self.holdAndMore)
+        #expect(sink.states.last?.buttons == .back && sink.keys.isEmpty)
         input.send(GamepadSnapshot(), from: id)
         #expect(sink.states.last?.buttons == [])
         #expect(!sink.states.contains { $0.buttons.contains(.special) })
     }
 
-    @Test func backAsGuideIsAPulseByATapAndTaskViewByAHold() async throws {
-        let (input, sink, id, record) = stream(back: true)
-        input.send(snapshot { $0.options = true }, from: id)
-        record.now = 100
-        input.send(GamepadSnapshot(), from: id)
-        #expect(sink.states.last?.buttons == .special)
-        try await Task.sleep(for: .milliseconds(250))
-        #expect(sink.states.last?.buttons == [], "the pulse ends by itself")
-        #expect(sink.keys.isEmpty)
-        input.send(snapshot { $0.options = true }, from: id)
-        record.now = 100 + WindowsBackGesture.holdMilliseconds
-        try await Task.sleep(for: .milliseconds(WindowsBackGesture.holdMilliseconds + 150))
-        #expect(sink.keys.filter(\.pressed).count == 2, "Win + Tab while still held")
-        sink.clear()
-        input.send(GamepadSnapshot(), from: id)
-        #expect(sink.keys.isEmpty)
-        #expect(!sink.states.contains { !$0.buttons.isDisjoint(with: [.back, .special]) })
-    }
-
-    private static let holdAndMore = Duration.milliseconds(WindowsBackGesture.holdMilliseconds + 150)
+    private static let holdAndMore = Duration.milliseconds(HomeGesture.holdMilliseconds + 150)
 
     /// Home on a PC stream: a short press is a Guide pulse, sent at the release; held it is Task View, and no Guide follows.
     @Test func homeIsGuideByAShortPressAndTaskViewByAHold() async throws {
-        let (input, sink, id, record) = stream(back: false)
+        let (input, sink, id, record) = stream()
         var released = 0
         input.onGuideReleased = { released += 1 }
         input.send(snapshot { $0.home = true }, from: id)
@@ -396,7 +379,7 @@ private final class Record {
         #expect(sink.states.last?.buttons == [] && sink.keys.isEmpty, "the pulse ends by itself")
         sink.clear()
         input.send(snapshot { $0.home = true }, from: id)
-        record.now = 100 + WindowsBackGesture.holdMilliseconds
+        record.now = 100 + HomeGesture.holdMilliseconds
         try await Task.sleep(for: Self.holdAndMore)
         #expect(sink.keys.filter(\.pressed).count == 2, "Win + Tab while still held")
         // What is pressed after it is the game's alone
@@ -412,7 +395,7 @@ private final class Record {
             { $0.a = true }, { $0.down = true }, { $0.paddle1 = true }, { $0.leftTrigger = 0.6 }, { $0.rightStickX = -0.5 },
         ]
         for use in uses {
-            let (input, sink, id, record) = stream(back: false)
+            let (input, sink, id, record) = stream()
             input.send(snapshot { $0.home = true }, from: id)
             input.send(snapshot { $0.home = true; use(&$0) }, from: id)
             #expect(sink.states.last?.buttons.contains(.special) == true)
@@ -428,7 +411,7 @@ private final class Record {
 
     /// What was held before Home, and a stick that only trembles, is no use of it.
     @Test func whatWasHeldBeforeHomeLeavesItUndecided() async throws {
-        let (input, sink, id, record) = stream(back: false)
+        let (input, sink, id, record) = stream()
         input.send(snapshot { $0.a = true; $0.leftStickY = 1 }, from: id)
         input.send(snapshot { $0.a = true; $0.leftStickY = 1; $0.home = true }, from: id)
         input.send(snapshot { $0.a = true; $0.leftStickY = 0.95; $0.rightStickX = 0.4; $0.rightTrigger = 0.4; $0.home = true }, from: id)
@@ -441,7 +424,7 @@ private final class Record {
 
     /// A console's own button, from the press to the release.
     @Test func onAConsoleHomeIsItsOwnButtonFromThePress() async throws {
-        let (input, sink, id, record) = stream(back: false, home: false)
+        let (input, sink, id, record) = stream(home: false)
         input.send(snapshot { $0.home = true }, from: id)
         #expect(sink.states.last?.buttons == .special)
         record.now = 1000
@@ -455,7 +438,7 @@ private final class Record {
 
     /// Nothing of a Home that is not decided comes later once something else has the controller, or it is part of what opens the menu.
     @Test(arguments: Taken.allCases) private func anUndecidedHomeIsForgotten(_ by: Taken) async throws {
-        let (input, sink, id, record) = stream(back: false)
+        let (input, sink, id, record) = stream()
         var held = snapshot { if by == .chord { $0.options = true; $0.menu = true } }
         if by == .chord { input.send(held, from: id) }
         held.home = true
@@ -483,7 +466,7 @@ private final class Record {
 
     /// Recorded for the stream menu, Home is Guide from the press: holding the combination opens no Task View.
     @Test func aRecordedHomeIsGuideFromThePress() async throws {
-        let (input, sink, id, record) = stream(back: false, own: [.home, .paddle1])
+        let (input, sink, id, record) = stream(own: [.home, .paddle1])
         input.send(snapshot { $0.home = true }, from: id)
         #expect(sink.states.last?.buttons == .special)
         record.now = 1000
@@ -494,7 +477,7 @@ private final class Record {
 
     /// Home and a button in one report: the PC still sees Guide first.
     @Test func homeAndAButtonInOneReportAreAChord() {
-        let (input, sink, id, _) = stream(back: false)
+        let (input, sink, id, _) = stream()
         input.send(snapshot { $0.home = true; $0.x = true }, from: id)
         #expect(sink.states.map(\.buttons) == [.special, [.special, .x]])
     }
@@ -522,11 +505,11 @@ private final class Record {
         withExtendedLifetime(controller) {}
     }
 
-    /// While the menu or the full keyboard has the controller, Back and Home send nothing, and nothing of them comes later.
-    @Test(arguments: [false, true]) func theMenuAndTheKeyboardTakeBackAndGuide(keyboard: Bool) async throws {
-        let (input, sink, id, record) = stream(back: true)
+    /// While the menu or the full keyboard has the controller, Home sends nothing, and nothing of it comes later.
+    @Test(arguments: [false, true]) func theMenuAndTheKeyboardTakeGuide(keyboard: Bool) async throws {
+        let (input, sink, id, record) = stream()
         input.send(snapshot { $0.options = true; $0.home = true }, from: id)
-        #expect(sink.states.last?.buttons == .special)
+        #expect(sink.states.last?.buttons == [.back, .special])
         if keyboard { input.padCapture = { _, _ in } } else { input.paused = true }
         #expect(sink.states.last?.buttons == [], "Guide is let go")
         sink.clear()
@@ -534,7 +517,7 @@ private final class Record {
         input.send(GamepadSnapshot(), from: id)
         input.send(snapshot { $0.options = true }, from: id)
         record.now = 2000
-        try await Task.sleep(for: .milliseconds(WindowsBackGesture.holdMilliseconds + 150))
+        try await Task.sleep(for: .milliseconds(HomeGesture.holdMilliseconds + 150))
         input.send(GamepadSnapshot(), from: id)
         #expect(sink.keys.isEmpty)
         #expect(!sink.states.contains { $0.buttons != [] })

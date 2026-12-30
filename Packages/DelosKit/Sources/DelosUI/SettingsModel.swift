@@ -390,7 +390,7 @@ struct StreamSettingsForm: Equatable {
     /// The stream menu's rows of Settings → Controls (`ui_stream_menu_buttons`, `ui_stream_menu_swipe`, and the Windows Back
     /// shortcuts that NativeSettings.kt lists in the same section).
     func streamMenuRows(_ tab: SettingsTab) -> [SettingRow] {
-        tab == .controls ? [menuButtonsRow, menuSwipeRow, backGameBarRow] : []
+        tab == .controls ? [menuButtonsRow, menuSwipeRow] : []
     }
 
     func nativeRows(_ tab: SettingsTab) -> [SettingRow] {
@@ -795,13 +795,6 @@ struct StreamSettingsForm: Equatable {
             help: L("settings_native_menu_swipe_description"))
     }
 
-    private var backGameBarRow: SettingRow {
-        SettingRow(
-            id: SettingKey.backGameBar.rawValue, tab: .controls, section: L("settings_native_section_stream_menu"),
-            icon: Symbols.desktopWindows, label: L("settings_back_game_bar_title"), value: .toggle(settings.bool(.backGameBar)),
-            help: L("settings_back_game_bar_apple_description"))
-    }
-
     private func framePacingRow(_ spec: CatalogSpec) -> SettingRow {
         let options = framePacingOptions
         let selected = options.firstIndex { $0.value == settings.framePacing }
@@ -1070,7 +1063,6 @@ struct StreamSettingsForm: Equatable {
         case Self.perfOverlayLite where settings.statisticsOverlay.isShown:
             settings.statisticsOverlay = settings.statisticsOverlay == .compact ? .full : .compact
         case Self.menuSwipe: settings.streamMenuSwipe.toggle()
-        case SettingKey.backGameBar.rawValue: settings.set(.backGameBar, .bool(!settings.bool(.backGameBar)))
         case Self.statsPosition:
             settings.set(.statsPosition, .text(Self.next(settings.statsPosition, in: StatsPosition.allCases, direction).rawValue))
         case GeranosPrefs.strengthRow where settings.rumble.enabled: settings.rumble.deviceStrength += direction

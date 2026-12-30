@@ -23,8 +23,7 @@ public enum TutorialRun: Sendable, Hashable {
 
 /// The device the tutorial runs on (`TutorialPlan.kt:35`): a TV ([tv]), whether it has a touch screen and a keyboard or mouse, the
 /// controller kind ([pad]), whether the player has a system Back to press (a phone's gesture, a handheld's key: [deviceBack]; no Apple
-/// device has one) and what a handheld's Back key does ([windowsBack]: it is the stream's own button, as from the start on Android; without it a
-/// tap opens the stream menu on a PC stream; no Apple device has the key).
+/// device has one).
 struct TutorialDevice: Sendable, Hashable {
     var tv = false
     var touchscreen = true
@@ -33,7 +32,6 @@ struct TutorialDevice: Sendable, Hashable {
     var keyboardConnected = false
     var pad = PadKind.xbox
     var deviceBack = true
-    var windowsBack = true
     /// iPhone Duo's display in use as the lessons begin; nil on every other device.
     var duo: DuoDisplay?
 }
@@ -272,8 +270,8 @@ enum TutorialPlan {
                                      hint: "hint_stream_deck", key: .deckR4)
             }
             // Every other pad: Select + Start held together, which every player has (one's own buttons beside it need no lesson). Back
-            // too where it still does: a phone's gesture, a handheld's key only without the Windows Back preference
-            let back = !device.tv && (device.pad == .handheld ? !device.windowsBack : device.deviceBack)
+            // too where it still does: a phone's gesture; a handheld's key is the stream's own button
+            let back = !device.tv && device.pad != .handheld && device.deviceBack
             return StreamControl(glyphs: [], body: "tutorial_stream_chord_body", action: "tutorial_stream_chord_try", hint: "hint_stream_chord",
                                  chord: MenuShortcut.always, backIsAction: back, extra: back ? "tutorial_stream_back_gesture" : nil)
         }

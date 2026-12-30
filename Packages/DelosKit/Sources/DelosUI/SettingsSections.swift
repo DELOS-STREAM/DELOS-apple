@@ -87,7 +87,7 @@ enum SettingsSections {
             "checkbox_smart_clipboard_sync", "checkbox_smart_clipboard_sync_toast", "checkbox_hide_clipboard_content",
         ]),
         Section(titleKey: "settings_native_section_stream_menu", keys: [
-            "checkbox_back_game_bar", "ui_stream_menu_buttons", "ui_stream_menu_swipe",
+            "ui_stream_menu_buttons", "ui_stream_menu_swipe",
         ]),
         Section(titleKey: "settings_native_section_interface", keys: ["ui_haptics"]),
         Section(titleKey: "settings_section_colors", keys: ["ui_dark", "ui_material_you", "ui_palette", "ui_match_game_colors"]),

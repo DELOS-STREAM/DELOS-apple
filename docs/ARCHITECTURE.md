@@ -2146,7 +2146,7 @@ Remote's surface and click drive it (`SiriRemoteKeyboard`, Back closes it). Its 
 `GameInput.sendVirtualKey`, with the modifiers its own keys and the hardware keyboard hold down; hiding it releases every
 key and latch.
 
-A controller's Home button on a PC stream is Guide by a short press and Task View (Win+Tab) held for 300 ms (`WindowsBackGesture`, owner 2026-12-30,
+A controller's Home button on a PC stream is Guide by a short press and Task View (Win+Tab) held for 300 ms (`HomeGesture`, owner 2026-12-30,
 DELOS-android#341; until then Guide from the press, DELOS-android#320). It is decided at the release, which sends a 100 ms Guide pulse, or by the hold,
 after which no Guide follows. A button that goes down, or a trigger or stick that goes past half its way, while Home is down and undecided makes it Guide
 until its release, sent before that input, so Steam's Guide chords stay (`GuideTapHold`); what was held before Home does not count. Recorded for the
@@ -2182,11 +2182,8 @@ double Start, held the second time for more than 750 ms, opens it too (`StartBut
 Back *key* of a handheld or a controller. Apple's GameController reports no such key: `GCInputNames.h` (SDK 27.2) names Home, Menu, Options and
 Share, `GCInputBackLeftButton` and `GCInputBackRightButton` are grips on the rear, and Options is the pad's Select (View, Create). So:
 
-- **Back as Guide and Task View** (`checkbox_back_game_bar`) can only act on Select here (`WindowsBackGesture`: a tap a 100 ms Guide pulse, a hold of
-  300 ms Win+Tab). Android's default is on; here it stays **off**, or every PC game would lose its Select. The row's text says so
-  (`settings_back_game_bar_apple_description`).
-- A Select that turns out to be part of Select + Start is no Back: its press is forgotten, so neither Guide nor Task View follows. While the menu or
-  the full keyboard has the controller, it sends nothing.
+- Options is always Select, the game's left menu button (owner, 2026-12-30: "Back as Guide and Task View", which took it for Guide and Task View, is gone; Home does
+  that). A profile or a backup that still has `checkbox_back_game_bar` is read without it.
 - On a PlayStation there is no Back that could be the PS button; Home is (above), and Select stays the console's.
 - What still opens the menu for a player without a controller: the Siri Remote's Back and the swipe up. iOS has no Back gesture.
 
@@ -3508,7 +3505,7 @@ Not ported: the companion screen (see [On an external display](#on-an-external-d
 The game menu's App settings opens `GameSettingsScreen` (Android's `GameSettingsScreen.kt`, docs/PER_APP_SETTINGS.md): every
 row of Settings' Stream, Display, Audio and Controls tabs, with Settings' sections, order, hardware rules and dependencies,
 less the app-wide rows (`GameSettingsModel.appWide`, Android's `APP_WIDE`: interface sounds and haptics, the stream menu
-buttons, swipe and Back game bar, Use external display (it describes the device, not a game), the link test rows, Import
+buttons and swipe, Use external display (it describes the device, not a game), the link test rows, Import
 custom keys, the custom keys help and DELOS for Apple's own Preview on-screen controls). The
 per-game keys are `GameSettingsOverride.Key` (`stream`, `display`,
 `audio`, `controls`), stored per profile, PC and app (`GameSettingsStore`, UserDefaults, only what the app overrides). Android

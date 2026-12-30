@@ -17,8 +17,6 @@ public struct ControllerOptions: Sendable, Equatable {
     public var deadzonePercent = 5
     /// Every controller is its own player (`checkbox_multi_controller`, on); off, all of them are player 1.
     public var multiController = true
-    /// Back/View opens Game Bar on tap and Task View after 300 ms. PC streams only.
-    public var backGameBar = false
     /// Home held for 300 ms is Task View and a short press Guide; off, Home is the host's own button from the press. PC streams only.
     public var homeTaskView = true
     /// Holding Start (Menu, Options) for ¾ s turns the sticks into the mouse (`checkbox_mouse_emulation`, on).

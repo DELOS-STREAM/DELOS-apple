@@ -29,11 +29,9 @@ struct TvGuideHintTests {
         #expect(guideInput(glyphs) == .remote)
     }
 
-    @Test func aHandheldsBackIsGuideByATapOrByAHold() throws {
+    @Test func aHandheldsBackIsGuideByATap() throws {
         let tap = try #require(FirstUseHintTexts.guideHint(.controller, TutorialDevice(pad: .handheld)))
-        let hold = try #require(FirstUseHintTexts.guideHint(.controller, TutorialDevice(pad: .handheld, windowsBack: false)))
         #expect(tap.rows.map(\.text) == [L("hint_guide_back")] && tap.note == nil)
-        #expect(hold.rows.map(\.text) == [L("hint_guide_handheld")] && hold.note == L("hint_windows_back"))
         let ps = try #require(FirstUseHintTexts.playStation(.controller, TutorialDevice(pad: .handheld)))
         #expect(ps.rows.first?.text == L("hint_ps_press_back"))
     }

@@ -118,8 +118,7 @@ struct TutorialScreen: View {
         self.appearance = appearance
         self.playback = playback
         benchmarkNext = run != .replay && ShellActions.deviceBenchmarkDue
-        let settings = actions.streams.load(profile: actions.profiles.current?.id ?? "")
-        let device = tutorialDevice(settings)
+        let device = tutorialDevice()
         var input = TutorialPlan.startInput(device, used: currentTutorialInput())
         #if DEBUG
         // -DelosTutorialInput controller|touch|keyboard|remote and -DelosTutorialPage intro|input|lesson_<id>|end (screenshots)

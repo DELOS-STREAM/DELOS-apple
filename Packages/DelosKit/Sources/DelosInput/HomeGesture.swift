@@ -1,5 +1,5 @@
-/// Guide by a tap and Task View by a hold, for Home and for Select as Back (`checkbox_back_game_bar`) on a PC stream, with a caller-owned monotonic clock in milliseconds.
-struct WindowsBackGesture {
+/// Home on a PC stream: Guide by a tap and Task View by a hold, with a caller-owned monotonic clock in milliseconds.
+struct HomeGesture {
     enum Action: Equatable { case none, guideTap, taskView }
     static let holdMilliseconds: Int64 = 300
     private var downAt: Int64?

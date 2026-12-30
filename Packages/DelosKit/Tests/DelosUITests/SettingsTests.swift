@@ -199,7 +199,7 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
     @Test func theStreamMenuRowsShowOnlyThePlayersOwnButtons() throws {
         var form = StreamSettingsForm(settings: StreamSettings(), device: iPhone)
         let rows = form.streamMenuRows(.controls)
-        #expect(rows.map(\.id) == ["ui_stream_menu_buttons", "ui_stream_menu_swipe", "checkbox_back_game_bar"])
+        #expect(rows.map(\.id) == ["ui_stream_menu_buttons", "ui_stream_menu_swipe"])
         #expect(Set(rows.map(\.section)) == ["Stream menu"])
         #expect(form.streamMenuRows(.stream).isEmpty)
         let buttons = try #require(rows.first)
@@ -210,8 +210,6 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         // What a profile stored as the old default is no button of the player's own
         form.setMenuButtons([.select, .start])
         #expect(form.streamMenuRows(.controls)[0].value == buttons.value)
-        // Back is Select here, so it stays the player's choice (``GuideTapHold``)
-        #expect(rows[2].value == .toggle(false))
         form.setMenuButtons([.r3, .l3])
         #expect(form.settings.streamMenuButtons == ["l3", "r3"])
         #expect(form.streamMenuRows(.controls)[0].value == .choice(label: "L3 + R3", options: ["Not set", "Record buttons"], selected: nil))

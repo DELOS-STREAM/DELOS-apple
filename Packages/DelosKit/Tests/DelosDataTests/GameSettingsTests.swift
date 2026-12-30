@@ -175,7 +175,7 @@ import Testing
         }
         // App-wide: sounds, haptics, how the stream menu opens, actions and links, the Appearance tab, and the device's
         // external display (GameSettingsTest.kt:463-468)
-        for key in ["ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe", "checkbox_back_game_bar", "link_test",
+        for key in ["ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe", "link_test",
                     "link_use_recommended", "import_special_button_file", "option_help_custom_keys", 
                     "checkbox_disable_warnings", "checkbox_enable_fullexdisplay"] {
             #expect(GameSettingsOverride.Key(rawValue: key) == nil, "\(key)")
@@ -307,5 +307,15 @@ import Testing
         #expect(game.isEmpty)
         game.restoreMissing(from: backup)
         #expect(game == backup)
+    }
+}
+
+/// A setting that is gone (`checkbox_back_game_bar`, "Back as Guide and Task View"; owner, 2026-12-30) in what an older version stored or backed up.
+@Suite struct RemovedSettingTests {
+    @Test func aRemovedSettingIsDroppedAndTheOthersStay() throws {
+        let values = #"{"checkbox_back_game_bar": {"bool": {"_0": true}}, "seekbar_deadzone": {"int": {"_0": 9}}}"#
+        let settings = try JSONDecoder().decode(StreamSettings.self, from: Data(#"{"fps": 90, "values": \#(values)}"#.utf8))
+        #expect(settings.fps == 90 && settings.int(.deadzone) == 9)
+        #expect(!String(decoding: try JSONEncoder().encode(settings), as: UTF8.self).contains("back_game_bar"))
     }
 }

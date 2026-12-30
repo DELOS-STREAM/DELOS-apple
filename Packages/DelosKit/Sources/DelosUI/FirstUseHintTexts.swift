@@ -55,15 +55,14 @@ enum TutorialHardware {
     }
 }
 
-/// This device as the tutorial and the hints see it (`FirstUseHintTexts.kt · tutorialDevice`), for the profile's stream [settings] and the
-/// controller family in use. No Apple device has a system Back the player can press (no phone gesture, no handheld key), a Steam Deck or
+/// This device as the tutorial and the hints see it (`FirstUseHintTexts.kt · tutorialDevice`), for the controller family in use. No Apple device has a system Back the player can press (no phone gesture, no handheld key), a Steam Deck or
 /// a handheld's built-in pad.
-@MainActor func tutorialDevice(_ settings: StreamSettings) -> TutorialDevice {
+@MainActor func tutorialDevice() -> TutorialDevice {
     let tv = TutorialHardware.tv
     return TutorialDevice(
         tv: tv, touchscreen: TutorialHardware.touchscreen && !tv, keyboard: TutorialHardware.keyboardOrMouse && !tv,
         keyboardConnected: TutorialHardware.keyboardOrMouse && !tv, pad: TutorialPlan.padKind(ControllerGlyphs.shared.family),
-        deviceBack: false, windowsBack: settings.bool(.backGameBar))
+        deviceBack: false)
 }
 
 /// The hint texts of each place (`FirstUseHintTexts.kt`).
@@ -143,13 +142,12 @@ enum TutorialHardware {
         let key: String
         switch device.pad {
         case .deck: (glyphs, key) = ([[TutorialPlan.guide]], "hint_guide_deck")
-        case .handheld: (glyphs, key) = ([[TutorialPlan.guide], [TutorialPlan.padBack]], device.windowsBack ? "hint_guide_back" : "hint_guide_handheld")
+        case .handheld: (glyphs, key) = ([[TutorialPlan.guide], [TutorialPlan.padBack]], "hint_guide_back")
         default: (glyphs, key) = ([[TutorialPlan.guide]], "hint_guide_pc")
         }
         // Android's line that a few TVs keep Guide and that Back sends it there is not for an Apple TV: it leaves Home to the app, and no
         // controller has a Back (``GuideTapHold``)
-        let note = device.pad == .handheld && !device.windowsBack ? L("hint_windows_back") : nil
-        return HintContent(text: L("hint_guide_title"), rows: [HintRow(text: L(key), glyphs: glyphs)], note: note, card: true,
+        return HintContent(text: L("hint_guide_title"), rows: [HintRow(text: L(key), glyphs: glyphs)], card: true,
                            backIsAction: device.pad == .handheld)
     }
 

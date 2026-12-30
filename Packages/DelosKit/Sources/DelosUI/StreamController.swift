@@ -603,7 +603,7 @@ final class StreamController {
         negotiatedVideo = steps.negotiatedVideo
         if let sink = steps.input, input == nil {
             var options = controllerOptions
-            if menuVariant.isConsole { (options.backGameBar, options.homeTaskView) = (false, false) }
+            if menuVariant.isConsole { options.homeTaskView = false }
             let input = GameInput(sink: sink, menuButtons: menuButtons, options: options) { [weak self] in self?.openMenu() }
             input.onMenuShortcut = { [weak self] in self?.toggleMenuShortcut() }
             input.onGuideReleased = { [weak self] in self?.firstUse.finish(.guide) }

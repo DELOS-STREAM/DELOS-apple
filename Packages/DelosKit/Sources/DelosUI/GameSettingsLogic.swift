@@ -35,7 +35,7 @@ final class GameSettingsModel {
     /// (`osc_preview`) is an action of DELOS for Apple's Controls tab. The catalog hides the phone-only key-layout settings
     /// already.
     static let appWide: Set<String> = [
-        "ui_sounds", "ui_haptics", StreamSettingsForm.menuButtons, StreamSettingsForm.menuSwipe, SettingKey.backGameBar.rawValue,
+        "ui_sounds", "ui_haptics", StreamSettingsForm.menuButtons, StreamSettingsForm.menuSwipe,
         SettingKey.externalDisplayFullscreen.rawValue, SettingKey.systemTextKeyboard.rawValue,
         LinkGuidanceRows.testID, LinkGuidanceRows.useID, "import_special_button_file", "option_help_custom_keys",
         StreamSettingsForm.oscPreview,
