@@ -48,14 +48,14 @@ final class CoreHapticMotorOutput: HapticMotorOutput {
         self.engine = engine
         self.endless = endless
         self.label = label
-        // Neither handler runs for our own stop(). The next level starts the engine again (player == nil).
-        engine.stoppedHandler = { [weak self] reason in
+        // CoreHaptics calls them on a queue of its own. Neither runs for our own stop(). The next level starts the engine again (player == nil).
+        engine.stoppedHandler = { @Sendable [weak self] reason in
             Task { @MainActor in
                 DiagLog.w("Rumble", "\(label): haptic engine stopped by the system (reason \(reason.rawValue))")
                 self?.interrupt()
             }
         }
-        engine.resetHandler = { [weak self] in
+        engine.resetHandler = { @Sendable [weak self] in
             Task { @MainActor in
                 DiagLog.w("Rumble", "\(label): haptic server reset")
                 self?.interrupt()

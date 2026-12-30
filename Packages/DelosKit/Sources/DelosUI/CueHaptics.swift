@@ -154,7 +154,7 @@ final class CueTapPlayer {
         // Haptics only, as the stream's rumble engines: one that may play audio initializes against the app's audio session
         created.playsHapticsOnly = true
         created.isAutoShutdownEnabled = true
-        created.resetHandler = { [weak self] in Task { @MainActor in self?.engine = nil } }
+        created.resetHandler = { @Sendable [weak self] in Task { @MainActor in self?.engine = nil } }
         engine = created
         return created
     }
