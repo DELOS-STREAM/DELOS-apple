@@ -10765,6 +10765,331 @@
         }
       }
     },
+    "conn_input_denied_controller": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC nepovoluje gamepad tohoto zařízení · změň oprávnění ve webovém rozhraní serveru"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der PC sperrt den Controller · ändere die Geräterechte in der Weboberfläche des Servers"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PC does not allow this device's gamepad · change its permissions in the server's web UI"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PC bloquea el mando · cambia los permisos del dispositivo en la interfaz web del servidor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PC refuse la manette · autorise-la pour cet appareil dans l’interface web du serveur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCでコントローラーが許可されていません ·\nサーバーのWeb UIで権限を変更してください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC가 컨트롤러를 허용하지 않아요 ·\n서버의 웹 UI에서 이 기기의 권한을 바꿔 주세요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O PC bloqueia o controle · mude as permissões do dispositivo na interface web do servidor"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ПК не дозволяє контролер · зміни дозволи пристрою у вебінтерфейсі сервера"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC 不允许此设备使用手柄 ·\n请在服务器的网页界面中更改设备权限"
+          }
+        }
+      }
+    },
+    "conn_input_denied_keyboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC nepovoluje klávesnici tohoto zařízení · změň oprávnění ve webovém rozhraní serveru"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der PC sperrt die Tastatur · ändere die Geräterechte in der Weboberfläche des Servers"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PC does not allow this device's keyboard · change its permissions in the server's web UI"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PC bloquea el teclado · cambia los permisos del dispositivo en la interfaz web del servidor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PC refuse le clavier · autorise-le pour cet appareil dans l’interface web du serveur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCでキーボードが許可されていません ·\nサーバーのWeb UIで権限を変更してください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC가 키보드를 허용하지 않아요 ·\n서버의 웹 UI에서 이 기기의 권한을 바꿔 주세요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O PC bloqueia o teclado · mude as permissões do dispositivo na interface web do servidor"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ПК не дозволяє клавіатуру · зміни дозволи пристрою у вебінтерфейсі сервера"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC 不允许此设备使用键盘 ·\n请在服务器的网页界面中更改设备权限"
+          }
+        }
+      }
+    },
+    "conn_input_denied_mouse": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC nepovoluje myš tohoto zařízení · změň oprávnění ve webovém rozhraní serveru"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der PC sperrt die Maus · ändere die Geräterechte in der Weboberfläche des Servers"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PC does not allow this device's mouse · change its permissions in the server's web UI"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PC bloquea el ratón · cambia los permisos del dispositivo en la interfaz web del servidor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PC refuse la souris · autorise-la pour cet appareil dans l’interface web du serveur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCでマウスが許可されていません ·\nサーバーのWeb UIで権限を変更してください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC가 마우스를 허용하지 않아요 ·\n서버의 웹 UI에서 이 기기의 권한을 바꿔 주세요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O PC bloqueia o mouse · mude as permissões do dispositivo na interface web do servidor"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ПК не дозволяє мишу · зміни дозволи пристрою у вебінтерфейсі сервера"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC 不允许此设备使用鼠标 ·\n请在服务器的网页界面中更改设备权限"
+          }
+        }
+      }
+    },
+    "conn_input_denied_pen": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC nepovoluje pero tohoto zařízení · změň oprávnění ve webovém rozhraní serveru"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der PC sperrt den Stift · ändere die Geräterechte in der Weboberfläche des Servers"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PC does not allow this device's stylus · change its permissions in the server's web UI"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PC bloquea el lápiz · cambia los permisos del dispositivo en la interfaz web del servidor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PC refuse le stylet · autorise-le pour cet appareil dans l’interface web du serveur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCでペンが許可されていません ·\nサーバーのWeb UIで権限を変更してください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC가 펜을 허용하지 않아요 ·\n서버의 웹 UI에서 이 기기의 권한을 바꿔 주세요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O PC bloqueia a caneta · mude as permissões do dispositivo na interface web do servidor"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ПК не дозволяє стилус · зміни дозволи пристрою у вебінтерфейсі сервера"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC 不允许此设备使用触控笔 ·\n请在服务器的网页界面中更改设备权限"
+          }
+        }
+      }
+    },
+    "conn_input_denied_touch": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC nepovoluje dotyk z tohoto zařízení · změň oprávnění ve webovém rozhraní serveru"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der PC sperrt den Touchscreen · ändere die Geräterechte in der Weboberfläche des Servers"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PC does not allow touch from this device · change its permissions in the server's web UI"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PC bloquea el toque · cambia los permisos del dispositivo en la interfaz web del servidor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PC refuse le tactile · autorise-le pour cet appareil dans l’interface web du serveur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCでタッチ操作が許可されていません ·\nサーバーのWeb UIで権限を変更してください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC가 터치를 허용하지 않아요 ·\n서버의 웹 UI에서 이 기기의 권한을 바꿔 주세요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O PC bloqueia o toque · mude as permissões do dispositivo na interface web do servidor"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ПК не дозволяє дотик · зміни дозволи пристрою у вебінтерфейсі сервера"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC 不允许此设备使用触摸 ·\n请在服务器的网页界面中更改设备权限"
+          }
+        }
+      }
+    },
     "conn_launch_failed": {
       "extractionState": "manual",
       "localizations": {

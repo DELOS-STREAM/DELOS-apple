@@ -686,6 +686,11 @@ artwork_unreachable
 conn_app_minimized
 conn_app_not_found
 conn_hdr_unsupported_host
+conn_input_denied_controller
+conn_input_denied_keyboard
+conn_input_denied_mouse
+conn_input_denied_pen
+conn_input_denied_touch
 conn_launch_failed
 conn_resume_failed
 conn_resume_foreign

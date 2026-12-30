@@ -184,6 +184,8 @@ extension StreamSession {
     public nonisolated func sendController(
         number: UInt8, activeGamepadMask: UInt16, state: ControllerState
     ) throws(InputError) {
+        // A connected or released controller sends a neutral state: that is no use of it
+        if state != ControllerState() { inputWatch.used(.controller) }
         try check(
             LiSendMultiControllerEvent(
                 number, activeGamepadMask, state.buttons.rawValue, state.leftTrigger, state.rightTrigger,
@@ -214,6 +216,7 @@ extension StreamSession {
     }
 
     public nonisolated func sendMouseMove(deltaX: Int16, deltaY: Int16) throws(InputError) {
+        inputWatch.used(.mouse)
         try check(LiSendMouseMoveEvent(deltaX, deltaY))
     }
 
@@ -221,10 +224,12 @@ extension StreamSession {
     public nonisolated func sendMousePosition(
         x: Int16, y: Int16, referenceWidth: Int16, referenceHeight: Int16
     ) throws(InputError) {
+        inputWatch.used(.mouse)
         try check(LiSendMousePositionEvent(x, y, referenceWidth, referenceHeight))
     }
 
     public nonisolated func sendMouseButton(_ button: MouseButton, pressed: Bool) throws(InputError) {
+        if pressed { inputWatch.used(.mouse) }
         let action = CChar(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE)
         try check(LiSendMouseButtonEvent(action, button.rawValue))
     }
@@ -234,6 +239,8 @@ extension StreamSession {
     public nonisolated func sendKey(
         code: Int16, pressed: Bool, modifiers: KeyModifiers, nonNormalized: Bool = false
     ) throws(InputError) {
+        // Keys are also let go when the stream loses the focus
+        if pressed { inputWatch.used(.keyboard) }
         let action = CChar(pressed ? KEY_ACTION_DOWN : KEY_ACTION_UP)
         let flags = CChar(nonNormalized ? SS_KBE_FLAG_NON_NORMALIZED : 0)
         try check(LiSendKeyboardEvent2(code, action, modifiers.rawValue, flags))
@@ -241,6 +248,7 @@ extension StreamSession {
 
     /// Text typed at once (for example from the on-screen keyboard), as UTF-8.
     public nonisolated func sendText(_ text: String) throws(InputError) {
+        inputWatch.used(.keyboard)
         var text = text
         let code = text.withUTF8 { bytes in
             bytes.withMemoryRebound(to: CChar.self) { LiSendUtf8TextEvent($0.baseAddress, UInt32(bytes.count)) }
@@ -256,20 +264,24 @@ extension StreamSession {
 
     /// Vertical scroll in wheel notches; positive scrolls up.
     public nonisolated func sendScroll(clicks: Int8) throws(InputError) {
+        inputWatch.used(.mouse)
         try check(LiSendScrollEvent(clicks))
     }
 
     /// Vertical scroll in 1/120 of a notch (`WHEEL_DELTA`), for touchpads.
     public nonisolated func sendHighResolutionScroll(amount: Int16) throws(InputError) {
+        inputWatch.used(.mouse)
         try check(LiSendHighResScrollEvent(amount))
     }
 
     /// Horizontal scroll in wheel notches; positive scrolls right.
     public nonisolated func sendHorizontalScroll(clicks: Int8) throws(InputError) {
+        inputWatch.used(.mouse)
         try check(LiSendHScrollEvent(clicks))
     }
 
     public nonisolated func sendHighResolutionHorizontalScroll(amount: Int16) throws(InputError) {
+        inputWatch.used(.mouse)
         try check(LiSendHighResHScrollEvent(amount))
     }
 
@@ -278,6 +290,7 @@ extension StreamSession {
         _ type: TouchEventType, pointerID: UInt32, x: Float, y: Float, pressureOrDistance: Float,
         contactAreaMajor: Float = 0, contactAreaMinor: Float = 0, rotation: UInt16? = nil
     ) throws(InputError) {
+        if type == .down { inputWatch.used(.touch) }
         try check(
             LiSendTouchEvent(
                 type.rawValue, pointerID, x, y, pressureOrDistance, contactAreaMajor, contactAreaMinor,

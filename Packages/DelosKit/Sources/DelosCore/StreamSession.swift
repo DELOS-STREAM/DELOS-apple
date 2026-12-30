@@ -36,6 +36,8 @@ public actor StreamSession {
     private let videoSink: (any VideoDecodeUnitSink)?
     private let audioSink: (any AudioSampleSink)?
     private let roundTrip: @Sendable () -> (rtt: UInt32, variance: UInt32)?
+    /// Whether the PC takes what the player sends (`inputPermission` of NvConnection.java).
+    nonisolated let inputWatch: InputPermissionWatch
 
     private enum State {
         case idle
@@ -67,7 +69,10 @@ public actor StreamSession {
         videoSink: (any VideoDecodeUnitSink)?, audioSink: (any AudioSampleSink)?,
         roundTrip: @escaping @Sendable () -> (rtt: UInt32, variance: UInt32)?
     ) {
-        (events, continuation) = AsyncStream.makeStream(of: StreamEvent.self)
+        let (events, continuation) = AsyncStream.makeStream(of: StreamEvent.self)
+        self.events = events
+        self.continuation = continuation
+        inputWatch = InputPermissionWatch { continuation.yield(.inputDenied($0)) }
         self.videoSink = videoSink
         self.audioSink = audioSink
         self.roundTrip = roundTrip
@@ -161,6 +166,12 @@ public actor StreamSession {
         case .stopped:
             break
         }
+    }
+
+    /// What the PC lets this device do (`Permission` of the serverinfo asked for this stream, -1 for a host that does not say): from now
+    /// on the first use of an input it drops is a ``StreamEvent/inputDenied(_:)``.
+    public nonisolated func inputPermission(_ permission: Int) {
+        inputWatch.streamStarted(permission: permission)
     }
 
     /// The round-trip time to the host and its variance as the control stream measures them; nil before the first

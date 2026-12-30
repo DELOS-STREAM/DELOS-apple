@@ -189,6 +189,8 @@ final class StreamController {
     @ObservationIgnored var warningsDisabled = false
     /// The launch's warnings were shown for this stream.
     @ObservationIgnored private var warned = false
+    /// The inputs the player was told the PC does not allow: once per stream, not again when it connects again after the background.
+    @ObservationIgnored private var toldInputs: Set<HostInput> = []
 
     /// The stream's bitrate now: what the Bitrate page applied last, else what the stream was set up with.
     var currentBitrateKbps: Int { bitrate.appliedKbps ?? steps.bitrateKbps ?? 0 }
@@ -394,6 +396,7 @@ final class StreamController {
         guard case .failed = phase, display != nil else { return }
         endAttempt()
         warned = false
+        toldInputs = []
         steps = makeSteps()
         run()
     }
@@ -536,6 +539,10 @@ final class StreamController {
         case .notice(let text):
             // Android's displayMessage: a long toast over the loader or the stream
             toast?(text, .info, ToastTiming.streamLongMs)
+        case .inputDenied(let input):
+            // Android's displayTransientMessage: nothing while the profile hides the connection's warnings
+            guard !warningsDisabled, toldInputs.insert(input).inserted else { return }
+            toast?(StreamWarnings.denied(input), .warning, ToastTiming.streamLongMs)
         case .connectionStarted:
             connected()
         case .terminated(let termination):
