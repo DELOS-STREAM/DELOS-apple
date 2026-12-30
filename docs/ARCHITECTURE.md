@@ -2681,7 +2681,8 @@ the accent on the band's own line, with drops that run round it, stretch and flo
   `focusWaves`. Under another level (the side menu, a layer, the launch, a card, a hint, a row's popover, a sheet) a border stands as it is and
   goes on afterwards: `wavesStill(under:)` on what is covered, `wavesOver()` on a popover or a sheet inside the screen.
 - **Drawing:** one mesh and one draw in a `CAMetalLayer` of its own on a display link at the effects' rate (`MercuryRenderer`), outside SwiftUI as
-  the backgrounds are. The link exists only while the border shows and rests while its level is covered. While the border changes its size
+  the backgrounds are. The link exists only while the border shows; it rests once a border whose level is covered is drawn, and wakes with
+  what the border is given. The cover's flight holds other borders only while it is drawn itself. While the border changes its size
   it is drawn with the interface's own frame (`presentsWithTransaction`), so picture and frame never part.
 - **In a dissolve layer** a platform view shows a placeholder, and the layer would be drawn anew with each frame of the drops. There the border only
   says where it lies (`LiftedBorders`), and the item's dissolve draws it over its layer (`LiftsBorders`): at a scroll view's edge it fades and does

@@ -121,8 +121,23 @@ final class FocusWaveHub {
 
     /// The border drawn last, whose drops another one can take over, its middle in the window and when that was.
     private(set) var latest: (wave: FocusWave, middle: CGPoint, at: Double)?
-    /// The cover's flight between a card and the game's page while it draws the border: its card goes on with the same drops.
-    weak var flight: FocusWave?
+    /// The cover's flight between a card and the game's page while it draws the border: its card goes on with the same drops. Only as long as
+    /// it is drawn: one that ends without a word must not hold the other borders.
+    func flight(at now: Double) -> FocusWave? { now - flownAt < Self.flightHold ? flying : nil }
+    private weak var flying: FocusWave?
+    private var flownAt = 0.0
+    /// A card may be drawn a frame or two after the flight that hands over to it.
+    private static let flightHold = 0.05
+
+    /// [wave] is the flight's and drawn at [now]; true when it takes off.
+    func fly(_ wave: FocusWave, at now: Double) -> Bool {
+        let off = flight(at: now) !== wave
+        flying = wave
+        flownAt = now
+        return off
+    }
+
+    func land(_ wave: FocusWave) { if flying === wave { flying = nil } }
 
     func drew(_ wave: FocusWave, middle: CGPoint, at now: Double) { latest = (wave, middle, now) }
 
@@ -306,10 +321,17 @@ final class MercuryRenderer: NSObject {
     private var shown: RGBA?
     private var turn: (from: RGBA, to: RGBA, at: Double)?
 
+    /// The border is on the screen as it is now.
+    private(set) var drawn = false
+    /// The link sleeps only once a border that stands still is drawn: the GPU may be busy or the app in the background just then. It wakes
+    /// with the inputs, never by itself.
+    var rests: Bool { inputs.map { $0.still && drawn } ?? false }
+
     var inputs: MercurySurface? {
         didSet {
             guard let inputs else { return }
-            link?.isPaused = inputs.still
+            if !inputs.still { drawn = false }
+            defer { link?.isPaused = rests }
             guard let oldValue else { return }
             if oldValue.key != inputs.key {
                 wave.moved()
@@ -317,7 +339,7 @@ final class MercuryRenderer: NSObject {
             }
             let same = oldValue.color == inputs.color && oldValue.corner == inputs.corner && oldValue.band == inputs.band && oldValue.drops == inputs.drops
             // Nothing else draws a border that stands still
-            if !same, inputs.still { draw(CACurrentMediaTime(), together: false) }
+            if !same { drawn = false }
         }
     }
 
@@ -325,7 +347,8 @@ final class MercuryRenderer: NSObject {
         stop()
         self.link = link
         link.preferredFrameRateRange = .effect()
-        link.isPaused = inputs?.still ?? false
+        drawn = false
+        link.isPaused = false
         link.add(to: .main, forMode: .common)
         layer = hub.takeLayer()
         size = .zero
@@ -338,19 +361,22 @@ final class MercuryRenderer: NSObject {
         link = nil
         if let layer { hub.giveBack(layer) }
         layer = nil
-        if hub.flight === wave { hub.flight = nil }
+        hub.land(wave)
     }
 
     func laidOut() {
         guard let view, view.bounds.size != size else { return }
         size = view.bounds.size
+        drawn = false
+        link?.isPaused = false
         let now = CACurrentMediaTime()
         laidOutAt = now
         draw(now, together: true)
     }
 
-    @objc func tick(_ link: CADisplayLink) {
-        let now = CACurrentMediaTime()
+    @objc func tick(_ link: CADisplayLink) { frame(CACurrentMediaTime()) }
+
+    func frame(_ now: Double) {
         // While its size changes the border is drawn with each of the interface's frames already
         if now - laidOutAt > 0.03 { draw(now, together: false) }
     }
@@ -403,17 +429,18 @@ final class MercuryRenderer: NSObject {
             buffer.waitUntilScheduled()
             drawable.present()
         }
+        drawn = true
+        link?.isPaused = rests
     }
 
     /// Where the drops of a border that appears come from: the last border's on a flight, the one that was here just now, else the side the
     /// focus came from.
     private func begin(at middle: CGPoint, now: Double, view: MercuryView, room: Double, unit: Double) {
         if inputs?.flies == true {
-            guard hub.flight !== wave else { return }
+            guard hub.fly(wave, at: now) else { return }
             if let latest = hub.latest { wave.takeOver(latest.wave) } else { wave.arrive(FocusWave.first) }
             wave.moved()
-            hub.flight = wave
-        } else if let flight = hub.flight {
+        } else if let flight = hub.flight(at: now) {
             wave.takeOver(flight)
         } else if wave.pending {
             if let before = hub.predecessor(at: middle, now: now) {

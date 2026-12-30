@@ -1,3 +1,8 @@
+#if os(macOS)
+import AppKit
+import Metal
+import QuartzCore
+#endif
 import DelosMercury
 @testable import DelosUI
 import simd
@@ -234,6 +239,63 @@ struct MercuryTests {
         #expect(flight.motion.drops == card.motion.drops)
         #expect(flight.motion.at == card.motion.at && flight.motion.height == card.motion.height)
     }
+
+    /// Game info's Play stood still for good once the cover's flight had ended without landing (Android, 2026-12-30).
+    @Test func aFlightThatIsNoLongerDrawnHoldsNoOtherBorder() {
+        let hub = FocusWaveHub(), wave = FocusWave()
+        #expect(hub.fly(wave, at: 1), "it takes off")
+        for frame in 1...60 {
+            let now = 1 + Double(frame) / 60
+            #expect(!hub.fly(wave, at: now), "still the same flight")
+            #expect(hub.flight(at: now) === wave)
+        }
+        #expect(hub.flight(at: 2 + 4.0 / 60) == nil, "over without landing")
+        #expect(hub.fly(wave, at: 3), "the next one takes off again")
+        hub.land(wave)
+        #expect(hub.flight(at: 3) == nil)
+    }
+
+    /// The link of a border sleeps only once the border is drawn as it stands, and wakes with the level that uncovers it (on Android a border
+    /// drawn as the clock gave up left every border asleep, 2026-12-30).
+    @Test func aBorderSleepsOnlyWhenItIsDrawnAndCovered() {
+        func surface(still: Bool) -> MercurySurface {
+            MercurySurface(corner: 20, band: 4, drops: 1, color: .white, unit: 1, key: nil, magnify: 1, still: still, rushes: false, flies: false)
+        }
+        let renderer = MercuryRenderer()
+        for still in [false, true, false, true, true] {
+            renderer.inputs = surface(still: still)
+            // Nothing could be drawn yet: it has no view
+            #expect(!renderer.drawn && !renderer.rests)
+        }
+    }
+
+    #if os(macOS)
+    /// In a window: covered it rests as it is, uncovered it runs again, every time.
+    @Test func aBorderRunsAgainEachTimeItsLevelIsUncovered() async throws {
+        guard MTLCreateSystemDefaultDevice() != nil else { return }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
+        let view = MercuryView(frame: NSRect(x: 0, y: 0, width: 280, height: 280))
+        func surface(still: Bool) -> MercurySurface {
+            MercurySurface(corner: 1000, band: 5, drops: 0.95, color: .white, unit: 1, key: nil, magnify: 1, still: still, rushes: false, flies: false)
+        }
+        view.renderer.inputs = surface(still: false)
+        window.contentView?.addSubview(view)
+        func frames(_ count: Int) async throws { for _ in 0..<count { try await Task.sleep(for: .milliseconds(35)); view.renderer.frame(CACurrentMediaTime()) } }
+        for _ in 0..<4 {
+            view.renderer.inputs = surface(still: true)
+            try await frames(2)
+            let stood = view.renderer.wave.motion.at
+            #expect(view.renderer.rests)
+            try await frames(1)
+            #expect(view.renderer.wave.motion.at == stood)
+            view.renderer.inputs = surface(still: false)
+            #expect(!view.renderer.rests)
+            try await frames(2)
+            #expect(view.renderer.wave.motion.at != stood)
+        }
+        window.contentView?.subviews.first?.removeFromSuperview()
+    }
+    #endif
 
     @Test func theDropsStartWhereTheFocusComesFrom() throws {
         var shape = MercuryShape()

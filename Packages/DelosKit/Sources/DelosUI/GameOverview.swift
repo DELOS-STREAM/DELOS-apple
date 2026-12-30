@@ -2359,6 +2359,7 @@ private struct FlightBorder: View, Animatable {
     let fromCorner: Double
     let toCorner: Double
     let outset: Double
+    /// The border fades out with it; at the header there is none left to draw.
     var progress: Double
 
     nonisolated var animatableData: Double {
@@ -2369,7 +2370,7 @@ private struct FlightBorder: View, Animatable {
     var body: some View {
         let frame = path.frame(progress).insetBy(dx: -outset, dy: -outset)
         FocusBorder(corner: Motion.lerp(fromCorner, toCorner, min(max(progress, 0), 1)) + outset, band: CoverGeometry.ring * CoverGeometry.focusScale,
-                    drops: Mercury.fitting(CoverGeometry.ring), flies: true)
+                    drops: Mercury.fitting(CoverGeometry.ring), shown: progress < 0.98, flies: true)
             .frame(width: frame.width, height: frame.height)
             .position(x: frame.midX, y: frame.midY)
     }
