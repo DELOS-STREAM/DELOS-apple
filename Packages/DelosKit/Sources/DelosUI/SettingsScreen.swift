@@ -73,6 +73,8 @@ struct SettingsScreen: View {
     @State private var hintsReset = false
     /// The log to share is being put together (``DiagnosticsActions``).
     @State private var readingLog = false
+    /// The other platforms' settings, for what holding a row offers.
+    @State private var copies = Copies()
     /// "Keep diagnostic logs" (device-wide, ``DiagLog``).
     @State private var diagnosticLogs = DiagLog.isEnabled
     #if os(macOS)
@@ -83,6 +85,19 @@ struct SettingsScreen: View {
     #endif
     private let store = StreamSettingsStore()
     private let appearances = AppearanceStore()
+
+    /// ``ScopeCopy`` made when it is first asked for, and again for another screen size.
+    @MainActor private final class Copies {
+        private var made: (device: StreamDevice, copy: ScopeCopy)?
+
+        func of(_ device: StreamDevice, store: StreamSettingsStore, profileID: String, ps5: Bool?) -> ScopeCopy {
+            if let made, made.device == device { return made.copy }
+            let copy = ScopeCopy.of(PlatformSide.shown, device: device, store: store, profileID: profileID, open: ps5,
+                                    paired: Set(PSConsoleStore().consoles.map(PlayStationConsoleIcon.isPS5)))
+            made = (device, copy)
+            return copy
+        }
+    }
 
     /// The row the screen opens with.
     static let initialFocus = StreamSettingsForm.aspectRatio
@@ -175,6 +190,7 @@ struct SettingsScreen: View {
             appearance: appearanceForm, form: form, covers: coversForm, startup: startupSetting, diagnosticLogs: diagnosticLogs, hintsReset: hintsReset,
             linkHost: host, guidance: linkGuidance, transport: .current, minute: minute, gpuRevision: revision)
         #endif
+        source.shown = PlatformSide.shown
         source.readingLog = readingLog
         source.streamTest = StreamTest.shared.armed
         source.console = console?.rows(shownForm, status: colors.status)
@@ -270,6 +286,7 @@ struct SettingsScreen: View {
         .onChange(of: WindowPixels.of(CGSize(width: stage.width, height: stage.height), scale: stage.scale)) { form.device = .current }
         .onAppear {
             navigator.takeInput(focus) { command in capture(command) }
+            navigator.holdsAccept = { searchFocus == nil && popup == nil && focusedRow?.holds == true }
             if focusedRow == nil { focus.focus(place.page == nil && console == nil ? Self.firstRow(tab) : rows.first?.id ?? Self.firstRow(tab)) }
             focusMoved()
             session.tab = tab
@@ -312,7 +329,7 @@ struct SettingsScreen: View {
         let searching = searchFocus != nil, focusedRow = focusedRow
         navigator.setHints(
             ScreenHints(
-                adjustable: !searching && ShellHints.adjustable(focusedRow), rowOptions: !searching && RowOptions.of(focusedRow).opens,
+                adjustable: !searching && ShellHints.adjustable(focusedRow), rowOptions: !searching && (RowOptions.of(focusedRow).opens || focusedRow?.holds == true),
                 opensPage: !searching && focusedRow.map { SettingsPage.isEntry($0.id) } == true,
                 settingsSearch: searching, rowPopup: popup?.kind),
             from: focus)
@@ -369,7 +386,7 @@ struct SettingsScreen: View {
                     HStack(alignment: .top, spacing: stage.px(SettingsFit.panelGap)) {
                         list.environment(\.rowValueUnder, true)
                         FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = shownForm.settings.ambientSettings, note = console?.kind.note] row in
-                            DescriptionPanel(tab: tab, row: row, appearance: appearance, ambient: ambient, note: note)
+                            DescriptionPanel(tab: tab, row: row, appearance: appearance, ambient: ambient, note: note, scope: row.flatMap(scopeLine))
                         }
                         .frame(width: stage.px(SettingsFit.panelWidth(stage)))
                     }
@@ -383,7 +400,7 @@ struct SettingsScreen: View {
                 VStack(spacing: stage.px(tall ? DuoSettings.dockGap : HelpDockLayout.listGap)) {
                     list.padding(.horizontal, tall ? -stage.px(DuoSettings.listReach(stage)) : 0)
                     FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = shownForm.settings.ambientSettings, note = console?.kind.note] row in
-                        CompactHelpDock(tab: tab, row: tall ? row.map(DuoHelp.unnamed) : row, appearance: appearance, ambient: ambient, note: note,
+                        CompactHelpDock(tab: tab, row: tall ? row.map(DuoHelp.unnamed) : row, appearance: appearance, ambient: ambient, note: note, scope: row.flatMap(scopeLine), scopes: longestScopeLine,
                                         rows: shownRows.map { tall ? DuoHelp.unnamed($0) : $0 } + [nil],
                                         cap: tall ? DuoSettings.tallDock(area: stage.height - listTop - bottom, list: listHeight) : nil)
                             .transition(duo == nil ? .opacity : .opacity.animation(.easeOut(duration: 0.2)))
@@ -405,7 +422,7 @@ struct SettingsScreen: View {
                 HStack(alignment: .top, spacing: stage.px(56)) {
                     list
                     FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = shownForm.settings.ambientSettings, note = console?.kind.note] row in
-                        DescriptionPanel(tab: tab, row: row, appearance: appearance, ambient: ambient, note: note)
+                        DescriptionPanel(tab: tab, row: row, appearance: appearance, ambient: ambient, note: note, scope: row.flatMap(scopeLine))
                     }
                     .frame(width: stage.px(SettingsFit.widePanel(stage)))
                 }
@@ -422,10 +439,47 @@ struct SettingsScreen: View {
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
                     row: row, kind: popup.kind, focus: popup.focus, anchor: popupFrame ?? rowActions.frames[row.id] ?? .zero, slider: popup.slider, list: popup.list,
-                    onPick: { index in pick(row.id, index) }, onClose: closePopup)
+                    onPick: { index in pick(row.id, index) }, more: popup.more, onAdjust: { openPopup(row) }, onClose: closePopup)
             }
         }
         .duoTravels(.shell)
+    }
+
+    /// What the help of [row] says of whose value it holds.
+    private func scopeLine(_ row: SettingRow) -> ScopeLine? {
+        SettingsScopes.line(row, side, shown: PlatformSide.shown, touch: ControllerGlyphs.shared.kind == .touch) { row.holds && copyLines(row).contains { $0.answer == .takes } }
+    }
+
+    /// ``scopeLine(_:)`` for a dock as high as the longest help: without asking the other platforms' settings.
+    private func longestScopeLine(_ row: SettingRow) -> ScopeLine? { SettingsScopes.line(row, side, shown: PlatformSide.shown) { row.holds } }
+
+    /// What the row's setting holds here.
+    private func stored(_ row: SettingRow) -> StoredSetting? {
+        let id = GeranosPrefs.setting(row.id)
+        return console.map { $0.settings.stored(id) } ?? form.stored(id)
+    }
+
+    private func copyLines(_ row: SettingRow) -> [ScopeCopy.Line] {
+        guard let value = stored(row) else { return [] }
+        return copies.of(form.device, store: store, profileID: profileID, ps5: console?.ps5).lines(GeranosPrefs.setting(row.id), side: side, ps5: console?.ps5, value)
+    }
+
+    /// What holding [row] offers; the toast of a copy takes it back.
+    private func more(_ row: SettingRow) -> RowMore? {
+        guard row.holds, let value = stored(row) else { return nil }
+        return copies.of(form.device, store: store, profileID: profileID, ps5: console?.ps5).more(row, side: side, ps5: console?.ps5, value) { message, undo in
+            followConsole()
+            actions.toasts.show(message, icon: Symbols.checkCircle, action: ToastAction(label: L("settings_game_undo")) { undo(); followConsole() })
+        }
+    }
+
+    /// The row held, or its Options: its values with what it offers besides.
+    private func openOptions(_ row: SettingRow) {
+        guard row.enabled else { feedback?.play(.error); return }
+        let more = more(row)
+        guard RowPopupKind.of(row, more: more != nil) != nil else { return }
+        feedback?.play(.menuOpen)
+        openPopup(row, more: more)
     }
 
     /// Tells iPhone Duo's panel the focused row's help among [rows]; also while there is only the dock, so the panel has it in its first frame.
@@ -433,8 +487,10 @@ struct SettingsScreen: View {
         FocusedRow(rows: rows, focus: focus) { [tab = turn.shown.tab, form, appearanceForm, link = linkGuidance, console, ambient = shownForm.settings.ambientSettings] row in
             // A console's own rows by what they show: the catalog's texts speak of a PC
             let own = console != nil && (row.map { !AppearanceForm.ids.contains($0.id) } ?? true)
+            var help: DuoHelp = own ? .console(row, tab: tab, note: console?.kind.note, ambient: ambient) : .settings(row, tab: tab, form: form, appearance: appearanceForm, link: link)
+            let _ = help.source = row.flatMap(scopeLine).map { .init(icon: $0.scope.icon, title: $0.scope.label, text: $0.text) }
             DuoHelpSource(
-                help: own ? .console(row, tab: tab, note: console?.kind.note, ambient: ambient) : .settings(row, tab: tab, form: form, appearance: appearanceForm, link: link),
+                help: help,
                 pick: { index in if let row { pick(row.id, index) } },
                 reset: { if !own, let row, let fresh = DuoHelp.standard(row, form: form, appearance: appearanceForm) { restore(row, to: fresh.value) } })
         }
@@ -467,6 +523,7 @@ struct SettingsScreen: View {
         rowActions.activate = activate
         rowActions.tap = tapped
         rowActions.slide = slide
+        rowActions.hold = openOptions
         rowActions.step = steppedByTouch
         rowActions.moved = { id, frame in if id == popup?.id { DuoMotion.glide { popupFrame = frame } } }
         return ScrollView(.vertical, showsIndicators: false) {
@@ -538,6 +595,7 @@ struct SettingsScreen: View {
         case .options:
             // Options opens the focused row's list of values or its slider, the popover a second tap opens
             guard let row = focusedRow else { return false }
+            if row.holds { openOptions(row); return true }
             switch RowOptions.of(row) {
             case .popup:
                 feedback?.play(.menuOpen)
@@ -782,7 +840,8 @@ struct SettingsScreen: View {
             feedback?.play(.move)
         case .activate:
             if let feedback { feedback.activate(row.value.pressCue) { activate(row); return true } } else { activate(row) }
-        case .pick, .adjust:
+        case .pick: openOptions(row)
+        case .adjust:
             feedback?.play(.menuOpen)
             openPopup(row)
         case .error:
@@ -804,6 +863,12 @@ struct SettingsScreen: View {
 
     private func pick(_ id: String, _ index: Int) {
         feedback?.play(.select)
+        // A switch's own list: On and Off
+        if case .toggle(let on)? = rows.first(where: { $0.id == id })?.value {
+            closePopup()
+            if on != (index == 0) { step(id, by: 1) }
+            return
+        }
         #if os(macOS)
         if id == AppLanguageSetting.id {
             chooseMacLanguage(index)
@@ -848,9 +913,9 @@ struct SettingsScreen: View {
         }
     }
 
-    private func openPopup(_ row: SettingRow) {
+    private func openPopup(_ row: SettingRow, more: RowMore? = nil) {
         popupFrame = nil
-        popup = RowPopupState.open(row, list: console?.kind.list(row)) { value in slide(row.id, to: value) }
+        popup = RowPopupState.open(row, list: console?.kind.list(row), more: more) { value in slide(row.id, to: value) }
     }
 
     private func closePopup() {
@@ -1023,6 +1088,8 @@ final class SettingsRowActions {
     var activate: (SettingRow) -> Void = { _ in }
     var tap: (SettingRow, _ wasFocused: Bool) -> Void = { _, _ in }
     var slide: (_ id: String, _ value: Int) -> Void = { _, _ in }
+    /// The row held with a finger or the remote's select.
+    var hold: (SettingRow) -> Void = { _ in }
     var step: (SettingRow, _ direction: Int) -> Void = { _, _ in }
     /// The rows' frames in the screen (``SettingsScreen/space``), where a row's popover opens. Not observed: every row reports at every
     /// frame of a scroll, and as the screen's state each report was a transaction of the whole interface.
@@ -1069,6 +1136,7 @@ struct SettingsListRow: View, Equatable {
         ) { [row, index, focus, actions] focused in
             SettingsRowContent(row: row, focused: focused, index: index, focus: focus, actions: actions).equatable()
         }
+        .onHold(row.holds ? { [actions, row] in actions.hold(row) } : nil)
         .accessibilityStepper(row.adjustable) { [actions, row] direction in actions.step(row, direction) }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SettingsScreen.space)) } action: { [actions, row] in actions.place(row.id, $0) }
         .reportsRowFrame(row.id)
@@ -1310,7 +1378,7 @@ struct SettingRowView: View {
 
     /// Whether the notes show anything (``notes``).
     private var hasNotes: Bool {
-        row.isBeta || row.customLine != nil || row.inside != nil || row.note != nil
+        row.customLine != nil || row.inside != nil || row.note != nil
     }
 
     /// The impact chips of a cost-bearing row: over the name on one line, under the pill stacked.
@@ -1326,12 +1394,9 @@ struct SettingRowView: View {
         .modifier(Greyed(on: !row.enabled))
     }
 
-    /// The badges and the line under the name: beta, a custom row's profile value or the row's note.
+    /// The line under the name: a custom row's profile value or the row's note.
     private var notes: some View {
         VStack(alignment: .leading, spacing: stage.px(4)) {
-            if row.isBeta {
-                BetaBadge().duoTravel(row.element("beta")).padding(.top, stage.px(2))
-            }
             if let line = row.customLine ?? row.inside {
                 HStack(spacing: stage.px(10)) {
                     CustomBadge().duoTravel(row.element("custom"))
@@ -1370,6 +1435,7 @@ struct SettingRowView: View {
             .font(DelosFonts.figtree(stage.tpx(28), .semibold))
             .foregroundStyle(colors.text.color)
             .duoTravel(row.element("name"), size: 28, wraps: true)
+            .modifier(Badged(row: row))
             .modifier(Greyed(on: !row.enabled))
     }
 
@@ -1391,6 +1457,7 @@ struct SettingRowView: View {
                 .font(DelosFonts.figtree(stage.tpx(28), .semibold))
                 .foregroundStyle(colors.text.color)
                 .duoTravel(row.element("name"), size: 28, wraps: true)
+                .modifier(Badged(row: row))
             if let subtitle = row.productSubtitle {
                 Text(subtitle)
                     .font(DelosFonts.figtree(stage.tpx(21)))
@@ -1487,14 +1554,14 @@ extension SettingRow {
     /// The name of this row's [part] among what travels between iPhone Duo's layouts: every part goes to its own new place.
     func element(_ part: String) -> String { "\(part)-\(id)" }
 
-    /// Rows with the Beta badge under their name (`isBetaSetting`): DELOS Tide, the upscaler and DELOS Geranos.
+    /// Rows with the Beta badge behind their name (`isBetaSetting`): DELOS Tide, the upscaler and DELOS Geranos.
     var isBeta: Bool { ["list_frame_generation", "checkbox_sgsr", "checkbox_geranos"].contains(id) }
 
     /// What VoiceOver reads as the row's name: the label, then the line under it (a custom row's badge and the profile's
     /// value).
     var accessibilityLabel: String {
         [label, productSubtitle,
-         isBeta ? L("setting_badge_beta") : nil,
+         isBeta ? L("setting_badge_beta") : nil, scopes.isEmpty ? nil : scopes.map(\.label).joined(separator: ", "),
          (customLine ?? inside).map { _ in L("row_badge_custom") }, customLine ?? inside ?? note].compactMap { $0 }.joined(separator: ", ")
     }
 
@@ -1534,6 +1601,24 @@ extension SettingRow {
         switch value {
         case .choice, .slider: true
         default: false
+        }
+    }
+}
+
+/// A row's name with its badges behind it: BETA and whose value it holds; they go a line lower only where the name leaves no room.
+private struct Badged: ViewModifier {
+    let row: SettingRow
+    @Environment(\.stage) private var stage
+
+    func body(content: Content) -> some View {
+        if row.isBeta || !row.scopes.isEmpty {
+            BadgedName(gap: stage.px(14), under: stage.px(4)) {
+                content
+                if row.isBeta { BetaBadge().duoTravel(row.element("beta")) }
+                ForEach(row.scopes.indices, id: \.self) { ScopeBadge(scope: row.scopes[$0]).duoTravel(row.element("scope-\($0)")) }
+            }
+        } else {
+            content
         }
     }
 }
@@ -1871,6 +1956,10 @@ internal struct CompactHelpDock: View {
     var ambient = AmbientSettings()
     /// What stands in place of the tab's own help (a console's settings).
     var note: String?
+    /// What a row's help says of whose value it holds.
+    var scope: ScopeLine?
+    /// The same of any of [rows], for their height.
+    var scopes: (SettingRow) -> ScopeLine? = { _ in nil }
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     /// Every row whose help the dock may show (nil: the tab's own help): the dock takes the height of the longest.
@@ -1890,8 +1979,8 @@ internal struct CompactHelpDock: View {
         row?.impact != nil && stage.px(HelpDockLayout.disc + HelpDockLayout.titleGap + HelpDockLayout.legendGap) + titleWidth + legendWidth <= innerWidth
     }
 
-    private func area(_ row: SettingRow?, legendInHeader: Bool) -> some View {
-        HelpDockArea(tab: tab, row: row, appearance: appearance, ambient: ambient, note: note, legendInHeader: legendInHeader).equatable()
+    private func area(_ row: SettingRow?, scope: ScopeLine?, legendInHeader: Bool) -> some View {
+        HelpDockArea(tab: tab, row: row, appearance: appearance, ambient: ambient, note: note, scope: scope, legendInHeader: legendInHeader).equatable()
     }
 
     var body: some View {
@@ -1921,11 +2010,11 @@ internal struct CompactHelpDock: View {
                     .frame(width: 0, height: 0)
             }
             AutoScrollingHelp(identity: "\(row?.id ?? String(describing: tab)):\(row?.help ?? note ?? tab.help)", edgeFade: HelpDockLayout.fade) {
-                area(row, legendInHeader: legendInHeader)
+                area(row, scope: scope, legendInHeader: legendInHeader)
             }
             // The tallest help of the list, measured hidden at the area's width: the dock's one height (Android `HelpDock`)
             .background(alignment: .top) {
-                TallestHelp(count: rows.count, height: $tallest) { area(rows[$0], legendInHeader: false) }
+                TallestHelp(count: rows.count, height: $tallest) { area(rows[$0], scope: rows[$0].flatMap(scopes), legendInHeader: false) }
             }
         }
         .onGeometryChange(for: Double.self) { $0.size.width } action: { innerWidth = $0 }
@@ -1947,17 +2036,20 @@ private struct HelpDockArea: View, Equatable {
     let appearance: Appearance
     let ambient: AmbientSettings
     var note: String?
+    var scope: ScopeLine?
     let legendInHeader: Bool
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.tab == b.tab && a.row == b.row && a.appearance == b.appearance && a.ambient == b.ambient && a.legendInHeader == b.legendInHeader
+        a.tab == b.tab && a.row == b.row && a.appearance == b.appearance && a.ambient == b.ambient && a.note == b.note && a.scope == b.scope
+            && a.legendInHeader == b.legendInHeader
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.rowGap)) {
             if let note = row?.gpuFit { GpuFitHelp(note: note) }
+            if let scope { ScopeSentence(line: scope, size: 23) }
             Text(row?.help ?? note ?? tab.help)
                 .font(DelosFonts.figtree(stage.tpx(23)))
                 .lineSpacing(stage.tpx(23) * 0.45)
@@ -2154,12 +2246,13 @@ internal struct DescriptionPanel: View {
     var ambient = AmbientSettings()
     /// What stands in place of the tab's own help (a console's settings).
     var note: String?
+    var scope: ScopeLine?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
         SettingsHelpPanel(icon: row?.icon ?? tab.icon, identity: "\(row?.id ?? String(describing: tab)):\(row?.help ?? note ?? tab.help)",
-                          title: row?.label ?? tab.label, gpuFit: row?.gpuFit) {
+                          title: row?.label ?? tab.label, gpuFit: row?.gpuFit, source: scope.map { AnyView(ScopeSentence(line: $0, size: 24)) }) {
             Text(row?.help ?? note ?? tab.help)
                 .font(DelosFonts.figtree(stage.tpx(24)))
                 .lineSpacing(stage.tpx(24) * 0.45)

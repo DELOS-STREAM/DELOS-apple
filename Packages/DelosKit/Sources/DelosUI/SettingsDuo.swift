@@ -185,7 +185,7 @@ struct DuoSettingRow: View {
                 line
             }
             // A badge under the name keeps the focus air from the ring unfolded
-            .padding(.vertical, stage.px(DuoSettings.linePad + (told && row.isBeta ? 6 : 0)))
+            .padding(.vertical, stage.px(DuoSettings.linePad + (told && (row.isBeta || !row.scopes.isEmpty) ? 6 : 0)))
             .frame(minHeight: stage.px(DuoSettings.row))
             .modifier(Greyed(on: !row.enabled))
             if opens {
@@ -275,9 +275,10 @@ struct DuoSettingRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .duoTravel(row.element("name"), size: DuoSettings.nameSize, wraps: true)
             if let subtitle = row.productSubtitle { small(subtitle, "subtitle") }
-            if row.isBeta || row.customLine != nil || row.inside != nil {
+            if row.isBeta || !row.scopes.isEmpty || row.customLine != nil || row.inside != nil {
                 HStack(spacing: stage.px(10)) {
                     if row.isBeta { BetaBadge().duoTravel(row.element("beta")) }
+                    ForEach(row.scopes.indices, id: \.self) { ScopeBadge(scope: row.scopes[$0]).duoTravel(row.element("scope-\($0)")) }
                     if row.customLine != nil || row.inside != nil { CustomBadge().duoTravel(row.element("custom")) }
                 }
                 .padding(.top, stage.px(2))
@@ -624,7 +625,7 @@ struct DuoHelp: Equatable {
     }
     struct Mark: Equatable { var value: Int, label: String, icon: String }
     /// Where an app's value comes from (the app settings).
-    struct Source: Equatable { var custom: Bool, title: String, text: String }
+    struct Source: Equatable { var custom = false; var icon = Symbols.accountCircle; var title: String; var text: String }
 
     var id: String
     var icon: String
@@ -1152,7 +1153,7 @@ private struct DuoHelpCard: View {
         let shape = RoundedRectangle(cornerRadius: stage.px(24)), tint = colors.accent3
         return VStack(alignment: .leading, spacing: stage.px(8)) {
             HStack(spacing: stage.px(12)) {
-                SymbolView(symbol: source.custom ? Symbols.tune : Symbols.accountCircle, size: 28, color: source.custom ? colors.accent3Text : colors.text2, filled: true)
+                SymbolView(symbol: source.custom ? Symbols.tune : source.icon, size: 28, color: source.custom ? colors.accent3Text : colors.text2, filled: true)
                 Text(source.title)
                     .font(DelosFonts.figtree(stage.tpx(24), .bold))
                     .foregroundStyle((source.custom ? colors.accent3Text : colors.text2).color)

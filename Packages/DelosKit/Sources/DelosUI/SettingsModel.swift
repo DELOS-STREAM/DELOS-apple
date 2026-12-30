@@ -167,6 +167,10 @@ struct SettingRow: Identifiable, Equatable {
     var line: String? = nil
     /// What an app has of its own behind this row (a subpage's entry): the CUSTOM badge with this after it (Rows.kt `custom`).
     var inside: String? = nil
+    /// Whose value it is (a subpage's entry: whose values it holds): a badge behind the name (``SettingsScopes``).
+    var scopes: [ValueScope] = []
+    /// Other platforms have a value of their own for it: holding the row offers them this one (``ScopeCopy``).
+    var holds = false
     /// One of a subpage's advanced rows, which stand in an inset group.
     var inset = false
 }
@@ -661,7 +665,7 @@ struct StreamSettingsForm: Equatable {
 
     /// The row of [spec] with this device's GPU verdict [gpu] (``gpuVerdict``), nil for a row another part of the app builds (the
     /// language row, the rumble rows of ``typedRow(_:)``).
-    private func row(_ spec: CatalogSpec, gpu: GpuVerdict?) -> SettingRow? {
+    func row(_ spec: CatalogSpec, gpu: GpuVerdict?) -> SettingRow? {
         let enabled = isEnabled(spec, gpu: gpu)
         let row: SettingRow?
         switch spec.kind {
@@ -1157,6 +1161,13 @@ struct StreamSettingsForm: Equatable {
                   case let .slider(_, step, _, _) = spec.kind else { return }
             setSlider(key, value, step: step)
         }
+    }
+
+    /// [edit] with what follows a change made on a row.
+    mutating func change(_ edit: (inout StreamSettings) -> Void) {
+        let before = settings
+        edit(&settings)
+        settled(after: before)
     }
 
     /// What follows a change, as Android's store writes it: PyroWave's bitrate follows the resolution, frame rate and HDR,

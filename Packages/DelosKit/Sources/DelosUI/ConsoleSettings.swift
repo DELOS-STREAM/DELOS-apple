@@ -281,13 +281,20 @@ struct ConsoleRows: Equatable, Sendable {
     /// The names of ``choices(_:)``.
     func names(_ key: String) -> [String] {
         switch key {
-        case "video_format": ["H.264", "HEVC"]
         case "list_resolution": PlayStationSettingsHelp.sizes.map { form.nativeName($0) ?? AspectRatios.name($0) }
         case "list_fps": Self.choices(key).map { Int($0).map(form.rateName) ?? $0 }
+        default: Self.names(of: key, gyroAimHeld: gyroAimHeld) ?? Self.choices(key)
+        }
+    }
+
+    /// The names that are the same on every screen; nil: a size or a frame rate.
+    static func names(of key: String, gyroAimHeld: String) -> [String]? {
+        switch key {
+        case "video_format": ["H.264", "HEVC"]
         case "frame_pacing": [L("pacing_fast_vsync"), L("pacing_latency"), L("pacing_balanced"), L("pacing_smoothness")]
         case "ps_audio_buffer": [L("ps_settings_audio_buffer_low"), L("ps_settings_audio_buffer_normal"), L("ps_settings_audio_buffer_high")]
         case "ps_gyro_aim": [L("ps_settings_gyro_aim_off"), gyroAimHeld, L("ps_settings_gyro_aim_always")]
-        default: Self.choices(key)
+        default: nil
         }
     }
 

@@ -32,11 +32,23 @@ struct SettingsRowSource: Equatable, Sendable {
     /// A console's rows in place of the PC's own ones; nil: the settings of a PC.
     var console: ConsoleRows?
 
+    /// The platforms this app shows.
+    var shown: [PlatformSide] = []
+
     var side: PlatformSide { console?.side ?? .pc }
 
     /// The rows of [tab] in Android's order (`nativeSettings` + the catalog), each section's rows together; the link
     /// guidance's rows follow the bitrate row.
     func rows(_ tab: SettingsTab) -> [SettingRow] {
+        made(tab).map { row in
+            var row = row
+            row.scopes = SettingsScopes.badges(row.id, side, shown: shown)
+            row.holds = SettingsScopes.holds(row, side, shown: shown)
+            return row
+        }
+    }
+
+    private func made(_ tab: SettingsTab) -> [SettingRow] {
         guard let console else { return (appearance.rows(tab) + shellRows(tab) + catalogRows(tab)).groupedBySection() }
         // What every platform shares, but for the stream settings a console may still keep a value of (``ConsoleStorage``)
         let global = (appearance.rows(tab) + shellRows(tab) + languageRows(tab) + DebugInfoSetting.rows(tab)).filter { row in

@@ -263,7 +263,11 @@ public final class Navigator {
     func takeInput(_ owner: AnyObject, capture: @escaping @MainActor (MenuCommand) -> Bool) {
         inputOwner = owner
         commandCapture = capture
+        holdsAccept = nil
     }
+
+    /// Whether holding A does something of its own on the screen that has the input (``DelosInput/MenuInput/holdsAccept``); set after ``takeInput(_:capture:)``.
+    @ObservationIgnored var holdsAccept: (@MainActor () -> Bool)?
 
     func owns(_ owner: AnyObject) -> Bool { inputOwner === owner }
 
@@ -273,6 +277,7 @@ public final class Navigator {
         guard inputOwner === owner else { return }
         inputOwner = nil
         commandCapture = nil
+        holdsAccept = nil
     }
     /// Ends the repeats of a held direction (``MenuInput/cancelRepeats()``); set by the screen that owns the input.
     @ObservationIgnored public var cancelRepeats: (@MainActor () -> Void)?

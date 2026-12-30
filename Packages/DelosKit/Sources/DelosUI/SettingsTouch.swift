@@ -45,8 +45,11 @@ enum RowPopupKind: Equatable {
     case list
 
     /// A choice with something to list opens its options, a slider its popover; nothing else has one.
-    static func of(_ row: SettingRow) -> RowPopupKind? {
-        switch row.value {
+    /// With [more] a switch has a list too, and a slider's names what it offers before its value.
+    static func of(_ row: SettingRow, more: Bool = false) -> RowPopupKind? {
+        if more, case .slider = row.value { return .options }
+        if more, row.value.isToggle { return .options }
+        return switch row.value {
         case .choice(_, let options, _): options.isEmpty ? nil : .options
         case .slider: .slider
         case .list: .list

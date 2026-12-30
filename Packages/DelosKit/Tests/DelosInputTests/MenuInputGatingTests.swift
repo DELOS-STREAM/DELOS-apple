@@ -36,6 +36,33 @@ import Testing
         #expect(log.commands == [.accept, .accept, .right, .accept, .right])
     }
 
+    /// Where holding A does something of its own, A counts when it is let go; held it is Options, once.
+    @Test func aHeldAcceptIsOptionsAndAShortOneCountsOnItsRelease() async throws {
+        let log = Log()
+        let input = MenuInput(repeatAfter: .seconds(3600), repeatEvery: .seconds(3600), holdAfter: .milliseconds(30)) { command, count in log.items.append((command, count)) }
+        defer { input.stop() }
+        input.press(.accept, from: "a")
+        input.lift("a")
+        #expect(log.commands == [.accept], "nothing holds it back elsewhere")
+        input.holdsAccept = { true }
+        input.press(.accept, from: "a")
+        #expect(log.commands == [.accept])
+        input.lift("a")
+        #expect(log.commands == [.accept, .accept])
+        input.press(.accept, from: "a")
+        for _ in 0..<200 where log.items.count < 3 { try await Task.sleep(for: .milliseconds(10)) }
+        input.lift("a")
+        #expect(log.commands == [.accept, .accept, .options])
+        // A pad that goes away in the middle pressed nothing
+        let pad = GCController.withExtendedGamepad(), id = ObjectIdentifier(pad)
+        input.press(.accept, from: "b", device: id)
+        input.disconnect(id)
+        input.press(.accept, from: "a")
+        input.forgetDown()
+        input.lift("a")
+        #expect(log.commands.count == 3)
+    }
+
     @Test func disconnectNotificationCancelsTheHeldRepeat() throws {
         let log = Log()
         let input = MenuInput(repeatAfter: .milliseconds(1), repeatEvery: .milliseconds(1)) { command, count in

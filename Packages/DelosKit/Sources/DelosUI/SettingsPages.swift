@@ -191,7 +191,8 @@ struct PagedRows: Equatable {
         // Without a motor of its own the device has no part in it, and DELOS gives no feedback through it
         let help = page.id != ControlsPages.rumble ? page.helpKey : rows["list_device_vibration"] == nil ? "settings_page_rumble_gamepad_help" : page.helpKey
         return SettingRow(id: page.entry, tab: tab, section: "", icon: page.icon, label: L(page.labelKey), value: .action(label: nil),
-                          help: L(help) + (line.isEmpty ? "" : "\n\n" + L("settings_page_now", line)), line: line.isEmpty ? nil : line, inside: inside)
+                          help: L(help) + (line.isEmpty ? "" : "\n\n" + L("settings_page_now", line)), line: line.isEmpty ? nil : line, inside: inside,
+                          scopes: SettingsScopes.badges(behind: page.keys.compactMap { rows[$0] }))
     }
 
     /// [all] for the search: the entries first, then every row with the way to it for its section ("Gyroscope · Advanced").

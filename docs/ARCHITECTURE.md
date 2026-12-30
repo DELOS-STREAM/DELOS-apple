@@ -3031,6 +3031,15 @@ has too are made by `StreamSettingsForm` over the console's settings, and only w
 A section's heading (`SettingsHeading`, every settings list) is its icon and name in the middle between two fading rules; the section with the focus lights
 up in the platform's color. A new section needs an icon in `SettingsSections.icon`: what it is about, never its tab's or one of its rows'.
 
+With two or more platforms every row says whose value it holds (`SettingsScopes`): a badge behind its name (`ScopeBadge`, `BadgedName`; under the name where
+there is no room) and a sentence in its help. The globe is one value for every platform, a platform's mark its own. An entry of Controls has the badges of the
+rows behind it. One app's settings have none.
+
+Holding A, a finger or the remote's select on a row with a value of the platform's own opens its list with the other platforms under it, and so does Options:
+what each of them holds now, a check where it is the same, dimmed where it does not offer the value. Choosing one gives it the value; Undo in the toast takes
+it back. `ScopeCopy` knows the places (a PS5 and a PS4 are two once both are in use), what each can hold and how it takes a value. On such a row A counts when
+it is let go, because `MenuInput.holdsAccept` waits for the hold (0.5 s); everywhere else it counts at the press.
+
 ### Rows every platform shares
 
 Camera cutout, Ignore benchmark limits, the statistics' size and corner, Several gamepads and the system keyboard have one value for a PC, a PlayStation

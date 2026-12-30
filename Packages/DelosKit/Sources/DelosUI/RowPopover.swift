@@ -112,6 +112,30 @@ final class SliderPopupModel {
     func step(_ steps: Int) -> Bool { apply(spec.stepped(from: value, by: steps)) }
 }
 
+/// Something a row offers besides its values (`RowAction` of RowPicker.kt).
+struct RowAction {
+    let icon: String
+    let label: String
+    let run: @MainActor () -> Void
+}
+
+/// Another place of a row's value: [run] gives it the value, [detail] is what it holds now. Without [run] it has the value ([done]) or cannot take it.
+struct RowPlace {
+    let label: String
+    var detail: String?
+    var done = false
+    var run: (@MainActor () -> Void)?
+}
+
+/// What a row's popup adds to its values: under [title] the other [places] with what they hold, [all] of them at once first.
+struct RowMore {
+    let title: String
+    let all: RowAction?
+    let places: [RowPlace]
+
+    var count: Int { 1 + (all == nil ? 0 : 1) + places.count }
+}
+
 /// The popover of a settings row on its second touch (issue #92): the stream menu's card with its caret, vertically centered on
 /// the tapped row and kept inside the stage, its caret pointing into that row as if the card grew out of it (``RowPopoverLayout``).
 /// An options list for a choice (the current value checked), or the slider popover: ◀ ▶ (hold to repeat), the slider and the
@@ -128,6 +152,9 @@ struct RowPopover: View {
     let onPick: (Int) -> Void
     /// "Reset to profile value" as the options list's last item (a custom app setting); nil: none.
     var onReset: (@MainActor () -> Void)?
+    /// What the row offers besides its values; [onAdjust] opens a slider's value from there.
+    var more: RowMore?
+    var onAdjust: @MainActor () -> Void = {}
     let onClose: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -142,7 +169,18 @@ struct RowPopover: View {
     @State private var layerFrame = CGRect.zero
 
     static func optionID(_ index: Int) -> String { "option-\(index)" }
-    static let resetID = "option-reset"
+    static let resetID = "option-reset", adjustID = "option-adjust", allID = "option-all"
+    static func placeID(_ index: Int) -> String { "place-\(index)" }
+
+    /// The values the list shows and the current one: a choice's, or a switch's own two with [more].
+    private var values: (options: [String], selected: Int?) {
+        switch row.value {
+        case .choice(_, let options, let selected): (options, selected)
+        case .toggle(let on): ([L("common_on"), L("common_off")], on ? 0 : 1)
+        default: ([], nil)
+        }
+    }
+    private var adjusts: Bool { more != nil && row.value.isSlider }
 
     var body: some View {
         GeometryReader { proxy in
@@ -225,12 +263,13 @@ struct RowPopover: View {
         switch kind {
         case .options:
             let count: Int
-            if case .choice(_, let options, _) = row.value { count = options.count + (onReset == nil ? 0 : 1) } else { count = 0 }
+            count = values.options.count + (onReset == nil ? 0 : 1) + (adjusts ? 1 : 0) + (more?.count ?? 0)
             if stage.duo != nil {
                 let place = duo(row: rowRect, height: RowPopoverLayout.chrome + RowPopoverLayout.listHeight(count: count), size: size, top: top, bottom: bottom)
                 return (place, place.card.height - RowPopoverLayout.chrome)
             }
-            return RowPopoverLayout.options(row: rowRect, count: count, stage: size, top: top, bottom: bottom, side: side)
+            return RowPopoverLayout.options(row: rowRect, count: count, stage: size, top: top, bottom: bottom, side: side,
+                                            width: more == nil ? RowPopoverLayout.optionsWidth : RowPopoverLayout.listWidth)
         case .list:
             let count = list?.most ?? 0
             if stage.duo != nil {
@@ -258,11 +297,9 @@ struct RowPopover: View {
     @ViewBuilder private func content(listHeight: Double, field: Double?) -> some View {
         switch kind {
         case .options:
-            if case let .choice(_, options, selected) = row.value {
-                OptionsList(
-                    title: row.label, options: options, selected: selected, focus: focus, listHeight: listHeight, onPick: onPick,
-                    onReset: onReset)
-            }
+            OptionsList(
+                title: row.label, options: values.options, selected: values.selected, focus: focus, listHeight: listHeight, onPick: onPick,
+                onReset: onReset, onAdjust: adjusts ? onAdjust : nil, more: more, onClose: onClose)
         case .list:
             if let list { LiveList(title: row.label, list: list, focus: focus, listHeight: listHeight, onClose: onClose) }
         case .slider:
@@ -281,6 +318,9 @@ private struct OptionsList: View {
     let listHeight: Double
     let onPick: (Int) -> Void
     let onReset: (@MainActor () -> Void)?
+    var onAdjust: (@MainActor () -> Void)?
+    var more: RowMore?
+    let onClose: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -310,6 +350,13 @@ private struct OptionsList: View {
                             }
                             .id(RowPopover.resetID)
                         }
+                        if let onAdjust {
+                            FocusItem(id: RowPopover.adjustID, model: focus, action: onAdjust) { focused in
+                                optionView(DelosUI.L("shell_hint_adjust"), icon: Symbols.tune, current: false, focused: focused)
+                            }
+                            .id(RowPopover.adjustID)
+                        }
+                        if let more { places(more) }
                     }
                     // The focused option's ring keeps FocusSpacing.air from the card's sides (RowPicker.kt:278, L13)
                     .padding(.horizontal, stage.px(L.listSide))
@@ -322,7 +369,7 @@ private struct OptionsList: View {
                 // A long list fades where options go on behind its edges, like a context menu's
                 .scrollEdgeFade(.vertical, .menu)
                 .frame(height: stage.px(listHeight))
-                .onAppear { proxy.scrollTo(RowPopover.optionID(selected ?? 0)) }
+                .onAppear { if let selected { proxy.scrollTo(RowPopover.optionID(selected)) } }
                 .onChange(of: focus.focused) { _, now in if let now, !focus.pointerMoved { proxy.scrollTo(now) } }
             }
         }
@@ -330,9 +377,34 @@ private struct OptionsList: View {
         .padding(.top, stage.px(L.gap))
     }
 
+    /// The other places under their heading. Those that take nothing stay reachable: a long list scrolls only with the focus.
+    @ViewBuilder private func places(_ more: RowMore) -> some View {
+        MarqueeLabel(text: more.title, active: true)
+            .font(DelosFonts.figtree(stage.tpx(21), .semibold))
+            .foregroundStyle(colors.text3.color)
+            .padding(.leading, stage.px(24))
+            .padding(.trailing, stage.px(22))
+            .padding(.bottom, stage.px(8))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: stage.px(L.option), alignment: .bottomLeading)
+        if let all = more.all {
+            FocusItem(id: RowPopover.allID, model: focus, action: { onClose(); all.run() }) { focused in
+                optionView(all.label, icon: all.icon, current: false, focused: focused)
+            }
+            .id(RowPopover.allID)
+        }
+        ForEach(more.places.indices, id: \.self) { index in
+            let place = more.places[index]
+            FocusItem(id: RowPopover.placeID(index), model: focus, clickCue: place.run == nil ? nil : .select, action: { if let run = place.run { onClose(); run() } }) { focused in
+                optionView(place.label, detail: place.detail, current: place.done, focused: focused).opacity(place.run == nil && !place.done ? 0.45 : 1)
+            }
+            .id(RowPopover.placeID(index))
+        }
+    }
+
     /// An option (`.menu-item` of the prototype): the focused one on a tint of the main color with a 3 px ring, the current one
     /// with a check; [icon] leads an item that is an action (the reset).
-    private func optionView(_ label: String, icon: String? = nil, current: Bool, focused: Bool) -> some View {
+    private func optionView(_ label: String, icon: String? = nil, detail: String? = nil, current: Bool, focused: Bool) -> some View {
         HStack(spacing: stage.px(18)) {
             if let icon { SymbolView(symbol: icon, size: 30, color: focused ? colors.accentText : colors.text2) }
             // Scrolls while focused when it does not fit (RowPicker.kt:299-302)
@@ -340,6 +412,9 @@ private struct OptionsList: View {
                 .font(DelosFonts.figtree(stage.tpx(25), .semibold))
                 .foregroundStyle(colors.text.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if let detail {
+                Text(detail).font(DelosFonts.figtree(stage.tpx(25))).foregroundStyle(colors.text2.color).lineLimit(1).fixedSize()
+            }
             if current {
                 SymbolView(symbol: Symbols.check, size: 30, color: focused ? colors.accentText : colors.text2)
             }
@@ -621,15 +696,21 @@ struct RowPopupState {
     let focus: FocusModel
     let slider: SliderPopupModel?
     var list: RowList?
+    var more: RowMore?
 
     /// The popover [row] opens, nil for a row without one. [onSet]: applies a slider's value. [list]: what a row's own
-    /// list holds.
-    static func open(_ row: SettingRow, list: RowList? = nil, onSet: @escaping (Int) -> Void) -> RowPopupState? {
-        guard let kind = RowPopupKind.of(row) else { return nil }
+    /// list holds. [more]: what it offers besides its values.
+    static func open(_ row: SettingRow, list: RowList? = nil, more: RowMore? = nil, onSet: @escaping (Int) -> Void) -> RowPopupState? {
+        guard let kind = RowPopupKind.of(row, more: more != nil) else { return nil }
         switch kind {
         case .options:
-            guard case let .choice(_, _, selected) = row.value else { return nil }
-            return RowPopupState(id: row.id, kind: kind, focus: FocusModel(initial: RowPopover.optionID(selected ?? 0)), slider: nil)
+            let first: String
+            switch row.value {
+            case .choice(_, _, let selected): first = RowPopover.optionID(selected ?? 0)
+            case .toggle(let on): first = RowPopover.optionID(on ? 0 : 1)
+            default: first = RowPopover.adjustID
+            }
+            return RowPopupState(id: row.id, kind: kind, focus: FocusModel(initial: first), slider: nil, more: more)
         case .list:
             guard let list else { return nil }
             list.willOpen()

@@ -27,7 +27,7 @@ struct SettingsSearchIndex: Sendable {
     init(_ placed: [Placed], language: String = SettingsSearch.language, sizes: Sizes? = nil) {
         rows = placed.map { item in
             SettingRow(id: item.row.id, tab: item.row.tab, section: item.row.section, icon: item.row.icon, label: item.row.label,
-                       value: .action(label: nil), help: "", note: SettingsPageText.joined([item.place, item.row.section]))
+                       value: .action(label: nil), help: "", note: SettingsPageText.joined([item.place, item.row.section]), scopes: item.row.scopes)
         }
         texts = placed.map { SettingsSearch.folded($0.row, place: $0.place, language: language) }
         guard let sizes else { widest = 0; return }

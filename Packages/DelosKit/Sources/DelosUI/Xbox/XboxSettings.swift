@@ -35,6 +35,26 @@ import SwiftUI
 
     private static let ids = [XboxPrefs.size, format, server, plan, hours, pictures, who, signIn, signOut]
 
+    /// Its settings as a place a value of another platform can go to.
+    static func place(_ settings: PlayStationSettings, _ prefs: UserDefaults, _ device: StreamDevice) -> ScopeCopy.Place {
+        let kind = ConsoleSettingsKind(
+            side: .xbox, hidden: ["ps_microphone"], bitrate: .init(most: { _ in XboxPrefs.maxBitrateKbps }, sure: { XboxPrefs.sureKbps($0) }, reported: { XboxPrefs.reportedKbps($0) }),
+            gyroAimHeld: L("xbox_settings_gyro_aim_lt"), note: "", add: ("", { _ in }))
+        return ScopeCopy.console(kind, name: PlatformSide.xbox.label, ps5: nil, settings, device,
+                                 offers: { key, value in key == XboxPrefs.size ? XboxPrefs.sizes.contains(value.text ?? "") : nil },
+                                 write: { key, value in
+                                     guard key == XboxPrefs.size, let size = value.text else { return false }
+                                     choose(size, prefs, settings)
+                                     return true
+                                 })
+    }
+
+    private static func choose(_ size: String, _ prefs: UserDefaults, _ settings: PlayStationSettings) {
+        XboxPrefs.setSize(prefs, size)
+        // The screen follows its store
+        settings.set(XboxPrefs.size, size)
+    }
+
     private static func list(_ row: SettingRow, _ xbox: XboxWorld) -> RowList? {
         #if DELOS_XBOX_CLOUD
         if row.id == server, let servers = servers(xbox) { return XboxServerRow.list(servers) }
@@ -106,10 +126,7 @@ import SwiftUI
         switch row.id {
         case XboxPrefs.size:
             let sizes = XboxPrefs.sizes, at = sizes.firstIndex(of: settings.string(row.id)) ?? 0
-            let size = sizes[pick ?? (at + step + sizes.count) % sizes.count]
-            XboxPrefs.setSize(prefs, size)
-            // The screen follows its store
-            settings.set(row.id, size)
+            choose(sizes[pick ?? (at + step + sizes.count) % sizes.count], prefs, settings)
         case signIn: go { actions.navigator.push(.xbox(.notice(.console)), focus: XboxPages.first) }
         case signOut:
             xbox.signOut(actions.toasts, actions.startFocusMemory)
