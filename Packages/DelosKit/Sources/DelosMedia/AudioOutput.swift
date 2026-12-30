@@ -34,6 +34,8 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     private var decoding: Decoding?
     /// Takes the backlog a network stall leaves in the ring out of the sound again; belongs to the decoder thread.
     private var catchUp: AudioCatchUp?
+    /// Silent behind a start's launch scene; belongs to the decoder thread.
+    private var fade = LaunchFade()
     private var keptSoundMs = 0
     private var engine: AVAudioEngine?
     /// The system renderer of a surround stream (``AudioRendererPath/system``); it stays allocated after a fallback to the
@@ -83,6 +85,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         let ring = AudioRing(channels: channels, capacityFrames: opus.sampleRate / 4, maxFrames: ioBuffer.load(ordering: .relaxed).ringFrames(sampleRate: opus.sampleRate))
         self.ring = ring
         catchUp = AudioCatchUp(keepMs: 0, rate: opus.sampleRate, channels: channels)
+        fade = LaunchFade()
         decoding = Decoding(decoder: decoder, pcm: [Float](repeating: 0, count: opus.samplesPerFrame * channels * 2))
 
         #if !os(macOS)
@@ -592,6 +595,10 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             (try? decoding.decoder.decode(packet, into: out)) ?? 0
         }
         guard frames > 0 else { return }
+        decoding.pcm.withUnsafeMutableBufferPointer {
+            fade.apply(UnsafeMutableBufferPointer(rebasing: $0.prefix(frames * ring.channels)), channels: ring.channels, rate: sampleRate,
+                       now: DispatchTime.now().uptimeNanoseconds)
+        }
         if usesSystem.load(ordering: .acquiring), let system {
             // Straight to the renderer as soon as it is decoded; muted on a rejected DualSense route as the engine is
             let muted = outputGate?.isMuted == true

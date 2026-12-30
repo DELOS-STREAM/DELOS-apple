@@ -168,7 +168,7 @@ public final class PictureInPictureVideo: VideoRenderer {
 
     @MainActor public func attached(to display: VideoDisplay) -> DisplayRefreshPlanner.Plan { main.attached(to: display) }
     @MainActor public func detached() { main.detached() }
-    public func startArrival(duration: Double) { main.startArrival(duration: duration) }
+    public func startArrival(duration: Double, hidden: Bool) { main.startArrival(duration: duration, hidden: hidden) }
     public func cancelArrival() { main.cancelArrival() }
 
     public func setScaleMode(_ mode: VideoScaleMode) {

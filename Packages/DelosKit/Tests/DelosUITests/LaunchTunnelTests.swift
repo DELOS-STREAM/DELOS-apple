@@ -50,6 +50,46 @@ import Testing
         #expect(defaults.string(forKey: LaunchTunnels.lastKey) != "wormhole")
     }
 
+    /// The particles of a tunnel fill it: one next to another has nothing to do with it in any of its numbers (`TunnelHashTest.kt`).
+    @Test func theParticlesNumbersAreSpreadOverTheWholeRange() {
+        let count = TunnelRecipe.dust
+        let numbers = (0..<TunnelHash.perParticle).map { which in (0..<count).map { TunnelHash.particle($0, which) } }
+        for values in numbers {
+            #expect(values.allSatisfy { $0 >= 0 && $0 < 1 })
+            for start in stride(from: 0, to: count - 64, by: 64) {
+                let run = values[start..<start + 64]
+                #expect((run.min() ?? 1) < 0.2 && (run.max() ?? 0) > 0.8 && Set(run).count >= 60)
+            }
+            let steps = zip(values, values.dropFirst()).reduce(0.0) { $0 + Double(abs($1.0 - $1.1)) } / Double(count - 1)
+            #expect(abs(steps - 1 / 3) < 0.01, "a third apart on average, as chance has it")
+        }
+        for a in numbers.indices {
+            for b in 0..<a {
+                let products = zip(numbers[a], numbers[b]).reduce(0.0) { $0 + Double(($1.0 - 0.5) * ($1.1 - 0.5)) }
+                #expect(abs(products / Double(count) * 12) < 0.04, "\(a) and \(b) do not depend on each other")
+            }
+        }
+    }
+
+    /// The zoom and its pace only ever grow; the stream shows from ``LaunchLook/opensAt`` on, from the middle, and never closes again
+    /// (`HyperspaceTimelineTest.kt`).
+    @Test func thePictureOpensFromTheMiddleAndNeverCloses() {
+        let wide = 16.0 / 9, radii = stride(from: 0, through: 1, by: 0.05)
+        let zooms = stride(from: 0, through: 1, by: 0.05).map { LaunchLook.zoom(opening: $0) }, steps = zip(zooms, zooms.dropFirst()).map { $1 - $0 }
+        #expect(zooms[0] == 1 && zip(steps, steps.dropFirst()).allSatisfy { $0 < $1 })
+        for opening in [0, LaunchLook.infoFadeEnd, LaunchLook.opensAt] {
+            #expect(radii.allSatisfy { LaunchLook.cover(opening: opening, radius: $0, aspect: wide) == 1 })
+        }
+        #expect(LaunchLook.cover(opening: LaunchLook.opensAt + 0.15, radius: 0, aspect: wide) < 1)
+        for radius in radii {
+            let covers = (0...1000).map { LaunchLook.cover(opening: Double($0) / 1000, radius: radius, aspect: wide) }
+            #expect(zip(covers, covers.dropFirst()).allSatisfy { $1 <= $0 + 1e-9 })
+        }
+        // The last step to nothing must not be seen: the corner is clear by itself
+        for aspect in [wide, 1 / wide, 1, 32.0 / 9] { #expect(LaunchLook.cover(opening: 0.999, radius: hypot(aspect, 1) / 2, aspect: aspect) < 0.01) }
+        #expect(LaunchLook.infoAlpha(opening: LaunchLook.opensAt) == 0, "the information is gone before")
+    }
+
     @Test func theTravelGoesOnWithoutAJumpWhenTheExitBegins() {
         let run = LaunchTunnelRun(travel: 0, smoothed: 1)
         var time = 0.0
@@ -60,10 +100,12 @@ import Testing
         var last = 0.0
         for _ in 0...30 { time += 1.0 / 60; last = travel(0) }
         let pace = LaunchTravel.speed(progress: 1) / 60
+        var last0 = pace * 0.99
         for i in 1...132 {
             time += 1.0 / 60
             let now = travel(Double(i) / 132), step = now - last
-            #expect(step >= pace * 0.99 && step < pace * 4, "\(i): \(step)")
+            #expect(step >= last0 * 0.999 && step < pace * 4, "\(i): it only ever grows: \(step)")
+            last0 = step
             if i == 1 { #expect(abs(step - pace) < pace * 0.1, "the exit begins at the tunnel's own speed") }
             last = now
         }
@@ -72,21 +114,34 @@ import Testing
 
     @Test func theTunnelStepsBackWhereTheInformationIs() {
         let screen = CGSize(width: 1920, height: 1080)
-        #expect(LaunchLook.textPlace(block: .zero, in: screen) == LaunchLook.textPlace)
-        let phone = LaunchLook.textPlace(block: CGRect(x: 328, y: 260, width: 300, height: 110), in: CGSize(width: 956, height: 440))
-        #expect(phone.x == 0 && phone.z == 0.46 && abs(phone.y - (315.0 / 440 - 0.5)) < 1e-4 && abs(phone.w - (55.0 / 440 + 0.015)) < 1e-4)
-        let half = LaunchLook.textPlace(block: CGRect(x: 1000, y: 700, width: 400, height: 200), in: screen, half: true)
-        #expect(half.x > 0 && half.z < 0.46)
+        #expect(TunnelText(block: .zero, in: screen) == .usual)
+        let phone = TunnelText(block: CGRect(x: 328, y: 260, width: 300, height: 110), in: CGSize(width: 956, height: 440))
+        #expect(phone.x == 0 && abs(phone.halfWidth - (150.0 / 440 + 0.015)) < 1e-9 && abs(phone.y - (315.0 / 440 - 0.5)) < 1e-9
+            && abs(phone.halfHeight - (55.0 / 440 + 0.015)) < 1e-9)
+        #expect(TunnelText(block: CGRect(x: 1000, y: 700, width: 100, height: 200), in: screen).halfWidth == 0.2, "never narrower")
+    }
+
+    /// Whole under the lines, nothing at its bounds, and no edge between them (`TunnelText.behind`).
+    @Test func theShadeUnderTheInformationHasNoEdge() {
+        let text = TunnelText.usual
+        #expect(text.behind(0, 0.312) == 1 && text.behind(0.2, 0.4) == 1)
+        #expect(text.behind(0.3 + 0.30, 0.312) < 1e-9 && text.behind(0, 0.312 + 0.11 + 0.26) < 1e-9 && text.behind(0, 0.312 - 0.11 - 0.085) < 1e-9)
+        for x in [0.0, 0.15, 0.3, 0.45] {
+            let column = stride(from: -0.5, through: 0.5, by: 0.001).map { text.behind(x, $0) }
+            #expect(zip(column, column.dropFirst()).allSatisfy { abs($0 - $1) < 0.02 })
+        }
     }
 
     /// A line that grows the block moves the place softly, never in one step.
     @Test func thePlaceFollowsTheInformationSoftly() {
-        let run = LaunchTunnelRun(), first = SIMD4<Float>(0, 0.3, 0.46, 0.1), second = SIMD4<Float>(0, 0.2, 0.46, 0.2)
-        #expect(run.place(first, at: 1) == first)
-        let next = run.place(second, at: 1 + 1.0 / 60)
+        let run = LaunchTunnelRun()
+        let first = TunnelText(x: 0, y: 0.3, halfWidth: 0.46, halfHeight: 0.1), second = TunnelText(x: 0, y: 0.2, halfWidth: 0.46, halfHeight: 0.2)
+        func place(_ text: TunnelText?, _ time: Double) -> TunnelText { run.step(time: time, progress: 0, opening: 0, text: text).text }
+        #expect(place(nil, 0.9) == .usual && place(first, 1) == first)
+        let next = place(second, 1 + 1.0 / 60)
         #expect(next.y < 0.3 && next.y > 0.28)
-        for i in 2...60 { _ = run.place(second, at: 1 + Double(i) / 60) }
-        #expect(abs(run.place(second, at: 2.1).y - 0.2) < 0.001)
+        for i in 2...60 { _ = place(second, 1 + Double(i) / 60) }
+        #expect(abs(place(second, 2.1).y - 0.2) < 0.001)
     }
 
     /// Reduced motion and the light look keep the still scene, and draw no tunnel for it.
@@ -100,8 +155,11 @@ import Testing
 
 #if os(macOS)
 import CoreGraphics
+import CoreText
 import ImageIO
 import Metal
+import VideoToolbox
+@testable import DelosMedia
 
 /// The tunnels as Metal draws them.
 @Suite(.serialized) struct TunnelRendererTests {
@@ -130,7 +188,9 @@ import Metal
         let flying = try pixels(tunnel, Self.frame(progress: 1, time: 12, opening: 0))
         #expect(stride(from: 3, to: flying.count, by: 4).allSatisfy { flying[$0] == 255 }, "nothing of the stream shows through")
         #expect(flying.contains { $0 > 200 && $0 < 255 }, "it shines")
-        let opening = try pixels(tunnel, Self.frame(progress: 1, time: 12, opening: 0.8))
+        #expect(try pixels(tunnel, Self.frame(progress: 1, time: 12, opening: LaunchLook.opensAt)).enumerated().allSatisfy { $0.offset % 4 != 3 || $0.element == 255 },
+                "it does not open before its moment")
+        let opening = try pixels(tunnel, Self.frame(progress: 1, time: 12, opening: 0.7))
         let middle = (135 * 480 + 240) * 4
         #expect(opening[middle..<middle + 4].allSatisfy { $0 == 0 }, "the middle is open")
         #expect(opening[3] == 255, "the corner is not yet")
@@ -151,8 +211,8 @@ import Metal
         let palettes = Palette.allCases.map { ("\($0)", TunnelColours(DelosColors(palette: $0, dark: true))) }
         var worst = 100.0, bare = 100.0
         for (name, width, height, block) in shapes {
-            let place = LaunchLook.textPlace(block: block, in: CGSize(width: width, height: height))
-            func contrast(_ colours: TunnelColours, _ time: Double, _ place: SIMD4<Float>) throws -> Double {
+            let place = TunnelText(block: block, in: CGSize(width: width, height: height))
+            func contrast(_ colours: TunnelColours, _ time: Double, _ place: TunnelText) throws -> Double {
                 var frame = Self.frame(progress: 1, time: time, opening: 0)
                 frame.text = place
                 let bytes = try pixels(tunnel, frame, colours, width: width, height: height), ink = Legibility.luminance(colours.ink)
@@ -172,9 +232,9 @@ import Metal
                 let own = Self.sides.contains { $0.name == side }
                 for time in stride(from: 0.5, through: 6, by: own ? 0.5 : 2.5) {
                     let now = try contrast(colours, time, place)
-                    #expect(now >= LaunchLook.textContrast, "\(tunnel) \(name) \(side) \(time): \(now)")
+                    #expect(now >= TunnelText.contrast, "\(tunnel) \(name) \(side) \(time): \(now)")
                     worst = min(worst, now)
-                    if own { bare = min(bare, try contrast(colours, time, SIMD4(9, 9, 0, 0))) }
+                    if own { bare = min(bare, try contrast(colours, time, TunnelText(x: 9, y: 9, halfWidth: 0.2, halfHeight: 0.1))) }
                 }
             }
         }
@@ -186,33 +246,102 @@ import Metal
         #expect(TunnelRenderer.sceneSize(width: 600, height: 300) == (480, 240))
     }
 
-    /// `DELOS_TUNNEL_SHOTS=<folder>`: every tunnel on every side at the moments of Android's reference pictures
-    /// (build/launch-tunnels there), over the preview's grey.
+    private struct Reference: Decodable {
+        let file, tunnel, side: String
+        let time, travel, progress, opening: Double
+        let text: [Double]
+    }
+
+    /// `DELOS_TUNNEL_SHOTS=<folder> DELOS_TUNNEL_FRAMES=<frames.json>`: the prototype's reference pictures (`build/tunely-1/ref` of DELOS for
+    /// Android), drawn here over black.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["DELOS_TUNNEL_SHOTS"] != nil)) func shots() throws {
-        let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DELOS_TUNNEL_SHOTS"] ?? "")
-        let moments: [(String, Double, Double, Double)] = [
-            ("rest", 0, 6, 0), ("mid", 0.5, 9, 0), ("full", 1, 12, 0), ("o35", 1, 12, 0.35), ("o60", 1, 12, 0.6), ("o80", 1, 12, 0.8)]
-        let width = 1920, height = 1080, grey: [Double] = [0x3A, 0x34, 0x30]
-        for side in Self.sides {
-            for tunnel in LaunchTunnel.allCases {
-                for (name, progress, time, opening) in moments {
-                    var bytes = try pixels(tunnel, Self.frame(progress: progress, time: time, opening: opening), side.colours, width: width, height: height)
-                    for i in stride(from: 0, to: bytes.count, by: 4) {
-                        for c in 0..<3 { bytes[i + c] = UInt8(min(255, Double(bytes[i + c]) + grey[c] * (1 - Double(bytes[i + 3]) / 255))) }
-                        bytes[i + 3] = 255
-                    }
-                    let provider = try #require(CGDataProvider(data: Data(bytes) as CFData)), space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-                    let image = try #require(CGImage(
-                        width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: space,
-                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
-                        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
-                    let url = folder.appendingPathComponent("\(tunnel.rawValue)-\(side.name)-\(name).png")
-                    let destination = try #require(CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
-                    CGImageDestinationAddImage(destination, image, nil)
-                    #expect(CGImageDestinationFinalize(destination))
-                }
-            }
+        let environment = ProcessInfo.processInfo.environment
+        let folder = URL(fileURLWithPath: environment["DELOS_TUNNEL_SHOTS"] ?? "")
+        let references = try JSONDecoder().decode([Reference].self, from: Data(contentsOf: URL(fileURLWithPath: environment["DELOS_TUNNEL_FRAMES"] ?? "")))
+        let width = 1920, height = 1080
+        for reference in references {
+            guard let side = Self.sides.first(where: { $0.name == reference.side || $0.name == "playstation" && reference.side == "ps" }) else { continue }
+            let tunnel = try #require(LaunchTunnel(rawValue: reference.tunnel))
+            var frame = TunnelFrame(time: reference.time, travel: reference.travel, progress: reference.progress, opening: reference.opening)
+            frame.text = TunnelText(x: reference.text[0], y: reference.text[1], halfWidth: reference.text[2], halfHeight: reference.text[3])
+            var bytes = try pixels(tunnel, frame, side.colours, width: width, height: height)
+            for i in stride(from: 3, to: bytes.count, by: 4) { bytes[i] = 255 }
+            try write(bytes, width: width, height: height, to: folder.appendingPathComponent(reference.file))
         }
+    }
+
+    private func write(_ bytes: [UInt8], width: Int, height: Int, to url: URL) throws {
+        let provider = try #require(CGDataProvider(data: Data(bytes) as CFData)), space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let image = try #require(CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: space,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let destination = try #require(CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        #expect(CGImageDestinationFinalize(destination))
+    }
+
+    /// `DELOS_ARRIVAL_SHOTS=<folder>`: the opening over a detailed picture of a stream, which goes through the renderer's own arrival pass
+    /// (`TunnelPreview.kt · ArrivalPicture`).
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DELOS_ARRIVAL_SHOTS"] != nil)) func arrival() throws {
+        let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DELOS_ARRIVAL_SHOTS"] ?? ""), width = 1920, height = 1080
+        let picture = try testPicture(width: width, height: height), drawer = try #require(MetalFrameDrawer())
+        let conversion = try #require(ColorConversion(pixelBuffer: picture))
+        for opening in [0.42, 0.5, 0.6, 0.68, 0.72, 0.76, 0.8, 0.84, 0.92] {
+            let description = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+            description.usage = [.renderTarget, .shaderRead]
+            description.storageMode = .shared
+            let target = try #require(drawer.device.makeTexture(descriptor: description)), command = try #require(drawer.queue.makeCommandBuffer())
+            #expect(drawer.draw(picture, conversion: conversion, into: target, commandBuffer: command, arrival: LaunchArrival.pose(opening: opening)))
+            command.commit()
+            command.waitUntilCompleted()
+            var bytes = [UInt8](repeating: 0, count: width * height * 4)
+            target.getBytes(&bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+            let tunnel = try pixels(.classic, Self.frame(progress: 1, time: 12, opening: opening), .playStation, width: width, height: height)
+            for i in stride(from: 0, to: bytes.count, by: 4) {
+                let through = 1 - Double(tunnel[i + 3]) / 255
+                for c in 0..<3 { bytes[i + c] = UInt8(min(255, Double(tunnel[i + c]) + Double(bytes[i + c]) * through)) }
+                bytes[i + 3] = 255
+            }
+            try write(bytes, width: width, height: height, to: folder.appendingPathComponent("arrival-\(opening).png"))
+        }
+    }
+
+    /// Fine lines, letters and hard edges, on which zoom, warp, blur and colour fringes show.
+    private func testPicture(width: Int, height: Int) throws -> CVPixelBuffer {
+        func buffer(_ format: OSType) throws -> CVPixelBuffer {
+            var made: CVPixelBuffer?
+            CVPixelBufferCreate(nil, width, height, format, [kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &made)
+            return try #require(made)
+        }
+        let drawn = try buffer(kCVPixelFormatType_32BGRA)
+        CVPixelBufferLockBaseAddress(drawn, [])
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: CVPixelBufferGetBaseAddress(drawn), width: width, height: height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(drawn),
+            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue))
+        let colours = [CGColor(red: 0.15, green: 0.31, blue: 0.07, alpha: 1), CGColor(red: 0.44, green: 0.66, blue: 0.86, alpha: 1)]
+        let ground = try #require(CGGradient(colorsSpace: space, colors: colours as CFArray, locations: nil))
+        context.drawLinearGradient(ground, start: .zero, end: CGPoint(x: 0, y: height), options: [])
+        context.setStrokeColor(.white)
+        context.setLineWidth(3)
+        for x in stride(from: 0, through: width, by: 80) { context.move(to: CGPoint(x: x, y: 0)); context.addLine(to: CGPoint(x: x, y: height)) }
+        for y in stride(from: 0, through: height, by: 80) { context.move(to: CGPoint(x: 0, y: y)); context.addLine(to: CGPoint(x: width, y: y)) }
+        context.strokePath()
+        for i in 0..<56 {
+            let text = NSAttributedString(string: "DELOS \(i)", attributes: [.init(kCTFontAttributeName as String): CTFontCreateWithName("Helvetica" as CFString, 34, nil)])
+            context.textPosition = CGPoint(x: 20 + i % 8 * 240, y: height - 130 - i / 8 * 160)
+            CTLineDraw(CTLineCreateWithAttributedString(text), context)
+        }
+        context.setStrokeColor(CGColor(red: 0.88, green: 0.4, blue: 0.4, alpha: 1))
+        context.setLineWidth(10)
+        for r in stride(from: 100, through: 500, by: 100) { context.strokeEllipse(in: CGRect(x: width / 2 - r, y: height / 2 - r, width: 2 * r, height: 2 * r)) }
+        CVPixelBufferUnlockBaseAddress(drawn, [])
+        let video = try buffer(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
+        var session: VTPixelTransferSession?
+        VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &session)
+        #expect(VTPixelTransferSessionTransferImage(try #require(session), from: drawn, to: video) == noErr)
+        return video
     }
 
     /// `DELOS_TUNNEL_BENCH=1`: the GPU's time per frame of every tunnel at full speed (`TunnelBenchmark` of Android's preview).
@@ -232,3 +361,14 @@ import Metal
     }
 }
 #endif
+
+@Suite struct TunnelFramesTests {
+    /// The handlers may come out of order; a frame's time is the step to the next one shown.
+    @Test func theLineTellsAverageLateAndWorst() {
+        let frames = TunnelFrames()
+        #expect(frames.isEmpty && frames.line == "0x0: frame not known, GPU not known")
+        for at in [0.030, 0.010, 0.020, 0.060] { frames.shown(at: at) }
+        for gpu in [0.002, 0.004, 0] { frames.gpu(gpu) }
+        #expect(frames.line == "0x0: frame avg 16.67 p95 30.00 worst 30.00 ms (3), GPU avg 3.00 p95 4.00 worst 4.00 ms (2)")
+    }
+}

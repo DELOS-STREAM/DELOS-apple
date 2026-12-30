@@ -34,8 +34,21 @@ struct ReadableColorsTests {
         for (name, c) in Self.themes {
             expectReads("\(name) onAccent", c.onAccent, on: c.accent)
             expectReads("\(name) onAccent3", c.onAccent3, on: c.accent3)
-            // The mark of a tick box and the knob of a switch lie on the gradient from the accent to the second one: 3:1 for a shape
-            for fill in [c.accent, c.accent2] { #expect(ratio(c.onAccent2, fill) >= Legibility.minMark, "\(name) onAccent2") }
+            // The mark of a tick box and the knob of a switch lie on the gradient from the fill to the gradient's end: 3:1 for a shape
+            for fill in [c.fill, c.gradientEnd] { #expect(ratio(c.onAccent2, fill) >= Legibility.minMark, "\(name) onAccent2") }
+        }
+    }
+
+    /// A gradient from the main colour ends in the second one; only the PlayStation side's would mix blue and gold, and ends in a blue.
+    @Test func onlyPlayStationsGradientsEndElsewhereThanInTheSecondColour() {
+        for dark in [true, false] {
+            let playStation = DelosColors.playStation(dark: dark)
+            #expect(playStation.gradientEnd != playStation.accent2 && playStation.gradientEnd.blue > playStation.gradientEnd.red)
+            #expect(playStation.progress == playStation.gradientEnd)
+            for palette in Palette.allCases {
+                let colors = DelosColors(palette: palette, dark: dark)
+                #expect(colors.gradientEnd == colors.accent2 && colors.progress == colors.accent2)
+            }
         }
     }
 

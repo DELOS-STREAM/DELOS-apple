@@ -43,7 +43,8 @@ public protocol VideoRenderer: Sendable {
     /// The launch scene's exit begins: the picture arrives (``LaunchArrival``) over `duration` seconds, timed by the
     /// renderer's own clock from now. The display layer draws no effects and shows the picture as it is, as when the
     /// arrival cannot run on the GPU.
-    func startArrival(duration: Double)
+    /// [hidden]: a tunnel covers the picture until it opens, so the effect may rest until then; else it is seen from the start.
+    func startArrival(duration: Double, hidden: Bool)
     /// The launch scene went away before its exit ended: the picture is shown plainly from the next refresh on.
     func cancelArrival()
 
@@ -88,7 +89,7 @@ extension VideoRenderer {
         VideoRenderOptions().refreshPlan(for: display, pacing: .phaseLock, fps: Int(display.currentMode.refreshRate.rounded()))
     }
     @MainActor public func detached() {}
-    public func startArrival(duration: Double) {}
+    public func startArrival(duration: Double, hidden: Bool) {}
     public func cancelArrival() {}
     public func setScaleMode(_ mode: VideoScaleMode) {}
     public func setAmbient(_ settings: AmbientSettings) {}

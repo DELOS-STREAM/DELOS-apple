@@ -101,6 +101,7 @@ WelcomeIntro.swift | shader | 2 | bounded: the film of the first start, a few se
 IntroDust.swift | shader | 1 | bounded: the same film, 1,200 small quads, removed when it ends
 LaunchTunnelScene.swift | shader | 1 | off: LaunchDirector.tunnels is false, so LaunchScene draws the still scene of reduced motion
 LaunchTunnelScene.swift | clock | 2 | absent: the debug preview of the tunnels, not in a release
+TunnelBenchmark.swift | clock | 1 | absent: the debug measurement of the tunnels, not in a release
 LaunchScene.swift | clock | 4 | bounded: the progress bar while a stream starts, a fade while it ends; one of them is touch only
 PortalOverlay.swift | clock | 2 | light: no ripples (LightLook.loops); one arc orbits in the orb instead, as TvLoader's on Android
 TutorialParts.swift | clock | 4 | light: the stage card and the glyph are still (LightLook.loops); the sparks last 0.9 s; the finger is touch only

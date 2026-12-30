@@ -153,7 +153,6 @@ struct HintBar: View {
                             .font(DelosFonts.figtree(stage.tpx(21)))
                             .foregroundStyle(colors.text2.color)
                             .lineLimit(1)
-                            .backdropInk()
                     }
                 }
                 .allowsHitTesting(false)
@@ -285,7 +284,6 @@ private struct CloudNoteView: View {
             if let text = note.text, all { Text(text).font(DelosFonts.figtree(size)).foregroundStyle(colors.text2.color) }
         }
         .lineLimit(1)
-        .backdropInk()
         .accessibilityElement(children: .combine)
     }
 }

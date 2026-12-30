@@ -163,7 +163,7 @@ struct PortalOverlay: View {
                     with: .radialGradient(
                         Gradient(stops: [
                             .init(color: colors.accent.color, location: 0),
-                            .init(color: colors.accent2.color, location: 0.45),
+                            .init(color: colors.gradientEnd.color, location: 0.45),
                             .init(color: .clear, location: 0.7),
                         ]), center: center, startRadius: 0, endRadius: r))
             }

@@ -6,7 +6,7 @@ import Testing
     @Test func theDarkPaletteMatchesTheConsoleContract() {
         let colors = DelosColors.playStation(dark: true)
         #expect(colors.dark && !colors.materialYou)
-        #expect(colors.baseHue == 220 && colors.accentHue == 212 && colors.accent2Hue == 205 && colors.accent3Hue == 190)
+        #expect(colors.baseHue == 220 && colors.accentHue == 212 && colors.accent2Hue == 41 && colors.accent3Hue == 212)
         #expect(colors.bg == hsl(220, 85, 7))
         #expect(colors.bg2 == hsl(218, 80, 12))
         #expect(colors.surface == hsl(216, 60, 16, 0.72))
@@ -18,8 +18,9 @@ import Testing
         // hsl(214, 30, 62), lifted to read on the raised surfaces too
         #expect(Legibility.contrast(Legibility.luminance(colors.text3), Legibility.luminance(colors.surface3.over(colors.bg))) >= 4.5)
         #expect(colors.accent == hsl(212, 100, 59))
-        #expect(colors.accent2 == hsl(205, 100, 72))
-        #expect(colors.accent3 == hsl(190, 85, 68))
+        // Gold and white with a trace of blue; a gradient ends in a light blue
+        #expect(colors.accent2 == .playStationGold && colors.accent3 == hsl(212, 60, 94))
+        #expect(colors.gradientEnd == hsl(205, 100, 72) && colors.progress == colors.gradientEnd)
         // White on this blue is 3.2:1: the dark ink reads
         #expect(colors.onAccent == hsl(212, 60, 12))
         #expect(colors.glow == hsl(212, 100, 58, 0.5))

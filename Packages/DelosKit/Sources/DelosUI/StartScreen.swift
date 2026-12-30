@@ -197,7 +197,7 @@ struct StartScreen: View {
     }
 
     @ViewBuilder private var modeSwitch: some View {
-        Group { if stage.duo != nil { duoModeSwitch } else { barModeSwitch } }.onBackdrop()
+        if stage.duo != nil { duoModeSwitch } else { barModeSwitch }
     }
 
     private static var tabs: [TabSpec<PlatformSide>] { PlatformSide.shown.map { TabSpec(id: $0, icon: $0.logo, label: $0.label) } }
@@ -597,8 +597,7 @@ struct StartNotice: View {
         Text(text)
             .font(DelosFonts.figtree(stage.tpx(20)))
             .lineSpacing(stage.tpx(20) * (1.4 - 1.2))
-            .foregroundStyle(colors.onBackdrop.text3.color)
-            .backdropInk()
+            .foregroundStyle(colors.text3.color)
             .multilineTextAlignment(leading ? .leading : .center)
             .fixedSize(horizontal: false, vertical: true)
             .duoTravel("notice", wraps: true, anchor: leading ? .topLeading : .top)
@@ -1484,7 +1483,6 @@ public struct DelosRoot: View {
                                 hints: hints, note: libraryNote, mark: noteMark, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
                                 // The only tappable hint is the library's Filter: the screen's own Y
                                 onTap: { _ in _ = navigator.commandCapture?(.toastAction) })
-                                .onBackdrop()
                                 // The viewer's black ground on iPhone Duo is dark in the light theme too
                                 .overVideoColors(navigator.chrome.viewer && duo != nil)
                         }
@@ -1757,6 +1755,10 @@ public struct DelosRoot: View {
             return
         }
         if navigator.current == .deviceBenchmark { return }
+        #if DEBUG
+        // Nothing else may use the GPU beside it
+        if TunnelBenchmark.asked { return }
+        #endif
         try? await Task.sleep(for: GpuFitRunner.prewarmDelay)
         guard !Task.isCancelled else { return }
         #if !os(tvOS)
@@ -2020,6 +2022,8 @@ public struct DelosRoot: View {
                 StatisticsHealthPreview()
             } else if DemoHarness.on, UserDefaults.standard.string(forKey: "DelosScreen") == "tunnel" {
                 TunnelPreview()
+            } else if TunnelBenchmark.asked {
+                TunnelBenchmark { navigator.reset(to: .start, focus: actions.startFocus()) }
             } else if DemoHarness.on, UserDefaults.standard.string(forKey: "DelosScreen") == "tidedock" {
                 PlayStationMenuDemo(focus: entry.focus, variant: .pc).overVideoColors()
             } else if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {

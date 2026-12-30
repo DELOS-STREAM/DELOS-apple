@@ -102,11 +102,11 @@ import Testing
             #expect(timeline.reducedMotion == inputOnly, "the calm opening")
             return timeline.phase
         }
-        guard case .finishing = phase(inputOnly: true) else {
+        guard case .opening = phase(inputOnly: true) else {
             Issue.record("it must not wait for a picture")
             return
         }
-        guard case .awaitingFrame = phase(inputOnly: false) else {
+        guard case .awaitingStream = phase(inputOnly: false) else {
             Issue.record("any other stream waits for its picture")
             return
         }

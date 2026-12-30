@@ -107,7 +107,7 @@ private struct StepLine: View {
                 HStack(spacing: stage.px(12)) {
                     NumberDisc(number: i + 1, side: PageSize.stepLine, look: on ? .on : done ? .done : .next)
                     Text(label).font(DelosFonts.figtree(stage.tpx(23)))
-                        .foregroundStyle((on ? colors.text : done ? colors.accentText : colors.onBackdrop.text3).color).backdropInk().fixedSize()
+                        .foregroundStyle((on ? colors.text : done ? colors.accentText : colors.text3).color).fixedSize()
                 }
             }
         }
@@ -513,7 +513,7 @@ private struct ConsoleList: View {
                 }
                 .environment(\.circlesInOneRow, true)
                 if !low {
-                    Text(L("xbox_consoles_missing")).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(colors.onBackdrop.text3.color).backdropInk()
+                    Text(L("xbox_consoles_missing")).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(colors.text3.color)
                         .lineSpacing(stage.tpx(20) * 0.2).multilineTextAlignment(.center).frame(maxWidth: stage.px(min(1000, stage.pageWidth)))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -523,7 +523,7 @@ private struct ConsoleList: View {
                 }
                 HStack(spacing: stage.px(18)) {
                     Spinner()
-                    Text(L("xbox_consoles_searching")).font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color).backdropInk()
+                    Text(L("xbox_consoles_searching")).font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color)
                 }
             }
         }

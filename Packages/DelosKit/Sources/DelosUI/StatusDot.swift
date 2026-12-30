@@ -61,7 +61,6 @@ struct StatusLine: View {
                     .lineSpacing(stage.tpx(20) * (1.4 - 1.2))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .backdropInk()
             }
         }
         .accessibilityElement(children: .ignore)
@@ -71,7 +70,7 @@ struct StatusLine: View {
     private var text: Text {
         let head = Text(label).foregroundStyle(on ? colors.text.color : colors.text2.color)
         guard let note else { return head }
-        return Text("\(head)\(Text("  ·  \(note)").foregroundStyle(colors.onBackdrop.text3.color))")
+        return Text("\(head)\(Text("  ·  \(note)").foregroundStyle(colors.text3.color))")
     }
 }
 

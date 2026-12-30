@@ -944,7 +944,7 @@ so `VideoOutput` and `VideoSamples` are unchanged:
 | `FrameQueue` | Holds at most four decoded pictures; overflow discards the oldest. Phase lock makes a picture due at its host time plus the 99th percentile arrival (`ArrivalPhase`) and compares that with the refresh's latest drawing time; one due picture may wait behind the shown one, for a second at most, and a skipped callback's pictures are dropped. Warp at matching rates selects the oldest due picture and preserves one more. Balanced shows the newest due picture (at most one per 80 % of a stream frame) and, with none waiting at the callback, takes the next one decoded before the latest drawing time; Lowest latency does the same without the 80 % rule; Smoothest and Balanced with FPS limit show every due picture in turn and cut a backlog that lasted half a second (`RefreshRelease`, DELOS-android #173; before it Balanced kept one due picture and Smoothest two). Larger backlogs skip stale pictures; an oversampled Warp stream selects the newest due picture. Fake-clock tests cover selection independently of physical presentation |
 | `CAMetalDisplayLink` | Supplies a drawable, CPU submission deadline (`targetTimestamp`) and estimated presentation time (`targetPresentationTimestamp`) on its own thread at the refresh plan's rate. GPU work may continue after the CPU deadline. The link owns presentation scheduling: timed-present variants are not used. A stopped ticker finishes its active callback before reattachment can encode with a replacement. Idle refreshes retain the layer's last picture; resize, upscaler changes and the launch arrival can redraw it without counting a new picture |
 | `MetalFrameDrawer` | The pixel buffer's planes become textures through a `CVMetalTextureCache` (no copy), `VideoShaders.metal` converts Y'CbCr to RGB and the picture is placed on the drawable on black by the scale mode (`PictureGeometry`: Fit, Fill with the edges cut off through the vertex shader's crop, Stretch). `ColorConversion` reads range and bit depth from the pixel format and the matrix and transfer function from the buffer's attachments; BT.601, BT.709 and BT.2020 matrices, limited and full range, 8 and 10 bits. The transfer function stays as encoded and the layer is tagged with the matching colour space (BT.709, BT.2020, PQ, HLG): tone mapping and linearising for HDR start in the shader, where `VideoUniforms.transfer` is already passed. With the upscaler on, the picture is converted at its own size first and `MetalUpscaler` draws it |
-| Arrival | The launch scene's arrival on the live picture (`LaunchArrival`, `arrivalFragment` in `VideoShaders.metal`). `startArrival(duration:)` starts it on the renderer's own clock; at each refresh the pose is computed for that refresh's presentation time from the exit's opening (0…1 over 2.2 s). From 55 % of the opening until its end the picture is converted into an RGB texture of its own size (8-bit, or half floats for 10-bit pictures, so HDR's encoded values pass unchanged), its mip levels are generated, and the pass draws it into the fitted rectangle: zoom (118 % with a blur of 20 source pixels, read from the mip levels, until 68 %), then a spring that settles to 100 % with a squash, a skew of at most 0.55°, a wave and an RGB split of up to 9 source pixels. At the end, or at `cancelArrival()` when the scene goes away early, the picture is drawn through the plain path again, byte for byte the picture without the arrival. `ArrivalRenderingTests` compares the pass with a CPU reference of the shader (0.012 per channel) and checks the blur, the identity and a 10-bit PQ picture in a half-float target; `ArrivalPipelineTests` drives it with a virtual clock |
+| Arrival | The launch scene's arrival on the live picture (`LaunchArrival`, `arrivalFragment` in `VideoShaders.metal`). `startArrival(duration:)` starts it on the renderer's own clock; at each refresh the pose is computed for that refresh's presentation time from the exit's opening (0…1 over 2.2 s). From 30 % of the opening until its end the picture is converted into an RGB texture of its own size (8-bit, or half floats for 10-bit pictures, so HDR's encoded values pass unchanged), its mip levels are generated, and the pass draws it into the fitted rectangle: zoom (118 % with a blur of 20 source pixels, read from the mip levels, until 68 %), then a spring that settles to 100 % with a squash, a skew of at most 0.55°, a wave and an RGB split of up to 9 source pixels. At the end, or at `cancelArrival()` when the scene goes away early, the picture is drawn through the plain path again, byte for byte the picture without the arrival. `ArrivalRenderingTests` compares the pass with a CPU reference of the shader (0.012 per channel) and checks the blur, the identity and a 10-bit PQ picture in a half-float target; `ArrivalPipelineTests` drives it with a virtual clock |
 | `MetalPipeline` | Serializes encoding and flush against the mutable drawer, and decoder submission against session invalidation; queue/counter updates use a separate short lock. A flush waits for the decoder before it takes the drawing lock, which the main thread and the display link's callback take too as a stream leaves the screen, so a decoder that hangs does not hold the interface. A two-drawing GPU cap applies with the upscaler on or off. Busy refreshes leave pictures in the bounded queue. Actual GPU completion releases the cap; no timeout pretends unfinished work completed. A ticket ledger separates selection, submission, GPU completion and positive drawable presentation feedback |
 
 `checkbox_enable_view_top_center` places a picture that leaves room at the top: `PictureGeometry` puts Fit's viewport at
@@ -1849,49 +1849,60 @@ specification is docs/LAUNCH_TRANSITION.md of that repository). `LaunchTimeline`
 | Information | 100 px from the bottom, 1000 px wide: the game's SteamGridDB logo (440 × 124) or its title in Unbounded 58, "1920 × 1080 · Auto · 60 FPS" in Figtree 17 (the profile's choice: the codec is the setting, not the negotiated one), the connection line in Figtree 23, a 360 × 3 bar from the second to the main accent and its percentage |
 | Progress | 0 → 30 % over 0.7 s when the scene appears, then each stage adds 8 % up to 92 % over 0.6 s |
 | Lines | `LaunchStageQueue` (a port, with Android's contract tests): each line is told at least 1.2 s, in order; once the game runs the lines still queued are dropped |
-| Reveal | Once `connectionStarted` arrives the scene waits for the renderer's first presented frame (`presentationCounters`, polled every 50 ms), at most 3 s; the bar fills to 100 % in 0.25 s; then the exit: 2.2 s (0.5 s with reduced motion) in which the information fades during the first 34 %, the tunnel zooms and a soft aperture opens from 68 to 88 % over the real picture; the input is live meanwhile |
-| Arrival | When the exit begins, `LaunchDirector` calls the renderer's `startArrival(duration:)` with the exit's 2.2 s (`LaunchTimeline.arrivalSeconds(since:)`), and the Metal renderer draws the live picture through the arrival pass on its own clock ([The Metal renderer](#the-metal-renderer)): from 55 % of the exit, under the still opaque tunnel, the picture waits at 118 % and blurred, and from 68 %, as the aperture opens, it springs in to 100 %. The pass needs no preparation, so the exit has no readiness wait at 60 %. A scene that goes away early (`stop()`) cancels it. Reduced motion has no arrival: the picture is shown as it is under the plain fades. The display layer, the fallback where Metal cannot start, draws no effects and shows the picture as it is too, the behaviour for a GPU pass that is unavailable |
+| Reveal | Once `connectionStarted` arrives the tunnel flies on until the stream really runs (`LaunchFlow`, a port with its tests): three pictures in a row, or one and 100 ms of quiet from a PC whose desktop stands still; a console that starts its video again right after its first pictures needs 250 ms without a gap in the size asked for, one second in another. At most 1.5 s (4 s) after the first picture any fresh one opens it. `StreamScreen.watchStart` asks every 8 ms and counts what was handed to the display (`VideoPresentationCounters.shown`): a simulator never reports a picture as shown. A stream without any picture is ended by `StreamController` 10 s after the connection (`noFrameMs`). Then the exit, in one go: 2.2 s (0.5 s with reduced motion) in which the information fades during the first 34 % and the bar fills up in 24 %, the flight and the zoom only ever grow, and the real picture opens out of the black far end from 36 % to the end; the input is live meanwhile |
+| Sound | The game is silent behind the scene and rises with the opening, from 36 % on (from its start without a tunnel), evenly to the ear and full at the end (`LaunchSound`, a port with its tests). `LaunchDirector` holds the gain, `AudioOutput` puts it on the decoded samples of both its paths (`LaunchFade`). Every end of the scene gives the full sound, at the latest 25 s after the connection; a stream that ends behind its scene stays silent. The log has a line for each start: `Start: connected after 4210 ms, opened +64, full sound +2272` |
+| Arrival | When the exit begins, `LaunchDirector` calls the renderer's `startArrival(duration:)` with the exit's 2.2 s (`LaunchTimeline.arrivalSeconds(since:)`), and the Metal renderer draws the live picture through the arrival pass on its own clock ([The Metal renderer](#the-metal-renderer)): from 30 % of the exit, under the still opaque tunnel, the picture waits at 118 % and blurred, and from 68 %, once the opening is wide enough for the spring and the colour fringes to be seen, it springs in to 100 %. `DELOS_ARRIVAL_SHOTS=<folder>` with `swift test --filter TunnelRendererTests/arrival` draws it over a detailed picture. The pass needs no preparation, so the exit has no readiness wait at 60 %. Where no tunnel hides the picture (the light look, a tunnel that was not ready) the pass runs from the start of the exit, and a tunnel that comes later stays away (`LaunchTunnelRun.standsIn`). A scene that goes away early (`stop()`) cancels it. Reduced motion has no arrival: the picture is shown as it is under the plain fades. The display layer, the fallback where Metal cannot start, draws no effects and shows the picture as it is too, the behaviour for a GPU pass that is unavailable |
 
 #### The launch tunnels
 
-The owner's six (2026-12-28; Android `docs/gui/START_AND_HOME.md` 6.1, prototype `build/loader-proto` there): the classic one, brighter;
-divided gates of light; a honeycomb; a roller coaster; an equalizer; a neon spiral. All fly at the same pace through one timeline, with one
-vignette, a black far end and 3250 to 4250 particles that are fixed points of the tunnel: they move, bend and streak with it, are hidden by
-what stands in front and take the light around them.
+The owner's six (2026-12-28; the look of 2026-12-29: prototype `build/tunely-1` of DELOS for Android, its `docs/gui/START_AND_HOME.md` 6.1): the
+classic one; divided gates of light; a honeycomb; a roller coaster; an equalizer; a neon spiral. A point of the wall passes at the same speed in
+all of them (`TunnelRecipe.pace`), through one timeline, one light, one vignette, a black far end and 11 000 particles that belong to a place in
+the tunnel: they fly with it and have a small motion of their own, are hidden by what stands in front and take the light around them.
 
 - **Which one** (`LaunchTunnel.swift · LaunchTunnels`, a port of `LaunchTunnel.kt`): drawn at random for every start, on every side alike, never
   the same twice in a row, also not after a restart (`launch_tunnel.last` and `.next` in the user defaults). There is no setting. `LaunchDirector`
   takes it once, where the start begins; Android's hand-over between two windows is not needed, one scene shows the whole start here.
 - **Drawing** (`TunnelRenderer`, `Tunnels.metal`; OpenGL ES 3 on Android): on a queue of its own into a `CAMetalLayer`. The scene at
   `LaunchLook.renderScale` 0.6 of the resolution (at least 480 wide) into a picture and a depth, the picture's small levels, then the picture and
-  the particles over it at the full resolution. The frames are premultiplied and the particles only add light, so the video shows through the opening.
+  the particles over it at the full resolution. The frames are premultiplied and the particles only add light, so the video shows through the opening;
+  the few that are glints cover what lies under them.
 - **The scenes' maths** is Android's GLSL (`TunnelScenes.android.kt`) number for number; GLSL's globals are the members of two structs, and a
   function constant picks the scene. A change of a scene's speed or bends must be made in the particles' `Dust::place()` too, and on Android.
-- **Colours** are given by role (`TunnelColours`): a PC's come from the player's palette, PlayStation has blues of its own. The tunnels are dark in
+  The random numbers are whole numbers of 32 bits (`random`, `TunnelHash`), which every GPU works out alike.
+- **Colours** are given by role (`TunnelColours`): a PC's come from the player's palette, PlayStation has blues of its own and
+  gold as its glint, a rare flash or one thin line. The tunnels are dark in
   the light theme too, and so is what stands over them (`delosPassageColors`, Android's `PlatformSide.passageColors`).
 - **Behind the information** the tunnel steps back and the text never changes: every line keeps 4.5:1 over the brightest pixel behind it, particles
-  included. The scene's luminance Y becomes Y / (1 + Y / ceiling) after the tone curve, so what is dim stays and what is bright nears the ceiling;
-  the ceiling is what the dimmest line (the second text) needs, less .055 of white for the particles, which keep 2.5 % of their light there
-  (`LaunchLook.textCeiling`, `textDust`). The place is the measured block, .46 of the screen's height to each side, with a soft edge of .16 (`textPlace`,
-  `behindText` in Tunnels.metal); it follows a change of the block softly and goes with the text as the exit begins. Measured by
-  `theInformationIsLegibleOverTheBrightestMoment` on four shapes, both sides and every palette: 4.58:1 (coaster) to 5.12:1 (honeycomb).
+  included. The scene is darkened there as a whole, its white down to the ceiling that the dimmest line (the second text) needs, less .026 of white
+  for the particles, which keep .8 % of their light (`TunnelText`). The place is the measured block and has no edge to see: whole under the lines,
+  eased out over .30 of the screen's height to the sides, .26 down and .085 up, where the tunnel's heart is (`textShade` in Tunnels.metal). It
+  follows a change of the block softly and goes with the text as the exit begins. Measured by `theInformationIsLegibleOverTheBrightestMoment` on
+  four shapes, every side and palette: 4.85:1 (coaster) to 5.44:1 (spiral).
 - **Ready ahead:** making a pipeline never happens in a frame of the window. The next tunnel is made ready two seconds after the shell is up or back
   (`DelosRoot.tunnelAhead`). A start that comes earlier shows the still scene until its tunnel is there; one later than 120 ms fades in over it.
   Everything goes 5 s after the last use, so nothing of it stays during a stream.
 - **Looking at one:** `-DelosDemo YES -DelosScreen tunnel -DelosTunnel <name>` holds it at one moment or flies a whole start (`TunnelPreview`).
-  `DELOS_TUNNEL_SHOTS=<folder>` and `DELOS_TUNNEL_BENCH=1` with `swift test --filter TunnelRendererTests` write the pictures at the moments of
-  Android's reference and measure the GPU's time per frame on the Mac.
+  With `swift test --filter TunnelRendererTests`, `DELOS_TUNNEL_SHOTS=<folder> DELOS_TUNNEL_FRAMES=<frames.json>` draws the prototype's reference
+  pictures and `DELOS_TUNNEL_BENCH=1` measures the GPU's time per frame on the Mac.
+- **Measuring a device** (debug builds, the device unlocked; `TunnelBenchmark`): every tunnel flies for ten seconds (`-DelosTunnelSeconds <n>`) over
+  the whole window at full speed. A line for each tells the time between shown frames and the GPU's time (average, 95th percentile, worst; how many)
+  and the heat; the last line is `done`, then the app stands on its start screen and Ctrl-C ends the command. A simulator does not tell when a frame
+  is shown.
 
-GPU time per frame at full speed, tunnel and particles, on the build Mac (Apple M6, 2026-12-28; average, ms; no iPhone or iPad measured yet):
+      xcrun devicectl device process launch --console --terminate-existing --device <id> io.github.meitoncz.delos.debug -- -DelosDemo YES -DelosMuteMedia YES -DelosScreen tunnelbenchmark
+
+GPU time per frame at full speed, tunnel and particles, on the build Mac (Apple M6, 2026-12-29; average, ms; no iPhone or iPad measured yet). Android
+draws fewer particles where a device cannot keep up (`TunnelBudget`); nothing here has shown that need.
 
 | Tunnel | 1920 × 1080 | 2868 × 1320 | 2752 × 2064 | 3840 × 2160 |
 |---|---|---|---|---|
-| Classic | 2.48 | 4.49 | 6.30 | 9.67 |
-| Gates | 1.76 | 3.16 | 4.53 | 6.75 |
-| Honeycomb | 0.29 | 0.48 | 0.75 | 1.05 |
-| Roller coaster | 1.04 | 1.81 | 2.81 | 3.90 |
-| Equalizer | 0.94 | 1.47 | 2.52 | 3.51 |
-| Spiral | 0.27 | 0.49 | 0.79 | 1.07 |
+| Classic | 1.47 | 2.58 | 3.89 | 5.48 |
+| Gates | 0.67 | 1.05 | 1.72 | 2.77 |
+| Honeycomb | 0.36 | 0.60 | 0.93 | 1.92 |
+| Roller coaster | 0.63 | 0.93 | 1.61 | 2.77 |
+| Equalizer | 0.74 | 1.17 | 2.02 | 3.31 |
+| Spiral | 0.35 | 0.58 | 0.93 | 1.41 |
 
 The library's own part of the launch is the screen transition (Android's 0.3 s fade of the overlay over the library).
 The parameters line names the profile's codec choice (Auto until the PC picks one) while the stream connects and, once
@@ -2639,11 +2650,10 @@ contrast of its states and the veil against the approved prototype's picture (`p
 
 | What | Where |
 |---|---|
-| The two palettes. Every screen of a console takes the side's colors from the root, which fades them with the theme | `DelosColors.playStation(dark:)`, `View.playStationColors()` |
-| The background: dark, the navy with lines of light and dust; light, the "Veil": the same places and motion with light mixed in instead of added, each line the white edge of a blue sheet that falls away under it, white and blue dust over it. Reduced motion holds the light one still and without dust (the dark one is still with its dust) | `PlayStationBackground`, `PlayStationVeil` (`PlayStationVeil.metal`), `PlayStationDustRenderer` |
+| The two palettes: blue, gold as the second colour, white with a trace of blue (light: a dark blue) as the third. They are palette colours only: no component asks for the side or adds a line, ring or edge of gold. `gradientEnd` is the far end of every gradient that begins in the main colour: the second colour, but a light blue here, since blue and gold would mix to grey. Every screen of a console takes the side's colors from the root, which fades them with the theme | `DelosColors.playStation(dark:)`, `View.playStationColors()` |
+| The background: dark, the navy with lines of light and dust; light, the "Veil": the same places and motion with light mixed in instead of added, each line the white edge of a sheet that falls away under it, dust over it. On both the first line is blue and the second gold, on the dark one over a wide soft gold light, and a part of the dust is gold (Android `PsBackground.kt`, `PsVeil.kt`, `PsDust.kt`). Reduced motion holds the light one still and without dust (the dark one is still with its dust) | `PlayStationBackground`, `PlayStationVeil` (`PlayStationVeil.metal`), `PlayStationDustRenderer` |
 | A change of the theme: the old picture fades out over the new one in the 600 ms of the colors. Each side's colors fade on their own, so changing the side is at once and its backgrounds cross-fade in 700 ms | `PlayStationBackground`, `ThemeFade` |
 | A console's stream: the loader's tunnel of light opens into the video, so it and the exit are dark in both themes. The side is dark under them for as long and cross-fades there and back; a stream that could not start says so in the player's theme | `DelosRoot.playStationDark`, `PlayStationPassage` |
-| Texts on the background itself, without a card or a pill: the second text in place of the third, a fine light shadow of the letters, a quiet label told from the lit one by its color instead of its opacity | `DelosColors.onBackdrop`, `View.onBackdrop()`, `View.backdropInk()` |
 | A control that is off has a 2 px edge (switch, tick box, dot) and a slider's track is darker: both would be white on a white row | `DelosColors.offEdge`, `track` |
 | Small glass (circles, pills) stands on a soft shadow, `0 10 26 -18`, which gives way to the focus ring; a picture made once per size. The light look has a stronger edge of the pill in its place | `RestShadow`, `DelosColors.pillLine` |
 

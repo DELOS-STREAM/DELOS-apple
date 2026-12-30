@@ -49,7 +49,6 @@ struct Wordmark: View {
             .font(DelosFonts.unbounded(stage.tpx(26)))
             .tracking(stage.tpx(26) * 0.14)
             .foregroundStyle(colors.text.color)
-            .backdropInk()
     }
 }
 
@@ -69,7 +68,6 @@ struct Heading: View {
                 .font(DelosFonts.unbounded(stage.tpx(size)))
                 .tracking(-stage.tpx(size) * 0.01)
                 .foregroundStyle(colors.text.color)
-                .backdropInk()
                 .accessibilityAddTraits(.isHeader)
                 .duoTravel("heading", wraps: true, anchor: .top)
             if let sub {
@@ -77,7 +75,6 @@ struct Heading: View {
                     .font(DelosFonts.figtree(stage.tpx(26)))
                     .foregroundStyle(colors.text2.color)
                     .lineSpacing(stage.tpx(26) * 0.4)
-                    .backdropInk()
                     .duoTravel("heading-sub", wraps: true, anchor: .top)
                     .frame(maxWidth: stage.px(stage.compact ? stage.width - (stage.duo == nil ? 144 : stage.safe.trailing + 2 * Duo.margin) : 1000))
             }
@@ -108,14 +105,14 @@ private struct CircleStatusLine: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let ink = status.color ?? theme.onBackdrop.text3
+        let ink = status.color ?? theme.text3
         HStack(spacing: stage.px(8)) {
             if let dot = status.dot {
                 Circle().fill(dot.color).frame(width: stage.px(12), height: stage.px(12))
             } else if let icon = status.icon {
                 SymbolView(symbol: icon, size: 24, color: ink, filled: status.filled)
             }
-            Text(status.text).font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(ink.color).backdropInk().lineLimit(1)
+            Text(status.text).font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(ink.color).lineLimit(1)
         }
     }
 }
@@ -276,9 +273,6 @@ struct CircleItem: View {
 /// the item's [width] (stage px), or [beside] it, start-aligned and at most ``CircleRowLayout/besideText`` wide. [lit]: focused or
 /// selected. A full-size label breaks at spaces and after hyphens only (``LabelWrap``). Also measured as it is drawn by the start
 /// screen's fit (``StartFit``).
-///
-/// On a bright moving background (``DelosColors/backdropStrength``) a quiet label keeps its full strength and is told from the lit one by its
-/// colour, and the labels of a row stand on one line, the selected one too, until one is focused.
 struct CircleItemText: View {
     let label: String
     var meta: String?
@@ -296,16 +290,9 @@ struct CircleItemText: View {
     static let size = 28.0
     var size = size
     @Environment(\.duo) private var duo
-    @Environment(\.delosColors) private var theme
+    @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
-
-    private var colors: DelosColors { theme.onBackdrop }
-    /// How far the label has come down to its lit place, 0 to 1.
-    private var settled: Double {
-        let lit = lit ? 1.0 : 0, slide = focused ? 1.0 : 0
-        return lit + (slide - lit) * colors.backdropStrength
-    }
 
     var body: some View {
         if beside {
@@ -328,7 +315,6 @@ struct CircleItemText: View {
                             Text(meta)
                                 .font(DelosFonts.figtree(stage.tpx(22)))
                                 .foregroundStyle(colors.text3.color)
-                                .backdropInk()
                                 .multilineTextAlignment(.leading)
                                 .lineLimit(sentence ? 3 : 2).truncationMode(.tail)
                                 .fixedSize(horizontal: false, vertical: sentence)
@@ -364,7 +350,6 @@ struct CircleItemText: View {
                     }
                     .font(DelosFonts.figtree(stage.tpx(22)))
                     .foregroundStyle(colors.text3.color)
-                    .backdropInk()
                     .multilineTextAlignment(.center)
                 } else if let meta {
                     HStack(alignment: .top, spacing: stage.px(8)) {
@@ -373,7 +358,6 @@ struct CircleItemText: View {
                         Text(meta)
                             .font(DelosFonts.figtree(stage.tpx(22)))
                             .foregroundStyle(colors.text3.color)
-                            .backdropInk()
                             .multilineTextAlignment(.center)
                             // A big circle's meta always takes two lines, so the start screen's sides stand level (#179)
                             .lineLimit(2, reservesSpace: big)
@@ -386,7 +370,7 @@ struct CircleItemText: View {
     static let statusSpill = 28.0
 
     private func modelText(_ meta: String) -> some View {
-        Text(meta).font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(colors.text3.color).backdropInk().lineLimit(1).truncationMode(.tail)
+        Text(meta).font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(colors.text3.color).lineLimit(1).truncationMode(.tail)
     }
 
     /// [meta] whole, up to three lines, its dot a part of the first one (Android `CircleItemText(sentence)`). A big circle's keeps the room of two.
@@ -397,7 +381,6 @@ struct CircleItemText: View {
         }
         .font(DelosFonts.figtree(stage.tpx(22)))
         .foregroundStyle(colors.text3.color)
-        .backdropInk()
         .multilineTextAlignment(.center)
     }
 
@@ -442,10 +425,9 @@ struct CircleItemText: View {
             .font(DelosFonts.figtree(size, .semibold))
             // Its lines fit by measure; a rounding difference must not break one of them again inside a word
             .fixedSize(horizontal: wrapped != nil, vertical: false)
-            .foregroundStyle((lit ? colors.text : colors.text.mixed(colors.text2, colors.backdropStrength)).color)
-            .backdropInk()
-            .opacity(lit ? 1 : 0.55 + 0.45 * colors.backdropStrength)
-            .offset(y: -stage.px(6) * (1 - settled))
+            .foregroundStyle(colors.text.color)
+            .opacity(lit ? 1 : CircleRowLayout.labelRest)
+            .offset(y: lit ? 0 : -stage.px(6))
             // `lit`: 420 ms ease-out, not the focus spring
             .animation(reduceMotion ? nil : Motion.out(Motion.focus), value: lit)
     }

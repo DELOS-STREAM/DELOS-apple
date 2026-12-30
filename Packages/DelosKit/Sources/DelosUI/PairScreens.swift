@@ -176,6 +176,8 @@ enum CircleRowLayout {
     /// The gap between two circles (``FocusSpacing``): a focused 220 px circle grows by 17.6 a side and its ring reaches
     /// 10 beyond that, so two neighbours need 2 × 27.6 + 8 = 63.2.
     static let gap = 64.0
+    /// How strong the name of a circle without the focus is: the same on every side (`CircleRowFit.kt · LABEL_REST`).
+    static let labelRest = 0.55
 
     /// iPhone Duo (``CircleFlow``): the gap beside a big item, between two rows, and the sizes of the profile's five actions, which stand three and two
     /// beside the rail and in one row on the upright inner display. A clamshell's half is low: its big circles are ``duoLow``.

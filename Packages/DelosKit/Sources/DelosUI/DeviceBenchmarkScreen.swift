@@ -549,7 +549,7 @@ private struct DeviceBenchmarkRunning: View {
             Capsule().fill(colors.surface3.color)
                 .overlay(alignment: .leading) {
                     Capsule()
-                        .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+                        .fill(LinearGradient(colors: [colors.accent.color, colors.gradientEnd.color], startPoint: .leading, endPoint: .trailing))
                         .frame(width: stage.px(640 * done))
                 }
                 .frame(width: stage.px(640), height: stage.px(BenchmarkRunning.bar))
@@ -570,7 +570,7 @@ private struct DeviceBenchmarkRunning: View {
 
     /// The motes (none when still), the ring, the arc from the lower left with its head dot (DeviceBenchmarkScreen.kt:165-190).
     private func orbit(spin: Double, still: Bool, done: Double) -> some View {
-        let accent = colors.accent, accent2 = colors.accent2, line = colors.line
+        let accent = colors.accent, accent2 = colors.accent2, end = colors.gradientEnd, line = colors.line
         return Canvas { context, size in
             let k = min(size.width, size.height) / 500
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
@@ -595,7 +595,7 @@ private struct DeviceBenchmarkRunning: View {
             if sweep > 0 {
                 var arc = Path()
                 arc.addArc(center: center, radius: r, startAngle: .degrees(135), endAngle: .degrees(135 + sweep), clockwise: false)
-                context.stroke(arc, with: .linearGradient(Gradient(colors: [accent.color, accent2.color]),
+                context.stroke(arc, with: .linearGradient(Gradient(colors: [accent.color, end.color]),
                                                           startPoint: CGPoint(x: 0, y: size.height), endPoint: CGPoint(x: size.width, y: 0)),
                                style: StrokeStyle(lineWidth: 5 * k, lineCap: .round))
             }

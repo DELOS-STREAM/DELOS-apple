@@ -28,6 +28,14 @@ final class LaunchDirector {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     /// Draws the picture's arrival when the exit begins (``LaunchTimeline/arrivalSeconds(since:)``).
     @ObservationIgnored private let renderer: (any VideoRenderer)?
+    /// The game is not heard before it is seen.
+    @ObservationIgnored private let sound = LaunchSound.hold()
+    /// Of the opening, where the stream's picture is first seen: a tunnel ends in the dark before it; every other scene gives way from the start
+    /// (`LaunchOverlay.kt · launchPictureFrom`).
+    private var pictureFrom: Double { run.seen ? LaunchLook.opensAt : 0 }
+    /// When each step of the start came, for the log (`LaunchOpening.kt · line`).
+    @ObservationIgnored private var connectedAt: Double?
+    @ObservationIgnored private var openedAt: Double?
     @ObservationIgnored var onOpening: (@MainActor () -> Void)?
 
     /// Seconds on the clock the scene runs on.
@@ -38,7 +46,7 @@ final class LaunchDirector {
     init(line: String?, reducedMotion: Bool, renderer: (any VideoRenderer)? = nil, inputOnly: Bool = false) {
         timeline = LaunchTimeline(now: Self.now(), line: line, reducedMotion: reducedMotion || inputOnly)
         tunnel = Self.tunnels(reducedMotion: reducedMotion || inputOnly) ? LaunchTunnels().take() : nil
-        if inputOnly { timeline.framePresented() }
+        if inputOnly { timeline.streamRuns() }
         self.line = line
         self.renderer = renderer
         lastLine = line
@@ -50,7 +58,7 @@ final class LaunchDirector {
         }
     }
 
-    isolated deinit { ticker?.cancel() }
+    isolated deinit { stop() }
 
     /// Whether a start flies through a tunnel.
     static func tunnels(reducedMotion: Bool) -> Bool { !reducedMotion && !LightLook.on }
@@ -58,11 +66,15 @@ final class LaunchDirector {
     private func tick() {
         let previous = timeline.phase
         timeline.update(at: Self.now())
-        if case .opening = timeline.phase, case .finishing = previous {
+        if case .opening = timeline.phase, case .awaitingStream = previous {
             opens = true
+            // Without a tunnel to be seen the calm scene stands in, and stays
+            run.standsIn = !run.seen
+            openedAt = Self.now()
             onOpening?()
         }
-        if let seconds = timeline.arrivalSeconds(since: previous) { renderer?.startArrival(duration: seconds) }
+        if opens { sound.opening(timeline.opening(at: Self.now()), from: pictureFrom) }
+        if let seconds = timeline.arrivalSeconds(since: previous) { renderer?.startArrival(duration: seconds, hidden: pictureFrom > 0) }
         if line != timeline.currentLine { line = timeline.currentLine }
         if !timeline.isActive { stop() }
     }
@@ -74,21 +86,34 @@ final class LaunchDirector {
         timeline.stage(line: line, at: Self.now())
     }
 
-    /// The connection is up: the picture comes next.
+    /// The connection stands; whether pictures run is another question (``streamRuns()``).
     func gameRuns() {
+        connectedAt = connectedAt ?? Self.now()
+        sound.connected()
         timeline.gameRuns(at: Self.now())
     }
 
-    func framePresented() {
-        timeline.framePresented()
+    /// Pictures run (``LaunchFlow``).
+    func streamRuns() {
+        timeline.streamRuns()
     }
 
     /// The scene goes away at once (the stream failed, or is being left); an arrival still running ends with it.
     func stop() {
         ticker?.cancel()
         ticker = nil
+        guard isActive else { return }
         isActive = false
-        if timeline.isActive { renderer?.cancelArrival() }
+        if timeline.isActive {
+            renderer?.cancelArrival()
+            sound.ends()
+        } else {
+            sound.full()
+        }
+        guard let connectedAt else { return }
+        func step(_ at: Double?) -> String { at.map { "+\(Int((($0 - connectedAt) * 1000).rounded()))" } ?? "never" }
+        DiagLog.i("Stream", "Start: connected after \(Int(((connectedAt - start) * 1000).rounded())) ms, opened \(step(openedAt)), "
+            + "full sound \(step(timeline.isActive ? nil : Self.now()))")
     }
 }
 
@@ -140,7 +165,7 @@ enum LaunchText {
 
 /// The loader above the stream while it connects and opens (`LaunchOverlay` and `LoaderScene` of DELOS for Android): the
 /// launch tunnel (a still calm scene with reduced motion), the game's logo or title, the stream's parameters, the
-/// connection line, the bar and its percentage. Once the game runs the information fades and the tunnel opens a soft
+/// connection line, the bar and its percentage. Once the stream runs the information fades and the tunnel opens a soft
 /// aperture over the picture below.
 struct LaunchLoader: View {
     let director: LaunchDirector
@@ -249,7 +274,7 @@ struct LaunchScene: View {
     private var stage: Stage { duo.map { $0.stage(in: $0.words) } ?? window }
 
     /// Where the tunnel steps back behind the information.
-    @State private var text = LaunchLook.textPlace
+    @State private var text: TunnelText?
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -271,7 +296,7 @@ struct LaunchScene: View {
     @State private var size = CGSize.zero
     @State private var block = CGRect.zero
 
-    private func placeText() { text = LaunchLook.textPlace(block: block, in: size, half: duo != nil) }
+    private func placeText() { text = block.isEmpty ? nil : TunnelText(block: block, in: size) }
 
     private var information: some View {
         VStack(spacing: 0) {
@@ -320,7 +345,7 @@ struct LaunchScene: View {
             .frame(width: width, height: height)
             .overlay(alignment: .leading) {
                 Capsule()
-                    .fill(LinearGradient(colors: [colors.accent2.color, colors.accent.color], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [colors.gradientEnd.color, colors.accent.color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: width * LaunchLook.unit(progress), height: height)
             }
     }

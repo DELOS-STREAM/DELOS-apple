@@ -1,15 +1,16 @@
 import Foundation
 
 /// The arrival of the stream's picture at the end of the launch scene (`LaunchArrival` and the `STREAM_*` numbers of
-/// `HyperspaceConfig` of DELOS for Android): while the tunnel opens, the live picture waits zoomed to 118 % and blurred,
+/// `HyperspaceConfig` of DELOS for Android): as the tunnel begins to open, the live picture waits zoomed to 118 % and blurred,
 /// then springs in to 100 % with a short squash, skew, wave and RGB split, and ends exactly on the plain picture.
 ///
 /// The pose is a function of the exit's opening (0…1, linear over the exit's 2.2 s); ``MetalPipeline`` evaluates it at
 /// each refresh's presentation time and draws the picture through the arrival pass (`arrivalFragment`).
 enum LaunchArrival {
-    /// From here on the pass runs: below it the tunnel covers the picture entirely.
-    static let activateAt = 0.55
-    /// Where the settling starts: until then the picture waits at the initial zoom and full blur.
+    /// From here on the pass runs: below it the tunnel covers the picture entirely (`LaunchArrival.java · DRAWN_FROM`); it opens from 0.36 on.
+    static let activateAt = 0.30
+    /// Where the settling starts (`HyperspaceConfig.STREAM_SETTLE_START`): until then the picture waits at the initial zoom and full blur. The
+    /// opening begins at 0.36, but it is small until here: the spring, the blur and the colour fringes must play where they are seen.
     static let settleStart = 0.68
     static let initialZoom = 1.18
     static let decay = 6.0
@@ -24,9 +25,10 @@ enum LaunchArrival {
     /// The RGB split's peak in source pixels.
     static let chromatic = 9.0
 
-    /// Whether the pass runs at [opening]: from ``activateAt`` until the opening is complete.
-    static func shouldActivate(_ opening: Double) -> Bool {
-        opening.isFinite && opening >= activateAt && opening < 1
+    /// Whether the pass runs at [opening]: from [from] until the opening is complete. Where no tunnel hides the picture that is its start: the
+    /// picture would else stand plain and leap into its zoom (`LaunchOpening.kt · open`).
+    static func shouldActivate(_ opening: Double, from: Double = activateAt) -> Bool {
+        opening.isFinite && opening >= from && opening < 1
     }
 
     /// The pose at [opening]. Negative, invalid and complete openings give the exact identity.
@@ -65,6 +67,8 @@ struct ArrivalPose: Equatable, Sendable {
 struct ArrivalRun: Equatable, Sendable {
     var start: Double
     var duration: Double
+    /// The opening the pass runs from (``LaunchArrival/shouldActivate(_:from:)``).
+    var from = LaunchArrival.activateAt
 
     /// The exit's opening at [time]: 0 at the start, 1 at the end.
     func opening(at time: Double) -> Double {

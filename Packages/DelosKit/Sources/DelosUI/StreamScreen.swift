@@ -276,7 +276,7 @@ struct StreamScreen: View {
             controller.shortAbsence = StreamController.shortAbsenceKeep
             #endif
         }
-        controller.presentedFrames = { await renderer.presentationCounters()?.totalFrames ?? 0 }
+        controller.presentedFrames = { await renderer.cumulativeCounters()?.shown ?? 0 }
         // The Release log's video readings every 10 s (DELOS-apple#103), without closing the overlay's windows
         if !inputOnly { StreamVideoLog.standard.start { await renderer.cumulativeCounters() } }
         controller.playCue = { [layers] cue in layers?.feedback?.play(cue) }
@@ -812,7 +812,7 @@ struct StreamContent: View {
             entered = true
         }
         .task { await loadLogo() }
-        .task(id: controller.phase == .streaming) { await watchFirstFrame() }
+        .task(id: controller.phase == .streaming) { await watchStart() }
         // DELOS Geranos hides while a gamepad is connected
         .onChange(of: ControllerGlyphs.shared.hasGamepad, initial: true) { _, connected in controller.geranos?.setGamepadInUse(connected) }
         // DELOS Geranos makes room for the compact statistics before anything is drawn there, and goes back once they have gone
@@ -1197,15 +1197,23 @@ struct StreamContent: View {
         if logo == nil { logo = await art.image(hostID: hostID, appID: appID, kind: .logo) }
     }
 
-    /// Tells the launch scene when the renderer has presented a frame (it waits for that, at most 3 s).
-    private func watchFirstFrame() async {
+    /// Tells the launch scene when the stream really runs (``LaunchFlow``, `LaunchOpening.kt:98 · awaitStream`).
+    private func watchStart() async {
         guard controller.phase == .streaming, !controller.inputOnly else { return }
+        var flow = LaunchFlow()
+        let asked = controller.askedPicture, source = asked != nil ? LaunchSource.restarting : controller.menuVariant.isConsole ? .console : .pc
         while !Task.isCancelled {
-            if let counters = await renderer.presentationCounters(), counters.totalFrames > controller.firstFrameBaseline {
-                director?.framePresented()
-                return
+            if let counters = await renderer.cumulativeCounters() {
+                let picture = renderer.screenshotBuffer()
+                let video = LaunchVideo(
+                    counters, since: controller.firstFrameBaseline, source: source,
+                    size: picture.map { .init(width: CVPixelBufferGetWidth($0), height: CVPixelBufferGetHeight($0)) } ?? .init(), asked: asked ?? .init())
+                if flow.runs(at: Int64(LaunchDirector.now() * 1000), video) {
+                    director?.streamRuns()
+                    return
+                }
             }
-            try? await Task.sleep(for: .milliseconds(50))
+            try? await Task.sleep(for: .milliseconds(8))
         }
     }
 }

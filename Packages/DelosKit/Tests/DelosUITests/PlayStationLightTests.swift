@@ -9,10 +9,10 @@ import Testing
 
     @Test func theSideHasADarkAndALightPalette() {
         #expect(dark.dark && !light.dark && !light.materialYou)
-        #expect(light.baseHue == 212 && light.accentHue == 212 && light.accent2Hue == 203 && light.accent3Hue == 192)
+        #expect(light.baseHue == 212 && light.accentHue == 212 && light.accent2Hue == 41 && light.accent3Hue == 216)
         // The approved values read as they are: the readability pass changes none of them
         #expect(light.text2 == hsl(216, 36, 29) && light.text3 == hsl(214, 24, 40))
-        #expect(light.accentText == hsl(212, 100, 38) && light.accent2Text == hsl(203, 100, 27) && light.accent3Text == light.accent3)
+        #expect(light.accentText == hsl(212, 100, 38) && light.accent2Text == RGBA(red: 0x5D / 255, green: 0x44 / 255, blue: 0x0E / 255) && light.accent3Text == light.accent3)
         #expect(light.onAccent == .white && light.onAccent2 == .white && light.onAccent3 == .white)
     }
 
@@ -20,21 +20,21 @@ import Testing
     @Test func everyOtherThemeKeepsItsLook() {
         let others = [dark] + Palette.allCases.flatMap { [DelosColors(palette: $0, dark: true), DelosColors(palette: $0, dark: false)] }
         for c in others {
-            #expect(c.status == StatusInks() && c.status.online == .onlineGreen)
-            #expect(c.offEdge.alpha == 0 && c.restShadow.alpha == 0 && c.backdropShadow.alpha == 0 && c.backdropStrength == 0)
-            #expect(c.track == c.surface3 && c.onBackdrop == c)
+            // The dark side's warning alone is orange, beside its gold
+            #expect(c.status == (c == dark ? StatusInks(warn: dark.status.warn) : StatusInks()) && c.status.online == .onlineGreen)
+            #expect(c.offEdge.alpha == 0 && c.restShadow.alpha == 0)
+            #expect(c.track == c.surface3)
             #expect(c.pillLine(light: true) == c.line && c.pillLine(light: false) == c.line)
         }
         #expect(light.pillLine(light: false) == light.line)
         #expect(light.pillLine(light: true) == light.text.opacity(0.26))
-        #expect(light.onBackdrop.text3 == light.text2 && light.onBackdrop.text2 == light.text2)
     }
 
     /// Texts of states read; the online dot and the edge of a control that is off hold what a mark needs.
     @Test func theLightSidesStatesRead() {
         func ratio(_ color: RGBA, _ under: RGBA) -> Double { Legibility.contrast(Legibility.luminance(color), Legibility.luminance(under)) }
         for under in [light.bg, light.bg2, light.surface.over(light.bg), light.surface3.over(light.bg)] {
-            for text in [light.status.warn, light.status.bad, light.status.high, light.status.over, light.backdropText3] {
+            for text in [light.status.warn, light.status.bad, light.status.high, light.status.over, light.text2, light.text3] {
                 #expect(ratio(text, under) >= Legibility.minContrast, "\(text)")
             }
             for mark in [light.status.online, light.offEdge, light.accent] { #expect(ratio(mark, under) >= Legibility.minMark, "\(mark)") }
@@ -50,7 +50,6 @@ import Testing
         var half = light.tokens - dark.tokens
         half.scale(by: 0.5)
         fade.animatableData = ColorTokens(values: targets.indices.flatMap { ($0 == 0 ? pc.tokens : dark.tokens + half).values })
-        #expect(abs(fade.shown(.playStation).backdropStrength - 0.5) < 1e-9)
         #expect(abs(fade.shown(.playStation).status.online.green - (light.status.online.green + dark.status.online.green) / 2) < 1e-9)
         #expect(!fade.shown(.playStation).dark)
     }
@@ -74,6 +73,11 @@ import Testing
     private static let points = (0..<32 * 18).map { (x: 32 + $0 % 32 * 60, y: 32 + $0 / 32 * 60) }
 
     private func colors(_ view: some View) throws -> [Int] {
+        let pixels = try picture(view)
+        return Self.points.map { pixels[$0.y * 1920 + $0.x] }
+    }
+
+    private func picture(_ view: some View) throws -> [Int] {
         let renderer = ImageRenderer(content: view.frame(width: 1920, height: 1080))
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
@@ -81,9 +85,8 @@ import Testing
         let context = try #require(CGContext(data: &bytes, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 1920 * 4,
                                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.draw(image, in: CGRect(x: 0, y: 0, width: 1920, height: 1080))
-        return Self.points.map { p in
-            let at = (p.y * 1920 + p.x) * 4
-            return Int(bytes[at]) << 16 | Int(bytes[at + 1]) << 8 | Int(bytes[at + 2])
+        return stride(from: 0, to: bytes.count, by: 4).map { at in
+            Int(bytes[at]) << 16 | Int(bytes[at + 1]) << 8 | Int(bytes[at + 2])
         }
     }
 
@@ -96,6 +99,21 @@ import Testing
     @Test func theVeilIsThePrototypesPicture() throws {
         #expect(Self.moments.count == 3)
         for moment in Self.moments { expectPrototype(moment, try colors(PlayStationVeil(time: moment.seconds))) }
+    }
+
+    /// A text on the veil itself has no shadow of its letters and no stronger colour: it reads on the ground, and only the veil's fine
+    /// lines, thinner than a letter, come closer to it than a mark may.
+    @Test func textsReadOnTheVeilItself() {
+        for moment in Self.moments {
+            let under = moment.colors.map { c in
+                Legibility.luminance(RGBA(red: Double(c >> 16) / 255, green: Double(c >> 8 & 0xFF) / 255, blue: Double(c & 0xFF) / 255))
+            }.sorted()
+            for text in [light.text, light.text2, light.text3] {
+                let ink = Legibility.luminance(text)
+                #expect(Legibility.contrast(ink, under[under.count / 2]) >= Legibility.minContrast, "\(moment.seconds) s")
+                #expect(Legibility.contrast(ink, under[under.count / 50]) >= Legibility.minMark, "\(moment.seconds) s")
+            }
+        }
     }
 
     /// Reduced motion shows the veil still and without its dust. Compared inside the vignette, which darkens the corners alone.
@@ -116,6 +134,49 @@ import Testing
         func green(_ all: [Int]) -> Double { Double(all.map { $0 >> 8 & 0xFF }.reduce(0, +)) / Double(all.count) }
         #expect(dusty != clean)
         #expect(abs(green(dusty) - green(clean)) < 8, "\(green(dusty)) and \(green(clean))")
+    }
+
+    /// The second colour of the side is in the dust too, among the white and the blue, on the navy and on the pale veil (`PsDustTest.kt`).
+    @Test func aPartOfTheDustIsGoldInBothThemes() throws {
+        let renderer = PlayStationDustRenderer(PlayStationDustPopulation(width: 1920, height: 1080))
+        for light in [false, true] {
+            let ground = light ? RGBA(red: 0xDC / 255, green: 0xEB / 255, blue: 0xFA / 255) : RGBA(red: 0, green: 0x0A / 255, blue: 0x20 / 255)
+            let pixels = try picture(ZStack { ground.color; Canvas { context, _ in renderer.draw(in: &context, time: 0, light: light) } })
+            let gold = pixels.count { $0 >> 16 > ($0 >> 8 & 0xFF) + 10 && $0 >> 8 & 0xFF > ($0 & 0xFF) + 10 }
+            let blue = pixels.count { $0 & 0xFF > ($0 >> 16) + 60 }
+            #expect(gold > 160 && blue > 160, "light \(light): gold \(gold), blue \(blue)")
+        }
+    }
+
+    /// The first line is blue, the second gold, on both grounds (`PsVeilPainterTest.kt`).
+    @Test(arguments: [true, false]) func theSecondLineIsGold(dark: Bool) throws {
+        let pixels = try picture(PlayStationBackground(dark: dark).environment(\.reducedMotion, true))
+        func line(_ x: Int, _ i: Double) -> Int { Int(1080 * (0.58 + i * 0.16) + sin(Double(x) * 0.0026 + i * 2.1) * 104 + sin(Double(x) * 0.0055) * 32) }
+        for x in stride(from: 700, through: 1220, by: 80) where abs(line(x, 0) - line(x, 1)) > 24 {
+            func near(_ i: Double, _ test: (Int, Int, Int) -> Bool) -> Bool {
+                (-4...4).contains { d in
+                    let c = pixels[(line(x, i) + d) * 1920 + x]
+                    return test(c >> 16, c >> 8 & 0xFF, c & 0xFF)
+                }
+            }
+            #expect(near(0) { r, g, b in b > g + 5 && g > r + 25 }, "blue at \(x)")
+            #expect(near(1) { r, g, b in r > g + 15 && g > b + 40 }, "gold at \(x)")
+        }
+    }
+
+    /// The settings rows' icons at rest are the gold at .62 of itself (`ReadableColorsTest.kt`).
+    @Test func theLightSidesRestingIconsRead() {
+        for under in [light.bg, light.bg2, light.surface.over(light.bg), light.surface2.over(light.bg), light.surface3.over(light.bg)] {
+            let icon = light.accent2Text.opacity(0.62).over(under)
+            #expect(Legibility.contrast(Legibility.luminance(icon), Legibility.luminance(under)) >= Legibility.minMark)
+        }
+    }
+
+    /// The Hide key of the full keyboard is a tint of its own on every palette, and a blue here (`KeyboardPalette.kt`).
+    @Test func theSideHasNoViolet() {
+        #expect(KeyboardPalette(dark).hide == hsl(220, 28, 18) && KeyboardPalette(light).hide == hsl(222, 40, 92))
+        let delos = DelosColors(palette: .delos, dark: true)
+        #expect(KeyboardPalette(delos).hide == hsl(delos.accent3Hue + 30, 28, 18))
     }
 
     /// The shadow of small glass lies under its lower edge, outside its shape.

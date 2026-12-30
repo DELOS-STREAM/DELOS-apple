@@ -62,7 +62,7 @@ struct ShellProgressPill: View {
             }
             GeometryReader { proxy in
                 Capsule()
-                    .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [colors.accent.color, colors.gradientEnd.color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: proxy.size.width * progress.fraction)
                     .animation(.easeOut(duration: 0.5), value: progress.fraction)
             }

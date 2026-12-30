@@ -28,7 +28,7 @@ struct CheckOption: View {
             HStack(spacing: stage.px(18)) {
                 CheckBox(checked: checked, focused: focused)
                 Text(label).font(DelosFonts.figtree(stage.tpx(25), .semibold))
-                    .foregroundStyle((focused || checked ? colors.text : colors.text2).color).lineLimit(1).backdropInk()
+                    .foregroundStyle((focused || checked ? colors.text : colors.text2).color).lineLimit(1)
                 if let tag {
                     Text(tag).font(DelosFonts.figtree(stage.tpx(18), .medium)).foregroundStyle(colors.text3.color)
                         .padding(.horizontal, stage.px(12)).padding(.vertical, stage.px(5))
@@ -56,8 +56,8 @@ struct CheckOption: View {
                     if let text = state == checked ? note : notes[state] {
                         let shown = state == checked
                         Text(text).font(DelosFonts.figtree(stage.tpx(22))).lineSpacing(stage.tpx(22) * 0.4)
-                            .foregroundStyle((state ? colors.text2 : colors.onBackdrop.text3).color)
-                            .multilineTextAlignment(.center).backdropInk().frame(maxWidth: stage.px(980))
+                            .foregroundStyle((state ? colors.text2 : colors.text3).color)
+                            .multilineTextAlignment(.center).frame(maxWidth: stage.px(980))
                             .opacity(shown ? 1 : 0)
                             .offset(y: shown ? 0 : stage.px(Motion.rise) * (state ? 1 : -1))
                     }
@@ -86,7 +86,7 @@ struct CheckBox: View {
         ZStack {
             let rest = colors.text3.opacity(0.75).mixed(colors.offEdge.opacity(1), colors.offEdge.alpha)
             shape.strokeBorder((focused ? colors.accent : rest).color, lineWidth: stage.px(2)).opacity(checked ? 0 : 1)
-            shape.fill(LinearGradient(colors: [colors.fill.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+            shape.fill(LinearGradient(colors: [colors.fill.color, colors.gradientEnd.color], startPoint: .leading, endPoint: .trailing))
                 .opacity(checked ? 1 : 0)
             CheckMark().trim(from: 0, to: drawn)
                 .stroke(colors.onAccent2.color, style: StrokeStyle(lineWidth: stage.px(4), lineCap: .round, lineJoin: .round))

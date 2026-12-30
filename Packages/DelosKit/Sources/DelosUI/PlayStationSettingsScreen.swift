@@ -218,7 +218,6 @@ struct PlayStationSettingsScreen: View {
                            buttonID: Self.searchID, onSelect: { select($0) },
                            title: { HeaderTitle(text: L("settings_screen_title")) },
                            button: { SearchCircle(focus: focus, id: Self.searchID, down: downFromHeader, action: openSearch) })
-                .onBackdrop()
                 .offset(y: stage.px(SettingsLayout.top(stage)))
                 .erased()
             // The help beside a compact list where its dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
@@ -308,7 +307,6 @@ struct PlayStationSettingsScreen: View {
             compact: stage.compact)
         .frame(maxWidth: .infinity)
         // The rows stand on the side's background itself
-        .onBackdrop()
     }
     /// iPhone Duo's upright inner display, whose dock holds the autosave note too.
     private var tall: Bool { duo?.pose == .tall }
@@ -332,7 +330,7 @@ struct PlayStationSettingsScreen: View {
                                  savedNote: saves)
             }
             if stage.compact && !beside && !tall && saves {
-                let ink = colors.onBackdrop.text3
+                let ink = colors.text3
                 HStack(spacing: stage.px(8)) {
                     SymbolView(symbol: Symbols.checkCircle, size: 18, color: ink)
                     Text(L("settings_game_saved_note")).font(DelosFonts.figtree(stage.tpx(17)))

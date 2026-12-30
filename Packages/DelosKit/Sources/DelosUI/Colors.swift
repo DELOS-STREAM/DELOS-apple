@@ -140,14 +140,20 @@ public struct DelosColors: Equatable, Sendable {
     public internal(set) var accent3Text: RGBA
     /// What sits on an ``accent`` fill and on an ``accent3`` fill (``Legibility/inkOn(_:ink:hue:)``).
     public internal(set) var onAccent: RGBA
-    /// A mark (a tick, a switch's knob) on an ``accent2`` fill or on the gradient from ``accent`` to it (``Legibility/markOn(_:ink:hue:)``).
+    /// A mark (a tick, a switch's knob) on a ``gradientEnd`` fill or on the gradient from ``fill`` to it (``Legibility/markOn(_:ink:hue:)``).
     public internal(set) var onAccent2: RGBA
     public internal(set) var onAccent3: RGBA
     /// The solid fill of what is selected, on or the main action (the selected tab, a primary button, a switch): ``accent``, except where the theme
-    /// rings and fills in two colours; what sits on it, and the far end of a slider's fill, which begins in it (``accent2``).
+    /// rings and fills in two colours; what sits on it, and the far end of a slider's fill, which begins in it (``gradientEnd``).
     public internal(set) var fill = RGBA.black
     public internal(set) var onFill = RGBA.white
     public internal(set) var progress = RGBA.black
+    /// The hue of the full keyboard's Hide key, a tint of its own (`Colors.kt · tintHue`); PlayStation has no violet, so there a blue.
+    var tintHue: Double { playStationTint ?? accent3Hue + 30 }
+    private var playStationTint: Double?
+    /// The far end of a gradient that begins in the main colour (``accent`` or ``fill``): ``accent2``, except where the two would mix to grey
+    /// (PlayStation; `Colors.kt · gradientEnd`).
+    public internal(set) var gradientEnd = RGBA.black
     public internal(set) var glow: RGBA
     public internal(set) var scrim: RGBA
     /// The colours of states (online, fine, a warning, a problem) on this theme's own surfaces.
@@ -158,17 +164,12 @@ public struct DelosColors: Equatable, Sendable {
     var track = RGBA.black.opacity(0)
     /// The soft shadow under a small glass element at rest (``RestShadow``), where the ground is as light as the glass; clear: none.
     var restShadow = Self.restShade.opacity(0)
-    /// Texts on the side's background itself, without a card or a pill behind them (``onBackdrop``): the fine shadow of their letters
-    /// (clear: none), their third text, and how far they have that look: 0 or 1, between them only while the theme changes.
-    var backdropShadow = Self.backdropLight.opacity(0)
-    var backdropText3 = RGBA.black
-    var backdropStrength = 0.0
     /// The saturation of the backgrounds (the palette's), percent: what ``inPalette(_:)`` scales by.
     public let baseSat: Double
 
     /// The blue DELOS theme of the PlayStation side, whatever the user's palette, in the player's [dark] or light theme (`PsShell.kt:24 ·
-    /// playStationColors`). Dark: deep navy backgrounds, PlayStation blue as the main color, a lighter blue as the second one. Light (owner,
-    /// 2026-12-27): the same hues on a pale blue ground, the blues deep enough to carry white and to read as text.
+    /// playStationColors`). Dark: deep navy backgrounds, PlayStation blue as the main color, gold as the second and white with a trace of blue as the third (owner, 2026-12-29). Light (owner,
+    /// 2026-12-27): the same hues on a pale blue ground with a dark blue as the third, deep enough to carry white and to read as text.
     public static func playStation(dark: Bool) -> DelosColors { dark ? playStationDark : playStationLight }
     private static let playStationDark = DelosColors(playStation: ())
     private static let playStationLight = DelosColors(playStationLight: ())
@@ -177,17 +178,20 @@ public struct DelosColors: Equatable, Sendable {
     static let playStationStats = DelosColors(playStation: (), bg: hsl(220, 25, 7)).overVideo
 
     private init(playStation: Void, bg: RGBA = hsl(220, 85, 7)) {
-        dark = true; materialYou = false
-        baseHue = 220; accentHue = 212; accent2Hue = 205; accent3Hue = 190; baseSat = Palette.delos.baseSat
+        dark = true; materialYou = false; playStationTint = 220
+        baseHue = 220; accentHue = 212; accent2Hue = 41; accent3Hue = 212; baseSat = Palette.delos.baseSat
         self.bg = bg; bg2 = hsl(218, 80, 12)
         surface = hsl(216, 60, 16, 0.72); surface2 = hsl(214, 62, 21, 0.84); surface3 = hsl(214, 58, 25, 0.94)
         line = hsl(210, 80, 75, 0.16)
         text = hsl(210, 40, 97); text2 = hsl(212, 45, 80); text3 = hsl(214, 30, 62)
-        accent = hsl(212, 100, 59); accent2 = hsl(205, 100, 72); accent3 = hsl(190, 85, 68)
+        accent = hsl(212, 100, 59); accent2 = .playStationGold; accent3 = hsl(212, 60, 94)
         accentText = accent; accent2Text = accent2; accent3Text = accent3
         onAccent = .white; onAccent2 = .white; onAccent3 = .white
         glow = hsl(212, 100, 58, 0.5); scrim = hsl(222, 80, 3, 0.62)
-        makeLegible()
+        // From the blue to the gold a gradient would turn grey half way
+        makeLegible(gradientEnd: hsl(205, 100, 72))
+        // Orange: a yellow warning would read as the gold
+        status = StatusInks(warn: RGBA(red: 1, green: 0x9F / 255, blue: 0x5A / 255))
     }
 
     #if DELOS_XBOX
@@ -227,30 +231,25 @@ public struct DelosColors: Equatable, Sendable {
 
     /// `PsShell.kt:37 · LIGHT`.
     private init(playStationLight: Void) {
-        dark = false; materialYou = false
-        baseHue = 212; accentHue = 212; accent2Hue = 203; accent3Hue = 192; baseSat = Palette.delos.baseSat
+        dark = false; materialYou = false; playStationTint = 222
+        baseHue = 212; accentHue = 212; accent2Hue = 41; accent3Hue = 216; baseSat = Palette.delos.baseSat
         bg = hsl(212, 78, 96); bg2 = hsl(213, 70, 91)
         surface = hsl(212, 80, 99, 0.76); surface2 = hsl(212, 80, 99.5, 0.92); surface3 = hsl(212, 70, 99, 0.97)
         line = hsl(214, 60, 30, 0.15)
         text = hsl(218, 62, 12); text2 = hsl(216, 36, 29); text3 = hsl(214, 24, 40)
-        accent = hsl(212, 100, 40); accent2 = hsl(203, 100, 34); accent3 = hsl(192, 90, 27)
-        accentText = hsl(212, 100, 38); accent2Text = hsl(203, 100, 27); accent3Text = accent3
+        accent = hsl(212, 100, 40); accent2 = RGBA(red: 0xB5 / 255, green: 0x85 / 255, blue: 0x1A / 255); accent3 = hsl(216, 90, 26)
+        accentText = hsl(212, 100, 38); accent2Text = RGBA(red: 0x5D / 255, green: 0x44 / 255, blue: 0x0E / 255); accent3Text = accent3
         onAccent = .white; onAccent2 = .white; onAccent3 = .white
         glow = hsl(212, 100, 50, 0.34); scrim = hsl(213, 58, 34, 0.3)
-        makeLegible()
-        let warning = RGBA(red: 0x8A / 255, green: 0x52 / 255, blue: 0), problem = hsl(3, 80, 34), fine = hsl(150, 78, 29)
-        status = StatusInks(online: fine, ok: fine, warn: warning, bad: problem, high: warning, over: problem)
+        makeLegible(gradientEnd: hsl(203, 100, 34))
+        let warning = RGBA(red: 0x9A / 255, green: 0x43 / 255, blue: 0), high = RGBA(red: 0x8A / 255, green: 0x52 / 255, blue: 0), problem = hsl(3, 80, 34), fine = hsl(150, 78, 29)
+        status = StatusInks(online: fine, ok: fine, warn: warning, bad: problem, high: high, over: problem)
         offEdge = hsl(214, 24, 40)
         track = hsl(214, 24, 40, 0.38).over(hsl(212, 70, 99))
         restShadow = Self.restShade
-        // The moving veil under dark letters: a light edge, and the second text in place of the third
-        backdropShadow = Self.backdropLight
-        backdropText3 = text2
-        backdropStrength = 1
     }
 
     private static let restShade = RGBA(red: 0x0A / 255, green: 0x2A / 255, blue: 0x55 / 255)
-    private static let backdropLight = RGBA(red: 0xEE / 255, green: 0xF5 / 255, blue: 0xFD / 255, alpha: 0.69)
 
     /// Material You without a system color (Android 11 and older there, a gray accent here): Mint's main hue.
     static let fallbackSystemHue = 150.0
@@ -324,33 +323,24 @@ public struct DelosColors: Equatable, Sendable {
     /// ``bg`` and ``bg2``): ``text2``, ``text3`` and the accents as text are lifted, lighter in a dark theme and darker in a light one,
     /// just as far as they need, and what sits on the accent fills is the ink that reads there. A token that already passes keeps its
     /// color (`Colors.kt · legible`).
-    private mutating func makeLegible(fill own: RGBA? = nil, onFill ink: RGBA? = nil, progress far: RGBA? = nil) {
+    private mutating func makeLegible(fill own: RGBA? = nil, onFill ink: RGBA? = nil, progress far: RGBA? = nil, gradientEnd end: RGBA? = nil) {
         fill = own ?? accent
-        progress = far ?? accent2
+        gradientEnd = end ?? accent2
+        progress = far ?? gradientEnd
         onFill = Legibility.inkOn(fill, ink: ink ?? onAccent, hue: accentHue)
         onAccent = Legibility.inkOn(accent, ink: onAccent, hue: accentHue)
-        onAccent2 = Legibility.markOn([fill, accent2], ink: onAccent2, hue: accentHue)
+        onAccent2 = Legibility.markOn([fill, gradientEnd], ink: onAccent2, hue: accentHue)
         onAccent3 = Legibility.inkOn(accent3, ink: onAccent3, hue: accentHue)
         self = readable(on: [bg, bg2, surface.over(bg), surface2.over(bg), surface3.over(bg)])
         track = surface3
-        backdropText3 = text3
     }
 
     /// The disc behind a page's face or warning and its edge: a tint of the accent, or on a side with its own fill colour that fill's.
     var faceFill: RGBA { fill == accent ? accent.opacity(0.16) : fill.opacity(0.34) }
     var faceLine: RGBA { fill == accent ? accent.opacity(0.42) : accent2.opacity(0.5) }
 
-    /// These colors for texts that stand on the side's background itself, without a card or a pill behind them (`OnBackdrop.kt · onBackdrop`):
-    /// where that background is a bright moving picture, a stronger third text; elsewhere the theme's own.
-    var onBackdrop: DelosColors {
-        guard backdropStrength > 0 else { return self }
-        var colors = self
-        colors.text3 = backdropText3
-        return colors
-    }
-
     /// The edge of a glass pill at rest: ``line``, and in the light look, which draws no ``restShadow``, a stronger one in the shadow's place
-    /// (`OnBackdrop.kt · pillLine`).
+    /// (`Colors.kt · pillLine`).
     var pillLine: RGBA { pillLine(light: LightLook.on) }
     func pillLine(light: Bool) -> RGBA { light && restShadow.alpha > 0 ? text.opacity(0.26) : line }
 
@@ -431,16 +421,14 @@ extension EnvironmentValues {
     @Entry var delosPassageColors = DelosColors(palette: .delos, dark: true)
 }
 
+extension RGBA {
+    /// The second colour of the PlayStation side's palette in the dark theme, and its tunnel's glint and calm light (`PsShell.kt:27 · GOLD`).
+    static let playStationGold = RGBA(red: 0xF7 / 255, green: 0xCF / 255, blue: 0x78 / 255)
+}
+
 extension View {
     /// Draws the view in the PlayStation side's colors, in the theme they have now.
     func playStationColors(_ on: Bool = true) -> some View { modifier(PlayStationColors(on: on)) }
-
-    /// The view's texts stand on the side's background itself (``DelosColors/onBackdrop``).
-    func onBackdrop() -> some View { modifier(OnBackdrop()) }
-
-    /// The fine shadow of the letters of a text there, 1 px down and 5 px soft (sharp in the light look); none where the side has none
-    /// (`OnBackdrop.kt · backdropInk`). On the text itself: it comes and goes with the theme.
-    func backdropInk(_ on: Bool = true) -> some View { modifier(BackdropInk(on: on)) }
 
     /// Draws the view in the colors of what lies over the stream's video (the stream menu, the statistics, toasts, hints, the volume
     /// dial, the full keyboard): always the dark variant of the player's palette, whatever the theme. The video is a picture, not a
@@ -455,26 +443,6 @@ private struct PlayStationColors: ViewModifier {
     @Environment(\.delosPlayStationColors) private var playStation
 
     func body(content: Content) -> some View { content.environment(\.delosColors, on ? playStation : colors) }
-}
-
-private struct OnBackdrop: ViewModifier {
-    @Environment(\.delosColors) private var colors
-
-    func body(content: Content) -> some View { content.environment(\.delosColors, colors.onBackdrop) }
-}
-
-private struct BackdropInk: ViewModifier {
-    let on: Bool
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-
-    func body(content: Content) -> some View {
-        if on, colors.backdropShadow.alpha > 0 {
-            content.textShadow(color: colors.backdropShadow.color, radius: stage.px(2.5), y: stage.px(1))
-        } else {
-            content
-        }
-    }
 }
 
 private struct OverVideoColors: ViewModifier {

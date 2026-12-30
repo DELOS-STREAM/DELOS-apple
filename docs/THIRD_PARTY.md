@@ -183,11 +183,11 @@ kept with their checksums. Original to DELOS, project license.
 | `frames-10bit.obu` | `0601e1db7791b230c89745325a100dd4392c8645ccf99478c2e5acfd41d5f2ac` |
 
 The light PlayStation background's reference picture, colors read from the approved prototype in a browser: a copy of DELOS for Android's
-`shell-desktop/src/test/resources/ps-veil-prototype.txt` at `c1810abb5`. Original to DELOS, project license.
+`shell-desktop/src/test/resources/ps-veil-prototype.txt` at `3824f14f3`. Original to DELOS, project license.
 
 | File | SHA-256 |
 |---|---|
-| `Packages/DelosKit/Tests/DelosUITests/Fixtures/ps-veil-prototype.txt` | `4683cc024dbd70faacdfff8dac2d5e75fe57d041dfff501e5b167c9b33348614` |
+| `Packages/DelosKit/Tests/DelosUITests/Fixtures/ps-veil-prototype.txt` | `1e78e63bbdbde25b6bbeab03561e5d660829d1ffa9e782a2e552d7c1e351a26d` |
 
 PlayStation Remote Play: copies of DELOS for Android's files at `865db2ea2` (project license); the interoperability constants
 were extracted from Sony's Remote Play client by third parties (owner decision 2026-11-21). `PsConstants.swift` is generated
