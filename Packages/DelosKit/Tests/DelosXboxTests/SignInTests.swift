@@ -135,6 +135,31 @@ extension XboxTests {
             #expect(end { () throws(XboxException) in _ = try tokens.web() }?.failure == .signedOut)
         }
 
+        /// The app may be closed at any moment after it: a login that runs, several calls long, neither holds it up nor brings anything back.
+        @Test func aSignOutWaitsForNoLogin() {
+            for step in ["token renewal", "user token", "web token", "transfer token"] {
+                let store = FakeStore(Secrets.refresh), tokens = tokens(store)
+                let asked = DispatchSemaphore(value: 0), answer = DispatchSemaphore(value: 0), ended = BlockingQueue<XboxFailure>()
+                service.override = { r, _ in
+                    if r.step == step {
+                        asked.signal()
+                        _ = answer.wait(timeout: .now() + 2)
+                    }
+                    return nil
+                }
+                Thread.detachNewThread {
+                    let failure = end { () throws(XboxException) in _ = step == "transfer token" ? try tokens.transferToken() : try tokens.web().token }
+                    ended.put(failure?.failure ?? .unreadable)
+                }
+                asked.wait()
+                tokens.signOut()
+                #expect(ended.poll() == nil && store.refreshToken == nil && !tokens.signedIn, "\(step)")
+                answer.signal()
+                #expect(ended.poll(ms: 5_000) == .signedOut, "\(step)")
+                #expect(store.refreshToken == nil && store.account == nil && !tokens.signedIn, "\(step)")
+            }
+        }
+
         @Test func theAccountIsAHashAndItsNameComesWithItsToken() throws {
             let store = FakeStore(Secrets.refresh), tokens = tokens(store)
             try tokens.learnAccount()
