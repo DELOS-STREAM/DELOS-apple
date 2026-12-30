@@ -2129,11 +2129,8 @@ extension Legibility {
     private static func heroLuminance(_ colors: DelosColors, stage: Stage, opacity: Double?, luma: HeroLuma?, left: Double, top: Double,
                                       right: Double, bottom: Double) -> Double? {
         guard let luma, let opacity, opacity > 0 else { return nil }
-        let area = HeroArea.of(stageWidth: stage.width, stageHeight: stage.height)
-        // The hero area is the stage with a margin round it, centred on it
-        let dx = (area.width - stage.width) / 2, dy = (area.height - stage.height) / 2
-        return luma.over(left: (left + dx) / area.width, top: (top + dy) / area.height, right: (right + dx) / area.width,
-                         bottom: (bottom + dy) / area.height, under: luminance(colors.bg), opacity: opacity)
+        let at = HeroArea.fractions(of: CGRect(x: left, y: top, width: right - left, height: bottom - top), stage: stage)
+        return luma.over(left: at.minX, top: at.minY, right: at.maxX, bottom: at.maxY, under: luminance(colors.bg), opacity: opacity)
     }
 }
 

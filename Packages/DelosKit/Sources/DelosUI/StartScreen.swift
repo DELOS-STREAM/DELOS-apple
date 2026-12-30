@@ -1429,6 +1429,7 @@ public struct DelosRoot: View {
                                 } else {
                                     // BarZoom zooms the whole bar
                                     bar.modifier(ZoomedBar())
+                                        .environment(\.standsOnHero, showsLibrary)
                                 }
                             }
                                 .modifier(LayerBackdropBlur(active: librarySheetOpen))

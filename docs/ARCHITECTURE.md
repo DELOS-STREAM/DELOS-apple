@@ -2740,6 +2740,7 @@ Text reads in every palette, both themes, with Material You's hues and in both P
 | The app's own screens follow the theme, also over a stream's end: the loader, the exit scene, the result (`onScrim`). One exception: a console stream's loader and exit are dark in both themes | `StreamScreen.swift`, `PlayStationPassage` |
 | A state on the app's own surfaces (online, a check's result, a slider's ranges) is a color of the theme, never a constant. Only PlayStation's light theme has its own; over the video the fixed `StatusColors` stay | `DelosColors.status` (`StatusInks`) |
 | Home's info row and Game info's header in the light theme: the greys and the accent text move towards the text colour as far as the game background under them needs, without a dark shadow | `Legibility.header`, `textShadow(themed:)` |
+| Network, battery and clock on Home, which stand on the game picture itself: the picture is measured under them. Under a contrast of 2.8 the theme's ink gives way to a very dark one (light theme: a very light one) in the picture's hue, at 4.5:1 or better, never black; it comes back from 3.6 on. They glide in 0.6 s, at once with reduced motion and on Apple TV | `HeroInk`, `Legibility.givesWay`, `otherInk`, `HeroLuma` |
 
 ### The theme and the system's mode
 

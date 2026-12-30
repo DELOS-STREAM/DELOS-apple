@@ -293,6 +293,8 @@ enum StatusBarLayout {
     static let height = 104.0
     static let side = 72.0
     static let minGap = 24.0
+    /// About how wide the network, battery and clock are: where the picture under them is measured.
+    static let cluster = 340.0
 
     /// Where the bar's content starts from the stage's edge (the DELOS logo's left edge, the clock's right edge), stage pixels:
     /// ``side`` zoomed with the bar (``BarZoom``) and the cutout on that side (Android
@@ -620,11 +622,23 @@ private struct StatusCluster: View {
     var gap = StatusBarLayout.statusGap
     var batteryGap = StatusBarLayout.batteryGap
     var percent = true
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let end = stage.width - StatusBarLayout.side - stage.safe.trailing
+        Signs(cluster: self)
+            .modifier(HeroInk(place: CGRect(x: end - StatusBarLayout.cluster, y: stage.safe.top + 26, width: StatusBarLayout.cluster, height: 52)))
+    }
+}
+
+private struct Signs: View {
+    let cluster: StatusCluster
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
-        HStack(spacing: stage.px(gap)) {
+        let (wifi, battery, cellularName, clock) = (cluster.wifi, cluster.battery, cluster.cellularName, cluster.clock)
+        HStack(spacing: stage.px(cluster.gap)) {
             SymbolView(symbol: wifi.icon, size: 30, color: colors.text)
             if let cellularName {
                 Text(verbatim: cellularName)
@@ -632,9 +646,9 @@ private struct StatusCluster: View {
                     .foregroundStyle(colors.text.color)
             }
             if let battery {
-                HStack(spacing: stage.px(batteryGap)) {
+                HStack(spacing: stage.px(cluster.batteryGap)) {
                     BatteryIndicator(battery: battery)
-                    if percent {
+                    if cluster.percent {
                         Text(verbatim: battery.percent)
                             .font(DelosFonts.figtree(stage.tpx(22), .semibold).monospacedDigit())
                             .foregroundStyle(colors.text.color)

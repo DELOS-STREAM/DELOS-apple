@@ -70,18 +70,35 @@ enum Legibility {
         return worst(ink) >= minMark ? ink : [.white, hsl(hue, 60, 12), .black].max { worst($0) < worst($1) } ?? ink
     }
 
+    /// Large bold signs over a picture: under ``leaves`` the ink changes, from ``returns`` on it changes back.
+    static let leaves = 2.8, returns = 3.6
+    private static let inkSaturation = 34.0
+
+    /// Whether the theme's ink [text] gives way to the other one (``otherInk(_:background:dark:)``) over a picture of luminance [background]. [other]: it has
+    /// given way; a picture near the limit does not make it flicker.
+    static func givesWay(_ text: RGBA, background: Double, other: Bool) -> Bool { contrast(luminance(text), background) < (other ? returns : leaves) }
+
+    /// The ink opposite to the theme's over a picture whose mean color there is [picture], its luminance [background]: very dark (in a light theme very
+    /// light) with a breath of the picture's own hue, never black, never colorful, and as far as it needs to read.
+    static func otherInk(_ picture: RGBA, background: Double, dark: Bool) -> RGBA {
+        let (hue, saturation, _) = picture.hslParts
+        return lifted(hsl(hue, min(saturation, inkSaturation), dark ? 14 : 94), background: background, lighter: !dark)
+    }
+
     /// The lightness step of ``lifted(_:background:lighter:)``, percent: under what the eye tells apart.
     private static let step = 0.5
 }
 
 /// How bright a game background is where, as drawn (blurred and faded, before the theme color under it): a coarse grid of the
-/// relative luminance times the coverage and of the coverage, ``columns`` × ``rows`` cells over the hero area (HeroBitmap.kt
+/// relative luminance times the coverage, of the coverage and of the color, ``columns`` × ``rows`` cells over the hero area (HeroBitmap.kt
 /// `HeroLuma`). Text over the background reads it to stay legible (``Legibility``).
 struct HeroLuma: Equatable, Sendable {
     let columns: Int
     let rows: Int
     private let premultiplied: [Double]
     private let alpha: [Double]
+    /// Premultiplied.
+    private let colors: [SIMD3<Double>]
 
     /// One cell per this many pixels each way.
     private static let cell = 12
@@ -92,14 +109,16 @@ struct HeroLuma: Equatable, Sendable {
         rows = (height + Self.cell - 1) / Self.cell
         var premultiplied = [Double](repeating: 0, count: columns * rows)
         var alpha = [Double](repeating: 0, count: columns * rows)
+        var colors = [SIMD3<Double>](repeating: .zero, count: columns * rows)
         var counts = [Int](repeating: 0, count: columns * rows)
         for y in stride(from: 0, to: height, by: 2) {
             for x in stride(from: 0, to: width, by: 2) {
                 let argb = pixels[y * width + x]
                 let a = Double(argb >> 24 & 0xFF) / 255
                 let cell = (y / Self.cell) * columns + x / Self.cell
-                premultiplied[cell] += a * Legibility.luminance(red: Double(argb >> 16 & 0xFF) / 255, green: Double(argb >> 8 & 0xFF) / 255,
-                                                                blue: Double(argb & 0xFF) / 255)
+                let color = SIMD3(Double(argb >> 16 & 0xFF), Double(argb >> 8 & 0xFF), Double(argb & 0xFF)) / 255
+                premultiplied[cell] += a * Legibility.luminance(red: color.x, green: color.y, blue: color.z)
+                colors[cell] += a * color
                 alpha[cell] += a
                 counts[cell] += 1
             }
@@ -107,27 +126,41 @@ struct HeroLuma: Equatable, Sendable {
         for i in counts.indices where counts[i] > 0 {
             premultiplied[i] /= Double(counts[i])
             alpha[i] /= Double(counts[i])
+            colors[i] /= Double(counts[i])
         }
         self.premultiplied = premultiplied
         self.alpha = alpha
+        self.colors = colors
     }
 
     /// The luminance over the hero area's fractions [left]…[right] × [top]…[bottom] with [under] (the luminance of what lies under the
     /// background, the theme color) where the background does not cover it, at [opacity].
     func over(left: Double, top: Double, right: Double, bottom: Double, under: Double, opacity: Double) -> Double {
-        let c0 = min(max(Int(left * Double(columns)), 0), columns - 1)
-        let c1 = min(max(Int(right * Double(columns)), c0 + 1), columns)
-        let r0 = min(max(Int(top * Double(rows)), 0), rows - 1)
-        let r1 = min(max(Int(bottom * Double(rows)), r0 + 1), rows)
-        var p = 0.0, a = 0.0
-        for r in r0..<r1 {
-            for c in c0..<c1 {
-                p += premultiplied[r * columns + c]
-                a += alpha[r * columns + c]
-            }
+        var p = 0.0, a = 0.0, n = 0.0
+        cells(left, top, right, bottom) { i in
+            p += premultiplied[i]
+            a += alpha[i]
+            n += 1
         }
-        let n = Double((r1 - r0) * (c1 - c0))
         let covered = p / n + (1 - a / n) * under
         return opacity * covered + (1 - opacity) * under
+    }
+
+    /// The background's own mean color there; nil where it does not cover anything.
+    func color(left: Double, top: Double, right: Double, bottom: Double) -> RGBA? {
+        var sum = SIMD3<Double>.zero, a = 0.0
+        cells(left, top, right, bottom) { i in
+            a += alpha[i]
+            sum += colors[i]
+        }
+        guard a > 0 else { return nil }
+        sum = (sum / a).clamped(lowerBound: .zero, upperBound: .one)
+        return RGBA(red: sum.x, green: sum.y, blue: sum.z)
+    }
+
+    private func cells(_ left: Double, _ top: Double, _ right: Double, _ bottom: Double, each: (Int) -> Void) {
+        let c0 = min(max(Int(left * Double(columns)), 0), columns - 1), c1 = min(max(Int(right * Double(columns)), c0 + 1), columns)
+        let r0 = min(max(Int(top * Double(rows)), 0), rows - 1), r1 = min(max(Int(bottom * Double(rows)), r0 + 1), rows)
+        for r in r0..<r1 { for c in c0..<c1 { each(r * columns + c) } }
     }
 }
