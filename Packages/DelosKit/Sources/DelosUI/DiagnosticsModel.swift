@@ -3,6 +3,9 @@ import DelosData
 import DelosHost
 import DelosMedia
 import DelosPlayStation
+#if DELOS_XBOX
+import DelosXbox
+#endif
 import Foundation
 import Metal
 import Network
@@ -227,7 +230,7 @@ enum DeviceFacts {
 
 /// The values the scrubber removes by value (`ScrubContextCollector` of DELOS for Android): the PCs (their names, the names
 /// given in DELOS, their addresses and ids), the profiles, this device's own name and its user, the client id, the
-/// SteamGridDB key, and the PlayStation consoles (names, addresses, MAC, registration key, RP key) and the PSN account id,
+/// SteamGridDB key, the PlayStation consoles (names, addresses, MAC, registration key, RP key) and the PSN account id, and the XBOX consoles (names, ids),
 /// read at export time so a PC added or renamed a minute ago is covered.
 enum ScrubFacts {
     @MainActor static func context(hosts: HostStore, profiles: ProfileStore, artwork: ArtworkStore,
@@ -251,6 +254,10 @@ enum ScrubFacts {
         let ps = Self.playStation(consoles: playStation.consoles.map { ($0, try? playStation.registration(for: $0)) },
                                   account: playStation.accountID)
         pcNames += ps.pcNames; addresses += ps.hostAddresses; identifiers += ps.identifiers; secrets += ps.secrets
+        #if DELOS_XBOX
+        let xbox = Self.xbox(consoles: XboxConsoleStore.stored())
+        pcNames += xbox.pcNames; identifiers += xbox.identifiers
+        #endif
         #if os(macOS)
         if let computer = Host.current().localizedName { names.append(computer) }
         names.append(NSUserName())
@@ -266,6 +273,18 @@ enum ScrubFacts {
         return ScrubContext(pcNames: clean(pcNames), hostAddresses: clean(addresses), names: clean(names), identifiers: clean(identifiers),
                             secrets: clean(secrets))
     }
+
+    #if DELOS_XBOX
+    /// The XBOX consoles on the start screen: Microsoft's name, the player's own and the id.
+    static func xbox(consoles: [XboxKept]) -> ScrubContext {
+        var result = ScrubContext()
+        for console in consoles {
+            result.pcNames += [console.given] + (console.own.map { [$0] } ?? [])
+            result.identifiers.append(console.id)
+        }
+        return result
+    }
+    #endif
 
     /// Every form the PlayStation values can take in a log line (ScrubContextCollector.kt:58-87): the console's name and
     /// nickname, its address, its id and MAC (hex, and colon-separated), its registration key (base64, hex and its ASCII text)

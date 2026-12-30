@@ -191,6 +191,24 @@ final class ShellActions {
         })
     }
 
+    /// The dialog that names a console, a PlayStation or an XBOX: now [name], by itself [given] (`openConsoleRename` of DELOS for Android). The name is
+    /// used in DELOS on this device only; an empty one goes back to the console's own. [save] gets what was typed.
+    func renameConsole(_ name: String, given: String, save: @escaping @MainActor (String) throws -> Void) {
+        layers.openDialog(DialogSpec(
+            title: L("ps_rename_title"), note: L("ps_rename_note", given),
+            fields: [DialogField(icon: Symbols.edit, initial: name)], confirm: L("devices_rename_action")
+        ) { [self] values in
+            do { try save(values[0]) } catch {
+                toasts.show(error.localizedDescription)
+                return false
+            }
+            feedback?.play(.select)
+            let typed = values[0].trimmingCharacters(in: .whitespacesAndNewlines)
+            toasts.show(L("devices_rename_done_toast", typed.isEmpty ? given : typed), icon: Symbols.checkCircle)
+            return true
+        })
+    }
+
     // MARK: Games
 
     /// A game's menu in the library (`gameMenu`), depending on what runs on the PC: this game (resume, quit), another

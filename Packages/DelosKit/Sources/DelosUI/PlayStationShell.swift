@@ -123,11 +123,7 @@ struct PlayStationStartContent: View {
     private func menu(_ console: PSConsoleRecord) -> ContextMenu {
         ContextMenu(title: console.name, items: [
             MenuItem(icon: Symbols.edit, label: L("devices_menu_rename")) {
-                actions.layers.openDialog(DialogSpec(title: L("ps_rename_title"), note: L("ps_rename_note", console.nickname ?? console.name),
-                    fields: [DialogField(icon: Symbols.edit, initial: console.name)], confirm: L("devices_rename_action")) { values in
-                    do { try world.store.rename(id: console.id, name: values[0]); return true }
-                    catch { actions.toasts.show(error.localizedDescription); return false }
-                })
+                actions.renameConsole(console.name, given: console.nickname ?? console.name) { try world.store.rename(id: console.id, name: $0) }
             },
             MenuItem(icon: Symbols.close, label: L("ps_console_remove")) {
                 do {

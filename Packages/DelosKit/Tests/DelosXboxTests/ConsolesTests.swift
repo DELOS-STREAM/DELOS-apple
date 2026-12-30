@@ -77,6 +77,59 @@ extension XboxTests {
             #expect(names() == ["New", "b"])
         }
 
+        @Test func thePlayersOwnNameStaysWhateverTheServiceSays() {
+            let store = XboxConsoleStore(kept.again)
+            store.add(console("a", name: "Theirs"))
+            store.add(console("b"))
+            store.rename("a", to: "  Attic  ")
+            store.rename("unknown", to: "x")
+            #expect(names(store) == ["Attic", "b"])
+            // A new list, one with another name of Microsoft's, a second press on it in the account's list and a restart
+            store.update([console("a", name: "Theirs"), console("b")])
+            store.update([console("a", name: "Renamed there"), console("b")])
+            store.add(console("a", name: "Renamed there"))
+            #expect(names() == ["Attic", "b"])
+            // Empty: Microsoft's own again, the newest one
+            XboxConsoleStore(kept.again).rename("a", to: "   ")
+            #expect(names() == ["Renamed there", "b"])
+        }
+
+        @Test func aNameThatWasNotChangedGoesOnFollowingTheConsole() {
+            let store = XboxConsoleStore(kept.again)
+            store.add(console("a", name: "Theirs"))
+            store.rename("a", to: "Theirs")
+            store.update([console("a", name: "New")])
+            #expect(names(store) == ["New"])
+        }
+
+        @Test func theOwnNameGoesWithTheConsoleAndComesBackWithIt() throws {
+            func written() throws -> Bool { String(decoding: try Data(contentsOf: kept.file), as: UTF8.self).contains("Attic") }
+            let store = XboxConsoleStore(kept.again)
+            store.belongTo("me")
+            store.add(console("a"))
+            store.rename("a", to: "Attic")
+            store.remove("a")()
+            #expect(names(store) == ["Attic"])
+            store.clear()()
+            #expect(names(store) == ["Attic"], "the sign-out was undone")
+            store.belongTo("me")
+            #expect(try names(store) == ["Attic"] && written(), "the same account signs in again")
+            store.clear()
+            #expect(try !written(), "nothing of it is left")
+            store.belongTo("me")
+            store.add(console("a"))
+            store.rename("a", to: "Attic")
+            store.belongTo("other")
+            #expect(try !written())
+            store.add(console("a"))
+            #expect(names(store) == ["a"])
+        }
+
+        @Test func theAccountsListNamesAKnownConsoleAsThePlayerDoes() {
+            let kept = [XboxKept(id: "a", given: "Theirs", type: "XboxSeriesX", own: "Attic"), XboxKept(id: "b", given: "b", type: "XboxSeriesX")]
+            #expect([console("a", name: "Theirs"), console("b"), console("new")].map { $0.named(kept).name } == ["Attic", "b", "new"])
+        }
+
         @Test func anotherAccountsConsolesLeaveTheStartScreen() {
             let store = XboxConsoleStore(kept.again)
             store.add(console("a"))
@@ -95,7 +148,7 @@ extension XboxTests {
             }
         }
 
-        private func keep(_ ids: String...) -> [XboxKept] { ids.map { XboxKept(id: $0, name: $0, type: "XboxSeriesS") } }
+        private func keep(_ ids: String...) -> [XboxKept] { ids.map { XboxKept(id: $0, given: $0, type: "XboxSeriesS") } }
 
         @Test func theListAndAFailedStartDecideWhatAKeptConsoleShows() {
             let kept = keep("a", "b", "c")
@@ -135,7 +188,8 @@ extension XboxTests {
         }
 
         @Test func nothingPersonalIsInWhatMayBeLogged() {
-            #expect("\(XboxKept(id: Secrets.consoleID, name: Secrets.consoleName, type: "XboxOne"))" == "XboxOne")
+            #expect("\(XboxKept(id: Secrets.consoleID, given: Secrets.consoleName, type: "XboxOne"))" == "XboxOne")
+            #expect("\(XboxKept(id: Secrets.consoleID, given: "x", type: "XboxOne", own: Secrets.consoleName))" == "XboxOne")
             #expect(Secrets.found(in: "\(console(Secrets.consoleID, name: Secrets.consoleName)) \(XboxTarget.console(Secrets.consoleID))").isEmpty)
         }
     }

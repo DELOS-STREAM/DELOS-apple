@@ -55,7 +55,7 @@ number, the same for the same value within one report (`<ip-1>`, `<pc-2>`).
 | E-mail addresses; host names ending in `.local`, `.lan`, `.home`, `.internal`, `.ts.net`, … | `<email>`, `<host>` |
 
 The values known only to this install are read when the report is built (`ScrubFacts` in `DelosUI/DiagnosticsModel.swift`), so a
-PC added a minute ago is covered.
+PC added a minute ago is covered. In a build with XBOX play the consoles on the start screen are among them: Microsoft's name, the player's own and the id.
 
 ## The device block
 

@@ -195,9 +195,12 @@ struct XboxStartSide: View {
         }
     }
 
-    /// A console's options: a new list, and off the start screen (taken back from the toast).
+    /// A console's options: its name in DELOS, a new list, and off the start screen (taken back from the toast).
     private func menu(_ console: XboxEntry) -> ContextMenu {
         ContextMenu(title: console.name, items: [
+            MenuItem(icon: Symbols.edit, label: L("devices_menu_rename")) {
+                actions.renameConsole(console.name, given: console.console.given) { xbox.source.rename(console.id, to: $0) }
+            },
             MenuItem(icon: Symbols.refresh, label: L("xbox_menu_refresh")) { xbox.refresh() },
             MenuItem(icon: Symbols.close, label: L("xbox_menu_remove"), danger: true) {
                 let undo = xbox.source.remove(console.id)

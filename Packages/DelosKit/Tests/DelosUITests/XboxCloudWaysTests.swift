@@ -10,7 +10,7 @@ import Testing
     private let account = XboxAccountState(signedIn: true)
     private static let starts: [CloudStart] = [.outside, .noHours, .offline, .other, .wait, .now, .unknown]
 
-    private func console(_ id: String, _ status: XboxStatus = .on) -> XboxEntry { XboxEntry(console: XboxKept(id: id, name: "Console \(id)", type: "XboxSeriesX"), status: status, warnings: []) }
+    private func console(_ id: String, _ status: XboxStatus = .on) -> XboxEntry { XboxEntry(console: XboxKept(id: id, given: "Console \(id)", type: "XboxSeriesX"), status: status, warnings: []) }
     private func ways(_ verdict: CloudStart, _ consoles: XboxEntry..., installed: [String: Set<String>] = [:], account: XboxAccountState? = nil) -> [CloudWay]? {
         CloudWay.of(game, verdict, consoles, account ?? self.account, installed)
     }

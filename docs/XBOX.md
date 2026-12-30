@@ -69,6 +69,10 @@ sides go round with L1 and R1 and with a swipe, two end at each other as before.
 `XboxTexts.swift` is written by `python3 tools/l10n/import_xbox.py <DELOS-android>` from its ten languages and `XboxGlyphs.swift` by
 `python3 tools/fonts/xbox_glyphs.py <DELOS-android>`; `--check` compares them. `L()` looks for a text there first.
 
+A console's options are Rename, Refresh and Remove (with Undo). Rename is the PlayStation side's dialog (`ShellActions.renameConsole`): the name stays
+in DELOS on this device, for this account and console (`XboxKept.own`), and shows wherever the console is named. Microsoft's name goes on being followed
+underneath and comes back with an empty name. Undo brings the name back too; signing out, or another account, forgets it.
+
 A console is asked to sleep before its stream ends: one that refuses keeps it. A game of the cloud has no Disconnect, since leaving quits it. A
 start that fails, or a stream that ends by itself, opens the page that explains it where there is one, else the stream's general result. The button
 of that page starts the same console or game again; a game that runs elsewhere leads to its start card, which says what ends there first.

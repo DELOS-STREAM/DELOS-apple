@@ -18,7 +18,7 @@ package final class XboxFakes: XboxSource {
 
     /// Every state that looks different; "ready" stands for the usual one.
     package static let states = ["ready", "setup", "code", "asking", "finishing", "expired", "refused", "no_network", "loading", "searching", "found", "none", "no_console", "one", "four",
-                                 "six", "many", "trouble", "expired_account", "no_picture", "no_hours", "no_plan", "plan_unknown", "no_score", "bare", "late_profile"]
+                                 "six", "many", "trouble", "expired_account", "no_picture", "no_hours", "no_plan", "plan_unknown", "no_score", "bare", "late_profile", "renamed"]
 
     package init(_ state: String?, walk: Bool = false) {
         (self.state, self.walk) = (state, walk)
@@ -29,6 +29,8 @@ package final class XboxFakes: XboxSource {
         case "six": (Self.consoles + Self.more.prefix(3)).map(Self.keep)
         case "one": Self.consoles.prefix(1).map(Self.keep)
         case "four": (Self.consoles + Self.more.prefix(1)).map(Self.keep)
+        // The player's own names, as long as one can be
+        case "renamed": zip(Self.consoles, ["Velká televize v obýváku", "Herna", "WWWWWWWWWWWWWWWWWWWWWWWW"]).map { XboxKept(id: $0.id, given: $0.name, type: $0.type, own: $1) }
         default: Self.consoles.map(Self.keep)
         }
         player = state == "loading" ? nil : Self.playerOf(state)
@@ -71,6 +73,10 @@ package final class XboxFakes: XboxSource {
 
     package func add(_ console: XboxConsole) { if !kept.contains(where: { $0.id == console.id }) { kept.append(Self.keep(console)) } }
 
+    package func rename(_ id: String, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        kept = kept.map { $0.id == id ? XboxKept(id: id, given: $0.given, type: $0.type, own: name.isEmpty || name == $0.given ? nil : name) : $0 }
+    }
     package func remove(_ id: String) -> @MainActor () -> Void {
         let before = kept
         kept = before.filter { $0.id != id }
@@ -95,7 +101,7 @@ package final class XboxFakes: XboxSource {
                        expiresAt: SystemXboxClock().now() + 872_000, intervalMs: 5_000)
     }
 
-    private static func keep(_ c: XboxConsole) -> XboxKept { XboxKept(id: c.id, name: c.name, type: c.type) }
+    private static func keep(_ c: XboxConsole) -> XboxKept { XboxKept(id: c.id, given: c.name, type: c.type) }
 
     package static func accountOf(_ state: String?) -> XboxAccountState {
         switch state {

@@ -13,7 +13,7 @@ import Testing
     private let signedIn = XboxAccountState(signedIn: true)
 
     private func entry(_ status: XboxStatus, _ warnings: Set<XboxWarning> = []) -> XboxEntry {
-        XboxEntry(console: XboxKept(id: "a", name: "a", type: "XboxSeriesX"), status: status, warnings: warnings)
+        XboxEntry(console: XboxKept(id: "a", given: "a", type: "XboxSeriesX"), status: status, warnings: warnings)
     }
 
     // MARK: Lines (XboxLinesTest.kt)
@@ -84,7 +84,7 @@ import Testing
     private typealias F = XboxStartFocus
     private func focus(_ account: XboxAccountState? = nil, consoles: [String] = ["a", "b"], cloud: Bool = false, offered: Bool = true, tv: Bool = false) -> XboxStartFocus {
         let account = account ?? signedIn
-        let kept = consoles.map { XboxKept(id: $0, name: $0, type: "XboxSeriesX") }
+        let kept = consoles.map { XboxKept(id: $0, given: $0, type: "XboxSeriesX") }
         return XboxStartFocus(XboxStartContent(account, kept: kept, cloud: offered), halves: offered && account.signedIn == true, cloud: cloud, tv: tv)
     }
     private let a = XboxStartFocus.console("a"), b = XboxStartFocus.console("b")

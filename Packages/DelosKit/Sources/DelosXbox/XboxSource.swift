@@ -84,6 +84,8 @@ package protocol XboxSource: AnyObject, Observable {
     /// Signs out; the returned function takes it back.
     func signOut() -> @MainActor () -> Void
     func add(_ console: XboxConsole)
+    /// Names a console in DELOS; a blank name brings Microsoft's back.
+    func rename(_ id: String, to name: String)
     /// Takes a console off the start screen; the returned function puts it back.
     func remove(_ id: String) -> @MainActor () -> Void
     /// A start of console `id` failed: one that was not reached shows as unreachable until the next answer.
@@ -145,6 +147,7 @@ package final class LiveXbox: XboxSource {
     package func shown() { owner.sideShown() }
     package func signOut() -> @MainActor () -> Void { owner.signOut() }
     package func add(_ console: XboxConsole) { store.add(console) }
+    package func rename(_ id: String, to name: String) { store.rename(id, to: name) }
     package func remove(_ id: String) -> @MainActor () -> Void { store.remove(id) }
     package func startFailed(_ id: String, _ failure: XboxFailure) { owner.startFailed(id, failure) }
 }

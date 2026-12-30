@@ -28,11 +28,16 @@ package enum XboxStatus: Sendable {
 /// What the service warns about on a console (4.1).
 package enum XboxWarning: Sendable { case wireless, away }
 
-/// A console the player put on the start screen. `id` and `name` are personal: shown, never logged.
+/// A console the player put on the start screen: Microsoft's name for it (`given`) and the player's `own`, which stays in DELOS on this device.
+/// `id` and the names are personal: shown, never logged.
 package struct XboxKept: Hashable, Sendable, CustomStringConvertible {
     package let id: String
-    package let name: String
+    package let given: String
     package let type: String
+    package var own: String?
+
+    /// What it is called wherever DELOS names it.
+    package var name: String { own ?? given }
 
     /// Everything about it that may be logged.
     package var description: String { type }
@@ -62,11 +67,17 @@ package func xboxModel(_ type: String) -> String {
 
 extension XboxConsole {
     package var warnings: Set<XboxWarning> { Set((wirelessWarning ? [.wireless] : []) + (awayWarning ? [.away] : [])) }
-    fileprivate var kept: XboxKept { XboxKept(id: id, name: name, type: type) }
+    fileprivate func kept(own: String? = nil) -> XboxKept { XboxKept(id: id, given: name, type: type, own: own) }
+
+    /// Under the player's own name where it is one of `kept`.
+    package func named(_ kept: [XboxKept]) -> XboxConsole {
+        guard let own = kept.first(where: { $0.id == id })?.own else { return self }
+        return XboxConsole(id: id, name: own, type: type, power: power, awayWarning: awayWarning, wirelessWarning: wirelessWarning)
+    }
 }
 
 /// A console of the account's list as the start screen would show it.
-package func xboxListed(_ console: XboxConsole) -> XboxEntry { XboxEntry(console: console.kept, status: .of(console.power), warnings: console.warnings) }
+package func xboxListed(_ console: XboxConsole) -> XboxEntry { XboxEntry(console: console.kept(), status: .of(console.power), warnings: console.warnings) }
 
 /// `kept` with what the last list (`listed`; nil: none yet) says of them; `unreachable`: consoles a start did not reach since.
 package func xboxEntries(_ kept: [XboxKept], listed: [XboxConsole]?, unreachable: Set<String>) -> [XboxEntry] {
@@ -90,13 +101,13 @@ package final class XboxConsoleStore {
         self.records = records
         consoles = (records[Self.key]?.list ?? []).compactMap { entry in
             guard let o = entry.object, let id = o.text("id"), let name = o.text("name"), let type = o.text("type") else { return nil }
-            return XboxKept(id: id, name: name, type: type)
+            return XboxKept(id: id, given: name, type: type, own: o.text("own"))
         }
     }
 
     /// Adds `console` at the end; one that is there stays where it is.
     package func add(_ console: XboxConsole) {
-        if !consoles.contains(where: { $0.id == console.id }) { save(consoles + [console.kept]) }
+        if !consoles.contains(where: { $0.id == console.id }) { save(consoles + [console.kept()]) }
     }
 
     /// Takes a console off the start screen; the returned function puts it back where it was.
@@ -130,14 +141,28 @@ package final class XboxConsoleStore {
         records[Self.owner] = .text(account)
     }
 
-    /// A new list from the service: a console renamed on the console itself has its new name here too.
+    /// Names the console `id` in DELOS; a blank name, or the one it has anyway, goes back to Microsoft's.
+    package func rename(_ id: String, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let next = consoles.map { $0.id == id ? XboxKept(id: id, given: $0.given, type: $0.type, own: name.isEmpty || name == $0.given ? nil : name) : $0 }
+        if next != consoles { save(next) }
+    }
+
+    /// What is kept on this device now, read afresh (``ScrubFacts``).
+    package static func stored() -> [XboxKept] { XboxConsoleStore(XboxRecords("account")).consoles }
+
+    /// A new list from the service: a console renamed on the console itself has its new name here too, under the player's own if there is one.
     func update(_ listed: [XboxConsole]) {
-        let next = consoles.map { old in listed.first { $0.id == old.id }?.kept ?? old }
+        let next = consoles.map { old in listed.first { $0.id == old.id }?.kept(own: old.own) ?? old }
         if next != consoles { save(next) }
     }
 
     private func save(_ list: [XboxKept]) {
-        records[Self.key] = .list(list.map { ["id": .text($0.id), "name": .text($0.name), "type": .text($0.type)] })
+        records[Self.key] = .list(list.map { console in
+            var entry: JsonObject = ["id": .text(console.id), "name": .text(console.given), "type": .text(console.type)]
+            if let own = console.own { entry["own"] = .text(own) }
+            return .object(entry)
+        })
         consoles = list
     }
 }

@@ -458,7 +458,7 @@ private struct XboxConsolesPage: View {
             case .none:
                 MessagePage(icon: Symbols.search, title: L("xbox_consoles_none_title"), text: L("xbox_consoles_none"), action: L("xbox_consoles_again"),
                             actionIcon: Symbols.refresh, focus: focus, onAction: { xbox.source.refresh(all: true) }, onBack: { go { actions.navigator.back() } })
-            case .consoles(let consoles): ConsoleList(listed: consoles, account: xbox.source.account, focus: focus, actions: actions, onPick: pick)
+            case .consoles(let consoles): ConsoleList(listed: consoles.map { $0.named(xbox.source.kept) }, account: xbox.source.account, focus: focus, actions: actions, onPick: pick)
             case .failed(let problem):
                 XboxProblemView(problem: problem, console: "", details: nil, xbox: xbox, focus: focus, actions: actions, onRetry: { xbox.source.refresh(all: true) })
             case .searching: ConsoleList(listed: nil, account: xbox.source.account, focus: focus, actions: actions) { _ in }
