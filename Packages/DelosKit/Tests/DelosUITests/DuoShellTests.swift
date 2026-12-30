@@ -51,8 +51,8 @@ import Testing
 
     @Test func theSideMenuStandsWholeOnOneHalfBesideTheRail() {
         for duo in poses where duo.pose != .tall {
-            let stage = duo.stage(in: duo.menu), style = SideMenuStyle(device: .window, stage: stage), frame = style.frame(stage)
-            #expect(style.kind == .box && frame.width >= 600 && frame.maxX <= stage.width - stage.railWidth)
+            let stage = duo.stage(in: duo.menu), frame = SideMenuStyle.frame(stage)
+            #expect(frame.width >= 600 && frame.maxX <= stage.width - stage.railWidth)
             let box = CGRect(x: frame.minX * duo.unit, y: frame.minY * duo.unit, width: frame.width * duo.unit, height: frame.height * duo.unit)
                 .offsetBy(dx: duo.menu.minX, dy: duo.menu.minY)
             #expect(duo.menu.contains(box) && (duo.fold.map { !$0.intersects(box) } ?? true), "\(duo.pose)")

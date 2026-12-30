@@ -311,7 +311,7 @@ struct SideMenu: View {
     @Environment(\.duo) private var duo
     /// The panel and what is on it travel between iPhone Duo's layouts.
     @State private var scene = DuoTravelScene()
-    /// The panel's width in stage pixels (the safe area on its left comes on top of the edge panel's).
+    /// The box's usual width in stage pixels.
     static let width = SideMenuStyle.width
     /// How far the focused row's scale, ring and glow reach beyond the rows' place at the sides and above and below.
     static let glowSide = 40.0, glowVertical = 56.0
@@ -334,91 +334,39 @@ struct SideMenu: View {
     var body: some View {
         let need = header.stats.need(stage)
         // The scrim under it is the root's (`LayerScrim`, with the blur of the screen), as Android's `Scrim` is the shell's
-        let style = SideMenuStyle(stage: stage)
-        let frame = style.frame(stage, need: need), insets = style.contentInsets(stage)
-        // The layer fills the window and the panel is placed by its frame in it (docked left: a fixed-width view alone would
-        // be centered by the root's stack)
+        let frame = SideMenuStyle.frame(stage, need: need)
+        // The layer fills the window and the box is placed by its frame in it (a fixed-width view alone would be centered by the root's stack)
         return ZStack(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: stage.px(10)) {
-                // The places of the entrance are handed out top-down, as Android composes them: the header first, then
-                // the rows (the order views appear in is not the order they stand in)
-                SideMenuHeader(header: header)
-                    .staggerEntrance(index: 0)
-                // What does not fit scrolls, with its edges fading: the focus brings a row into view. The scroll view reaches
-                // the glow's room beyond the rows, which is clear while rows continue behind that edge (`SideMenuLayer`)
-                FocusScroll(axis: .vertical, fades: FadeEdges(
-                    start: FadeEdge(solid: Self.glowVertical + 16, clear: Self.glowVertical),
-                    end: FadeEdge(solid: Self.glowVertical + 40, clear: Self.glowVertical)), room: duo == nil ? nil : "rows") {
-                    VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
-                        let quick = QuickSettings.rows(appearance, canVibrate: DeviceHardware.interfaceHaptics)
-                        ForEach(Array(quick.enumerated()), id: \.element.id) { index, row in
-                            sideRow(row, place: index + 1) { onStep(row.id, 1) }
-                        }
-                        // No settings row (#179): the start screen's PC settings pill and the top navigation open Settings
-                        if let hidden {
-                            sideRow(SettingRow(
-                                id: Self.hiddenID, tab: .stream, section: "", icon: Symbols.visibility, label: L("shell_side_show_hidden"),
-                                value: .toggle(hidden.showing), help: "", note: hidden.note), place: quick.count + 1) { onStep(Self.hiddenID, 1) }
-                        }
-                        if let own {
-                            DuoSurface { Rectangle().fill(colors.line.color) }.frame(height: stage.px(1)).duoTravel("line-own")
-                                .padding(.vertical, stage.px(14))
-                                .staggerEntrance(index: min(quick.count + 1, Motion.staggerCap))
-                            ForEach(Array(own.rows.enumerated()), id: \.element.id) { index, row in
-                                sideRow(row, place: quick.count + (hidden == nil ? 1 : 2) + index) { onStep(row.id, 1) }
-                            }
-                        }
+            Group {
+                if stage.duo != nil { panel(whole: false) } else {
+                    // The header stays while enough rows are seen under it, else it scrolls with them
+                    ViewThatFits(in: .vertical) {
+                        panel(whole: false)
+                        panel(whole: true)
                     }
-                    // One plate glides between the rows (`SettingRowList`'s `RowGlideHost`), as in Settings
-                    .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
-                        GeometryReader { proxy in
-                            SettingsFocusPlate(focus.focused as? String, anchors, in: proxy)
-                        }
-                    }
-                    .padding(.horizontal, stage.px(14 + Self.glowSide))
-                    .padding(.vertical, stage.px(18 + Self.glowVertical))
                 }
-                .focusable(false)
-                .scrollClipDisabled(duo != nil)
-                .padding(.horizontal, -stage.px(Self.glowSide))
-                .padding(.vertical, -stage.px(Self.glowVertical))
-                .frame(maxHeight: .infinity)
             }
             .onGlassPanel()
-            .padding(.top, stage.px(insets.top))
-            .padding(.bottom, stage.px(insets.bottom))
-            .padding(.leading, stage.px(insets.leading))
-            .padding(.trailing, stage.px(insets.trailing))
+            .padding(.vertical, stage.px(SideMenuStyle.padding))
+            .padding(.horizontal, stage.px(SideMenuStyle.sides(stage)))
             .frame(width: stage.px(frame.width), height: stage.px(frame.height))
             .background {
                 // backdropBlur(haze, 28f, surface3): the panel glass
                 // A tap on the panel stays on it (only a tap beside it reaches the scrim and closes the menu)
+                let shape = RoundedRectangle(cornerRadius: stage.px(SideMenuStyle.radius), style: .continuous)
                 if duo != nil {
-                    // One surface at the edge and floating over the fold: it changes its size and its corners on the way
-                    let shape = RoundedRectangle(cornerRadius: stage.px(style.kind == .box ? style.cornerRadius : 0), style: .continuous)
+                    // One surface in every pose: it changes its size on the way
                     DuoSurface {
                         GlassShape(shape, tint: colors.surface3, role: .panel)
-                            .overlay(alignment: .trailing) { if style.kind == .edge { Rectangle().fill(colors.line.color).frame(width: stage.px(1)) } }
-                            .padding(.leading, style.kind == .edge ? -Self.overhang(frame, stage) : 0)
                             .contentShape(shape)
                             .onTapGesture {}
                     }
                     .duoTravel("panel")
                     .ignoresSafeArea()
-                } else if style.kind == .box {
-                    let shape = RoundedRectangle(cornerRadius: stage.px(style.cornerRadius), style: .continuous)
+                } else {
                     GlassShape(shape, tint: colors.surface3, role: .panel)
                         .contentShape(shape)
                         .onTapGesture {}
-                } else {
-                    GlassShape(Rectangle(), tint: colors.surface3, role: .panel)
-                        .overlay(alignment: .trailing) { Rectangle().fill(colors.line.color).frame(width: stage.px(1)) }
-                        // The glass reaches this far past the left edge, so a panel pulled beyond fully open shows more of
-                        // itself, never a gap
-                        .padding(.leading, -Self.overhang(frame, stage))
-                        .contentShape(Rectangle())
-                        .onTapGesture {}
-                        .ignoresSafeArea()
                 }
             }
             .padding(.leading, stage.px(frame.minX))
@@ -429,9 +377,72 @@ struct SideMenu: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .duoTravels(scene)
-        // `sideEnter` / `sideExit` (``transition(kind:reducedMotion:stage:)``) on the whole layer, which is what the root
+        // `sideEnter` / `sideExit` (``transition(reducedMotion:stage:)``) on the whole layer, which is what the root
         // inserts; none while a drag moves the panel
-        .transition(progress != nil ? .identity : Self.transition(kind: style.kind, reducedMotion: reduceMotion, stage: stage))
+        .transition(progress != nil ? .identity : Self.transition(reducedMotion: reduceMotion, stage: stage))
+    }
+
+    /// The header over the rows, which scroll under it; [whole]: it scrolls with them.
+    private func panel(whole: Bool) -> some View {
+        // The rows that are to be seen under a header that stays
+        let seen = whole ? 0 : CGFloat(SideMenuStyle.leastRows) * stage.targetPx(SettingRowView.compactHeight) + stage.px(18 + 2 * SettingsLayout.rowGap)
+        return VStack(alignment: .leading, spacing: stage.px(10)) {
+            // The places of the entrance are handed out top-down, as Android composes them: the header first, then
+            // the rows (the order views appear in is not the order they stand in)
+            if !whole { SideMenuHeader(header: header).staggerEntrance(index: 0) }
+            // What does not fit scrolls, with its edges fading: the focus brings a row into view. The scroll view reaches
+            // the glow's room beyond the rows, which is clear while rows continue behind that edge (`SideMenuLayer`)
+            FocusScroll(axis: .vertical, fades: FadeEdges(
+                start: FadeEdge(solid: Self.glowVertical + 16, clear: Self.glowVertical),
+                end: FadeEdge(solid: Self.glowVertical + 40, clear: Self.glowVertical)), start: whole ? AnyHashable(QuickSettings.ids()[0]) : nil,
+                room: duo == nil ? nil : "rows") {
+                VStack(alignment: .leading, spacing: stage.px(10)) {
+                    if whole {
+                        SideMenuHeader(header: header).staggerEntrance(index: 0)
+                            .padding(.horizontal, stage.px(Self.glowSide))
+                            .padding(.top, stage.px(Self.glowVertical))
+                    }
+                    rows.padding(.top, whole ? 0 : stage.px(Self.glowVertical))
+                }
+            }
+            .focusable(false)
+            .scrollClipDisabled(duo != nil)
+            .padding(.horizontal, -stage.px(Self.glowSide))
+            .padding(.vertical, -stage.px(Self.glowVertical))
+            .frame(minHeight: seen, idealHeight: seen, maxHeight: .infinity)
+        }
+    }
+
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
+            let quick = QuickSettings.rows(appearance, canVibrate: DeviceHardware.interfaceHaptics)
+            ForEach(Array(quick.enumerated()), id: \.element.id) { index, row in
+                sideRow(row, place: index + 1) { onStep(row.id, 1) }
+            }
+            // No settings row (#179): the start screen's PC settings pill and the top navigation open Settings
+            if let hidden {
+                sideRow(SettingRow(
+                    id: Self.hiddenID, tab: .stream, section: "", icon: Symbols.visibility, label: L("shell_side_show_hidden"),
+                    value: .toggle(hidden.showing), help: "", note: hidden.note), place: quick.count + 1) { onStep(Self.hiddenID, 1) }
+            }
+            if let own {
+                DuoSurface { Rectangle().fill(colors.line.color) }.frame(height: stage.px(1)).duoTravel("line-own")
+                    .padding(.vertical, stage.px(14))
+                    .staggerEntrance(index: min(quick.count + 1, Motion.staggerCap))
+                ForEach(Array(own.rows.enumerated()), id: \.element.id) { index, row in
+                    sideRow(row, place: quick.count + (hidden == nil ? 1 : 2) + index) { onStep(row.id, 1) }
+                }
+            }
+        }
+        // One plate glides between the rows (`SettingRowList`'s `RowGlideHost`), as in Settings
+        .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
+            GeometryReader { proxy in
+                SettingsFocusPlate(focus.focused as? String, anchors, in: proxy)
+            }
+        }
+        .padding(.horizontal, stage.px(14 + Self.glowSide))
+        .padding(.top, stage.px(18))
+        .padding(.bottom, stage.px(18 + Self.glowVertical))
     }
 
     /// How far a drag at [progress] moves the panel from its place: fully off the left edge at 0, a damped pull of at most
@@ -441,37 +452,24 @@ struct SideMenu: View {
         return CGFloat(min(progress - 1, SideMenuSwipe.rubber)) * stage.px(frame.maxX)
     }
 
-    /// How far the edge panel's glass reaches past the left edge: as far as the rubber band pulls it.
-    static func overhang(_ frame: CGRect, _ stage: Stage) -> CGFloat { stage.px(frame.maxX * SideMenuSwipe.rubber) }
-
     /// How far left of its place the panel starts and ends: a tenth of its width.
     static func slideShift(_ stage: Stage) -> CGFloat { -stage.px(width) / 10 }
 
-    /// How blurred the floating box is when it begins to materialise and when it has dissolved, in stage pixels.
+    /// How blurred the box is when it begins to materialise and when it has dissolved, in stage pixels.
     static let materialBlur = 24.0
-    /// The floating box's scale when it begins to materialise from the left edge and when it has gone back into it.
+    /// The box's scale when it begins to materialise from the left edge and when it has gone back into it.
     static let materialScale = 0.9
 
-    /// `sideEnter` / `sideExit` as a transition. The edge panel slides in from a tenth of the width to the left over 560 ms
-    /// (ease-out) with a 280 ms fade, and out over 240 ms (ease-in). The floating glass box materialises from the left
-    /// edge instead: it grows from ``materialScale`` towards the edge, sharpens from ``materialBlur`` and comes the same
-    /// tenth of the width, on the geometry spring, with the fade; it leaves the same way back over 240 ms (ease-in). With
-    /// reduced motion both only fade.
-    static func transition(kind: SideMenuStyle.Kind, reducedMotion: Bool, stage: Stage) -> AnyTransition {
+    /// `sideEnter` / `sideExit` as a transition: the box materialises from the left edge. It grows from ``materialScale`` towards the edge, sharpens from
+    /// ``materialBlur`` and comes a tenth of the width, on the geometry spring, with the fade; it leaves the same way back over 240 ms (ease-in). With reduced
+    /// motion it only fades.
+    static func transition(reducedMotion: Bool, stage: Stage) -> AnyTransition {
         if reducedMotion { return .asymmetric(insertion: fade(Motion.fade), removal: fade(Motion.exit)) }
-        let shift = slideShift(stage)
-        switch kind {
-        case .edge:
-            return .asymmetric(
-                insertion: fade(Motion.fade).combined(with: .offset(x: shift).animation(Motion.out(Motion.popIn))),
-                removal: fade(Motion.exit).combined(with: .offset(x: shift).animation(LayerHost.easeIn(Motion.exit))))
-        case .box:
-            let material = AnyTransition(SideBoxMaterialize(shift: shift, blur: stage.px(materialBlur), scale: materialScale))
-            let spring = SettleSpring(from: 0, to: 1, velocity: 0, began: .now).animation
-            return .asymmetric(
-                insertion: fade(Motion.fade).combined(with: material.animation(spring)),
-                removal: fade(Motion.exit).combined(with: material.animation(LayerHost.easeIn(Motion.exit))))
-        }
+        let material = AnyTransition(SideBoxMaterialize(shift: slideShift(stage), blur: stage.px(materialBlur), scale: materialScale))
+        let spring = SettleSpring(from: 0, to: 1, velocity: 0, began: .now).animation
+        return .asymmetric(
+            insertion: fade(Motion.fade).combined(with: material.animation(spring)),
+            removal: fade(Motion.exit).combined(with: material.animation(LayerHost.easeIn(Motion.exit))))
     }
 
     /// A quick-setting row: its content and temporary local plate enter together, then the shared plate takes over.
@@ -487,7 +485,7 @@ struct SideMenu: View {
     }
 }
 
-/// The floating side menu box materialising from the left edge: scaled down towards the edge, shifted towards it and
+/// The side menu's box materialising from the left edge: scaled down towards the edge, shifted towards it and
 /// blurred until it is there.
 struct SideBoxMaterialize: Transition {
     let shift: CGFloat

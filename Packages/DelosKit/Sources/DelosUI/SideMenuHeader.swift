@@ -154,7 +154,7 @@ struct SideMenuHeader: View {
 
     private func card(_ stats: SideStats) -> some View {
         Group {
-            if duo == nil { besides(stats) } else {
+            if duo == nil { if tight(stats) { stack(stats) } else { besides(stats) } } else {
                 // The closed iPhone Duo has no room for both beside each other in every language
                 if stacked == true { stack(stats) } else {
                     ViewThatFits(in: .horizontal) {
@@ -177,6 +177,12 @@ struct SideMenuHeader: View {
         .duoTravel("playtime", surface: true)
         .padding(.horizontal, stage.px(12))
         .padding(.top, stage.px(22))
+    }
+
+    /// The box could not widen to the two values beside each other (a narrow window).
+    private func tight(_ stats: SideStats) -> Bool {
+        let need = stats.need(stage)
+        return need + 2 * SideMenuStyle.padding > SideMenuStyle.frame(stage, need: need).width + 0.5
     }
 
     private func stack(_ stats: SideStats) -> some View {

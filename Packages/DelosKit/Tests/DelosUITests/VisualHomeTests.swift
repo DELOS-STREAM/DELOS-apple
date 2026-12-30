@@ -52,76 +52,40 @@ import Testing
         Stage(size: CGSize(width: w, height: h), safeArea: safe)
     }
 
-    @Test func theEdgePanelIsDockedLeftAndFullHeightAt680StagePixels() {
-        // Windows too small for the box: phones, iPhone Duo folded, a narrow Split View
-        let sizes: [(Double, Double)] = [(932, 430), (678, 466), (956, 440), (320, 700)]
-        for size in sizes {
-            let s = stage(size.0, size.1)
-            let style = SideMenuStyle(device: .window, stage: s)
-            #expect(style.kind == .edge)
-            let frame = style.frame(s)
-            #expect(frame.minX == 0 && frame.minY == 0)
-            #expect(frame.width == 680 && frame.height == s.height)
-            #expect(abs(s.px(frame.width) - 680 * s.scale) < 1e-9)
+    /// The iPad's box is where it was before there was only one side menu: 48 beyond the deeper of the bars, the same on three sides.
+    @Test func theIPadsBoxKeepsItsPlace() {
+        let safe = EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0)
+        for size in [(2752.0, 2064.0), (2064, 2752), (1920, 1080)] {
+            let s = stage(size.0, size.1, safe: safe), bar = max(s.safe.top, s.safe.bottom)
+            let box = SideMenuStyle.frame(s)
+            #expect(box.origin == CGPoint(x: 48 + bar, y: 48 + bar) && box.width == 680 && abs(s.height - box.maxY - 48 - bar) < 1e-9)
         }
     }
 
-    @Test func theEdgePanelReachesUnderTheSafeAreaAndItsContentKeepsClear() {
-        let s = stage(932, 430, safe: EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59))
-        let style = SideMenuStyle(device: .window, stage: s)
-        #expect(style.kind == .edge)
-        let frame = style.frame(s)
-        #expect(frame.minX == 0 && frame.minY == 0 && frame.height == s.height)
-        #expect(frame.width == 680 + s.safe.leading)
-        #expect(style.contentInsets(s).leading == 40 + s.safe.leading && style.contentInsets(s).top == ScreenInsets.gapTop + s.safe.top
-                && style.contentInsets(s).bottom == ScreenInsets.gapBottom + s.safe.bottom)
-    }
-
-    @Test func theBoxFloatsWithTheSameGapOnThreeSidesMeasuredOnTheScreen() {
-        // A status bar on top and a home indicator below must not make those gaps larger than the left one
-        let safes = [EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0), EdgeInsets(top: 0, leading: 0, bottom: 28, trailing: 0),
-                     EdgeInsets(top: 24, leading: 20, bottom: 20, trailing: 20)]
-        let sizes: [(Double, Double)] = [(2752, 2064), (2064, 2752), (1920, 1080)]
-        for size in sizes {
-            for safe in safes {
-                let s = stage(size.0, size.1, safe: safe)
-                let style = SideMenuStyle(device: .window, stage: s)
-                #expect(style.kind == .box)
-                let frame = style.frame(s)
-                #expect(frame.width == 680)
-                let left = frame.minX, top = frame.minY, bottom = s.height - frame.maxY
-                #expect(abs(left - top) < 1e-9 && abs(top - bottom) < 1e-9)
-                // Clear of every safe area, by the inset at least
-                let least = SideMenuStyle.inset - 1e-9
-                #expect(left - s.safe.leading >= least && top - s.safe.top >= least && bottom - s.safe.bottom >= least)
+    /// An iPhone's camera cutout moves the box aside and costs no height; the hint bar lies free under it.
+    @Test func onAPhoneTheBoxStandsBesideTheIslandAndAboveTheHints() {
+        for size in [(956.0, 440.0), (932, 430), (844, 390), (667, 375), (678, 466)] {
+            for leading in [0.0, 59] {
+                let s = stage(size.0, size.1, safe: EdgeInsets(top: 0, leading: leading, bottom: 21, trailing: leading)), box = SideMenuStyle.frame(s)
+                #expect(abs(box.minY - 48 - s.safe.bottom) < 1e-9 && abs(box.minX - 48 - max(s.safe.leading, s.safe.bottom)) < 1e-9)
+                // A wide stage has the hints at the right, away from the box
+                let foot = s.compact ? ScreenInsets.footerContent(.hintBar, safeBottom: s.safe.bottom) : s.safe.bottom
+                #expect(abs(s.height - box.maxY - foot - 48) < 1e-9)
+                #expect(box.height > 400, "\(size)")
             }
         }
     }
 
-    @Test func theBoxIsForALargeWindowAndTheTVOnly() {
-        let wide = stage(1920, 1080), phone = stage(932, 430), narrow = stage(320, 700)
-        #expect(SideMenuStyle(device: .tv, stage: wide).kind == .box)
-        #expect(SideMenuStyle(device: .tv, stage: phone).kind == .box)
-        #expect(SideMenuStyle(device: .window, stage: wide).kind == .box)
-        #expect(SideMenuStyle(device: .window, stage: narrow).kind == .edge)
-        #expect(SideMenuStyle(device: .window, stage: phone).kind == .edge)
-    }
-
-    /// The window decides, not the device: iPhone Duo's outer display is a phone's window, its inner display an iPad's,
-    /// and a fold or unfold changes the menu with the window (the iPad's half of a Split View keeps the box, a third not).
-    @Test func iPhoneDuoGetsTheEdgePanelFoldedAndTheBoxUnfolded() {
-        let outer = stage(678, 466), inner = stage(951, 669)
-        #expect(SideMenuStyle(device: .window, stage: outer).kind == .edge)
-        #expect(SideMenuStyle(device: .window, stage: inner).kind == .box)
-        #expect(SideMenuStyle(device: .window, stage: stage(683, 1032)).kind == .box)
-        #expect(SideMenuStyle(device: .window, stage: stage(1133, 744)).kind == .box)
-        #expect(SideMenuStyle(device: .window, stage: stage(956, 440)).kind == .edge)
+    @Test func aNarrowWindowNarrowsTheBox() {
+        for size in [(320.0, 700.0), (375, 1000), (507, 1000)] {
+            let s = stage(size.0, size.1, safe: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0)), box = SideMenuStyle.frame(s, need: 900)
+            #expect(box.maxX <= s.width - 48 + 1e-9 && box.width >= 0.6 * s.width, "\(size)")
+        }
     }
 
     @Test func aTVStageKeepsTheBoxInsideItsTitleSafeArea() {
-        let s = TestPanels.appleTV()
-        let frame = SideMenuStyle(device: .tv, stage: s).frame(s)
-        #expect(frame.minX > s.safe.leading && frame.minY > s.safe.top && frame.maxY < s.height - s.safe.bottom)
+        let s = TestPanels.appleTV(), frame = SideMenuStyle.frame(s, tv: true), gap = 48 + max(s.safe.leading, s.safe.top, s.safe.bottom)
+        #expect(frame.minX == gap && frame.minY == gap && abs(s.height - frame.maxY - gap) < 1e-9, "the same on three sides")
     }
 
     @Test func thePanelSlidesInFromATenthOfItsWidthToTheLeft() {
@@ -129,26 +93,16 @@ import Testing
         #expect(SideMenu.slideShift(s) == -68)
         #expect(abs(SideMenu.slideShift(stage(2560, 1440)) - -68 * stage(2560, 1440).scale) < 1e-9)
         // `AnyTransition` is opaque: every motion must at least build
-        for kind in [SideMenuStyle.Kind.edge, .box] {
-            _ = SideMenu.transition(kind: kind, reducedMotion: false, stage: s)
-            _ = SideMenu.transition(kind: kind, reducedMotion: true, stage: s)
-        }
+        for reduced in [false, true] { _ = SideMenu.transition(reducedMotion: reduced, stage: s) }
     }
 
     @Test func aDraggedPanelLeavesTheScreenAtZeroAndIsPulledAtMostTheRubberBandPastOpen() {
         let s = stage(1920, 1080, safe: EdgeInsets(top: 0, leading: 40, bottom: 0, trailing: 0))
-        for device in [SideMenuStyle.Device.window] {
-            let frame = SideMenuStyle(device: device, stage: s).frame(s)
-            #expect(SideMenu.dragOffset(nil, frame: frame, stage: s) == 0)
-            #expect(SideMenu.dragOffset(1, frame: frame, stage: s) == 0)
-            #expect(abs(SideMenu.dragOffset(0, frame: frame, stage: s) + frame.maxX) < 1e-9, "fully off the left edge")
-            #expect(abs(SideMenu.dragOffset(2, frame: frame, stage: s) - frame.maxX * SideMenuSwipe.rubber) < 1e-9)
-        }
-        // The edge panel's glass reaches as far past the edge as the pull goes
-        let phone = stage(932, 430, safe: EdgeInsets(top: 0, leading: 40, bottom: 0, trailing: 0))
-        let edge = SideMenuStyle(device: .window, stage: phone).frame(phone)
-        #expect(SideMenuStyle(device: .window, stage: phone).kind == .edge)
-        #expect(abs(SideMenu.overhang(edge, phone) - phone.px(edge.maxX * SideMenuSwipe.rubber)) < 1e-9)
+        let frame = SideMenuStyle.frame(s)
+        #expect(SideMenu.dragOffset(nil, frame: frame, stage: s) == 0)
+        #expect(SideMenu.dragOffset(1, frame: frame, stage: s) == 0)
+        #expect(abs(SideMenu.dragOffset(0, frame: frame, stage: s) + frame.maxX) < 1e-9, "fully off the left edge")
+        #expect(abs(SideMenu.dragOffset(2, frame: frame, stage: s) - frame.maxX * SideMenuSwipe.rubber) < 1e-9)
     }
 }
 

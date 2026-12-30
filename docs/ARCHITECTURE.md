@@ -411,11 +411,20 @@ capsule; Settings, Profile and Devices take each other's place on the stack; the
 row reaches them. On those screens and on the start screen (`hasSideMenu`), the left menu button opens the side menu
 (`SideMenu`, Android's `SideMenuLayer`): its header at the top (`SideMenuHeader`, the same on every side: `SideHeader` has a picture, a name, a line with its live dot, `SideLine`, and a card with up to two readings, `SideStats`; the PC and PlayStation sides show the profile, the connected PC's `SidePCState`, and the profile's whole streaming time and last stream, `PlaytimeStore.total`, read as the menu opens). The panel widens to its readings, and one that comes while the menu is open opens its room. It takes every
 command while it is open, and B, the menu button or a tap beside it closes it. The quick settings (theme, background, sounds, haptics) are its first rows on every side, a side's own rows follow under a rule (`SideMenu.Own`), and the hint for A follows the focused row: Change or Select; the rows scroll
-(`FocusScroll` with edge fades) where the stage is too short, the panel is 680 px wide (glass, `panel` role), docked to the left edge at full height (`SideMenuStyle`: on iPad, the Mac and Apple TV it is a floating box instead, with continuous 40 px corners and the same gap to the left, top and bottom edges of the screen, `SideMenuStyle.gap`: 48 px beyond the deepest of the three safe areas, so a status bar or the home indicator does not make one gap larger; iPhone and a narrow iPad or Mac window keep the edge panel). The edge panel arrives from
-a tenth of its width to its left (`sideEnter`: 560 ms ease-out with a 280 ms fade; it leaves over 240 ms ease-in); the
-floating glass box materialises from the left edge instead (`SideBoxMaterialize`: from 90 % scale anchored at the left edge,
-a tenth of the width to the left and blurred by 24 px, on the geometry spring of damping ratio 0.8 and stiffness 190, with
-the 280 ms fade; it goes back the same way over 240 ms ease-in); both only fade with reduced motion. It lies over the root's
+(`FocusScroll` with edge fades) where the stage is too short, the menu is one rounded glass box on every device (`SideMenuStyle`, `panel` role, 680 px wide, continuous 40 px corners; owner, 2026-12-30). Its gaps:
+
+| Edge | Gap, stage px |
+|---|---|
+| Top and bottom | 48 beyond the deeper of the two safe areas, the same on both |
+| Left | 48 beyond the deepest of the left, top and bottom safe areas: a camera cutout costs no height |
+| Bottom, on a compact stage in a small window | 48 above the hint bar's glyphs, which reach under the box there |
+| Right | At least 48 |
+| Apple TV | The same on the left, at the top and at the bottom: 48 beyond the deepest of the three title-safe margins |
+
+Beside iPhone Duo's rail it has the content's margin instead. The header stays over the rows while two and a half of them are seen under it, else it scrolls with
+them, and the focus on the first row brings it back (`FocusScroll.start`). Its two readings stand one under the other where the box cannot widen to them.
+The box materialises from the left edge (`SideBoxMaterialize`: from 90 % scale anchored at the left edge, a tenth of the width to the left and blurred by 24 px,
+on the geometry spring of damping ratio 0.8 and stiffness 190, with the 280 ms fade; it goes back the same way over 240 ms ease-in); with reduced motion it only fades. It lies over the root's
 scrim (`LayerScrim`: the scrim token, fading in over 420 ms, out over 240 ms),
 while the screen behind it blurs by 6 stage pixels (`LayerBackdropBlur`, also behind dialogs; the context menu's scrim only
 dims). One plate glides between its rows, as in Settings. The top navigation wraps from the last button to the first; while
@@ -427,7 +436,7 @@ Touch opens the side menu with a drag in from the left edge, and the panel follo
 edge (`SideMenuEdgeStrip`, only that strip takes the touch) and goes more sideways than up or down past a 10 pt slop takes
 the menu; the panel's offset, the scrim's opacity and the screen's blur then show the drag's progress (0 closed, 1 open,
 the travel measured against the panel's width) instead of their transitions, damped past fully open to at most 6 % of the
-width (the edge panel's glass reaches that far past the left edge, so no gap shows). On release, 600 pt/s or faster goes
+width. On release, 600 pt/s or faster goes
 the way the finger moves; otherwise the menu opens past 40 % of the width and springs back below it, on the geometry spring
 from the finger's speed; a drag to the left on the open menu (the scrim or the panel) closes it by the same rules, and a
 new drag catches a settling panel where it is. While a drag owns the menu, the menu button and B wait for it to settle.

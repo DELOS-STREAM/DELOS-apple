@@ -1420,7 +1420,9 @@ struct SettingRowView: View {
 
     /// The row's name on its own line (a one-line row centres its value on it).
     /// The row's least height: a compact (attached) row's, one with impact chips, or the usual one.
-    private func rowMinHeight(compact: Bool) -> CGFloat { stage.targetPx(compact ? 80 : row.impact != nil ? 120 : 92) }
+    /// A compact row's least height, stage pixels.
+    static let compactHeight = 80.0
+    private func rowMinHeight(compact: Bool) -> CGFloat { stage.targetPx(compact ? Self.compactHeight : row.impact != nil ? 120 : 92) }
 
     /// The name: a switch's or a chevron's row never stacks, so its long name wraps beside it on up to two lines (RowValueFit.nameLines;
     /// Rows.kt `nameLine`); the rest keep one line that scrolls while focused.

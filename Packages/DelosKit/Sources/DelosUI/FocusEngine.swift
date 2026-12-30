@@ -656,6 +656,8 @@ struct FocusScroll<Content: View>: View {
     /// Where the focused item's start rests, stage pixels from the viewport's start (the home row's anchor, Android
     /// `AnchorBringIntoView`); nil centres it.
     var anchor: Double?
+    /// The first item under a head that scrolls along: with the focus on it the content's start shows, as far as the item is then whole in view.
+    var start: AnyHashable?
     /// Its name among what travels between iPhone Duo's layouts (``DuoRoom``).
     var room: String?
     @ViewBuilder let content: () -> Content
@@ -716,7 +718,15 @@ struct FocusScroll<Content: View>: View {
                 .onChange(of: anchor, initial: true) { _, now in reveal.anchor = now }
                 .onAppear {
                     let glide = glide, horizontal = axis == .horizontal, unit = stage.scale
-                    reveal.attach { id, frame, anchor, animated in
+                    reveal.attach { [start] id, frame, anchor, animated in
+                        if let start, id == start {
+                            let view = glide.viewport
+                            let end = frame.map { Double(glide.geometry.offset) + Double(horizontal ? $0.maxX - view.minX : $0.maxY - view.minY) } ?? 0.0
+                            if end <= (horizontal ? view.width : view.height) {
+                                if animated, !reducedMotion { glide.glide(to: 0, unit: unit) } else { glide.stop(); glide.jump(to: 0) }
+                                return
+                            }
+                        }
                         guard animated, !reducedMotion, let frame else {
                             glide.stop()
                             let jump = { (frame: CGRect, anchor: Double) in
