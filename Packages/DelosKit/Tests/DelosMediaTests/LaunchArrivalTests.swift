@@ -32,36 +32,32 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
     }
 
     @Test func theNumbersAreAndroids() {
-        #expect(LaunchArrival.activateAt == 0.30 && LaunchArrival.settleStart == 0.68)
-        #expect(LaunchArrival.initialZoom == 1.18 && LaunchArrival.decay == 6)
-        #expect(LaunchArrival.springDamping == 3.8 && LaunchArrival.springFrequency == 15)
+        #expect(LaunchArrival.activateAt == 0.30 && LaunchArrival.settleStart == 0.36)
+        #expect(LaunchArrival.initialZoom == 1.18 && LaunchArrival.decay == 4)
+        #expect(LaunchArrival.springDamping == 2.2 && LaunchArrival.springFrequency == 17)
         #expect(LaunchArrival.squish == 0.10 && LaunchArrival.springZoom == 0.025)
         #expect(LaunchArrival.warp == 70 && LaunchArrival.blur == 20 && LaunchArrival.chromatic == 9)
     }
 
-    @Test func thePictureWaitsZoomedAndBlurredUntilTheLateAperture() {
-        for opening in [0, 0.25, 0.5, 0.68] {
+    @Test func thePictureWaitsZoomedAndBlurredUntilTheAperture() {
+        for opening in [0, 0.2, 0.36] {
             expectPose(opening, [1.18, 1.18, 0, 0, 20, 0], tolerance: 1e-6)
         }
     }
 
-    /// The vectors of Android's `LaunchArrivalTest.arrivalMatchesTheApprovedVisibleSpringPose`, same tolerance.
-    @Test func theSpringMatchesAndroidsApprovedPose() {
-        expectPose(0.72, [1.2326705, 1.0984540, 0.005695637, 41.533218, 16.532829, 2.9644082], tolerance: 0.0002)
-        expectPose(0.76, [1.0706805, 1.1196314, -0.002121894, -15.473235, 11.156508, 4.714538], tolerance: 0.0002)
-    }
-
-    /// Android's formula evaluated in double precision at further points of the settling.
+    /// Android's formula evaluated in double precision at points of the settling.
     @Test func theSettlingMatchesAndroidsFormula() {
-        expectPose(0.75, [1.1037842, 1.1172900, -0.0005819, -4.2436725, 12.4480186, 4.3913574], tolerance: 1e-5)
-        expectPose(0.8, [1.0424162, 1.0737775, -0.0014122, -10.2980331, 6.8509496, 5.3018244], tolerance: 1e-5)
-        expectPose(0.9, [1.0077224, 1.0192876, -0.0005461, -3.9825537, 1.6567582, 3.2794117], tolerance: 1e-5)
-        expectPose(0.99, [1.0001957, 1.0000572, 0.0000066, 0.0484646, 0.0121257, 0.0082108], tolerance: 1e-5)
+        expectPose(0.44, [1.2561182, 1.1083258, 0.0062001, 45.2115446, 18.1959198, 2.9644081], tolerance: 1e-5)
+        expectPose(0.52, [1.0617191, 1.1804834, -0.0049568, -36.1454758, 14.7151776, 4.7145383], tolerance: 1e-5)
+        expectPose(0.68, [1.1084243, 1.0517705, 0.0025514, 18.6055289, 8.1201170, 4.9393047], tolerance: 1e-5)
+        expectPose(0.8, [1.0212811, 1.0568418, -0.0016288, -11.8776073, 4.7945896, 3.2794117], tolerance: 1e-5)
+        expectPose(0.9, [1.0430897, 1.0141413, 0.0013604, 9.9203809, 2.7745170, 1.4283319], tolerance: 1e-5)
+        expectPose(0.99, [1.0000214, 1.0001044, -0.0000040, -0.0290274, 0.0081384, 0.0005729], tolerance: 1e-5)
     }
 
     @Test func theDisplacementReversesWhileZoomAndFocusSettle() {
-        let first = LaunchArrival.pose(opening: 0.72), rebound = LaunchArrival.pose(opening: 0.76)
-        let next = LaunchArrival.pose(opening: 0.84)
+        let first = LaunchArrival.pose(opening: 0.44), rebound = LaunchArrival.pose(opening: 0.52)
+        let next = LaunchArrival.pose(opening: 0.68)
         #expect(first.warp > 0 && rebound.warp < 0 && next.warp > 0)
         #expect(first.scaleX > first.scaleY && rebound.scaleX < rebound.scaleY)
         #expect(abs(next.warp) < abs(first.warp))
@@ -90,10 +86,10 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
     }
 
     @Test func aRunCountsItsOpeningOnTheRenderersClock() {
-        let run = ArrivalRun(start: 10, duration: 2.2)
+        let run = ArrivalRun(start: 10, duration: 1.7)
         #expect(run.opening(at: 10) == 0)
-        #expect(abs(run.opening(at: 11.1) - 0.5) < 1e-12)
-        #expect(run.opening(at: 12.21) >= 1)
+        #expect(abs(run.opening(at: 10.85) - 0.5) < 1e-12)
+        #expect(run.opening(at: 11.71) >= 1)
         #expect(run.opening(at: 9) < 0)
         #expect(ArrivalRun(start: 10, duration: 0).opening(at: 10) == 1)
     }
@@ -175,7 +171,7 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
 
     /// Spring poses (blur taken out, which the mip levels do): warp, skew, squash and the RGB split on the GPU agree with
     /// the CPU reference within 0.012 per channel (two 8-bit steps: the RGB texture and the target).
-    @Test(arguments: [0.72, 0.76, 0.8, 0.9])
+    @Test(arguments: [0.44, 0.52, 0.68, 0.9])
     func theSpringPoseAgreesWithTheCPUReference(opening: Double) throws {
         let drawer = try #require(MetalFrameDrawer())
         let (buffer, source, conversion) = try pattern()
@@ -203,10 +199,24 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
         let conversion = ColorConversion(matrix: .bt709, range: .full)
         let plain = try draw(drawer, buffer, conversion: conversion, arrival: nil)
         #expect(plain[0].y < 0.02 && plain[1].y > 0.98)
-        let blurred = try draw(drawer, buffer, conversion: conversion, arrival: LaunchArrival.pose(opening: 0.6))
+        let blurred = try draw(drawer, buffer, conversion: conversion, arrival: LaunchArrival.pose(opening: 0.3))
         for (x, y) in [(10, 10), (31, 32), (50, 20), (5, 60)] {
             #expect(distance(blurred[y * size + x], SIMD3(repeating: 0.5)) < 0.03)
         }
+    }
+
+    /// The small level is magnified smoothly: a hard edge becomes a slope without the corners that show the level's texels as squares.
+    @Test func theBlurShowsNoSquares() throws {
+        let drawer = try #require(MetalFrameDrawer())
+        let buffer = try PixelBuffers.make(
+            width: size, height: size, format: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+            luma: { x, _ in x < 32 ? 0 : 255 }, chroma: { _, _ in (128, 128) })
+        var pose = ArrivalPose.identity
+        pose.blur = 13
+        let row = try draw(drawer, buffer, conversion: ColorConversion(matrix: .bt709, range: .full), arrival: pose)[(32 * size)..<(33 * size)].map(\.y)
+        let bends = zip(zip(row, row.dropFirst()), row.dropFirst(2)).map { abs($0.0 - 2 * $0.1 + $1) }
+        #expect(row[0] < 0.05 && row[size - 1] > 0.95)
+        #expect(bends.max()! < 0.025, "\(bends.max()!)")
     }
 
     /// The identity pose through the pass is the plain picture (8-bit target and texture).
@@ -272,17 +282,17 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
         let s = try setup()
         defer { s.pipeline.invalidate() }
         s.clock.set(1)
-        s.pipeline.startArrival(duration: 2.2)
+        s.pipeline.startArrival(duration: 1.7)
         // Under the opaque tunnel the picture is not drawn again
-        #expect(tick(s, at: 1 + 0.25 * 2.2) == s.plain)
+        #expect(tick(s, at: 1 + 0.25 * 1.7) == s.plain)
         // From 30 % on, before the tunnel opens, every refresh draws the last frame posed (zoomed, blurred, then settling)
-        let waiting = try #require(tick(s, at: 1 + 0.35 * 2.2))
+        let waiting = try #require(tick(s, at: 1 + 0.35 * 1.7))
         #expect(waiting != s.plain)
-        let settling = try #require(tick(s, at: 1 + 0.76 * 2.2))
+        let settling = try #require(tick(s, at: 1 + 0.76 * 1.7))
         #expect(settling != s.plain && settling != waiting)
         // At the end the picture is drawn plainly once more: byte for byte the picture without the arrival
-        #expect(tick(s, at: 1 + 2.2) == s.plain)
-        #expect(tick(s, at: 1 + 2.3) == s.plain)
+        #expect(tick(s, at: 1 + 1.7) == s.plain)
+        #expect(tick(s, at: 1 + 1.8) == s.plain)
     }
 
     /// Where no tunnel hides the picture it moves from the start of the opening.
@@ -290,19 +300,19 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
         let s = try setup()
         defer { s.pipeline.invalidate() }
         s.clock.set(1)
-        s.pipeline.startArrival(duration: 2.2, hidden: false)
-        #expect(tick(s, at: 1 + 0.01 * 2.2) != s.plain)
-        #expect(tick(s, at: 1 + 2.2) == s.plain)
+        s.pipeline.startArrival(duration: 1.7, hidden: false)
+        #expect(tick(s, at: 1 + 0.01 * 1.7) != s.plain)
+        #expect(tick(s, at: 1 + 1.7) == s.plain)
     }
 
     @Test func aCancelledArrivalShowsThePlainPictureAtTheNextRefresh() throws {
         let s = try setup()
         defer { s.pipeline.invalidate() }
         s.clock.set(1)
-        s.pipeline.startArrival(duration: 2.2)
-        #expect(tick(s, at: 1 + 0.7 * 2.2) != s.plain)
+        s.pipeline.startArrival(duration: 1.7)
+        #expect(tick(s, at: 1 + 0.6 * 1.7) != s.plain)
         s.pipeline.cancelArrival()
-        #expect(tick(s, at: 1 + 0.71 * 2.2) == s.plain)
+        #expect(tick(s, at: 1 + 0.61 * 1.7) == s.plain)
     }
 
     @Test func withoutAnArrivalNothingChanges() throws {

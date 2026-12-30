@@ -161,12 +161,12 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
         t.streamRuns()
         t.update(at: 110)
         #expect(t.phase == .opening(since: 110))
-        #expect(abs(t.opening(at: 110 + 1.1) - 0.5) < 1e-9)
+        #expect(abs(t.opening(at: 110 + 0.85) - 0.5) < 1e-9)
         // The line reaches its end as the opening begins, before it has faded
-        #expect(t.progress(at: 110 + 2.2 * 0.1) < 1 && abs(t.progress(at: 110 + 2.2 * LaunchLook.lineFullAt) - 1) < 1e-9)
-        t.update(at: 110 + 2.19)
+        #expect(t.progress(at: 110 + 1.7 * 0.1) < 1 && abs(t.progress(at: 110 + 1.7 * LaunchLook.lineFullAt) - 1) < 1e-9)
+        t.update(at: 110 + 1.69)
         #expect(t.isActive)
-        t.update(at: 110 + 2.2)
+        t.update(at: 110 + 1.7)
         #expect(t.phase == .done && !t.isActive)
         #expect(t.opening(at: 200) == 1)
     }
@@ -182,7 +182,7 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
         #expect(t.phase == .done)
     }
 
-    /// The renderer's arrival starts once, at the update that begins the exit, and lasts the exit's 2.2 s.
+    /// The renderer's arrival starts once, at the update that begins the exit, and lasts the exit's 1.7 s.
     @Test func theArrivalStartsWithTheExitAndLastsItsTime() {
         var t = timeline()
         var starts: [Double] = []
@@ -197,10 +197,10 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
         t.streamRuns()
         update(101.5)
         #expect(t.phase == .opening(since: 101.5))
-        #expect(starts == [2.2])
+        #expect(starts == [1.7])
         update(102)
-        update(101.5 + 2.2)
-        #expect(t.phase == .done && starts == [2.2])
+        update(101.5 + 1.7)
+        #expect(t.phase == .done && starts == [1.7])
     }
 
     /// Reduced motion has no arrival: the picture is shown as it is while the plain fades run.
@@ -233,7 +233,7 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
     }
 
     @Test func theNumbersAreAndroids() {
-        #expect(LaunchLook.openingSeconds == 2.2 && LaunchLook.reducedOpeningSeconds == 0.5)
+        #expect(LaunchLook.openingSeconds == 1.7 && LaunchLook.reducedOpeningSeconds == 0.5)
         #expect(LaunchLook.lineSeconds == 1.2)
         #expect(LaunchLook.renderScale == 0.6)
     }
@@ -358,7 +358,7 @@ private final class ArrivalRecorder: VideoRenderer, @unchecked Sendable {
         try await wait(upTo: 600) { !director.isActive }
         #expect(!director.isActive)
         // No view drew the tunnel here: the calm scene stands in, and the picture is seen from the start
-        #expect(renderer.recorded == ["start 2.2 hidden false"])
+        #expect(renderer.recorded == ["start 1.7 hidden false"])
     }
 
     /// A scene stopped before its exit ended (the stream failed or is being left) ends the arrival with it.

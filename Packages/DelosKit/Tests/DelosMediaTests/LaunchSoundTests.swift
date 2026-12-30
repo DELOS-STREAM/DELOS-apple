@@ -22,9 +22,9 @@ import Testing
         let hold = LaunchSound.hold()
         var fade = LaunchFade()
         hold.connected(at: 0)
-        // The exit's 2.2 s in 440 packets
-        let heard = play(&fade, packets: 460, channels: channels) { hold.opening(Double($0) / 440, from: 0.36) }
-        #expect(heard[..<(158 * 240)].allSatisfy { $0 == 0 })
+        // The exit's 1.7 s in 340 packets
+        let heard = play(&fade, packets: 360, channels: channels) { hold.opening(Double($0) / 340, from: 0.36) }
+        #expect(heard[..<(122 * 240)].allSatisfy { $0 == 0 })
         #expect(heard.last == 1)
         #expect(zip(heard, heard.dropFirst()).allSatisfy { $1 >= $0 && $1 - $0 < 0.001 })
         // Half way it is half as loud: 10 dB below
