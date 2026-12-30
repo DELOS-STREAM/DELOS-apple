@@ -499,7 +499,8 @@ struct OverviewViewer: View {
             Task { @MainActor in slid = false }
         }
         if reduced { commit(); return }
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.92)) { track.offset = distance } completion: { commit() }
+        // Where nothing animates, SwiftUI may commit before it makes the change
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.92)) { if video.slideCommitting { track.offset = distance } } completion: { commit() }
     }
 
     /// Both pointer and controller browsing use one transaction, including focus migration. [slid]: a swipe has already

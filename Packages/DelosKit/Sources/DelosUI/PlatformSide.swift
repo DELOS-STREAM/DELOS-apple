@@ -106,6 +106,10 @@ final class ShellSide {
     var active = PlatformSide.pc
     /// Counts the swipes: one that was ended moves and settles nothing any more.
     @ObservationIgnored private var turn = 0
+    /// How a let-go swipe glides: the change, then what follows once it has come to rest (a test gives its own).
+    @ObservationIgnored var glide: @MainActor (Animation, @escaping @MainActor () -> Void, @escaping @MainActor () -> Void) -> Void = { animation, change, done in
+        withAnimation(animation, change, completion: done)
+    }
     /// What a let-go swipe does as it comes to rest; nil while none settles.
     @ObservationIgnored private var landing: (@MainActor () -> Void)?
     /// Where a touch swipe between the start screen's pages is, in pages of ``PlatformSide/shown``, while the finger moves it or it settles; nil
@@ -139,7 +143,8 @@ final class ShellSide {
             land(PlatformSide.shown[WorldSwipe.wrapped(page, PlatformSide.shown.count)])
             endSwipe()
         }
-        withAnimation(animation) { swipe = Double(page) } completion: { [weak self] in if let self, own == turn { landSwipe() } }
+        // Where nothing animates, SwiftUI may say that it is done before it makes the change: that swipe has landed and moves no more
+        glide(animation, { [weak self] in if let self, own == turn { swipe = Double(page) } }, { [weak self] in if let self, own == turn { landSwipe() } })
     }
 
     /// A swipe that settles is at its page now: nothing may wait for an animation nobody sees.
