@@ -8,11 +8,9 @@ enum LaunchLook {
     static let renderScale = 0.6
     /// How long the shell stands before the next start's tunnel is made ready (`Shell.kt · TUNNEL_AHEAD_MS`).
     static let tunnelAheadSeconds = 2.0
-    /// The exit: 2.2 s, 0.5 s with reduced motion.
-    static let openingSeconds = 2.2
+    /// The exit: 1.7 s, 0.5 s with reduced motion.
+    static let openingSeconds = 1.7
     static let reducedOpeningSeconds = 0.5
-    /// Where the exit's first leg ends (`LaunchArrival.READY_CHECK_AT`): the second leg runs on from here.
-    static let openingCheckpoint = 0.6
     /// Each connection line is told this long at least.
     static let lineSeconds = 1.2
     /// The information block fades during the first 34 % of the exit.
@@ -25,7 +23,7 @@ enum LaunchLook {
     static let exitSurge = 8.0
     /// Of the exit, where the picture begins to open out of the black far end; how it grows, and half its soft edge in heights of the screen.
     static let opensAt = 0.36
-    static let opensPower = 1.8
+    static let opensPower = 1.2
     static let openingEdge = 0.16
     /// How far the ring fills in the library's own part of the launch before the stream takes over, and how long that takes.
     static let handoffProgress = 0.3

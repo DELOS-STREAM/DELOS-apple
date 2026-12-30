@@ -90,6 +90,37 @@ import Testing
         #expect(LaunchLook.infoAlpha(opening: LaunchLook.opensAt) == 0, "the information is gone before")
     }
 
+    /// The share of the picture that shows at [opening].
+    private func shown(_ opening: Double, _ aspect: Double) -> Double {
+        var sum = 0.0
+        for y in 0..<36 {
+            for x in 0..<64 {
+                let radius = hypot(((Double(x) + 0.5) / 64 - 0.5) * aspect, (Double(y) + 0.5) / 36 - 0.5)
+                sum += 1 - LaunchLook.cover(opening: opening, radius: radius, aspect: aspect)
+            }
+        }
+        return sum / (64 * 36)
+    }
+
+    /// The picture is already moving in the first hole that shows it, and rests only when the hole is whole (`HyperspaceConfigTest.kt`).
+    @Test(arguments: [4.0 / 3, 16.0 / 9, 20.0 / 9]) func theSpringLastsAsLongAsTheHoleOpens(aspect: Double) throws {
+        #expect(LaunchArrival.settleStart == LaunchLook.opensAt)
+        let steps = (0...1000).map { step in
+            let opening = Double(step) / 1000
+            return (opening: opening, shown: shown(opening, aspect), pose: LaunchArrival.pose(opening: opening))
+        }
+        for part in [0.02...0.15, 0.15...0.4, 0.4...0.7, 0.7...0.95] {
+            let swing = steps.filter { part.contains($0.shown) }.map { abs($0.pose.warp) }.max() ?? 0
+            #expect(Double(swing) > 0.1 * LaunchArrival.warp, "\(part): \(swing)")
+        }
+        let first = try #require(steps.first { $0.shown > 0.005 }), half = try #require(steps.first { $0.shown >= 0.5 })
+        #expect(abs(first.pose.warp) + first.pose.chromatic > 1, "it moves in the first hole")
+        #expect(steps[1000].pose == .identity)
+        // Half open its colours are still wide and its focus is not there yet
+        #expect(half.pose.chromatic > 0.7 * steps.map(\.pose.chromatic).max()! && Double(half.pose.blur) > 0.2 * LaunchArrival.blur)
+        #expect(LaunchArrival.activateAt < steps.first { $0.shown > 0 }!.opening, "drawn before it is seen")
+    }
+
     @Test func theTravelGoesOnWithoutAJumpWhenTheExitBegins() {
         let run = LaunchTunnelRun(travel: 0, smoothed: 1)
         var time = 0.0
@@ -101,9 +132,10 @@ import Testing
         for _ in 0...30 { time += 1.0 / 60; last = travel(0) }
         let pace = LaunchTravel.speed(progress: 1) / 60
         var last0 = pace * 0.99
-        for i in 1...132 {
+        let frames = Int(LaunchLook.openingSeconds * 60)
+        for i in 1...frames {
             time += 1.0 / 60
-            let now = travel(Double(i) / 132), step = now - last
+            let now = travel(Double(i) / Double(frames)), step = now - last
             #expect(step >= last0 * 0.999 && step < pace * 4, "\(i): it only ever grows: \(step)")
             last0 = step
             if i == 1 { #expect(abs(step - pace) < pace * 0.1, "the exit begins at the tunnel's own speed") }
@@ -287,7 +319,7 @@ import VideoToolbox
         let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DELOS_ARRIVAL_SHOTS"] ?? ""), width = 1920, height = 1080
         let picture = try testPicture(width: width, height: height), drawer = try #require(MetalFrameDrawer())
         let conversion = try #require(ColorConversion(pixelBuffer: picture))
-        for opening in [0.42, 0.5, 0.6, 0.68, 0.72, 0.76, 0.8, 0.84, 0.92] {
+        for opening in [0.40, 0.44, 0.48, 0.52, 0.6, 0.68, 0.76, 0.84, 0.92] {
             let description = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
             description.usage = [.renderTarget, .shaderRead]
             description.storageMode = .shared

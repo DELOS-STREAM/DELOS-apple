@@ -90,6 +90,8 @@ constexpr sampler kLight(coord::normalized, address::clamp_to_edge, filter::line
 constexpr sampler kNearest(coord::normalized, address::clamp_to_edge, filter::nearest);
 
 constant float TAU = 6.2831853;
+/// How long the exit takes, in seconds (`LaunchLook.openingSeconds`).
+constant float OPENING = 1.7;
 
 // GLSL's mod(): the result takes the sign of y
 float glMod(float x, float y) { return x - y * floor(x / y); }
@@ -143,7 +145,7 @@ float ease7(float n){return 1./(1.+.03*n*n);}
 
 // The timeline, the same for every scene and for the particles: its numbers have their twins in ``LaunchLook`` and ``LaunchTravel``
 float baseOf(float progress){return .9+progress*progress*2.6;}
-/* The arrival, the same for all six and for their particles. o: uOpening, linear over OPENING_MS (2.2 s). The speed only ever grows: the flight's
+/* The arrival, the same for all six and for their particles. o: uOpening, linear over OPENING. The speed only ever grows: the flight's
    own, plus a square; the zoom's rate grows as well. Nothing starts anew and nothing stands. */
 float zoomOf(float o){return exp(2.65*o*o);}
 float speedOf(float progress,float o){return baseOf(progress)+8.*o*o;}
@@ -151,7 +153,7 @@ float calmOf(float opening){float x=clamp(opening/.5,0.,1.);return 1.-x*x*x*(x*(
 /* The far end is black. It comes nearer all the time and the picture opens out of it while the walls still rush by at the edges */
 float2 dark(float o){float g=ramp(.10,.75,o);return float2(.030+.15*g,.125+.15*g);}
 float blackEnd(float2 s,float2 c,float o){float2 d=dark(o);return ramp(d.x,d.y,length(s-c));}
-float picture(float r,float aspect,float o){if(o>=1.)return 0.;float ap=mix(-.161,length(float2(aspect,1.))*.5+.165,pow(clamp((o-.36)/(1.-.36),0.,1.),1.8));return ramp(ap-.16,ap+.16,r);}
+float picture(float r,float aspect,float o){if(o>=1.)return 0.;float ap=mix(-.161,length(float2(aspect,1.))*.5+.165,pow(clamp((o-.36)/(1.-.36),0.,1.),1.2));return ramp(ap-.16,ap+.16,r);}
 float vignette(float2 raw,float aspect){float e=length(raw/float2(aspect*.5,.5));float q=ramp(.55,1.40,e);return 1.-.94*q*(.45+.55*q);}
 
 /// A scene and the timeline around it: GLSL's globals are the members.
@@ -173,7 +175,7 @@ struct Tunnel {
     float calm(){return calmOf(uOpening);}
     /* The tunnel makes room, never the text: darkened as a whole, its white down to the ceiling. After the tone curve */
     float3 stepBack(float3 c,float2 raw,float o){return c*pow(uCeiling,textShade(raw,uText,o)/2.2);}
-    float flown(float o){return (uTravel+2.2*(baseOf(uProgress)*o+8.*o*o*o/3.))*uPace;}
+    float flown(float o){return (uTravel+OPENING*(baseOf(uProgress)*o+8.*o*o*o/3.))*uPace;}
     /* The glint: a role of its own for a rare flash or one thin line (PlayStation's gold; elsewhere the accent). It covers what lies under it, so gold over blue never turns green */
     float3 lay(float3 c,float3 k,float a){return c*(1.-.9*min(a,1.))+k*a;}
     float3 tone(float3 c){c=max(c,float3(0.))*uGain*TONE.x;float m=max(c.r,max(c.g,c.b))+1e-5;c=mix(1.-exp(-c),c/m*(1.-exp(-m)),TONE.w);c=pow(c,float3(1.12));
@@ -450,7 +452,7 @@ struct Dust {
      float T=uTravel*rate,z=fract(h1+T/N),n=N*(1.-z)+.02;
      float o=clamp(uOpening,0.,1.),speed=speedOf(uProgress,o)*rate*uPace;
      float g=(h2+h5+H(5u)-1.5)*uStream.y;th0=uStream.x>.5?floor(h3*uStream.x)/uStream.x*TAU+g*1.5:h3*TAU;if(uMode>6.5)th0=floor(h3*3.)+(h4<.78?.5+(h2-.5)*.38:h5);rad=mix(uR.x,uR.y,h3*7.-floor(h3*7.)<.68?1.-.22*h4*h4:sqrt(h4));
-     float zoom=zoomOf(o),zoom0=zoomOf(max(0.,o-.016/2.2));
+     float zoom=zoomOf(o),zoom0=zoomOf(max(0.,o-.016/OPENING));
      float k=h5;kind=k<uKinds.x?1.:k<uKinds.x+uKinds.y?2.:k<uKinds.x+uKinds.y+uKinds.z?3.:k<uKinds.x+uKinds.y+uKinds.z+uKinds.w?4.:0.;
      float size=(kind==0.?mix(.46,.78,h2*h2):kind==1.?mix(.95,1.75,h2*h2):kind==2.?mix(1.,1.6,h2):kind==3.?mix(1.1,1.7,h2):mix(1.2,2.2,h2))*(kind==0.?clamp(1.15/pow(max(n,.05)*lens,.62),.66,1.12):clamp(1.15/pow(max(n,.05)*lens,.62),.30,2.1));
      /* A few are much larger. What is large on the screen is out of focus: soft, and its light spread over its area */

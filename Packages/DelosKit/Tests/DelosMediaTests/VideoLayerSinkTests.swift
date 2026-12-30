@@ -108,15 +108,15 @@ struct VideoLayerSinkTests {
         var stream = try ReplayStream(fixture: "frames.h264", codec: .h264)
         let refresh = 1.0 / 60
 
-        // The arrival poses the picture from 55 % of its 2.2 s on: drawn on the GPU
+        // The arrival poses the picture from 30 % of its 1.7 s on: drawn on the GPU
         clock.set(1)
-        pipeline.startArrival(duration: 2.2)
+        pipeline.startArrival(duration: 1.7)
         #expect(pipeline.enqueue(try stream.sample(0), completeAt: nil))
         pipeline.waitForDecodes()
-        clock.set(2.3)
-        pipeline.tick(RefreshTick(presentation: 2.32, refresh: refresh, drawable: nil, deadline: nil, sink: sink))
+        clock.set(1.98)
+        pipeline.tick(RefreshTick(presentation: 2, refresh: refresh, drawable: nil, deadline: nil, sink: sink))
         for _ in 0..<200 where shown.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(shown.withLock { $0 } == [2.32])
+        #expect(shown.withLock { $0 } == [2])
 
         // Past the arrival and the effect's release: the decoded picture itself, at once
         clock.set(2.3 + VideoLayerSink.effectRelease + 1.2)
@@ -124,7 +124,7 @@ struct VideoLayerSinkTests {
         pipeline.waitForDecodes()
         let plain = 2.3 + VideoLayerSink.effectRelease + 1.22
         pipeline.tick(RefreshTick(presentation: plain, refresh: refresh, drawable: nil, deadline: nil, sink: sink))
-        #expect(shown.withLock { $0 } == [2.32, plain])
+        #expect(shown.withLock { $0 } == [2, plain])
         #expect(!sink.drawsOnGPU(effect: false, now: plain))
         let counters = pipeline.counters()
         #expect(counters.totalFrames == 2 && counters.droppedFrames == 0)
