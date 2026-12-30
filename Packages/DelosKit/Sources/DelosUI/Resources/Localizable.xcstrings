@@ -42913,6 +42913,71 @@
         }
       }
     },
+    "help_checkbox_geranos_only_without_controller": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dotykové ovládání se ukáže, když není připojený žádný gamepad, ani vestavěný, ani přes USB nebo Bluetooth, a zmizí, jakmile nějaký připojíš. Když tohle vypneš, zůstane i s gamepadem. V menu streamu ho můžeš ukázat, dokud se gamepad zase nepřipojí nebo neodpojí."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Touch-Steuerung erscheint, solange kein Controller verbunden ist, weder eingebaut noch über USB oder Bluetooth, und verschwindet, sobald du einen verbindest. Ist dies aus, bleibt sie auch mit Controller. Im Stream-Menü lässt sie sich einblenden, bis wieder ein Controller dazukommt oder wegfällt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The touch controls appear while no gamepad is connected, neither built in nor over USB or Bluetooth, and leave as soon as one is. Off, they stay with a gamepad too. The stream menu can show them until the next time a gamepad comes or goes."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los controles táctiles aparecen mientras no hay ningún mando conectado, ni integrado ni por USB o Bluetooth, y desaparecen en cuanto conectas uno. Desactivado, se quedan también con un mando. El menú del stream puede mostrarlos hasta que se conecte o desconecte un mando."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les commandes tactiles apparaissent tant qu’aucune manette n’est connectée, ni intégrée, ni en USB ou Bluetooth, et disparaissent dès que tu en connectes une. Désactivé, elles restent aussi avec une manette. Le menu du stream peut les afficher jusqu’à la prochaine connexion ou déconnexion d’une manette."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内蔵、USB、Bluetoothのどのコントローラーも接続されていない間、タッチコントロールを表示し、接続するとすぐに隠します。オフにすると、コントローラーがあっても表示したままになります。ストリームメニューで表示すると、次にコントローラーを接続または切断するまで表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내장, USB, Bluetooth 컨트롤러가 하나도 연결되어 있지 않은 동안 터치 컨트롤이 나타나고, 연결하면 바로 사라져요. 끄면 컨트롤러가 있어도 그대로 있어요. 스트림 메뉴에서 표시하면 다음에 컨트롤러를 연결하거나 분리할 때까지 보여요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os controles por toque aparecem enquanto nenhum controle está conectado, nem integrado, nem por USB ou Bluetooth, e somem assim que você conecta um. Desativado, eles ficam também com um controle. O menu do stream pode mostrá-los até um controle ser conectado ou desconectado de novo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сенсорне керування з’являється, доки не підключено жодного контролера, ні вбудованого, ні через USB чи Bluetooth, і зникає, щойно його підключиш. Якщо це вимкнути, воно лишається і з контролером. У меню стріму його можна показати, доки контролер знову не підключиться чи не відключиться."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有连接任何手柄（内置、USB 或蓝牙）时显示触摸控制，一旦连接手柄就会隐藏。关闭后，连接手柄时也会保留。在串流菜单中显示后，会保持到下次连接或断开手柄为止。"
+          }
+        }
+      }
+    },
     "help_checkbox_geranos_rumble": {
       "extractionState": "manual",
       "localizations": {
@@ -148971,6 +149036,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "垂直反转视角"
+          }
+        }
+      }
+    },
+    "title_checkbox_geranos_only_without_controller": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jen bez gamepadu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur ohne Controller"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only without a gamepad"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo sin mando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement sans manette"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラーがないときだけ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컨트롤러가 없을 때만"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só sem controle"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лише без контролера"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅无手柄时"
           }
         }
       }

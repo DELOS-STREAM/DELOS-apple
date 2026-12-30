@@ -128,6 +128,10 @@ public final class GameInput {
     /// The on-screen controls' state while they are on (controller 0, `defaultContext` of Android's `ControllerHandler`):
     /// fused with the physical controllers of number 0, if any, and counted in the mask. Nil: off.
     private var onScreen: ControllerState?
+    /// The on-screen controls come as soon as the last gamepad stays away: they are player 1 from its going on, so the host does not lose him.
+    public var onScreenFollows = false
+    /// Whether the on-screen controls play, or are about to.
+    private var onScreenPlays: Bool { onScreen != nil || onScreenFollows && pads.isEmpty }
     /// Whether the host's rumble of controller 0 with no physical controller 0 plays on this device while the on-screen controls are on
     /// (`checkbox_geranos_rumble`).
     public var onScreenRumble = false { didSet { if onScreenRumble != oldValue { refreshDeviceRumble() } } }
@@ -412,7 +416,7 @@ public final class GameInput {
         let matching = pads(0)
         deviceRumble.hasPad = !matching.isEmpty
         deviceRumble.padRumbles = matching.contains { ControllerHaptics.capabilities(of: $0.controller).rumble }
-        guard let next = deviceRumble.next(rumbleConfiguration, touch: onScreen != nil && onScreenRumble) else { return }
+        guard let next = deviceRumble.next(rumbleConfiguration, touch: onScreenPlays && onScreenRumble) else { return }
         if let playOnDevice { return playOnDevice(next.low, next.high) }
         guard ControllerHaptics.deviceAvailable else { return }
         deviceHaptics.rumble(low: next.low, high: next.high)
@@ -559,7 +563,7 @@ public final class GameInput {
     // MARK: Controllers
 
     /// The controllers the host is told about; while the on-screen controls are on, controller 0 is one of them.
-    private var activeMask: UInt16 { (options.multiController ? slots.mask : 1) | (onScreen == nil ? 0 : 1) }
+    private var activeMask: UInt16 { (options.multiController ? slots.mask : 1) | (onScreenPlays ? 1 : 0) }
 
     private func attachAll() {
         guard running else { return }

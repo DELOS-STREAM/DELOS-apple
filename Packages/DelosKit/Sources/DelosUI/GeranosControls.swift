@@ -37,11 +37,16 @@ final class GeranosControls {
     private(set) var settings: GeranosSettings
     /// Every row of its page as the stream has them now (``GeranosPrefs/keys``).
     private(set) var values: StreamSettings
-    /// The player wants them up (the stream menu's switch).
-    private(set) var enabled: Bool
-    /// They hide while a controller is connected, until the stream menu's switch brings them up.
-    private(set) var followsGamepad = true
-    private(set) var gamepadInUse = false
+    /// Whether they are over the stream, as gamepads come and go and the stream menu's switch asks.
+    private(set) var presence: GeranosPresence
+    /// They came or went; what they held is let go already.
+    @ObservationIgnored var moved: @MainActor () -> Void = {}
+    /// Reduced motion: they come and go at once.
+    @ObservationIgnored var still = false
+    /// How far they are on their way in, 0 to 1, for all of them. On their way out they take no finger and no room.
+    @ObservationIgnored private(set) var entered = 0.0
+    @ObservationIgnored private var settling: Task<Void, Never>?
+    @ObservationIgnored private let settle: Duration
     /// Where the controls that show stand, points of the view, the sticks at rest too: what else lies on their part of the window keeps clear
     /// of them (``StreamDuoStrip``).
     private(set) var places: [CGRect] = []
@@ -94,12 +99,14 @@ final class GeranosControls {
     /// The mouse's way for one mm of swipe.
     private static let countsPerMm: Float = 12
 
-    init(values: StreamSettings, playStation: Bool = false, output: GeranosOutput = GeranosOutput()) {
+    init(values: StreamSettings, playStation: Bool = false, gamepads: Int = 0, settle: Duration = GeranosPresence.settle, output: GeranosOutput = GeranosOutput()) {
         self.values = values
         self.playStation = playStation
         self.output = output
-        enabled = values.bool(.geranos)
+        self.settle = settle
         settings = Self.settings(values, playStation: playStation)
+        presence = GeranosPresence(on: values.bool(.geranos), onlyWithout: values.bool(.geranosOnlyWithout), gamepads: gamepads)
+        entered = presence.shown ? 1 : 0
     }
 
     /// PlayStation has no mouse and a touchpad to click.
@@ -113,29 +120,58 @@ final class GeranosControls {
     }
 
     /// Whether they show.
-    var visible: Bool { enabled && !(followsGamepad && gamepadInUse) }
+    var visible: Bool { presence.shown }
 
     var opacity: Double { Double(min(max(values.int(.geranosOpacity), 0), 100)) / 100 }
 
     // MARK: Showing
 
-    func setGamepadInUse(_ inUse: Bool) {
-        guard inUse != gamepadInUse else { return }
-        let was = visible
-        gamepadInUse = inUse
-        if was, !visible { release() }
+    /// This many gamepads are there now. The last one's going counts once it stayed away for a while.
+    func setGamepads(_ count: Int) {
+        settling?.cancel()
+        settling = nil
+        var away = false
+        change { away = $0.seen(count) }
+        guard away else { return }
+        settling = Task { [weak self, settle] in
+            do { try await Task.sleep(for: settle) } catch { return }
+            self?.change { $0.settled() }
+        }
     }
 
-    /// The stream menu's page: a row's new [value], at once. Its switch puts the controls over the stream, also with a gamepad
-    /// connected, or takes them away; another row lays them out again (`setTouchControl`).
-    func set(_ key: SettingKey, _ value: StoredSetting) {
-        values.set(key, value)
+    private func change(_ edit: (inout GeranosPresence) -> Void) {
+        var next = presence
+        edit(&next)
+        guard next != presence else { return }
+        let was = visible
+        // What they hold is let go as the player they still are
+        if was, !next.shown { release() }
+        presence = next
+        guard visible != was else { return }
+        if still { entered = visible ? 1 : 0 }
+        frame &+= 1
+        moved()
+        wake()
+    }
+
+    /// The stream menu's page: a row's new [value], at once. Its switch puts the controls over the stream, beside a gamepad too, or takes them away; another
+    /// row lays them out again (`GeranosOnStream.set`). False where the settings stay as they were (``GeranosPresence/choose(_:)``).
+    @discardableResult
+    func set(_ key: SettingKey, _ value: StoredSetting) -> Bool {
+        let on = presence.on
         if key == .geranos {
-            enabled = values.bool(.geranos)
-            followsGamepad = false
+            change { $0.choose(value.bool == true) }
+            values.set(.geranos, .bool(presence.on))
+            return presence.on != on
         }
-        settings = Self.settings(values, playStation: playStation)
-        layOut()
+        values.set(key, value)
+        if key == .geranosOnlyWithout {
+            change { $0.onlyWithout = values.bool(.geranosOnlyWithout) }
+        } else {
+            settings = Self.settings(values, playStation: playStation)
+            layOut()
+        }
+        return true
     }
 
     // MARK: Layout
@@ -169,6 +205,7 @@ final class GeranosControls {
         placed = 0
         findPlaces()
         frame &+= 1
+        if entered != (visible ? 1 : 0) { wake() }
     }
 
     private func layout() -> GeranosLayout {
@@ -312,6 +349,12 @@ final class GeranosControls {
         findPlaces()
         var moving = glided < 1
         if moving { glided = min(glided + Double(seconds) * 1000 / Motion.fade, 1) }
+        let entry: Double = visible ? 1 : 0
+        if entered != entry {
+            moving = true
+            entered += (entry - entered) * Double(min(seconds * Self.reveal, 1))
+            if abs(entry - entered) < 0.01 { entered = entry }
+        }
         for (i, control) in touch.layout.controls.enumerated() {
             let goal: Float = touch.shown(control) ? 1 : 0
             guard shown[i] != goal else { continue }
@@ -481,14 +524,14 @@ struct GeranosCanvas: View {
     }
 
     private func draw(_ g: inout GraphicsContext) {
-        guard controls.visible, let touch = controls.touch else { return }
+        guard controls.entered > 0, let touch = controls.touch else { return }
         let style = OscStyle(colors: colors, stroke: 1)
         let mm = controls.pointsPerMm
         let opacity = controls.opacity
         let spots = controls.spots
         g.translateBy(x: controls.insetLeft, y: 0)
         for (i, control) in touch.layout.controls.enumerated() {
-            let shown = CGFloat(controls.shown[i])
+            let shown = CGFloat(controls.shown[i]) * controls.entered
             guard shown > 0 else { continue }
             let on = touch.isDown(control.button) || (control.button == .more && touch.open) || (control.button == .touchpad && touch.padHeld)
             let radius = CGFloat(spots[i].radius) * mm * (0.7 + 0.3 * shown) * (on ? 0.94 : 1)
@@ -504,18 +547,18 @@ struct GeranosCanvas: View {
             case .right: style.arrow(&layer, radius: radius, dx: 1, dy: 0, pressed: on, opacity: opacity * Double(shown))
             default: break
             }
-            if touch.isLatched(control.button) { style.latch(&g, center: center, radius: radius, opacity: opacity) }
+            if touch.isLatched(control.button) { style.latch(&g, center: center, radius: radius, opacity: opacity * controls.entered) }
         }
         let count = touch.layout.controls.count
-        stick(&g, touch.left, at: spots[count], style: style, opacity: opacity)
-        if let right = touch.right { stick(&g, right, at: spots[count + 1], style: style, opacity: opacity) }
+        stick(&g, touch.left, at: spots[count], style: style, opacity: opacity * controls.entered)
+        if let right = touch.right { stick(&g, right, at: spots[count + 1], style: style, opacity: opacity * controls.entered) }
     }
 
     private func stick(_ g: inout GraphicsContext, _ stick: GeranosStick, at spot: GeranosSpot, style: OscStyle, opacity: Double) {
         let mm = controls.pointsPerMm
         let reach = hypot(stick.x, stick.y)
         let k = CGFloat(reach > 1 ? 1 / reach : 1)
-        let center = CGPoint(x: CGFloat(stick.held ? stick.baseX : spot.x) * mm, y: CGFloat(stick.held ? stick.baseY : spot.y) * mm), radius = CGFloat(spot.radius) * mm
+        let center = CGPoint(x: CGFloat(stick.held ? stick.baseX : spot.x) * mm, y: CGFloat(stick.held ? stick.baseY : spot.y) * mm), radius = CGFloat(spot.radius) * mm * (0.7 + 0.3 * controls.entered)
         let travel = CGFloat(GeranosStick.travel) * mm
         style.stick(
             &g, center: center, outer: radius,

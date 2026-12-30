@@ -5,7 +5,7 @@ import DelosData
 enum GeranosPrefs {
     /// Every row of DELOS Geranos in its order.
     static let keys: [SettingKey] = [
-        .geranos, .geranosLayout, .geranosPins, .geranosMain, .geranosCamera, .geranosSensitivity, .geranosInvert, .geranosDeadZone,
+        .geranos, .geranosOnlyWithout, .geranosLayout, .geranosPins, .geranosMain, .geranosCamera, .geranosSensitivity, .geranosInvert, .geranosDeadZone,
         .geranosSize, .geranosOpacity, .geranosToggles, .geranosHaptics, .geranosRumble,
     ]
 
@@ -57,7 +57,7 @@ enum GeranosPrefs {
         if places[id] != nil { return on && settings.bool(.geranosRumble) }
         let layout = settings.text(.geranosLayout)
         switch SettingKey(rawValue: id) {
-        case .geranosLayout, .geranosSize, .geranosOpacity, .geranosHaptics, .geranosRumble: return on
+        case .geranosOnlyWithout, .geranosLayout, .geranosSize, .geranosOpacity, .geranosHaptics, .geranosRumble: return on
         case .geranosMain, .geranosCamera, .geranosSensitivity, .geranosInvert, .geranosToggles: return on && layout != "gamepad"
         case .geranosDeadZone: return on && layout != "gamepad" && settings.text(.geranosCamera) != "mouse"
         case .geranosPins: return on && layout == "clean"

@@ -240,6 +240,8 @@ public final class ControllerGlyphs {
     public private(set) var controllers = 0
     /// A gamepad is connected now (the demo's pretended one too): the tutorial's Controller card says "Connected" while it is.
     public private(set) var hasGamepad = false
+    /// How many gamepads are connected.
+    public private(set) var gamepads = 0
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var state = InputKindState()
     @ObservationIgnored private var tvChoice = TvGlyphChoice()
@@ -290,6 +292,7 @@ public final class ControllerGlyphs {
         refresh()
         state.controllersChanged(hasGamepad: debugPad || state.hasController)
         if hasGamepad != state.hasController { hasGamepad = state.hasController }
+        gamepads = hasGamepad ? max(gamepads, 1) : 0
         state.used(kind)
         evaluate()
     }
@@ -361,6 +364,8 @@ public final class ControllerGlyphs {
         #endif
         state.controllersChanged(hasGamepad: hasGamepad)
         if hasGamepad != self.hasGamepad { self.hasGamepad = hasGamepad }
+        let gamepads = hasGamepad ? max(connected.count(where: \.isGamepad), 1) : 0
+        if gamepads != self.gamepads { self.gamepads = gamepads }
         let next = pad?.family ?? .generic
         if next != family { family = next }
         let count = GCController.controllers().count

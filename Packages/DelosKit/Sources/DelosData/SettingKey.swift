@@ -88,6 +88,8 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case enablePip = "checkbox_enable_pip"
     /// DELOS Geranos, the touch controls (`GeranosPrefs` of DELOS for Android): the switch and its own rows.
     case geranos = "checkbox_geranos"
+    /// The controls are there only while no gamepad is.
+    case geranosOnlyWithout = "checkbox_geranos_only_without_controller"
     case geranosLayout = "list_geranos_layout"
     case geranosPins = "list_geranos_pins"
     case geranosMain = "list_geranos_main"
@@ -187,7 +189,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .rememberZoomPan: .bool(false)
         case .enablePip: .bool(false)
         case .geranos, .geranosInvert: .bool(false)
-        case .geranosToggles, .geranosHaptics, .geranosRumble: .bool(true)
+        case .geranosOnlyWithout, .geranosToggles, .geranosHaptics, .geranosRumble: .bool(true)
         case .geranosLayout: .text("clean")
         case .geranosPins: .text("none")
         case .geranosMain: .text("a")

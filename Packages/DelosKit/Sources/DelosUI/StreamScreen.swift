@@ -542,7 +542,7 @@ extension StreamScreen {
     private func makeGeranos() -> GeranosControls? {
         #if os(iOS)
         let haptics = GeranosHaptics()
-        return GeranosControls(values: settings, playStation: playStation != nil, output: GeranosOutput(tick: { haptics.tick() }))
+        return GeranosControls(values: settings, playStation: playStation != nil, gamepads: ControllerGlyphs.shared.gamepads, output: GeranosOutput(tick: { haptics.tick() }))
         #else
         nil
         #endif
@@ -833,8 +833,9 @@ struct StreamContent: View {
         }
         .task { await loadLogo() }
         .task(id: controller.phase == .streaming) { await watchStart() }
-        // DELOS Geranos hides while a gamepad is connected
-        .onChange(of: ControllerGlyphs.shared.hasGamepad, initial: true) { _, connected in controller.geranos?.setGamepadInUse(connected) }
+        // DELOS Geranos leaves for a gamepad and comes back after the last one
+        .onChange(of: ControllerGlyphs.shared.gamepads, initial: true) { _, count in controller.geranos?.setGamepads(count) }
+        .onChange(of: reducedMotion, initial: true) { _, still in controller.geranos?.still = still }
         // DELOS Geranos makes room for the compact statistics before anything is drawn there, and goes back once they have gone
         .onChange(of: compactRoom, initial: true) { _, room in
             controller.geranos?.makeRoom(room.want, least: room.least, glide: !reducedMotion)

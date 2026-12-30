@@ -1,5 +1,6 @@
 import DelosCore
 import Foundation
+import GameController
 import Testing
 @testable import DelosInput
 
@@ -80,5 +81,33 @@ private final class ControllerSink: StreamInputSink, @unchecked Sendable {
         let off = sink.sent.count
         input.setOnScreenControls(nil)
         #expect(sink.sent.count == off, "off twice sends nothing more")
+    }
+
+    /// A gamepad takes player 1 over from the controls and gives him back: the PC neither loses nor doubles him (`TouchControlsPlayerTest`).
+    @Test func aGamepadTakesPlayerOneOverAndGivesHimBack() {
+        let sink = ControllerSink()
+        let input = GameInput(sink: sink) {}
+        input.start()
+        defer { input.stop() }
+        guard sink.sent.isEmpty else { return }
+        input.onScreenFollows = true
+        input.setOnScreenControls(ControllerState(buttons: .a))
+        let pad = GCController.withExtendedGamepad(), second = GCController.withExtendedGamepad()
+        input.attach(pad)
+        input.setOnScreenControls(ControllerState())
+        input.setOnScreenControls(nil)
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: pad)
+        input.setOnScreenControls(ControllerState(buttons: .b))
+        #expect(sink.sent.allSatisfy { $0.number == 0 && $0.mask == 1 } && sink.sent.last?.state.buttons == .b)
+        // Where another gamepad plays on, player 1's place is free
+        input.attach(pad)
+        input.setOnScreenControls(nil)
+        input.attach(second)
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: pad)
+        #expect(sink.sent.last?.mask == 2)
+        // Without the controls the last gamepad is gone for the PC as ever
+        input.onScreenFollows = false
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: second)
+        #expect(sink.sent.last?.mask == 0)
     }
 }

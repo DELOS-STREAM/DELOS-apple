@@ -60,7 +60,7 @@ enum ControlsPages {
             .init(keys: ["checkbox_gamepad_motion_sensors", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v", "list_device_motion", "seekbar_gyro_smoothing"]),
         ], advanced: ["checkbox_gamepad_motion_other_pads"]),
         SettingsPage(id: geranos, labelKey: "title_checkbox_geranos", icon: Symbols.delosGeranos, helpKey: "settings_page_geranos_help", groups: [
-            .init(keys: ["checkbox_geranos", "list_geranos_layout", "list_geranos_pins", "list_geranos_main", "list_geranos_camera", "seekbar_geranos_sensitivity",
+            .init(keys: ["checkbox_geranos", "checkbox_geranos_only_without_controller", "list_geranos_layout", "list_geranos_pins", "list_geranos_main", "list_geranos_camera", "seekbar_geranos_sensitivity",
                          "checkbox_geranos_invert", "seekbar_geranos_scale", "seekbar_geranos_opacity", "checkbox_geranos_toggle", "checkbox_geranos_haptics",
                          "checkbox_geranos_rumble", "osc_preview"]),
             // Rumble feel and the device's strength of the Rumble page once more (``GeranosPrefs/places``)

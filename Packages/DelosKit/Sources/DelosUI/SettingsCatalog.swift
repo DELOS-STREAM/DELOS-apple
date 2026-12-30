@@ -321,6 +321,9 @@ enum SettingsCatalog {
                 id: "checkbox_geranos", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.delosGeranos,
                 label: L("title_checkbox_geranos"), help: L("help_checkbox_geranos"), kind: .toggle),
             CatalogSpec(
+                id: "checkbox_geranos_only_without_controller", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.disconnectApp,
+                label: L("title_checkbox_geranos_only_without_controller"), help: L("help_checkbox_geranos_only_without_controller"), kind: .toggle),
+            CatalogSpec(
                 id: "list_geranos_layout", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosLayout,
                 label: L("title_list_geranos_layout"), help: L("help_list_geranos_layout"), kind: .choice([
                 CatalogChoice(value: "clean", label: L("geranos_layout_clean"), help: L("help_list_geranos_layout_clean")),

@@ -75,7 +75,7 @@ enum SettingScopes {
             "seekbar_deadzone", "checkbox_flip_face_buttons",
             "checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "list_device_vibration", "seekbar_vibrate_fallback_strength",
             "checkbox_gamepad_motion_sensors", "list_device_motion", "seekbar_gyro_smoothing", "checkbox_gamepad_motion_other_pads",
-            "checkbox_geranos", "list_geranos_layout", "list_geranos_pins", "list_geranos_main", "seekbar_geranos_sensitivity", "checkbox_geranos_invert",
+            "checkbox_geranos", "checkbox_geranos_only_without_controller", "list_geranos_layout", "list_geranos_pins", "list_geranos_main", "seekbar_geranos_sensitivity", "checkbox_geranos_invert",
             "seekbar_geranos_dead_zone", "seekbar_geranos_scale", "seekbar_geranos_opacity", "checkbox_geranos_toggle", "checkbox_geranos_haptics",
             "checkbox_geranos_rumble", GeranosPrefs.feelRow, GeranosPrefs.strengthRow,
             "checkbox_disable_warnings",

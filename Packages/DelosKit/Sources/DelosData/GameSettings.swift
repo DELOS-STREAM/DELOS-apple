@@ -84,7 +84,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
             Key("seekbar_deadzone"), Key("checkbox_flip_face_buttons"), Key("checkbox_multi_controller"), Key("checkbox_gamepad_enable_battery_report"),
             .rumbleEnabled, .rumbleFeel, Key("controller_rumble_intensity"), .rumbleDevice, .rumbleStrength,
             Key("checkbox_gamepad_motion_sensors"), Key(SettingKey.deviceMotion.rawValue), Key("seekbar_gyro_smoothing"), Key("checkbox_gamepad_motion_other_pads"),
-            Key("checkbox_geranos"), Key("list_geranos_layout"), Key("list_geranos_pins"), Key("list_geranos_main"), Key("list_geranos_camera"),
+            Key("checkbox_geranos"), Key("checkbox_geranos_only_without_controller"), Key("list_geranos_layout"), Key("list_geranos_pins"), Key("list_geranos_main"), Key("list_geranos_camera"),
             Key("seekbar_geranos_sensitivity"), Key("checkbox_geranos_invert"), Key("seekbar_geranos_scale"), Key("seekbar_geranos_opacity"),
             Key("checkbox_geranos_toggle"), Key("checkbox_geranos_haptics"), Key("checkbox_geranos_rumble"), Key("seekbar_geranos_dead_zone"),
             Key("mouse_mode_list"), Key("seekbar_touchpad_sensitivity_opacity"), Key("checkbox_enable_touch_sensitivity"),

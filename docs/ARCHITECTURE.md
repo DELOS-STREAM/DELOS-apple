@@ -2312,6 +2312,7 @@ The one touch gamepad (Beta), on iPhone and iPad, ported one for one from DELOS 
 |---|---|---|
 | `GeranosLayout.swift` | `GeranosLayout.kt` | The three layouts in millimetres along the thumb's arc |
 | `GeranosTouch.swift` | `GeranosTouch.kt` | One owner of every finger, the sticks, the camera (`OwedTurn`); no drawing |
+| `GeranosPresence.swift` | `GeranosPresence.kt` | Whether the controls are over the stream: the switch, the gamepads, the stream menu |
 | `GeranosPrefs.swift` | `GeranosPrefs.kt` | The rows of Settings → Controls → DELOS Geranos and when each shows |
 | `GeranosControls.swift` | `GeranosControls.kt` | The overlay: `CADisplayLink` frames while something moves, sending (with three repeats 25 ms apart), `GeranosCanvas` in the style of `OscStyle` |
 
@@ -2343,6 +2344,20 @@ controls let through. The open stream menu mutes it; once the menu closes, a rum
 they are then. It ends when nobody asks for it any more, also when player 1's last gamepad goes. A tick does not end
 the game's rumble: the two are players of their own in the system.
 
+**With and without a gamepad.** Only without a gamepad (`checkbox_geranos_only_without_controller`, on unless changed) keeps the controls over the stream while no
+gamepad is connected, all through a stream; off, they are there whenever DELOS Geranos is on.
+
+| What happens | What the controls do |
+|---|---|
+| A gamepad comes | They let everything go, then shrink away |
+| The last gamepad goes | They grow in after 2 s (`GeranosPresence.settle`); one that is back by then changes nothing |
+| The stream menu's switch, with a gamepad there | It shows them until the next time one comes or goes. Hiding them again leaves the stored switch on |
+| The rule is changed in the stream menu | It counts at once |
+
+The way in and out takes about 200 ms, with reduced motion none; on the way out they take no finger and no room. The controls are player 1: a gamepad takes him
+over, and he stays when it goes and the controls follow (`GameInput.onScreenFollows`), so the PC neither loses nor doubles him. Not verified on a device: how a
+game takes the change, and how long a Bluetooth drop lasts.
+
 Differences from Android:
 
 - iOS reports the same safe area on both sides of a landscape iPhone, so the free band goes only to the side the interface
@@ -2364,7 +2379,7 @@ The same run carries the size over: `seekbar_geranos_size`, percent of one size 
 window. A size the player had set stays as large in the hand on this device's screen (`PanelSize.shortSide`), to the slider's nearest step and within its
 range; 100 stays 100.
 
-Verified by `GeranosTests`, `GeranosReachTests` (Android's tests ported) and `GeranosStreamTests`. How the camera feels in real games is not
+Verified by `GeranosTests`, `GeranosReachTests`, `GeranosPresenceTests` (Android's tests ported) and `GeranosStreamTests`. How the camera feels in real games is not
 verified.
 
 ### Frame rate
@@ -3061,7 +3076,7 @@ have is simply not met, and a page without rows is not listed.
 | Gamepad | Stick dead zone, swap A/B and X/Y | Automatic detection, battery state |
 | Rumble | Gamepad rumble, rumble feel, its strength, **Device rumble**, its strength, interface haptics | |
 | Gyroscope | External gamepad gyroscope, **Device gyroscope**, gyro smoothing | Gyroscope on other gamepads |
-| DELOS Geranos | The switch and, while it is on, its rows and the preview | The game's dead zone; rumble feel and device strength once more |
+| DELOS Geranos | The switch and, while it is on, **Only without a gamepad**, its rows and the preview | The game's dead zone; rumble feel and device strength once more |
 | Mouse and trackpad | Touchscreen: mode, **screen trackpad speed**, custom touch sensitivity, **touch sensitivity**, multi-touch gestures, remember zoom and pan. Mouse and trackpad: remote desktop mouse, **trackpad speed**. Gamepad as mouse: the switch, the scrolling stick, the pad's touchpad | Sensitivity on the whole screen, recenter at the edge, local cursor, Back and Forward buttons, swap axes |
 | Keyboard | On-screen keyboard, Physical keyboard, Send keys, Clipboard | Swipe and voice typing, hide the built-in keys, clipboard messages, hide the clipboard's content |
 | Stream menu | Extra button, swipe up | |

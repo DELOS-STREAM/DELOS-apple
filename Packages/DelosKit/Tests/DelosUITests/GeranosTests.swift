@@ -482,7 +482,7 @@ import Testing
         off.layOut(size: CGSize(width: 150, height: 65), insets: EdgeInsets(), mmPerPoint: 1)
         #expect(!off.places.isEmpty && off.shownPlaces.isEmpty)
         let padded = self.controls(Sent())
-        padded.setGamepadInUse(true)
+        padded.setGamepads(1)
         #expect(padded.shownPlaces.isEmpty)
     }
 
@@ -519,7 +519,7 @@ import Testing
         controls.touch(1, .began, at: CGPoint(x: 30, y: 62), time: 100)
         controls.touch(1, .moved, at: CGPoint(x: 30, y: 40), time: 120)
         #expect((sent.states.last?.leftStickY ?? 0) > 0)
-        controls.setGamepadInUse(true)
+        controls.setGamepads(1)
         #expect(controls.beginsMenuSwipe(1, at: CGPoint(x: 70, y: 62)) == nil, "hidden: the picture's own rule")
     }
 
@@ -540,7 +540,7 @@ import Testing
 
     @Test func aGamepadHidesThemUntilTheMenuBringsThemUp() {
         let sent = Sent(), controls = controls(sent)
-        controls.setGamepadInUse(true)
+        controls.setGamepads(1)
         #expect(!controls.visible && !controls.touch(1, .began, at: point(controls, .a), time: 0))
         controls.set(.geranos, .bool(true))
         #expect(controls.visible)

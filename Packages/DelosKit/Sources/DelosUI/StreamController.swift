@@ -365,9 +365,10 @@ final class StreamController {
         steps = makeSteps()
         greeting = L("stream_loader_greeting", steps.pcName)
         geranos?.output.send = { [weak self] state in
-            guard let self, self.geranos?.enabled == true else { return }
+            guard let self, self.geranos?.visible == true else { return }
             input?.setOnScreenControls(state)
         }
+        geranos?.moved = { [weak self] in self?.syncTouchControls() }
         geranos?.output.touchpad = { [weak self] type, x, y in self?.input?.touchpadContact(type, x: x, y: y) }
         geranos?.output.mouse = { [weak self] dx, dy in self?.input?.moveMouse(deltaX: dx, deltaY: dy) }
         fullKeyboard.host = self
@@ -1490,8 +1491,9 @@ final class StreamController {
     /// Tells the input whether the touch controls are controller 0 now, and whether its rumble plays on the device.
     private func syncTouchControls() {
         guard let input, let geranos else { return }
-        input.onScreenRumble = geranos.enabled && geranos.values.bool(.geranosRumble)
-        input.setOnScreenControls(geranos.enabled ? geranos.state : nil)
+        input.onScreenRumble = geranos.values.bool(.geranosRumble)
+        input.onScreenFollows = geranos.presence.on
+        input.setOnScreenControls(geranos.visible ? geranos.state : nil)
     }
 
     /// The touch controls are over the stream now.
@@ -1502,7 +1504,8 @@ final class StreamController {
         guard let geranos else { return [] }
         var values = geranos.values
         values.set(.geranos, .bool(touchControlsOn))
-        return GeranosPrefs.rows(values, haptics: capabilities.haptics).compactMap { id in
+        // All of them also while only a gamepad keeps the controls away
+        return GeranosPrefs.rows(geranos.values, haptics: capabilities.haptics).compactMap { id in
             if GeranosPrefs.places[id] != nil { return touchRumbleRow(id) }
             guard let key = SettingKey(rawValue: id), let spec = SettingsCatalog.spec(id) else { return nil }
             @MainActor func set(_ value: StoredSetting) { setTouchControl(key, value) }
@@ -1547,8 +1550,10 @@ final class StreamController {
     /// console (`setTouchControl`).
     func setTouchControl(_ key: SettingKey, _ value: StoredSetting) {
         guard let geranos else { return }
-        geranos.set(key, value)
-        if key == .geranos || key == .geranosRumble { syncTouchControls() }
+        let stored = geranos.set(key, value)
+        if [.geranos, .geranosOnlyWithout, .geranosRumble].contains(key) { syncTouchControls() }
+        // The switch may show the controls beside a gamepad for now, which is no setting
+        guard stored else { return }
         guard menuVariant.isConsole else {
             saveMenuSettings?([key: value])
             return
