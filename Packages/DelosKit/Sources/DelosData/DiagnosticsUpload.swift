@@ -111,8 +111,12 @@ public final class ReportUploader: Sendable {
         ((try? JSONSerialization.jsonObject(with: body)) as? [String: Any])?["error"] as? String
     }
 
-    /// The upload a 201 answer stands for, or nil when the body is not `{id, url, expires[, rescrubbed]}` with a link of
-    /// [endpoint]'s service.
+    /// The page of the DELOS site that shows a report, in front of its id; the only address but the service's own that is accepted.
+    private static let publicLinkPrefix = "https://delos-stream.com/log/"
+
+    /// The upload a 201 answer stands for, or nil when the body is not `{id, url[, link], expires[, rescrubbed]}` with a link of
+    /// [endpoint]'s service. The service may name the page of the DELOS site that shows the report (``publicLinkPrefix`` in front
+    /// of the id); that is then the link people get, and the service's own address otherwise.
     static func parse(endpoint: URL, body: Data) -> ReportUpload? {
         guard let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any], let id = json["id"] as? String,
               let link = json["url"] as? String, let expires = json["expires"] as? String,
@@ -122,7 +126,9 @@ public final class ReportUploader: Sendable {
         expected.query = nil
         expected.fragment = nil
         guard let address = expected.string, link == address else { return nil }
-        return .uploaded(link: address, expires: expires, rescrubbed: json["rescrubbed"] as? Int ?? 0)
+        let publicAddress = publicLinkPrefix + id
+        return .uploaded(link: (json["link"] as? String) == publicAddress ? publicAddress : address,
+                         expires: expires, rescrubbed: json["rescrubbed"] as? Int ?? 0)
     }
 
     /// What the lines of Debug info's tests start with; ``fit(_:maxBytes:)`` leaves them out last.

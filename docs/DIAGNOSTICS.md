@@ -173,7 +173,7 @@ The report service is used only when the build sets `DELOS_REPORTS_URL` (Info.pl
 |---|---|
 | Request | `POST <service>/v1/reports`, `text/plain; charset=utf-8`, gzip; HTTPS only (loopback in debug builds); redirects not followed; 20 s without an answer, 30 s in all |
 | Size | 128 KiB; a larger report keeps its header, device block and Problem section and loses its oldest log lines |
-| Accepted answer | 201 with `{id, url, expires}` where `url` is exactly `<service>/r/<22-character id>` |
+| Accepted answer | 201 with `{id, url[, link], expires}` where `url` is exactly `<service>/r/<22-character id>`; the service may also name `link`, the page of the DELOS site that shows the report (`https://delos-stream.com/log/<22-character id>`), and that is then the link people get |
 | Failures | offline, timeout, 429, 503 `daily_limit`, 413, other 5xx, other status, malformed answer: the log is saved instead |
 | Kept | 30 days; anyone with the link can read it, so it is public once the issue is submitted |
 
