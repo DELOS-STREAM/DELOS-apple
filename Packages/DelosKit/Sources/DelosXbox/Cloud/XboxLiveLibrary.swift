@@ -745,7 +745,7 @@ package final class XboxLiveLibrary: XboxLibrary {
     }
 
     private func load(_ address: String, _ kind: CloudPicture) async -> Fetched {
-        guard let url = XboxCatalogPictures.url(address, kind.width) else { return .none(forGood: true) }
+        guard let url = XboxCatalogMedia.url(address, kind.width) else { return .none(forGood: true) }
         let (pictures, files) = (parts.pictures, files)
         let fetched = try? await blocking { () -> Fetched in
             let file: XboxPictureFile?
@@ -756,7 +756,7 @@ package final class XboxLiveLibrary: XboxLibrary {
                 case .unreached: return .unreached
                 }
             }
-            guard let file, XboxCatalogPictures.isPicture(file.bytes) else { return .none(forGood: true) }
+            guard let file, XboxCatalogMedia.isPicture(file.bytes) else { return .none(forGood: true) }
             // Not for an account that is gone
             if XboxStop.isStopped { return .unreached }
             return files.keep(address, kind, file.bytes).map(Fetched.kept) ?? .full
@@ -952,14 +952,20 @@ package final class XboxLiveLibrary: XboxLibrary {
     }
 }
 
-/// The catalogue's pictures: which address may be asked, in which size, and whether a file is one.
-enum XboxCatalogPictures {
+/// The catalogue's pictures and trailers: which address may be asked, a picture's in which size, and whether a file is one.
+enum XboxCatalogMedia {
     private static let hosts = [".s-microsoft.com", ".xboxservices.com"]
 
-    /// `address` over HTTPS, `width` wide, as a JPEG; nil when it is not at one of Microsoft's picture hosts.
-    static func url(_ address: String, _ width: Int) -> String? {
+    /// The host of `address`; nil when it is not over HTTPS at one of Microsoft's for pictures and trailers.
+    static func host(_ address: String) -> String? {
         guard let url = URLComponents(string: address), let host = url.host?.lowercased(), url.scheme == "https", url.user == nil, url.password == nil, url.port == nil,
               hosts.contains(where: host.hasSuffix) else { return nil }
+        return host
+    }
+
+    /// The picture at `address`, `width` wide, as a JPEG; nil when it is not at one of ``hosts``.
+    static func url(_ address: String, _ width: Int) -> String? {
+        guard let host = host(address), let url = URLComponents(string: address) else { return nil }
         return "https://\(host)\(url.percentEncodedPath)?w=\(width)&format=jpg"
     }
 

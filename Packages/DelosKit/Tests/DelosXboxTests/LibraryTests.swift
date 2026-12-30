@@ -51,7 +51,8 @@ extension XboxTests {
                     "Image_Hero": ["URL": .text("\(host)/wide.\(id)")], "Screenshots": [["URL": .text("\(host)/shot.\(id)")]],
                     "ContentRating": ["LongName": "PEGI 12", "Description": "Od dvanácti let", "Age": 12, "LocalizedDescriptors": ["Násilí"]],
                     "Trailers": [["Caption": "First", "FormatURL": ["Hls": "https://cdn.trailers.xboxservices.com/a.m3u8"], "PreviewImageURL": "https://store-images.s-microsoft.com/image/poster"],
-                                 ["Caption": "No stream"]],
+                                 ["Caption": "No stream"], ["Caption": "Not Microsoft's", "FormatURL": ["Hls": "https://cdn.trailers.xboxservices.com.example/a.m3u8"]],
+                                 ["Caption": "In the open", "FormatURL": ["Hls": "http://cdn.trailers.xboxservices.com/a.m3u8"]]],
                     "Image_Poster": ["URL": .text(cover)]]
             }
         }
