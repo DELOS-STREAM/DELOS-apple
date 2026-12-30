@@ -164,6 +164,8 @@ final class XboxSession: @unchecked Sendable {
                 if isCloud, XboxRegions.refusals.contains(error.failure), error.code != Self.otherSession, let refusing = try api.leaveRegion() {
                     log.line("start: the chosen region refused (\(error)), now the service's default")
                     refused = refusing
+                    // Its patience is not the default's
+                    silentSince = nil
                     delete()
                     continue
                 }
@@ -339,6 +341,8 @@ final class XboxSession: @unchecked Sendable {
 
     /// Sends the offer and waits for the answer; returns its `exchangeResponse`.
     func exchangeOffer(_ sdp: String) throws(XboxException) -> JsonObject {
+        // What got no answer before this question says nothing about it
+        silentSince = nil
         let sent = try own(Self.offer, "POST", "sdp", XboxExchange.offerBody(sdp))
         if !sent.ok { throw refusal(Self.offer, sent) }
         log.line("\(Self.offer): HTTP \(sent.code)")

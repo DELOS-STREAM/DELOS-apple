@@ -238,6 +238,22 @@ extension XboxTests {
             #expect(try service.count("session start") == 0 && tokens.region(.cloud).name == "Second")
         }
 
+        @Test func theDefaultGetsThePatienceAChosenServerUsedUp() throws {
+            store.server = "Second"
+            states("ReadyToConnect", "Provisioned")
+            let lost = Lines()
+            service.override = { r, _ in
+                guard r.step == "session state" else { return nil }
+                if !r.url.contains("second.") {
+                    guard lost.all.isEmpty else { return nil }
+                    lost.add("the default's first answer")
+                }
+                return FakeService.error(503, "Down")
+            }
+            #expect(play(telling()) == nil)
+            #expect(try tokens.region(.cloud).name == "First" && refusals.all == ["Second"])
+        }
+
         @Test func aRefusalOfEveryServerIsNoneOfTheChosenOnes() throws {
             store.server = "Second"
             for (name, refusal) in [("NoPlaytime", FakeService.error(400, "NoPlaytime")), ("Down", FakeService.error(503, "Down"))] {
