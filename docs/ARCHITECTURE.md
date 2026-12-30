@@ -1892,7 +1892,7 @@ the tunnel: they fly with it and have a small motion of their own, are hidden by
 
       xcrun devicectl device process launch --console --terminate-existing --device <id> io.github.meitoncz.delos.debug -- -DelosDemo YES -DelosMuteMedia YES -DelosScreen tunnelbenchmark
 
-GPU time per frame at full speed, tunnel and particles, on the build Mac (Apple M6, 2026-12-29; average, ms; no iPhone or iPad measured yet). Android
+GPU time per frame at full speed, tunnel and particles, on the build Mac (Apple M6, 2026-12-29; average, ms). Android
 draws fewer particles where a device cannot keep up (`TunnelBudget`); nothing here has shown that need.
 
 | Tunnel | 1920 × 1080 | 2868 × 1320 | 2752 × 2064 | 3840 × 2160 |
@@ -1903,6 +1903,18 @@ draws fewer particles where a device cannot keep up (`TunnelBudget`); nothing he
 | Roller coaster | 0.63 | 0.93 | 1.61 | 2.77 |
 | Equalizer | 0.74 | 1.17 | 2.02 | 3.31 |
 | Spiral | 0.35 | 0.58 | 0.93 | 1.41 |
+
+On devices (2026-12-30, GPU average / 95th percentile in ms). The iPad was measured at 120 frames per second, all six held it. The iPhone was asked for
+120 with `-DelosTunnelRate 120`; without it a `TimelineView` runs at 60 there and the GPU slows its clock, so those times say nothing about the reserve.
+
+| Tunnel | iPad17,3 (M5), 3200 × 2400 | iPhone15,3 (A16), 2796 × 1290 | iPhone's frames |
+|---|---|---|---|
+| Classic | 6.05 / 6.40 | 14.65 / 14.83 | 14.12 ms on average, not 120; holds 60 |
+| Gates | 5.36 / 6.83 | 6.04 / 6.51 | 120 |
+| Honeycomb | 6.67 / 7.69 | 5.62 / 6.56 | 120 |
+| Roller coaster | 6.78 / 7.73 | 6.84 / 7.47 | 120 |
+| Equalizer | 6.87 / 7.87 | 6.88 / 7.52 | 120 |
+| Spiral | 5.14 / 6.03 | 5.36 / 6.69 | 120 |
 
 The library's own part of the launch is the screen transition (Android's 0.3 s fade of the overlay over the library).
 The parameters line names the profile's codec choice (Auto until the PC picks one) while the stream connects and, once

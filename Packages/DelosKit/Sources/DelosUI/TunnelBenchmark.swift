@@ -11,6 +11,7 @@ import UIKit
 /// `-DelosDemo YES -DelosScreen tunnelbenchmark`: flies every launch tunnel for `-DelosTunnelSeconds` (10) at full speed over the whole window
 /// and writes a line for each to the console and the diagnostic log (`TunnelPreview.kt · TunnelBenchmark`): the time between shown frames
 /// (average, 95th percentile, worst) and the GPU's work per frame. The screen stays on while it runs; [onDone] leaves it.
+/// `-DelosTunnelRate 120` asks the display for that rate: by itself an iPhone runs a `TimelineView` at 60, and its GPU then slows its clock.
 struct TunnelBenchmark: View {
     static let screen = "tunnelbenchmark"
     static var asked: Bool { DemoHarness.on && UserDefaults.standard.string(forKey: "DelosScreen") == screen }
@@ -26,6 +27,34 @@ struct TunnelBenchmark: View {
     @State private var index = 0
     @State private var started = LaunchDirector.now()
     @State private var run = LaunchTunnelRun()
+    @State private var pace = Pace()
+
+    /// The display's frames at the rate asked for.
+    @MainActor @Observable final class Pace: NSObject {
+        private(set) var frame = 0
+        @ObservationIgnored private var link: CADisplayLink?
+        static var rate: Double { UserDefaults.standard.double(forKey: "DelosTunnelRate") }
+
+        func start() {
+            guard Self.rate > 0, link == nil else { return }
+            #if os(macOS)
+            guard let link = NSScreen.main?.displayLink(target: self, selector: #selector(tick)) else { return }
+            #else
+            let link = CADisplayLink(target: self, selector: #selector(tick))
+            #endif
+            let rate = Float(Self.rate)
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+
+        func stop() {
+            link?.invalidate()
+            link = nil
+        }
+
+        @objc private func tick() { frame += 1 }
+    }
 
     /// A tunnel the player interrupted (the app left the screen) is measured again.
     private struct Turn: Equatable {
@@ -37,8 +66,13 @@ struct TunnelBenchmark: View {
         ZStack {
             Color.black
             if let tunnel = tunnel {
-                TimelineView(.animation) { _ in
-                    LaunchTunnelScene(tunnel: tunnel, run: run, time: LaunchDirector.now() - started, progress: 1, opening: 0, colours: TunnelColours(passage))
+                Group {
+                    if Pace.rate > 0 {
+                        let _ = pace.frame
+                        scene(tunnel)
+                    } else {
+                        TimelineView(.animation) { _ in scene(tunnel) }
+                    }
                 }
                 .id(index)
             }
@@ -46,13 +80,19 @@ struct TunnelBenchmark: View {
         .ignoresSafeArea()
         .onAppear {
             IdleTimer.disabled = true
+            pace.start()
             Self.log(Self.device)
         }
         .onDisappear {
             IdleTimer.disabled = false
+            pace.stop()
             TunnelRenderer.shared.probe.withLock { $0 = nil }
         }
         .task(id: Turn(index: index, active: phase == .active)) { if phase == .active { await measure() } }
+    }
+
+    private func scene(_ tunnel: LaunchTunnel) -> some View {
+        LaunchTunnelScene(tunnel: tunnel, run: run, time: LaunchDirector.now() - started, progress: 1, opening: 0, colours: TunnelColours(passage))
     }
 
     private var tunnel: LaunchTunnel? { LaunchTunnel.allCases.indices.contains(index) ? LaunchTunnel.allCases[index] : nil }
