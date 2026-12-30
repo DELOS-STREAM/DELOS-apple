@@ -1,5 +1,6 @@
 // The launch tunnels (owner, 2026-12-28; the look of 2026-12-29: prototype `build/tunely-1` of DELOS for Android), one scene each inside the same
-// timeline, and the particles that fly in them: Android's GLSL (`TunnelScenes.android.kt`), number for number; keep both in step. A scene
+// timeline, and the particles that fly in them: Android's GLSL (`TunnelScenes.android.kt`), number for number; keep both in step. What is the same for
+// every pixel of the classic tunnel comes from ``ClassicTunnel`` instead. A scene
 // writes its picture and, where something solid stands in the way of the particles, its depth. ``TunnelRenderer`` draws them.
 //
 // Two things must move together: a scene's speed and bends, and `Dust::place()`, which puts a particle through the same mapping.
@@ -20,6 +21,7 @@ float textShade(float2 raw,float4 block,float opening){
 
 /// The scene of this pipeline: the order of `LaunchTunnel`.
 constant int kTunnel [[function_constant(0)]];
+constant bool kClassic = kTunnel == 0;
 
 /// What every scene is told: the timeline and the colours of the side (`TunnelColours`). Mirrored by `TunnelRenderer.SceneUniforms`.
 struct SceneUniforms {
@@ -28,6 +30,27 @@ struct SceneUniforms {
     float4 p0, p1, p2, p3, pw, pg;
     float4 text;        // where the information stands (`TunnelText`)
     float4 ceiling;     // the brightest (luminance) the scene may be there
+};
+
+/// One light that flies by in the classic tunnel, worked out once a frame (`ClassicTunnel` in Swift).
+struct ClassicStreak {
+    float4 ray;    // direction, where it begins, how long it is
+    float4 light;  // its colour, 1 / width
+    float4 split;  // the fine accent beside it, how far beside
+};
+
+/// One of the classic tunnel's clouds, worked out once a frame.
+struct ClassicPuff {
+    float4 place;   // centre, 1 / size
+    float4 form;    // the phases of its folds
+    float4 shadow;  // its colour, how dense it is
+    float4 rim;     // the colour of its edge, the last phase
+};
+
+/// What is the same for every pixel of a frame of the classic tunnel. Mirrored by `ClassicTunnel.uniforms`.
+struct ClassicUniforms {
+    ClassicStreak streaks[24];
+    ClassicPuff puffs[12];
 };
 
 /// What the dust is told. Mirrored by `TunnelRenderer.DustUniforms`.
@@ -86,13 +109,16 @@ constant float uWallGain = .62;
 constant float uSpokes = 44.;
 constant float uBandFrequency = 5.2;
 constant float uSwirl = .22;
-constant float uStreakLength = .78;
-constant float uAberration = .0016;
 
-float segment(float2 p, float2 a, float2 b) {
-    float2 ab = b - a;
-    return length(p - a - ab * clamp(dot(p - a, ab) / max(dot(ab, ab), .000001), 0., 1.));
+/// The square of the distance from p to the streak on [ray], whose direction has the length 1.
+float streakAway(float2 p, float4 ray) {
+    float2 off = p - ray.xy * (ray.z + clamp(dot(p, ray.xy) - ray.z, 0., ray.w));
+    return dot(off, off);
 }
+float pow4(float x) { x *= x; return x * x; }
+float pow3(float x) { return x * x * x; }
+float pow7(float x) { float x3 = pow3(x); return x3 * x3 * x; }
+float pow8(float x) { return pow4(x * x); }
 
 /// Light: one curve for all six (owner: the gentle strength). x: exposure, y: the knee where highlights begin to give way, z: the brightest they
 /// get, w: how much of its own hue a bright light keeps.
@@ -295,12 +321,12 @@ struct Tunnel {
      float3 c=scene(s,flown(o),uTime,o);return {float4(finish(c,raw,s,gC,aspect,o,fc),1.)*opacity,min(gD/26.,1.)};}
 
     // DELOS's first tunnel, with finer grooves
-    float4 today(float2 fragCoord) {
+    float4 today(float2 fragCoord, constant ClassicUniforms &frame) {
         float2 uv = fragCoord / uResolution;
         float aspect = uResolution.x / uResolution.y;
         float2 screen = (uv - uCenter) * float2(aspect, 1.);
         float o = clamp(uOpening, 0., 1.);
-        // Revealed pixels skip all 48 streak/cloud iterations. There is no stream child shader.
+        // Revealed pixels skip all streaks and clouds. There is no stream child shader.
         if (o >= 1.) return float4(0.);
         float opacity = picture(length(screen), aspect, o);
         if (opacity <= 0.) return float4(0.);
@@ -314,64 +340,46 @@ struct Tunnel {
         float wall = ramp(uThroat, .14, r) * (1. - ramp(1.12, 1.75, r));
         float turn = sin(depth * .8 + travel * .30) * uSwirl;
         float groove = .5 + .5 * cos(theta * uSpokes + turn + sin(depth * 1.7) * .55);
-        float ribs = pow(max(groove, 0.), 32.);
+        float ribs = pow8(pow4(groove));
         float wave = .5 + .5 * cos(depth * uBandFrequency + travel * 3.4);
-        float bands = pow(max(wave, 0.), 12.);
+        float bands = pow8(wave) * pow4(wave);
         float glow = .035 + .14 * groove + .28 * bands;
         float3 tint = mix((P3*1.0), (P1*1.3), .5 + .5 * cos(theta * 2.));
         float3 color = (P0*.45) * .16 + tint * wall * glow * uWallGain * 2.6;
-        color += (P1*1.3) * wall * ribs * (.30 + .50 * uProgress); float fine = pow(.5 + .5 * cos(theta * uSpokes * 3. + turn * 2.), 24.), rings = pow(.5 + .5 * cos(depth * 34. + travel * 22.), 18.) * ramp(.10, .5, r); color += mix((P3*1.0), (P1*1.3), .6) * wall * (fine * .11 + rings * .13 + fine * rings * .8); float run = pow(.5 + .5 * sin(depth * 1.1 + travel * 2.2 + floor(theta * uSpokes / 6.2831853 + .5) * 2.4), 14.); float rib = floor(theta * uSpokes / 6.2831853 + .5); bool rare = glMod(rib, 3.) < 2.; if (!rare) color += mix((P1*1.3), (P2*1.5), .35) * wall * ribs * run * 1.5; else color = lay(color, PG * 2., wall * ribs * run * 1.3);
+        color += (P1*1.3) * wall * ribs * (.30 + .50 * uProgress); float fine = pow8(pow3(.5 + .5 * cos(theta * uSpokes * 3. + turn * 2.))), ring = .5 + .5 * cos(depth * 34. + travel * 22.), rings = pow8(ring * ring) * ring * ring * ramp(.10, .5, r); color += mix((P3*1.0), (P1*1.3), .6) * wall * (fine * .11 + rings * .13 + fine * rings * .8); float rib = floor(theta * uSpokes / 6.2831853 + .5), run = pow7(.5 + .5 * sin(depth * 1.1 + travel * 2.2 + rib * 2.4)); run *= run; bool rare = glMod(rib, 3.) < 2.; if (!rare) color += mix((P1*1.3), (P2*1.5), .35) * wall * ribs * run * 1.5; else color = lay(color, PG * 2., wall * ribs * run * 1.3);
         /* The travelling band covers what it crosses (gold over cyan would glow green) and gives way as it comes near and wide */
-        color = lay(color, (P2*1.5), wall * pow(max(.5 + .5 * cos(depth * uBandFrequency + travel * 3.4 + .24), 0.), 28.) * .42 * (1. - .82 * ramp(.22, .62, r)));
+        color = lay(color, (P2*1.5), wall * pow4(pow7(.5 + .5 * cos(depth * uBandFrequency + travel * 3.4 + .24))) * .42 * (1. - .82 * ramp(.22, .62, r)));
         color += (P3*1.0) * exp(-r * 4.) * .08;
 
         float2 mirrored = float2(abs(q.x), q.y);
         for (int i = 0; i < 24; i++) {
-            float fi = float(i);
-            float angle = hash(fi + 1.) * 6.2831853;
-            float2 direction = float2(abs(cos(angle)), sin(angle));
-            float z = fract(hash(fi + 19.) + travel * (.12 + hash(fi + 53.) * .10));
-            float radius = .045 + pow(z, 2.8) * 2.1;
-            float tail = radius * (.06 + uProgress * uProgress * uStreakLength + o * 1.1);
-            float2 a = direction * radius, b = direction * (radius + tail);
-            float width = .0005 + radius * .0008;
-            float d = segment(mirrored, a, b);
-            float core = exp(-d * d / (width * width));
-            float bloom = exp(-d * 125.) * .07;
+            constant ClassicStreak &streak = frame.streaks[i];
+            float away = streakAway(mirrored, streak.ray);
+            // Its glow is under a hundredth of a grey step there
+            if (away > .0049) continue;
+            float thin = streak.light.w * streak.light.w, bloom = exp(-sqrt(away) * 125.) * .07;
+            if (away * thin > 60.) { color += streak.light.rgb * bloom; continue; }
             // The prototype's fine streak accent, not RGB separation of the stream.
-            float split = exp(-pow(segment(mirrored + float2(uAberration * radius, 0.), a, b) / (width * .8), 2.));
-            float3 streak = glMod(fi, 6.) < 1. ? (P2*1.5) : (glMod(fi, 6.) > 4. ? (P3*1.0) : (P1*1.3));
-            float gain = 1.7 * ramp(.04, .16, radius) * (1. - ramp(1.8, 4., radius)) * (.45 + .8 * uProgress);
-            color += (streak * (core + bloom) + float3(.08, .015, .16) * split) * gain;
+            float beside = streakAway(mirrored + float2(streak.split.w, 0.), streak.ray);
+            color += streak.light.rgb * (exp(-away * thin) + bloom) + streak.split.rgb * exp(-beside * thin / .64);
         }
 
-        /* Half of the old clouds: they only dim a little, and they pay for the sparks */
+        /* Half of the old clouds: they only dim a little, and they pay for the sparks. Deliberately not mirrored */
         for (int j = 0; j < 12; j++) {
-            // Independent seeds, one jittered angular stratum per puff; deliberately not mirrored.
-            float f = float(j) * 2., seed = hash(f + 231.), layer = glMod(f, 3.);
-            float z = fract(hash(f + 87.) + travel * .04 * (.6 + layer * .22));
-            float angle = (f + hash(f + 141.)) * 6.2831853 / 24.;
-            float radius = .13 + pow(z, 1.6) * (1.05 + layer * .10);
-            float2 center = float2(cos(angle), sin(angle)) * radius;
-            float size = (.025 + pow(z, 1.8) * .19) * (.70 + layer * .45);
-            float2 local = (q - center) / float2(size * (1.5 + seed * .8), size * (.7 + seed * .35));
+            constant ClassicPuff &puff = frame.puffs[j];
+            float2 local = (q - puff.place.xy) * puff.place.zw;
             if (dot(local, local) > 12.) continue;
-            local.x += .22 * sin(local.y * 2.6 + seed * 11.) + .10 * cos(local.y * 4.1 - seed * 7.);
+            local.x += .22 * sin(local.y * 2.6 + puff.form.x) + .10 * cos(local.y * 4.1 - puff.form.y);
             float body = exp(-dot(local, local) * 1.35);
             float2 lobe = local - float2(.65, -.24);
             body += .55 * exp(-dot(lobe, lobe) * 2.1);
             lobe = local + float2(.55, .28);
             body += .38 * exp(-dot(lobe, lobe) * 2.4);
-            float detail = .72 + .28 * sin(local.x * 7.3 + sin(local.y * 6.2 + seed * 13.) + t * .14);
-            float billow = (.52 + .48 * sin(local.x * 3.1 + sin(local.y * 3.5 + seed * 9.) + seed * 17.)) * detail;
-            float pulse = pow(max(0., sin(t * (1.35 + seed * .55) + seed * 31.)), 5.);
-            float envelope = pow(max(0., sin(z * 3.14159265)), 1.5);
-            float density = body * billow * envelope;
-            float3 shadow = mix((P0*.45) * .075, (P3*1.0) * .012, seed);
-            float veil = clamp(density * .20 * (1.35 + pulse * .11), 0., .91);
-            color = mix(color, shadow, veil);
-            float rim = exp(-pow((body - .32) * 7., 2.)) * billow * envelope;
-            color += mix((P3*1.0), (P1*1.3), seed) * rim * .028 * (.5 + .5 * pulse);
+            float detail = .72 + .28 * sin(local.x * 7.3 + sin(local.y * 6.2 + puff.form.z) + t * .14);
+            float billow = (.52 + .48 * sin(local.x * 3.1 + sin(local.y * 3.5 + puff.form.w) + puff.rim.w)) * detail;
+            color = mix(color, puff.shadow.rgb, clamp(body * billow * puff.shadow.w, 0., .91));
+            float edge = (body - .32) * 7.;
+            color += puff.rim.rgb * exp(-edge * edge) * billow;
         }
 
         return float4(finish(color, (uv - uCenter) * float2(aspect, 1.), screen, float2(0.), aspect, o, fragCoord), 1.) * opacity;
@@ -492,9 +500,10 @@ vertex float4 delosTunnelVertex(uint id [[vertex_id]]) {
     return float4(float2(id & 1, id >> 1) * 4. - 1., 0., 1.);
 }
 
-fragment TunnelPicture delosTunnelScene(float4 position [[position]], constant SceneUniforms &u [[buffer(0)]]) {
+fragment TunnelPicture delosTunnelScene(float4 position [[position]], constant SceneUniforms &u [[buffer(0)]],
+                                       constant ClassicUniforms &classic [[buffer(1), function_constant(kClassic)]]) {
     Tunnel tunnel(u);
-    if (kTunnel == 0) return {tunnel.today(position.xy), 1.};
+    if (kClassic) return {tunnel.today(position.xy, classic), 1.};
     return tunnel.frame(position.xy);
 }
 
