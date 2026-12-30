@@ -1162,5 +1162,17 @@
     "pt-BR": "Gire e dobre até a metade",
     "uk": "Поверни й зігни наполовину",
     "zh-Hans": "转过来，对折一半"
+  },
+  "settings_page_rumble_gamepad_help": {
+    "en": "Game rumble in the gamepad.",
+    "cs": "Vibrace ze hry v gamepadu.",
+    "de": "Spielvibration im Gamepad.",
+    "es": "La vibración del juego en el mando.",
+    "fr": "Les vibrations du jeu dans la manette.",
+    "ja": "コントローラーでのゲームの振動。",
+    "ko": "게임패드의 게임 진동이에요.",
+    "pt-BR": "A vibração do jogo no controle.",
+    "uk": "Ігрова вібрація в контролері.",
+    "zh-Hans": "手柄上的游戏震动。"
   }
 }

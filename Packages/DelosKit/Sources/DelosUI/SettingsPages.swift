@@ -183,8 +183,9 @@ struct PagedRows: Equatable {
     /// The entry of [page] with its main values on the second line; its help says what the page holds and repeats the line whole.
     private static func entry(_ page: SettingsPage, _ rows: [String: SettingRow], tab: SettingsTab, inside: String?) -> SettingRow {
         let line = SettingsPageText.line(page) { rows[$0] }
-        // Without a motor of its own the device has no part in it
-        let help = page.id == ControlsPages.rumble && rows["ui_haptics"] == nil ? "settings_page_rumble_console_help" : page.helpKey
+        // Without a motor of its own the device has no part in it, and DELOS gives no feedback through it
+        let help = page.id != ControlsPages.rumble ? page.helpKey : rows["list_device_vibration"] == nil ? "settings_page_rumble_gamepad_help"
+            : rows["ui_haptics"] == nil ? "settings_page_rumble_console_help" : page.helpKey
         return SettingRow(id: page.entry, tab: tab, section: "", icon: page.icon, label: L(page.labelKey), value: .action(label: nil),
                           help: L(help) + (line.isEmpty ? "" : "\n\n" + L("settings_page_now", line)), line: line.isEmpty ? nil : line, inside: inside)
     }
