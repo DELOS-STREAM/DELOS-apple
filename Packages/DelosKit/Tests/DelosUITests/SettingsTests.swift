@@ -206,7 +206,7 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         #expect(buttons.label == "Extra stream menu button")
         // Select + Start always open the menu (owner, 2026-12-28), so nothing is set
         #expect(buttons.value == .choice(label: "Not set", options: ["Not set", "Record buttons"], selected: 0))
-        #expect(buttons.help == L("settings_menu_buttons_windows_back_description"))
+        #expect(buttons.help == L("settings_native_menu_buttons_description"))
         // What a profile stored as the old default is no button of the player's own
         form.setMenuButtons([.select, .start])
         #expect(form.streamMenuRows(.controls)[0].value == buttons.value)

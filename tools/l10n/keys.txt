@@ -2308,7 +2308,7 @@ settings_device_benchmark_title
 settings_device_benchmark_description
 tutorial_stream_chord_body
 tutorial_stream_chord_try
-settings_menu_buttons_windows_back_description
+settings_native_menu_buttons_description
 hint_guide_title
 hint_guide_back
 hint_guide_pc

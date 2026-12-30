@@ -53709,61 +53709,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stiskni Guide nebo krátce Zpět a do PC se pošle tlačítko Guide: otevře Overlay služby Steam nebo Game Bar. Podržením Zpět otevřeš Task View ve Windows."
+            "value": "Stiskni Guide nebo krátce Zpět a do PC se pošle tlačítko Guide: otevře Overlay služby Steam nebo Game Bar. Podržením kteréhokoli z nich otevřeš Task View ve Windows."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drücke Guide oder kurz Zurück, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar. Halte Zurück unter Windows für Task View gedrückt."
+            "value": "Drücke Guide oder kurz Zurück, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar. Halte eine der beiden Tasten unter Windows für Task View gedrückt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Press Guide or tap Back, and your PC gets the Guide button: the Steam overlay or the Game Bar. Hold Back for Task View on Windows."
+            "value": "Press Guide or tap Back, and your PC gets the Guide button: the Steam overlay or the Game Bar. Hold either for Task View on Windows."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pulsa Guide o pulsa brevemente Atrás para enviar Guide al PC: el overlay de Steam o la Game Bar. Mantén Atrás para la Vista de tareas en Windows."
+            "value": "Pulsa Guide o pulsa brevemente Atrás para enviar Guide al PC: el overlay de Steam o la Game Bar. Mantén cualquiera de los dos para la Vista de tareas en Windows."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appuie sur Guide ou brièvement sur Retour pour envoyer Guide au PC : l’overlay Steam ou la Game Bar. Maintiens Retour pour la Vue des tâches sous Windows."
+            "value": "Appuie sur Guide ou brièvement sur Retour pour envoyer Guide au PC : l’overlay Steam ou la Game Bar. Maintiens l’un ou l’autre pour la Vue des tâches sous Windows."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guideを押すか、戻るを短く押すと、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。戻るの長押しでWindowsのタスクビューが開きます。"
+            "value": "Guideを押すか、戻るを短く押すと、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。どちらも長押しするとWindowsのタスクビューが開きます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guide를 누르거나 뒤로를 짧게 누르면 PC에 Guide 버튼을 보내 Steam 오버레이나 Game Bar를 열어요. 뒤로를 길게 누르면 Windows 작업 보기가 열려요."
+            "value": "Guide를 누르거나 뒤로를 짧게 누르면 PC에 Guide 버튼을 보내 Steam 오버레이나 Game Bar를 열어요. 둘 중 하나를 길게 누르면 Windows 작업 보기가 열려요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pressione Guide ou toque em Voltar para enviar o botão Guide ao PC: o overlay do Steam ou a Game Bar. Segure Voltar para a Visão de Tarefas no Windows."
+            "value": "Pressione Guide ou toque em Voltar para enviar o botão Guide ao PC: o overlay do Steam ou a Game Bar. Segure qualquer um dos dois para a Visão de Tarefas no Windows."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Натисни Guide або коротко Назад, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar. Утримуй Назад, щоб відкрити подання завдань Windows."
+            "value": "Натисни Guide або коротко Назад, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar. Утримуй будь-яку з них, щоб відкрити подання завдань Windows."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按下 Guide 或短按返回键，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。长按返回键可打开 Windows 任务视图。"
+            "value": "按下 Guide 或短按返回键，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。长按其中任意一个可打开 Windows 任务视图。"
           }
         }
       }
@@ -96870,71 +96870,6 @@
         }
       }
     },
-    "settings_menu_buttons_windows_back_description": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menu streamu vždy otevře současný stisk Select + Start, na každém gamepadu. Tady si můžeš přidat vlastní tlačítko nebo kombinaci, nebo zvol Nenastaveno."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select + Start gleichzeitig gedrückt öffnet immer das Stream-Menü, auf jedem Controller. Füge hier eine eigene Taste oder Kombination hinzu oder wähle Nicht gesetzt für keine."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select + Start pressed together always open the stream menu, on every controller. Add a button or a combination of your own here, or choose Not set for none."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select + Start a la vez siempre abre el menú del stream, en cualquier mando. Añade aquí un botón o una combinación propia, o elige Sin definir para no usar ninguno."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select + Start enfoncés ensemble ouvrent toujours le menu du stream, sur toutes les manettes. Ajoute ici ton propre bouton ou ta propre combinaison, ou choisis Non défini pour n’en avoir aucun."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "どのコントローラーでも、セレクト + スタートを同時に押すと必ずストリームメニューが開きます。ここで自分用のボタンや組み合わせを追加できます。不要なら未設定を選んでください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "어떤 컨트롤러에서든 셀렉트 + 시작을 함께 누르면 항상 스트림 메뉴가 열려요. 여기에서 나만의 버튼이나 조합을 추가하거나, 필요 없으면 설정 안 됨을 고르세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select + Start pressionados juntos sempre abrem o menu do stream, em qualquer controle. Adicione aqui um botão ou uma combinação sua, ou escolha Não definido para nenhum."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Одночасне натискання Select + Старт завжди відкриває меню стріму, на будь-якому геймпаді. Додай тут власну кнопку чи комбінацію або вибери Не задано."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在任何手柄上，同时按下选择 + 开始总能打开串流菜单。可在此添加自己的按键或组合，不需要则选择未设置。"
-          }
-        }
-      }
-    },
     "settings_native_animations_description": {
       "extractionState": "manual",
       "localizations": {
@@ -102145,6 +102080,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "Material You 配色"
+          }
+        }
+      }
+    },
+    "settings_native_menu_buttons_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu streamu vždy otevře současný stisk Select + Start, na každém gamepadu. Tady si můžeš přidat vlastní tlačítko nebo kombinaci, nebo zvol Nenastaveno."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select + Start gleichzeitig gedrückt öffnet immer das Stream-Menü, auf jedem Controller. Füge hier eine eigene Taste oder Kombination hinzu oder wähle Nicht gesetzt für keine."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select + Start pressed together always open the stream menu, on every controller. Add a button or a combination of your own here, or choose Not set for none."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select + Start a la vez siempre abre el menú del stream, en cualquier mando. Añade aquí un botón o una combinación propia, o elige Sin definir para no usar ninguno."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select + Start enfoncés ensemble ouvrent toujours le menu du stream, sur toutes les manettes. Ajoute ici ton propre bouton ou ta propre combinaison, ou choisis Non défini pour n’en avoir aucun."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "どのコントローラーでも、セレクト + スタートを同時に押すと必ずストリームメニューが開きます。ここで自分用のボタンや組み合わせを追加できます。不要なら未設定を選んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어떤 컨트롤러에서든 셀렉트 + 시작을 함께 누르면 항상 스트림 메뉴가 열려요. 여기에서 나만의 버튼이나 조합을 추가하거나, 필요 없으면 설정 안 됨을 고르세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select + Start pressionados juntos sempre abrem o menu do stream, em qualquer controle. Adicione aqui um botão ou uma combinação sua, ou escolha Não definido para nenhum."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одночасне натискання Select + Старт завжди відкриває меню стріму, на будь-якому геймпаді. Додай тут власну кнопку чи комбінацію або вибери Не задано."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在任何手柄上，同时按下选择 + 开始总能打开串流菜单。可在此添加自己的按键或组合，不需要则选择未设置。"
           }
         }
       }
