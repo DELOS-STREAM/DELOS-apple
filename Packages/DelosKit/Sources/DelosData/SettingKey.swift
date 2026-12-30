@@ -82,10 +82,6 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case hideClipboardContent = "checkbox_hide_clipboard_content"
     case keyboardOpacity = "seekbar_keyboard_axi_opacity"
     case systemTextKeyboard = "checkbox_system_text_keyboard"
-    case onscreenKeyboardAutofit = "onscreen_keyboard_autofit"
-    case onscreenKeyboardHeight = "seekbar_onscreen_keyboard_height"
-    case onscreenKeyboardWidth = "seekbar_onscreen_keyboard_width"
-    case onscreenKeyboardAlignMode = "list_onscreen_keyboard_align_mode"
     case enableStickyModifierKeyVirtualKeyboard = "checkbox_enable_sticky_modifier_key_virtual_keyboard"
     case disableWarnings = "checkbox_disable_warnings"
     case rememberZoomPan = "checkbox_remember_zoom_pan"
@@ -188,10 +184,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .smartClipboardSyncToast: .bool(true)
         case .hideClipboardContent: .bool(true)
         case .keyboardOpacity: .int(90)
-        case .onscreenKeyboardAutofit, .systemTextKeyboard: .bool(false)
-        case .onscreenKeyboardHeight: .int(200)
-        case .onscreenKeyboardWidth: .int(1000)
-        case .onscreenKeyboardAlignMode: .text("center")
+        case .systemTextKeyboard: .bool(false)
         case .enableStickyModifierKeyVirtualKeyboard: .bool(true)
         case .disableWarnings: .bool(false)
         case .rememberZoomPan: .bool(false)
@@ -252,8 +245,6 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .trackpadSensitivityX: -200...200
         case .trackpadSensitivityY: -200...200
         case .keyboardOpacity: 0...100
-        case .onscreenKeyboardHeight: 150...400
-        case .onscreenKeyboardWidth: 150...1000
         case .geranosSensitivity: 40...250
         case .geranosDeadZone: 0...40
         case .geranosSize: Self.geranosSizes
@@ -288,7 +279,6 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .geranosPins: ["none", "shoulders", "dpad", "both"]
         case .geranosMain: ["a", "x", "rt"]
         case .geranosCamera: ["stick", "mouse"]
-        case .onscreenKeyboardAlignMode: ["left", "center", "right"]
         case .statsPosition: ["TOP_LEFT", "TOP_RIGHT", "BOTTOM_LEFT", "BOTTOM_RIGHT"]
         case .ambientStyle: ["blur", "glow"]
         default: nil

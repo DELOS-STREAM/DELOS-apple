@@ -342,66 +342,25 @@ import Testing
     // MARK: Size
 
     @Test func theAutomaticFitFillsTheWidthUpToTheCapAndSizesTheKeysFromIt() {
-        let prefs = KeyboardPrefs()
-        let sixteenNine = KeyboardMetrics.metrics(screenWidth: 1920, prefs: prefs, dpPerPx: 0.444)
+        let sixteenNine = KeyboardMetrics.metrics(screenWidth: 1920)
         #expect(sixteenNine.bodyWidth == 1840)
         #expect(abs(sixteenNine.keyHeight - 1840 * 0.0365) < 0.001)
         // 21:9 keeps the width and the keys: it only centers
-        let ultrawide = KeyboardMetrics.metrics(screenWidth: 2520, prefs: prefs, dpPerPx: 0.444)
+        let ultrawide = KeyboardMetrics.metrics(screenWidth: 2520)
         #expect(ultrawide.bodyWidth == 1840)
         #expect(ultrawide.keyHeight == sixteenNine.keyHeight)
         // 4:3 is narrower: smaller keys, not a taller keyboard
-        let fourThree = KeyboardMetrics.metrics(screenWidth: 1440, prefs: prefs, dpPerPx: 0.444)
+        let fourThree = KeyboardMetrics.metrics(screenWidth: 1440)
         #expect(fourThree.bodyWidth == 1440 - 48)
         #expect(fourThree.keyHeight < sixteenNine.keyHeight && fourThree.keyHeight >= KeyboardMetrics.minKey)
-        #expect(KeyboardMetrics.metrics(screenWidth: 400, prefs: prefs, dpPerPx: 0.444).keyHeight == KeyboardMetrics.minKey)
+        #expect(KeyboardMetrics.metrics(screenWidth: 400).keyHeight == KeyboardMetrics.minKey)
     }
 
     @Test func theBarIsAboutHalfTheScreenAtSixteenByNine() {
-        let bar = KeyboardMetrics.metrics(screenWidth: 1920, prefs: KeyboardPrefs(), dpPerPx: 0.444).barHeight
+        let bar = KeyboardMetrics.metrics(screenWidth: 1920).barHeight
         #expect(abs(bar - 543) <= 1)
         // Keys are a dense grid: the clear space, not the focus air (Android FocusSpacingTest `dense`)
         #expect(KeyboardMetrics.gap >= FocusSpacing.clearGap(reach: 0))
-    }
-
-    @Test func theSizeSettingsApplyOnlyWithTheAutomaticFitOff() {
-        let ignored = KeyboardMetrics.metrics(
-            screenWidth: 1920, prefs: KeyboardPrefs(autoFitDisabled: false, heightDp: 400, widthDp: 300), dpPerPx: 0.444)
-        #expect(ignored == KeyboardMetrics.metrics(screenWidth: 1920, prefs: KeyboardPrefs(), dpPerPx: 0.444))
-
-        let custom = KeyboardMetrics.metrics(
-            screenWidth: 1920, prefs: KeyboardPrefs(autoFitDisabled: true, heightDp: 200, widthDp: 500), dpPerPx: 0.444)
-        #expect(abs(custom.bodyWidth - 500 / 0.444) < 0.01)
-        // The whole bar is as high as the setting says: 200 points = 450 stage pixels
-        #expect(abs(custom.barHeight - 200 / 0.444) < 0.5)
-
-        let tall = KeyboardMetrics.metrics(
-            screenWidth: 1920, prefs: KeyboardPrefs(autoFitDisabled: true, heightDp: 300, widthDp: 500), dpPerPx: 0.444)
-        #expect(tall.keyHeight > custom.keyHeight)
-        let full = KeyboardMetrics.metrics(
-            screenWidth: 1920, prefs: KeyboardPrefs(autoFitDisabled: true, heightDp: 200, widthDp: 1000), dpPerPx: 0.444)
-        #expect(full.bodyWidth == 1840)
-        // A width wider than the screen never overflows it
-        #expect(KeyboardMetrics.metrics(screenWidth: 1920, prefs: KeyboardPrefs(autoFitDisabled: true, widthDp: 990), dpPerPx: 0.444).bodyWidth == 1840)
-    }
-
-    @Test func theAlignModeSettingIsParsedAndUnknownValuesCenter() {
-        #expect(KeyboardAlign.parse("left") == .left)
-        #expect(KeyboardAlign.parse("right") == .right)
-        #expect(KeyboardAlign.parse("center") == .center)
-        #expect(KeyboardAlign.parse(nil) == .center)
-        #expect(KeyboardAlign.parse("middle") == .center)
-    }
-
-    @Test func theProfilesSettingsAreTheKeyboardsSizeAndOpacity() {
-        var settings = StreamSettings()
-        settings.set(.onscreenKeyboardAutofit, .bool(true))
-        settings.set(.onscreenKeyboardHeight, .int(300))
-        settings.set(.onscreenKeyboardWidth, .int(600))
-        settings.set(.onscreenKeyboardAlignMode, .text("right"))
-        settings.set(.keyboardOpacity, .int(70))
-        #expect(KeyboardPrefs(settings) == KeyboardPrefs(autoFitDisabled: true, heightDp: 300, widthDp: 600, align: .right, opacityPercent: 70))
-        #expect(KeyboardPrefs(StreamSettings()) == KeyboardPrefs())
     }
 
     @Test func theShadeDarkensFromHalfTheScreenToTheBottom() {

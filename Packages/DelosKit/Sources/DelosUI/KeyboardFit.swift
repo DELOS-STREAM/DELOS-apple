@@ -16,8 +16,8 @@ enum KeyboardArrangement: Equatable, Sendable {
 /// How the Full keyboard fits a window (layout prototype `layout-protos2/b/p4-keyboard.html`, variant C, approved 2026-12-15; Android
 /// `keyboard/KeyboardFit.kt`).
 ///
-/// Standard, tall and wide stages (16:9, 16:10, 4:3, 20:9, 21:9), and every stage with the custom size, keep the keyboard as it always
-/// was (``KeyboardMetrics/metrics(screenWidth:prefs:dpPerPx:)``). On a compact stage (1:1, the Thor's lower screen) the keyboard takes
+/// Standard, tall and wide stages (16:9, 16:10, 4:3, 20:9, 21:9) keep the keyboard as it always
+/// was (``KeyboardMetrics/metrics(screenWidth:)``). On a compact stage (1:1, the Thor's lower screen) the keyboard takes
 /// the 16:9 key (``key``, legends 25.5); each key needs at least ``Compact/minTarget`` and its legend ``legendPad`` clear of both
 /// edges, the rest of a row goes by the weights (``tracks(_:width:legendWidth:)``). The first arrangement whose rows all meet that
 /// applies: six rows, else seven. The keys keep their size whatever the interface size (the keyboard never followed it).
@@ -34,11 +34,8 @@ enum KeyboardFit {
     /// The keyboard on [stage], its keys across [screenWidth] (stage px, without the side insets). [measure] gives the width in stage
     /// px of a legend drawn at a size in stage px: in the legend face, or the Hide key's (bold, wide spacing) when its third argument is
     /// true. It is called only on compact stages.
-    static func metrics(stage: Stage, screenWidth: Double, prefs: KeyboardPrefs,
-                        measure: (_ text: String, _ size: Double, _ hide: Bool) -> Double) -> KeyboardMetrics {
-        guard stage.compact, !prefs.autoFitDisabled else {
-            return KeyboardMetrics.metrics(screenWidth: screenWidth, prefs: prefs, dpPerPx: stage.scale)
-        }
+    static func metrics(stage: Stage, screenWidth: Double, measure: (_ text: String, _ size: Double, _ hide: Bool) -> Double) -> KeyboardMetrics {
+        guard stage.compact else { return KeyboardMetrics.metrics(screenWidth: screenWidth) }
         let body = max(min(screenWidth - 2 * KeyboardMetrics.side, KeyboardMetrics.maxBodyWidth), 1)
         let fontSize = key * KeyboardMetrics.fontPerKey
         return arrange(bodyWidth: body) { legendWidth($0, fontSize: fontSize, measure: measure) }

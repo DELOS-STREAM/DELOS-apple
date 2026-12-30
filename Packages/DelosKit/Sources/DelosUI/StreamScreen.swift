@@ -293,7 +293,7 @@ struct StreamScreen: View {
         controller.pictureInPictureEnabled = pictureInPicture
         controller.controllerOptions = ControllerOptions(settings: settings)
         controller.keyboardOptions = FullKeyboardOptions(settings)
-        controller.fullKeyboard.prefs = KeyboardPrefs(settings)
+        controller.fullKeyboard.opacityPercent = settings.int(.keyboardOpacity)
         #if os(iOS)
         let keyboardHaptics = KeyboardHaptics()
         controller.keyboardHaptic = { keyboardHaptics.play($0) }

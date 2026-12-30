@@ -310,12 +310,21 @@ import Testing
     }
 }
 
-/// A setting that is gone (`checkbox_back_game_bar`, "Back as Guide and Task View"; owner, 2026-12-30) in what an older version stored or backed up.
+/// Settings that are gone ("Back as Guide and Task View" and the full keyboard's manual size; owner, 2026-12-30) in what an older version stored or
+/// backed up.
 @Suite struct RemovedSettingTests {
     @Test func aRemovedSettingIsDroppedAndTheOthersStay() throws {
         let values = #"{"checkbox_back_game_bar": {"bool": {"_0": true}}, "seekbar_deadzone": {"int": {"_0": 9}}}"#
         let settings = try JSONDecoder().decode(StreamSettings.self, from: Data(#"{"fps": 90, "values": \#(values)}"#.utf8))
         #expect(settings.fps == 90 && settings.int(.deadzone) == 9)
         #expect(!String(decoding: try JSONEncoder().encode(settings), as: UTF8.self).contains("back_game_bar"))
+    }
+
+    @Test func theKeyboardsOldSizeIsNoSettingOfAProfileOrAGame() throws {
+        let values = #"{"onscreen_keyboard_autofit": {"bool": {"_0": true}}, "seekbar_onscreen_keyboard_height": {"int": {"_0": 300}}, "seekbar_onscreen_keyboard_width": {"int": {"_0": 600}}, "list_onscreen_keyboard_align_mode": {"text": {"_0": "right"}}}"#
+        let stored = Data(#"{"values": \#(values)}"#.utf8)
+        #expect(try JSONDecoder().decode(StreamSettings.self, from: stored) == StreamSettings())
+        let game = try JSONDecoder().decode(GameSettingsOverride.self, from: stored)
+        #expect(game.isEmpty && game.count == 0 && game.keys.isEmpty)
     }
 }

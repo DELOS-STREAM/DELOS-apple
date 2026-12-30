@@ -2141,7 +2141,8 @@ unrelated stick update cannot send them to the game.
 
 The DELOS full keyboard (`FullKeyboard.kt` of Android) is a bar docked to the bottom with Android's 80 keys in six rows
 (`FullKeyboardKeys`), a gliding gold ring for the controller, a popup over a pressed character key, a controller-specific
-hint strip, the shade to .38 and the profile's size, width, alignment and opacity (`KeyboardMetrics`, `KeyboardPrefs`).
+hint strip, the shade to .38 and the profile's opacity. It always has its designed size (`KeyboardMetrics`, `KeyboardFit`; owner, 2026-12-30): a size left in an
+old profile is not read.
 `FullKeyboardState` holds what it shows and does: each finger or the pointer holds its own key, a modifier held
 300 ms stays latched (sticky modifiers on), and Caps Lock is tracked. A presses the focused key or toggles a modifier's
 latch; B, X and L1/R1 send Backspace, Space and the cursor arrows (350 / 100 ms repeat); Y toggles Shift. Start closes on

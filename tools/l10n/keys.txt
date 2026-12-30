@@ -969,9 +969,6 @@ settings_native_choose_artwork_description
 
 # Settings catalog: the preference catalog's rows (titles, help, choices, sections), Display, Controls, startup,
 # version, Material You, the text rows' dialog and errors, Import Custom Keys
-align_center
-align_left
-align_right
 analogscroll_left
 analogscroll_none
 analogscroll_right
@@ -1036,10 +1033,6 @@ help_list_audio_config_2
 help_list_audio_config_51
 help_list_audio_config_71
 help_list_audio_config_auto
-help_list_onscreen_keyboard_align_mode
-help_list_onscreen_keyboard_align_mode_center
-help_list_onscreen_keyboard_align_mode_left
-help_list_onscreen_keyboard_align_mode_right
 help_checkbox_sgsr
 help_list_sgsr_quality
 help_list_sgsr_quality_sharpen
@@ -1086,14 +1079,11 @@ help_gpu_stream_size
 help_note_gpu_testing
 settings_gpu_fit_tested
 settings_gpu_fit_testing
-help_onscreen_keyboard_autofit
 help_option_help_custom_keys
 help_seekbar_bitrate_kbps
 help_seekbar_deadzone
 help_seekbar_gyro_smoothing
 help_seekbar_keyboard_axi_opacity
-help_seekbar_onscreen_keyboard_height
-help_seekbar_onscreen_keyboard_width
 help_seekbar_resolution_scale_factor
 help_seekbar_touch_sensitivity_opacity_x
 help_seekbar_touch_sensitivity_opacity_y
@@ -1253,12 +1243,8 @@ title_hide_clipboard_content
 title_import_special_button
 title_keyboard_opacity
 title_manual_enter_bitrate
-title_onscreen_keyboard_align_mode
-title_onscreen_keyboard_autofit
 title_checkbox_system_text_keyboard
 summary_checkbox_system_text_keyboard
-title_onscreen_keyboard_height
-title_onscreen_keyboard_width
 title_prevent_packet_loss
 title_resolution_scale_factor
 title_seekbar_deadzone

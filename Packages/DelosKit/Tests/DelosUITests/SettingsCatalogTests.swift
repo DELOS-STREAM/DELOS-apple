@@ -30,8 +30,7 @@ import Testing
         checkbox_absolute_mouse_mode seekbar_trackpad_sensitivity_x seekbar_trackpad_sensitivity_y checkbox_trackpad_drag_drop_vibration \
         seekbar_trackpad_drag_drop_threshold checkbox_trackpad_swap_axis checkbox_force_qwerty checkbox_right_alt_as_meta \
         checkbox_ignore_synth_events checkbox_enable_commit_text checkbox_host_audio checkbox_smart_clipboard_sync \
-        checkbox_smart_clipboard_sync_toast checkbox_hide_clipboard_content seekbar_keyboard_axi_opacity checkbox_system_text_keyboard onscreen_keyboard_autofit \
-        seekbar_onscreen_keyboard_height seekbar_onscreen_keyboard_width list_onscreen_keyboard_align_mode \
+        checkbox_smart_clipboard_sync_toast checkbox_hide_clipboard_content seekbar_keyboard_axi_opacity checkbox_system_text_keyboard \
         checkbox_enable_sticky_modifier_key_virtual_keyboard checkbox_disable_warnings checkbox_ambient_mode list_ambient_style seekbar_ambient_opacity \
         seekbar_ambient_blur checkbox_ambient_remove_letterbox checkbox_remember_zoom_pan checkbox_enable_pip \
         checkbox_geranos list_geranos_layout list_geranos_pins list_geranos_main list_geranos_camera seekbar_geranos_sensitivity \
@@ -81,7 +80,6 @@ import Testing
             .analogScrolling: .text("right"), .gamepadMotionSensors: .bool(true), .gyroSmoothing: .int(0),
             .gamepadEnableBatteryReport: .bool(true), .touchMode: .text("0"),
             .smartClipboardSyncToast: .bool(true), .hideClipboardContent: .bool(true), .keyboardOpacity: .int(90),
-            .onscreenKeyboardHeight: .int(200), .onscreenKeyboardWidth: .int(1000), .onscreenKeyboardAlignMode: .text("center"),
             .enableStickyModifierKeyVirtualKeyboard: .bool(true), .geranosOpacity: .int(75),
             .statsPosition: .text("TOP_LEFT"),
         ]

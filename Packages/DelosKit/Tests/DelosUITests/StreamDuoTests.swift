@@ -405,9 +405,9 @@ import Testing
 
     @Test func theKeyboardPartsAtTheFold() throws {
         let duo = Self.duo(.book), stage = duo.stage(in: duo.duo.window), fold = try #require(duo.duo.fold)
-        let metrics = KeyboardFit.metrics(stage: stage, screenWidth: stage.width, prefs: KeyboardPrefs(StreamSettings()), measure: { text, size, _ in Double(text.count) * size * 0.6 })
+        let metrics = KeyboardFit.metrics(stage: stage, screenWidth: stage.width, measure: { text, size, _ in Double(text.count) * size * 0.6 })
         let across = (fold.minX / stage.scale)...(fold.maxX / stage.scale)
-        let layout = KeyLayout(metrics: metrics, split: KeyLayout.split(fold: across, metrics: metrics, room: stage.width, leading: 0, align: .center))
+        let layout = KeyLayout(metrics: metrics, split: KeyLayout.split(fold: across, metrics: metrics, room: stage.width, leading: 0))
         let body = (stage.width - metrics.bodyWidth) / 2
         for row in layout.spans {
             #expect(row.first?.start == 0 && abs(row.last!.end - metrics.bodyWidth) < 0.01)

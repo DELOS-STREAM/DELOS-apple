@@ -6,7 +6,7 @@ import Testing
 /// `layout-protos2/b/p4-keyboard.html`, variant C). The shell's stage of the Thor's lower screen is 1099 × 957 and of the 1:1 handheld
 /// 1116 × 1116. Legends are measured as Figtree SemiBold is wide on average (0.6 em, the Hide label 0.75 em), [scale] times as wide.
 /// Apple lays the keyboard out on the shell's stage on every shape (Android: its own unfloored stage off the compact shapes), so the
-/// standard shapes compare with ``KeyboardMetrics/metrics(screenWidth:prefs:dpPerPx:)`` on that stage.
+/// standard shapes compare with ``KeyboardMetrics/metrics(screenWidth:)`` on that stage.
 @Suite struct KeyboardFitTests {
     private func measure(_ scale: Double = 1) -> (String, Double, Bool) -> Double {
         { text, size, hide in Double(text.count) * size * (hide ? 0.75 : 0.6) * scale }
@@ -14,12 +14,12 @@ import Testing
 
     private func stage(_ w: Double, _ h: Double) -> Stage { Stage(size: CGSize(width: w, height: h)) }
 
-    private func fit(_ s: Stage, prefs: KeyboardPrefs = KeyboardPrefs(), scale: Double = 1) -> KeyboardMetrics {
-        KeyboardFit.metrics(stage: s, screenWidth: s.width, prefs: prefs, measure: measure(scale))
+    private func fit(_ s: Stage, scale: Double = 1) -> KeyboardMetrics {
+        KeyboardFit.metrics(stage: s, screenWidth: s.width, measure: measure(scale))
     }
 
-    private func today(_ s: Stage, prefs: KeyboardPrefs = KeyboardPrefs()) -> KeyboardMetrics {
-        KeyboardMetrics.metrics(screenWidth: s.width, prefs: prefs, dpPerPx: s.scale)
+    private func today(_ s: Stage) -> KeyboardMetrics {
+        KeyboardMetrics.metrics(screenWidth: s.width)
     }
 
     private var thor: Stage { stage(1099 * Stage.minPointsPerPixel, 957 * Stage.minPointsPerPixel) }
@@ -96,14 +96,6 @@ import Testing
         #expect(metrics.arrangement == .sixRows && metrics.keyHeight == KeyboardFit.key && metrics.tracks != nil)
         // Legends twice as wide no longer fit the function row there
         #expect(fit(small, scale: 2).arrangement == .sevenRows)
-    }
-
-    @Test func theCustomSizeKeepsItsOwnRuleOnEveryStage() {
-        let prefs = KeyboardPrefs(autoFitDisabled: true, heightDp: 200, widthDp: 400)
-        for s in [thor, square, stage(832.5, 468.3)] {
-            #expect(fit(s, prefs: prefs) == today(s, prefs: prefs))
-            #expect(fit(s, prefs: prefs).arrangement == .sixRows)
-        }
     }
 
     @Test func legendsAreAsWideAsTheWidestTheyShowWithOrWithoutShift() {

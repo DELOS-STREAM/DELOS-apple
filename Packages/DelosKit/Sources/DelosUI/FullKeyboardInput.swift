@@ -322,33 +322,7 @@ func analogDirection(x: Double, y: Double) -> KeyDirection? {
     return nil
 }
 
-/// How the size settings lay the keyboard out: see ``KeyboardMetrics/metrics(screenWidth:prefs:dpPerPx:)``.
-struct KeyboardPrefs: Equatable, Sendable {
-    /// `onscreen_keyboard_autofit` is the setting that turns the automatic fit *off*.
-    var autoFitDisabled = false
-    /// `seekbar_onscreen_keyboard_height`, dp (points here).
-    var heightDp = 200
-    /// `seekbar_onscreen_keyboard_width`, dp; 1000 means the full width.
-    var widthDp = 1000
-    var align = KeyboardAlign.center
-    /// `seekbar_keyboard_axi_opacity`, percent.
-    var opacityPercent = 90
-}
-
-enum KeyboardAlign: Sendable {
-    case left, center, right
-
-    /// The stored `list_onscreen_keyboard_align_mode` value; anything unknown is the center.
-    static func parse(_ value: String?) -> KeyboardAlign {
-        switch value {
-        case "left": .left
-        case "right": .right
-        default: .center
-        }
-    }
-}
-
-/// The measures of the keyboard in stage pixels (``metrics(screenWidth:prefs:dpPerPx:)`` and ``KeyboardFit``): the [arrangement] of its
+/// The measures of the keyboard in stage pixels (``metrics(screenWidth:)`` and ``KeyboardFit``): the [arrangement] of its
 /// rows and, where ``KeyboardFit`` laid them out with floors, each key's track width with its margins ([tracks], by row); nil: the keys
 /// share each row by their weights (FullKeyboardState.kt `KeyboardMetrics`).
 struct KeyboardMetrics: Equatable, Sendable {
@@ -357,8 +331,6 @@ struct KeyboardMetrics: Equatable, Sendable {
     var arrangement = KeyboardArrangement.sixRows
     var tracks: [[Double]]?
 
-    /// The rows of the custom size, whose bar height the setting gives.
-    static let rows = 6.0
     /// The most rows an arrangement has (``KeyboardArrangement/sevenRows``).
     static let maxRows = 7
     /// The gap between two keys, across and down (``FocusSpacing``, dense key grid): a key does not grow and its ring is
@@ -374,9 +346,6 @@ struct KeyboardMetrics: Equatable, Sendable {
     static let minKey = 44.0
     static let maxKey = 68.0
     static let widthPerKey = 0.0365
-    static let minCustomKey = 24.0
-    static let maxCustomKey = 130.0
-    static let fullWidthDp = 1000
 
     var fontSize: Double { keyHeight * Self.fontPerKey }
     var barHeight: Double {
@@ -386,19 +355,11 @@ struct KeyboardMetrics: Equatable, Sendable {
     /// Room above the bar for the popup of the top row.
     var popupRoom: Double { keyHeight * 1.2 }
 
-    /// The size of the keys and of the keyboard: by default the keys span the width of the screen less 24 on each side, at
-    /// most 1840, and are 3.65 % of that tall (44 to 68), so a 21:9 screen centers a keyboard of the same width and a 4:3
-    /// one gets smaller keys instead of a taller keyboard. With the automatic fit off the settings apply: the width (1000 =
-    /// the full width) and the height of the whole bar in points, from which the key height follows. [screenWidth] is in
-    /// stage pixels, [dpPerPx] the points one stage pixel is.
-    static func metrics(screenWidth: Double, prefs: KeyboardPrefs, dpPerPx: Double) -> KeyboardMetrics {
+    /// The size of the keys and of the keyboard: the keys span the width of the screen less 24 on each side, at most 1840, and are 3.65 % of that tall
+    /// (44 to 68), so a 21:9 screen centers a keyboard of the same width and a 4:3 one gets smaller keys instead of a taller keyboard. [screenWidth] is in
+    /// stage pixels.
+    static func metrics(screenWidth: Double) -> KeyboardMetrics {
         let widest = max(min(screenWidth - 2 * side, maxBodyWidth), 1)
-        guard prefs.autoFitDisabled else {
-            return KeyboardMetrics(bodyWidth: widest, keyHeight: min(max(widest * widthPerKey, minKey), maxKey))
-        }
-        let width = prefs.widthDp >= fullWidthDp ? widest : min(Double(prefs.widthDp) / dpPerPx, widest)
-        let chrome = topPad + (rows - 1) * gap + bottomPad
-        let key = min(max((Double(prefs.heightDp) / dpPerPx - chrome) / rows, minCustomKey), maxCustomKey)
-        return KeyboardMetrics(bodyWidth: width, keyHeight: key)
+        return KeyboardMetrics(bodyWidth: widest, keyHeight: min(max(widest * widthPerKey, minKey), maxKey))
     }
 }

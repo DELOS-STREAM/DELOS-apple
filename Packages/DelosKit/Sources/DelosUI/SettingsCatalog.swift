@@ -284,22 +284,6 @@ enum SettingsCatalog {
                 id: "checkbox_system_text_keyboard", tab: .controls, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.androidKeyboard,
                 label: L("title_checkbox_system_text_keyboard"), help: L("summary_checkbox_system_text_keyboard"), kind: .toggle),
             CatalogSpec(
-                id: "onscreen_keyboard_autofit", tab: .controls, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.fitScreen,
-                label: L("title_onscreen_keyboard_autofit"), help: L("help_onscreen_keyboard_autofit"), kind: .toggle),
-            CatalogSpec(
-                id: "seekbar_onscreen_keyboard_height", tab: .controls, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.height,
-                label: L("title_onscreen_keyboard_height"), help: L("help_seekbar_onscreen_keyboard_height"), kind: .slider(range: 150...400, step: 10, divisor: 1, unit: " dp"), dependency: "onscreen_keyboard_autofit"),
-            CatalogSpec(
-                id: "seekbar_onscreen_keyboard_width", tab: .controls, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.width,
-                label: L("title_onscreen_keyboard_width"), help: L("help_seekbar_onscreen_keyboard_width"), kind: .slider(range: 150...1000, step: 10, divisor: 1, unit: " dp"), dependency: "onscreen_keyboard_autofit"),
-            CatalogSpec(
-                id: "list_onscreen_keyboard_align_mode", tab: .controls, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.alignment,
-                label: L("title_onscreen_keyboard_align_mode"), help: L("help_list_onscreen_keyboard_align_mode"), kind: .choice([
-                CatalogChoice(value: "left", label: L("align_left"), help: L("help_list_onscreen_keyboard_align_mode_left")),
-                CatalogChoice(value: "center", label: L("align_center"), help: L("help_list_onscreen_keyboard_align_mode_center")),
-                CatalogChoice(value: "right", label: L("align_right"), help: L("help_list_onscreen_keyboard_align_mode_right")),
-            ])),
-            CatalogSpec(
                 id: "checkbox_enable_sticky_modifier_key_virtual_keyboard", tab: .controls, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.stickyKeys,
                 label: L("title_checkbox_enable_sticky_modifier_key_virtual_keyboard"), help: L("help_checkbox_enable_sticky_modifier_key_virtual_keyboard"), kind: .toggle),
             CatalogSpec(

@@ -108,7 +108,8 @@ final class FullKeyboardState {
     /// The keyboard is on screen: open, or still leaving.
     private(set) var present = false
     private(set) var input = KeyboardInputMode.touch
-    var prefs = KeyboardPrefs()
+    /// `seekbar_keyboard_axi_opacity`, percent.
+    var opacityPercent = 90
     /// The key the controller focus is on, nil before the first controller input.
     private(set) var focus: KeyPos?
     /// The keyboard has settled after opening, so the ring may appear (it follows the keys in 560 ms).

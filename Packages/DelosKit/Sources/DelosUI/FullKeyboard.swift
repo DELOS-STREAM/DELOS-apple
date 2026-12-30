@@ -90,16 +90,6 @@ enum KeyboardShade {
     }
 }
 
-extension KeyboardPrefs {
-    /// The profile's size settings of the keyboard.
-    init(_ settings: StreamSettings) {
-        self.init(
-            autoFitDisabled: settings.bool(.onscreenKeyboardAutofit), heightDp: settings.int(.onscreenKeyboardHeight),
-            widthDp: settings.int(.onscreenKeyboardWidth), align: KeyboardAlign.parse(settings.text(.onscreenKeyboardAlignMode)),
-            opacityPercent: min(max(settings.int(.keyboardOpacity), 0), 100))
-    }
-}
-
 /// The ring of the focused key: a 4 px gold line drawn inside the key's own edge (corner 11), so it reaches nothing beyond
 /// the key, which does not grow (the dense key grid of ``FocusSpacing``: ``KeyboardMetrics/gap`` needs only the clearance).
 enum KeyRing {
@@ -123,10 +113,9 @@ struct FullKeyboardLayer: View {
     var body: some View {
         let insets = (leading: Double(stage.safe.leading), trailing: Double(stage.safe.trailing))
         // A compact stage takes the 16:9 key, in seven rows where six do not fit (KeyboardFit, variant C)
-        let metrics = KeyboardFit.metrics(stage: stage, screenWidth: stage.width - insets.leading - insets.trailing, prefs: state.prefs,
-                                          measure: KeyboardFit.measureLegend)
+        let metrics = KeyboardFit.metrics(stage: stage, screenWidth: stage.width - insets.leading - insets.trailing, measure: KeyboardFit.measureLegend)
         let palette = KeyboardPalette(colors)
-        let split = fold.map { KeyLayout.split(fold: $0, metrics: metrics, room: stage.width - insets.leading - insets.trailing, leading: insets.leading, align: state.prefs.align) }
+        let split = fold.map { KeyLayout.split(fold: $0, metrics: metrics, room: stage.width - insets.leading - insets.trailing, leading: insets.leading) }
         let height = metrics.popupRoom + metrics.barHeight
         VStack(spacing: 0) {
             Spacer(minLength: 0)
@@ -176,11 +165,6 @@ private struct KeyboardBar: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let alignment: Alignment = switch state.prefs.align {
-        case .left: .leading
-        case .center: .center
-        case .right: .trailing
-        }
         ZStack(alignment: .bottom) {
             // The group the opacity setting dims: the bar, its shadow, the keys and the ring. Touches on it never reach the stream
             ZStack(alignment: .top) {
@@ -191,12 +175,12 @@ private struct KeyboardBar: View {
                         .timingCurve(0.25, 0.1, 0.25, 1, duration: (shown ? Motion.cardFadeIn : Motion.exit) / 1000), value: shown)
                 KeyRows(state: state, metrics: metrics, split: split, palette: palette, shown: shown)
                     .frame(width: stage.px(metrics.bodyWidth))
-                    .frame(maxWidth: .infinity, alignment: alignment)
+                    .frame(maxWidth: .infinity)
                     .padding(.leading, stage.px(KeyboardMetrics.side + insets.leading))
                     .padding(.trailing, stage.px(KeyboardMetrics.side + insets.trailing))
                     .padding(.top, stage.px(KeyboardMetrics.topPad))
             }
-            .opacity(Double(state.prefs.opacityPercent) / 100)
+            .opacity(Double(min(max(state.opacityPercent, 0), 100)) / 100)
             .contentShape(Rectangle())
             #if !os(tvOS)
             .gesture(DragGesture(minimumDistance: 0).onChanged { _ in })
@@ -204,7 +188,7 @@ private struct KeyboardBar: View {
             // The hints are not dimmed with the keys: they say what the buttons do
             HintStrip(state: state, palette: palette, bodyWidth: metrics.bodyWidth, split: split)
                 .frame(width: stage.px(metrics.bodyWidth))
-                .frame(maxWidth: .infinity, alignment: alignment)
+                .frame(maxWidth: .infinity)
                 .padding(.leading, stage.px(KeyboardMetrics.side + insets.leading))
                 .padding(.trailing, stage.px(KeyboardMetrics.side + insets.trailing))
                 .padding(.bottom, stage.px(HintStrip.bottom))
@@ -223,10 +207,10 @@ struct KeyLayout {
     /// How far a key stays from the fold.
     static let foldAir = 14.0
 
-    /// The part of the body's width no key may take for a [fold] of the stage, with the body aligned in the [room] right of [leading].
-    static func split(fold: ClosedRange<Double>, metrics: KeyboardMetrics, room: Double, leading: Double, align: KeyboardAlign) -> ClosedRange<Double> {
+    /// The part of the body's width no key may take for a [fold] of the stage, with the body in the middle of the [room] right of [leading].
+    static func split(fold: ClosedRange<Double>, metrics: KeyboardMetrics, room: Double, leading: Double) -> ClosedRange<Double> {
         let free = room - 2 * KeyboardMetrics.side - metrics.bodyWidth
-        let body = leading + KeyboardMetrics.side + (align == .left ? 0 : align == .right ? free : free / 2)
+        let body = leading + KeyboardMetrics.side + free / 2
         return (fold.lowerBound - foldAir - body)...(fold.upperBound + foldAir - body)
     }
 
@@ -532,14 +516,9 @@ private struct KeyPopupLayer: View {
         if let popup = state.popup, let pos = state.grid.find(popup.code) {
             let on = state.popupOn
             let key = KeyLayout(metrics: metrics, split: split).frame(pos)
-            // The rows' box: inside the side padding, aligned in the room the setting gives it
+            // The rows' box: in the middle of the room inside the side padding
             let room = stageWidth - insets.leading - insets.trailing - 2 * KeyboardMetrics.side
-            let alignOffset: Double = switch state.prefs.align {
-            case .left: 0
-            case .center: (room - metrics.bodyWidth) / 2
-            case .right: room - metrics.bodyWidth
-            }
-            let centerX = insets.leading + KeyboardMetrics.side + alignOffset + key.midX
+            let centerX = insets.leading + KeyboardMetrics.side + (room - metrics.bodyWidth) / 2 + key.midX
             let keyTop = metrics.popupRoom + KeyboardMetrics.topPad + key.minY
             // A point above the key's center; the bubble stands on it
             Color.clear
