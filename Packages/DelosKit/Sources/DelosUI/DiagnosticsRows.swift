@@ -61,6 +61,24 @@ enum DebugSection: CaseIterable, Sendable {
     }
 }
 
+extension DebugSection {
+    /// What the section is about, for its heading.
+    var icon: String {
+        switch self {
+        case .device: Symbols.devices
+        case .displays: Symbols.aspectRatio
+        case .diagnostics: Symbols.debug
+        case .haptics: Symbols.haptics
+        case .vibrationTest: Symbols.hdrOn
+        case .rumbleLab: Symbols.taskManager
+        case .rumblePatterns: Symbols.viewCompact
+        case .rumbleAdvanced: Symbols.advanced
+        case .onScreenControls: Symbols.swipeUp
+        case .controllers: Symbols.sportsEsports
+        }
+    }
+}
+
 /// A row of the Debug info screen (`DebugRow`): its [value] works like a settings row's (an action runs with A, a toggle
 /// flips, a slider steps with left and right), [description] is the panel's text (and, when short, the line under the label) and
 /// [details] the monospaced block under it.

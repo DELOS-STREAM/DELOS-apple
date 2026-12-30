@@ -436,9 +436,10 @@ enum SettingsScrollMotion {
     }
 
     /// ``target(rowTop:rowBottom:current:viewport:maxOffset:before:after:)`` with the same [room] at both ends; a row that [opens] and is taller than
-    /// what lies between them gives up the room under it.
-    static func target(rowTop: Double, rowBottom: Double, current: Double, viewport: Double, maxOffset: Double, room: Double, opens: Bool) -> Double? {
-        target(rowTop: rowTop, rowBottom: rowBottom, current: current, viewport: viewport, maxOffset: maxOffset, before: room,
+    /// what lies between them gives up the room under it. [heading]: more over a row whose heading stays in view with it, as far as the list has it.
+    static func target(rowTop: Double, rowBottom: Double, current: Double, viewport: Double, maxOffset: Double, room: Double, heading: Double = 0, opens: Bool) -> Double? {
+        target(rowTop: rowTop, rowBottom: rowBottom, current: current, viewport: viewport, maxOffset: maxOffset,
+               before: room + min(heading, max(viewport - (rowBottom - rowTop) - 2 * room, 0)),
                after: opens ? min(room, max(viewport - (rowBottom - rowTop) - room, 0)) : room)
     }
 

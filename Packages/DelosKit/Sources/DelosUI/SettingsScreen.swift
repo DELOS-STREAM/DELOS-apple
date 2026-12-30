@@ -471,7 +471,7 @@ struct SettingsScreen: View {
         rowActions.moved = { id, frame in if id == popup?.id { DuoMotion.glide { popupFrame = frame } } }
         return ScrollView(.vertical, showsIndicators: false) {
             SettingsRows(rows: rows, focus: focus) {
-                SettingsPagedRows(rows: paged, built: built) { index, row in
+                SettingsPagedRows(rows: paged, focus: focus, built: built) { index, row in
                     SettingsListRow(row: row, index: index, focus: focus, actions: rowActions)
                         .equatable()
                         .id(row.id)
@@ -491,7 +491,7 @@ struct SettingsScreen: View {
             .id(turn.shown)
         }
         .settingsListScroll(
-            focus: focus, contains: { id in reachable.contains { $0.id == id } }, resetKey: AnyHashable(turn.shown),
+            focus: focus, contains: { id in reachable.contains { $0.id == id } }, headed: paged.headed, resetKey: AnyHashable(turn.shown),
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact, reveal: $reveal)
         .task(id: listKey) {
@@ -983,34 +983,6 @@ extension StreamDevice {
         device.largeScreen = DeviceHardware.largeScreen
         device.pyroWave = DecoderSupport.pyroWave
         return device
-    }
-}
-
-/// A section's heading over its first row: its name in capitals.
-struct SectionHeading: View {
-    let label: String
-    var topPadding = SettingsLayout.sectionTop
-    var lineHeight: Double?
-    /// The list's first line.
-    var first = false
-    @Environment(\.duo) private var duo
-    /// Unfolded, iPhone Duo's label keeps the focus air from the rings of the rows over and under it.
-    private var air: Double { duo?.unfolded == true ? DuoSettings.labelAir(stage) : 0 }
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-
-    var body: some View {
-        Text(label.uppercased(with: .current))
-            .font(DelosFonts.figtree(stage.tpx(16), .semibold))
-            .tracking(stage.tpx(16) * 0.08)
-            .foregroundStyle(colors.text3.color)
-            .duoTravel("section-\(label)")
-            .frame(height: lineHeight.map { stage.tpx($0) })
-            .padding(.leading, stage.px(26))
-            .padding(.top, stage.px(topPadding + (first ? 0 : air)))
-            .padding(.bottom, stage.px(2 + air))
-            // A heading in a list's faded edge dissolves with the rows (``EdgeDissolve``)
-            .edgeDissolveItem()
     }
 }
 
@@ -1785,10 +1757,10 @@ enum SettingsLayout {
     /// From the header row's top to the list's (the list's own top padding of 14 px is part of the room to the row); a compact
     /// stage's side margin floor and its list closer under the row.
     static let tabsToList = tabsHeight + 30, compactMargin = Compact.margin, compactTabsToList = tabsHeight + 8
-    /// What a section's heading takes above its first row: its ``sectionTop`` + 2 px of padding, its line of 16 px text and the rows'
-    /// gap to the row (Android SettingsScreen.kt:1176 `SECTION_HEADING`, `SECTION_TOP`). The heading's own top room is 2 px, as on
-    /// Android (2026-12-18: 10 px put the iPhone's list 8 px lower under the header than on Android).
-    static let sectionHeading = 44.0, sectionTop = 2.0
+    /// What the first section's heading takes above its first row: its line and the rows' gap (`SECTION_HEADING`).
+    static let sectionHeading = HeadingLayout.line + 18
+    /// What a section's first row keeps free over it besides ``listRoom(_:)``: its heading stays in view with it, clear of the fade (`headingRoom`).
+    static func headingRoom(_ compact: Bool) -> Double { listFade(compact) + sectionHeading + 6 - listRoom(compact) }
     /// A compact row's height.
     static let compactRow = 80.0
     /// A tab row (``TabRow``'s pills, ``ShoulderLabel``): its height, icon, label and L1 / R1 text, 15 % over the prototype's

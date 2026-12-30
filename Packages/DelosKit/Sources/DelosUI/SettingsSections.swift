@@ -79,6 +79,35 @@ enum SettingsSections {
         Section(tab: .about, titleKey: "settings_native_section_game_data", keys: ["about_igdb", "about_pcgw", "about_steam", "about_hltb"]),
     ]
 
+    /// The icon of the heading [title]: what the section is about, none of its rows' and not its tab's (`SettingsLayout.icon`).
+    static func icon(_ title: String) -> String {
+        guard let icon = icons[title] else {
+            assertionFailure("A section without an icon: \(title)")
+            return Symbols.settings
+        }
+        return icon
+    }
+
+    private static let icons: [String: String] = {
+        var icons = [
+            "settings_section_video": Symbols.movie, "settings_section_timing": Symbols.schedule, "settings_section_network": Symbols.wifi,
+            "ps_settings_section_internet": Symbols.mapPin, "settings_section_picture": Symbols.aspectRatio, "settings_section_enhancement": Symbols.hdrOn,
+            "settings_section_refresh": Symbols.refresh, "settings_native_section_displays": Symbols.devices, "settings_native_section_statistics": Symbols.taskManager,
+            "settings_section_stream_audio": Symbols.volumeHeadphones, "settings_native_section_interface": Symbols.viewCompact, "settings_section_colors": Symbols.style,
+            "settings_section_backgrounds": Symbols.landscape, "title_ambient_mode": Symbols.brightnessMedium, "settings_native_section_steamgriddb": Symbols.image,
+            "settings_native_section_paired_devices": Symbols.remoteMonitor, "settings_native_section_startup": Symbols.rocketLaunch,
+            "settings_native_section_delos": Symbols.sailing, "settings_native_section_updates": Symbols.download, "settings_native_section_diagnostics": Symbols.debug,
+            "settings_native_section_game_data": Symbols.metadata, "settings_section_touchscreen": Symbols.swipeUp, "settings_page_mouse": Symbols.cursor,
+            "title_checkbox_mouse_emulation": Symbols.joystick, "settings_section_onscreen_keyboard": Symbols.keyboardFull,
+            "settings_section_physical_keyboard": Symbols.keyLayout, "settings_section_send_keys": Symbols.send, "settings_section_clipboard": Symbols.copySummary,
+        ]
+        #if DELOS_XBOX
+        icons["xbox_side_cloud"] = Symbols.cloud
+        icons["xbox_account"] = Symbols.badge
+        #endif
+        return Dictionary(icons.map { (L($0.key), $0.value) }) { first, _ in first }
+    }()
+
     /// Controls, page by page (``ControlsPages``).
     private static var controls: [Section] {
         ControlsPages.all.flatMap { page in

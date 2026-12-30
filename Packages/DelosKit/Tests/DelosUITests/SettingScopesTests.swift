@@ -37,6 +37,28 @@ import Testing
         for row in all { #expect(SettingScopes.global(row.id) && SettingsSections.place(row.id)?.title == L("settings_native_section_diagnostics"), "\(row.id)") }
     }
 
+    /// A heading's icon says what the section is about: never its tab's, nor one of its rows'.
+    @Test func everySectionHasAnIconOfItsOwn() {
+        let rows = Dictionary(SettingsCatalog.all.map { ($0.id, $0.icon) }) { first, _ in first }
+        for section in SettingsSections.sections where section.tab != .controls {
+            let icon = SettingsSections.icon(L(section.titleKey))
+            #expect(icon != section.tab.icon, "\(section.titleKey)")
+            #expect(!section.keys.contains { rows[$0] == icon }, "\(section.titleKey)")
+        }
+        for page in ControlsPages.all {
+            for key in page.groups.compactMap(\.titleKey) { #expect(!SettingsSections.icon(L(key)).isEmpty) }
+        }
+    }
+
+    /// The light comes out of the name on both sides, and each stretch of a rule is drawn once.
+    @Test func theLightRunsFromTheNameOutwards() {
+        let box = CGRect(x: 0, y: 0, width: 100, height: 46)
+        func part(_ alight: Bool, _ atStart: Bool) -> CGRect { HeadingRule.path(in: box, light: 0.25, alight: alight, atStart: atStart, thick: 1, pixels: 2).boundingRect }
+        #expect(part(true, true) == CGRect(x: 75, y: 22.5, width: 25, height: 1) && part(false, true) == CGRect(x: 0, y: 22.5, width: 75, height: 1))
+        #expect(part(true, false) == CGRect(x: 0, y: 22.5, width: 25, height: 1) && part(false, false) == CGRect(x: 25, y: 22.5, width: 75, height: 1))
+        #expect(HeadingRule.path(in: box, light: 0, alight: true, atStart: true, thick: 1, pixels: 2).isEmpty)
+    }
+
     @Test func aRowKeptUnderAnotherKeyIsOneRow() {
         #expect(SettingScopes.key("seekbar_metered_bitrate_kbps", on: .playStation) == "ps_metered_bitrate")
         #expect(SettingScopes.key("ps_sound_on_device", on: .pc) == "checkbox_sound_on_device")

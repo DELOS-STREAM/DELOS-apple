@@ -3028,6 +3028,9 @@ shows the rows it has: `SettingScopes` says of every row on which side it is and
 A console's side has no Covers, and only an XBOX has an Account. What a console's own rows show and do is in `ConsoleSettings` and `ConsoleRows`; the rows a PC
 has too are made by `StreamSettingsForm` over the console's settings, and only what changed is written back. Debug info has its row in a Debug build only.
 
+A section's heading (`SettingsHeading`, every settings list) is its icon and name in the middle between two fading rules; the section with the focus lights
+up in the platform's color. A new section needs an icon in `SettingsSections.icon`: what it is about, never its tab's or one of its rows'.
+
 ### Rows every platform shares
 
 Camera cutout, Ignore benchmark limits, the statistics' size and corner, Several gamepads and the system keyboard have one value for a PC, a PlayStation

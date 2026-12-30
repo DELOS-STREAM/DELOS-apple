@@ -147,6 +147,11 @@ struct PagedRows: Equatable {
 
     /// Every row of the place, for a help dock as high as the longest help.
     var whole: [SettingRow] { list + advanced }
+    /// The rows right under a heading.
+    var headed: Set<String> { Self.headed(list) }
+    static func headed(_ rows: [SettingRow]) -> Set<String> {
+        Set(rows.indices.filter { !rows[$0].section.isEmpty && ($0 == 0 || rows[$0 - 1].section != rows[$0].section) }.map { rows[$0].id })
+    }
     /// The rows the focus walks.
     var shown: [SettingRow] { open ? whole : list }
 
@@ -255,14 +260,17 @@ enum SettingsPageText {
 /// place in the list. [built]: how many of ``PagedRows/list`` are made yet (``PacedRows``).
 struct SettingsPagedRows<Row: View>: View {
     let rows: PagedRows
+    let focus: FocusModel
     var built = Int.max
     @ViewBuilder let row: (Int, SettingRow) -> Row
     @Environment(\.rowCarriesHelp) private var rowCarriesHelp
 
     var body: some View {
         ForEach(Array(rows.list.prefix(built).enumerated()), id: \.element.id) { index, item in
-            if !item.section.isEmpty, index == 0 || rows.list[index - 1].section != item.section {
-                SectionHeading(label: item.section, first: index == 0)
+            if let heading = RowHeading.of(item), index == 0 || rows.list[index - 1].section != item.section {
+                SettingsHeading(heading: heading, first: index == 0, focus: focus) { now in
+                    rows.list.contains { AnyHashable($0.id) == now && $0.section == item.section }
+                }
             }
             if item.id == SettingsPage.advancedID, !rowCarriesHelp {
                 VStack(spacing: 0) {

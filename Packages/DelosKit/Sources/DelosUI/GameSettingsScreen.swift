@@ -301,7 +301,7 @@ struct GameSettingsScreen: View {
         let rows = paged.shown, reachable = current == spot ? rows : self.rows
         return ScrollView(.vertical, showsIndicators: false) {
             SettingsRows(rows: rows, focus: focus) {
-                SettingsPagedRows(rows: paged) { index, row in
+                SettingsPagedRows(rows: paged, focus: focus) { index, row in
                     FocusItem(
                         id: row.id, model: focus, moves: SettingsHeaderLayout.rowMoves(index: index, button: Self.resetAllID),
                         menu: { model.isCustom(row.id) ? resetMenu(row) : nil },
@@ -329,7 +329,7 @@ struct GameSettingsScreen: View {
             .id(current)
         }
         .settingsListScroll(
-            focus: focus, contains: { id in reachable.contains { $0.id == id } }, resetKey: AnyHashable(current),
+            focus: focus, contains: { id in reachable.contains { $0.id == id } }, headed: paged.headed, resetKey: AnyHashable(current),
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact)
         .frame(maxWidth: .infinity)

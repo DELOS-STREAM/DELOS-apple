@@ -90,7 +90,7 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         #expect(options == ["Automatic · \(AspectRatios.name(display))", "1560 × 720", "2340 × 1080", "Native (2796 × 1290)", "3122 × 1440", "4682 × 2160"])
         guard case let .choice(fps, rates, _) = value("list_fps") else { Issue.record("fps"); return }
         #expect(fps == "60 FPS")
-        #expect(rates == ["30 FPS", "60 FPS", "90 FPS", "120 FPS"])
+        #expect(rates == ["30 FPS", "60 FPS", "90 FPS", "Native (120 FPS)"])
         guard case let .slider(kbps, range, step, divisor, unit) = value("seekbar_bitrate_kbps") else { Issue.record("bitrate"); return }
         #expect(kbps == StreamPlan.defaultBitrateKbps(width: display.width, height: display.height, fps: 60))
         #expect(range == 1000...1_000_000 && step == 1000 && divisor == 1000 && unit == " Mbps")

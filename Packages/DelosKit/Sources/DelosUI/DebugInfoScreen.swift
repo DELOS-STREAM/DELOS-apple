@@ -367,7 +367,9 @@ struct DebugInfoScreen: View {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     if index == 0 || rows[index - 1].section != row.section {
-                        DebugSectionHeading(label: row.section.title)
+                        SettingsHeading(heading: RowHeading(label: row.section.title, icon: row.section.icon), first: index == 0, focus: focus) { now in
+                            rows.contains { AnyHashable($0.id) == now && $0.section == row.section }
+                        }
                     }
                     FocusItem(id: row.id, model: focus, action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }) { focused in
                         SettingRowView(
@@ -409,7 +411,7 @@ struct DebugInfoScreen: View {
             .entranceScope()
         }
         .settingsListScroll(
-            focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(0),
+            focus: focus, contains: { id in rows.contains { $0.id == id } }, headed: PagedRows.headed(rows.map(\.settingRow)), resetKey: AnyHashable(0),
             fade: SettingsLayout.listFade(stage.compact), compact: stage.compact)
         .frame(maxWidth: .infinity)
     }
@@ -424,25 +426,6 @@ extension DebugRow {
     func settingRow(note: Bool) -> SettingRow {
         SettingRow(id: id, tab: .about, section: section.title, icon: icon, label: label, value: value, help: description, enabled: enabled,
                    note: note && description.count <= 100 ? description : nil)
-    }
-}
-
-/// A section's heading over its first row: its name in capitals (the settings' heading).
-private struct DebugSectionHeading: View {
-    let label: String
-    @Environment(\.duo) private var duo
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-
-    var body: some View {
-        Text(label.uppercased(with: .current))
-            .font(DelosFonts.figtree(stage.tpx(16), .semibold))
-            .tracking(stage.tpx(16) * 0.08)
-            .foregroundStyle(colors.text3.color)
-            .duoTravel("section-\(label)")
-            .padding(.leading, stage.px(26))
-            .padding(.top, stage.px(10 + (duo?.unfolded == true ? 8 : 0)))
-            .padding(.bottom, stage.px(2 + (duo?.unfolded == true ? 8 : 0)))
     }
 }
 

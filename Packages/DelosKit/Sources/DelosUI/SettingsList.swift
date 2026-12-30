@@ -108,10 +108,10 @@ extension View {
     /// ``SettingsLayout/listFade(_:)``) only while rows continue behind them. [contains] says whether an id is one of the list's rows, [resetKey] scrolls it back to the top when it changes
     /// (another tab), [reveal] brings a row into view once its list is laid out (a result of the search).
     func settingsListScroll(
-        focus: FocusModel, contains: @escaping (String) -> Bool, resetKey: AnyHashable, fade: Double,
+        focus: FocusModel, contains: @escaping (String) -> Bool, headed: Set<String> = [], resetKey: AnyHashable, fade: Double,
         compact: Bool, reveal: Binding<String?> = .constant(nil)
     ) -> some View {
-        modifier(SettingsListScroll(focus: focus, contains: contains, resetKey: resetKey, fade: fade, compact: compact, reveal: reveal))
+        modifier(SettingsListScroll(focus: focus, contains: contains, headed: headed, resetKey: resetKey, fade: fade, compact: compact, reveal: reveal))
     }
 }
 
@@ -131,6 +131,8 @@ struct SettingsListScroll: ViewModifier {
 
     let focus: FocusModel
     let contains: (String) -> Bool
+    /// The rows right under a heading, which stays in view with them.
+    let headed: Set<String>
     let resetKey: AnyHashable
     let fade: Double
     let compact: Bool
@@ -245,7 +247,7 @@ struct SettingsListScroll: ViewModifier {
         let current = state.goal ?? metrics.offset
         guard let next = SettingsScrollMotion.target(
             rowTop: frame.minY, rowBottom: frame.maxY, current: current, viewport: metrics.viewport, maxOffset: metrics.maxOffset,
-            room: SettingsLayout.listRoom(compact) * scale, opens: rowCarriesHelp)
+            room: SettingsLayout.listRoom(compact) * scale, heading: headed.contains(id) ? SettingsLayout.headingRoom(compact) * scale : 0, opens: rowCarriesHelp)
         else { return }
         state.goal = next
         if jumps || reduced || (duo != nil && !state.moved) {
