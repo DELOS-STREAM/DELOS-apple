@@ -88,6 +88,17 @@ enum PanelSize {
         #endif
     }
 
+    /// The short side of the device's own screen, millimetres, known before any window is there; nil as ``current(displayScale:)``.
+    @MainActor
+    static var shortSide: Double? {
+        #if os(iOS)
+        let size = UIScreen.main.nativeBounds.size, scale = UIScreen.main.nativeScale
+        return scale > 0 ? current(displayScale: scale).map { min(size.width, size.height) / scale * $0 } : nil
+        #else
+        return nil
+        #endif
+    }
+
     /// The model identifier (`iPhone15,3`, `iPad16,1`); a simulator reports the simulated device's.
     static let modelIdentifier: String = {
         if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return simulated }

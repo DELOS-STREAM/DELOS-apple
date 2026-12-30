@@ -122,10 +122,18 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
         #expect(!controller.menuOpen)
         controller.touch(2, .ended, at: CGPoint(x: 800, y: 520), area: area, time: 0.2)
         controller.touch(1, .ended, at: CGPoint(x: 300, y: 300), area: area, time: 0.2)
-        // One finger's swipe up from the band above the bottom edge opens the menu, and what it held comes to rest
-        swipe(3, x: 300, at: 1)
+        // One finger that starts on the stick is the stick's, however low, and the camera's right of the free middle
+        for (id, x) in [(3, 300.0), (4, 1400)] {
+            swipe(id, x: x, at: Double(id))
+            #expect(!controller.menuOpen, "\(x)")
+            controller.touch(id, .ended, at: CGPoint(x: x, y: 520), area: area, time: Double(id) + 0.2)
+        }
+        // From the free middle it is the menu's from its first point: nothing of it reaches the game
+        geranos.release()
+        let sent = steps.sink.controllers.count
+        swipe(5, x: 700, at: 6)
         #expect(controller.menuOpen && geranos.state == ControllerState())
-        #expect(steps.sink.controllers.last?.state == ControllerState())
+        #expect(steps.sink.controllers.count == sent || steps.sink.controllers.last?.state == ControllerState())
     }
 
     @Test func theTouchPageChangesGeranosAtOnceAndKeepsIt() async throws {

@@ -32,6 +32,8 @@ struct TutorialDevice: Sendable, Hashable {
     var keyboardConnected = false
     var pad = PadKind.xbox
     var deviceBack = true
+    /// Whether a swipe up opens the stream menu: not when the player turned it off.
+    var menuSwipe = true
     /// iPhone Duo's display in use as the lessons begin; nil on every other device.
     var duo: DuoDisplay?
 }
@@ -257,6 +259,8 @@ enum TutorialPlan {
             return StreamControl(glyphs: [[.pad(.east)]], body: "tutorial_stream_body_remote", action: "tutorial_stream_try_remote",
                                  hint: "hint_stream_remote", backIsAction: true)
         case .touch:
+            // Without the swipe and a Back of its own the device is left with a controller's buttons
+            if !device.menuSwipe { return streamControl(.controller, device) }
             return StreamControl(glyphs: [[pull]] + (device.deviceBack ? [[backKey]] : []),
                                  body: device.deviceBack ? "tutorial_stream_touch_body" : "hint_stream_touch",
                                  action: "tutorial_stream_touch_try", hint: "hint_stream_touch", backIsAction: device.deviceBack)

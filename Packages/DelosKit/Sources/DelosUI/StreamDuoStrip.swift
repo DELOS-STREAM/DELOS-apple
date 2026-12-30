@@ -85,7 +85,8 @@ struct StreamDuoStrip: Equatable {
     init?(full: Bool, size: Double, stage: Stage, taken: [CGRect], button: CGRect = StreamDuoStrip.button, centred: Bool = false, pinWidths: (Double) -> [Double],
           below: (end: Double, metrics: (_ pins: Int, _ trimmed: Bool) -> [StatsMetric])? = nil, name: (StatsMetric) -> String = StreamStatsOverlay.name) {
         let least = StreamDuo.statisticsZoom, wanted = max(size, 1) * least
-        let boxes = taken.map { $0.insetBy(dx: -Self.air, dy: -Self.air) }
+        // Over the compact ones' row the controls keep the least air they make room with (less what the millimetres round)
+        let boxes = taken.map { $0.insetBy(dx: -Self.air, dy: full ? -Self.air : 0.1 - StatsPlace.leastAir) }
         let tops = ([button.minY] + boxes.map(\.maxY)).filter { $0 >= button.minY }.sorted()
 
         /// The widest free stretch of the row at [y], [height] high, in the upper part of the half, if it holds [least]; of it as much as [width]

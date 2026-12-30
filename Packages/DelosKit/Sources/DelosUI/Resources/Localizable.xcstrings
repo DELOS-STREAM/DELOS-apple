@@ -51818,6 +51818,71 @@
         }
       }
     },
+    "help_seekbar_geranos_scale": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velikost ovládání. 100 %% sedí téhle obrazovce: na tabletu je větší, abys na všechno dosáhl. Na hodně malé obrazovce se zmenší, aby se vešlo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Größe der Steuerung. 100 %% passt zu diesem Bildschirm: auf einem Tablet größer, damit alles in Reichweite bleibt. Auf einem sehr kleinen Bildschirm wird sie kleiner, damit sie passt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The size of the controls. 100 %% is what suits this screen: larger on a tablet, so that everything stays within reach. On a very small screen they get smaller to fit."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El tamaño de los controles. 100 %% es lo adecuado para esta pantalla: más grandes en una tableta, para que todo quede al alcance. En una pantalla muy pequeña se hacen más pequeños para caber."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La taille des commandes. 100 %% convient à cet écran : plus grandes sur une tablette, pour que tout reste à portée. Sur un très petit écran, elles réduisent pour tenir."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントロールのサイズです。100 %% がこの画面に合ったサイズです。タブレットでは、すべてに指が届くように大きくなります。とても小さい画面では収まるように小さくなります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컨트롤의 크기예요. 100 %%가 이 화면에 맞는 크기예요. 태블릿에서는 모든 버튼에 손이 닿도록 더 커져요. 매우 작은 화면에는 들어가도록 작아져요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O tamanho dos controles. 100 %% é o que combina com esta tela: maiores em um tablet, para tudo ficar ao alcance. Em uma tela muito pequena ficam menores para caber."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмір керування. 100 %% пасує до цього екрана: на планшеті воно більше, щоб усе було під рукою. На дуже маленькому екрані стає меншим, щоб уміститися."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制的大小。100 %% 是适合此屏幕的大小：在平板上更大，让所有按键都触手可及。在很小的屏幕上会变小以适应。"
+          }
+        }
+      }
+    },
     "help_seekbar_geranos_sensitivity": {
       "extractionState": "manual",
       "localizations": {
@@ -51879,71 +51944,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "相同的滑动使视角转动多少。对于右摇杆，请将游戏中的视角速度也设为最高值。"
-          }
-        }
-      }
-    },
-    "help_seekbar_geranos_size": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Velikost ovládání. Na každé obrazovce je ve skutečnosti stejně velké, jen na hodně malé se zmenší, aby se vešlo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Größe der Steuerung. Sie behalten auf jedem Bildschirm dieselbe reale Größe; auf einem sehr kleinen Bildschirm werden sie kleiner, damit sie passen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The size of the controls. They keep the same real size on every screen; on a very small one they get smaller to fit."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El tamaño de los controles. Mantienen el mismo tamaño real en cada pantalla; en una muy pequeña se hacen más pequeños para caber."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La taille des commandes. Elles gardent la même taille réelle sur chaque écran ; sur un très petit écran, elles réduisent pour tenir."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コントロールのサイズです。すべての画面で同じ実際のサイズを保ちます。とても小さい画面では収まるように小さくなります。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "컨트롤의 크기예요. 모든 화면에서 실제 크기는 같아요. 매우 작은 화면에는 들어가도록 작아져요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O tamanho dos controles. Eles mantêm o mesmo tamanho real em cada tela; em uma tela muito pequena ficam menores para caber."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Розмір керування. Воно має той самий реальний розмір на кожному екрані; на дуже маленькому стає меншим, щоб уміститися."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "控制的大小。它们在每个屏幕上保持相同的实际大小；在很小的屏幕上会变小以适应。"
           }
         }
       }
@@ -55659,61 +55659,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Přejetím** od spodního okraje nahoru otevřeš menu streamu."
+            "value": "**Přejetím** nahoru od středu spodního okraje otevřeš menu streamu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Wische vom unteren Rand nach oben**, um das Stream-Menü zu öffnen."
+            "value": "**Wische von der Mitte des unteren Rands nach oben**, um das Stream-Menü zu öffnen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Swipe up** from the bottom edge to open the stream menu."
+            "value": "**Swipe up** from the middle of the bottom edge to open the stream menu."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Desliza hacia arriba** desde el borde inferior para abrir el menú del stream."
+            "value": "**Desliza hacia arriba** desde el centro del borde inferior para abrir el menú del stream."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Balaye vers le haut** depuis le bord inférieur pour ouvrir le menu du stream."
+            "value": "**Balaye vers le haut** depuis le milieu du bord inférieur pour ouvrir le menu du stream."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面の下端から**上にスワイプ**すると、ストリームメニューが開きます。"
+            "value": "画面の下端の中央から**上にスワイプ**すると、ストリームメニューが開きます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "아래쪽 가장자리에서 **위로 스와이프**하면 스트림 메뉴가 열려요."
+            "value": "아래쪽 가장자리의 가운데에서 **위로 스와이프**하면 스트림 메뉴가 열려요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Deslize da borda inferior para cima** para abrir o menu do stream."
+            "value": "**Deslize para cima** a partir do meio da borda inferior para abrir o menu do stream."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Проведи вгору** від нижнього краю, щоб відкрити меню стріму."
+            "value": "**Проведи вгору** від середини нижнього краю, щоб відкрити меню стріму."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从底部边缘**向上滑动**即可打开串流菜单。"
+            "value": "从底部边缘的中间**向上滑动**即可打开串流菜单。"
           }
         }
       }
@@ -102285,61 +102285,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otevře menu streamu přejetím nahoru od spodního okraje. Dotyky začínající v této oblasti okraje jsou vyhrazeny pro gesto a do hry se nedostanou. Vypni to, pokud to ruší dotykové ovládání."
+            "value": "Otevře menu streamu přejetím nahoru od středu spodního okraje. Vedle dotykového ovládání se prst, který tam začne, do hry nedostane. Vypni to, pokud ti to překáží."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffnet das Stream-Menü, wenn du vom unteren Rand nach oben wischst. Berührungen, die in diesem Randbereich beginnen, sind für die Geste reserviert und erreichen das Spiel nicht. Deaktiviere es, falls es die Touch-Steuerung stört."
+            "value": "Öffnet das Stream-Menü, wenn du von der Mitte des unteren Rands nach oben wischst. Neben der Touch-Steuerung erreicht ein Finger, der dort beginnt, das Spiel nicht. Schalte es aus, falls es dich stört."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens the stream menu when you swipe up from the bottom edge. Touches that begin in this edge area are reserved for the gesture and do not reach the game. Disable it if that interferes with touch controls."
+            "value": "Opens the stream menu when you swipe up from the middle of the bottom edge. Beside the touch controls a finger that starts there does not reach the game. Turn it off if that gets in your way."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre el menú del stream al deslizar hacia arriba desde el borde inferior. Los toques que empiezan en esa zona se reservan para el gesto y no llegan al juego. Desactívalo si interfiere con los controles táctiles."
+            "value": "Abre el menú del stream al deslizar hacia arriba desde el centro del borde inferior. Junto a los controles táctiles, un dedo que empieza ahí no llega al juego. Desactívalo si te molesta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre le menu du stream quand tu balaies vers le haut depuis le bord inférieur. Les touches qui commencent dans cette zone sont réservées au geste et n'atteignent pas le jeu. Désactive-le si cela gêne les commandes tactiles."
+            "value": "Ouvre le menu du stream quand tu balaies vers le haut depuis le milieu du bord inférieur. À côté des commandes tactiles, un doigt qui commence là n’atteint pas le jeu. Désactive-le si cela te gêne."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面下端から上にスワイプするとストリームメニューが開きます。この端の領域から始まるタッチはジェスチャー用に予約され、ゲームには届きません。タッチ操作の妨げになる場合は無効にしてください。"
+            "value": "画面の下端の中央から上にスワイプするとストリームメニューが開きます。タッチ操作の表示中は、そこから始まる指はゲームに届きません。邪魔になる場合はオフにしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "아래쪽 가장자리에서 위로 스와이프하면 스트림 메뉴가 열려요. 이 가장자리 영역에서 시작한 터치는 제스처용으로 예약되어 게임에 전달되지 않아요. 터치 컨트롤에 방해가 되면 꺼 주세요."
+            "value": "아래쪽 가장자리의 가운데에서 위로 스와이프하면 스트림 메뉴가 열려요. 터치 컨트롤 옆에서는 그곳에서 시작한 손가락이 게임에 전달되지 않아요. 방해가 되면 꺼 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre o menu do stream quando você desliza de baixo para cima a partir da borda inferior. Toques que começam nessa área da borda ficam reservados para o gesto e não chegam ao jogo. Desative se isso atrapalhar os controles de toque."
+            "value": "Abre o menu do stream quando você desliza para cima a partir do meio da borda inferior. Ao lado dos controles de toque, um dedo que começa ali não chega ao jogo. Desative se isso atrapalhar."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Відкриває меню стріму, коли проводиш угору від нижнього краю. Дотики, що починаються в цій зоні, зарезервовано для жесту, і вони не доходять до гри. Вимкни, якщо це заважає сенсорному керуванню."
+            "value": "Відкриває меню стріму, коли проводиш угору від середини нижнього краю. Поруч із сенсорним керуванням палець, що починає там, не доходить до гри. Вимкни, якщо це заважає."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从底部边缘向上滑动时打开串流菜单。从该边缘区域开始的触摸会保留给手势，不会传给游戏。如果影响触控操作，请禁用此项。"
+            "value": "从底部边缘的中间向上滑动时打开串流菜单。在触控按键旁边，从那里开始的手指不会传给游戏。如果妨碍操作，请关闭此项。"
           }
         }
       }
@@ -148571,6 +148571,71 @@
         }
       }
     },
+    "title_seekbar_geranos_scale": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velikost tlačítek"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tastengröße"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Button size"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamaño de los botones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille des boutons"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボタンサイズ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버튼 크기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamanho dos botões"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмір кнопок"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按键大小"
+          }
+        }
+      }
+    },
     "title_seekbar_geranos_sensitivity": {
       "extractionState": "manual",
       "localizations": {
@@ -148632,71 +148697,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "视角灵敏度"
-          }
-        }
-      }
-    },
-    "title_seekbar_geranos_size": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Velikost tlačítek"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tastengröße"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Button size"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tamaño de los botones"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Taille des boutons"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ボタンサイズ"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "버튼 크기"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tamanho dos botões"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Розмір кнопок"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按键大小"
           }
         }
       }
@@ -158262,61 +158262,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Při hraní otevřeš menu streamu přejetím od spodního okraje nahoru nebo gestem Zpět na telefonu."
+            "value": "Při hraní otevřeš menu streamu přejetím nahoru od středu spodního okraje nebo gestem Zpět na telefonu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wische beim Spielen vom unteren Rand nach oben oder nutze die Zurück-Geste deines Smartphones, um das Stream-Menü zu öffnen."
+            "value": "Wische beim Spielen von der Mitte des unteren Rands nach oben oder nutze die Zurück-Geste deines Smartphones, um das Stream-Menü zu öffnen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "While you play, swipe up from the bottom edge, or use your phone’s Back gesture, to open the stream menu."
+            "value": "While you play, swipe up from the middle of the bottom edge, or use your phone’s Back gesture, to open the stream menu."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mientras juegas, desliza hacia arriba desde el borde inferior o usa el gesto Atrás del teléfono para abrir el menú del stream."
+            "value": "Mientras juegas, desliza hacia arriba desde el centro del borde inferior o usa el gesto Atrás del teléfono para abrir el menú del stream."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pendant le jeu, balaye vers le haut depuis le bord inférieur ou utilise le geste Retour du téléphone pour ouvrir le menu du stream."
+            "value": "Pendant le jeu, balaye vers le haut depuis le milieu du bord inférieur ou utilise le geste Retour du téléphone pour ouvrir le menu du stream."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プレイ中に画面の下端から上にスワイプするか、スマートフォンの戻るジェスチャーを使うと、ストリームメニューが開きます。"
+            "value": "プレイ中に画面の下端の中央から上にスワイプするか、スマートフォンの戻るジェスチャーを使うと、ストリームメニューが開きます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "플레이 중 아래쪽 가장자리에서 위로 스와이프하거나 휴대전화의 뒤로 제스처를 사용하면 스트림 메뉴가 열려요."
+            "value": "플레이 중 아래쪽 가장자리의 가운데에서 위로 스와이프하거나 휴대전화의 뒤로 제스처를 사용하면 스트림 메뉴가 열려요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enquanto joga, deslize da borda inferior para cima ou use o gesto Voltar do celular para abrir o menu do stream."
+            "value": "Enquanto joga, deslize para cima a partir do meio da borda inferior ou use o gesto Voltar do celular para abrir o menu do stream."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Під час гри проведи вгору від нижнього краю або скористайся жестом Назад на телефоні, щоб відкрити меню стріму."
+            "value": "Під час гри проведи вгору від середини нижнього краю або скористайся жестом Назад на телефоні, щоб відкрити меню стріму."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "游玩时从底部边缘向上滑动，或使用手机的返回手势，即可打开串流菜单。"
+            "value": "游玩时从底部边缘的中间向上滑动，或使用手机的返回手势，即可打开串流菜单。"
           }
         }
       }

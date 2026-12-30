@@ -873,14 +873,14 @@ struct StreamContent: View {
             hintsOffered = true
             // An input-only stream says how the menu opens in its message
             guard controller.phase == .streaming, !controller.menuOpen, !controller.inputOnly else { return }
-            controller.firstUse.streamStarted(input: currentTutorialInput(), device: tutorialDevice(),
+            controller.firstUse.streamStarted(input: currentTutorialInput(), device: tutorialDevice(menuSwipe: controller.menuSwipe),
                                               side: controller.menuVariant.side)
         }
         .task(id: guidePending) {
             guard guidePending, !controller.menuOpen, controller.phase == .streaming else { return }
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled, !controller.menuOpen, controller.phase == .streaming else { return }
-            controller.firstUse.showGuide(input: guideInput(), device: tutorialDevice(),
+            controller.firstUse.showGuide(input: guideInput(), device: tutorialDevice(menuSwipe: controller.menuSwipe),
                                           side: controller.menuVariant.side)
         }
         // The overlay appears and goes with its animation while it is on, the stream has arrived and, with the menu open,
@@ -959,7 +959,7 @@ struct StreamContent: View {
                 return HintBox(left: box.minX / stage.scale, top: box.minY / stage.scale, right: box.maxX / stage.scale, bottom: box.maxY / stage.scale)
             },
             // The clamshell's menu stands there already
-            menuHint: menuStays ? nil : FirstUseHintTexts.stream(currentTutorialInput(), tutorialDevice()),
+            menuHint: menuStays ? nil : FirstUseHintTexts.stream(currentTutorialInput(), tutorialDevice(menuSwipe: controller.menuSwipe)),
             menuOpen: controller.menuOpen)
             .ignoresSafeArea()
             .streamPart(room, of: duo)

@@ -102,6 +102,10 @@ import Testing
         let touch = TutorialPlan.streamControl(.touch, iPad)
         #expect(touch.glyphs == [[TutorialPlan.pull]])
         #expect(touch.body == "hint_stream_touch" && !touch.backIsAction)
+        // The swipe turned off: a controller's buttons are what is left, never a swipe that does nothing
+        var off = iPad
+        off.menuSwipe = false
+        #expect(TutorialPlan.streamControl(.touch, off) == TutorialPlan.streamControl(.controller, off))
         // A phone with a Back gesture names it too
         #expect(TutorialPlan.streamControl(.touch, odin).body == "tutorial_stream_touch_body")
     }

@@ -76,6 +76,8 @@ final class GeranosControls {
     @ObservationIgnored private(set) var state = ControllerState()
     /// Where the console knows a finger on its touchpad.
     @ObservationIgnored private var padSent: (x: Float, y: Float)?
+    /// The finger that is the stream menu's (``beginsMenuSwipe(_:at:)``).
+    @ObservationIgnored private var menuFinger: Int?
     @ObservationIgnored private var retransmit: Task<Void, Never>?
     #if os(iOS)
     @ObservationIgnored private var link: GeranosLink?
@@ -236,6 +238,10 @@ final class GeranosControls {
     @discardableResult
     func touch(_ id: Int, _ phase: Phase, at point: CGPoint, time: Double) -> Bool {
         guard let touch else { return false }
+        if id == menuFinger {
+            if phase == .ended || phase == .cancelled { menuFinger = nil }
+            return true
+        }
         let x = Float((point.x - insetLeft) / pointsPerMm), y = Float(point.y / pointsPerMm), now = Int(time)
         switch phase {
         case .began:
@@ -251,6 +257,16 @@ final class GeranosControls {
         frame &+= 1
         wake()
         return true
+    }
+
+    /// Whether the first finger [id], at [point] of the view, begins the stream menu's swipe. It is then no finger of these controls: it moves neither the
+    /// stick nor the camera. Nil while they are hidden.
+    func beginsMenuSwipe(_ id: Int, at point: CGPoint) -> Bool? {
+        menuFinger = nil
+        guard visible, let touch else { return nil }
+        let begins = touch.layout.beginsMenuSwipe(Float((point.x - insetLeft) / pointsPerMm), Float(point.y / pointsPerMm), shown: touch.shown)
+        if begins { menuFinger = id }
+        return begins
     }
 
     /// Lets every finger and button go (the stream menu, Picture in Picture, the controls went away).

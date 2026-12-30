@@ -105,7 +105,7 @@ struct GeranosStick {
     private(set) var y: Float = 0
 
     /// The way to full deflection.
-    static let travel: Float = 8
+    static let travel = GeranosLayout.travel
     private static let dead: Float = 1
     /// The deflection on leaving the dead zone, about where a game's own ends.
     private static let start: Float = 0.22
@@ -317,11 +317,7 @@ final class GeranosTouch {
         let control = layout.at(x, y, shown: shown)
         if control != nil { usedAt = now }
         if let control {
-            guard control.button != .more else {
-                open.toggle()
-                onPress(.more)
-                return
-            }
+            if control.button == .more, !control.look { return turnDrawer() }
             if control.button == .touchpad {
                 // One finger at a time
                 guard !used(.pad) else { return }
@@ -337,7 +333,7 @@ final class GeranosTouch {
             finger.waiting = guarded(control)
             finger.patience = now - lookedAt < Self.regripMs ? Self.patienceTurningMs : Self.patienceMs
             if !finger.waiting { commit(finger, now) }
-        } else if right != nil, !used(.right), hypot(x - layout.rightX, y - layout.rightY) < 12 * layout.scale {
+        } else if right != nil, !used(.right), hypot(x - layout.rightX, y - layout.rightY) < GeranosLayout.right * layout.scale {
             finger.role = .right
             right?.start(x, y)
         } else if !used(.stick), inStickZone(x, y) {
@@ -442,8 +438,14 @@ final class GeranosTouch {
     private func commit(_ finger: Finger, _ now: Int) {
         guard let control = finger.control else { return }
         finger.waiting = false
+        if control.button == .more { return turnDrawer() }
         finger.wasLatched = latched.remove(control.button) != nil
         press(control, now)
+    }
+
+    private func turnDrawer() {
+        open.toggle()
+        onPress(.more)
     }
 
     /// Settles a waiting finger: true once it has become a camera swipe.

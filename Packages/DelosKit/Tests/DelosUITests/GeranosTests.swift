@@ -430,7 +430,7 @@ import Testing
         #expect(!GeranosPrefs.shows("list_geranos_pins", settings([.geranos: on, .geranosLayout: .text("action")])))
         #expect(!GeranosPrefs.shows("list_geranos_camera", settings([.geranos: on, .geranosLayout: .text("gamepad")])))
         #expect(!GeranosPrefs.shows("seekbar_geranos_dead_zone", settings([.geranos: on, .geranosCamera: .text("mouse")])))
-        #expect(GeranosPrefs.shows("seekbar_geranos_size", settings([.geranos: on, .geranosLayout: .text("gamepad")])))
+        #expect(GeranosPrefs.shows("seekbar_geranos_scale", settings([.geranos: on, .geranosLayout: .text("gamepad")])))
     }
 }
 
@@ -504,6 +504,21 @@ import Testing
         controls.release()
         #expect(sent.states.last == ControllerState())
         #expect(!controls.touch(1, .moved, at: CGPoint(x: 40, y: 30), time: 1020))
+    }
+
+    /// A finger that begins the menu's swipe moves nothing, whatever comes of it; every other one is the controls'.
+    @Test func aFingerInTheFreeMiddleIsTheMenusAndEveryOtherOneIsTheirs() {
+        let sent = Sent(), controls = controls(sent)
+        #expect(controls.beginsMenuSwipe(1, at: CGPoint(x: 70, y: 62)) == true)
+        #expect(controls.touch(1, .began, at: CGPoint(x: 70, y: 62), time: 0) && controls.touch(1, .moved, at: CGPoint(x: 90, y: 62), time: 20))
+        controls.touch(1, .ended, at: CGPoint(x: 90, y: 62), time: 40)
+        #expect(sent.states.isEmpty && !controls.touch!.busy)
+        #expect(controls.beginsMenuSwipe(1, at: CGPoint(x: 30, y: 62)) == false, "the stick's")
+        controls.touch(1, .began, at: CGPoint(x: 30, y: 62), time: 100)
+        controls.touch(1, .moved, at: CGPoint(x: 30, y: 40), time: 120)
+        #expect((sent.states.last?.leftStickY ?? 0) > 0)
+        controls.setGamepadInUse(true)
+        #expect(controls.beginsMenuSwipe(1, at: CGPoint(x: 70, y: 62)) == nil, "hidden: the picture's own rule")
     }
 
     @Test func theUpperRowMakesRoomAtOnceAndNothingHeldIsLetGo() {

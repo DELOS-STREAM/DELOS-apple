@@ -95,7 +95,8 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case geranosSensitivity = "seekbar_geranos_sensitivity"
     case geranosInvert = "checkbox_geranos_invert"
     case geranosDeadZone = "seekbar_geranos_dead_zone"
-    case geranosSize = "seekbar_geranos_size"
+    /// Percent of what suits the window; until 2026-12-30 `seekbar_geranos_size`, of one size for every screen (``GeranosMigration``).
+    case geranosSize = "seekbar_geranos_scale"
     case geranosOpacity = "seekbar_geranos_opacity"
     case geranosToggles = "checkbox_geranos_toggle"
     case geranosHaptics = "checkbox_geranos_haptics"
@@ -221,18 +222,6 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// An iPad may try larger touch controls: the layout keeps the same millimetres on every panel.
-    private static let geranosSizes: ClosedRange<Int> = {
-        #if os(iOS)
-        var info = utsname()
-        uname(&info)
-        let machine: String = withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
-        return (ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine).hasPrefix("iPad") ? 80...220 : 80...130
-        #else
-        return 80...130
-        #endif
-    }()
-
     /// A slider's range (`seekbar:min`, `android:max`); nil for a setting that is not a slider.
     public var range: ClosedRange<Int>? {
         switch self {
@@ -247,7 +236,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .keyboardOpacity: 0...100
         case .geranosSensitivity: 40...250
         case .geranosDeadZone: 0...40
-        case .geranosSize: Self.geranosSizes
+        case .geranosSize: 80...130
         case .geranosOpacity: 0...100
         case .statsSize: StatsSize.min...StatsSize.max
         case .touchSensitivityOpacityX: 10...300

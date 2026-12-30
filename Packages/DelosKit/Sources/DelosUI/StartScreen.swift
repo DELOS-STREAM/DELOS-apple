@@ -7,6 +7,7 @@ import DelosXbox
 #endif
 import GameController
 import SwiftUI
+import Synchronization
 
 /// The start screen (`StartScreen` in DELOS for Android's DeviceScreens.kt): the greeting, the current profile's chip at
 /// the top, every paired PC in a circle with its status (the default one marked), and the circle that pairs a new PC.
@@ -1197,6 +1198,8 @@ public struct DelosRoot: View {
 
     public init(links: ShellLinkInbox = ShellLinkInbox()) {
         self.links = links
+        // Before anything reads the settings: a size stored for DELOS Geranos on this screen (``GeranosMigration``)
+        if let short = PanelSize.shortSide { GeranosMigration.base.store(Double(GeranosLayout.base(Float(short))), ordering: .relaxed) }
         #if DEBUG
         // -DelosDemo: a separate suite, so the app's own profiles and PCs are never read or written
         let profiles = DemoHarness.on ? ProfileStore(suiteName: DemoHarness.suite) : ProfileStore()

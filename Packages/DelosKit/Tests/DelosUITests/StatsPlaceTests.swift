@@ -39,7 +39,7 @@ import Testing
         /// The controls that show, as ``GeranosControls/places`` tells them.
         func controls(_ settings: GeranosSettings, drawer: Bool, room: GeranosRoom = .none) -> [StageBox] {
             let layout = layout(settings, room), touch = GeranosTouch(layout)
-            if drawer, let more = layout.controls.first(where: { $0.button == .more }) { touch.down(1, more.x, more.y, now: 0) }
+            if drawer, let more = layout.controls.first(where: { $0.button == .more }) { touch.down(1, more.x, more.y, now: 0); touch.up(1, now: 50) }
             let unit = 1 / (mm * stage.scale), inset = islandLeft ? side / stage.scale : 0
             func box(_ x: Float, _ y: Float, _ r: Float) -> StageBox {
                 StageBox(left: inset + Double(x - r) * unit, top: Double(y - r) * unit, right: inset + Double(x + r) * unit, bottom: Double(y + r) * unit)

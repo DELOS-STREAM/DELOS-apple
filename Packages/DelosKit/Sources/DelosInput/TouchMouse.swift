@@ -42,14 +42,15 @@ public struct MenuSwipe: Sendable {
 
     public init() {}
 
-    /// A touch went down at [point] of a window [height] pixels high.
-    public mutating func began(_ id: Int, at point: CGPoint, height: CGFloat) -> Decision {
+    /// A touch went down at [point] of a window [height] pixels high. [starts]: whether the swipe may begin there, asked for the first finger only; nil:
+    /// in the band (``StreamMenuSwipe/starts(y:height:)``).
+    public mutating func began(_ id: Int, at point: CGPoint, height: CGFloat, starts: () -> Bool? = { nil }) -> Decision {
         down.insert(id)
         if down.count > 1 {
             candidate = nil
             return .pass
         }
-        candidate = StreamMenuSwipe.starts(y: point.y, height: height) ? id : nil
+        candidate = starts() ?? StreamMenuSwipe.starts(y: point.y, height: height) ? id : nil
         start = point
         return .pass
     }

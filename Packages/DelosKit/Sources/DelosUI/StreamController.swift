@@ -256,7 +256,7 @@ final class StreamController {
     @ObservationIgnored private var swipe = MenuSwipe()
     /// How the stream menu opens (the profile's `ui_stream_menu_buttons` and `ui_stream_menu_swipe`).
     @ObservationIgnored private let menuButtons: Set<ShortcutButton>
-    @ObservationIgnored private let menuSwipe: Bool
+    @ObservationIgnored let menuSwipe: Bool
     /// The profile's controller, keyboard and mouse settings for the stream's input (the More page's gyro smoothing changes it).
     var controllerOptions = ControllerOptions()
     /// Called with what the input asks the screen to show (``GameInput/Event``: the mouse emulation, a controller
@@ -2295,7 +2295,8 @@ final class StreamController {
     /// Touches on the stream that changed together, in pixels of [area]: the on-screen controls take the touches that land on
     /// them, the swipe up from the bottom edge opens the menu (unless the profile turned it off), the other
     /// touches go to the touch screen in its mode (``TouchScreen``). While the controls are moved or resized, the stream
-    /// gets no touch. DELOS Geranos takes every finger the menu's swipe leaves.
+    /// gets no touch. DELOS Geranos takes every finger the menu's swipe leaves, and beside it that swipe begins only in its free middle
+    /// (``GeranosLayout/beginsMenuSwipe(_:_:shown:)``).
     func touches(_ touchPhase: TouchPhase, _ samples: [TouchSample], area: TouchArea, time: TimeInterval) {
         let screenPhase: TouchScreen.Phase = switch touchPhase {
         case .began: .began
@@ -2319,16 +2320,18 @@ final class StreamController {
         var rest: [TouchSample] = []
         for sample in samples {
             let id = sample.id, point = CGPoint(x: sample.x, y: sample.y)
+            // Where the finger is on the touch controls, nil where they do not lie on the picture
+            let at = geranos.flatMap { !controlsApart && area.width > 0 && area.height > 0
+                ? CGPoint(x: point.x / area.width * $0.size.width, y: point.y / area.height * $0.size.height) : nil }
             // StreamMenu.kt (#159): the touch reaches the game until it is recognized as the menu swipe
             let decision: MenuSwipe.Decision = switch touchPhase {
-            case .began: sample.tool == .finger && menuSwipe && pictureSwipes ? swipe.began(id, at: point, height: area.height) : .pass
+            case .began: sample.tool == .finger && menuSwipe && pictureSwipes ? swipe.began(id, at: point, height: area.height) { at.flatMap { geranos?.beginsMenuSwipe(id, at: $0) } } : .pass
             case .moved: swipe.moved(id, to: point, height: area.height)
             case .ended, .cancelled: swipe.ended(id)
             }
             switch decision {
             case .pass:
-                if let geranos, !controlsApart, sample.tool == .finger, area.width > 0, area.height > 0 {
-                    let at = CGPoint(x: point.x / area.width * geranos.size.width, y: point.y / area.height * geranos.size.height)
+                if let geranos, let at, sample.tool == .finger {
                     let phase: GeranosControls.Phase = switch touchPhase {
                     case .began: .began
                     case .moved: .moved
@@ -2363,7 +2366,7 @@ final class StreamController {
         }
         if touchPhase == .began, menuClosing() { return }
         let decision: MenuSwipe.Decision = switch touchPhase {
-        case .began: menuSwipe ? swipe.began(id, at: point, height: height) : .pass
+        case .began: menuSwipe ? swipe.began(id, at: point, height: height) { geranos?.beginsMenuSwipe(id, at: point) } : .pass
         case .moved: swipe.moved(id, to: point, height: height)
         case .ended, .cancelled: swipe.ended(id)
         }

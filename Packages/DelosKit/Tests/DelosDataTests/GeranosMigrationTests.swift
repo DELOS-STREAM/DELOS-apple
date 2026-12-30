@@ -94,4 +94,23 @@ import Testing
         #expect(stored[Self.on] as? Bool == true && stored[Self.newOpacity] as? Int == 35 && stored["list_fps"] as? String == "60")
         #expect(stored[Self.shown] == nil && stored[Self.opacity] == nil)
     }
+
+    /// ``GeranosMigration/base`` is the process's: these run one after another, and put it back.
+    @Test func aChosenSizeStaysAsLargeInTheHandAndIsCarriedOverOnce() {
+        let old = GeranosMigration.size, new = SettingKey.geranosSize.rawValue
+        defer { GeranosMigration.base.store(1, ordering: .relaxed) }
+        func base(_ value: Double) { GeranosMigration.base.store(value, ordering: .relaxed) }
+        base(1.6)
+        #expect(after([old: .int(100)]) == [new: .int(100)])
+        #expect(after([old: .int(130)]) == [new: .int(80)])
+        #expect(after([old: .int(90)]) == [new: .int(80)], "the smallest there is")
+        #expect(after([old: .int(160)]) == [new: .int(100)], "what the owner had set is what suits the screen")
+        #expect(after([old: .int(220)]) == [new: .int(130)], "the largest there is")
+        base(1.3)
+        #expect(after([old: .int(130)]) == [new: .int(100)] && after([old: .int(115)], game: true) == [new: .int(90)])
+        #expect(after([old: .int(130), new: .int(120)]) == [new: .int(120)], "a newer one wins")
+        #expect(after([old: .int(130), Self.shown: .bool(true)]) == [new: .int(100), Self.on: .bool(true)], "beside the old gamepad's")
+        base(1)
+        for size in stride(from: 80, through: 130, by: 5) { #expect(after([old: .int(size)]) == [new: .int(size)], "a phone") }
+    }
 }

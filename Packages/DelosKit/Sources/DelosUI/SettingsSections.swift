@@ -47,7 +47,7 @@ enum SettingsSections {
         // The first thing in Controls (owner, 2026-12-22): on a phone the touch controls are the gamepad
         Section(titleKey: "subtitle_geranos", keys: [
             "checkbox_geranos", "list_geranos_layout", "list_geranos_pins", "list_geranos_main", "list_geranos_camera",
-            "seekbar_geranos_sensitivity", "checkbox_geranos_invert", "seekbar_geranos_dead_zone", "seekbar_geranos_size",
+            "seekbar_geranos_sensitivity", "checkbox_geranos_invert", "seekbar_geranos_dead_zone", "seekbar_geranos_scale",
             "seekbar_geranos_opacity", "checkbox_geranos_toggle", "checkbox_geranos_haptics", "checkbox_geranos_rumble",
             GeranosPrefs.feelRow, GeranosPrefs.strengthRow, "osc_preview",
         ]),

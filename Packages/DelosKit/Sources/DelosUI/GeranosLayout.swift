@@ -29,7 +29,7 @@ enum GeranosPin: Sendable {
     }
 }
 
-/// The user's choices. [size] scales every control, [floor] is where the right stick starts (the game's dead zone), [carry] how
+/// The user's choices. [size] scales every control from what suits the window (``GeranosLayout/base(_:)``), [floor] is where the right stick starts (the game's dead zone), [carry] how
 /// long a flick turns on, in seconds of full stick.
 struct GeranosSettings: Equatable, Sendable {
     var kind = GeranosKind.clean
@@ -71,7 +71,7 @@ struct GeranosRoom: Equatable, Sendable {
 }
 
 /// Where everything lies on a screen of [width] x [height] mm (`GeranosLayout` of DELOS for Android). Sizes are physical, along
-/// the thumb's arc from the lower right corner.
+/// the thumb's arc from the lower right corner; ``base(_:)`` is what suits a window of this size.
 struct GeranosLayout: Sendable {
     let width: Float
     let height: Float
@@ -91,12 +91,36 @@ struct GeranosLayout: Sendable {
 
     /// The radius of a rarely used button.
     static let rare: Float = 3.75
-    /// The radius of a stick's ring.
+    /// The radius of a stick at rest, and the thumb's way to its full deflection.
     static let stick: Float = 10
+    static let travel: Float = 8
+    /// How far from the fixed right stick's centre a finger still takes it.
+    static let right: Float = 12
     /// The stick's resting place from the lower left corner.
     static let home: Float = 17
     /// How far outside its edge a control still takes a finger.
     static let reach: Float = 1.5
+
+    /// The short side of a window up to which the size stays: every phone and handheld; from there it grows to [largest] at [large], a 13 inch iPad's.
+    private static let hand: Float = 100, large: Float = 199, largest: Float = 1.6
+
+    /// The size that suits a window with this [short] side, mm, as a factor (owner, 2026-12-30: 160 % was right on a 13 inch iPad). A large tablet is
+    /// held farther from its corner, so the same control lies farther in and has to be larger.
+    static func base(_ short: Float) -> Float { 1 + (largest - 1) * min(max((short - hand) / (large - hand), 0), 1) }
+
+    /// The outer half circle of the fan: its distance from the corner, degrees from one button to the next, and the air to the inner one.
+    private static let outer: Float = 47, step: Float = 17, air: Float = 3.4
+    /// The rarely used buttons at the top edge: how far down their centres are, and from one to the next.
+    private static let row: Float = 7, pitch: Float = 11
+    /// What one line of the compact statistics takes on a handheld in the usual size, with its least air, mm.
+    private static let stats: Float = 6
+    /// The strip of the bottom edge where the stream menu's swipe begins, how far it reaches over L3 and R3 of a gamepad's layout, and how wide the
+    /// middle should be.
+    private static let strip: Float = 12, stripOver: Float = 6, middle: Float = 10
+
+    /// Where L3 and R3 of the fan stand, with the drawer's button between them: [above] its topmost button, [beside] it on the free side (without the
+    /// drawer's button only), or in the row at the top [edge].
+    private enum Clicks: CaseIterable { case above, beside, edge }
 
     /// The middle of the row at the top, the rarely used buttons'.
     let top: Float
@@ -115,13 +139,22 @@ struct GeranosLayout: Sendable {
         let floating = settings.kind != .gamepad
         // The cross right of the fold and the arc of the triggers have room beside each other up to a 67th of that half
         let half = fold.map { floating ? (width - $0.upperBound) / 67.3 : .infinity } ?? .infinity
-        let frame = Frame(width: width, height: height, settings: settings, fold: fold)
-        var plan = frame.plan(min(half, floating ? min(settings.size, (width - 3) / 103, height / 57) : min(settings.size, width / 138, height / 61)))
+        let size = settings.size * Self.base(min(width, height))
+        let k = min(half, floating ? min(size, (width - 3) / 103, height / 57) : min(size, width / 138, height / 61))
+        var frame = Frame(width: width, height: height, settings: settings, fold: fold)
+        // Chosen once: in every size the statistics lead to the right hand's controls stay one group
+        if floating {
+            frame.clicks = Clicks.allCases.first { place in
+                frame.clicks = place
+                return place == .edge || !(place == .beside && settings.kind == .clean) && Self.fits(frame.plan(k))
+            } ?? .edge
+        }
+        var plan = frame.plan(k)
         if room.want > 0 { plan = Self.withRoom(plan, room, frame) }
         scale = plan.k
         controls = plan.controls
         (stickX, stickY, rightX, rightY) = (plan.stickX, plan.stickY, plan.rightX ?? 0, plan.rightY ?? 0)
-        top = plan.controls.first { $0.button == .guide }?.y ?? 7 * plan.k
+        top = plan.controls.first { $0.button == .guide }?.y ?? Self.row * plan.k
     }
 
     /// The controls in one size [k]. [row] and [corners] are what may stand lower: the rarely used buttons, and the shoulders like a gamepad's.
@@ -143,12 +176,13 @@ struct GeranosLayout: Sendable {
         let width: Float, height: Float
         let settings: GeranosSettings
         let fold: ClosedRange<Float>?
+        var clicks = Clicks.edge
 
         func plan(_ k: Float) -> Plan {
             let floating = settings.kind != .gamepad
             // The row of the rarely used buttons: in the middle, or left of the fold with 2 mm to it
             let middle = fold.map { $0.lowerBound - 17 * k } ?? width / 2
-            let top = 7 * k
+            let top = GeranosLayout.row * k
             let clean = settings.kind == .clean
             var list: [GeranosControl] = [], row: Set<GeranosButton> = [], corners: Set<GeranosButton> = []
             list.reserveCapacity(19)
@@ -167,10 +201,10 @@ struct GeranosLayout: Sendable {
                 if y < height / 2 { row.insert(button) }
                 list.append(GeranosControl(button: button, x: x, y: y, radius: GeranosLayout.rare * k, toggle: toggle, extra: extra))
             }
-            rare(.back, middle - 11 * k, top, extra: clean)
+            rare(.back, middle - GeranosLayout.pitch * k, top, extra: clean)
             rare(.guide, middle, top, extra: clean)
-            rare(.start, middle + 11 * k, top, extra: clean)
-            if settings.touchpad { rare(.touchpad, middle - 22 * k, top, extra: clean) }
+            rare(.start, middle + GeranosLayout.pitch * k, top, extra: clean)
+            if settings.touchpad { rare(.touchpad, middle - 2 * GeranosLayout.pitch * k, top, extra: clean) }
             if floating {
                 let main = settings.main
                 arc(main, 21, 45, 6.5)
@@ -178,13 +212,36 @@ struct GeranosLayout: Sendable {
                 for (i, button) in first.enumerated() { arc(button, 34, 12 + 22 * Float(i), 5) }
                 let second: [GeranosButton] = clean ? [.lb, .rb, .rt, .lt] : [.rt, .lt, .rb, .lb]
                 for (i, button) in second.filter({ $0 != main && !first.contains($0) }).enumerated() {
-                    arc(button, 47, 28 + 17 * Float(i), 4.6, toggle: button == .lt || button == .lb, extra: clean && (button == .lb || button == .rb))
+                    arc(button, GeranosLayout.outer, 28 + GeranosLayout.step * Float(i), 4.6, toggle: button == .lt || button == .lb, extra: clean && (button == .lb || button == .rb))
                 }
                 dpad(max(width - 64 * k, fold.map { $0.upperBound + 12.6 * k } ?? 0), height - 15 * k, 7.6 * k)
-                let aside: Float = clean ? 11 * k : 0
-                if clean { rare(.more, width - 9 * k, top, extra: false) }
-                rare(.l3, width - 9 * k - aside, top, toggle: true, extra: clean)
-                rare(.r3, width - 20 * k - aside, top, extra: clean)
+                // Beside the fan's topmost button, the third of the outer half circle, with the same air as between the two half circles
+                let far = 4.6 + GeranosLayout.air + GeranosLayout.rare, outer = GeranosLayout.outer, step = GeranosLayout.step, pitch = GeranosLayout.pitch
+                let topmost = (28 + 2 * step) * .pi / 180, between = (28 + 1.5 * step) * .pi / 180, half = outer * sin(step / 2 * .pi / 180)
+                // Touching the air of the topmost button and of the next one alike
+                let nook = outer * cos(step / 2 * .pi / 180) + (far * far - half * half).squareRoot()
+                // Two stand on either side of its middle, three with one over it
+                let aside: Float = clean ? 0 : pitch / 2
+                let (right, up): (Float, Float) = switch clicks {
+                case .above: (outer * cos(topmost) + aside - pitch, outer * sin(topmost) + (far * far - aside * aside).squareRoot())
+                case .beside: (nook * cos(between), nook * sin(between))
+                case .edge: (9, 0)
+                }
+                func click(_ button: GeranosButton, _ place: Float, toggle: Bool = false, extra: Bool) {
+                    let x = width - (right + place * pitch) * k
+                    if clicks == .edge { return rare(button, x, top, toggle: toggle, extra: extra) }
+                    list.append(GeranosControl(button: button, x: x, y: height - up * k, radius: GeranosLayout.rare * k, look: true, toggle: toggle, extra: extra))
+                }
+                if clean {
+                    // The drawer's button is what shows while it is closed: over the fan it has the middle, at the edge the corner as ever
+                    let more: Float = clicks == .edge ? 0 : 1
+                    click(.more, more, extra: false)
+                    click(.l3, 1 - more, toggle: true, extra: true)
+                    click(.r3, 2, extra: true)
+                } else {
+                    click(.l3, 0, toggle: true, extra: false)
+                    click(.r3, 1, extra: false)
+                }
                 return Plan(k: k, controls: list, row: row, corners: corners, stickX: GeranosLayout.home * k + 3, stickY: height - GeranosLayout.home * k - 3)
             } else {
                 let cx = width - 21 * k, cy = height - 27 * k, step = 9.4 * k
@@ -201,6 +258,17 @@ struct GeranosLayout: Sendable {
                 return Plan(k: k, controls: list, row: row, corners: corners, stickX: 19 * k, stickY: height - 25 * k,
                             rightX: width - 49 * k, rightY: height - 14 * k)
             }
+        }
+    }
+
+    /// Whether L3, R3 and the drawer's button have their place in [plan]: under the top row's air, and clear of the row itself also where the usual compact
+    /// statistics push it down.
+    private static func fits(_ plan: Plan) -> Bool {
+        let edge = max((row - rare) * plan.k, stats), down = edge - (row - rare) * plan.k
+        func disc(_ control: GeranosControl, down: Float = 0) -> Disc { Disc(x: control.x, y: control.y + down, radius: control.radius) }
+        let upper = plan.controls.filter { plan.row.contains($0.button) }.map { disc($0, down: down) }
+        return plan.controls.filter { [.l3, .r3, .more].contains($0.button) }.allSatisfy { click in
+            click.y - click.radius >= edge && upper.allSatisfy { $0.gap(disc(click)) >= closest }
         }
     }
 
@@ -273,5 +341,32 @@ struct GeranosLayout: Sendable {
             }
         }
         return best
+    }
+
+    /// Whether a finger at ([x], [y]) is the stream menu's: in a low strip of the free middle and never on a button that is [shown]. The middle is right of the
+    /// stick with its reach and left of the right hand's leftmost button; like a gamepad between the D-pad and the right stick. There is one on every
+    /// screen: a player with nothing but touch needs it.
+    func beginsMenuSwipe(_ x: Float, _ y: Float, shown: (GeranosControl) -> Bool) -> Bool {
+        guard at(x, y, shown: shown) == nil else { return false }
+        let from: Float, to: Float
+        var strip = Self.strip
+        if floating {
+            from = stickX + Self.stick * scale + Self.travel
+            let hand = controls.filter { $0.look && shown($0) }
+            let beside = (hand.map { $0.x - $0.radius }.min() ?? width) - Self.reach
+            // Too narrow beside the D-pad: around it, up to the lowest button of the fan
+            let fan = hand.filter { !GeranosPin.dpad.buttons.contains($0.button) }.max { $0.y < $1.y }
+            to = beside - from >= Self.middle ? beside : fan.map { $0.x - $0.radius - Self.reach } ?? beside
+        } else {
+            func control(_ button: GeranosButton) -> GeranosControl { controls.first { $0.button == button }! }
+            let cross = control(.right), l3 = control(.l3), r3 = control(.r3)
+            from = cross.x + cross.radius + Self.reach
+            to = rightX - Self.right * scale
+            // Too narrow beside L3 and R3: above them, where a finger does nothing else
+            if max(l3.x - l3.radius - Self.reach - from, to - r3.x - r3.radius - Self.reach) < Self.middle {
+                strip = max(strip, height - l3.y + l3.radius + Self.reach + Self.stripOver)
+            }
+        }
+        return x >= from && x <= to && y >= height - strip
     }
 }

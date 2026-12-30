@@ -2205,7 +2205,8 @@ Share, `GCInputBackLeftButton` and `GCInputBackRightButton` are grips on the rea
 - On a PlayStation there is no Back that could be the PS button; Home is (above), and Select stays the console's.
 - What still opens the menu for a player without a controller: the Siri Remote's Back and the swipe up. iOS has no Back gesture.
 
-A swipe up opens it on the touch screen (`StreamMenuSwipe`, unless the profile turned it off): it starts in the band
+A swipe up opens it on the touch screen (`StreamMenuSwipe`, unless the profile turned it off; the first stream's hint then names a controller's buttons): beside DELOS Geranos it
+starts in [its free middle](#delos-geranos-the-touch-controls), without it in the band
 from 82 % of the window's height down to the bottom edge itself, and the menu opens once it has gone up 12 % of the height and more up than sideways. A touch that
 starts in the band reaches the PC in the chosen touchscreen mode until it is recognized as that swipe (`MenuSwipe`, issue
 #159 of DELOS for Android): then the menu opens and the touch is cancelled at the PC; a second finger leaves the gesture
@@ -2311,7 +2312,21 @@ The one touch gamepad (Beta), on iPhone and iPad, ported one for one from DELOS 
 | `GeranosPrefs.swift` | `GeranosPrefs.kt` | The rows of Settings → Controls → Touch controls and when each shows |
 | `GeranosControls.swift` | `GeranosControls.kt` | The overlay: `CADisplayLink` frames while something moves, sending (with three repeats 25 ms apart), `GeranosCanvas` in the style of `OscStyle` |
 
-`StreamController.touches` gives it every finger that the menu's edge swipe did not take. Its size comes from the panel's millimetres per point (`PanelSize`).
+`StreamController.touches` gives it every finger that the menu's swipe did not take. Its size comes from the panel's millimetres per point (`PanelSize`).
+
+**In the thumbs' reach** (owner, 2026-12-30; rule L20 of DELOS for Android). 100 % is what suits the window (`GeranosLayout.base`): the same size on every iPhone (short
+side up to 100 mm), 1.6 times that on a 13 inch iPad (199 mm), in between by the short side without a jump. It follows the window, so an iPad's split screen and each
+display of iPhone Duo have their own. The slider goes from 80 to 130 % on every device.
+
+L3 and R3 of Clean and All buttons stand in a short row right above the topmost button of the fan's outer half circle, with its air (3.4 mm at 100 %), and belong to the
+right hand's group: the statistics never move them alone. Clean's drawer button has the middle of that row, in one place whether the drawer is open or closed. A swipe that
+starts on it turns the camera, so it opens the drawer when the finger lifts or rests. Without the height for the row under the top row and one line of the Compact
+statistics, L3 and R3 of All buttons go beside that button, and only then to the top edge; Clean's three go there at once.
+
+**The stream menu's swipe up** begins only in the free middle of the bottom edge (`GeranosLayout.beginsMenuSwipe`): in a strip 12 mm high, right of the stick with its reach
+and left of the right hand's leftmost visible button; like a gamepad between the D-pad and the right stick. A visible button always keeps its touch. A first finger that lands
+there never reaches the controls; every other one does and never opens the menu. Every screen and layout has such a place: where it would be under 10 mm wide, it goes on
+around the D-pad up to the fan's lowest button, and like a gamepad above L3 and R3.
 
 On a PlayStation stream the touchpad's button is the console's whole touchpad, as wide as the button. The finger reaches the console with the touch and moves
 there with it (`GameInput.touchpadContact`): a tap under 250 ms clicks as it lifts, a finger that rests holds the click, one that has moved more than 2 mm
@@ -2342,7 +2357,11 @@ every profile, every game's own settings and each console's settings. Only the o
 | Opacity and vibration the player had changed (a game's own always count) | DELOS Geranos' opacity, and vibration on touch and of the game, unless stored already or DELOS Geranos was on |
 | Hide with a gamepad, only L3 and R3, Guide button, free sticks and their opacity, moved buttons | Deleted |
 
-Verified by `GeranosTests` (Android's tests ported) and `GeranosStreamTests`. How the camera feels in real games is not
+The same run carries the size over: `seekbar_geranos_size`, percent of one size for every screen, becomes `seekbar_geranos_scale`, percent of what suits the
+window. A size the player had set stays as large in the hand on this device's screen (`PanelSize.shortSide`), to the slider's nearest step and within its
+range; 100 stays 100.
+
+Verified by `GeranosTests`, `GeranosReachTests` (Android's tests ported) and `GeranosStreamTests`. How the camera feels in real games is not
 verified.
 
 ### Frame rate

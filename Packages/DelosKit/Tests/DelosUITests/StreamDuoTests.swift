@@ -144,11 +144,14 @@ import Testing
         let duo = duo(.clamshell), stage = duo.stage(in: duo.bottom), mm = 25.4 * 3 / 460 * duo.duo.unit
         var taken: [CGRect], button = StreamDuoStrip.button
         if let settings, let controls = duo.controls {
-            let layout = GeranosLayout(width: Float(controls.width / duo.duo.unit * mm), height: Float(controls.height / duo.duo.unit * mm), settings: settings)
+            // They make room for the compact ones, as `StreamScreen.compactRoom`
+            let bottom = StreamDuoStrip.button.midY + StreamDuoStrip.height(lines: 1, scale: max(size, 1) * StreamDuo.statisticsZoom) / 2
+            let room = full ? GeranosRoom.none : GeranosRoom(want: Float((bottom + StatsPlace.air) * mm), least: Float((bottom + StatsPlace.leastAir) * mm))
+            let layout = GeranosLayout(width: Float(controls.width / duo.duo.unit * mm), height: Float(controls.height / duo.duo.unit * mm), settings: settings, room: room)
             let every = layout.controls.filter { extras || !$0.extra }.map {
                 CGRect(x: Double($0.x - $0.radius) / mm, y: Double($0.y - $0.radius) / mm, width: Double($0.radius) * 2 / mm, height: Double($0.radius) * 2 / mm)
             }
-            button = StreamDuoStrip.button(beside: every, row: Double(layout.top) / mm)
+            button = StreamDuoStrip.button(beside: every, row: full ? Double(layout.top) / mm : button.midY)
             taken = every + [button]
         } else {
             taken = [StreamDuoStrip.button, StreamDuoStrip.cameraTaken(stage)]
@@ -205,7 +208,7 @@ import Testing
     @Test func thePlayersSizeCounts() throws {
         for settings in [nil, GeranosSettings()] {
             let normal = try #require(Self.strip(full: false, settings).0), large = try #require(Self.strip(full: false, size: 1.2, settings).0)
-            #expect(large.scale > normal.scale * 1.15 && !large.displaced && large.pins == 3 && normal.pins == 4)
+            #expect(large.scale > normal.scale * 1.15 && !large.displaced && large.pins == (settings == nil ? 3 : 4) && normal.pins == 4)
             let full = try #require(Self.strip(full: true, size: 1.2, settings).0)
             #expect(full.scale > normal.scale && !full.displaced && full.grid?.trimmed != true && (full.grid != nil) == (settings == nil))
             // Under 100 % the text would be smaller than 11 points
@@ -253,7 +256,7 @@ import Testing
         }
     }
 
-    /// Never on the picture, 24 from every control, for every layout and size of the player's.
+    /// Never on the picture, 24 from every control (Compact 12 over the ones under it), for every layout and size of the player's.
     @Test func theStripIsClearOfEveryControl() throws {
         for kind in GeranosKind.allCases {
             for size in [Float(0.8), 1, 1.3] {
@@ -264,7 +267,7 @@ import Testing
                             let place = try #require(strip, "\(kind) \(size)")
                             #expect(place.rect.minY >= 0 && place.rect.maxY < stage.height && place.grid == nil)
                             #expect(place.rect.minX >= Duo.margin - 0.01 && place.rect.maxX <= stage.width - Duo.margin + 0.01)
-                            let near = place.rect.insetBy(dx: 0.01 - StreamDuoStrip.air, dy: 0.01 - StreamDuoStrip.air)
+                            let near = place.rect.insetBy(dx: 0.01 - StreamDuoStrip.air, dy: 0.01 - (full ? StreamDuoStrip.air : StatsPlace.leastAir))
                             #expect(!taken.contains { $0.intersects(near) }, "\(kind) \(size) \(place)")
                         }
                     }

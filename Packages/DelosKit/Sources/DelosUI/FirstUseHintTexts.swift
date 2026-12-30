@@ -57,12 +57,12 @@ enum TutorialHardware {
 
 /// This device as the tutorial and the hints see it (`FirstUseHintTexts.kt · tutorialDevice`), for the controller family in use. No Apple device has a system Back the player can press (no phone gesture, no handheld key), a Steam Deck or
 /// a handheld's built-in pad.
-@MainActor func tutorialDevice() -> TutorialDevice {
+@MainActor func tutorialDevice(menuSwipe: Bool = true) -> TutorialDevice {
     let tv = TutorialHardware.tv
     return TutorialDevice(
         tv: tv, touchscreen: TutorialHardware.touchscreen && !tv, keyboard: TutorialHardware.keyboardOrMouse && !tv,
         keyboardConnected: TutorialHardware.keyboardOrMouse && !tv, pad: TutorialPlan.padKind(ControllerGlyphs.shared.family),
-        deviceBack: false)
+        deviceBack: false, menuSwipe: menuSwipe)
 }
 
 /// The hint texts of each place (`FirstUseHintTexts.kt`).
