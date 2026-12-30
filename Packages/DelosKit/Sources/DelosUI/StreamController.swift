@@ -685,6 +685,8 @@ final class StreamController {
     @discardableResult
     func focusLost() -> Task<Void, Never>? {
         input?.releaseKeys()
+        // A latched LT, LB or L3 has no finger the system could take away
+        geranos?.release()
         return steps.clipboard?.handleFocusChange(false, connected: phase == .streaming)
     }
 
@@ -2009,6 +2011,9 @@ final class StreamController {
         consoleParked = true
         firstFrameWatch?.cancel()
         hideMenu()
+        // Nothing stays held in the game while nobody plays
+        input?.paused = true
+        releaseTouches()
         restoreBrightness()
         actions.park()
         DiagLog.i("PlayStation", "Session parked for \(Int(keep / .seconds(1))) s")
@@ -2044,6 +2049,9 @@ final class StreamController {
         guard phase == .streaming else { return }
         DiagLog.i("PlayStation", "Parked session taken back")
         if let brightnessChosen { brightness?.set(brightnessChosen) }
+        // A session opened anew never ends what the old one let rumble
+        input?.forgetRumble()
+        if !loader.cancellable { input?.paused = false }
         playStationActions?.takeBack()
         watchFirstFrame(attemptID)
         focusGained()
@@ -2251,7 +2259,7 @@ final class StreamController {
     /// The launch scene is over: the stream is the player's.
     func loaderEnded() {
         loader.ended()
-        if phase == .streaming, !menuOpen, !pictureInPictureShown { input?.paused = false }
+        if phase == .streaming, !menuOpen, !pictureInPictureShown, !consoleParked { input?.paused = false }
         beginTestPhase()
     }
 

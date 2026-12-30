@@ -3,6 +3,7 @@ import DelosData
 import DelosInput
 import DelosPlayStation
 import Foundation
+import SwiftUI
 import Testing
 @testable import DelosUI
 
@@ -16,9 +17,10 @@ import Testing
     let events: AsyncStream<StreamEvent>
     private let emit: AsyncStream<StreamEvent>.Continuation
     let calls: ConsoleCalls
-    var input: (any StreamInputSink)? { nil }
-    init(_ calls: ConsoleCalls) {
+    let input: (any StreamInputSink)?
+    init(_ calls: ConsoleCalls, input: (any StreamInputSink)? = nil) {
         self.calls = calls
+        self.input = input
         (events, emit) = AsyncStream.makeStream(of: StreamEvent.self)
     }
     func launch(display: DisplayInfo) async throws(LaunchFailure) {}
@@ -206,6 +208,57 @@ private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFrames
         #expect(!controller.consoleParked && !grace.running)
         #expect(calls.values == ["park", "takeBack"])
         #expect(sessions == 1)
+    }
+
+    /// Nothing stays held in the game while nobody plays, and the player has the controls again on the return, also from an open menu
+    /// (`PsConnection.stop`, which parks).
+    @Test func aParkLetsGoOfWhatIsHeldAndTheReturnGivesTheControlsBack() async throws {
+        for menu in [false, true] {
+            let (controller, console, geranos, lt) = await touchPlay()
+            geranos.touch(1, .began, at: lt, time: 0)
+            geranos.touch(1, .ended, at: lt, time: 50)
+            #expect(console.sent.l2 == 255, "a tap holds it")
+            if menu { controller.openMenu() }
+            _ = controller.enteredBackground()
+            #expect(controller.consoleParked && console.sent.l2 == 0)
+            controller.loaderEnded()
+            #expect(controller.input?.paused == true, "nothing is played behind the app")
+            controller.returnedToForeground()
+            #expect(!controller.menuOpen && controller.input?.paused == false, "menu \(menu)")
+            geranos.touch(2, .began, at: lt, time: 1000)
+            geranos.touch(2, .ended, at: lt, time: 1050)
+            #expect(console.sent.l2 == 255)
+            await controller.leave(quit: false)
+        }
+    }
+
+    /// Control Center takes the fingers, and a latch has none: it is let go with the focus (`GeranosControls.onWindowFocusChanged`).
+    @Test func aLatchedTriggerIsLetGoWithTheFocus() async {
+        let (controller, console, geranos, lt) = await touchPlay()
+        geranos.touch(1, .began, at: lt, time: 0)
+        geranos.touch(1, .ended, at: lt, time: 50)
+        #expect(console.sent.l2 == 255)
+        controller.focusLost()
+        #expect(console.sent.l2 == 0)
+        await controller.leave(quit: false)
+    }
+
+    /// A PlayStation stream played with DELOS Geranos, and where its LT is.
+    private func touchPlay() async -> (StreamController, PlayStationInput, GeranosControls, CGPoint) {
+        var values = StreamSettings()
+        values.set(.geranos, .bool(true))
+        values.set(.geranosLayout, .text("action"))
+        let geranos = GeranosControls(values: values, playStation: true), console = PlayStationInput(), calls = ConsoleCalls()
+        geranos.layOut(size: CGSize(width: 1500, height: 700), insets: EdgeInsets(), mmPerPoint: 0.1)
+        let controller = StreamController(geranos: geranos) { ConsoleSteps(calls, input: console) }
+        controller.menuVariant = .playStation
+        controller.playStationActions = ConsoleActions(calls)
+        controller.backgroundGrace = FakeGrace(.seconds(30))
+        controller.start(display: display)
+        await eventually { controller.phase == .streaming }
+        controller.loaderEnded()
+        let spot = geranos.touch!.layout.controls.first { $0.button == .lt }!
+        return (controller, console, geranos, CGPoint(x: Double(spot.x) * 10, y: Double(spot.y) * 10))
     }
 
     /// Away before the first picture: nothing is shown there, so the wait for it begins anew with the return.

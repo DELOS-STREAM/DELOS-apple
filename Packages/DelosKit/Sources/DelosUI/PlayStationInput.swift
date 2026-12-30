@@ -16,6 +16,9 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
     private var aim = GyroAim()
     private var orientation: [Float] = [0, 0, 0, 1]
     private var lastGyroNs: UInt64 = 0
+    /// The last line of the console's touchpad (`TOUCH_HEIGHT_DUALSENSE`, `TOUCH_HEIGHT_DS4` of DELOS for Android).
+    private static let dualSenseBottom = 1079, dualShockBottom = 941
+    private let ps5: Bool
     private let touchscreenTouchpad: Bool
     private var playStationController = true
 
@@ -31,13 +34,17 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
     private static let selectHoldMs = 500
     private static let tapPulseMs = 80
 
-    init(touchscreenTouchpad: Bool = true, scheduleSelect: @escaping SelectScheduler = { delay, action in
+    init(ps5: Bool = true, touchscreenTouchpad: Bool = true, scheduleSelect: @escaping SelectScheduler = { delay, action in
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(delay), execute: action)
     }, observeButtons: (@Sendable (UInt32) -> Void)? = nil) {
+        self.ps5 = ps5
         self.touchscreenTouchpad = touchscreenTouchpad
         self.scheduleSelect = scheduleSelect
         self.observeButtons = observeButtons
     }
+
+    /// What the console was told last.
+    var sent: PSControllerState { lock.withLock { state } }
 
     /// Gyro aiming as the PlayStation settings have it: "off", "aim" (while L2 is held) or "always", and the two sensitivities
     /// in percent (sideways, up and down). The stream menu changes them live.
@@ -79,6 +86,8 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
             (.a, .cross), (.b, .circle), (.x, .square), (.y, .triangle), (.up, .dpadUp), (.down, .dpadDown),
             (.left, .dpadLeft), (.right, .dpadRight), (.leftShoulder, .l1), (.rightShoulder, .r1), (.leftStick, .l3),
             (.rightStick, .r3), (.play, .options), (.back, .share), (.special, .ps), (.touchpad, .touchpad),
+            // The share button of a pad that has one, and the touch controls' Create (never Select's tap or hold)
+            (.misc, .share),
         ]
         for (from, to) in map where b.contains(from) { out |= to.mask }
         return out
@@ -101,9 +110,8 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
     func sendController(number: UInt8, activeGamepadMask: UInt16, state c: ControllerState) throws(InputError) {
         guard number == 0 else { return }
         update { s in
-            s.buttons = Self.buttons(c.buttons)
+            s.buttons = Self.buttons(playStationController ? c.buttons : c.buttons.subtracting(.back))
             if !playStationController {
-                s.buttons &= ~PSButton.share.mask
                 handheldSelect(down: c.buttons.contains(.back))
             }
             s.l2 = Int(c.leftTrigger)
@@ -199,11 +207,12 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
     func sendControllerTouch(number: UInt8, _ type: TouchEventType, pointerID: UInt32, x: Float, y: Float,
                              pressure: Float) throws(InputError) {
         guard number == 0 else { return }
-        // The DualSense touchpad's 1920 × 943 grid
-        let touch = PSTouch(id: Int(pointerID & 0x7F), x: Int((x * 1919).rounded()), y: Int((y * 942).rounded()))
+        let bottom = ps5 ? Self.dualSenseBottom : Self.dualShockBottom
+        let touch = PSTouch(id: Int(pointerID & 0x7F), x: min(max(Int(x * 1919), 0), 1919), y: min(max(Int(y * Float(bottom)), 0), bottom))
         lock.withLock {
             switch type {
-            case .up, .cancel, .cancelAll: touches[pointerID] = nil
+            case .up, .cancel: touches[pointerID] = nil
+            case .cancelAll: touches.removeAll()
             default: touches[pointerID] = touch
             }
         }

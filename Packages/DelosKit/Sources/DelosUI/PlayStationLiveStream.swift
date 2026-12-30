@@ -97,7 +97,7 @@ final class PlayStationLiveStream: StreamSteps {
             return ConsoleStatistics(targetKbps: own.targetKbps, repairedFrames: counters.repaired, lostFrames: counters.lost,
                                      keyframeWaits: own.keyframeWaits)
         }, audio: { [weak audio] in audio?.playbackState })
-        controls = PlayStationInput(touchscreenTouchpad: touchscreenTouchpad)
+        controls = PlayStationInput(ps5: console.target.isPS5, touchscreenTouchpad: touchscreenTouchpad)
     }
 
     /// Nothing to do before the connect: the console is woken and its session opened there (Android's PsConnection starts

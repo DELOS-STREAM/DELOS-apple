@@ -8,10 +8,10 @@ struct DeviceRumble {
     /// The game holds a rumble.
     var held: Bool { low != 0 || high != 0 }
 
-    /// What the device plays from now on; nil: nothing changes for it. Without a gamepad the rumble belongs to the touch controls ([touch]: whether they
-    /// let the game vibrate; nil: they are off), and a gamepad that cannot rumble may have it played here. Where nobody asks for it any more it ends.
-    mutating func next(_ configuration: RumbleConfiguration, touch: Bool?) -> (low: UInt16, high: UInt16)? {
-        let wanted = if !hasPad, let touch { configuration.enabled && touch } else { configuration.usesDevice(controllerCanRumble: padRumbles, controllerNumber: 0) }
+    /// What the device plays from now on; nil: nothing changes for it. Without a gamepad the rumble belongs to the touch controls ([touch]: they are
+    /// on and let the game vibrate), and a gamepad that cannot rumble may have it played here. Where nobody asks for it any more it ends.
+    mutating func next(_ configuration: RumbleConfiguration, touch: Bool) -> (low: UInt16, high: UInt16)? {
+        let wanted = hasPad ? configuration.usesDevice(controllerCanRumble: padRumbles, controllerNumber: 0) : configuration.enabled && touch
         guard wanted || plays else { return nil }
         plays = wanted && held
         return wanted ? (low, high) : (0, 0)

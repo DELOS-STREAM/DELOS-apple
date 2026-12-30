@@ -129,6 +129,8 @@ public final class GameInput {
     /// (`checkbox_geranos_rumble`).
     public var onScreenRumble = false { didSet { if onScreenRumble != oldValue { refreshDeviceRumble() } } }
     private var deviceRumble = DeviceRumble()
+    /// Plays a level on this device; the tests have no motor and listen here.
+    var playOnDevice: (@MainActor (_ low: UInt16, _ high: UInt16) -> Void)?
     /// The first rumble with a strength is logged with where it goes (once per input session).
     private var loggedRumbleRoute = false
     private var loggedWaveformRoute = false
@@ -263,6 +265,8 @@ public final class GameInput {
                     }
                     pad.state = ControllerState()
                 }
+                // The host sends a level once: what the game holds goes on, as the menu's rows have it now
+                refreshDeviceRumble()
             }
             guard paused, !oldValue else { return }
             pads.values.forEach { $0.forgetGestures() }
@@ -369,7 +373,9 @@ public final class GameInput {
     /// [fromWaveform]: the levels a console's DualSense haptics were reduced to; a pad that plays the waveform itself
     /// (``hapticsWaveform(controller:pcm:sampleRate:)``) skips them.
     public func rumble(controller number: UInt16, low: UInt16, high: UInt16, fromWaveform: Bool = false) {
-        guard running, !paused else { return }
+        guard running else { return }
+        if number == 0 { (deviceRumble.low, deviceRumble.high) = (low, high) }
+        guard !paused else { return }
         let matching = pads(number)
         // A Joy-Con pair (two halves on this number, or the combined pair): each half gets the stronger value on both motors
         // (JoyConRumble, ControllerHandler.java:2406-2420)
@@ -393,19 +399,28 @@ public final class GameInput {
                 + "enabled \(rumbleConfiguration.enabled ? "yes" : "no"), feel \(rumbleConfiguration.profile.rawValue)"
                 + "\(rumbleConfiguration.custom == nil ? "" : " (custom)"), controller intensity \(rumbleConfiguration.controllerIntensity) %")
         }
-        guard number == 0 else { return }
-        (deviceRumble.low, deviceRumble.high, deviceRumble.hasPad, deviceRumble.padRumbles) = (low, high, !matching.isEmpty, supports)
-        playDeviceRumble()
+        if number == 0 { playDeviceRumble() }
     }
 
     /// Plays player 1's rumble on this device where the settings ask for it; where they no longer do, the rumble that still plays ends. Its feel and
     /// strength are ``rumbleConfiguration``'s. A device without a Taptic Engine (an iPad) has nothing to vibrate.
     private func playDeviceRumble() {
-        guard let next = deviceRumble.next(rumbleConfiguration, touch: onScreen == nil ? nil : onScreenRumble), ControllerHaptics.deviceAvailable else { return }
+        let matching = pads(0)
+        deviceRumble.hasPad = !matching.isEmpty
+        deviceRumble.padRumbles = matching.contains { ControllerHaptics.capabilities(of: $0.controller).rumble }
+        guard let next = deviceRumble.next(rumbleConfiguration, touch: onScreen != nil && onScreenRumble) else { return }
+        if let playOnDevice { return playOnDevice(next.low, next.high) }
+        guard ControllerHaptics.deviceAvailable else { return }
         deviceHaptics.rumble(low: next.low, high: next.high)
     }
 
-    /// The stream menu changed what this device vibrates for: a rumble the game holds follows at once.
+    /// The session was away: what the game held then has no end that is sure to come.
+    public func forgetRumble() {
+        deviceRumble = DeviceRumble()
+        deviceHaptics.stop()
+    }
+
+    /// The stream menu changed what this device vibrates for: a rumble the game holds follows, with the menu open once it closes.
     private func refreshDeviceRumble() {
         if running, !paused, deviceRumble.held { playDeviceRumble() }
     }
