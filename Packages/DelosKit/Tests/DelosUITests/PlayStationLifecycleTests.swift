@@ -357,10 +357,13 @@ struct PlayStationParkResumeTests {
 
     @Test func aSessionThatStreamsOnTheSameNetworkIsTakenBack() async {
         #expect(await PlayStationLiveStream.notTakenBack(parkedNetwork: Self.home, network: Self.home, quietMs: { 20 }) == nil)
-        // Packets come again within the wait: taken back
-        let quiet = Quiet(3_000)
-        Task { try? await Task.sleep(for: .milliseconds(100)); quiet.ms = 10 }
-        #expect(await PlayStationLiveStream.notTakenBack(parkedNetwork: Self.home, network: Self.home, quietMs: { quiet.ms }) == nil)
+        // Packets come again within the wait: taken back. The first look and the first of the wait are still quiet
+        let looks = Quiet(0)
+        #expect(await PlayStationLiveStream.notTakenBack(parkedNetwork: Self.home, network: Self.home, quietMs: {
+            looks.ms = (looks.ms ?? 0) + 1
+            return (looks.ms ?? 0) <= 2 ? 3_000 : 10
+        }) == nil)
+        #expect(looks.ms == 3)
     }
 
     @Test func aSessionThatWentQuietOrSendsNothingIsNotTakenBack() async {
