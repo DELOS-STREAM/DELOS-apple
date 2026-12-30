@@ -2292,8 +2292,8 @@ Differences from Android:
 - Settings → Controls → Preview on-screen controls, the last of its rows, shows it without a stream.
 - It has no key grid beside it, so nothing of the old gamepad's opacity and floating sticks goes elsewhere.
 
-The free on-screen gamepad, its editor and its stored layouts are gone (owner, 2026-12-29). `GeranosMigration` runs once, before the profiles are read, over
-every profile, every game's own settings and each console's settings:
+The free on-screen gamepad, its editor and its stored layouts are gone (owner, 2026-12-29). `GeranosMigration` runs at every start, before the profiles are read, over
+every profile, every game's own settings and each console's settings. Only the old keys say that something is left to do:
 
 | Stored for the old gamepad | Becomes |
 |---|---|

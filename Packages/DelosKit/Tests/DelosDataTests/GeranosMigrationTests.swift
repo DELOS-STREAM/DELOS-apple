@@ -65,6 +65,23 @@ import Testing
         #expect(!streams.load(profile: "a").bool(.geranos))
     }
 
+    /// Only the old keys say that something is left: what an older version writes after the first run comes over as well.
+    @MainActor @Test func whatAnOlderVersionWritesLaterComesOverToo() throws {
+        let suite = "geranos-migration-later", defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func store(_ name: String, _ values: [String: StoredSetting]) throws {
+            let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(values))
+            defaults.set(try JSONSerialization.data(withJSONObject: ["values": json]), forKey: name)
+        }
+        GeranosMigration.run(defaults)
+        try store("stream.a", [Self.shown: .bool(true)])
+        try store("gamesettings.a.host.1", [Self.shown: .bool(false)])
+        GeranosMigration.run(defaults)
+        #expect(StreamSettingsStore(suiteName: suite).load(profile: "a").bool(.geranos))
+        #expect(GameSettingsStore(suiteName: suite).load(profile: "a", hostID: "host", appID: 1).values == [Self.on: .bool(false)], "a game's own off stays")
+    }
+
     @MainActor @Test func aConsolesSettingsToo() throws {
         let suite = "geranos-migration-console", defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
