@@ -2390,7 +2390,8 @@ every profile, every game's own settings and each console's settings. Only the o
 |---|---|
 | On or off, in a profile, for one game or on a console | DELOS Geranos on or off, unless that is stored already |
 | Opacity and vibration the player had changed (a game's own always count) | DELOS Geranos' opacity, and vibration on touch and of the game, unless stored already or DELOS Geranos was on |
-| Hide with a gamepad, only L3 and R3, Guide button, free sticks and their opacity, moved buttons | Deleted |
+| Hide with a gamepad, turned off (a game's own always counts) | **Only without a gamepad** off, under the same conditions |
+| Only L3 and R3, Guide button, free sticks and their opacity, moved buttons | Deleted |
 
 The same run carries the size over: `seekbar_geranos_size`, percent of one size for every screen, becomes `seekbar_geranos_scale`, percent of what suits the
 window. A size the player had set stays as large in the hand on this device's screen (`PanelSize.shortSide`), to the slider's nearest step and within its

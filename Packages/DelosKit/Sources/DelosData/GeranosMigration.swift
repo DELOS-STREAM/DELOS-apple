@@ -6,8 +6,9 @@ import Synchronization
 /// when 100 % became what suits the screen (owner, 2026-12-30): a size the player had set stays as large in the hand, 100 stays 100.
 package enum GeranosMigration {
     private static let shown = "checkbox_show_onscreen_controls", opacity = "seekbar_osc_opacity", opacityDefault = 90, vibration = "checkbox_vibrate_osc"
+    private static let hides = "checkbox_hide_osc_when_has_gamepad"
     static let old = [
-        shown, opacity, vibration, "checkbox_enable_analog_stick_new", "checkbox_hide_osc_when_has_gamepad", "checkbox_only_show_L3R3", "checkbox_show_guide_button",
+        shown, opacity, vibration, hides, "checkbox_enable_analog_stick_new", "checkbox_only_show_L3R3", "checkbox_show_guide_button",
         "seekbar_osc_free_analog_stick_opacity",
     ]
     /// The size in percent of one size for every screen.
@@ -19,8 +20,8 @@ package enum GeranosMigration {
     private static let layouts = "osc."
 
     /// What to write into the [stored] settings, nil for a key to delete: the old gamepad on or off is DELOS Geranos on or off unless that was chosen
-    /// already; the old opacity and vibration are taken over where the player had changed them (in a [game]'s own settings always), but not under a DELOS
-    /// Geranos that is on already ([on]: in the settings the game's lie over), whose values the player sees.
+    /// already; the old opacity and vibration, and whether it went away with a gamepad, are taken over where the player had changed them (in a [game]'s own
+    /// settings always), but not under a DELOS Geranos that is on already ([on]: in the settings the game's lie over), whose values the player sees.
     static func changes(_ stored: [String: StoredSetting], game: Bool = false, on: Bool = false) -> [String: StoredSetting?] {
         var changes: [String: StoredSetting?] = [:]
         if let value = stored[size] {
@@ -37,6 +38,7 @@ package enum GeranosMigration {
                 take(.geranosHaptics, .bool(vibrates))
                 take(.geranosRumble, .bool(vibrates))
             }
+            if let hides = stored[hides]?.bool, game || !hides { take(.geranosOnlyWithout, .bool(hides)) }
         }
         for key in old where stored[key] != nil { changes.updateValue(nil, forKey: key) }
         return changes

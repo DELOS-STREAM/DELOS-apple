@@ -22,6 +22,16 @@ import Testing
         #expect(after(["video_format": .text("auto")]) == ["video_format": .text("auto")], "never set, nothing changes")
     }
 
+    /// Who had kept the old controls beside a gamepad keeps DELOS Geranos there too; the old default, away with a gamepad, is Geranos' own.
+    @Test func whoPlayedWithBothKeepsBoth() {
+        let hides = "checkbox_hide_osc_when_has_gamepad", without = SettingKey.geranosOnlyWithout.rawValue
+        #expect(after([Self.shown: .bool(true), hides: .bool(false)]) == [Self.on: .bool(true), without: .bool(false)])
+        #expect(after([Self.shown: .bool(true), hides: .bool(true)]) == [Self.on: .bool(true)])
+        #expect(after([hides: .bool(true)], game: true) == [without: .bool(true)], "a game's own")
+        #expect(after([hides: .bool(false), without: .bool(true)]) == [without: .bool(true)], "chosen for Geranos already")
+        #expect(after([hides: .bool(false), Self.on: .bool(true)]) == [Self.on: .bool(true)])
+    }
+
     @Test func whatWasChosenInGeranosStays() {
         #expect(after([Self.shown: .bool(true), Self.on: .bool(false), Self.opacity: .int(40), Self.newOpacity: .int(60)]) == [Self.on: .bool(false), Self.newOpacity: .int(60)])
         #expect(after([Self.shown: .bool(false), Self.on: .bool(true), Self.opacity: .int(40)]) == [Self.on: .bool(true)], "its values are the ones the player sees")
