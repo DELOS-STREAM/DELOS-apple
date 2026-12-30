@@ -2190,7 +2190,10 @@ final class StreamController {
         #if DELOS_XBOX
         // This console may refuse to sleep: it is asked first, and the stream ends only once it took the command (`StreamMenu.android.kt:716-722`)
         if quit, menuVariant == .xbox, !leavingQuits, let actions = playStationActions {
-            closeMenu()
+            // Also after the menu's exit, which had kept the input
+            hideMenu()
+            menuLeaving = false
+            input?.paused = false
             if await actions.restMode() {
                 await leave(quit: false, scene: scene)
             } else {
