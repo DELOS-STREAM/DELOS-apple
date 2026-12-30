@@ -22,6 +22,7 @@ ProblemOfferCard.swift | Color.black.opacity(visible ? Self.scrim : 0) | scrim b
 
 # Focus plates, glows and knob halos: focus marks, not surfaces
 ContextMenuLayer.swift | shape.fill(color.opacity(0.17).color) | the focused row's plate
+LiveList.swift | .fill(colors.accent.opacity(0.17).color) | the focused option's plate
 RowPopover.swift | .fill(colors.accent.opacity(0.17).color) | the focused option's plate
 SettingsScreen.swift | Circle().fill(colors.accent3.opacity(0.4).color) | the focused slider knob's halo
 StreamDock.swift | shape.fill(colors.glow.opacity( | the focused tile's glow
