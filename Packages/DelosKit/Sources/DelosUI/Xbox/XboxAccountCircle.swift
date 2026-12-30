@@ -40,6 +40,8 @@ struct XboxAccountCircle: View {
     private static let tightStage = 1200.0
     /// From the circle to a reading at its side, under-label layouts.
     private static let sideAir = 72.0
+    /// The readings enter together, in the place after the circle's.
+    private static let readingsPlace = 2
 
     var body: some View {
         let side = plan.fit.side, active = player.pass == .active
@@ -54,7 +56,7 @@ struct XboxAccountCircle: View {
                 circle(width: active ? min(texts, CircleRowLayout.besideText) : texts)
                 if active {
                     let layout = size == .lines ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: stage.px(size.between)))
-                    layout { score(size, .center); hours(size, .center) }.fixedSize()
+                    layout { score(size, .center); hours(size, .center) }.fixedSize().staggerEntrance(index: Self.readingsPlace)
                 }
             }
         } else {
@@ -69,6 +71,7 @@ struct XboxAccountCircle: View {
                             hours(size, .leading).frame(width: stage.px(600), alignment: .leading)
                         }
                         .frame(height: stage.px(side))
+                        .staggerEntrance(index: Self.readingsPlace)
                     }
                 }
         }

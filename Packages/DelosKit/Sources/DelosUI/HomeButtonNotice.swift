@@ -22,6 +22,9 @@ final class HomeButtonNotice {
     /// Starts watching the controllers; nothing where the system has no per-app Home action (``HomeButtonHint/systemReader()``).
     func start() {
         guard hint == nil, let reader = HomeButtonHint.systemReader() else { return }
+        #if DEBUG && os(iOS)
+        ButtonProbe.startIfAsked()
+        #endif
         let hint = HomeButtonHint(reader: reader) { [weak self] event in self?.handle(event) }
         self.hint = hint
         hint.start()
