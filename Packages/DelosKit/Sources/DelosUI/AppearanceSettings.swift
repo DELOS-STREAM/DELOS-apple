@@ -66,7 +66,6 @@ struct AppearanceForm: Equatable {
     /// The rows of [tab] in Android's order.
     func rows(_ tab: SettingsTab) -> [SettingRow] {
         switch tab {
-        case .stream, .display, .covers, .devices, .about: []
         case .audio: [soundsRow]
         case .controls: canVibrate ? [hapticsRow] : []
         case .appearance:
@@ -76,6 +75,7 @@ struct AppearanceForm: Equatable {
                 // Where the edges never blur the row would change nothing (``EdgeDissolve/sigma(_:lowPower:reducedMotion:light:)``)
                 + (LightLook.on ? [] : [edgeBlurRow])
                 + (offersDiscordPresence ? [discordPresenceRow] : [])
+        default: []
         }
     }
 

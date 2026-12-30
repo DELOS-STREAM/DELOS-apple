@@ -201,17 +201,17 @@ enum ShellHints {
         case .xbox: return c.screenHints.searching ? [back] : [select, back]
         case .xboxSettings:
             if c.screenHints.settingsSearch { return [select, back] }
-            return adjustHint + tabs + [hint(.north, L("shell_hint_search")), change, back]
+            return adjustHint + tabs + [hint(.north, L("shell_hint_search")), change] + (c.screenHints.rowOptions ? [options] : []) + [back]
         case .xboxStream: return c.screenHints.streamResult ? [select, hint(.east, L("ps_back_to_start"), short: L("shell_hint_back"))] : []
         #endif
         case .boot: return [select] + (c.canGoBack ? [back] : [])
         case .createProfile: return [select, back]
-        case .pair, .playStationInternetSignIn: return [select, back] + optionsHint
+        case .pair, .playStationInternetSignIn, .playStationPair: return [select, back] + optionsHint
         case .pin, .pairCode: return [hint(.east, L("shell_hint_cancel"))]
         case .playStationSettings:
             // The search as in Settings (Android `Screen.PsSettingsSearch`)
             if c.screenHints.settingsSearch { return [select, back] }
-            return adjustHint + tabs + [hint(.north, L("shell_hint_search")), change, back]
+            return adjustHint + tabs + [hint(.north, L("shell_hint_search")), change] + (c.screenHints.rowOptions ? [options] : []) + [back]
         case .stream, .playStationStream:
             return c.screenHints.streamResult
                 ? [select, hint(.east, L("shell_hint_back_to_library"), short: L("shell_hint_back"))] : []

@@ -30,6 +30,8 @@ public enum Screen: Hashable, Sendable {
     /// Internet play's PSN sign-in from the PlayStation settings: pairing's sign-in screen without the steps (Android's
     /// `Screen.PairPs(PsPairStep.InternetSignIn)`); back and a done sign-in return to the switch.
     case playStationInternetSignIn
+    /// Adding a PlayStation from its settings: the find step the start screen's circle opens.
+    case playStationPair
     #if DELOS_XBOX
     /// A page of the XBOX side: the sign-in, the account's consoles, a start that failed.
     case xbox(XboxStep)

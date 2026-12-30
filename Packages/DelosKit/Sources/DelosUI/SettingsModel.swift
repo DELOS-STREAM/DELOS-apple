@@ -18,10 +18,18 @@ import Foundation
 /// screen, the paired PCs and pairing a new one) and About. The rows of the preference catalog are
 /// ``SettingsCatalog``; the shell's own rows come from their forms.
 enum SettingsTab: CaseIterable, Hashable, Sendable {
-    case stream, display, audio, controls, appearance, covers, devices, about
+    case stream, display, audio, controls, appearance, covers, devices
+    #if DELOS_XBOX
+    /// An XBOX's alone, before About.
+    case account
+    #endif
+    case about
 
-    /// Every tab has rows on every platform (About has at least the version).
-    static let availableCases: [SettingsTab] = allCases
+    /// The tabs of [side]: those with a row there (About has at least the version).
+    static func on(_ side: PlatformSide) -> [SettingsTab] { sides[side] ?? [] }
+    private static let sides = Dictionary(uniqueKeysWithValues: PlatformSide.allCases.map { side in
+        (side, allCases.filter { tab in SettingsSections.sections.contains { $0.tab == tab && $0.keys.contains { SettingScopes.of($0, side) != nil } } })
+    })
 
     var label: String {
         switch self {
@@ -32,6 +40,9 @@ enum SettingsTab: CaseIterable, Hashable, Sendable {
         case .appearance: L("settings_tab_appearance")
         case .covers: L("settings_tab_covers")
         case .devices: L("settings_tab_devices")
+        #if DELOS_XBOX
+        case .account: L("xbox_settings_tab_account")
+        #endif
         case .about: L("settings_tab_about")
         }
     }
@@ -45,6 +56,9 @@ enum SettingsTab: CaseIterable, Hashable, Sendable {
         case .appearance: Symbols.appearance
         case .covers: Symbols.photoLibrary
         case .devices: Symbols.desktopWindows
+        #if DELOS_XBOX
+        case .account: Symbols.accountCircle
+        #endif
         case .about: Symbols.info
         }
     }
@@ -59,13 +73,16 @@ enum SettingsTab: CaseIterable, Hashable, Sendable {
         case .appearance: L("settings_tab_appearance_description")
         case .covers: L("settings_tab_covers_description")
         case .devices: L("settings_tab_devices_description")
+        #if DELOS_XBOX
+        case .account: L("xbox_settings_note")
+        #endif
         case .about: L("settings_tab_about_description")
         }
     }
 
-    /// The tab [direction] steps away (L1 / R1), wrapping around.
-    func step(_ direction: Int) -> SettingsTab {
-        let all = Self.availableCases
+    /// The tab [direction] steps away (L1 / R1) on [side], wrapping around.
+    func step(_ direction: Int, on side: PlatformSide = .pc) -> SettingsTab {
+        let all = Self.on(side)
         guard let index = all.firstIndex(of: self) else { return all[0] }
         return all[((index + direction) % all.count + all.count) % all.count]
     }
@@ -115,7 +132,7 @@ extension SettingValue {
 /// One row of Settings: the key of the same setting in DELOS for Android, where it is, what it shows and its help.
 struct SettingRow: Identifiable, Equatable {
     let id: String
-    let tab: SettingsTab
+    var tab: SettingsTab
     var section: String
     let icon: String
     let label: String
@@ -1277,10 +1294,12 @@ struct StartupSetting: Equatable {
 enum DevicesSetting {
     static let manageID = "devices_manage"
     static let pairID = "devices_pair"
+    /// Adds a console: the screens the start screen's own circle opens.
+    static let addConsoleID = "console_add"
 
     static func rows(_ tab: SettingsTab) -> [SettingRow] {
         guard tab == .devices else { return [] }
-        let section = L("settings_native_section_paired_pcs")
+        let section = L("settings_native_section_paired_devices")
         return [
             SettingRow(
                 id: manageID, tab: .devices, section: section, icon: Symbols.devices, label: L("settings_native_manage_devices_title"),
@@ -1292,13 +1311,12 @@ enum DevicesSetting {
     }
 }
 
-/// About → Delos rows: version, attribution, the device's details (``DeviceDetailsScreen``) and replaying the welcome film without
+/// About → Delos rows: version, the device's details (``DeviceDetailsScreen``) and replaying the welcome film without
 /// changing profiles or paired PCs, then About → Diagnostics: Keep diagnostic logs (device-wide, docs/DIAGNOSTICS.md).
 /// Android's update rows exist on the Mac only (``UpdateSetting``, MacUpdates.swift): an App Store app does not update itself (App
 /// Review guideline 2.5.2), and DELOS for Mac comes as a disk image from GitHub.
 enum AboutSetting {
     static let versionID = "about_version"
-    static let basedID = "about_based"
     static let deviceID = "about_device"
     static let welcomeID = "about_welcome"
     static let diagLogsID = "about_diag_logs"
@@ -1328,9 +1346,6 @@ enum AboutSetting {
             SettingRow(
                 id: versionID, tab: .about, section: section, icon: Symbols.version, label: L("settings_native_version_title"),
                 value: .info(version), help: "DELOS \(version)"),
-            SettingRow(
-                id: basedID, tab: .about, section: section, icon: Symbols.accountTree, label: L("settings_native_based_title"),
-                value: .info("Artemis · Moonlight"), help: L("settings_native_based_description")),
             // What DELOS found on this device (owner, 2026-12-14; NativeSettings.kt:475-479): the device page on A. No value on the
             // row: a device's full name does not fit beside the title (Android 71d3fd38d, the Odin's was cut); the page shows it whole
             SettingRow(
@@ -1365,12 +1380,12 @@ enum DeviceBenchmarkSetting {
     }
 }
 
-/// Android's About → MISC → Debug info (`pref_debug_info`, the last row of its preference catalog): it opens ``DebugInfoScreen``.
+/// About → Diagnostics → Debug info (`pref_debug_info`), which opens ``DebugInfoScreen``; only a debug build has it (owner, 2026-12-30).
 enum DebugInfoSetting {
     static let id = "pref_debug_info"
 
     static func rows(_ tab: SettingsTab) -> [SettingRow] {
-        guard tab == .about else { return [] }
+        guard tab == .about, AboutSetting.debugBuild else { return [] }
         return [SettingRow(
             id: id, tab: .about, section: L("title_settings_misc"), icon: Symbols.debug, label: L("title_debug_info"),
             value: .action(label: nil), help: L("help_pref_debug_info"))]

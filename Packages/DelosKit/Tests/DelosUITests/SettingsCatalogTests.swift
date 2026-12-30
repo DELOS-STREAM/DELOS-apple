@@ -99,12 +99,12 @@ import Testing
     }
 
     @Test func tabsAreAndroidsAndTheStreamTabHasHDRUnderTheCodec() {
-        #expect(SettingsTab.allCases == [.stream, .display, .audio, .controls, .appearance, .covers, .devices, .about])
+        #expect(SettingsTab.on(.pc) == [.stream, .display, .audio, .controls, .appearance, .covers, .devices, .about])
         // HDR is part of the stream's format (ShellSettingsTest.kt:68-74): Stream → Video, right under the codec and
         // PyroWave's colour detail
         #expect(SettingsCatalog.all.first { $0.id == "checkbox_enable_hdr" }?.tab == .stream)
         #expect(SettingsSections.place("checkbox_enable_hdr")?.order == SettingsSections.place("list_pyrowave_chroma").map { $0.order + 1 })
-        #expect(SettingsSections.place("list_pyrowave_chroma")?.order == SettingsSections.place("video_format").map { $0.order + 1 })
+        #expect(SettingsSections.sections.first { $0.titleKey == "settings_section_video" }?.keys.filter { SettingScopes.of($0, .pc) != nil }.firstIndex(of: "list_pyrowave_chroma") == 5)
         #expect(SettingsSections.place("checkbox_enable_hdr")?.title == SettingsSections.place("video_format")?.title)
         let display = SettingsCatalog.all.filter { $0.tab == .display }.map(\.id)
         #expect(display == [
@@ -127,7 +127,7 @@ import Testing
         }
         // The rows whose Android help and summary both name Android have none
         #expect(SettingsCatalog.all.filter { $0.help == nil }.map(\.id).sorted()
-            == ["checkbox_gamepad_motion_sensors", "checkbox_mouse_local_cursor"])
+            == ["checkbox_mouse_local_cursor"])
     }
 
     @Test func storedValuesAreReadLeniently() throws {
@@ -432,7 +432,7 @@ import Testing
 
     @Test func aboutStartsWithTheVersion() {
         let rows = AboutSetting.rows(.about, version: "1.2.0", debug: false)
-        #expect(rows.map(\.id) == ["about_version", "about_based", "about_device", "about_welcome", "about_diag_logs"])
+        #expect(rows.map(\.id) == ["about_version", "about_device", "about_welcome", "about_diag_logs"])
         #expect(rows[0].value == .info("1.2.0") && rows[0].help == "DELOS 1.2.0")
     }
 

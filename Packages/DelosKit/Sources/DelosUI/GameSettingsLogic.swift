@@ -48,7 +48,7 @@ final class GameSettingsModel {
         case .display: GameSettingsOverride.Key.display
         case .audio: GameSettingsOverride.Key.audio
         case .controls: GameSettingsOverride.Key.controls
-        case .appearance, .covers, .devices, .about: []
+        default: []
         }
     }
 

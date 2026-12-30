@@ -110,14 +110,14 @@ import Testing
     @Test func upFromThePlayStationSettingsFirstRowReachesTheSearchCircle() async {
         let shell = await library()
         shell.navigator.push(.playStationSettings(ps5: true))
-        await shell.waitFor(PlayStationSettingsScreen.searchID)
+        await shell.waitFor(SettingsScreen.searchID)
         // The Stream tab's first row, the list back at its top
         let first = "list_resolution"
         await shell.waitFor(first)
         shell.focusItem(first)
         _ = await shell.host.until { (shell.navigator.focus.registeredFrames[first]?.minY ?? 0) > 200 }
         shell.press(.up)
-        #expect(shell.focused == PlayStationSettingsScreen.searchID)
+        #expect(shell.focused == SettingsScreen.searchID)
         shell.press(.down)
         #expect(shell.focused == first)
     }

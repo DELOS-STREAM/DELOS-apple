@@ -1958,7 +1958,7 @@ public struct DelosRoot: View {
         switch entry.screen {
         case .boot, .createProfile, .start, .profile, .devices, .pair, .pin, .pairCode, .home, .artwork, .appSettings: mainScreen(entry).erased()
         case .stream, .playStationStream: streamScreen(entry).erased()
-        case .playStationSettings, .playStationInternetSignIn, .settings, .oscPreview, .streamMenuPreview, .debugInfo, .phoneKey, .reportCode, .tutorial,
+        case .playStationSettings, .playStationInternetSignIn, .playStationPair, .settings, .oscPreview, .streamMenuPreview, .debugInfo, .phoneKey, .reportCode, .tutorial,
              .deviceBenchmark, .deviceDetails: pageScreen(entry).erased()
         #if DELOS_XBOX
         case .xbox, .xboxSettings, .xboxStream: xboxScreen(entry).erased()
@@ -2084,16 +2084,20 @@ public struct DelosRoot: View {
     @ViewBuilder private func pageScreen(_ entry: Navigator.Entry) -> some View {
         switch entry.screen {
         case .playStationSettings(let ps5):
-            PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, ps5: ps5, profileID: profiles.current?.id ?? "", appearance: $appearance)
+            PlayStationSettingsScreen(ps5: ps5, focus: entry.focus, actions: actions, profileID: profiles.current?.id ?? "", appearance: $appearance)
                 .playStationColors()
         case .playStationInternetSignIn:
             PlayStationInternetSignInScreen(focus: entry.focus, actions: actions) { go { _ = navigator.back() } }
                 .environment(playStation)
                 .playStationColors()
+        case .playStationPair:
+            PlayStationAddScreen(focus: entry.focus, actions: actions) { go { _ = navigator.back() } }
+                .environment(playStation)
+                .playStationColors()
         case .settings:
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo") {
-                    PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, profileID: profiles.current?.id ?? "", appearance: $appearance)
+                    PlayStationSettingsScreen(ps5: true, focus: entry.focus, actions: actions, profileID: profiles.current?.id ?? "", appearance: $appearance)
                         .playStationColors().background(DelosColors.playStation(dark: appearance.showsDark).bg.color)
             } else {
                 SettingsScreen(

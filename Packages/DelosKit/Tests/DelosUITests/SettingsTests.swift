@@ -70,7 +70,7 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         #expect(form.rows(.audio).map(\.id) == ["list_audio_config", "checkbox_host_audio"])
         #expect(Set(form.rows(.stream).map(\.section)) == ["Video Settings", "Advanced Settings"])
         #expect(form.rows(.audio)[1].section == "Host Settings")
-        #expect(SettingsTab.allCases == [.stream, .display, .audio, .controls, .appearance, .covers, .devices, .about])
+        #expect(SettingsTab.on(.pc) == [.stream, .display, .audio, .controls, .appearance, .covers, .devices, .about])
         #expect(SettingsTab.stream.step(1) == .display)
         #expect(SettingsTab.appearance.step(1) == .covers)
         #expect(SettingsTab.covers.step(1) == .devices)

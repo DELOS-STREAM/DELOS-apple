@@ -235,7 +235,7 @@ import Testing
     // MARK: Settings
 
     @Test(arguments: TestDevice.all) func everyTabOfSettings(_ d: TestDevice) async {
-        for tab in SettingsTab.availableCases {
+        for tab in SettingsTab.on(.pc) {
             report(await audit(
                 Case(name: "settings \(tab)", initial: SettingsScreen.firstRow(tab), minItems: 3,
                      scrolled: { !$0.hasPrefix("nav-") && $0 != SettingsScreen.searchID }, byButton: [SettingsScreen.searchID]), on: d,

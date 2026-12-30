@@ -52,7 +52,7 @@ sides go round with L1 and R1 and with a swipe, two end at each other as before.
 | `XboxWorld` | What the side shows: the account (`XboxSource`), the half on show, the demo in place of the service |
 | `XboxStartSide`, `XboxStartFocus`, `XboxAccountCircle`, `XboxLines` | The consoles and the account, the switch between the halves (L2, R2; it takes the focus on Apple TV only), where the focus goes, what a line says |
 | `XboxPages` | Signing in by code and QR, the account's consoles, the page of a problem (`XboxProblemPage`) |
-| `XboxSettings`, `XboxSideMenu` | The console settings with XBOX's own rows (`ConsoleSettingsKind`); the side menu's header (the player, his plan, the cloud's time left and the Gamerscore, only what the service gave) and own rows: refresh, XBOX settings, sign in or out |
+| `XboxSettings`, `XboxSideMenu` | XBOX's own rows of the settings screen (`ConsoleSettingsKind`); the side menu's header (the player, his plan, the cloud's time left and the Gamerscore, only what the service gave) and own rows: refresh, XBOX settings, sign in or out |
 | `XboxServerRow`, `LiveList`, `ReadingView` | The row Server, a list whose entries change while it is open, a value that is still measured |
 | `XboxHandOver`, `XboxLauncher` | Everything that starts a console or opens the library goes through here |
 | `XboxLiveStream`, `ConsoleStreamTarget` | A stream as `StreamSteps` for `StreamScreen`, with the menu's Sleep mode or Quit game (`StreamMenuVariant.xbox`) |
@@ -104,7 +104,7 @@ counting as before does not know the game yet and never sets the time back; afte
 The cloud is asked for 720 lines as "720" and then as "720HQ", because some regions ignore the second (`XboxQuality.requests`); a picture that stays
 larger for six seconds is asked for as "720" once more, on a console too.
 
-The row Server of the settings (tab Network) has Automatic, which is the server Microsoft gives, or one of those the login lists. The way to them is
+The row Server of the settings (tab Stream) has Automatic, which is the server Microsoft gives, or one of those the login lists. The way to them is
 measured while the settings are open, once the page has come in: the server in use first, then the likely nearest, eight at once, five seconds at
 most for each. The number is the shortest of three connections to Azure in the same region, there and back; nothing is sent over them. The page
 does the measuring, so closing the list cuts nothing off; leaving the settings or the start of a stream does, and the numbers go with the settings.

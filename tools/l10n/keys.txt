@@ -3,8 +3,17 @@
 
 # Console-specific settings descriptions
 ps_help_list_resolution
+ps_help_list_resolution_640x360
+ps_help_list_resolution_1280x720
+ps_help_list_resolution_1920x1080
 ps_help_list_fps
+ps_help_list_fps_30
+ps_help_list_fps_60
 ps_help_video_format
+ps_help_video_format_neverh265
+ps_help_video_format_forceh265
+ps_help_checkbox_gamepad_motion_other_pads
+help_checkbox_gamepad_motion_sensors
 ps_help_checkbox_enable_hdr
 ps_help_checkbox_sgsr
 ps_help_frame_pacing
@@ -609,7 +618,7 @@ impact_axes_joined
 # Settings: Devices
 settings_tab_devices
 settings_tab_devices_description
-settings_native_section_paired_pcs
+settings_native_section_paired_devices
 settings_native_manage_devices_title
 settings_native_manage_devices_description
 settings_native_pair_title
@@ -959,8 +968,6 @@ settings_native_hltb_title
 settings_native_hltb_description
 
 # Settings: About and Covers info rows
-settings_native_based_title
-settings_native_based_description
 settings_native_welcome_title
 settings_native_welcome_description
 settings_native_choose_artwork_title
@@ -1795,8 +1802,6 @@ ps_settings_swap_channels_description
 ps_settings_swap_channels_title
 summary_checkbox_sound_on_device
 title_checkbox_sound_on_device
-ps_settings_tab_network
-ps_settings_tab_picture
 ps_settings_title
 ps_settings_touchscreen_touchpad_description
 ps_settings_touchscreen_touchpad_title
@@ -2331,9 +2336,7 @@ settings_page_mouse
 settings_page_keyboard
 settings_section_touchscreen
 settings_page_rumble_help
-settings_page_rumble_console_help
 settings_page_gyroscope_help
-settings_page_gyroscope_console_help
 settings_page_geranos_help
 settings_page_mouse_help
 settings_page_keyboard_help
@@ -2372,3 +2375,24 @@ help_list_device_motion
 help_list_device_motion_off
 help_list_device_motion_fallback
 help_list_device_motion_always
+# One settings screen for every platform: whose value a row holds, and its use elsewhere
+settings_console_add_description
+settings_scope_global
+settings_scope_two
+settings_scope_three
+settings_scope_for
+settings_scope_same_for
+settings_scope_only_for
+settings_scope_nowhere_else
+settings_scope_only_in
+settings_scope_has_own
+settings_scope_have_own
+settings_scope_hold
+settings_scope_hold_touch
+settings_scope_mixed
+settings_scope_use_for
+settings_scope_everywhere
+settings_scope_now
+settings_scope_refuses
+settings_scope_copied
+settings_page_keyboard_console_help

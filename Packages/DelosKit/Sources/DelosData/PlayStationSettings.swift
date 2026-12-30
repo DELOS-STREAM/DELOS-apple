@@ -104,6 +104,34 @@ public final class PlayStationSettings {
     public func string(_ key: String) -> String { _ = revision; return shared(key)?.text ?? defaults.string(forKey: key) ?? "" }
     public func integer(_ key: String) -> Int { _ = revision; return shared(key)?.int ?? defaults.integer(forKey: key) }
 
+    /// What stands under [key], a default too; nil: nothing does.
+    public func stored(_ key: String) -> StoredSetting? {
+        _ = revision
+        return shared(key) ?? defaults.object(forKey: key).flatMap(StoredSettings.setting)
+    }
+
+    public func set(_ key: String, _ value: StoredSetting) {
+        switch value {
+        case .bool(let on): set(key, on)
+        case .int(let number): set(key, number)
+        case .text(let text): set(key, text)
+        }
+    }
+
+    /// Keeps what differs between [settings] and [before], two versions of ``streamSettings`` that a PC's rows made.
+    public func write(_ settings: StreamSettings, over before: StreamSettings) {
+        for key in SettingKey.allCases {
+            let now = key == .controllerRumbleIntensity ? settings.value(key) : settings.values[key.rawValue]
+            if let now, now != (key == .controllerRumbleIntensity ? before.value(key) : before.values[key.rawValue]) { set(key.rawValue, now) }
+        }
+        let rumble = settings.rumble, old = before.rumble
+        if rumble.enabled != old.enabled { set("checkbox_enable_rumble", rumble.enabled) }
+        if rumble.profile != old.profile { set("list_rumble_feel", rumble.profile.rawValue) }
+        if rumble.device != old.device { set("list_device_vibration", rumble.device.rawValue) }
+        if rumble.deviceStrength != old.deviceStrength { set("seekbar_vibrate_fallback_strength", rumble.deviceStrength) }
+        if settings.statisticsOverlay != before.statisticsOverlay { keepStatisticsOverlay(settings.statisticsOverlay) }
+    }
+
     /// The profile's value of a row every platform shares; nil for the console's own rows, and where its suite still keeps a value.
     private func shared(_ key: String) -> StoredSetting? {
         guard ConsoleStorage.sharedKeys.contains(key), defaults.object(forKey: key) == nil, let setting = SettingKey(rawValue: key) else { return nil }
@@ -158,7 +186,7 @@ public final class PlayStationSettings {
     public var autoBitrate: Bool { get { bool("ps_auto_bitrate") } set { set("ps_auto_bitrate", newValue) } }
     public var unlockBitrate: Bool { get { bool("ps_unlock_bitrate") } set { set("ps_unlock_bitrate", newValue) } }
     /// A PS5 sends no more than about 100 Mbit/s (PsPrefs.UNLOCKED_MAX_BITRATE_KBPS, Android PsPrefs.kt; #190).
-    public static let unlockedMaxBitrateKbps = 100_000
+    nonisolated public static let unlockedMaxBitrateKbps = 100_000
     public var maximumBitrateKbps: Int { unlockBitrate ? Self.unlockedMaxBitrateKbps : 50000 }
     public var bitrateKbps: Int {
         get { min(max(integer("seekbar_bitrate_kbps"), 2000), maximumBitrateKbps) }

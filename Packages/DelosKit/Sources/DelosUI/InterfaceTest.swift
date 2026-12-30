@@ -209,7 +209,7 @@ final class InterfaceTest {
     private func walk(_ router: ShellRouter) async throws {
         header(router)
         var results: [InterfaceTestResult] = []
-        let steps = plan(SettingsTab.availableCases.count)
+        let steps = plan(SettingsTab.on(.pc).count)
         for step in steps {
             try await attempt(step.name) {
                 var measured = step.legs.map { InterfaceTestResult(step: step.name, leg: $0.name, apart: $0.apart) }
@@ -469,7 +469,7 @@ final class InterfaceTest {
 
     /// On to the tab with the most rows; first once through all of them where the test has not seen each yet.
     private func findLongestTab(_ router: ShellRouter) async throws {
-        let tabs = SettingsTab.availableCases
+        let tabs = SettingsTab.on(.pc)
         noteLists(InterfaceTestSignals.take())
         if tabRows.count < tabs.count {
             for _ in tabs {

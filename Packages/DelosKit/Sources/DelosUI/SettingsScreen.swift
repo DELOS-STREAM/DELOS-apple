@@ -10,7 +10,8 @@ import UIKit
 import AppKit
 #endif
 
-/// Settings (`SettingsScreen` of DELOS for Android) on a stage that is not compact: the title, the tabs between their
+/// Settings (`SettingsScreen` of DELOS for Android), the one screen for a PC, a PlayStation and an XBOX with the same tabs, sections and pages; each side
+/// shows the rows it has (``SettingScopes``). On a stage that is not compact: the title, the tabs between their
 /// L1 and R1 badges, the rows of the selected tab and, on the right, the description panel with the focused row's help.
 /// On a compact stage the title goes, the tabs keep only the selected label and the help is a dock under the list.
 /// Y or the Search button opens the search, and the stream rows that cost something carry the three impact chips.
@@ -32,6 +33,9 @@ struct SettingsScreen: View {
     let actions: ShellActions
     /// Where the tab shown last is remembered for the next visit (the app's one ``SettingsSession/shared``).
     let session: SettingsSession
+    /// The console whose settings these are; nil: a PC's.
+    let console: ConsoleSettings?
+    private let side: PlatformSide
     /// The current profile's appearance, owned by ``DelosRoot``.
     @Binding var appearance: Appearance
     @Environment(\.delosColors) private var colors
@@ -82,21 +86,24 @@ struct SettingsScreen: View {
     static let initialFocus = StreamSettingsForm.aspectRatio
 
     init(profileID: String, appearance: Binding<Appearance>, focus: FocusModel, navigator: Navigator, feedback: Feedback?, actions: ShellActions,
-         tab: SettingsTab? = nil, session: SettingsSession = .shared) {
+         tab: SettingsTab? = nil, session: SettingsSession? = nil, console: ConsoleSettings? = nil) {
         self.profileID = profileID
+        self.console = console
+        let side = console?.side ?? .pc, session = session ?? .of(side)
+        self.side = side
         self.session = session
         _appearance = appearance
         self.focus = focus
         self.navigator = navigator
         self.feedback = feedback
         self.actions = actions
-        let opening = session.opening(tab)
+        let opening = session.opening(tab, on: side)
         _tab = State(initialValue: opening)
         // Back from a screen a row opened, its subpage is open again; anything else starts at the entries
         var place = session.place
         if opening != session.tab || place.page.map({ page in (focus.focused as? String).map { page.keys.contains($0) } ?? false }) == false { place.leave() }
         #if DEBUG
-        if DemoHarness.on, let page = DemoHarness.settingsPage { place.reveal(page, ControlsPages.of(opening)) }
+        if DemoHarness.on, let page = DemoHarness.settingsPage { place.reveal(page, ControlsPages.of(opening, side)) }
         #endif
         _place = State(initialValue: place)
         _turn = State(initialValue: TabTurn(SettingsSpot(opening, place.page)))
@@ -109,10 +116,13 @@ struct SettingsScreen: View {
         case .stream: StreamSettingsForm.aspectRatio
         case .display: "list_video_scale_mode"
         case .audio: "list_audio_config"
-        case .controls: ControlsPages.pc[0].entry
+        case .controls: ControlsPages.on(.pc)[0].entry
         case .appearance: AppearanceForm.theme
         case .covers: CoversForm.key
         case .devices: DevicesSetting.manageID
+        #if DELOS_XBOX
+        case .account: XboxSettings.who
+        #endif
         case .about: AboutSetting.firstID
         }
     }
@@ -136,34 +146,39 @@ struct SettingsScreen: View {
     private var rows: [SettingRow] { paged(spot).shown }
     private var spot: SettingsSpot<SettingsTab> { SettingsSpot(tab, place.page) }
     private func paged(_ spot: SettingsSpot<SettingsTab>, of source: SettingsRowSource? = nil) -> PagedRows {
-        PagedRows(rowCache.rows(spot.tab, of: source ?? self.source), pages: ControlsPages.of(spot.tab), page: spot.page, open: place.advanced)
+        PagedRows(rowCache.rows(spot.tab, of: source ?? self.source), pages: ControlsPages.of(spot.tab, side), page: spot.page, open: place.advanced)
+    }
+
+    /// The stream settings the rows show: the console's, else the profile's.
+    private var shownForm: StreamSettingsForm {
+        var form = console?.form(device: form.device) ?? form
+        form.gpuTesting = GpuFitRunner.shared.testing(form.gpuSize)
+        return form
     }
 
     /// What the rows are made from now. The route is observed (Surround's Auto choice follows the output while Settings is open), and
     /// so are the stored GPU measurements (``GpuFitRunner``).
     private var source: SettingsRowSource {
         var form = form
-        form.gpuTesting = GpuFitRunner.shared.testing(form.gpuSize)
+        if console == nil { form.gpuTesting = GpuFitRunner.shared.testing(form.gpuSize) }
         form.audioRoute = AudioOutputRouteMonitor.shared.route
         let host = linkHost, minute = Int64(Date().timeIntervalSince1970 / 60), revision = GpuFitRunner.shared.revision
         #if os(macOS)
-        return SettingsRowSource(
+        var source = SettingsRowSource(
             appearance: appearanceForm, form: form, covers: coversForm, startup: startupSetting, diagnosticLogs: diagnosticLogs, hintsReset: hintsReset,
             linkHost: host, guidance: linkGuidance, transport: .current, minute: minute, gpuRevision: revision, language: macLanguageSelection,
             updatesOn: updatesOn, updateStatus: updateStatus)
         #else
-        return SettingsRowSource(
+        var source = SettingsRowSource(
             appearance: appearanceForm, form: form, covers: coversForm, startup: startupSetting, diagnosticLogs: diagnosticLogs, hintsReset: hintsReset,
             linkHost: host, guidance: linkGuidance, transport: .current, minute: minute, gpuRevision: revision)
         #endif
+        source.console = console?.rows(shownForm, status: colors.status)
+        return source
     }
 
     /// The verdict the rows show: this device's GPU for these settings, testing while their benchmark runs.
-    private var gpuVerdict: GpuVerdict? {
-        var form = form
-        form.gpuTesting = GpuFitRunner.shared.testing(form.gpuSize)
-        return form.gpuVerdict
-    }
+    private var gpuVerdict: GpuVerdict? { shownForm.gpuVerdict }
 
     #if os(macOS)
     @discardableResult
@@ -242,16 +257,16 @@ struct SettingsScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: form.settings) { _, now in store.save(now, profile: profileID) }
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of these settings are measured in the background
-        .task(id: form.gpuSize) { if !actions.interfaceTest.running { await GpuFitRunner.shared.measure(form.gpuSize) } }
+        .task(id: shownForm.gpuSize) { if !actions.interfaceTest.running { await GpuFitRunner.shared.measure(shownForm.gpuSize) } }
         // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; SettingsScreen.kt:216-217); the
         // interface test, which only looks, changes nothing
-        .onChange(of: gpuVerdict, initial: true) { _, verdict in if let verdict, !actions.interfaceTest.running { form.turnOffWhatDoesNotFit(verdict) } }
+        .onChange(of: gpuVerdict, initial: true) { _, verdict in if let verdict, !actions.interfaceTest.running { turnOffWhatDoesNotFit(verdict) } }
         .onChange(of: appearance) { _, now in appearances.save(now, profile: profileID) }
         // iPhone Duo folded or unfolded: Automatic resolution and Device native describe the display the app is on now
         .onChange(of: WindowPixels.of(CGSize(width: stage.width, height: stage.height), scale: stage.scale)) { form.device = .current }
         .onAppear {
             navigator.takeInput(focus) { command in capture(command) }
-            if focusedRow == nil { focus.focus(place.page == nil ? Self.firstRow(tab) : rows.first?.id ?? Self.firstRow(tab)) }
+            if focusedRow == nil { focus.focus(place.page == nil && console == nil ? Self.firstRow(tab) : rows.first?.id ?? Self.firstRow(tab)) }
             focusMoved()
             session.tab = tab
             #if DEBUG
@@ -316,7 +331,7 @@ struct SettingsScreen: View {
         return ZStack(alignment: .topLeading) {
             // The header row (``SettingsHeader``): the title, the tabs and the search circle; the tabs give way while the circle has the focus
             SettingsHeader(
-                tabs: SettingsTabs.specs, selected: tab, focus: focus, focusID: SettingsTabs.tabID,
+                tabs: SettingsTabs.specs(side), selected: tab, focus: focus, focusID: SettingsTabs.tabID,
                 buttonID: Self.searchID,
                 onSelect: { next in
                     // Choosing a tab moves the focus silently to its first row (Android `selectTab`), the same tab's too;
@@ -337,7 +352,7 @@ struct SettingsScreen: View {
                     .environment(\.rowCarriesHelp, true)
                     .padding(.leading, stage.px(left - DuoSettings.listReach(stage)))
                     .padding(.trailing, stage.px(right - DuoSettings.listReach(stage)))
-                    .tabSwipe(turn: turn, selected: spot, place: Self.place, count: SettingsTab.availableCases.count, depth: SettingsSpot.depth, onStep: swipeTab)
+                    .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, onStep: swipeTab)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
                     .background { helpSource(helped) }
@@ -349,22 +364,22 @@ struct SettingsScreen: View {
                 if SettingsFit.variant(stage, rowsTop: listTop + 14 + SettingsLayout.sectionHeading) == .beside {
                     HStack(alignment: .top, spacing: stage.px(SettingsFit.panelGap)) {
                         list.environment(\.rowValueUnder, true)
-                        FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = form.settings.ambientSettings] row in
-                            DescriptionPanel(tab: tab, row: row, appearance: appearance, ambient: ambient)
+                        FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = shownForm.settings.ambientSettings, note = console?.kind.note] row in
+                            DescriptionPanel(tab: tab, row: row, appearance: appearance, ambient: ambient, note: note)
                         }
                         .frame(width: stage.px(SettingsFit.panelWidth(stage)))
                     }
                     .padding(.leading, stage.px(left))
                     .padding(.trailing, stage.px(right))
                     .tvFocusSection()
-                    .tabSwipe(turn: turn, selected: spot, place: Self.place, count: SettingsTab.availableCases.count, depth: SettingsSpot.depth, onStep: swipeTab)
+                    .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, onStep: swipeTab)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
                 } else {
                 VStack(spacing: stage.px(tall ? DuoSettings.dockGap : HelpDockLayout.listGap)) {
                     list.padding(.horizontal, tall ? -stage.px(DuoSettings.listReach(stage)) : 0)
-                    FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = form.settings.ambientSettings] row in
-                        CompactHelpDock(tab: tab, row: tall ? row.map(DuoHelp.unnamed) : row, appearance: appearance, ambient: ambient,
+                    FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = shownForm.settings.ambientSettings, note = console?.kind.note] row in
+                        CompactHelpDock(tab: tab, row: tall ? row.map(DuoHelp.unnamed) : row, appearance: appearance, ambient: ambient, note: note,
                                         rows: shownRows.map { tall ? DuoHelp.unnamed($0) : $0 } + [nil],
                                         cap: tall ? DuoSettings.tallDock(area: stage.height - listTop - bottom, list: listHeight) : nil)
                             .transition(duo == nil ? .opacity : .opacity.animation(.easeOut(duration: 0.2)))
@@ -376,7 +391,7 @@ struct SettingsScreen: View {
                 .padding(.leading, stage.px(left))
                 .padding(.trailing, stage.px(right))
                 .tvFocusSection()
-                .tabSwipe(turn: turn, selected: spot, place: Self.place, count: SettingsTab.availableCases.count, depth: SettingsSpot.depth, onStep: swipeTab)
+                .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, onStep: swipeTab)
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
                 .background { if tall { helpSource(helped) } }
@@ -385,8 +400,8 @@ struct SettingsScreen: View {
             } else {
                 HStack(alignment: .top, spacing: stage.px(56)) {
                     list
-                    FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = form.settings.ambientSettings] row in
-                        DescriptionPanel(tab: tab, row: row, appearance: appearance, ambient: ambient)
+                    FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = shownForm.settings.ambientSettings, note = console?.kind.note] row in
+                        DescriptionPanel(tab: tab, row: row, appearance: appearance, ambient: ambient, note: note)
                     }
                     .frame(width: stage.px(SettingsFit.widePanel(stage)))
                 }
@@ -396,13 +411,13 @@ struct SettingsScreen: View {
                 // help, lands on the list's nearest row, as on an Android TV
                 .tvFocusSection()
                 // The content under the header turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``)
-                .tabSwipe(turn: turn, selected: spot, place: Self.place, count: SettingsTab.availableCases.count, depth: SettingsSpot.depth, onStep: swipeTab)
+                .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, onStep: swipeTab)
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
             }
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
-                    row: row, kind: popup.kind, focus: popup.focus, anchor: popupFrame ?? rowActions.frames[row.id] ?? .zero, slider: popup.slider,
+                    row: row, kind: popup.kind, focus: popup.focus, anchor: popupFrame ?? rowActions.frames[row.id] ?? .zero, slider: popup.slider, list: popup.list,
                     onPick: { index in pick(row.id, index) }, onClose: closePopup)
             }
         }
@@ -411,11 +426,13 @@ struct SettingsScreen: View {
 
     /// Tells iPhone Duo's panel the focused row's help among [rows]; also while there is only the dock, so the panel has it in its first frame.
     private func helpSource(_ rows: [SettingRow]) -> some View {
-        FocusedRow(rows: rows, focus: focus) { [tab = turn.shown.tab, form, appearanceForm, link = linkGuidance] row in
+        FocusedRow(rows: rows, focus: focus) { [tab = turn.shown.tab, form, appearanceForm, link = linkGuidance, console, ambient = shownForm.settings.ambientSettings] row in
+            // A console's own rows by what they show: the catalog's texts speak of a PC
+            let own = console != nil && (row.map { !AppearanceForm.ids.contains($0.id) } ?? true)
             DuoHelpSource(
-                help: .settings(row, tab: tab, form: form, appearance: appearanceForm, link: link),
+                help: own ? .console(row, tab: tab, note: console?.kind.note, ambient: ambient) : .settings(row, tab: tab, form: form, appearance: appearanceForm, link: link),
                 pick: { index in if let row { pick(row.id, index) } },
-                reset: { if let row, let fresh = DuoHelp.standard(row, form: form, appearance: appearanceForm) { restore(row, to: fresh.value) } })
+                reset: { if !own, let row, let fresh = DuoHelp.standard(row, form: form, appearance: appearanceForm) { restore(row, to: fresh.value) } })
         }
     }
 
@@ -425,10 +442,10 @@ struct SettingsScreen: View {
     }
 
     /// A tab's place in the row (``TabTurn``).
-    private static func place(_ spot: SettingsSpot<SettingsTab>) -> Int { SettingsTab.availableCases.firstIndex(of: spot.tab) ?? 0 }
+    private func tabPlace(_ spot: SettingsSpot<SettingsTab>) -> Int { SettingsTab.on(side).firstIndex(of: spot.tab) ?? 0 }
 
     /// A tab swipe's step (``TabSwipe``): the same as L1 / R1.
-    private func swipeTab(_ dir: Int) { select(tab.step(dir), sound: .tab) }
+    private func swipeTab(_ dir: Int) { select(tab.step(dir, on: side), sound: .tab) }
 
     nonisolated static let space = "settings"
 
@@ -474,7 +491,7 @@ struct SettingsScreen: View {
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact, reveal: $reveal)
         .task(id: listKey) {
-            InterfaceTestSignals.note(.list, value: Double(rows.count), extra: Double(Self.place(turn.shown)))
+            InterfaceTestSignals.note(.list, value: Double(rows.count), extra: Double(tabPlace(turn.shown)))
             await paced.grow(listKey, total: rows.count)
         }
         .onAppear { paced.enter() }
@@ -492,7 +509,7 @@ struct SettingsScreen: View {
         if turn.holds(command, selected: spot) { return true }
         switch command {
         case .previousTab, .nextTab:
-            select(tab.step(command == .nextTab ? 1 : -1), sound: .tab)
+            select(tab.step(command == .nextTab ? 1 : -1, on: side), sound: .tab)
             return true
         case .left, .right:
             // Left and right change the focused row's value and never leave the row
@@ -554,7 +571,11 @@ struct SettingsScreen: View {
             feedback?.play(.error)
             return
         }
-        if let page = ControlsPages.of(tab).first(where: { $0.entry == row.id }) { return open(page) }
+        if let page = ControlsPages.of(tab, side).first(where: { $0.entry == row.id }) { return open(page) }
+        if case .list = row.value {
+            feedback?.play(.menuOpen)
+            return openPopup(row)
+        }
         switch row.id {
         case CoversForm.key: actions.openSteamGridDBKeyDialog()
         case CoversForm.phone: go { navigator.push(.phoneKey) }
@@ -574,7 +595,7 @@ struct SettingsScreen: View {
         #endif
         case DeviceBenchmarkSetting.id: actions.openDeviceBenchmark()
         case DebugInfoSetting.id: go { navigator.push(.debugInfo) }
-        case AboutSetting.basedID, AboutSetting.versionID, CoversForm.choose: return
+        case AboutSetting.versionID, CoversForm.choose: return
         case StreamSettingsForm.oscPreview: go { navigator.push(.oscPreview) }
         case LinkGuidanceRows.testID: testLink()
         case LinkGuidanceRows.useID: useRecommendedBitrate()
@@ -708,11 +729,23 @@ struct SettingsScreen: View {
             recordMenuButtons()
             return false
         }
+        if let console, console.holds(id) {
+            guard let row = rows.first(where: { $0.id == id }) else { return false }
+            defer { followConsole() }
+            return console.step(row, by: direction, shownForm)
+        }
         guard AppearanceForm.ids.contains(id) else { return form.step(id, by: direction) }
         var next = appearanceForm
         guard next.step(id, by: direction) else { return false }
         appearance = next.appearance
         return true
+    }
+
+    /// The profile's settings as the console's rows left them: a row every platform shares was written there.
+    private func followConsole() { form.settings = store.load(profile: profileID) }
+
+    private func turnOffWhatDoesNotFit(_ verdict: GpuVerdict) {
+        if let console { console.change(shownForm) { $0.turnOffWhatDoesNotFit(verdict) } } else { form.turnOffWhatDoesNotFit(verdict) }
     }
 
     /// A new default PC keeps "Skip the start screen" only while it is a PC.
@@ -728,6 +761,9 @@ struct SettingsScreen: View {
             var next = appearanceForm
             next.slide(id, to: value)
             appearance = next.appearance
+        } else if let console, console.holds(id) {
+            console.slide(id, to: value, shownForm)
+            followConsole()
         } else {
             form.slide(id, to: value)
         }
@@ -781,6 +817,9 @@ struct SettingsScreen: View {
         } else if id == StartupSetting.defaultPCID {
             let choices = startupSetting.choices
             if choices.indices.contains(index) { setDefaultPC(choices[index].id) }
+        } else if let console, console.holds(id) {
+            if let row = rows.first(where: { $0.id == id }) { console.pick(row, index, shownForm) }
+            followConsole()
         } else {
             form.pick(id, option: index)
         }
@@ -806,7 +845,7 @@ struct SettingsScreen: View {
 
     private func openPopup(_ row: SettingRow) {
         popupFrame = nil
-        popup = RowPopupState.open(row) { value in slide(row.id, to: value) }
+        popup = RowPopupState.open(row, list: console?.kind.list(row)) { value in slide(row.id, to: value) }
     }
 
     private func closePopup() {
@@ -873,7 +912,7 @@ struct SettingsScreen: View {
     /// A result: its tab opens with the focus on that row (`shell.settingsTab` and `settingsFocus` of DELOS for Android).
     private func openResult(_ row: SettingRow) {
         tab = row.tab
-        place.reveal(row.id, ControlsPages.of(row.tab))
+        place.reveal(row.id, ControlsPages.of(row.tab, side))
         // Without a turn: the list is made with the tab
         turn.show(spot)
         closeSearch()
@@ -973,7 +1012,7 @@ struct SectionHeading: View {
 /// The tabs of Settings: the stream, audio, controls, appearance, covers, devices and about tabs that exist here (in the header
 /// row, ``SettingsHeader``).
 enum SettingsTabs {
-    static var specs: [TabSpec<SettingsTab>] { SettingsTab.availableCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) } }
+    static func specs(_ side: PlatformSide) -> [TabSpec<SettingsTab>] { SettingsTab.on(side).map { TabSpec(id: $0, icon: $0.icon, label: $0.label) } }
 
     static func tabID(_ tab: SettingsTab) -> String { "tab-\(tab)" }
 }
@@ -1853,6 +1892,8 @@ internal struct CompactHelpDock: View {
     let row: SettingRow?
     let appearance: Appearance
     var ambient = AmbientSettings()
+    /// What stands in place of the tab's own help (a console's settings).
+    var note: String?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     /// Every row whose help the dock may show (nil: the tab's own help): the dock takes the height of the longest.
@@ -1873,7 +1914,7 @@ internal struct CompactHelpDock: View {
     }
 
     private func area(_ row: SettingRow?, legendInHeader: Bool) -> some View {
-        HelpDockArea(tab: tab, row: row, appearance: appearance, ambient: ambient, legendInHeader: legendInHeader).equatable()
+        HelpDockArea(tab: tab, row: row, appearance: appearance, ambient: ambient, note: note, legendInHeader: legendInHeader).equatable()
     }
 
     var body: some View {
@@ -1902,7 +1943,7 @@ internal struct CompactHelpDock: View {
                     .onGeometryChange(for: Double.self) { $0.size.width } action: { legendWidth = $0 }
                     .frame(width: 0, height: 0)
             }
-            AutoScrollingHelp(identity: "\(row?.id ?? String(describing: tab)):\(row?.help ?? tab.help)", edgeFade: HelpDockLayout.fade) {
+            AutoScrollingHelp(identity: "\(row?.id ?? String(describing: tab)):\(row?.help ?? note ?? tab.help)", edgeFade: HelpDockLayout.fade) {
                 area(row, legendInHeader: legendInHeader)
             }
             // The tallest help of the list, measured hidden at the area's width: the dock's one height (Android `HelpDock`)
@@ -1928,6 +1969,7 @@ private struct HelpDockArea: View, Equatable {
     let row: SettingRow?
     let appearance: Appearance
     let ambient: AmbientSettings
+    var note: String?
     let legendInHeader: Bool
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -1939,7 +1981,7 @@ private struct HelpDockArea: View, Equatable {
     var body: some View {
         VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.rowGap)) {
             if let note = row?.gpuFit { GpuFitHelp(note: note) }
-            Text(row?.help ?? tab.help)
+            Text(row?.help ?? note ?? tab.help)
                 .font(DelosFonts.figtree(stage.tpx(23)))
                 .lineSpacing(stage.tpx(23) * 0.45)
                 .foregroundStyle(colors.text2.color)
@@ -2127,20 +2169,21 @@ struct SettingsHelpPanel<Help: View, Foot: View>: View {
 }
 
 /// The glass panel on the right (``SettingsHelpPanel``): the focused row's icon on an accent disc, its name and its help (the
-/// tab's own when no row is focused). [savedNote] adds the autosave note at its foot (the PlayStation settings).
+/// tab's own when no row is focused).
 internal struct DescriptionPanel: View {
     let tab: SettingsTab
     let row: SettingRow?
     let appearance: Appearance
     var ambient = AmbientSettings()
-    var savedNote = false
+    /// What stands in place of the tab's own help (a console's settings).
+    var note: String?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
-        SettingsHelpPanel(icon: row?.icon ?? tab.icon, identity: "\(row?.id ?? String(describing: tab)):\(row?.help ?? tab.help)",
+        SettingsHelpPanel(icon: row?.icon ?? tab.icon, identity: "\(row?.id ?? String(describing: tab)):\(row?.help ?? note ?? tab.help)",
                           title: row?.label ?? tab.label, gpuFit: row?.gpuFit) {
-            Text(row?.help ?? tab.help)
+            Text(row?.help ?? note ?? tab.help)
                 .font(DelosFonts.figtree(stage.tpx(24)))
                 .lineSpacing(stage.tpx(24) * 0.45)
                 .foregroundStyle(colors.text2.color)
@@ -2164,12 +2207,11 @@ internal struct DescriptionPanel: View {
         } foot: {
             // What the three chips of the focused row mean: at the panel's bottom
             if !stage.compact, row?.impact != nil { ImpactLegend() }
-            if savedNote { SettingsSavedNote() }
         }
     }
 }
 
-/// The autosave note at the foot of the per-game and PlayStation settings' panel ("Changes are saved").
+/// The autosave note at the foot of the per-game settings' panel ("Changes are saved").
 struct SettingsSavedNote: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage

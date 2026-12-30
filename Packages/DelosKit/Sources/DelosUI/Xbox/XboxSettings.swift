@@ -3,46 +3,16 @@ import DelosData
 import DelosXbox
 import SwiftUI
 
-/// The XBOX settings on the console settings' screen (`XboxSettingsScreen.kt`), nearly the PlayStation's (owner, 2026-12-28): the same rows without what
-/// an XBOX cannot do and with the console's own `xbox_` rows, and the account. The values are the console's own (``XboxPrefs``).
+/// What the settings of an XBOX have besides the rows every console has (`XboxSettingsRows.kt`): its picture's size and format, the cloud's server and the
+/// account. The values are the console's own (``XboxPrefs``).
 @MainActor enum XboxSettings {
-    static let format = "xbox_format", who = "xbox_who", signIn = "xbox_sign_in", signOut = "xbox_sign_out"
-    static let plan = "xbox_plan", hours = "xbox_hours", pictures = "xbox_pictures"
+    nonisolated static let format = "xbox_format", who = "xbox_who", signIn = "xbox_sign_in", signOut = "xbox_sign_out"
+    nonisolated static let plan = "xbox_plan", hours = "xbox_hours", pictures = "xbox_pictures"
     /// Not a setting of the file: the choice is kept for each account (``DelosXbox/XboxPrefs``).
-    static let server = "xbox_server"
+    nonisolated static let server = "xbox_server"
 
-    /// The PlayStation's rows an XBOX does not have: its picture has one format (the `format` row says which), its size row is its own, the bitrate has
-    /// no lock (nothing comes above the slider's end), a DualSense's touchpad has nothing to play on it, and internet play is PSN's. The microphone
-    /// waits for the second offer the service wants for it.
-    static let leftOut: Set<String> = ["list_resolution", "video_format", "checkbox_enable_hdr", "ps_unlock_bitrate", "ps_touchscreen_touchpad", "ps_microphone",
-                                       PlayStationSettingsScreen.internetPlayKey, "ps_internet_handover", PlayStationSettingsScreen.psnSignOutKey]
-
-    static var stream: [PlayStationSettingsScreen.Section] {
-        [.init(titleKey: "settings_section_video", keys: [XboxPrefs.size, XboxPrefs.fps, XboxPrefs.bitrate, "ps_auto_bitrate", format, "ps_metered_bitrate",
-                                                          "ps_metered_auto_bitrate"]),
-         .init(titleKey: "settings_section_timing", keys: [XboxPrefs.framePacing])]
-    }
-
-    static var account: [PlayStationSettingsScreen.Section] {
-        #if DELOS_XBOX_CLOUD
-        [.init(titleKey: "xbox_game_pass", keys: [plan, hours, pictures]), .init(titleKey: "xbox_account", keys: [who, signIn, signOut])]
-        #else
-        [.init(titleKey: "xbox_account", keys: [who, signIn, signOut])]
-        #endif
-    }
-
-    /// The shared tabs without the rows an XBOX has not, and the account after them.
+    /// What the rows of an XBOX differ in (`xboxKind`), its own rows with them.
     static func kind(_ xbox: XboxWorld, _ settings: PlayStationSettings, _ prefs: UserDefaults, _ actions: ShellActions) -> ConsoleSettingsKind {
-        let shared = ConsoleSettingsKind.playStation.tabs.enumerated().map { index, tab in
-            var sections = index == 0 ? stream : tab.sections.compactMap { section -> PlayStationSettingsScreen.Section? in
-                let keys = section.keys.filter { !leftOut.contains($0) }
-                return keys.isEmpty ? nil : .init(titleKey: section.titleKey, keys: keys)
-            }
-            #if DELOS_XBOX_CLOUD
-            if tab.icon == Symbols.networkCheck, servers(xbox) != nil { sections.insert(.init(titleKey: "xbox_side_cloud", keys: [server]), at: 0) }
-            #endif
-            return ConsoleSettingsKind.Tab(label: tab.label, icon: tab.icon, sections: sections, pages: tab.pages.compactMap { $0.without(leftOut) })
-        }
         #if DELOS_XBOX_CLOUD
         // With what the plan gives in the cloud, or a sentence for every plan
         let best = XboxPlanPicture.of(xbox.source.player?.plan)
@@ -51,13 +21,17 @@ import SwiftUI
         let bitrateNote: String? = nil
         #endif
         return ConsoleSettingsKind(
-            tabs: shared + [.init(label: L("xbox_settings_tab_account"), icon: Symbols.accountCircle, sections: account, saves: false)],
+            side: .xbox,
+            // The microphone waits for the second offer the service wants for it
+            hidden: ["ps_microphone"],
             help: ["ps_metered_bitrate": L("xbox_settings_metered_bitrate_help"), "ps_gyro_aim": L("xbox_settings_gyro_aim_help")],
-            bitrate: .init(most: { _ in XboxPrefs.maxBitrateKbps }, sure: XboxPrefs.sureKbps, reported: XboxPrefs.reportedKbps, note: bitrateNote),
-            gyroAimHeld: L("xbox_settings_gyro_aim_lt"), note: L("xbox_settings_note"),
-            own: { row($0, xbox, settings) }, list: { list($0, xbox) },
+            bitrate: .init(most: { _ in XboxPrefs.maxBitrateKbps }, sure: { XboxPrefs.sureKbps($0) }, reported: { XboxPrefs.reportedKbps($0) }, note: bitrateNote),
+            gyroAimHeld: L("xbox_settings_gyro_aim_lt"), note: L("xbox_settings_note"), add: (L("xbox_add_console"), { $0.navigator.push(.xbox(.notice(.console)), focus: XboxPages.first) }),
+            own: Dictionary(uniqueKeysWithValues: ids.compactMap { id in row(id, xbox, settings).map { (id, $0) } }), list: { list($0, xbox) },
             change: { row, step, pick in change(row, step, pick, xbox, settings, prefs, actions) })
     }
+
+    private static let ids = [XboxPrefs.size, format, server, plan, hours, pictures, who, signIn, signOut]
 
     private static func list(_ row: SettingRow, _ xbox: XboxWorld) -> RowList? {
         #if DELOS_XBOX_CLOUD
@@ -158,16 +132,28 @@ struct XboxSettingsScreen: View {
     @Binding var appearance: Appearance
     @Environment(ShellSide.self) private var side: ShellSide?
     @Environment(\.scenePhase) private var scene
-    @State private var store = Store()
+    @State private var store: Store
+
+    init(focus: FocusModel, xbox: XboxWorld, actions: ShellActions, profileID: String, appearance: Binding<Appearance>) {
+        self.focus = focus
+        self.xbox = xbox
+        self.actions = actions
+        self.profileID = profileID
+        _appearance = appearance
+        _store = State(wrappedValue: Store(xbox, actions))
+    }
 
     @MainActor final class Store {
-        let prefs = XboxPrefs.prefs()
-        private(set) lazy var settings = PlayStationSettings(defaults: prefs)
+        private let xbox: XboxWorld, actions: ShellActions
+        private(set) lazy var console: ConsoleSettings = {
+            let prefs = XboxPrefs.prefs(), settings = PlayStationSettings(defaults: prefs)
+            return ConsoleSettings(settings: settings, actions: actions, supportsHDR: false) { [xbox, actions] in XboxSettings.kind(xbox, settings, prefs, actions) }
+        }()
+        init(_ xbox: XboxWorld, _ actions: ShellActions) { (self.xbox, self.actions) = (xbox, actions) }
     }
 
     var body: some View {
-        PlayStationSettingsScreen(focus: focus, navigator: actions.navigator, kind: XboxSettings.kind(xbox, store.settings, store.prefs, actions), settings: store.settings,
-                                  supportsHDR: false, profileID: profileID, appearance: $appearance)
+        SettingsScreen(profileID: profileID, appearance: $appearance, focus: focus, navigator: actions.navigator, feedback: actions.feedback, actions: actions, console: store.console)
             .onAppear { side?.active = .xbox }
             #if DELOS_XBOX_CLOUD
             .task { await xbox.measurePictures() }

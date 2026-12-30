@@ -23,8 +23,6 @@ import Testing
 
     @Test func unsupportedSystemSettingsNeverOfferAnInertLanguageAction() {
         #expect(AppLanguageSetting.rows(.about, supported: false).isEmpty)
-        // About always has the version, so every tab shows everywhere
-        #expect(SettingsTab.availableCases == SettingsTab.allCases)
         #if os(tvOS)
         #expect(AppLanguageSetting.rows(.about).isEmpty)
         #endif

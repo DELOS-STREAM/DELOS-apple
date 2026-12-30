@@ -785,3 +785,13 @@ struct PlayStationInternetSignInScreen: View {
             }
     }
 }
+
+/// Adding a PlayStation from its settings (``ConsoleSettings``): the pairing the start screen's circle opens, and back to the row.
+struct PlayStationAddScreen: View {
+    let focus: FocusModel
+    let actions: ShellActions
+    let onClose: @MainActor @Sendable () -> Void
+    @State private var model = PlayStationPairing()
+
+    var body: some View { PlayStationPairingScreen(model: model, focus: focus, actions: actions, onClose: onClose) }
+}

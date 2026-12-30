@@ -718,6 +718,14 @@ extension DuoHelp {
         return help
     }
 
+    /// A row of a console's settings by its own texts; without a [row] the console's [note].
+    static func console(_ row: SettingRow?, tab: SettingsTab, note: String?, ambient: AmbientSettings) -> DuoHelp {
+        guard let row else { return DuoHelp(id: "tab-\(tab)", icon: tab.icon, place: L("settings_screen_title"), title: tab.label, about: note ?? tab.help) }
+        var help = Self.row(row, tab: tab.label, foot: note)
+        if AmbientPreview.rows.contains(row.id) { help.preview = .ambient(ambient, reduced: false) }
+        return help
+    }
+
     /// Row [row] as a fresh profile on this device has it; nil for a row that holds no value.
     static func standard(_ row: SettingRow, form: StreamSettingsForm, appearance: AppearanceForm?) -> SettingRow? {
         switch row.value {

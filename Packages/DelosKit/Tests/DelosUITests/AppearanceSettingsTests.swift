@@ -18,7 +18,7 @@ import Testing
             == AppearanceForm.ids.subtracting([AppearanceForm.materialYou, AppearanceForm.discordPresence]))
         // The screen lists each tab's own rows first, then the catalog's, grouped by section
         let startup = StartupSetting(startup: Startup(), pcs: [])
-        for tab in SettingsTab.availableCases {
+        for tab in SettingsTab.on(.pc) {
             let stream = StreamSettingsForm(settings: StreamSettings(), device: device)
             let all = (form.rows(tab) + stream.nativeRows(tab) + startup.rows(tab)
                 + DevicesSetting.rows(tab) + CoversForm(enabled: false, automatic: true, pcName: nil).rows(tab) + AboutSetting.rows(tab)

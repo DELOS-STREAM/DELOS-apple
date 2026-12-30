@@ -50,13 +50,7 @@ package enum StoredSettings {
     static func rewrite(suite: String, _ changes: Changes) {
         guard let defaults = UserDefaults(suiteName: suite), let all = defaults.persistentDomain(forName: suite) else { return }
         // Its own stored values only: the registered defaults are the whole process's
-        let stored = all.compactMapValues { value -> StoredSetting? in
-            switch value {
-            case let text as String: .text(text)
-            case let number as NSNumber: CFGetTypeID(number) == CFBooleanGetTypeID() ? .bool(number.boolValue) : .int(number.intValue)
-            default: nil
-            }
-        }
+        let stored = all.compactMapValues(setting)
         for (key, value) in changes(stored, nil) {
             switch value {
             case .bool(let on): defaults.set(on, forKey: key)
@@ -64,6 +58,15 @@ package enum StoredSettings {
             case .text(let text): defaults.set(text, forKey: key)
             case nil: defaults.removeObject(forKey: key)
             }
+        }
+    }
+
+    /// A value of `UserDefaults` as a setting; nil: another kind.
+    static func setting(_ value: Any) -> StoredSetting? {
+        switch value {
+        case let text as String: .text(text)
+        case let number as NSNumber: CFGetTypeID(number) == CFBooleanGetTypeID() ? .bool(number.boolValue) : .int(number.intValue)
+        default: nil
         }
     }
 

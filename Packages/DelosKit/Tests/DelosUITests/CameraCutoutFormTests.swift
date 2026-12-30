@@ -17,14 +17,13 @@ import Testing
     }
 
     @MainActor @Test func playStationSettingsShowTheRowOnlyWithACutoutToo() {
-        // The console's Picture tab lists the row; a screen without a cutout has no use for it (PsSettingsScreen.kt caps.hidden)
-        #expect(PlayStationSettingsScreen.tabKeys[1].contains("list_display_cutout"))
-        #expect(PlayStationSettingsScreen.shows("list_display_cutout", device: phone))
-        #expect(!PlayStationSettingsScreen.shows("list_display_cutout", device: iPad))
+        let fixture = ShellFixture()
+        func ids(_ device: StreamDevice) -> Set<String> { Set(fixture.playStationRows(on: device).values.joined().map(\.id)) }
+        #expect(ids(phone).contains("list_display_cutout") && !ids(iPad).contains("list_display_cutout"))
         // The device's own motion rows go with its motion sensors, as on a PC
-        #expect(!PlayStationSettingsScreen.shows("list_device_motion", device: iPad))
+        #expect(!ids(iPad).contains("list_device_motion"))
         // The console's own rows are not the catalog's
-        #expect(PlayStationSettingsScreen.shows("ps_gyro_aim", device: iPad))
+        #expect(ids(iPad).contains("ps_gyro_aim"))
     }
 
     @Test func besideTheCutoutNativeIsThePanelWithoutItsBand() {

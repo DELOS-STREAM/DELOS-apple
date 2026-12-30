@@ -200,7 +200,7 @@ enum SettingsCatalog {
                 label: L("title_checkbox_gamepad_touchpad_as_mouse"), help: L("help_checkbox_gamepad_touchpad_as_mouse"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_gamepad_motion_sensors", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.motionSensors,
-                label: L("title_checkbox_gamepad_motion_sensors"), help: nil, kind: .toggle),
+                label: L("title_checkbox_gamepad_motion_sensors"), help: L("help_checkbox_gamepad_motion_sensors"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_gamepad_motion_other_pads", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.playstationMark,
                 label: L("title_checkbox_gamepad_motion_other_pads"), help: L("help_checkbox_gamepad_motion_other_pads"), kind: .toggle, dependency: "checkbox_gamepad_motion_sensors"),

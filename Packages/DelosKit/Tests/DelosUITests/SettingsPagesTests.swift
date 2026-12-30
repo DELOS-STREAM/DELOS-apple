@@ -10,7 +10,7 @@ import Testing
     private static let phone = StreamDevice(pixelWidth: 2796, pixelHeight: 1290, maxFramesPerSecond: 120, decodable: [.h264], touchscreen: true, trackpad: true,
                                             deviceMotion: true, haptics: true)
 
-    private func page(_ id: String) -> SettingsPage { ControlsPages.pc.first { $0.id == id }! }
+    private func page(_ id: String) -> SettingsPage { ControlsPages.on(.pc).first { $0.id == id }! }
     private func row(_ id: String, _ value: SettingValue = .toggle(true)) -> SettingRow {
         SettingRow(id: id, tab: .controls, section: "", icon: "", label: id, value: value, help: "")
     }
@@ -25,37 +25,36 @@ import Testing
     }
 
     @Test func everyControlStandsOnExactlyOnePage() {
-        let keys = ControlsPages.pc.flatMap(\.keys)
+        let keys = ControlsPages.on(.pc).flatMap(\.keys)
         #expect(keys.count == Set(keys).count)
         let own = controls.map(\.id)
         #expect(own.count > 40 && Set(own).subtracting(keys).isEmpty, "\(Set(own).subtracting(keys))")
         #expect(Set(keys).subtracting(own).isEmpty, "and nothing Apple does not have: \(Set(keys).subtracting(own))")
-        #expect(ControlsPages.console.flatMap(\.keys) == PlayStationSettingsScreen.tabKeys[3])
         // What an app can set follows the pages
         #expect(GameSettingsOverride.Key.controls.map(\.rawValue) == keys.filter { GameSettingsOverride.Key(rawValue: $0) != nil })
     }
 
     @Test func aSearchResultOpensItsPageAndItsAdvancedRows() {
         var place = SettingsPlace()
-        for page in ControlsPages.pc {
+        for page in ControlsPages.on(.pc) {
             for key in page.keys {
-                place.reveal(key, ControlsPages.pc)
+                place.reveal(key, ControlsPages.on(.pc))
                 #expect(place.page == page)
-                let shown = PagedRows(ControlsPages.pc.flatMap(\.keys).map { row($0) }, pages: ControlsPages.pc, page: place.page?.id, open: place.advanced).shown
+                let shown = PagedRows(ControlsPages.on(.pc).flatMap(\.keys).map { row($0) }, pages: ControlsPages.on(.pc), page: place.page?.id, open: place.advanced).shown
                 #expect(shown.contains { $0.id == key }, "\(key) is walked to")
             }
         }
         for id in [page("mouse").entry, "list_fps"] {
-            place.reveal(id, ControlsPages.pc)
+            place.reveal(id, ControlsPages.on(.pc))
             #expect(place == SettingsPlace(), "\(id): no page")
         }
     }
 
     @Test func theSearchSaysTheWayToARowAndListsTheEntriesFirst() {
-        #expect(SettingsPageText.way("seekbar_gyro_smoothing", ControlsPages.pc) == L("settings_page_gyroscope"))
-        #expect(SettingsPageText.way("checkbox_gamepad_motion_other_pads", ControlsPages.pc) == "\(L("settings_page_gyroscope")) · \(L("debug_advanced_label"))")
-        let found = PagedRows.searched(controls, ControlsPages.pc)
-        #expect(found.prefix(7).map(\.id) == ControlsPages.pc.map(\.entry) && found.count == controls.count + 7)
+        #expect(SettingsPageText.way("seekbar_gyro_smoothing", ControlsPages.on(.pc)) == L("settings_page_gyroscope"))
+        #expect(SettingsPageText.way("checkbox_gamepad_motion_other_pads", ControlsPages.on(.pc)) == "\(L("settings_page_gyroscope")) · \(L("debug_advanced_label"))")
+        let found = PagedRows.searched(controls, ControlsPages.on(.pc))
+        #expect(found.prefix(7).map(\.id) == ControlsPages.on(.pc).map(\.entry) && found.count == controls.count + 7)
         let index = SettingsSearchIndex(found.map { .init(row: $0, place: "Controls") })
         #expect(index.rows.first?.note == "Controls", "an entry has no way of its own")
         #expect(index.rows.first { $0.id == "seekbar_gyro_smoothing" }?.note == "Controls · \(L("settings_page_gyroscope"))")
@@ -72,7 +71,7 @@ import Testing
 
     @Test func onlyPagesWithARowAreListedAndTheAdvancedRowsWaitForTheirSwitch() {
         let all = ["seekbar_deadzone", "checkbox_multi_controller", "ui_haptics"].map { row($0) }
-        func shown(_ page: String?, _ open: Bool) -> [String] { PagedRows(all, pages: ControlsPages.pc, page: page, open: open).shown.map(\.id) }
+        func shown(_ page: String?, _ open: Bool) -> [String] { PagedRows(all, pages: ControlsPages.on(.pc), page: page, open: open).shown.map(\.id) }
         #expect(shown(nil, false) == ["page:gamepad", "page:rumble"])
         #expect(shown("gamepad", false) == ["seekbar_deadzone", SettingsPage.advancedID])
         #expect(shown("gamepad", true) == ["seekbar_deadzone", SettingsPage.advancedID, "checkbox_multi_controller"])
@@ -90,7 +89,7 @@ import Testing
         #expect(line("rumble", values.filter { $0.key != "list_device_vibration" }) == gamepad)
         #expect(line("menu", [:]) == "Select + Start" && line("gyroscope", [:]).isEmpty)
         #expect(line("menu", ["ui_stream_menu_swipe": row("d")]) == "Select + Start " + L("settings_page_line_menu_swipe"))
-        for entry in PagedRows(controls, pages: ControlsPages.pc, page: nil, open: false).list {
+        for entry in PagedRows(controls, pages: ControlsPages.on(.pc), page: nil, open: false).list {
             #expect(entry.line?.isEmpty == false && entry.help.hasSuffix(entry.line!) && entry.section.isEmpty, "\(entry.id)")
         }
     }
@@ -116,7 +115,7 @@ import Testing
         let model = GameSettingsModel(hostID: "pc", app: HostApp(id: 1, title: "Game"), profileID: "p", device: Self.phone, store: GameSettingsStore(suiteName: suite),
                                       streams: StreamSettingsStore(suiteName: suite))
         func entry(_ id: String) -> SettingRow? {
-            PagedRows(model.rows(.controls), pages: ControlsPages.pc, page: nil, open: false) { SettingsPageText.custom(model.customCount($0)) }.list.first { $0.id == id }
+            PagedRows(model.rows(.controls), pages: ControlsPages.on(.pc), page: nil, open: false) { SettingsPageText.custom(model.customCount($0)) }.list.first { $0.id == id }
         }
         #expect(entry("page:mouse")?.inside == nil && entry("page:menu") == nil, "a page of app-wide rows alone is not there")
         model.step("checkbox_mouse_emulation", by: 1)

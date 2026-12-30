@@ -69,8 +69,8 @@ import Testing
         let opened = frame(shell)
         await layout(shell)
         #expect(frame(shell)?.row == opened?.row, "\(d.name): the list did not scroll when it opened")
-        for tab in PlayStationSettingsScreen.tabSections.indices {
-            await walk(shell, "\(d.name) PS tab \(tab)", heading: tab != 3)
+        for tab in SettingsTab.on(.playStation) {
+            await walk(shell, "\(d.name) PS tab \(tab)", heading: tab != .controls)
             shell.press(.nextTab)
             await layout(shell)
         }
@@ -85,9 +85,9 @@ import Testing
         shell.press(.nextTab)
         shell.press(.nextTab)
         await layout(shell)
-        #expect(shell.focused == ControlsPages.pc[0].entry)
+        #expect(shell.focused == ControlsPages.on(.pc)[0].entry)
         await walk(shell, "\(d.name) Controls", heading: false)
-        let mouse = try #require(ControlsPages.pc.first { $0.id == ControlsPages.mouse })
+        let mouse = try #require(ControlsPages.on(.pc).first { $0.id == ControlsPages.mouse })
         while shell.focused != mouse.entry {
             let was = shell.focused
             shell.press(.down)
@@ -120,7 +120,7 @@ import Testing
         shell.press(.previousTab)
         shell.press(.nextTab)
         await layout(shell)
-        #expect(shell.focused == ControlsPages.pc[0].entry, "\(d.name): Controls opens at its entries again")
+        #expect(shell.focused == ControlsPages.on(.pc)[0].entry, "\(d.name): Controls opens at its entries again")
     }
 
     private func walkDown(_ shell: ShellHarness, _ name: String) async {
@@ -144,12 +144,9 @@ import Testing
     /// empty row under Controller rumble intensity).
     @Test func everyPlayStationRowHasATitle() {
         for ps5 in [true, false] {
-            let screen = PlayStationSettingsScreen(focus: FocusModel(), navigator: Navigator(root: .start), ps5: ps5, supportsHDR: true)
-            for tab in PlayStationSettingsScreen.tabSections.indices {
-                for row in screen.rows(tab: tab) {
-                    #expect(!row.label.isEmpty && !row.label.contains("_"), "PS\(ps5 ? 5 : 4) \(row.id)")
-                    #expect(!row.help.isEmpty, "PS\(ps5 ? 5 : 4) \(row.id)")
-                }
+            for row in ShellFixture().playStationRows(ps5: ps5, on: .current).values.joined() {
+                #expect(!row.label.isEmpty && !row.label.contains("_"), "PS\(ps5 ? 5 : 4) \(row.id)")
+                #expect(!row.help.isEmpty, "PS\(ps5 ? 5 : 4) \(row.id)")
             }
         }
     }

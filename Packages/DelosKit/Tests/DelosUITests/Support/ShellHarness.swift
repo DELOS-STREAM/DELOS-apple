@@ -153,8 +153,9 @@ struct HarnessRoot: View {
         case .deviceDetails:
             DeviceDetailsScreen(focus: entry.focus) { navigator.back() }
         case .playStationSettings:
-            PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, settings: fx.playStationSettings, supportsHDR: true)
-        case .playStationInternetSignIn: EmptyView() // needs a PlayStationWorld; no harness test opens it
+            PlayStationSettingsScreen(ps5: true, focus: entry.focus, actions: fx.actions, profileID: fx.profiles.current?.id ?? "", appearance: .constant(Appearance()),
+                                      settings: fx.playStationSettings, supportsHDR: true, session: fx.settingsSession)
+        case .playStationInternetSignIn, .playStationPair: EmptyView() // needs a PlayStationWorld; no harness test opens it
                 .environment(\.delosColors, .playStation(dark: true))
         #if DELOS_XBOX
         case .xbox, .xboxSettings, .xboxStream: EmptyView() // need an XboxWorld; no harness test opens them

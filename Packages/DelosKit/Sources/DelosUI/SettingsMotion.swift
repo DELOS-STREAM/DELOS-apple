@@ -6,14 +6,24 @@ import SwiftUI
 @MainActor
 @Observable
 final class SettingsSession {
+    /// A PC's.
     static let shared = SettingsSession()
+    private static var consoles: [PlatformSide: SettingsSession] = [:]
+    /// Where the settings of [side] were left.
+    static func of(_ side: PlatformSide) -> SettingsSession {
+        if side == .pc { return shared }
+        if let kept = consoles[side] { return kept }
+        let made = SettingsSession()
+        consoles[side] = made
+        return made
+    }
     var tab = SettingsTab.stream
     /// Where the screen stands inside that tab, for its return from a screen it opened.
     var place = SettingsPlace()
 
-    func opening(_ explicit: SettingsTab? = nil) -> SettingsTab {
+    func opening(_ explicit: SettingsTab? = nil, on side: PlatformSide = .pc) -> SettingsTab {
         let requested = explicit ?? tab
-        return SettingsTab.availableCases.contains(requested) ? requested : .stream
+        return SettingsTab.on(side).contains(requested) ? requested : .stream
     }
 }
 

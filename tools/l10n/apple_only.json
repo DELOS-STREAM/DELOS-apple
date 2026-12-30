@@ -1175,6 +1175,18 @@
     "uk": "Ігрова вібрація в контролері.",
     "zh-Hans": "手柄上的游戏震动。"
   },
+  "ps_help_checkbox_gamepad_motion_sensors_plain": {
+    "en": "Uses the gyroscope of a connected gamepad that has one: for gyro aiming and for games that read motion. Turn it off if no game uses motion, to save a little power.",
+    "cs": "Použije gyroskop připojeného gamepadu, pokud ho má: pro míření gyroskopem i pro hry, které pohyb čtou. Když pohyb žádná hra nepoužívá, vypnutím ušetříš trochu energie.",
+    "de": "Nutzt das Gyroskop eines verbundenen Gamepads, falls vorhanden: zum Zielen per Gyroskop und für Spiele, die Bewegung auslesen. Schalte es aus, wenn kein Spiel Bewegung nutzt, um etwas Strom zu sparen.",
+    "es": "Usa el giroscopio de un mando conectado que lo tenga: para apuntar con el giroscopio y para juegos que leen el movimiento. Desactívalo si ningún juego usa el movimiento para ahorrar algo de energía.",
+    "fr": "Utilise le gyroscope d'une manette connectée qui en a un : pour viser au gyroscope et pour les jeux qui lisent les mouvements. Désactive-le si aucun jeu ne s'en sert, pour économiser un peu d'énergie.",
+    "ja": "接続したゲームパッドのジャイロを使います。ジャイロエイムと、動きを読み取るゲームで使われます。動きを使うゲームがなければ、オフにすると少し節電できます。",
+    "ko": "연결된 게임패드에 자이로스코프가 있으면 사용해요. 자이로 조준과 움직임을 읽는 게임에 쓰여요. 움직임을 쓰는 게임이 없다면 꺼서 전력을 조금 아낄 수 있어요.",
+    "pt-BR": "Usa o giroscópio de um controle conectado que o tenha: para mirar com o giroscópio e para jogos que leem movimento. Desative se nenhum jogo usar movimento, para economizar um pouco de energia.",
+    "uk": "Використовує гіроскоп під’єднаного геймпада, якщо він є: для прицілювання гіроскопом і для ігор, що зчитують рух. Вимкни, якщо жодна гра не використовує рух, щоб трохи заощадити заряд.",
+    "zh-Hans": "使用已连接手柄的陀螺仪（如果有）：用于陀螺仪瞄准和读取动作的游戏。如果没有游戏使用动作，关闭可略微省电。"
+  },
   "settings_page_gamepad_plain_help": {
     "en": "Sticks and buttons.",
     "cs": "Páčky a tlačítka.",

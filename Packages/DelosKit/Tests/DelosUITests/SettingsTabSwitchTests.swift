@@ -44,7 +44,8 @@ import Testing
             try? await Task.sleep(for: .milliseconds(Int(Motion.infoOut) * 3))
             await turns(shell, 4)
             let rows = await walkDown(shell)
-            #expect(!rows.isEmpty, "\(name) tab \(tab): no row of the new tab reached")
+            // A console's Devices has one row
+            #expect(!rows.isEmpty || shell.focused == "console_add", "\(name) tab \(tab): no row of the new tab reached")
             let stale = rows.filter(before.contains)
             #expect(stale.isEmpty, "\(name) tab \(tab): reached \(stale) of the tab before")
             before = Set(rows)
@@ -55,7 +56,7 @@ import Testing
         let shell = ShellHarness(device: TestDevice.all.first { $0.name == "iPhone landscape" } ?? TestDevice.all[0],
                                  root: .playStationSettings(ps5: true))
         await shell.host.until { shell.focused == "list_resolution" }
-        await switchTabs(shell, tabs: PlayStationSettingsScreen.tabSections.count, "PlayStation settings")
+        await switchTabs(shell, tabs: SettingsTab.on(.playStation).count, "PlayStation settings")
     }
 
     @Test func pcSettingsWalkOnlyTheTabShown() async {

@@ -1,3 +1,4 @@
+import DelosData
 import Foundation
 import Testing
 @testable import DelosUI
@@ -14,59 +15,69 @@ import Testing
         #expect(PlayStationSettingsHelp.key(for: "frame_pacing") == "ps_help_frame_pacing")
     }
 
-    /// PsSettingsScreen.kt:221 with SettingsCapabilities.kt:135: no HDR switch where the device cannot show HDR, unless it is
-    /// stored as on (then it is the way to switch it off, as on PC).
+    private static let device = StreamDevice(pixelWidth: 2796, pixelHeight: 1290, maxFramesPerSecond: 120, decodable: [.h264, .hevc], touchscreen: true, haptics: true)
+
+    /// No HDR switch where the device cannot show HDR, unless it is stored as on (then it is the way to switch it off, as on PC).
     @Test func theHDRSwitchShowsOnlyWhereTheDeviceShowsHDR() {
-        #expect(PlayStationSettingsScreen.shows("checkbox_enable_hdr", supportsHDR: true, hdr: false))
-        #expect(!PlayStationSettingsScreen.shows("checkbox_enable_hdr", supportsHDR: false, hdr: false))
-        #expect(PlayStationSettingsScreen.shows("checkbox_enable_hdr", supportsHDR: false, hdr: true))
-        #expect(PlayStationSettingsScreen.shows("video_format", supportsHDR: false, hdr: false))
+        let fixture = ShellFixture()
+        func shown(_ supports: Bool) -> Bool { fixture.playStationRows(on: Self.device, supportsHDR: supports)[.stream]!.contains { $0.id == "checkbox_enable_hdr" } }
+        #expect(shown(true) && !shown(false))
+        fixture.playStationSettings.hdr = true
+        #expect(shown(false))
     }
 
-    @Test func theStreamTabIsOrderedAsOnPC() {
-        // PsSettingsLogicTest.kt:92-95 and ShellSettingsTest.kt:73-74: the automatic switch right under the bitrate slider,
-        // HDR right under the codec, frame pacing in its own Timing section
-        #expect(PlayStationSettingsScreen.tabKeys[0] == [
-            "list_resolution", "list_fps", "seekbar_bitrate_kbps", "ps_auto_bitrate", "video_format", "checkbox_enable_hdr",
-            "ps_unlock_bitrate", "ps_metered_bitrate", "ps_metered_auto_bitrate", "frame_pacing",
-        ])
-        #expect(PlayStationSettingsScreen.tabSections[0].last == .init(titleKey: "settings_section_timing", keys: ["frame_pacing"]))
-        let keys = PlayStationSettingsScreen.tabKeys.flatMap { $0 }
-        #expect(Set(keys).count == keys.count)
+    /// What a PS4 cannot use has no row: its picture has one format, and internet play is a PS5's.
+    @Test func aPs4LeavesOutWhatItCannotStream() {
+        let fixture = ShellFixture()
+        func ids(_ ps5: Bool) -> Set<String> { Set(fixture.playStationRows(ps5: ps5, on: Self.device).values.joined().map(\.id)) }
+        let gone = ids(true).subtracting(ids(false))
+        #if os(tvOS)
+        #expect(gone == ["video_format", "checkbox_enable_hdr"])
+        #else
+        #expect(gone == ["video_format", "checkbox_enable_hdr", "ps_internet_play", "ps_internet_handover"])
+        #endif
     }
 
-    @Test func consoleTabsPinAndroidsSectionOrder() {
-        // PsSettingsLogicTest.kt:56-87 (`console tabs pin localized section order and every visible key occurs once`)
-        #expect(PlayStationSettingsScreen.tabSections.map { $0.map(\.titleKey) } == [
-            ["settings_section_video", "settings_section_timing"],
-            ["settings_section_picture", "settings_section_enhancement", "settings_native_section_displays", "settings_native_section_statistics"],
-            ["settings_section_network", "ps_settings_section_internet"],
-            ["settings_page_gamepad", "settings_section_rumble", "settings_page_gyroscope"],
-            ["settings_section_stream_audio"],
-            ["title_ambient_mode", "settings_native_section_interface"],
-        ])
-        // Picture holds Video scale mode and Camera cutout; Picture-in-Picture sits under Displays
-        #expect(PlayStationSettingsScreen.tabSections[1][0].keys == ["list_video_scale_mode", "list_display_cutout"])
-        #expect(PlayStationSettingsScreen.tabSections[1][2].keys == ["checkbox_enable_pip"])
-        // Enhancement ends as on PC (PsSettingsLogicTest.kt:74-78): DELOS Tide, the device benchmark again, Ignore benchmark limits
-        #expect(PlayStationSettingsScreen.tabSections[1][1].keys.suffix(3) == ["list_frame_generation", "gpu_benchmark_run", "checkbox_ignore_gpu_fit"])
-        // The last tab, Appearance as on a PC, holds Ambient mode and the profile's Edge blur (PsSettingsLogicTest.kt, 695b152d7)
-        #expect(PlayStationSettingsScreen.tabKeys[5]
-                == ["checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
-                    "checkbox_ambient_remove_letterbox", "ui_edge_blur"])
-        #expect(PlayStationSettingsScreen.tabKeys[3] == [
-            "seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad",
-            "checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "list_device_vibration",
-            "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v", "list_device_motion", "seekbar_gyro_smoothing",
-        ])
-        // PsSettingsLayout.kt:46-53,76-83: Prevent packet loss opens Network, Sound on device opens Stream audio; the
-        // video queue has no Apple counterpart (no queue before the decoder)
-        #expect(PlayStationSettingsScreen.tabKeys[2] == ["checkbox_prevent_packet_loss", "ps_keyframe_on_loss", "ps_visible_loss", "ps_internet_play", "ps_internet_handover", "ps_psn_sign_out"])
-        #expect(PlayStationSettingsScreen.tabKeys[4] == ["ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone"])
-        // Every section title has a text
-        for section in PlayStationSettingsScreen.tabSections.flatMap({ $0 }) {
-            #expect(L(section.titleKey) != section.titleKey, "\(section.titleKey)")
+    /// The same tabs, sections and pages as a PC's, with the console's own rows beside the ones they stand for.
+    @Test func theRowsStandWhereAPCsDo() {
+        let fixture = ShellFixture()
+        let rows = fixture.playStationRows(on: Self.device)
+        #expect(SettingsTab.on(.playStation) == [.stream, .display, .audio, .controls, .appearance, .devices, .about])
+        #expect(rows[.stream]!.map(\.id).prefix(9) == ["list_resolution", "list_fps", "seekbar_bitrate_kbps", "ps_auto_bitrate", "video_format", "checkbox_enable_hdr",
+                                                        "ps_metered_bitrate", "ps_metered_auto_bitrate", "ps_unlock_bitrate"])
+        #expect(rows[.devices]!.map(\.id) == ["console_add"])
+        #expect(ControlsPages.on(.playStation).map(\.id) == ["gamepad", "rumble", "gyroscope", "geranos", "keyboard", "menu"])
+        for tab in SettingsTab.on(.playStation) {
+            for row in rows[tab]! { #expect(row.tab == tab && SettingsSections.tab(row.id) == tab, "\(row.id)") }
         }
+        for section in SettingsSections.sections { #expect(L(section.titleKey) != section.titleKey, "\(section.titleKey)") }
+    }
+
+    /// What a PC's row does over a console's settings is kept in them, and nothing else changes there.
+    @Test func aChangedRowIsKeptByTheConsole() throws {
+        let fixture = ShellFixture(), console = ConsoleSettings.playStation(ps5: true, settings: fixture.playStationSettings, actions: fixture.actions)
+        func change(_ id: String, _ direction: Int = 1) throws {
+            let form = console.form(device: Self.device), tab = try #require(SettingsSections.tab(id))
+            let row = try #require(console.rows(form, status: StatusInks()).rows(tab).first { $0.id == id })
+            #expect(console.step(row, by: direction, form), "\(id)")
+        }
+        let before = fixture.playStationSettings.streamSettings
+        try change("checkbox_sgsr")
+        try change("list_fps", -1)
+        try change("frame_pacing")
+        try change("list_device_vibration")
+        try change("checkbox_enable_perf_overlay")
+        try change("checkbox_gamepad_motion_sensors")
+        try change("seekbar_deadzone")
+        var expected = before
+        expected.set(.upscaler, .bool(true))
+        expected.fps = 30
+        expected.framePacing = .balanced
+        expected.rumble.device = .always
+        expected.statisticsOverlay = .full
+        expected.set(.gamepadMotionSensors, .bool(false))
+        expected.set(.deadzone, .int(6))
+        #expect(fixture.playStationSettings.streamSettings == expected)
     }
 
     @Test func savedAccountIsFirstOnEveryPlatform() {
@@ -104,8 +115,6 @@ import Testing
         calls = ""
         #expect(flip(true, signedIn: false, accepted: true) == .signIn)
         #expect(calls == "")
-        // Sign out of PSN sits with the internet play rows: a PS5 only
-        #expect(PlayStationSettingsScreen.shows("ps_psn_sign_out", ps5: false) == false)
     }
 
     /// Pairing's "Also play over the internet" (PsPairInternetTest of DELOS for Android).

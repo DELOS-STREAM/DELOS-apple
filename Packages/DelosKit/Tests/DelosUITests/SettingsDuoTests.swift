@@ -34,7 +34,7 @@ import Testing
     @Test func thePanelSaysTheRowsWholeHelpOnce() {
         let form = StreamSettingsForm(settings: StreamSettings(), device: StreamDevice(
             pixelWidth: 2034, pixelHeight: 1398, maxFramesPerSecond: 120, decodable: [], hdrDisplay: true))
-        for tab in SettingsTab.availableCases {
+        for tab in SettingsTab.on(.pc) {
             for row in form.catalogRows(tab) {
                 let help = DuoHelp.settings(row, tab: tab, form: form, appearance: nil)
                 let texts = [help.about].compactMap { $0 } + help.options.compactMap(\.help), said = texts.joined(separator: "\n")

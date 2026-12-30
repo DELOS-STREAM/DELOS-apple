@@ -33,29 +33,31 @@ struct SettingsPage: Equatable, Sendable {
     /// The heading the row [key] stands under; nil: none.
     func heading(_ key: String) -> String? { groups.first { $0.keys.contains(key) }?.titleKey }
 
-    /// The page with the rows of [left] out of it; nil when none stays.
-    func without(_ left: Set<String>) -> SettingsPage? {
+    /// The page as [side] has it; nil when none of its rows is there.
+    func on(_ side: PlatformSide) -> SettingsPage? {
+        func there(_ id: String) -> Bool { SettingScopes.of(id, side) != nil }
         var page = self
-        page.groups = groups.map { Group(titleKey: $0.titleKey, keys: $0.keys.filter { !left.contains($0) }) }.filter { !$0.keys.isEmpty }
-        page.advanced = advanced.filter { !left.contains($0) }
+        page.groups = groups.map { Group(titleKey: $0.titleKey, keys: $0.keys.filter(there)) }.filter { !$0.keys.isEmpty }
+        page.advanced = advanced.filter(there)
         return page.keys.isEmpty ? nil : page
     }
 }
 
-/// The subpages of Controls (owner, 2026-12-31; `ControlsPages.kt`): seven for a PC (``pc``) and three for a console (``console``). The one table the
+/// The subpages of Controls (owner, 2026-12-31; `ControlsPages.kt`), the same on every side (``on(_:)``). The one table the
 /// sections, an app's rows and the search follow. A row this device does not have is simply not met.
 enum ControlsPages {
     static let gamepad = "gamepad", rumble = "rumble", gyroscope = "gyroscope", geranos = "geranos", mouse = "mouse", keyboard = "keyboard", menu = "menu"
 
-    static let pc: [SettingsPage] = [
+    /// Every row of every side.
+    static let all: [SettingsPage] = [
         SettingsPage(id: gamepad, labelKey: "settings_page_gamepad", icon: Symbols.sportsEsports, helpKey: "settings_page_gamepad_plain_help", groups: [
-            .init(keys: ["seekbar_deadzone", "checkbox_flip_face_buttons"]),
+            .init(keys: ["seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad"]),
         ], advanced: ["checkbox_multi_controller", "checkbox_gamepad_enable_battery_report"]),
         SettingsPage(id: rumble, labelKey: "settings_section_rumble", icon: Symbols.vibration, helpKey: "settings_page_rumble_help", groups: [
             .init(keys: ["checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "list_device_vibration", "seekbar_vibrate_fallback_strength", "ui_haptics"]),
         ]),
         SettingsPage(id: gyroscope, labelKey: "settings_page_gyroscope", icon: Symbols.motionSensors, helpKey: "settings_page_gyroscope_help", groups: [
-            .init(keys: ["checkbox_gamepad_motion_sensors", "list_device_motion", "seekbar_gyro_smoothing"]),
+            .init(keys: ["checkbox_gamepad_motion_sensors", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v", "list_device_motion", "seekbar_gyro_smoothing"]),
         ], advanced: ["checkbox_gamepad_motion_other_pads"]),
         SettingsPage(id: geranos, labelKey: "title_checkbox_geranos", icon: Symbols.delosGeranos, helpKey: "settings_page_geranos_help", groups: [
             .init(keys: ["checkbox_geranos", "list_geranos_layout", "list_geranos_pins", "list_geranos_main", "list_geranos_camera", "seekbar_geranos_sensitivity",
@@ -82,21 +84,19 @@ enum ControlsPages {
         ]),
     ]
 
-    /// A PlayStation's; an XBOX leaves out what it does not have.
-    static let console: [SettingsPage] = [
-        SettingsPage(id: gamepad, labelKey: "settings_page_gamepad", icon: Symbols.sportsEsports, helpKey: "settings_page_gamepad_plain_help", groups: [
-            .init(keys: ["seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad"]),
-        ]),
-        SettingsPage(id: rumble, labelKey: "settings_section_rumble", icon: Symbols.vibration, helpKey: "settings_page_rumble_console_help", groups: [
-            .init(keys: ["checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "list_device_vibration"]),
-        ]),
-        SettingsPage(id: gyroscope, labelKey: "settings_page_gyroscope", icon: Symbols.motionSensors, helpKey: "settings_page_gyroscope_console_help", groups: [
-            .init(keys: ["ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v", "list_device_motion", "seekbar_gyro_smoothing"]),
-        ]),
-    ]
+    private static let sides: [PlatformSide: [SettingsPage]] = Dictionary(uniqueKeysWithValues: PlatformSide.allCases.map { side in
+        (side, all.compactMap { page in
+            var page = page.on(side)
+            if page?.id == keyboard, side != .pc { page?.helpKey = "settings_page_keyboard_console_help" }
+            return page
+        })
+    })
+
+    /// The subpages with a row on [side], with its rows (``SettingScopes``).
+    static func on(_ side: PlatformSide) -> [SettingsPage] { sides[side] ?? [] }
 
     /// The subpages of a tab of Settings and of an app's settings.
-    static func of(_ tab: SettingsTab) -> [SettingsPage] { tab == .controls ? pc : [] }
+    static func of(_ tab: SettingsTab, _ side: PlatformSide = .pc) -> [SettingsPage] { tab == .controls ? on(side) : [] }
 }
 
 /// Where the player stands in a settings tab with subpages: at its entries or on one [page], whose advanced rows are shown or not (`SettingsPlace.kt`).
@@ -184,8 +184,7 @@ struct PagedRows: Equatable {
     private static func entry(_ page: SettingsPage, _ rows: [String: SettingRow], tab: SettingsTab, inside: String?) -> SettingRow {
         let line = SettingsPageText.line(page) { rows[$0] }
         // Without a motor of its own the device has no part in it, and DELOS gives no feedback through it
-        let help = page.id != ControlsPages.rumble ? page.helpKey : rows["list_device_vibration"] == nil ? "settings_page_rumble_gamepad_help"
-            : rows["ui_haptics"] == nil ? "settings_page_rumble_console_help" : page.helpKey
+        let help = page.id != ControlsPages.rumble ? page.helpKey : rows["list_device_vibration"] == nil ? "settings_page_rumble_gamepad_help" : page.helpKey
         return SettingRow(id: page.entry, tab: tab, section: "", icon: page.icon, label: L(page.labelKey), value: .action(label: nil),
                           help: L(help) + (line.isEmpty ? "" : "\n\n" + L("settings_page_now", line)), line: line.isEmpty ? nil : line, inside: inside)
     }

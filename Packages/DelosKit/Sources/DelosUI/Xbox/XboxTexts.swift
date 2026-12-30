@@ -124,7 +124,7 @@ enum XboxTexts {
             xbox_settings_gyro_aim_help Turning the device moves the right stick, for aiming in any game. While LT: only while LT is held.
             xbox_settings_gyro_aim_lt While LT
             xbox_settings_metered_bitrate_help The most an XBOX stream uses on a network marked as metered (mobile data, hotspot). Lower values use less data. 5 Mbps is about 2.3 GB per hour.
-            xbox_settings_note These settings apply to every XBOX stream. Your other settings stay unchanged.
+            xbox_settings_note XBOX streams use these settings. A global one is the same on every platform.
             xbox_settings_resolution_auto Automatic
             xbox_settings_resolution_help The size of the picture DELOS asks the console for. Automatic leaves it to the console. 1440p needs an XBOX Series X or Series S whose output is set to 1440p or 4K.
             xbox_settings_sign_out_help Deletes the sign-in from this device. The consoles leave the start screen; nothing changes on the account or on the consoles.
@@ -259,8 +259,8 @@ enum XboxTexts {
             xbox_settings_format_help V tomto formátu posílá XBOX obraz. Nedá se změnit.
             xbox_settings_gyro_aim_help Natáčení zařízení pohybuje pravou páčkou, pro míření v každé hře. Při LT: jen když držíš LT.
             xbox_settings_gyro_aim_lt Při LT
-            xbox_settings_metered_bitrate_help Nejvyšší datový tok streamu z XBOX na síti označené jako měřená (mobilní data, hotspot). Nižší hodnoty spotřebují méně dat. 5 Mbps je asi 2,3 GB za hodinu.
-            xbox_settings_note Tato nastavení platí pro každý stream z XBOX. Ostatní nastavení se nemění.
+            xbox_settings_metered_bitrate_help Nejvyšší bitrate streamu z XBOX na síti označené jako měřená (mobilní data, hotspot). Nižší hodnoty spotřebují méně dat. 5 Mbps je asi 2,3 GB za hodinu.
+            xbox_settings_note Tahle nastavení platí pro každý stream z XBOX. Globální volby jsou stejné na všech platformách.
             xbox_settings_resolution_auto Automaticky
             xbox_settings_resolution_help Velikost obrazu, o který DELOS konzoli žádá. Automaticky ji nechá na konzoli. 1440p potřebuje XBOX Series X nebo Series S s výstupem nastaveným na 1440p nebo 4K.
             xbox_settings_sign_out_help Smaže přihlášení z tohoto zařízení. Z úvodní obrazovky zmizí konzole, na účtu a na konzolích se nezmění nic.
@@ -396,7 +396,7 @@ enum XboxTexts {
             xbox_settings_gyro_aim_help Das Drehen des Geräts bewegt den rechten Stick, zum Zielen in jedem Spiel. Bei LT: nur solange LT gedrückt ist.
             xbox_settings_gyro_aim_lt Bei LT
             xbox_settings_metered_bitrate_help So viel nutzt ein XBOX-Stream höchstens in einem getakteten Netz (mobile Daten, Hotspot). Niedrigere Werte verbrauchen weniger Daten. 5 Mbps sind etwa 2,3 GB pro Stunde.
-            xbox_settings_note Diese Einstellungen gelten für jeden XBOX-Stream. Deine anderen Einstellungen bleiben unverändert.
+            xbox_settings_note Diese Einstellungen gelten für jeden XBOX-Stream. Globale sind auf allen Plattformen gleich.
             xbox_settings_resolution_auto Automatisch
             xbox_settings_resolution_help Die Bildgröße, um die DELOS die Konsole bittet. Automatisch überlässt sie der Konsole. 1440p braucht eine XBOX Series X oder Series S, deren Ausgabe auf 1440p oder 4K steht.
             xbox_settings_sign_out_help Löscht die Anmeldung von diesem Gerät. Die Konsolen verschwinden vom Startbildschirm, am Konto und an den Konsolen ändert sich nichts.
@@ -532,7 +532,7 @@ enum XboxTexts {
             xbox_settings_gyro_aim_help Girar el dispositivo mueve el stick derecho, para apuntar en cualquier juego. Con LT: solo mientras mantienes LT.
             xbox_settings_gyro_aim_lt Con LT
             xbox_settings_metered_bitrate_help Lo máximo que usa un stream de XBOX en una red de uso medido (datos móviles, punto de acceso). Los valores más bajos gastan menos datos. 5 Mbps son unos 2,3 GB por hora.
-            xbox_settings_note Estos ajustes se aplican a todos los streams de XBOX. Tus otros ajustes no cambian.
+            xbox_settings_note Estos ajustes se aplican a cada stream de XBOX. Los globales son iguales en todas las plataformas.
             xbox_settings_resolution_auto Automático
             xbox_settings_resolution_help El tamaño de la imagen que DELOS pide a la consola. Automático lo deja en manos de la consola. 1440p necesita una XBOX Series X o Series S con la salida ajustada a 1440p o 4K.
             xbox_settings_sign_out_help Borra el inicio de sesión de este dispositivo. Las consolas desaparecen del inicio; nada cambia en la cuenta ni en las consolas.
@@ -668,7 +668,7 @@ enum XboxTexts {
             xbox_settings_gyro_aim_help Tourner l’appareil déplace le stick droit, pour viser dans n’importe quel jeu. Avec LT : seulement en maintenant LT.
             xbox_settings_gyro_aim_lt Avec LT
             xbox_settings_metered_bitrate_help Le maximum qu’un stream XBOX utilise sur un réseau limité (données mobiles, partage de connexion). Des valeurs plus basses consomment moins. 5 Mbit/s font environ 2,3 Go par heure.
-            xbox_settings_note Ces réglages valent pour tous les streams XBOX. Tes autres réglages ne changent pas.
+            xbox_settings_note Ces réglages valent pour chaque stream XBOX. Les globaux sont identiques sur toutes les plateformes.
             xbox_settings_resolution_auto Automatique
             xbox_settings_resolution_help La taille de l’image que DELOS demande à la console. Automatique laisse le choix à la console. 1440p demande une XBOX Series X ou Series S dont la sortie est réglée sur 1440p ou 4K.
             xbox_settings_sign_out_help Supprime la connexion de cet appareil. Les consoles quittent l’accueil, rien ne change sur le compte ni sur les consoles.
@@ -804,7 +804,7 @@ enum XboxTexts {
             xbox_settings_gyro_aim_help 端末を回すと右スティックが動き、どのゲームでもエイムできます。LT 時：LT を押している間だけ。
             xbox_settings_gyro_aim_lt LT 時
             xbox_settings_metered_bitrate_help 従量制のネットワーク（モバイルデータ、テザリング）で XBOX のストリームが使う上限です。低いほどデータ量が減ります。5 Mbps は1時間に約 2.3 GB です。
-            xbox_settings_note この設定はすべての XBOX ストリームに適用されます。ほかの設定は変わりません。
+            xbox_settings_note この設定はすべての XBOX ストリームに適用されます。共通の設定はどのプラットフォームでも同じです。
             xbox_settings_resolution_auto 自動
             xbox_settings_resolution_help DELOS が本体に求める映像のサイズです。自動では本体が決めます。1440p には、出力を 1440p または 4K に設定した XBOX Series X または Series S が必要です。
             xbox_settings_sign_out_help このデバイスからサインイン情報を削除します。本体はスタート画面から消えますが、アカウントや本体には変更がありません。
@@ -940,7 +940,7 @@ enum XboxTexts {
             xbox_settings_gyro_aim_help 기기를 돌리면 오른쪽 스틱이 움직여 어떤 게임에서도 조준할 수 있어요. LT: LT를 누르는 동안만.
             xbox_settings_gyro_aim_lt LT 누를 때
             xbox_settings_metered_bitrate_help 데이터 제한 네트워크(모바일 데이터, 핫스팟)에서 XBOX 스트림이 쓰는 최대치예요. 낮을수록 데이터를 덜 써요. 5 Mbps는 시간당 약 2.3 GB예요.
-            xbox_settings_note 이 설정은 모든 XBOX 스트림에 적용돼요. 다른 설정은 그대로예요.
+            xbox_settings_note 이 설정은 모든 XBOX 스트림에 적용돼요. 공통 설정은 모든 플랫폼에서 같아요.
             xbox_settings_resolution_auto 자동
             xbox_settings_resolution_help DELOS가 본체에 요청하는 화면 크기예요. 자동은 본체가 정해요. 1440p는 출력을 1440p나 4K로 설정한 XBOX Series X 또는 Series S가 필요해요.
             xbox_settings_sign_out_help 이 기기에서 로그인 정보를 지워요. 시작 화면에서 콘솔이 사라지지만 계정과 콘솔은 그대로예요.
@@ -1076,7 +1076,7 @@ enum XboxTexts {
             xbox_settings_gyro_aim_help Girar o dispositivo move o analógico direito, para mirar em qualquer jogo. Com LT: só enquanto segura LT.
             xbox_settings_gyro_aim_lt Com LT
             xbox_settings_metered_bitrate_help O máximo que um stream do XBOX usa em uma rede limitada (dados móveis, ponto de acesso). Valores menores gastam menos dados. 5 Mbps são cerca de 2,3 GB por hora.
-            xbox_settings_note Estas configurações valem para todos os streams do XBOX. Suas outras configurações não mudam.
+            xbox_settings_note Estes ajustes valem para todo stream do XBOX. Os globais são iguais em todas as plataformas.
             xbox_settings_resolution_auto Automático
             xbox_settings_resolution_help O tamanho da imagem que o DELOS pede ao console. Automático deixa a escolha com o console. 1440p precisa de um XBOX Series X ou Series S com a saída em 1440p ou 4K.
             xbox_settings_sign_out_help Apaga o acesso deste dispositivo. Os consoles saem da tela inicial; nada muda na conta nem nos consoles.
@@ -1212,7 +1212,7 @@ enum XboxTexts {
             xbox_settings_gyro_aim_help Поворот пристрою рухає правий стік для прицілювання в будь-якій грі. З LT: лише поки тримаєте LT.
             xbox_settings_gyro_aim_lt З LT
             xbox_settings_metered_bitrate_help Скільки щонайбільше використовує стрим з XBOX у лімітованій мережі (мобільні дані, точка доступу). Менші значення витрачають менше даних. 5 Мбіт/с — це близько 2,3 ГБ за годину.
-            xbox_settings_note Ці налаштування діють для кожного стріму XBOX. Інші налаштування не змінюються.
+            xbox_settings_note Ці налаштування діють для кожної трансляції з XBOX. Спільні однакові на всіх платформах.
             xbox_settings_resolution_auto Автоматично
             xbox_settings_resolution_help Розмір зображення, який DELOS просить у консолі. Автоматично: вирішує консоль. Для 1440p потрібна XBOX Series X або Series S, вихід якої встановлено на 1440p або 4K.
             xbox_settings_sign_out_help Видаляє вхід із цього пристрою. Консолі зникнуть з початкового екрана, в обліковому записі та на консолях нічого не зміниться.
@@ -1348,7 +1348,7 @@ enum XboxTexts {
             xbox_settings_gyro_aim_help 转动设备会移动右摇杆，可在任何游戏中瞄准。按住 LT：仅在按住 LT 时。
             xbox_settings_gyro_aim_lt 按住 LT
             xbox_settings_metered_bitrate_help 在按流量计费的网络（移动数据、热点）上，XBOX 串流最多使用的码率。数值越低，流量越少。5 Mbps 约为每小时 2.3 GB。
-            xbox_settings_note 这些设置适用于所有XBOX串流，其他设置保持不变。
+            xbox_settings_note 这些设置适用于每次 XBOX 串流。全局设置在所有平台上相同。
             xbox_settings_resolution_auto 自动
             xbox_settings_resolution_help DELOS 向主机请求的画面尺寸。自动则由主机决定。1440p 需要输出设为 1440p 或 4K 的 XBOX Series X 或 Series S。
             xbox_settings_sign_out_help 从本设备删除登录信息。主机会从开始屏幕消失，账户和主机不会有任何更改。

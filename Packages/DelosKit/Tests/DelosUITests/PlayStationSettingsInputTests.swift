@@ -41,9 +41,15 @@ import Testing
         let settings = shell.fx.playStationSettings
         await shell.host.until { shell.focused == "list_resolution" }
         shell.letGatesPass()
-        // L1 from the first tab: the last tab, Appearance
-        shell.press(.previousTab)
-        await shell.host.until { shell.focused == "checkbox_ambient_mode" }
+        // L1 from the first tab, round past About and Devices to Appearance, then down past the theme
+        for first in ["about_version", "console_add", "ui_dark"] {
+            shell.press(.previousTab)
+            await shell.host.until { shell.focused == first }
+            shell.letGatesPass()
+        }
+        await layout(shell)
+        shell.press(.down)
+        #expect(shell.focused == "checkbox_ambient_mode")
         await settle(shell)
         #expect(!settings.bool("checkbox_ambient_mode"))
         await walk(shell, "off")

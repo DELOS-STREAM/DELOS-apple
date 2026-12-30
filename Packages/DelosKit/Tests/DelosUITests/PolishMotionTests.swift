@@ -39,7 +39,7 @@ import Testing
         #expect(session.opening() == .appearance)
         #expect(session.opening(.audio) == .audio)
         #expect(SettingsSession().opening() == .stream)
-        if !SettingsTab.availableCases.contains(.about) {
+        if !SettingsTab.on(.pc).contains(.about) {
             session.tab = .about
             #expect(session.opening() == .stream)
         }

@@ -40839,61 +40839,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uchovává na tomto zařízení průběžný záznam událostí a chyb, až 2 MB. Nic se neodesílá automaticky. Pro řešení problémů ho sdílej z Ladicích informací; z exportu se odstraní názvy a adresy. Vypnutím se přestanou zaznamenávat nové položky."
+            "value": "Uchovává na tomto zařízení průběžný záznam událostí a chyb, až 2 MB. Nic se neodesílá automaticky. Pro řešení problémů ho sdílej pomocí řádků níž; z exportu se odstraní názvy a adresy. Vypnutím se přestanou zaznamenávat nové položky."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Führt auf diesem Gerät ein fortlaufendes Protokoll mit Ereignissen und Fehlern, bis zu 2 MB. Nichts wird automatisch gesendet. Teile es zur Fehlersuche über die Debug-Infos. Namen und Adressen werden beim Export entfernt. Ausschalten beendet die Aufzeichnung neuer Einträge."
+            "value": "Führt auf diesem Gerät ein fortlaufendes Protokoll mit Ereignissen und Fehlern, bis zu 2 MB. Nichts wird automatisch gesendet. Teile es zur Fehlersuche über die Zeilen darunter. Namen und Adressen werden beim Export entfernt. Ausschalten beendet die Aufzeichnung neuer Einträge."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keeps a rolling record of events and errors, up to 2 MB, on this device. Nothing is sent automatically. Share it from Debug info for troubleshooting; exported names and addresses are removed. Turning it off stops recording new entries."
+            "value": "Keeps a rolling record of events and errors, up to 2 MB, on this device. Nothing is sent automatically. For troubleshooting share it with the rows below; exported names and addresses are removed. Turning it off stops recording new entries."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarda en este dispositivo un registro continuo de eventos y errores, de hasta 2 MB. No se envía nada automáticamente. Compártelo desde Información de depuración para resolver problemas; los nombres y direcciones exportados se eliminan. Al desactivarlo se dejan de registrar nuevas entradas."
+            "value": "Guarda en este dispositivo un registro continuo de eventos y errores, de hasta 2 MB. No se envía nada automáticamente. Para resolver problemas, compártelo con las filas de abajo; los nombres y direcciones exportados se eliminan. Al desactivarlo se dejan de registrar nuevas entradas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conserve sur cet appareil un journal continu des événements et des erreurs, jusqu'à 2 Mo. Rien n'est envoyé automatiquement. Partage-le depuis Infos de débogage pour le dépannage ; les noms et adresses sont retirés à l'export. La désactivation arrête l'enregistrement de nouvelles entrées."
+            "value": "Conserve sur cet appareil un journal continu des événements et des erreurs, jusqu'à 2 Mo. Rien n'est envoyé automatiquement. Pour le dépannage, partage-le avec les lignes ci-dessous ; les noms et adresses sont retirés à l'export. La désactivation arrête l'enregistrement de nouvelles entrées."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "イベントとエラーの記録を、最大2 MBまでこのデバイスに順次保存します。自動的に送信されることはありません。トラブルシューティングにはデバッグ情報から共有してください。エクスポート時に名前とアドレスは削除されます。オフにすると新しい記録が停止します。"
+            "value": "イベントとエラーの記録を、最大2 MBまでこのデバイスに順次保存します。自動的に送信されることはありません。トラブルシューティングには下の項目から共有してください。エクスポート時に名前とアドレスは削除されます。オフにすると新しい記録が停止します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이벤트와 오류 기록을 최대 2MB까지 이 기기에 순환 저장해요. 자동으로 전송되는 것은 없어요. 문제 해결을 위해 디버그 정보에서 공유하세요. 내보낼 때 이름과 주소는 제거돼요. 끄면 새 항목 기록을 중지해요."
+            "value": "이벤트와 오류 기록을 최대 2MB까지 이 기기에 순환 저장해요. 자동으로 전송되는 것은 없어요. 문제 해결을 위해 아래 항목에서 공유하세요. 내보낼 때 이름과 주소는 제거돼요. 끄면 새 항목 기록을 중지해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mantém neste dispositivo um registro contínuo de eventos e erros, de até 2 MB. Nada é enviado automaticamente. Compartilhe em Informações de depuração para solucionar problemas; nomes e endereços são removidos na exportação. Desativar interrompe a gravação de novas entradas."
+            "value": "Mantém neste dispositivo um registro contínuo de eventos e erros, de até 2 MB. Nada é enviado automaticamente. Para solucionar problemas, compartilhe pelas linhas abaixo; nomes e endereços são removidos na exportação. Desativar interrompe a gravação de novas entradas."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Веде на цьому пристрої циклічний журнал подій і помилок обсягом до 2 МБ. Нічого не надсилається автоматично. Поділися ним із «Інформації для налагодження» для усунення проблем; експортовані імена й адреси вилучаються. Вимкнення припиняє запис нових подій."
+            "value": "Веде на цьому пристрої циклічний журнал подій і помилок обсягом до 2 МБ. Нічого не надсилається автоматично. Для усунення проблем поділися ним за допомогою рядків нижче; експортовані імена й адреси вилучаються. Вимкнення припиняє запис нових подій."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在此设备上滚动记录事件和错误，最多2 MB。不会自动发送任何内容。可在“调试信息”中分享以排查问题；导出时会移除名称和地址。关闭后将停止记录新条目。"
+            "value": "在此设备上滚动记录事件和错误，最多2 MB。不会自动发送任何内容。可用下方各项分享以排查问题；导出时会移除名称和地址。关闭后将停止记录新条目。"
           }
         }
       }
@@ -42588,6 +42588,71 @@
         }
       }
     },
+    "help_checkbox_gamepad_motion_sensors": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posílá do PC údaje gyroskopu a akcelerometru externího gamepadu. Vyžaduje senzory gamepadu, které systém dokáže číst. Pokud tvé hry pohybové ovládání nepoužívají, vypni to, ať se zbytečně nepřenáší data senzorů."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sendet die Gyroskop- und Beschleunigungswerte eines externen Gamepads an den PC. Erfordert Controller-Sensoren, die das System lesen kann. Deaktiviere das, wenn deine Spiele keine Bewegungssteuerung nutzen, um unnötigen Sensordatenverkehr zu vermeiden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sends an external gamepad's gyroscope and accelerometer readings to the PC. Requires controller sensors the system can read. Disable it if your games do not use motion input to avoid unnecessary sensor traffic."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envía al PC los datos del giroscopio y el acelerómetro de un mando externo. Requiere sensores del mando que el sistema pueda leer. Desactívalo si tus juegos no usan controles de movimiento para evitar tráfico de sensores innecesario."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoie au PC les données du gyroscope et de l'accéléromètre d'une manette externe. Nécessite des capteurs de manette que le système peut lire. Désactive-le si tes jeux n'utilisent pas les commandes de mouvement, pour éviter un trafic de capteurs inutile."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部コントローラーのジャイロスコープと加速度センサーの値をPCに送信します。システムが読み取れるコントローラーセンサーが必要です。ゲームがモーション入力を使わない場合は、不要なセンサー通信を避けるため無効にしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "외부 게임패드의 자이로스코프와 가속도계 값을 PC로 보내요. 시스템이 읽을 수 있는 컨트롤러 센서가 필요해요. 게임에서 모션 입력을 사용하지 않는다면 불필요한 센서 트래픽을 막기 위해 끄세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envia ao PC as leituras do giroscópio e do acelerômetro de um controle externo. Requer sensores do controle que o sistema consiga ler. Desative se seus jogos não usam controle por movimento, para evitar tráfego desnecessário de sensores."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надсилає на ПК дані гіроскопа й акселерометра зовнішнього геймпада. Потрібні датчики контролера, які система може зчитувати. Вимкни, якщо твої ігри не використовують керування рухом, щоб уникнути зайвого трафіку датчиків."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将外接手柄的陀螺仪和加速度计数据发送到电脑。需要系统可读取的手柄传感器。如果你的游戏不使用体感输入，请关闭以避免不必要的传感器数据传输。"
+          }
+        }
+      }
+    },
     "help_checkbox_gamepad_touchpad_as_mouse": {
       "extractionState": "manual",
       "localizations": {
@@ -42659,61 +42724,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dotykové ovládání (beta): stick a tlačítka na obrazovce pro hraní bez gamepadu. Stick se objeví pod levým palcem, tah vpravo otáčí kamerou a tah přes tlačítko ho nikdy nezmáčkne. Schová se, když je připojený gamepad; ukázat nebo schovat ho můžeš i v menu streamu."
+            "value": "Dotykové ovládání (beta): stick a tlačítka na obrazovce pro hraní bez gamepadu. Stick se objeví pod levým palcem, tah vpravo otáčí kamerou a tah přes tlačítko ho nikdy nezmáčkne. Ukázat nebo schovat ho můžeš i v menu streamu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touch-Steuerung (Beta): ein Stick und Tasten auf dem Bildschirm zum Spielen ohne Controller. Der Stick erscheint unter dem linken Daumen, ein Wisch auf der rechten Seite dreht die Kamera, und ein Wisch über eine Taste drückt sie nie. Sie wird ausgeblendet, solange ein Controller angeschlossen ist; im Stream-Menü lässt sie sich ein- und ausblenden."
+            "value": "Touch-Steuerung (Beta): ein Stick und Tasten auf dem Bildschirm zum Spielen ohne Controller. Der Stick erscheint unter dem linken Daumen, ein Wisch auf der rechten Seite dreht die Kamera, und ein Wisch über eine Taste drückt sie nie. Im Stream-Menü lässt sie sich ein- und ausblenden."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touch controls (beta): a stick and buttons on the screen for playing without a gamepad. The stick appears under your left thumb, a swipe on the right turns the camera, and a swipe over a button never presses it. They hide while a controller is connected; the stream menu can show or hide them."
+            "value": "Touch controls (beta): a stick and buttons on the screen for playing without a gamepad. The stick appears under your left thumb, a swipe on the right turns the camera, and a swipe over a button never presses it. The stream menu can show or hide them."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Controles táctiles (beta): un stick y botones en la pantalla para jugar sin mando. El stick aparece bajo el pulgar izquierdo, un deslizamiento en el lado derecho gira la cámara y un deslizamiento sobre un botón nunca lo pulsa. Se ocultan mientras hay un mando conectado; el menú del stream permite mostrarlos u ocultarlos."
+            "value": "Controles táctiles (beta): un stick y botones en la pantalla para jugar sin mando. El stick aparece bajo el pulgar izquierdo, un deslizamiento en el lado derecho gira la cámara y un deslizamiento sobre un botón nunca lo pulsa. El menú del stream permite mostrarlos u ocultarlos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Commandes tactiles (bêta) : un stick et des boutons à l’écran pour jouer sans manette. Le stick apparaît sous le pouce gauche, un glissement du côté droit tourne la caméra et un glissement sur un bouton ne l’appuie jamais. Elles se masquent tant qu’une manette est connectée ; le menu du stream peut les afficher ou les masquer."
+            "value": "Commandes tactiles (bêta) : un stick et des boutons à l’écran pour jouer sans manette. Le stick apparaît sous le pouce gauche, un glissement du côté droit tourne la caméra et un glissement sur un bouton ne l’appuie jamais. Le menu du stream peut les afficher ou les masquer."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "タッチコントロール（ベータ版）：コントローラーなしで遊ぶための画面上のスティックとボタンです。スティックは左の親指の下に現れ、右側をスワイプするとカメラが回ります。ボタンの上をスワイプしてもボタンは押されません。コントローラーを接続している間は隠れます。ストリームメニューで表示と非表示を切り替えられます。"
+            "value": "タッチコントロール（ベータ版）：コントローラーなしで遊ぶための画面上のスティックとボタンです。スティックは左の親指の下に現れ、右側をスワイプするとカメラが回ります。ボタンの上をスワイプしてもボタンは押されません。ストリームメニューで表示と非表示を切り替えられます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "터치 컨트롤(베타): 컨트롤러 없이 플레이하기 위한 화면의 스틱과 버튼이에요. 스틱은 왼쪽 엄지 아래에 나타나고, 화면 오른쪽을 스와이프하면 카메라가 돌아가요. 버튼 위를 스와이프해도 버튼은 눌리지 않아요. 컨트롤러가 연결되어 있는 동안 숨겨지며, 스트림 메뉴에서 표시하거나 숨길 수 있어요."
+            "value": "터치 컨트롤(베타): 컨트롤러 없이 플레이하기 위한 화면의 스틱과 버튼이에요. 스틱은 왼쪽 엄지 아래에 나타나고, 화면 오른쪽을 스와이프하면 카메라가 돌아가요. 버튼 위를 스와이프해도 버튼은 눌리지 않아요. 스트림 메뉴에서 표시하거나 숨길 수 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Controles por toque (beta): um analógico e botões na tela para jogar sem controle. O analógico aparece sob o polegar esquerdo, um deslize no lado direito gira a câmera e um deslize sobre um botão nunca o pressiona. Eles ficam ocultos enquanto um controle está conectado; o menu do stream pode mostrá-los ou ocultá-los."
+            "value": "Controles por toque (beta): um analógico e botões na tela para jogar sem controle. O analógico aparece sob o polegar esquerdo, um deslize no lado direito gira a câmera e um deslize sobre um botão nunca o pressiona. O menu do stream pode mostrá-los ou ocultá-los."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сенсорне керування (бета): стік і кнопки на екрані для гри без контролера. Стік з’являється під лівим великим пальцем, свайп у правій частині екрана повертає камеру, а свайп по кнопці ніколи її не натискає. Воно ховається, доки підключено контролер; показати або сховати його можна в меню стріму."
+            "value": "Сенсорне керування (бета): стік і кнопки на екрані для гри без контролера. Стік з’являється під лівим великим пальцем, свайп у правій частині екрана повертає камеру, а свайп по кнопці ніколи її не натискає. Показати або сховати його можна в меню стріму."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "触摸控制（测试版）：屏幕上的摇杆和按键，无需手柄即可游玩。摇杆出现在左手拇指下方，在屏幕右侧滑动可转动视角，在按钮上滑动则不会按下它。连接手柄时会隐藏；也可以在串流菜单中显示或隐藏。"
+            "value": "触摸控制（测试版）：屏幕上的摇杆和按键，无需手柄即可游玩。摇杆出现在左手拇指下方，在屏幕右侧滑动可转动视角，在按钮上滑动则不会按下它。可以在串流菜单中显示或隐藏。"
           }
         }
       }
@@ -43244,61 +43309,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hlásí PC připojení a odpojení gamepadů. Když je to vypnuté, zůstane připojený jeden virtuální gamepad i bez fyzického, což pomáhá hrám, které gamepad hledají jen při spuštění."
+            "value": "Sleduje připojování a odpojování gamepadů. Po vypnutí zůstane jeden virtuální gamepad připojený i bez skutečného, což může pomoct hrám, které gamepad hledají jen při spuštění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Meldet dem PC, wenn Gamepads verbunden oder getrennt werden. Ist das deaktiviert, bleibt ein virtuelles Gamepad auch ohne physischen Controller verbunden. Das hilft Spielen, die nur beim Start nach einem Gamepad suchen."
+            "value": "Verfolgt, wenn Gamepads verbunden oder getrennt werden. Ausgeschaltet bleibt ein virtuelles Gamepad auch ohne echtes verbunden, was Spielen helfen kann, die nur beim Start nach einem Gamepad suchen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reports gamepad connections and disconnections to the PC. When disabled, one virtual gamepad remains connected even without a physical controller, which can help games that check for a gamepad only at startup."
+            "value": "Follows gamepads as they connect and disconnect. When off, one virtual gamepad stays connected even without a real one, which can help games that look for a gamepad only at startup."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informa al PC de las conexiones y desconexiones de mandos. Si se desactiva, un mando virtual sigue conectado aunque no haya ningún mando físico, lo que puede ayudar con juegos que solo buscan un mando al iniciarse."
+            "value": "Sigue la conexión y desconexión de los mandos. Desactivado, un mando virtual sigue conectado aunque no haya uno real, lo que puede ayudar a juegos que solo buscan un mando al iniciar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signale au PC les connexions et déconnexions de manettes. Si c'est désactivé, une manette virtuelle reste connectée même sans manette physique, ce qui peut aider les jeux qui ne détectent une manette qu'au démarrage."
+            "value": "Suit la connexion et la déconnexion des manettes. Désactivé, une manette virtuelle reste connectée même sans manette réelle, ce qui peut aider les jeux qui ne cherchent une manette qu'au démarrage."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "コントローラーの接続と切断をPCに通知します。無効にすると、物理コントローラーがなくても仮想コントローラーが1台接続されたままになり、起動時にしかコントローラーを確認しないゲームで役立つことがあります。"
+            "value": "ゲームパッドの接続と切断を追跡します。オフにすると、実物がなくても仮想ゲームパッドが1台接続されたままになり、起動時にだけゲームパッドを探すゲームで役立つことがあります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "게임패드 연결 및 연결 해제를 PC에 알려요. 끄면 실제 컨트롤러가 없어도 가상 게임패드 하나가 계속 연결된 상태로 남아서, 시작할 때만 게임패드를 확인하는 게임에 도움이 될 수 있어요."
+            "value": "게임패드의 연결과 해제를 따라가요. 끄면 실제 게임패드가 없어도 가상 게임패드 하나가 연결된 상태로 남아, 시작할 때만 게임패드를 찾는 게임에 도움이 될 수 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informa ao PC as conexões e desconexões de controles. Quando desativado, um controle virtual permanece conectado mesmo sem controle físico, o que pode ajudar jogos que só verificam a presença de um controle ao iniciar."
+            "value": "Acompanha controles conectados e desconectados. Desativado, um controle virtual continua conectado mesmo sem um real, o que pode ajudar jogos que só procuram um controle ao iniciar."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Повідомляє ПК про підключення та відключення геймпадів. Якщо вимкнено, один віртуальний геймпад залишається підключеним навіть без фізичного контролера, що може допомогти іграм, які перевіряють геймпад лише під час запуску."
+            "value": "Відстежує під’єднання та від’єднання геймпадів. Якщо вимкнути, один віртуальний геймпад лишається під’єднаним навіть без справжнього, що може допомогти іграм, які шукають геймпад лише під час запуску."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "向电脑报告手柄的连接和断开。关闭后，即使没有实体手柄，也会保持一个虚拟手柄连接，这对只在启动时检测手柄的游戏有帮助。"
+            "value": "跟踪手柄的连接和断开。关闭后，即使没有实体手柄也会保持一个虚拟手柄连接，这有助于只在启动时查找手柄的游戏。"
           }
         }
       }
@@ -48704,61 +48769,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Použije tvé vlastní hodnoty vibrací z O aplikaci → Ladění."
+            "value": "Použije tvoje vlastní hodnoty vibrací."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzt eigene Rumble-Werte aus Über → Debug-Infos."
+            "value": "Nutzt die Rumble-Werte, die du selbst eingestellt hast."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses your custom game rumble values from About → Debug info."
+            "value": "Uses the rumble values you set yourself."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa tu vibración de Acerca de → Info. de depuración."
+            "value": "Usa los valores de vibración que ajustaste tú."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise tes valeurs de vibration (À propos → Infos debug)."
+            "value": "Utilise les valeurs de vibration que tu as réglées."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "バージョン情報 → デバッグ情報のカスタム振動値を使います。"
+            "value": "自分で設定した振動値を使います。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "정보 → 디버그 정보의 사용자 럼블 값을 사용해요."
+            "value": "직접 설정한 럼블 값을 사용해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa seus valores de vibração de Sobre → Info de depuração."
+            "value": "Usa os valores de vibração que você ajustou."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Власні значення вібрації з Про застосунок > Налагодження."
+            "value": "Використовує твої власні значення вібрації."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用“关于 > 调试信息”中的自定义震动值。"
+            "value": "使用你自己设置的震动值。"
           }
         }
       }
@@ -82491,6 +82556,136 @@
         }
       }
     },
+    "ps_help_checkbox_gamepad_motion_other_pads": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vypnuto: pohyb posílají jen ovladače PlayStation. Zapnuto: použije se i gyroskop jiného gamepadu, třeba ovladače XBOX nebo Steam Decku."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus: Nur PlayStation-Controller senden ihre Bewegung. An: Auch das Gyroskop eines anderen Gamepads, etwa eines XBOX-Controllers oder eines Steam Decks, wird genutzt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off: only PlayStation controllers send their motion. On: the gyroscope of another gamepad, such as an XBOX controller or a Steam Deck, is used too."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado: solo los mandos de PlayStation envían su movimiento. Activado: también se usa el giroscopio de otro mando, como un mando de XBOX o una Steam Deck."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivé : seules les manettes PlayStation envoient leurs mouvements. Activé : le gyroscope d'une autre manette, comme une manette XBOX ou un Steam Deck, est aussi utilisé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフ: PlayStation コントローラーだけが動きを送ります。オン: XBOX コントローラーや Steam Deck など、ほかのゲームパッドのジャイロも使います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "끔: PlayStation 컨트롤러만 움직임을 보내요. 켬: XBOX 컨트롤러나 Steam Deck 같은 다른 게임패드의 자이로스코프도 사용해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativado: só os controles PlayStation enviam movimento. Ativado: o giroscópio de outro controle, como um controle XBOX ou um Steam Deck, também é usado."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вимкнено: рух надсилають лише контролери PlayStation. Увімкнено: використовується й гіроскоп іншого геймпада, як-от контролера XBOX або Steam Deck."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭：只有 PlayStation 手柄发送动作。开启：也使用其他手柄（如 XBOX 手柄或 Steam Deck）的陀螺仪。"
+          }
+        }
+      }
+    },
+    "ps_help_checkbox_gamepad_motion_sensors_plain": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použije gyroskop připojeného gamepadu, pokud ho má: pro míření gyroskopem i pro hry, které pohyb čtou. Když pohyb žádná hra nepoužívá, vypnutím ušetříš trochu energie."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzt das Gyroskop eines verbundenen Gamepads, falls vorhanden: zum Zielen per Gyroskop und für Spiele, die Bewegung auslesen. Schalte es aus, wenn kein Spiel Bewegung nutzt, um etwas Strom zu sparen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses the gyroscope of a connected gamepad that has one: for gyro aiming and for games that read motion. Turn it off if no game uses motion, to save a little power."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa el giroscopio de un mando conectado que lo tenga: para apuntar con el giroscopio y para juegos que leen el movimiento. Desactívalo si ningún juego usa el movimiento para ahorrar algo de energía."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilise le gyroscope d'une manette connectée qui en a un : pour viser au gyroscope et pour les jeux qui lisent les mouvements. Désactive-le si aucun jeu ne s'en sert, pour économiser un peu d'énergie."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続したゲームパッドのジャイロを使います。ジャイロエイムと、動きを読み取るゲームで使われます。動きを使うゲームがなければ、オフにすると少し節電できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결된 게임패드에 자이로스코프가 있으면 사용해요. 자이로 조준과 움직임을 읽는 게임에 쓰여요. 움직임을 쓰는 게임이 없다면 꺼서 전력을 조금 아낄 수 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa o giroscópio de um controle conectado que o tenha: para mirar com o giroscópio e para jogos que leem movimento. Desative se nenhum jogo usar movimento, para economizar um pouco de energia."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Використовує гіроскоп під’єднаного геймпада, якщо він є: для прицілювання гіроскопом і для ігор, що зчитують рух. Вимкни, якщо жодна гра не використовує рух, щоб трохи заощадити заряд."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用已连接手柄的陀螺仪（如果有）：用于陀螺仪瞄准和读取动作的游戏。如果没有游戏使用动作，关闭可略微省电。"
+          }
+        }
+      }
+    },
     "ps_help_checkbox_sgsr": {
       "extractionState": "manual",
       "localizations": {
@@ -82751,6 +82946,136 @@
         }
       }
     },
+    "ps_help_list_fps_30": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poloviční počet snímků: stabilnější na slabé síti a méně náročné pro toto zařízení, ale pohyb vypadá méně plynule a odezva na ovládání je pomalejší."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halb so viele Bilder: stabiler bei schwachem Netzwerk und weniger Last für dieses Gerät, aber Bewegungen wirken weniger flüssig und Eingaben reagieren träger."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Half the frames: steadier on a weak network and lighter for this device, but motion looks less fluid and input feels slower."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La mitad de fotogramas: más estable con una red débil y más ligero para este dispositivo, pero el movimiento se ve menos fluido y los controles responden más lento."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deux fois moins d’images : plus stable sur un réseau faible et plus léger pour cet appareil, mais les mouvements sont moins fluides et les commandes semblent plus lentes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フレーム数が半分になります。弱いネットワークでも安定しやすく、このデバイスへの負荷も軽くなりますが、動きの滑らかさが減り、操作の反応も遅く感じられます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프레임이 절반이에요. 약한 네트워크에서 더 안정적이고 이 기기의 부담도 줄지만, 움직임이 덜 부드럽고 입력 반응이 느리게 느껴져요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metade dos quadros: mais estável em uma rede fraca e mais leve para este dispositivo, mas o movimento fica menos fluido e os comandos parecem mais lentos."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удвічі менше кадрів: стабільніше в слабкій мережі й легше для цього пристрою, але рух менш плавний, а керування відгукується повільніше."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帧数减半：在弱网络下更稳定，本设备负担更轻，但动作不够流畅，操作响应也更慢。"
+          }
+        }
+      }
+    },
+    "ps_help_list_fps_60": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plynulý pohyb a menší zpoždění. Vyber ho vždy, když to tvoje síť zvládne; většina her je dělaná pro 60."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flüssige Bewegungen und weniger Verzögerung. Wähle diese Option, wann immer dein Netzwerk mithält; die meisten Spiele sind für 60 ausgelegt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fluid motion and less delay. Pick it whenever your network keeps up; most games are made for 60."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movimiento fluido y menos retraso. Elígelo siempre que tu red lo aguante; la mayoría de los juegos están pensados para 60."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des mouvements fluides et moins de latence. Choisis cette option dès que ton réseau suit ; la plupart des jeux sont conçus pour 60."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "滑らかな動きで遅延も少なくなります。ネットワークが追いつく場合はこちらを選んでください。ほとんどのゲームは60を前提に作られています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "움직임이 부드럽고 지연이 적어요. 네트워크가 감당할 수 있다면 언제든 선택하세요. 대부분의 게임은 60에 맞춰 만들어져요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movimento fluido e menos atraso. Escolha essa opção sempre que sua rede aguentar; a maioria dos jogos é feita para 60."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Плавний рух і менша затримка. Обирай, якщо мережа встигає; більшість ігор розраховано на 60."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动作流畅，延迟更低。只要网络跟得上就选它；大多数游戏都是按60帧设计的。"
+          }
+        }
+      }
+    },
     "ps_help_list_resolution": {
       "extractionState": "manual",
       "localizations": {
@@ -82812,6 +83137,201 @@
           "stringUnit": {
             "state": "translated",
             "value": "设置主机发送画面的分辨率：360p、720p或1080p。分辨率越高，细节越丰富，但对网络速度和解码性能的要求也越高。"
+          }
+        }
+      }
+    },
+    "ps_help_list_resolution_1280x720": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vyvážená velikost: ostrá na displeji kapesního zařízení a nenáročná na síť. Dobrá volba pro většinu Wi-Fi připojení."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine ausgewogene Größe: scharf auf einem Handheld-Bildschirm und schonend für das Netzwerk. Eine gute Wahl für die meisten Wi-Fi-Verbindungen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A balanced size: sharp on a handheld screen and easy on the network. A good choice for most Wi-Fi connections."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un tamaño equilibrado: nítido en una pantalla portátil y ligero para la red. Una buena opción para la mayoría de las conexiones Wi-Fi."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une taille équilibrée : nette sur un écran de console portable et légère pour le réseau. Un bon choix pour la plupart des connexions Wi-Fi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バランスの取れたサイズです。携帯端末の画面では十分に鮮明で、ネットワークへの負担も軽めです。ほとんどの Wi-Fi 接続におすすめです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "균형 잡힌 크기예요. 휴대용 화면에서는 선명하고 네트워크 부담도 적어요. 대부분의 Wi-Fi 연결에 적합해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um tamanho equilibrado: nítido na tela de um portátil e leve para a rede. Uma boa escolha para a maioria das conexões Wi-Fi."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Збалансований розмір: чітке зображення на екрані портативного пристрою й невелике навантаження на мережу. Добрий вибір для більшості підключень Wi-Fi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "均衡的分辨率：在掌机屏幕上足够清晰，对网络的负担也小。适合大多数Wi-Fi连接。"
+          }
+        }
+      }
+    },
+    "ps_help_list_resolution_1920x1080": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nejostřejší obraz, jaký konzole umí poslat. Vyber ho na rychlé domácí síti nebo velké obrazovce; potřebuje největší šířku pásma."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das schärfste Bild, das die Konsole senden kann. Wähle es bei einem schnellen Heimnetzwerk oder einem großen Bildschirm; es braucht die meiste Bandbreite."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sharpest picture the console can send. Pick it on a fast home network or a big screen; it needs the most bandwidth."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La imagen más nítida que puede enviar la consola. Elígela con una red doméstica rápida o en una pantalla grande; es la que más ancho de banda necesita."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’image la plus nette que la console peut envoyer. Choisis-la sur un réseau domestique rapide ou un grand écran ; elle demande le plus de bande passante."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本体から送られる最も鮮明な映像です。高速な家庭内ネットワークや大画面で使う場合に選んでください。最も多くの帯域を必要とします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔이 보낼 수 있는 가장 선명한 화면이에요. 빠른 홈 네트워크나 큰 화면에서 선택하세요. 대역폭이 가장 많이 필요해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A imagem mais nítida que o console consegue enviar. Escolha essa opção em uma rede doméstica rápida ou em uma tela grande; ela exige mais largura de banda."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найчіткіше зображення, яке може надіслати консоль. Обирай його для швидкої домашньої мережі або великого екрана; потребує найбільшої пропускної здатності."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机能发送的最清晰画面。适合高速家庭网络或大屏幕；需要的带宽最多。"
+          }
+        }
+      }
+    },
+    "ps_help_list_resolution_640x360": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nejmenší obraz, který konzole posílá. Vyber ho na slabé nebo vytížené Wi-Fi síti: detailů je málo, ale stream zůstane stabilní."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das kleinste Bild, das die Konsole sendet. Wähle es bei schwachem oder ausgelastetem Wi-Fi: Die Details sind gering, aber der Stream bleibt stabil."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The smallest picture the console sends. Pick it on a weak or busy Wi-Fi network: detail is low, but the stream stays stable."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La imagen más pequeña que envía la consola. Elígela con una red Wi-Fi débil o saturada: el detalle es bajo, pero el stream se mantiene estable."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La plus petite image envoyée par la console. Choisis-la sur un réseau Wi-Fi faible ou encombré : les détails sont réduits, mais le stream reste stable."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本体から送られる最小の映像サイズです。Wi-Fi が弱い、または混雑している場合に選んでください。精細さは低くなりますが、ストリームは安定します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔이 보내는 가장 작은 화면이에요. Wi-Fi 신호가 약하거나 혼잡할 때 선택하세요. 선명도는 낮지만 스트림이 안정적으로 유지돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A menor imagem que o console envia. Escolha essa opção em uma rede Wi-Fi fraca ou congestionada: os detalhes são poucos, mas a transmissão fica estável."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найменше зображення, яке надсилає консоль. Обирай його в слабкій або перевантаженій мережі Wi-Fi: деталізація низька, зате стрім залишається стабільним."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机发送的最低分辨率。适合信号弱或拥挤的Wi-Fi网络：细节较少，但串流保持稳定。"
           }
         }
       }
@@ -82942,6 +83462,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "设置主机编码画面所用的编解码器：HEVC或H.264。"
+          }
+        }
+      }
+    },
+    "ps_help_video_format_forceh265": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC dává lepší obraz při stejné šířce pásma a je nutný pro HDR. Nejlepší volba, když toto zařízení HEVC dekóduje dobře."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC liefert bei gleicher Bandbreite ein besseres Bild und ist für HDR erforderlich. Die beste Wahl, wenn dieses Gerät HEVC gut decodiert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC gives a better picture for the same bandwidth and is needed for HDR. The best choice when this device decodes HEVC well."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC ofrece mejor imagen con el mismo ancho de banda y es necesario para HDR. La mejor opción si este dispositivo decodifica bien HEVC."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC offre une meilleure image pour la même bande passante et est nécessaire pour le HDR. Le meilleur choix si cet appareil décode bien le HEVC."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC は同じ帯域でより高画質な映像を提供し、HDR にも必要です。このデバイスが HEVC を問題なくデコードできる場合に最適です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC는 같은 대역폭에서 더 좋은 화질을 제공하며, HDR에 필요해요. 이 기기가 HEVC를 잘 디코딩한다면 가장 좋은 선택이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O HEVC oferece uma imagem melhor com a mesma largura de banda e é necessário para HDR. A melhor escolha quando este dispositivo decodifica bem o HEVC."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC дає краще зображення за тієї ж пропускної здатності й потрібен для HDR. Найкращий вибір, якщо цей пристрій добре декодує HEVC."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC在相同带宽下画质更好，HDR也必须使用它。本设备能流畅解码HEVC时的最佳选择。"
+          }
+        }
+      }
+    },
+    "ps_help_video_format_neverh265": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264 funguje s každým dekodérem. Vyber ho, pokud se HEVC na tomto zařízení seká nebo ukazuje chyby; potřebuje větší šířku pásma a nepodporuje HDR."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264 funktioniert mit jedem Decoder. Wähle es, wenn HEVC auf diesem Gerät ruckelt oder Fehler zeigt; es braucht mehr Bandbreite und unterstützt kein HDR."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264 works with every decoder. Pick it if HEVC stutters or shows errors on this device; it needs more bandwidth and has no HDR."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264 funciona con cualquier decodificador. Elígelo si HEVC da tirones o muestra errores en este dispositivo; necesita más ancho de banda y no admite HDR."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264 fonctionne avec tous les décodeurs. Choisis-le si HEVC saccade ou affiche des erreurs sur cet appareil ; il demande plus de bande passante et ne gère pas le HDR."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264 はすべてのデコーダーで動作します。このデバイスで HEVC がカクついたりエラーが出たりする場合に選んでください。より多くの帯域が必要で、HDR には対応していません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264는 모든 디코더에서 작동해요. 이 기기에서 HEVC가 끊기거나 오류가 나면 선택하세요. 대역폭이 더 많이 필요하고 HDR은 지원하지 않아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O H.264 funciona com qualquer decodificador. Escolha essa opção se o HEVC travar ou apresentar erros neste dispositivo; ele exige mais largura de banda e não tem HDR."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264 працює з будь-яким декодером. Обирай його, якщо HEVC на цьому пристрої підвисає чи показує помилки; потребує більшої пропускної здатності й не підтримує HDR."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264兼容所有解码器。如果HEVC在本设备上卡顿或出错，可以选它；它需要更多带宽，且不支持HDR。"
           }
         }
       }
@@ -87502,7 +88152,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konzole si datový tok volí sama: při ztrátě paketů ho sníží a pak zase zvýší. Vypnuto: drží se pevný datový tok níže."
+            "value": "Konzole si bitrate volí sama: při ztrátě paketů ho sníží a pak zase zvýší. Vypnuto: drží se pevný bitrate."
           }
         },
         "de": {
@@ -87567,7 +88217,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatický datový tok"
+            "value": "Automatický bitrate"
           }
         },
         "de": {
@@ -88672,7 +89322,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "V síti označené jako měřená (mobilní data, hotspot) si konzole volí datový tok sama, nejvýš do datového toku pro měřené sítě, a při potížích sítě ho sníží. Vypnuto: pevný datový tok, nejvýš do této hodnoty. Ostatní sítě se řídí Automatickým datovým tokem."
+            "value": "V síti označené jako měřená (mobilní data, hotspot) si konzole volí bitrate sama, nejvýš do bitratu pro měřené sítě, a při potížích sítě ho sníží. Vypnuto: pevný bitrate, nejvýš do této hodnoty. Ostatní sítě se řídí Automatickým bitratem."
           }
         },
         "de": {
@@ -88737,7 +89387,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatický datový tok v měřených sítích"
+            "value": "Automatický bitrate v měřených sítích"
           }
         },
         "de": {
@@ -88802,7 +89452,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nejvyšší datový tok streamu z PlayStationu v síti označené jako měřená (mobilní data, hotspot), doma i přes internet. Nižší hodnota spotřebuje méně dat. 5 Mbps je asi 2,3 GB za hodinu."
+            "value": "Nejvyšší bitrate streamu z PlayStationu v síti označené jako měřená (mobilní data, hotspot), doma i přes internet. Nižší hodnota spotřebuje méně dat. 5 Mbps je asi 2,3 GB za hodinu."
           }
         },
         "de": {
@@ -89062,61 +89712,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tato nastavení platí pro každý stream z PlayStation. Nastavení pro PC zůstávají beze změny."
+            "value": "Tahle nastavení platí pro každý stream z PlayStation. Globální volby jsou stejné na všech platformách."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Einstellungen gelten für jeden PlayStation-Stream. Deine PC-Einstellungen bleiben unverändert."
+            "value": "Diese Einstellungen gelten für jeden PlayStation-Stream. Globale sind auf allen Plattformen gleich."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These settings apply to every PlayStation stream. Your PC settings stay as they are."
+            "value": "PlayStation streams use these settings. A global one is the same on every platform."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estos ajustes se aplican a cada transmisión de PlayStation. Los ajustes de tus PC no cambian."
+            "value": "Estos ajustes se aplican a cada stream de PlayStation. Los globales son iguales en todas las plataformas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ces paramètres s'appliquent à chaque stream PlayStation. Les paramètres de tes PC restent inchangés."
+            "value": "Ces réglages valent pour chaque stream PlayStation. Les globaux sont identiques sur toutes les plateformes."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この設定はすべての PlayStation ストリームに適用されます。PC の設定は変わりません。"
+            "value": "この設定はすべての PlayStation ストリームに適用されます。共通の設定はどのプラットフォームでも同じです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 설정은 모든 PlayStation 스트림에 적용돼요. PC 설정은 그대로예요."
+            "value": "이 설정은 모든 PlayStation 스트림에 적용돼요. 공통 설정은 모든 플랫폼에서 같아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estas configurações valem para toda transmissão do PlayStation. As configurações dos seus PCs não mudam."
+            "value": "Estes ajustes valem para todo stream do PlayStation. Os globais são iguais em todas as plataformas."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ці налаштування діють для кожної трансляції з PlayStation. Налаштування ПК не змінюються."
+            "value": "Ці налаштування діють для кожної трансляції з PlayStation. Спільні однакові на всіх платформах."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这些设置适用于每次 PlayStation 串流。电脑的设置保持不变。"
+            "value": "这些设置适用于每次 PlayStation 串流。全局设置在所有平台上相同。"
           }
         }
       }
@@ -89511,136 +90161,6 @@
         }
       }
     },
-    "ps_settings_tab_network": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Síť"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Netzwerk"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Network"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Red"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réseau"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ネットワーク"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "네트워크"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rede"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Мережа"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "网络"
-          }
-        }
-      }
-    },
-    "ps_settings_tab_picture": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obraz"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Picture"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Imagen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Image"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "映像"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Imagem"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Зображення"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面"
-          }
-        }
-      }
-    },
     "ps_settings_title": {
       "extractionState": "manual",
       "localizations": {
@@ -89842,7 +90362,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pevný datový tok může jít až na 100 Mbit/s. PS5 neposílá víc než asi 100 Mbit/s a často posílá méně, než si řekneš. Vypnuto: pevný datový tok zůstane na 50 Mbit/s nebo méně."
+            "value": "Pevný bitrate může jít až na 100 Mbit/s. PS5 neposílá víc než asi 100 Mbit/s a často posílá méně, než si řekneš. Vypnuto: pevný bitrate zůstane na 50 Mbit/s nebo méně."
           }
         },
         "de": {
@@ -89907,7 +90427,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odemknout datový tok až na 100 Mbit/s"
+            "value": "Odemknout bitrate až na 100 Mbit/s"
           }
         },
         "de": {
@@ -92312,61 +92832,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Záznam se nenahrál (%1$@) a nepodařilo se ho ani uložit. Sdílej ho v Nastavení → O aplikaci → Informace pro ladění."
+            "value": "Záznam se nenahrál (%1$@) a nepodařilo se ho ani uložit. Sdílej ho v Nastavení → O aplikaci → Diagnostika."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Protokoll wurde nicht hochgeladen (%1$@) und ließ sich auch nicht speichern. Teile es über Einstellungen → Über → Debug-Info."
+            "value": "Das Protokoll wurde nicht hochgeladen (%1$@) und ließ sich auch nicht speichern. Teile es über Einstellungen → Über → Diagnose."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The log was not uploaded (%1$@) and could not be saved. Share it from Settings → About → Debug info."
+            "value": "The log was not uploaded (%1$@) and could not be saved. Share it from Settings → About → Diagnostics."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se subió el registro (%1$@) y tampoco se pudo guardar. Compártelo desde Ajustes → Acerca de → Información de depuración."
+            "value": "No se subió el registro (%1$@) y tampoco se pudo guardar. Compártelo desde Ajustes → Acerca de → Diagnóstico."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le journal n’a pas été envoyé (%1$@) et n’a pas pu être enregistré. Partage-le depuis Réglages → À propos → Infos de débogage."
+            "value": "Le journal n’a pas été envoyé (%1$@) et n’a pas pu être enregistré. Partage-le depuis Réglages → À propos → Diagnostic."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログをアップロードできず（%1$@）、保存もできませんでした。設定 → バージョン情報 → デバッグ情報から共有してください。"
+            "value": "ログをアップロードできず（%1$@）、保存もできませんでした。設定 → バージョン情報 → 診断から共有してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "로그를 업로드하지 못했고(%1$@) 저장도 하지 못했어요. 설정 → 정보 → 디버그 정보에서 공유해 주세요."
+            "value": "로그를 업로드하지 못했고(%1$@) 저장도 하지 못했어요. 설정 → 정보 → 진단에서 공유해 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O log não foi enviado (%1$@) e também não pôde ser salvo. Compartilhe-o em Configurações → Sobre → Informações de depuração."
+            "value": "O log não foi enviado (%1$@) e também não pôde ser salvo. Compartilhe-o em Configurações → Sobre → Diagnóstico."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Журнал не надіслано (%1$@), і його не вдалося зберегти. Поділися ним у Налаштування → Про застосунок → Налагодження."
+            "value": "Журнал не надіслано (%1$@), і його не вдалося зберегти. Поділися ним у Налаштування → Про застосунок → Діагностика."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "日志未能上传（%1$@），也无法保存。请在 设置 > 关于 > 调试信息 中分享。"
+            "value": "日志未能上传（%1$@），也无法保存。请在 设置 > 关于 > 诊断 中分享。"
           }
         }
       }
@@ -94837,6 +95357,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@（不可用）"
+          }
+        }
+      }
+    },
+    "settings_console_add_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otevře hledání konzole, stejně jako první dlaždice na úvodní obrazovce."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet die Suche nach einer Konsole, wie die erste Kachel auf dem Startbildschirm."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the search for a console, like the first tile on the start screen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre la búsqueda de una consola, como el primer mosaico de la pantalla de inicio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre la recherche d'une console, comme la première tuile de l'écran d'accueil."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スタート画面の最初のタイルと同じように、本体の検索を開きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작 화면의 첫 번째 타일처럼 콘솔 검색을 열어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre a busca por um console, como o primeiro bloco da tela inicial."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкриває пошук консолі, як перша плитка на початковому екрані."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开主机搜索，与开始画面的第一个磁贴相同。"
           }
         }
       }
@@ -97729,136 +98314,6 @@
         }
       }
     },
-    "settings_native_based_description": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uvádí open-source projekty pro streamování her, na kterých je aplikace DELOS založena. Jejich kód je šířen pod licencí GNU General Public License verze 3."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nennt die Open-Source-Game-Streaming-Projekte, auf denen DELOS basiert. Ihr Code wird unter der GNU General Public License Version 3 verbreitet."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Identifies the open-source game-streaming projects DELOS is based on. Their code is distributed under the GNU General Public License version 3."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indica los proyectos de streaming de juegos de código abierto en los que se basa DELOS. Su código se distribuye bajo la Licencia Pública General de GNU versión 3."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indique les projets open source de streaming de jeux sur lesquels repose l'app DELOS. Leur code est distribué sous la licence publique générale GNU version 3."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DELOS のベースとなっているオープンソースのゲームストリーミングプロジェクトを示します。これらのコードは GNU General Public License バージョン3 の下で配布されています。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DELOS 의 기반이 된 오픈 소스 게임 스트리밍 프로젝트를 안내해요. 해당 코드는 GNU 일반 공중 사용 허가서 버전 3에 따라 배포돼요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Identifica os projetos de código aberto de streaming de jogos em que o app DELOS se baseia. O código deles é distribuído sob a GNU General Public License versão 3."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вказує проєкти з відкритим кодом для стрімінгу ігор, на яких базується застосунок DELOS. Їхній код поширюється за ліцензією GNU General Public License версії 3."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "列出 DELOS 所基于的开源游戏串流项目。其代码依据GNU通用公共许可证第3版发布。"
-          }
-        }
-      }
-    },
-    "settings_native_based_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vychází z"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Basiert auf"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Based on"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Basado en"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Basé sur"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ベース"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "기반"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Baseado em"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Створено на основі"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "基于"
-          }
-        }
-      }
-    },
     "settings_native_choose_artwork_description": {
       "extractionState": "manual",
       "localizations": {
@@ -98450,61 +98905,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zaznamenává nedávné události a chyby do malého místního logu pro řešení problémů. Nic se automaticky neodesílá. Vypnutím se přestanou ukládat nové záznamy; log můžeš v případě potřeby sdílet sám v Informacích pro ladění."
+            "value": "Zaznamenává nedávné události a chyby do malého místního logu pro řešení problémů. Nic se automaticky neodesílá. Vypnutím se přestanou ukládat nové záznamy; log můžeš v případě potřeby sdílet pomocí řádků níž."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeichnet aktuelle Ereignisse und Fehler zur Fehlersuche in einem kleinen lokalen Protokoll auf. Nichts wird automatisch hochgeladen. Wenn du das ausschaltest, kommen keine neuen Einträge hinzu. Teile ein Protokoll bei Bedarf selbst über die Debug-Infos."
+            "value": "Zeichnet aktuelle Ereignisse und Fehler zur Fehlersuche in einem kleinen lokalen Protokoll auf. Nichts wird automatisch hochgeladen. Wenn du das ausschaltest, kommen keine neuen Einträge hinzu. Teile ein Protokoll bei Bedarf selbst über die Zeilen darunter."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Records recent events and errors in a small local log for troubleshooting. Nothing is uploaded automatically. Turning this off stops new entries; share a log yourself from Debug info when needed."
+            "value": "Records recent events and errors in a small local log for troubleshooting. Nothing is uploaded automatically. Turning this off stops new entries; share a log yourself with the rows below when needed."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarda eventos y errores recientes en un pequeño registro local para solucionar problemas. No se sube nada automáticamente. Al desactivarlo se dejan de añadir entradas; comparte tú un registro desde Información de depuración cuando lo necesites."
+            "value": "Guarda eventos y errores recientes en un pequeño registro local para solucionar problemas. No se sube nada automáticamente. Al desactivarlo se dejan de añadir entradas; comparte tú un registro con las filas de abajo cuando lo necesites."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistre les événements et erreurs récents dans un petit journal local pour le dépannage. Rien n'est envoyé automatiquement. Désactiver cette option arrête les nouvelles entrées ; partage toi-même un journal depuis Infos de débogage si besoin."
+            "value": "Enregistre les événements et erreurs récents dans un petit journal local pour le dépannage. Rien n'est envoyé automatiquement. Désactiver cette option arrête les nouvelles entrées ; partage toi-même un journal avec les lignes ci-dessous si besoin."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "トラブルシューティング用に、最近のイベントとエラーを小さなローカルログに記録します。自動でアップロードされることはありません。オフにすると新しい記録は止まります。必要なときはデバッグ情報からログを共有してください。"
+            "value": "トラブルシューティング用に、最近のイベントとエラーを小さなローカルログに記録します。自動でアップロードされることはありません。オフにすると新しい記録は止まります。必要なときは下の項目からログを共有してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "문제 해결을 위해 최근 이벤트와 오류를 작은 로컬 로그에 기록해요. 자동으로 업로드되는 것은 없어요. 끄면 새 항목이 기록되지 않아요. 필요할 때 디버그 정보에서 직접 로그를 공유하세요."
+            "value": "문제 해결을 위해 최근 이벤트와 오류를 작은 로컬 로그에 기록해요. 자동으로 업로드되는 것은 없어요. 끄면 새 항목이 기록되지 않아요. 필요할 때 아래 항목에서 직접 로그를 공유하세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Registra eventos e erros recentes em um pequeno log local para solução de problemas. Nada é enviado automaticamente. Desativar impede novos registros; compartilhe um log você mesmo em Informações de depuração quando precisar."
+            "value": "Registra eventos e erros recentes em um pequeno log local para solução de problemas. Nada é enviado automaticamente. Desativar impede novos registros; compartilhe um log você mesmo pelas linhas abaixo quando precisar."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Записує недавні події та помилки в невеликий локальний журнал для усунення проблем. Нічого не надсилається автоматично. Вимкнення зупиняє нові записи; за потреби поділися журналом сам у розділі «Інформація для налагодження»."
+            "value": "Записує недавні події та помилки в невеликий локальний журнал для усунення проблем. Нічого не надсилається автоматично. Вимкнення зупиняє нові записи; за потреби поділися журналом сам за допомогою рядків нижче."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将近期事件和错误记录到一个小型本地日志中，用于排查问题。不会自动上传任何内容。关闭后将停止记录新条目；需要时可在调试信息中自行分享日志。"
+            "value": "将近期事件和错误记录到一个小型本地日志中，用于排查问题。不会自动上传任何内容。关闭后将停止记录新条目；需要时可用下方各项自行分享日志。"
           }
         }
       }
@@ -103709,67 +104164,67 @@
         }
       }
     },
-    "settings_native_section_paired_pcs": {
+    "settings_native_section_paired_devices": {
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spárovaná PC"
+            "value": "Spárovaná zařízení"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gekoppelte PCs"
+            "value": "Gekoppelte Geräte"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paired PCs"
+            "value": "Paired devices"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC emparejados"
+            "value": "Dispositivos emparejados"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC associés"
+            "value": "Appareils associés"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ペアリング済みのPC"
+            "value": "ペアリング済みのデバイス"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "페어링된 PC"
+            "value": "페어링된 기기"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "PCs pareados"
+            "value": "Dispositivos pareados"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Спарені ПК"
+            "value": "Спарені пристрої"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已配对的 PC"
+            "value": "已配对的设备"
           }
         }
       }
@@ -109118,71 +109573,6 @@
         }
       }
     },
-    "settings_page_gyroscope_console_help": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Míření pohybem tohoto zařízení."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zielen durch Bewegen dieses Geräts."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aiming by moving this device."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apuntar moviendo este dispositivo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser en bougeant cet appareil."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この端末を動かして狙います。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 기기를 움직여 조준해요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mirar movendo este dispositivo."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Прицілювання рухом цього пристрою."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通过移动本设备来瞄准。"
-          }
-        }
-      }
-    },
     "settings_page_gyroscope_help": {
       "extractionState": "manual",
       "localizations": {
@@ -109309,6 +109699,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "键盘"
+          }
+        }
+      }
+    },
+    "settings_page_keyboard_console_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klávesnice na obrazovce."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Bildschirmtastatur."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The on-screen keyboard."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El teclado en pantalla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le clavier à l'écran."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面上のキーボードです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 키보드예요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teclado na tela."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Екранна клавіатура."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕键盘。"
           }
         }
       }
@@ -110678,71 +111133,6 @@
         }
       }
     },
-    "settings_page_rumble_console_help": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vibrace ze hry v gamepadu a v tomto zařízení."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spielvibration im Gamepad und in diesem Gerät."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Game rumble in the gamepad and in this device."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La vibración del juego en el mando y en este dispositivo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les vibrations du jeu dans la manette et dans cet appareil."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コントローラーとこの端末でのゲームの振動。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "게임패드와 이 기기의 게임 진동이에요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A vibração do jogo no controle e neste dispositivo."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ігрова вібрація в контролері та в цьому пристрої."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手柄和本设备上的游戏震动。"
-          }
-        }
-      }
-    },
     "settings_page_rumble_gamepad_help": {
       "extractionState": "manual",
       "localizations": {
@@ -111064,6 +111454,1176 @@
           "stringUnit": {
             "state": "translated",
             "value": "原生竖屏（%1$@）"
+          }
+        }
+      }
+    },
+    "settings_scope_copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@ i pro %3$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@ auch für %3$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@ for %3$@ too"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@ también para %3$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ : %2$@ aussi pour %3$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@ を %3$@ でも使います"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@, %3$@에도 적용"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@ também para %3$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@ і для %3$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：%2$@，也用于 %3$@"
+          }
+        }
+      }
+    },
+    "settings_scope_everywhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použít všude"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überall verwenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use everywhere"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar en todas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser partout"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてで使う"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모두에 적용"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar em todas"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Застосувати всюди"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部使用"
+          }
+        }
+      }
+    },
+    "settings_scope_for": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Platí pro %1$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gilt für %1$@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to %1$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale para %1$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valable pour %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ に適用されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "적용 대상: %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale para %1$@."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Діє для: %1$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适用于 %1$@。"
+          }
+        }
+      }
+    },
+    "settings_scope_global": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Globální"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Global"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Global"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Global"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Global"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共通"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공통"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Global"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спільне"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全局"
+          }
+        }
+      }
+    },
+    "settings_scope_has_own": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ má svoji hodnotu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat einen eigenen Wert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ has its own value."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ tiene su propio valor."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ a sa propre valeur."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ には別の値があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에는 자체 값이 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ tem o próprio valor."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ має власне значення."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 有自己的值。"
+          }
+        }
+      }
+    },
+    "settings_scope_have_own": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ mají svoji hodnotu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ haben eigene Werte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ have their own values."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ tienen sus propios valores."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ont leurs propres valeurs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ にはそれぞれ別の値があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에는 각각 자체 값이 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ têm os próprios valores."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ мають власні значення."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 各有自己的值。"
+          }
+        }
+      }
+    },
+    "settings_scope_hold": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podržením {A} ji použiješ i tam."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halte {A}, um ihn auch dort zu verwenden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold {A} to use it there too."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén {A} para usarlo también allí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintiens {A} pour l'y utiliser aussi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{A} を長押しすると、そこでも使えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{A}를 길게 누르면 거기에도 적용돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segure {A} para usar lá também."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Утримуй {A}, щоб застосувати його й там."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按住 {A} 可在那里也使用。"
+          }
+        }
+      }
+    },
+    "settings_scope_hold_touch": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podržením řádku ji použiješ i tam."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halte die Zeile, um ihn auch dort zu verwenden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold the row to use it there too."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsada la fila para usarlo también allí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintiens la ligne pour l'y utiliser aussi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行を長押しすると、そこでも使えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "행을 길게 누르면 거기에도 적용돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segure a linha para usar lá também."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Утримуй рядок, щоб застосувати його й там."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按住此行可在那里也使用。"
+          }
+        }
+      }
+    },
+    "settings_scope_mixed": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Něco platí jen pro %1$@, něco pro všechny."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manches gilt nur für %1$@, manches für alle Plattformen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of it applies only to %1$@, some to every platform."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una parte vale solo para %1$@ y otra para todas las plataformas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une partie vaut seulement pour %1$@, une autre pour toutes les plateformes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ だけの設定と、すべてのプラットフォーム共通の設定があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일부는 %1$@에만, 일부는 모든 플랫폼에 적용돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma parte vale só para %1$@ e outra para todas as plataformas."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дещо діє лише для %1$@, дещо для всіх платформ."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分仅适用于 %1$@，部分适用于所有平台。"
+          }
+        }
+      }
+    },
+    "settings_scope_now": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "teď %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jetzt %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "now %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ahora %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "actuellement %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在 %1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agora %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "зараз %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前 %1$@"
+          }
+        }
+      }
+    },
+    "settings_scope_nowhere_else": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jinde tahle volba není."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die anderen Plattformen haben diese Einstellung nicht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other platforms do not have this setting."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las otras plataformas no tienen este ajuste."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les autres plateformes n'ont pas ce réglage."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのプラットフォームにこの設定はありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 플랫폼에는 이 설정이 없어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As outras plataformas não têm este ajuste."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На інших платформах цього налаштування немає."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他平台没有此设置。"
+          }
+        }
+      }
+    },
+    "settings_scope_only_for": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Platí jen pro %1$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gilt nur für %1$@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies only to %1$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale solo para %1$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valable seulement pour %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ だけに適用されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에만 적용돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale só para %1$@."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Діє лише для %1$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅适用于 %1$@。"
+          }
+        }
+      }
+    },
+    "settings_scope_only_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je jen v nastavení %1$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur in den %1$@-Einstellungen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only in the %1$@ settings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo en los ajustes de %1$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement dans les réglages %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の設定だけにあります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 설정에만 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só nas configurações do %1$@."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лише в налаштуваннях %1$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在 %1$@ 设置中。"
+          }
+        }
+      }
+    },
+    "settings_scope_refuses": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ nenabízí %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ bietet %2$@ nicht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ does not offer %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ no ofrece %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ne propose pas %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ では %2$@ を選べません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에서는 %2$@ 선택 불가"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ não oferece %2$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ не пропонує %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 不提供 %2$@"
+          }
+        }
+      }
+    },
+    "settings_scope_same_for": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stejné pro %1$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gleich für %1$@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The same for %1$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Igual para %1$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identique pour %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ で同じです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모두 같아요: %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Igual para %1$@."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Однаково для: %1$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 相同。"
+          }
+        }
+      }
+    },
+    "settings_scope_three": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ i %3$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ und %3$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ and %3$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ y %3$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ et %3$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@、%2$@、%3$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@, %3$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ e %3$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ і %3$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@、%2$@ 和 %3$@"
+          }
+        }
+      }
+    },
+    "settings_scope_two": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ a %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ und %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ y %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ et %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ と %2$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ e %2$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ і %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 和 %2$@"
+          }
+        }
+      }
+    },
+    "settings_scope_use_for": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použít %1$@ i pro"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ auch verwenden für"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use %1$@ also for"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar %1$@ también para"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser %1$@ aussi pour"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ をほかでも使う"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 함께 적용할 곳"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar %1$@ também para"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Застосувати %1$@ і для"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 也用于"
           }
         }
       }
@@ -119471,61 +121031,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Záznam se nepodařilo uložit. Sdílej ho v Nastavení → O aplikaci → Informace pro ladění."
+            "value": "Záznam se nepodařilo uložit. Sdílej ho v Nastavení → O aplikaci → Diagnostika."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Protokoll konnte nicht gespeichert werden. Teile es über Einstellungen → Über → Debug-Info."
+            "value": "Das Protokoll konnte nicht gespeichert werden. Teile es über Einstellungen → Über → Diagnose."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The log could not be saved. Share it from Settings → About → Debug info."
+            "value": "The log could not be saved. Share it from Settings → About → Diagnostics."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se pudo guardar el registro. Compártelo desde Ajustes → Acerca de → Información de depuración."
+            "value": "No se pudo guardar el registro. Compártelo desde Ajustes → Acerca de → Diagnóstico."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impossible d’enregistrer le journal. Partage-le depuis Réglages → À propos → Infos de débogage."
+            "value": "Impossible d’enregistrer le journal. Partage-le depuis Réglages → À propos → Diagnostic."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログを保存できませんでした。設定 → バージョン情報 → デバッグ情報から共有してください。"
+            "value": "ログを保存できませんでした。設定 → バージョン情報 → 診断から共有してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "로그를 저장하지 못했어요. 설정 → 정보 → 디버그 정보에서 공유해 주세요."
+            "value": "로그를 저장하지 못했어요. 설정 → 정보 → 진단에서 공유해 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não foi possível salvar o log. Compartilhe-o em Configurações → Sobre → Informações de depuração."
+            "value": "Não foi possível salvar o log. Compartilhe-o em Configurações → Sobre → Diagnóstico."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не вдалося зберегти журнал. Поділися ним у Налаштування → Про застосунок → Налагодження."
+            "value": "Не вдалося зберегти журнал. Поділися ним у Налаштування → Про застосунок → Діагностика."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法保存日志。请在 设置 > 关于 > 调试信息 中分享。"
+            "value": "无法保存日志。请在 设置 > 关于 > 诊断 中分享。"
           }
         }
       }
@@ -123956,7 +125516,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cílový datový tok"
+            "value": "Cílový bitrate"
           }
         },
         "de": {

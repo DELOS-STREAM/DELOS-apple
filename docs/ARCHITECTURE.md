@@ -976,7 +976,7 @@ the screen's potential EDR value; tvOS: HDR10 among the system's HDR modes; HLG 
 Android requires `HDR_TYPE_HDR10`). Settings → Stream → Video shows Android's "Enable HDR" row right under the codec (`checkbox_enable_hdr`,
 also an app override) only with both, as Android hides it without an HDR10 display or a Main10 decoder, and also while it
 is stored as on, so it can be switched off; its stored value never changes the request on a device without them. The
-PlayStation settings follow the same rule (`PlayStationSettingsScreen.shows`), and a console is asked for HDR only with
+PlayStation settings follow the same rule (`ConsoleRows`), and a console is asked for HDR only with
 both (`PlayStationStreamTarget.request`). `StreamPlan` then adds HEVC Main10 (HDR implies HEVC) and, with AV1
 chosen, AV1 Main 10 to the formats and sends `hdr: true` in the launch request; the H.264 choice stays SDR. **Metadata**: while
 the host's HDR mode is on, each key frame reads `LiGetHdrMetadata` (`DelosCommonGetHdrMetadata`, a flat C copy because Swift
@@ -3021,6 +3021,13 @@ sends `LiSendEmptyPayload` every 20 ms from 1 s after the connection (`StreamSes
 on the US layout (`TypedKeys`, text only for a character without one), and a fractional `custom_refresh_rate` is its own
 choice next to the whole rates (`StreamSettings.customFrameRateChosen`) that launches at the exact rate.
 
+### One settings screen for every platform
+
+`SettingsScreen` shows the settings of a PC, a PlayStation and an XBOX with the same tabs, sections and pages (`SettingsSections`, `ControlsPages`). Each side
+shows the rows it has: `SettingScopes` says of every row on which side it is and whether its value is global or the side's own. A new row needs an entry there.
+A console's side has no Covers, and only an XBOX has an Account. What a console's own rows show and do is in `ConsoleSettings` and `ConsoleRows`; the rows a PC
+has too are made by `StreamSettingsForm` over the console's settings, and only what changed is written back. Debug info has its row in a Debug build only.
+
 ### Rows every platform shares
 
 Camera cutout, Ignore benchmark limits, the statistics' size and corner, Several gamepads and the system keyboard have one value for a PC, a PlayStation
@@ -4430,7 +4437,7 @@ Pro XL whose haptics are open, rumble on) gets the units and skips the levels; e
 Classic motor commands stay plain rumble. The Mac (`KishiHIDHaptics`) and the iPad (`KishiDriverHaptics` →
 `KishiDriverOutput`) hand the units to their `RazerHapticsStream` (`playWaveform`), which owns a `SensaAnalyser` and
 asks it for each 30 ms frame on its tick, under its lock. On a console stream with a Kishi V3 Pro XL connected, the Rumble
-feel row is left out of the PlayStation settings (`PlayStationSettingsScreen.shows(_:sensa:)`) and of the stream menu,
+feel row is left out of the PlayStation settings (`ConsoleRows.sensa`) and of the stream menu,
 since the presets do not shape the waveform; the controller rumble strength stays, and so does the pad's own strength
 (Razer button with L1/R1). PC streams keep the presets: their rumble is two levels on every pad.
 
