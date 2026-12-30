@@ -804,20 +804,21 @@ package final class XboxLiveLibrary: XboxLibrary {
         }
     }
 
-    package func facts(_ id: String) async -> CloudFacts? { await own { [self] in try await factsOf(id) } }
+    package func facts(_ id: String, early: @escaping @MainActor @Sendable (CloudFacts?) -> Void) async -> CloudFacts? {
+        await own { [self] in try await factsOf(id, early) }
+    }
 
-    private func factsOf(_ id: String) async throws -> CloudFacts? {
+    private func factsOf(_ id: String, _ early: @escaping @MainActor @Sendable (CloudFacts?) -> Void) async throws -> CloudFacts? {
         guard let game = state.byID[id] else { return nil }
         // The record names the studio and the year, which tell two games of one name apart
         guard let record = try await record(id) else { return nil }
         let facts = parts.facts
-        let ask: @Sendable () async -> CloudFacts? = { [self] in await facts.of(record) { await self.english(game) } }
         // Kept facts at once; what is due is asked for behind them and shows the next time
-        if let kept = await facts.kept(record) {
-            _ = start { await ask() }
+        if let kept = await facts.kept(record), await !facts.busy(record) {
+            _ = start { [self] in await facts.of(record) { await self.english(game) } }
             return kept
         }
-        return await ask()
+        return await facts.of(record, early: { found in Task { @MainActor in early(found) } }) { [self] in await english(game) }
     }
 
     /// The sources know the English names; some games have another one here ("Zaklínač 3").

@@ -142,18 +142,23 @@ package final class XboxLibraryFake: XboxLibrary {
             trailers: (0..<n % 3).map { CloudTrailer(title: "\(game.name): ukázka \($0 + 1)", stream: "https://example.com/\(n)-\($0).m3u8", poster: "fake:\(n):trailer\($0)") })
     }
 
-    package func facts(_ id: String) async -> CloudFacts? {
+    package func facts(_ id: String, early: @escaping @MainActor @Sendable (CloudFacts?) -> Void) async -> CloudFacts? {
         // As in life: some time after the page is there
         await Self.rest(1_500)
         guard let n = index(id), name != "bare", name != "offline" else { return nil }
         // As in life: some have no match, some only one of the three
-        return switch n % 6 {
+        let found: CloudFacts? = switch n % 6 {
         case 4: nil
         case 5: CloudFacts(beatMinutes: 312)
         case 3: CloudFacts(players: CloudScore(percent: 71, count: 24))
         default: CloudFacts(critics: CloudScore(percent: 70 + n * 7 % 27, count: 12 + n % 40), players: CloudScore(percent: 64 + n * 5 % 33, count: 180 + n * 131 % 9_000),
                             beatMinutes: 95 + n * 347 % 5_400)
         }
+        var rated = found
+        rated?.beatMinutes = nil
+        early(rated)
+        await Self.rest(1_500)
+        return found
     }
 
     package func played(_ id: String) -> CloudPlayTime? {

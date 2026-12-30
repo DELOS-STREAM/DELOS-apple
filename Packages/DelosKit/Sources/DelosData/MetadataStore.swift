@@ -33,6 +33,8 @@ public actor MetadataStore {
     private let network = MetadataRequestGate()
     private var states: [String: GameMetadataState] = [:]
     private var pending: [String: Pending] = [:]
+    /// Who waits for the details of a record, by its key, before the rest of its lookup.
+    private var awaiting: [String: [UUID: @Sendable (GameMetadata) -> Void]] = [:]
 
     public init(providers: any MetadataProviders = HTTPMetadataProviders(), cache: DiskCache? = nil,
                 now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }) {
@@ -87,8 +89,17 @@ public actor MetadataStore {
         try await operation(key: game.key, coalesce: true) { try await self.refresh(game, force: force) }
     }
 
-    /// The record of [game]: from the device, looked up or refreshed when that is due, and with the matched entry's details.
-    package func record(_ game: MetadataSubject) async -> GameMetadata? {
+    /// The record of [game]: from the device, looked up or refreshed when that is due, and with the matched entry's details. [early] is told the record as
+    /// soon as its details are answered, also when another caller asked for them: the time to beat may take seconds longer.
+    package func record(_ game: MetadataSubject, early: @escaping @Sendable (GameMetadata) -> Void = { _ in }) async -> GameMetadata? {
+        let id = UUID()
+        awaiting[game.key, default: [:]][id] = early
+        defer {
+            awaiting[game.key]?[id] = nil
+            if awaiting[game.key]?.isEmpty == true { awaiting[game.key] = nil }
+        }
+        _ = await state(key: game.key)
+        tellDetails(key: game.key)
         _ = try? await lookup(game, force: false)
         _ = await details(key: game.key)
         return states[game.key]?.data
@@ -96,6 +107,15 @@ public actor MetadataStore {
 
     /// What the device has of [game], however old.
     package func kept(_ game: MetadataSubject) async -> GameMetadata? { await state(key: game.key).data }
+
+    /// Whether [game] is being looked up right now, so that what is kept of it may still be a part.
+    package func busy(_ game: MetadataSubject) -> Bool { states[game.key]?.loading == true }
+
+    /// Tells those who wait for them that the details are there, or that they failed; once each.
+    private func tellDetails(key: String) {
+        guard let data = states[key]?.data, data.detailsUpdatedAt > 0 || data.detailsFailedAt > 0 else { return }
+        for one in awaiting.removeValue(forKey: key)?.values ?? [:].values { one(data) }
+    }
 
     /// Nothing of any game stays, in memory or on the device.
     package func forget() async {
@@ -157,7 +177,23 @@ public actor MetadataStore {
         }
         try? await persist(data, key: key)
         states[key]?.data = data
+        tellDetails(key: key)
         return data.details
+    }
+
+    /// [data] with its entry's details as the provider has them now, or with the time it failed.
+    private func withDetails(_ data: GameMetadata, _ candidate: MetadataCandidate) async throws -> GameMetadata {
+        var data = data
+        do {
+            let fetched = try await providers.details(candidate.id)
+            data.details = fetched?.id == candidate.id ? fetched : nil
+            data.detailsUpdatedAt = now(); data.detailsFailedAt = 0
+        } catch {
+            try Task.checkCancellation()
+            if error is CancellationError { throw error }
+            data.detailsFailedAt = now()
+        }
+        return data
     }
 
     private func unavailable(key: String) async -> GameMetadataState {
@@ -246,6 +282,15 @@ public actor MetadataStore {
         var result = previous.flatMap { $0.candidate?.id == candidate.id ? $0 : nil } ?? GameMetadata()
         result.candidate = candidate; result.manual = manual; result.igdbFailedAt = 0
         let started = now()
+        // A page waits for the ratings: they are asked for first and told at once. Not dated yet, so an interrupted lookup is due again
+        if game.timeOnly {
+            result.updatedAt = 0
+            if MetadataPolicy.detailsDue(result, now: started) { result = try await withDetails(result, candidate) }
+            try? await persist(result, key: game.key)
+            states[game.key] = GameMetadataState(data: result, loading: true, resolved: true)
+            tellDetails(key: game.key)
+            try Task.checkCancellation()
+        }
         if !game.timeOnly, force || !MetadataPolicy.isBackedOff(result.pcgwFailedAt, now: started) {
             do {
                 result.hdr = try await providers.hdr(steamAppIDs: candidate.steamAppIDs, name: candidate.name)

@@ -98,6 +98,8 @@ extension XboxTests {
             var entries: [MetadataCandidate] = []
             var company = "Someone"
             var sourceDown = false
+            /// The time to beat is answered once this is false.
+            var timeWaits = false
             var looked: [String] { lock.withLock { sources } }
             private func look(_ what: String) throws {
                 lock.withLock { sources.append(what) }
@@ -109,6 +111,7 @@ extension XboxTests {
             func hdr(steamAppIDs: [Int64], name: String) async throws -> HDREvidence { Issue.record("not for the cloud"); return HDREvidence() }
             func steamTags(_ steamAppIDs: [Int64]) async throws -> [String] { Issue.record("not for the cloud"); return [] }
             func completion(steamAppIDs: [Int64], name: String) async throws -> CompletionTime? {
+                while timeWaits { try await Task.sleep(for: .milliseconds(2)) }
                 try look("time")
                 return CompletionTime(id: 1, name: name, seconds: 5 * 3600 + 90, url: "https://example.com")
             }
@@ -790,7 +793,7 @@ extension XboxTests {
             #expect(script.looked.isEmpty, "never for the catalogue")
             let expected = CloudFacts(critics: CloudScore(percent: 78, count: 9), players: CloudScore(percent: 81, count: 210), beatMinutes: 301)
             #expect(await library.facts("GAME1") == expected)
-            #expect(script.looked == ["search Game GAME1", "time", "details"])
+            #expect(script.looked == ["search Game GAME1", "details", "time"], "the ratings first, the time takes longer")
             #expect(await library.facts("GAME1") == expected)
             await quiet(library)
             #expect(script.looked.count == 3, "kept for a week")
@@ -806,6 +809,28 @@ extension XboxTests {
             script.forget()
             _ = await library.facts("GAME1")
             #expect(script.looked.count == 3, "signing out forgot them")
+        }
+
+        @Test func theRatingsDoNotWaitForTheTimeToBeat() async {
+            script.entries = [MetadataCandidate(id: 7, name: "Game GAME1", year: 2026)]
+            script.timeWaits = true
+            let library = await shown(), ratings = CloudFacts(critics: CloudScore(percent: 78, count: 9), players: CloudScore(percent: 81, count: 210))
+            /// Asks for the facts and waits for the ratings alone.
+            func asked() async -> (early: CloudFacts?, all: Task<CloudFacts?, Never>) {
+                let (told, tells) = AsyncStream.makeStream(of: CloudFacts?.self)
+                let all = Task { await library.facts("GAME1") { tells.yield($0) } }
+                for await early in told { return (early, all) }
+                return (nil, all)
+            }
+            let rested = await asked()
+            #expect(rested.early == ratings)
+            // Opened while the lookup of the game that was rested on still runs
+            let opened = await asked()
+            #expect(opened.early == ratings)
+            script.timeWaits = false
+            let first = await rested.all.value, second = await opened.all.value
+            #expect(first?.beatMinutes == 301 && second?.beatMinutes == 301)
+            #expect(script.looked == ["search Game GAME1", "details", "time"], "asked once")
         }
 
         @Test func theSourcesAreAskedByTheEnglishName() async {

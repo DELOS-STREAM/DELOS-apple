@@ -300,8 +300,9 @@ package protocol XboxLibrary: AnyObject, Observable {
     func details(_ id: String) async -> CloudDetails?
 
     /// Ratings and time to beat of game `id`; nil without a sure match, before the first answer came, or without a connection. Asks the sources about
-    /// this one game when nothing recent is kept, so it is only for a game the player opened or rests on for a second, never for a list.
-    func facts(_ id: String) async -> CloudFacts?
+    /// this one game when nothing recent is kept, so it is only for a game the player opened or rests on, never for a list. `early`: the ratings as soon as
+    /// they are known; the time to beat comes from a slower source.
+    func facts(_ id: String, early: @escaping @MainActor @Sendable (CloudFacts?) -> Void) async -> CloudFacts?
 
     /// How long the signed-in account played game `id` from the cloud with DELOS here; nil: never. Cheap enough for drawing.
     func played(_ id: String) -> CloudPlayTime?
@@ -323,5 +324,9 @@ package protocol XboxLibrary: AnyObject, Observable {
 
     /// Deletes all kept pictures; they are fetched ahead again once the dashboard is shown.
     func deletePictures() async
+}
+
+extension XboxLibrary {
+    package func facts(_ id: String) async -> CloudFacts? { await facts(id) { _ in } }
 }
 #endif

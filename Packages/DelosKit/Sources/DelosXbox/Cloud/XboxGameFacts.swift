@@ -14,12 +14,16 @@ struct XboxGameFacts: Sendable {
     }
 
     /// The facts of the game with the full record `record`, after asking the sources where that is due; `name`, its English name, is only then asked for.
-    func of(_ record: CloudDetails, name: @escaping @Sendable () async -> String) async -> CloudFacts? {
-        Self.facts(await records.record(subject(record, name)), record)
+    /// `early`: the ratings, once they are answered.
+    func of(_ record: CloudDetails, early: @escaping @Sendable (CloudFacts?) -> Void = { _ in }, name: @escaping @Sendable () async -> String) async -> CloudFacts? {
+        Self.facts(await records.record(subject(record, name)) { early(Self.facts($0, record)) }, record)
     }
 
     /// What the device has of them.
     func kept(_ record: CloudDetails) async -> CloudFacts? { Self.facts(await records.kept(subject(record) { "" }), record) }
+
+    /// Whether the sources are being asked about it.
+    func busy(_ record: CloudDetails) async -> Bool { await records.busy(subject(record) { "" }) }
 
     func forget() async { await records.forget() }
 

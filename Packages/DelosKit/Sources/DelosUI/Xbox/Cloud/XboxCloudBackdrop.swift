@@ -58,6 +58,8 @@ struct CloudHero: View {
 
     /// The focus rests this long before the background follows it, milliseconds.
     static let rests = 260
+    /// How long it stays on a game before its Game info is asked for: one that is only passed costs nothing.
+    static let restsForInfo = 500
 
     private struct Key: Hashable { let id: String?; let shown, dark: Bool; let width, height: Double }
 
@@ -75,6 +77,12 @@ struct CloudHero: View {
                     tinted = await Task.detached(priority: .userInitiated) { XboxCloudTint.prepare(picture, width: width, height: height, dark: dark) }.value
                 }
                 if !Task.isCancelled { XboxCloudBackdrop.shared.picture = tinted }
+            }
+            // Game info of the game the player rests on is ready before it is opened: its record, the ratings and the time to beat
+            .task(id: game?.id) {
+                guard let id = game?.id, (try? await Task.sleep(for: .milliseconds(Self.restsForInfo))) != nil else { return }
+                await XboxCloudRecords.shared.load(library, id)
+                _ = await library.facts(id)
             }
             .onAppear {
                 XboxCloudBackdrop.shared.shown = true

@@ -63,8 +63,11 @@ struct XboxCloudInfo: View {
     @Environment(\.duo) private var duo
     @Namespace private var ring
     @State private var facts: CloudFacts?
-    /// While the ratings and the time to beat are looked up their places are kept.
+    /// While the ratings and the time to beat are looked up their places are kept; the ratings come first.
     @State private var looking = true
+    @State private var rating = true
+    /// The age rating stands, whatever of the rest is still looked up.
+    @State private var aged = false
     @State private var answer: CloudAnswer?
     @State private var time: CloudPlayTime?
     @State private var media: [OverviewContent.Media] = []
@@ -107,11 +110,20 @@ struct XboxCloudInfo: View {
         }
         .task { await info.open() }
         .task(id: game.id) {
-            let known = Task { @MainActor in await library.facts(game.id) }
-            _ = await XboxCloudRecords.shared.load(library, game.id)
+            await XboxCloudRecords.shared.load(library, game.id)
+            // Its badge pops once it is there
+            try? await Task.sleep(for: .milliseconds(16))
+            aged = true
+        }
+        .task(id: game.id) {
             time = library.played(game.id)
-            facts = await known.value
+            let found = await library.facts(game.id) { if looking { rated($0) } }
+            if Task.isCancelled { return }
+            rated(found)
             looking = false
+        }
+        .task(id: rating) {
+            guard !rating else { return }
             // The rings fill once they are there
             try? await Task.sleep(for: .milliseconds(16))
             session.ratingsOn = true
@@ -121,6 +133,14 @@ struct XboxCloudInfo: View {
         .task(id: game.id) {
             guard game.playable else { return }
             answer = await CloudAnswer.of(library, game) { answer = $0 }
+        }
+    }
+
+    /// The ratings are answered: the age rating, which may stand there by itself, glides to its place after the rings.
+    private func rated(_ found: CloudFacts?) {
+        withAnimation(still ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.rowFocus / 1000)) {
+            facts = found
+            rating = false
         }
     }
 
@@ -324,7 +344,7 @@ struct XboxCloudInfo: View {
                         .lineLimit(3).fixedSize(horizontal: false, vertical: true).modifier(rise(1))
                     tags.modifier(rise(2))
                     VStack(alignment: .leading, spacing: 0) {
-                        if !fit.compact { CloudAwaited(waiting: looking, reserve: Self.ratingsRow + 24) { ratings.padding(.bottom, stage.px(24)) } }
+                        if !fit.compact { CloudAwaited(waiting: rating, reserve: Self.ratingsRow + 24, early: true) { ratings.padding(.bottom, stage.px(24)) } }
                         if !below { start(fit.column).modifier(rise(4)) }
                     }
                     if !fit.compact { times.modifier(rise(5)) }
@@ -349,7 +369,7 @@ struct XboxCloudInfo: View {
                 .modifier(rise(6))
             } else if fit.compact {
                 VStack(alignment: .leading, spacing: 0) {
-                    CloudAwaited(waiting: looking, reserve: Self.ratingsRow + 24) { ratings.padding(.bottom, stage.px(24)) }
+                    CloudAwaited(waiting: rating, reserve: Self.ratingsRow + 24, early: true) { ratings.padding(.bottom, stage.px(24)) }
                     times
                 }
                     .padding(.top, stage.px(model.split ? 18 : 40))
@@ -387,21 +407,25 @@ struct XboxCloudInfo: View {
         }
     }
 
-    /// The critics' and the players' rings from DELOS's metadata and the age rating from the catalogue; only what is known.
+    /// The critics' and the players' rings from DELOS's metadata and the age rating from the catalogue; only what is known. The age rating is there with
+    /// the page's record; ratings that come after it push it aside.
     @ViewBuilder private var ratings: some View {
         let critics = facts?.critics, players = facts?.players, age = details?.rating
         if critics != nil || players != nil || age != nil {
             RatingsFlow(gap: stage.px(OverviewRatingsFit.gap), lineGap: stage.px(OverviewRatingsFit.lineGap)) {
-                if let critics { rating(critics.percent, L("overview_critics"), LPlural("overview_reviews", critics.count, groupedNumber(critics.count)), \.accent, 0) }
-                if let players { rating(players.percent, L("overview_players"), LPlural("overview_ratings", players.count, groupedNumber(players.count)), \.accent2, OverviewMotion.ratingStagger) }
+                if let critics { rating(critics.percent, L("overview_critics"), LPlural("overview_reviews", critics.count, groupedNumber(critics.count)), \.accent, 0).transition(Self.fades) }
+                if let players { rating(players.percent, L("overview_players"), LPlural("overview_ratings", players.count, groupedNumber(players.count)), \.accent2, OverviewMotion.ratingStagger).transition(Self.fades) }
                 if let age {
                     let name = age.name.split(separator: " ", maxSplits: 1).map(String.init)
                     AgeBadge(rating: .init(organization: name[0], rating: name.count > 1 ? name[1] : name[0], descriptors: age.reasons), note: age.description ?? "")
-                        .modifier(ChipPop(active: session.ratingsOn, delay: OverviewMotion.ratingStagger * 2))
+                        .modifier(ChipPop(active: aged))
+                        .transition(Self.fades)
                 }
             }
         }
     }
+
+    private static let fades = AnyTransition.opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000))
 
     private func rating(_ value: Int, _ label: String, _ sub: String, _ color: KeyPath<DelosColors, RGBA>, _ delay: Double) -> some View {
         HStack(spacing: stage.px(18)) {
@@ -543,18 +567,19 @@ private struct CloudBeside: Layout {
     }
 }
 
-/// Keeps `reserve` stage px free while its content is still looked up; what does not come lets its place go softly, so nothing below jumps
+/// Keeps `reserve` stage px free while its content is still looked up (`early`: a part of it may be there already); what does not come lets its place go softly, so nothing below jumps
 /// (`XboxCloudInfo.kt · Awaited`).
 private struct CloudAwaited<Content: View>: View {
     let waiting: Bool
     let reserve: Double
+    var early = false
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if !waiting { content().transition(.opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000))) }
+            if !waiting || early { content().transition(.opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000))) }
         }
         .frame(minHeight: waiting ? stage.px(reserve) : 0, alignment: .topLeading)
         .animation(reduced || LightLook.on ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: waiting)
