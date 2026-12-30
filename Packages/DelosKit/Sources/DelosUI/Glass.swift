@@ -43,7 +43,8 @@ extension EnvironmentValues {
     @Entry var glassProbe: GlassProbe?
 }
 
-/// How often Liquid Glass was drawn with its backdrop ([live]) and in a layer of the edge dissolve, where it turns grey ([layered]).
+/// How often Liquid Glass was drawn with its backdrop ([live]) and in a layer of its own, where it turns grey: the edge dissolve's
+/// or an entering element's ([layered]).
 @MainActor final class GlassProbe {
     private(set) var live = 0, layered = 0
 
@@ -80,6 +81,7 @@ struct GlassShape<S: Shape>: View {
     @Environment(\.glassFlat) private var flat
     @Environment(\.glassPanel) private var onPanel
     @Environment(\.inDissolveLayer) private var inLayer
+    @Environment(\.entrancePresentation) private var entrance
     @Environment(\.glassProbe) private var probe
     @Environment(\.delosColors) private var colors
 
@@ -95,7 +97,7 @@ struct GlassShape<S: Shape>: View {
         ZStack {
             if #available(iOS 26, tvOS 26, macOS 26, *), !flat, !LightLook.on, !GlassDetail.stacked(role, onPanel: onPanel) {
                 if part != .tint {
-                    let _ = probe?.note(inLayer: inLayer)
+                    let _ = probe?.note(inLayer: inLayer || entrance?.active == true)
                     Color.clear.glassEffect(look.glass, in: shape)
                 }
                 // The tint lies over the glass as a plain translucent fill. As the glass's own tint (`Glass.tint`) it turned the

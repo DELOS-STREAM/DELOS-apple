@@ -572,7 +572,7 @@ private struct DuoFocusPlate: View {
             .transaction { $0.animation = nil }
             .opacity(shown ? 1 : 0)
             .animation(SettingsPlateGeometry.fade(in: shown), value: shown)
-            .opacity(row.entrance?.active == true ? 0 : 1)
+            .modifier(SettingsPlateEntrance(entrance: row.entrance))
             .onChange(of: row.entrance.map(ObjectIdentifier.init), initial: true) { row.entrance?.whenFinished { ended += 1 } }
             .allowsHitTesting(false)
             .accessibilityHidden(true)

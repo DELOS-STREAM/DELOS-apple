@@ -58,7 +58,11 @@ struct EntranceLook: Equatable {
 @MainActor @Observable
 final class EntrancePresentation {
     private(set) var active = true
+    /// The element has begun to come in: set in the very animation it comes in with, so what a host draws for it comes with it (``View/enters(with:)``).
+    private(set) var entered = false
     @ObservationIgnored private var waiting: [@MainActor () -> Void] = []
+
+    func enter() { entered = true }
 
     func finish() {
         var transaction = Transaction()
@@ -67,6 +71,7 @@ final class EntrancePresentation {
         waiting = []
         withTransaction(transaction) {
             active = false
+            entered = true
             told.forEach { $0() }
         }
     }
@@ -140,6 +145,7 @@ private struct StaggerEntrance: ViewModifier {
                 let delay = (window?.wait(planned) ?? planned) / 1000
                 withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: Motion.rowIn / 1000).delay(delay), completionCriteria: .removed) {
                     state = .shown
+                    presentation.enter()
                 } completion: {
                     // On the main queue's next turn, not inside the frame that completed the animation: there each hand-off
                     // updated and laid out the whole screen at once, and the rows of a long list that end their entrance

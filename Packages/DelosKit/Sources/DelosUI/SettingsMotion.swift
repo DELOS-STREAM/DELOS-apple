@@ -59,19 +59,31 @@ struct SettingsRowAnchors: PreferenceKey {
     }
 }
 
-/// Kept inside the entrance modifier so the shared plate receives the target's actual entrance lifetime. The bounds are the
-/// row's at rest: the focus item's press (``View/pressLook(_:)``) squeezes the row around them, which would move the plate's
-/// target and send the plate gliding after it (520 ms, behind the row's 120 ms squeeze), so the press is undone here on the
+/// A row's own entrance, told out of it to its ``SettingsRowTarget``.
+private struct SettingsRowEntrance: PreferenceKey {
+    static var defaultValue: EntrancePresentation? { nil }
+    static func reduce(value: inout EntrancePresentation?, nextValue: () -> EntrancePresentation?) { value = value ?? nextValue() }
+}
+
+/// Inside a row's entrance: tells it to the ``SettingsRowTarget`` around it.
+struct SettingsRowEnters: ViewModifier {
+    @Environment(\.entrancePresentation) private var entrance
+
+    func body(content: Content) -> some View { content.preference(key: SettingsRowEntrance.self, value: entrance) }
+}
+
+/// Where the shared plate goes for a row. Outside of the row's entrance, whose rise would move the plate's target: the plate rises with the row by
+/// itself (``SettingsPlateEntrance``). The bounds are the row's at rest: the focus item's press (``View/pressLook(_:)``) squeezes the row around them,
+/// which would move the plate's target and send the plate gliding after it (520 ms, behind the row's 120 ms squeeze), so the press is undone here on the
 /// same spring and the plate presses itself with the row (``SettingsPlateGeometry/pressScale(pressed:)``).
 struct SettingsRowTarget: ViewModifier {
     let id: String
     var tint: RGBA? = nil
-    @Environment(\.entrancePresentation) private var entrance
     @Environment(\.pressed) private var pressed
     @Environment(\.reducedMotion) private var reduced
 
     func body(content: Content) -> some View {
-        content.background {
+        content.backgroundPreferenceValue(SettingsRowEntrance.self) { entrance in
             Color.clear
                 .anchorPreference(key: SettingsRowAnchors.self, value: .bounds) {
                     [id: SettingsRowAnchor(bounds: $0, entrance: entrance, pressed: pressed, tint: tint)]
@@ -82,23 +94,34 @@ struct SettingsRowTarget: ViewModifier {
     }
 }
 
+/// The plate of a row whose list has no shared one.
 struct SettingsRowPlate: View {
     let focused: Bool
-    let hosted: Bool
     var tint: RGBA? = nil
-    @Environment(\.entrancePresentation) private var entrance
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
-        // A hosted row draws its plate only while it enters with the focus: every row of a list making a hidden glass plate and glow
-        // made a tab's list slow to appear (``PacedRows``); the focus moving during the entrance fades it in and out all the same
-        if hosted ? entrance?.active == true && focused : true {
-            RowPlateFill()
-                .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
-                .background { GeometryReader { PlateGlow(size: $0.size, tint: tint) } }
-                .opacity(focused ? 1 : 0)
-        }
+        RowPlateFill()
+            .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
+            .background { GeometryReader { PlateGlow(size: $0.size, tint: tint) } }
+            .opacity(focused ? 1 : 0)
+    }
+}
+
+/// The shared plate comes in with the row it stands on, on the row's own clock: it rises and fades as the row does, but outside of the row. In the row's
+/// fading layer Liquid Glass sees no background and is dark until the layer is gone (owner, 2026-12-30: the first row's plate was dark, then
+/// changed to the palette's).
+struct SettingsPlateEntrance: ViewModifier {
+    let entrance: EntrancePresentation?
+    @Environment(\.reducedMotion) private var reduced
+    @Environment(\.stage) private var stage
+
+    func body(content: Content) -> some View {
+        let shown = entrance?.entered != false
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduced ? 0 : stage.px(Motion.rise))
     }
 }
 
@@ -210,12 +233,12 @@ struct SettingsFocusPlate: View {
                     .animation(.focusScale(pressed: pressed, reduced: reduced), value: pressed)
                     .position(x: frame.midX, y: frame.midY)
                     // RowGlide.kt and Motion.kt: ROW_FOCUS / Glide, not the per-item focus spring.
-                    .animation(reduced || follows ? nil : .timingCurve(0.3, 1.22, 0.42, 1, duration: SettingsPlateGeometry.duration), value: target)
+                    .animation(reduced || follows || entrance?.active == true ? nil : .timingCurve(0.3, 1.22, 0.42, 1, duration: SettingsPlateGeometry.duration), value: target)
                     .opacity(target == nil ? 0 : 1)
                     .animation(SettingsPlateGeometry.fade(in: target != nil), value: target != nil)
             }
         }
-        .opacity(entrance?.active == true ? 0 : 1)
+        .modifier(SettingsPlateEntrance(entrance: entrance))
         .transformEnvironment(\.gliding) { [gliding] in $0 = $0 || gliding }
         .task(id: duo) {
             if rested != nil { try? await Task.sleep(for: .seconds(DuoMotion.longest)) }

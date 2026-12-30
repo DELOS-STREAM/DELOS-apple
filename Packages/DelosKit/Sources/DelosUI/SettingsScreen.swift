@@ -1113,7 +1113,7 @@ struct SettingRowView: View {
         // their line and the row's least height open and close on the geometry spring; reduced motion snaps them
         .animation(rowCarriesHelp ? opening : reduceMotion ? nil : geometrySpring, value: row.impact != nil)
         .background {
-            SettingsRowPlate(focused: focused, hosted: hostedPlate, tint: danger ? StatusColors.danger : nil)
+            if !hostedPlate { SettingsRowPlate(focused: focused, tint: danger ? StatusColors.danger : nil) }
             // A risky setting: the custom row's tint and ring in red-orange, stronger (Rows.kt:308-325 `danger`), under the content and
             // over the glide plate
             if danger { DuoSurface { DangerRowTint() }.duoTravel(row.element("tint")) }
@@ -1123,8 +1123,9 @@ struct SettingRowView: View {
         .zIndex(focused ? 1 : 0)
         // The scale of a focused row: the prototype's spring over Motion.ROW_FOCUS
         .animation(rowCarriesHelp ? opening : reduceMotion ? nil : Motion.spring(Motion.rowFocus), value: focused)
-        .modifier(SettingsRowTarget(id: row.id, tint: danger ? StatusColors.danger : nil))
+        .modifier(SettingsRowEnters())
         .staggerEntrance(index: entrance)
+        .modifier(SettingsRowTarget(id: row.id, tint: danger ? StatusColors.danger : nil))
         // VoiceOver reads the row as its name and its value, a switch as a switch; the reset button is an action
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.accessibilityLabel)
