@@ -40,7 +40,7 @@ struct HeroInk: ViewModifier {
     static func ease(_ seconds: Double) -> Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: seconds) }
 
     func body(content: Content) -> some View {
-        let _ = BodyCount.note("ink")
+        let _ = BodyCount.note("ink \(art?.hero?.id ?? "")")
         let ink = ink
         content
             .modifier(InkGlide(ink: ink, colors: colors))

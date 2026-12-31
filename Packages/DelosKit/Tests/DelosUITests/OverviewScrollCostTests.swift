@@ -40,7 +40,8 @@ extension CountedDrawing {
         let fx = ShellFixture(), art = fx.homeArt
         let context = try #require(CGContext(data: nil, width: 64, height: 32, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        art.hero = GameArt(id: "game", hue: 0, icon: "", image: context.makeImage())
+        // Its own game: other screens of the tests have bars too
+        art.hero = GameArt(id: "scrolled bar", hue: 0, icon: "", image: context.makeImage())
         let host = ScreenHost(size: CGSize(width: 1920, height: 1080)) {
             fx.environment(Color.clear.modifier(HeroInk(place: CGRect(x: 1500, y: 26, width: 340, height: 52))))
                 .environment(\.standsOnHero, true).environment(\.heroLook, HeroLook(Appearance()))
@@ -55,7 +56,7 @@ extension CountedDrawing {
             turns = 0
             await host.until { turns += 1; return turns > 1 }
         }
-        #expect(BodyCount.take()["ink", default: 0] == 1)
+        #expect(BodyCount.take()["ink scrolled bar", default: 0] == 1)
     }
 }
 }
