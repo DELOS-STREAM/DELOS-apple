@@ -50,11 +50,9 @@ import Testing
         shell.focusItem(page.entry)
         shell.letGatesPass()
         shell.press(.accept)
-        await shell.host.until { shell.navigator.chrome.capturesBack }
-        #expect(shell.focused != page.entry)
+        #expect(await shell.host.until { shell.focused != page.entry })
         shell.router.arrowBack()
         #expect(shell.navigator.current == screen && shell.focused == page.entry)
-        await shell.host.until { !shell.navigator.chrome.capturesBack }
         shell.router.arrowBack()
         #expect(shell.navigator.current == .start)
     }
@@ -263,6 +261,20 @@ import Testing
         await shell.waitFor(CreateProfileScreen.avatarID(0))
         shell.press(.menu)
         #expect(shell.router.sideMenu == nil, "creating a profile has none")
+    }
+
+    /// An open list of values closes first, as with B; the next one leaves.
+    @Test func theArrowClosesAnOpenListOfValues() async {
+        let shell = ShellHarness()
+        await shell.waitFor(pc)
+        await shell.open(.settings, focus: SettingsScreen.initialFocus)
+        shell.press(.options)
+        #expect(await shell.host.until { shell.navigator.screenHints.rowPopup != nil })
+        shell.router.arrowBack()
+        #expect(shell.navigator.current == .settings)
+        #expect(await shell.host.until { shell.navigator.screenHints.rowPopup == nil })
+        shell.router.arrowBack()
+        #expect(shell.navigator.current == .start)
     }
 
     // MARK: Game info

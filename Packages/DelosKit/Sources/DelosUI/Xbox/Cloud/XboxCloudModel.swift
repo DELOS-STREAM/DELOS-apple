@@ -614,7 +614,7 @@ enum XboxCloudIDs {
         switch command {
         case .back:
             if searching { closeSearch() }
-            else if inBar { return false }
+            else if inBar || navigator.commandFromArrow { return false }
             else if state.zone == .bar, !games.isEmpty { feedback?.play(.back); focus.focus(first(0)) }
             else if inRows { up() }
             else { return false }

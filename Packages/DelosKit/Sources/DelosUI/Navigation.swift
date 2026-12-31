@@ -291,6 +291,8 @@ public final class Navigator {
     @ObservationIgnored public internal(set) var commandFromReturn = false
     /// Whether the command being handled (options) is a controller's X, not its right menu button or a key.
     @ObservationIgnored public internal(set) var commandFromX = false
+    /// Whether the command being handled (back) is a tap of the status bar's arrow: it closes what is open or leaves, and moves no focus.
+    @ObservationIgnored var commandFromArrow = false
 
     public init(root: Screen, focus: AnyHashable? = nil) {
         stack = [Entry(screen: root, focus: FocusModel(initial: focus))]

@@ -328,11 +328,11 @@ final class ShellRouter {
         feedback?.play(.move)
     }
 
-    /// The status bar's back arrow, for a finger or the pointer: what is open inside the screen closes as with B, else the screen goes back.
+    /// The status bar's back arrow, for a finger or the pointer: B, but for where B would only bring the focus up first (``Navigator/commandFromArrow``).
     func arrowBack() {
-        if navigator.chrome.capturesBack { _ = navigator.commandCapture?(.back); return }
-        feedback?.play(.back)
-        transition { _ = navigator.back() }
+        navigator.commandFromArrow = true
+        defer { navigator.commandFromArrow = false }
+        route(.back, repeatCount: 0)
     }
 
     // MARK: Pointer

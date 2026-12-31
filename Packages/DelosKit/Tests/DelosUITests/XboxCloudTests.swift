@@ -594,6 +594,22 @@ struct XboxCloudTintTests {
         #expect(!model.searching)
     }
 
+    /// The bar's arrow closes the search, and leaves the library from wherever the focus is.
+    @Test func theArrowClosesTheSearchFirst() {
+        let model = model(), navigator = fx.actions.navigator
+        let router = ShellRouter(navigator: navigator, layers: fx.layers, toasts: fx.toasts, actions: fx.actions)
+        router.transition = { $0() }
+        navigator.push(.xboxCloud)
+        navigator.takeInput(model) { model.capture($0) }
+        model.openSearch()
+        router.arrowBack()
+        #expect(navigator.current == .xboxCloud && !model.searching)
+        model.focused(XboxCloudIDs.game(model.games[model.layout.columns].id))
+        #expect(model.inRows)
+        router.arrowBack()
+        #expect(navigator.current != .xboxCloud)
+    }
+
     /// X is a game's page on a game and on Apple TV the search on the tools; the right menu button, the same command, keeps the context menu.
     @Test func xIsTheGamesPageOrTheSearch() {
         let model = model(), navigator = fx.actions.navigator

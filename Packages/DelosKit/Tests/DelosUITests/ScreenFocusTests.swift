@@ -91,6 +91,26 @@ import Testing
         #expect(page.focus?.focused == page.ways[1])
     }
 
+    /// The arrow is a finger's B: it closes what is open. It has no focus to bring up from the rows first.
+    @Test func theArrowClosesTheFilterAndLeavesFromTheRows() async throws {
+        let page = Page(playedOnConsole: false), navigator = page.lite.navigator
+        #expect(await page.host.until { page.held && page.ways.count == 2 })
+        page.lite.router.arrowBack()
+        #expect(await page.host.until { navigator.screenModal == nil } && navigator.current == .xboxCloud)
+        page.press(.toastAction)
+        #expect(await page.host.until { navigator.screenHints.sheetOpen })
+        page.lite.router.arrowBack()
+        #expect(navigator.current == .xboxCloud)
+        #expect(await page.host.until { !navigator.screenHints.sheetOpen && navigator.screenModal == nil })
+        for _ in 0..<6 where navigator.screenHints.cloud?.up != true {
+            page.press(.down)
+            await page.host.until { navigator.screenHints.cloud?.up == true }
+        }
+        try #require(navigator.screenHints.cloud?.up == true)
+        page.lite.router.arrowBack()
+        #expect(navigator.current != .xboxCloud)
+    }
+
     @Test func aStreamThatUsedTheHoursUpLeavesTheNextButtonFocused() async throws {
         let page = Page(playedOnConsole: false)
         #expect(await page.host.until { page.held && page.ways.count == 2 })
