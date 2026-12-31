@@ -140,7 +140,10 @@ public final class PlayStationSettings {
         if rumble.profile != old.profile { set("list_rumble_feel", rumble.profile.rawValue) }
         if rumble.device != old.device { set("list_device_vibration", rumble.device.rawValue) }
         if rumble.deviceStrength != old.deviceStrength { set("seekbar_vibrate_fallback_strength", rumble.deviceStrength) }
-        if settings.statisticsOverlay != before.statisticsOverlay { keepStatisticsOverlay(settings.statisticsOverlay) }
+        if settings.statisticsOverlay != before.statisticsOverlay {
+            // The switch of a hidden overlay does not know what it showed
+            if before.statisticsOverlay.isShown { keepStatisticsOverlay(settings.statisticsOverlay) } else { set("checkbox_enable_perf_overlay", true) }
+        }
     }
 
     /// The profile's value of a row every platform shares; nil for the console's own rows, and where its suite still keeps a value.
@@ -269,9 +272,10 @@ public final class PlayStationSettings {
         return stream
     }
 
+    /// Switched off it keeps whether it was compact.
     public func keepStatisticsOverlay(_ overlay: StatisticsOverlay) {
-        set("checkbox_enable_perf_overlay", overlay != .off)
-        set("checkbox_enable_perf_overlay_lite", overlay == .compact)
+        set("checkbox_enable_perf_overlay", overlay.isShown)
+        if overlay.isShown { set("checkbox_enable_perf_overlay_lite", overlay == .compact) }
     }
 }
 

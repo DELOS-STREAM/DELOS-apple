@@ -56,6 +56,32 @@ struct PlayStationSettingsTests {
         #expect(!snapshot.rumble.enabled)
         #expect(snapshot.text(.videoScaleMode) == "fill")
     }
+    /// Two switches on the console's screen: off and on again shows the statistics as they were (1.7.4).
+    @Test func theStatisticsComeBackAsCompactAsTheyWere() throws {
+        let suite = "ps-settings-test-\(UUID())", defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = PlayStationSettings(defaults: defaults, profileID: nil)
+        func show(_ overlay: StatisticsOverlay) {
+            var next = settings.streamSettings
+            next.statisticsOverlay = overlay
+            settings.write(next, over: settings.streamSettings)
+        }
+        for compact in [true, false] {
+            settings.keepStatisticsOverlay(compact ? .compact : .full)
+            // The switch turns a hidden overlay on as the full one
+            show(.off)
+            #expect(settings.streamSettings.statisticsOverlay == .off)
+            show(.full)
+            #expect(settings.streamSettings.statisticsOverlay == (compact ? .compact : .full))
+            settings.keepStatisticsOverlay(.off)
+            show(.full)
+            #expect(settings.streamSettings.statisticsOverlay == (compact ? .compact : .full), "from the stream menu too")
+        }
+        show(.compact)
+        show(.full)
+        #expect(settings.streamSettings.statisticsOverlay == .full, "the second switch")
+    }
+
     @Test func eachUpscalerModeKeepsItsOwnSharpnessOnTheConsole() {
         let suite = "ps-settings-test-\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
