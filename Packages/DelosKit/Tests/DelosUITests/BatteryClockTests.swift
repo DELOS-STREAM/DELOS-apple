@@ -3,23 +3,22 @@ import SwiftUI
 import Testing
 @testable import DelosUI
 
-/// A compact bar measures itself with hidden copies of its signs: a charging battery pulses in the one that is seen.
 extension CountedDrawing {
+/// A compact bar measures itself with hidden copies of its signs: a charging battery pulses in the one that is seen.
 @MainActor @Suite(.serialized) struct BatteryClockTests {
     @Test func onlyTheShownBatteryPulses() async {
-        let fx = ShellFixture()
-        let host = ScreenHost(size: CGSize(width: 852, height: 393)) {
-            fx.environment(TopBar(battery: BatteryStatus(level: 0.6, charging: true)))
-        }
-        #expect(host.stage.compact)
+        // Its own level: other screens of the tests have batteries too
+        let fx = ShellFixture(), level = 0.6137
         BodyCount.start()
         defer { BodyCount.stop() }
-        await host.until { BodyCount.take()["battery", default: 0] > 0 }
-        _ = BodyCount.take()
-        let from = Date.now
-        await host.until { Date.now.timeIntervalSince(from) > 0.5 }
-        // 60 pictures a second
-        #expect((1...45).contains(BodyCount.take()["battery", default: 0]))
+        let host = ScreenHost(size: CGSize(width: 852, height: 393)) {
+            fx.environment(TopBar(battery: BatteryStatus(level: level, charging: true)))
+        }
+        #expect(host.stage.compact)
+        var pulsing = 0, turns = 0
+        await host.until { pulsing += BodyCount.take()["battery \(level)", default: 0]; return pulsing > 0 }
+        await host.until { pulsing += BodyCount.take()["battery \(level)", default: 0]; turns += 1; return turns > 20 }
+        #expect(pulsing == 1)
     }
 }
 }

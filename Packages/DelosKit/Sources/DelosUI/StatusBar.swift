@@ -700,10 +700,10 @@ struct BatteryIndicator: View {
         ZStack {
             if battery.charging {
                 TimelineView(.ambient()) { context in
-                    let _ = BodyCount.note("battery")
                     let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period) / Self.period
                     canvas(phase: phase)
                 }
+                .onAppear { BodyCount.note("battery \(battery.level)") }
                 SymbolView(symbol: Symbols.bolt, size: 20, color: colors.text, filled: true)
                     .offset(x: -stage.px(2))
             } else {
