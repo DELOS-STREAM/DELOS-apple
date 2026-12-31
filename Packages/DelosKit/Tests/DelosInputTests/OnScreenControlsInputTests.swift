@@ -126,7 +126,7 @@ private final class ControllerSink: StreamInputSink, @unchecked Sendable {
         let pad = GCController.withExtendedGamepad(), second = GCController.withExtendedGamepad()
         input.onScreenFollows = true
         input.attach(pad)
-        input.usePlayStationPad(ObjectIdentifier(pad))
+        input.usePad(ObjectIdentifier(pad), as: .playStation)
         input.motionEventState(controller: 0, motionType: MotionSensor.gyroscope.rawValue, reportRateHz: 100)
         NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: pad)
         #expect(select() == .touchpad)
@@ -141,6 +141,20 @@ private final class ControllerSink: StreamInputSink, @unchecked Sendable {
         input.onScreenFollows = false
         NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: second)
         #expect(sink.sent.last?.mask == 0 && select() == .back)
+        // The Switch controller made for a Nintendo pad has no touchpad, whoever plays it, and is gone with the player as well
+        input.setOnScreenControls(nil)
+        for type in [ControllerType.nintendo, .playStation] {
+            let pad = GCController.withExtendedGamepad()
+            input.onScreenFollows = true
+            input.attach(pad)
+            input.usePad(ObjectIdentifier(pad), as: type)
+            input.motionEventState(controller: 0, motionType: MotionSensor.gyroscope.rawValue, reportRateHz: 100)
+            NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: pad)
+            #expect(select() == (type == .nintendo ? .back : .touchpad))
+            input.onScreenFollows = false
+            input.setOnScreenControls(nil)
+            #expect(sink.sent.last?.mask == 0)
+        }
     }
 
     /// Switched off in the stream menu, whose input is paused, they are gone at the PC as soon as it closes.

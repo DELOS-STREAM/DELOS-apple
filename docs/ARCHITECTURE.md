@@ -2221,9 +2221,10 @@ Share, `GCInputBackLeftButton` and `GCInputBackRightButton` are grips on the rea
   that). A profile or a backup that still has `checkbox_back_game_bar` is read without it.
 - A PC may show its games a PlayStation controller for a pad that is none (one with motion, or whoever plays on for a PlayStation pad that left), where
   Select would arrive as Create, which PC games ignore. There Select is the touchpad's press, from its press to its release, and Select + L1 with nothing
-  else is Create until Select is let go (`ButtonCombos.selectIsTouchpad`, owner 2026-12-30, as in DELOS for Android). The PC asks motion only of a player it
+  else is Create until Select is let go (`ButtonCombos.selectIsTouchpad`, owner 2026-12-30, as in DELOS for Android). The PC asks motion of a player it
   made such a controller for: from that request until the player's number leaves the mask it counts for every pad of the player and for DELOS Geranos
-  (`GameInput.touchpadPlayers`). PlayStation pads themselves and consoles are unchanged.
+  (`GameInput.touchpadPlayers`). A Nintendo pad is the exception: Sunshine since v2026.906 makes a Switch controller for it, which has motion but no touchpad,
+  so its Select stays Select. PlayStation pads themselves and consoles are unchanged.
 - On a PlayStation there is no Back that could be the PS button; Home is (above), and Select stays the console's.
 - What still opens the menu for a player without a controller: the Siri Remote's Back and the swipe up. iOS has no Back gesture.
 

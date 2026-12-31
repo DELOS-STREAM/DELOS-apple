@@ -148,9 +148,11 @@ public final class GameInput {
     private(set) var inputGrabTask: Task<Void, Never>?
     /// The motion readings the host asked for, by controller number (kept for a controller that arrives later).
     private var motionRequests: [UInt8: [MotionSensor: Int]] = [:]
-    /// The players the PC shows its games with a PlayStation controller: it asks motion of those alone, as it makes the controller, and keeps that one
-    /// whatever plays, until the number leaves the mask.
+    /// The players the PC shows its games with a PlayStation controller: it asks motion of them as it makes the controller, and keeps that one whatever
+    /// plays, until the number leaves the mask.
     private var touchpadPlayers: Set<UInt8> = []
+    /// The players a Nintendo controller arrived for: a newer PC makes them one, which has motion too, but no touchpad.
+    private var nintendoPlayers: Set<UInt8> = []
     /// The mask the PC got last.
     private var sentMask: UInt16 = 0
     private let deviceMotion = DeviceMotion()
@@ -181,8 +183,9 @@ public final class GameInput {
         let number: UInt8
         let haptics: ControllerHaptics
         var announced = false
+        var type: ControllerType
         /// Its Create is Select, and what else it calls Share is its own.
-        var isPlayStation = false
+        var isPlayStation: Bool { type == .playStation }
         /// Home as Guide from the press on.
         var guide = GuideTapHold()
         /// Home on a PC stream until its press is decided, and whether it is down now.
@@ -212,8 +215,9 @@ public final class GameInput {
         var battery: BatteryReport?
         var batteryTimer: Task<Void, Never>?
 
-        init(controller: GCController, number: UInt8, motionSource: MotionSource?, combos: ButtonCombos, touchpadAsMouse: Bool) {
+        init(controller: GCController, type: ControllerType, number: UInt8, motionSource: MotionSource?, combos: ButtonCombos, touchpadAsMouse: Bool) {
             self.controller = controller
+            self.type = type
             self.number = number
             self.motionSource = motionSource
             self.combos = combos
@@ -490,7 +494,7 @@ public final class GameInput {
     public func motionEventState(controller number: UInt16, motionType: UInt8, reportRateHz: UInt16) {
         guard running, let sensor = MotionSensor(rawValue: motionType), let number = UInt8(exactly: number) else { return }
         motionRequests[number, default: [:]][sensor] = Int(reportRateHz)
-        if options.pcHost, reportRateHz > 0, touchpadPlayers.insert(number).inserted { setSelect(of: number) }
+        if options.pcHost, reportRateHz > 0, !nintendoPlayers.contains(number), touchpadPlayers.insert(number).inserted { setSelect(of: number) }
         applyMotion(number)
     }
 
@@ -588,6 +592,7 @@ public final class GameInput {
                 touchpadPlayers.remove(number)
                 setSelect(of: number)
             }
+            nintendoPlayers = nintendoPlayers.filter { gone & 1 << $0 == 0 }
         }
         try? sink.sendController(number: number, activeGamepadMask: mask, state: state)
     }
@@ -616,14 +621,13 @@ public final class GameInput {
             number = 0
         }
         let source = motionSource(of: controller, number: number)
-        let isPlayStation = Self.type(of: controller) == .playStation
+        let type = Self.type(of: controller), isPlayStation = type == .playStation
         let combos = ButtonCombos(
             hasSelect: gamepad.buttonOptions != nil, hasHome: gamepad.buttonHome != nil,
             touchpadEmulation: source != nil && !isPlayStation && !options.pcHost, selectIsTouchpad: !isPlayStation && touchpadPlayers.contains(number))
-        let pad = Pad(controller: controller, number: number, motionSource: source, combos: combos, touchpadAsMouse: options.touchpadAsMouse)
+        let pad = Pad(controller: controller, type: type, number: number, motionSource: source, combos: combos, touchpadAsMouse: options.touchpadAsMouse)
         pad.haptics.configuration = rumbleConfiguration
         pad.haptics.muted = paused
-        pad.isPlayStation = isPlayStation
         pads[id] = pad
         padOrder.append(id)
         for element in controller.physicalInputProfile.allElements {
@@ -731,7 +735,6 @@ public final class GameInput {
         // A Kishi V3 Pro XL plays a game's DualSense haptics as Sensa HD frames: a Vibepollo PC that emulates a DualSense for
         // it sends the waveform (0x5601) instead of reducing it to rumble (Android advertises it for a DualSense on USB)
         if pad.haptics.hasSensa { capabilities.insert(.hapticsPCM) }
-        let type = Self.type(of: pad.controller)
         switch pad.motionSource {
         case .controller(let motion)?:
             // GameController reports the total acceleration of every controller with motion
@@ -746,11 +749,12 @@ public final class GameInput {
         // The PC emulates a controller with motion sensors (a PlayStation one) only for a type it does not know
         // (`sendControllerArrival`, `PadArrival.kt:35`)
         let motion = pad.motionSource != nil
-        let reported = PadArrival.reportedType(type, motion: motion)
+        let reported = PadArrival.reportedType(pad.type, motion: motion)
         let wasAnnounced = pad.announced
         pad.announced = (try? sink.sendControllerArrival(
             number: pad.number, activeGamepadMask: activeMask, type: reported,
             supportedButtons: Self.supportedButtons(pad.controller), capabilities: capabilities)) != nil
+        if pad.announced, reported == .nintendo { nintendoPlayers.insert(pad.number) }
         guard pad.announced, !wasAnnounced else { return }
         startBatteryReports(pad)
     }
@@ -779,8 +783,12 @@ public final class GameInput {
     /// For tests: what plays the rumble of the pad.
     func haptics(of id: ObjectIdentifier) -> ControllerHaptics? { pads[id]?.haptics }
 
-    /// For tests: the pad as a PlayStation controller.
-    func usePlayStationPad(_ id: ObjectIdentifier) { pads[id]?.isPlayStation = true }
+    /// For tests: the pad as a controller of `type`, which the PC is told.
+    func usePad(_ id: ObjectIdentifier, as type: ControllerType) {
+        guard let pad = pads[id] else { return }
+        pad.type = type
+        announce(pad)
+    }
 
     /// How far a trigger or a stick goes to count as used.
     private nonisolated static let used: Float = 0.5

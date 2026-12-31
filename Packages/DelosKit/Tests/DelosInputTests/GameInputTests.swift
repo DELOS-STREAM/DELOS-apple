@@ -488,11 +488,13 @@ private final class Record {
         for number in UInt16(0)..<16 { input.motionEventState(controller: number, motionType: MotionSensor.gyroscope.rawValue, reportRateHz: rate) }
     }
 
-    /// Select is the game's left menu button at the PC whichever controller that made: the touchpad's press only of a PlayStation one.
-    @Test(arguments: ["pad", "PlayStation", "console"]) func selectIsTheTouchpadOnceThePCHasAPlayStationController(which: String) {
+    /// Select is the game's left menu button at the PC whichever controller that made: the touchpad's press only of a PlayStation one. The Switch controller a
+    /// newer PC makes for a Nintendo one has motion and no touchpad.
+    @Test(arguments: ["pad", "PlayStation", "Nintendo", "console"]) func selectIsTheTouchpadOnceThePCHasAPlayStationController(which: String) {
         let (input, sink, id, _) = stream(home: which != "console")
         defer { input.stop() }
-        if which == "PlayStation" { input.usePlayStationPad(id) }
+        if which == "PlayStation" { input.usePad(id, as: .playStation) }
+        if which == "Nintendo" { input.usePad(id, as: .nintendo) }
         func pressed() -> ControllerButtons? {
             input.send(snapshot { $0.options = true }, from: id)
             defer { input.send(GamepadSnapshot(), from: id) }
@@ -573,7 +575,7 @@ private final class Record {
     @Test(arguments: ["recorded", "PlayStation", "nowhere to save"]) func shareStaysAButtonWhereItIsNoScreenshot(why: String) {
         do {
             let (input, sink, id, _) = stream(own: why == "recorded" ? [.share, .x] : [])
-            if why == "PlayStation" { input.usePlayStationPad(id) }
+            if why == "PlayStation" { input.usePad(id, as: .playStation) }
             if why != "nowhere to save" { input.onShare = { Issue.record("Share is a button: \(why)") } }
             input.send(snapshot { $0.share = true }, from: id)
             input.send(GamepadSnapshot(), from: id)
