@@ -26,7 +26,8 @@ import Testing
     }
 
     @Test func anEmptyNameIsTheConsolesOwn() throws {
-        #expect(try dialog("Attic", given: "Theirs") { _ in }.onConfirm(["  "]))
+        var saved: [String] = []
+        #expect(try dialog("Attic", given: "Theirs") { saved.append($0) }.onConfirm(["  "]) && saved == ["  "])
         #expect(shell.toasts.current?.text == L("devices_rename_done_toast", "Theirs"))
     }
 

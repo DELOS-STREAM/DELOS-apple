@@ -31,6 +31,7 @@ import Testing
         let world = XboxWorld(XboxFakes("one"), preview: true, cloud: true)
         let game: CloudGame
         let host: ScreenHost
+        private let launcher = Launcher()
         /// The game was played on the console last.
         let console: String
 
@@ -42,7 +43,11 @@ import Testing
             CloudWayMemory().use(game, playedOnConsole ? way : CloudWay(console: nil, open: true, goes: true))
             XboxCloudStates.of(world.library).info = game
             fx.navigator.push(.xboxCloud)
-            host = ScreenHost(size: CGSize(width: 1194, height: 834)) { fx.environment(Shell(fx: fx, world: world)) }
+            host = ScreenHost(size: CGSize(width: 1194, height: 834)) { [launcher] in fx.environment(Shell(fx: fx, world: world)).environment(\.xboxLauncher, launcher) }
+        }
+
+        @MainActor private final class Launcher: XboxLauncher {
+            func start(target: String, name: String) {}
         }
 
         var focus: FocusModel? { lite.navigator.screenModal }
@@ -73,6 +78,19 @@ import Testing
         #expect(page.focus?.focused == page.ways[1])
     }
 
+    /// The page begins on the cloud's button; the console's is pressed, and that one has the focus after its stream.
+    @Test func theButtonThatWasPressedIsTheOneUsedLast() async throws {
+        let page = Page(playedOnConsole: false)
+        #expect(await page.host.until { page.held && page.ways.count == 2 })
+        #expect(page.focus?.focused == page.ways[0])
+        page.press(.right)
+        page.lite.navigator.armInputGate(at: .distantPast)
+        page.press(.accept)
+        await page.stream()
+        #expect(await page.host.until { page.held && page.ways.count == 2 })
+        #expect(page.focus?.focused == page.ways[1])
+    }
+
     @Test func aStreamThatUsedTheHoursUpLeavesTheNextButtonFocused() async throws {
         let page = Page(playedOnConsole: false)
         #expect(await page.host.until { page.held && page.ways.count == 2 })
@@ -93,7 +111,7 @@ import Testing
         page.focus?.focus("gone")
         #expect(!page.held)
         page.press(.left)
-        #expect(page.held)
+        #expect(page.focus?.focused == page.ways[0], "the first of them, and the press itself goes nowhere from there")
     }
 }
 #endif

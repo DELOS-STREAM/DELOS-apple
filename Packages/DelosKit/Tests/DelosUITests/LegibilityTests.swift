@@ -66,7 +66,7 @@ import Testing
                     let v = Double(level) / 10, behind = Legibility.luminance(RGBA(red: v, green: v, blue: v))
                     for other in [false, true] {
                         let ink = Legibility.readable(words, background: behind, dark: dark, other: other).ink
-                        #expect(ink == words || Legibility.contrast(Legibility.luminance(ink), behind) >= Legibility.minContrast, "\(dark) \(hue) \(level)")
+                        #expect(Legibility.contrast(Legibility.luminance(ink), behind) >= Legibility.minContrast, "\(dark) \(hue) \(level)")
                     }
                 }
             }

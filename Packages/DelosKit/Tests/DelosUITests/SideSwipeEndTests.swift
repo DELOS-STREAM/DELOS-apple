@@ -14,7 +14,8 @@ import Testing
         for step in 1...sides.count {
             shell.side.swipe = leftover
             shell.press(.nextTab)
-            #expect(shell.side.active == sides[step % sides.count] || sides.count == 2)
+            // Two sides end at the second one, three go round
+            #expect(shell.side.active == (sides.count == 2 ? sides[1] : sides[step % sides.count]))
             #expect(shell.side.preview == shell.side.active && shell.side.swipe == nil, "press \(step)")
         }
     }

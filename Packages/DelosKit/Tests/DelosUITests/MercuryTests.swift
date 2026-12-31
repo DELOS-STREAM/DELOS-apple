@@ -285,11 +285,11 @@ struct MercuryTests {
             view.renderer.inputs = surface(still: true)
             try await frames(2)
             let stood = view.renderer.wave.motion.at
-            #expect(view.renderer.rests)
+            #expect(view.renderer.rests && view.renderer.sleeps)
             try await frames(1)
             #expect(view.renderer.wave.motion.at == stood)
             view.renderer.inputs = surface(still: false)
-            #expect(!view.renderer.rests)
+            #expect(!view.renderer.rests && !view.renderer.sleeps)
             try await frames(2)
             #expect(view.renderer.wave.motion.at != stood)
         }
