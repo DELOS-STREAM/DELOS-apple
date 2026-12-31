@@ -15,13 +15,15 @@ import Testing
         }
         BodyCount.start()
         defer { BodyCount.stop() }
-        await host.until { BodyCount.take()["landing", default: 0] > 0 }
-        let over = max(Motion.shimmerMs, Motion.rippleDelay + Motion.rippleMs) / 1000 + 0.2
-        await host.until { Date.now.timeIntervalSince(landed) > over }
-        _ = BodyCount.take()
-        let from = Date.now
-        await host.until { Date.now.timeIntervalSince(from) > 0.5 }
-        #expect(BodyCount.take()["landing", default: 0] == 0)
+        var drawn: Set<String> = []
+        #expect(await host.until { drawn.formUnion(BodyCount.take().keys); return drawn.isSuperset(of: ["shimmer", "ripple"]) })
+        // A clock that runs on draws again within a turn or two, on a busy Mac too
+        let over = max(Motion.shimmerMs, Motion.rippleDelay + Motion.rippleMs) / 1000
+        var quiet = 0
+        #expect(await host.until {
+            quiet = BodyCount.take().keys.contains { ["shimmer", "ripple"].contains($0) } ? 0 : quiet + 1
+            return quiet > 40 && Date.now.timeIntervalSince(landed) > over
+        })
     }
 }
 #endif

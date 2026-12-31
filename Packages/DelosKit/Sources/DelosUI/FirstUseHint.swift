@@ -189,6 +189,7 @@ struct LiquidGlass<S: Shape>: View {
             shape.stroke(hintRim(colors.accent2), lineWidth: w)
             if let landedAt {
                 Landing(at: landedAt, lasts: Motion.shimmerMs) { ms in
+                    let _ = BodyCount.note("shimmer")
                     let p = min(ms / Motion.shimmerMs, 1)
                     let a = p * 2 * .pi
                     shape.stroke(LinearGradient(colors: HintShimmer.colors, startPoint: UnitPoint(x: 0.5 + cos(a) / 2, y: 0.5 + sin(a) / 2),
@@ -218,7 +219,6 @@ struct Landing<Content: View>: View {
         ZStack {
             if !over {
                 TimelineView(.animation) { context in
-                    let _ = BodyCount.note("landing")
                     content(context.date.timeIntervalSince(at) * 1000)
                 }
             }
@@ -241,6 +241,7 @@ struct HintRipple: View {
 
     var body: some View {
         Landing(at: landedAt, lasts: Motion.rippleDelay + Motion.rippleMs) { t in
+            let _ = BodyCount.note("ripple")
             Canvas { gc, _ in
                 for ring in 0..<2 {
                     let a = min(max((t - Double(ring) * Motion.rippleDelay) / Motion.rippleMs, 0), 1)
