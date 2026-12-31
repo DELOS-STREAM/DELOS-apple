@@ -89,6 +89,13 @@ public struct HostRecord: Equatable, Sendable, Codable {
         return record
     }
 
+    /// Where the PC may answer, each address once, the best first (`ComputerManagerService.parallelPollPc` of DELOS for Android):
+    /// on the local network, as typed, over the internet, and where it answered last.
+    public var addresses: [HostAddress] {
+        var seen = Set<HostAddress>()
+        return [localAddress, manualAddress, remoteAddress, activeAddress].compactMap { $0 }.filter { seen.insert($0).inserted }
+    }
+
     public func markedOffline() -> HostRecord {
         var record = self
         record.reachability = .offline

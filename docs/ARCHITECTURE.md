@@ -4106,6 +4106,10 @@ These are the findings S-02, S-06 and S-07 of the security review of DELOS for A
   `lastReplyVerified = false`); name, addresses, MAC, ports and the pin stay. Before pairing nothing can be verified,
   so plain answers fill the record; the pin is only ever set by `paired(with:)`. An answer with another `uniqueid`
   is rejected.
+- **Every address is asked (`parallelPollPc` of DELOS for Android).** `HostStore.refresh` asks a PC at once on the local network, at
+  the typed address, over the internet and where it answered last. The first of them in this order wins; an answer waits 500 ms for
+  one from a better address (Android waits for its time-out, in a poll of its own). An answer of another PC does not count, one that
+  did not prove itself only when no address gives a proven one.
 - **Host ids (S-02).** A `uniqueid` must be 1 to 64 ASCII letters, digits or hyphens; otherwise the answer is rejected.
 
 ### Client identity

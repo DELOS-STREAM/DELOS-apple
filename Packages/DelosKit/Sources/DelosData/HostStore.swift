@@ -117,18 +117,56 @@ public final class HostStore {
         return record
     }
 
-    /// Asks a known PC again (over HTTPS to its pinned certificate once paired) and stores the answer; a PC that does
-    /// not answer is marked offline. The answer goes onto the record as it is when it arrives (a rename made meanwhile
+    /// Asks a known PC again (over HTTPS to its pinned certificate once paired), at every address it may have, and stores the
+    /// answer; a PC that answers at none is marked offline. The answer goes onto the record as it is when it arrives (a rename made meanwhile
     /// stays), and nothing is stored when the PC was paired or unpaired meanwhile.
     public func refresh(_ id: String) async {
-        guard !holdsRequests, let record = host(id), let address = record.activeAddress ?? record.manualAddress ?? record.localAddress else { return }
+        guard !holdsRequests, let record = host(id), !record.addresses.isEmpty else { return }
         let generation = trustGeneration(id)
-        let reply = try? await client(address).serverInfo(pin: record.pin)
+        let reply = await reply(of: record)
         guard trustGeneration(id) == generation, let current = host(id) else { return }
         if let reply, let updated = try? current.updated(with: reply) {
             store(updated)
         } else {
             store(current.markedOffline())
+        }
+    }
+
+    /// How long an answer waits for one from a better address. DELOS for Android waits until the better one gives up, in a poll
+    /// that runs all the time; here a screen or a stream's start waits for the answer, and an address of another network takes
+    /// ``HostClient``'s whole time-out.
+    nonisolated static let betterAddressWait: Duration = .milliseconds(500)
+
+    /// The PC's answer from the best of its addresses, all asked at once (`parallelPollPc` of DELOS for Android); nil when it
+    /// answers at none. Another PC's answer (the same address in another network) does not count. A paired PC's answer that did
+    /// not prove itself counts only when no address gives a proven one.
+    private func reply(of record: HostRecord) async -> ServerInfoReply? {
+        let clients = record.addresses.compactMap { try? client($0) }
+        let id = record.id, pin = record.pin
+        return await withTaskGroup(of: (address: Int, reply: ServerInfoReply?)?.self) { group in
+            for (index, client) in clients.enumerated() {
+                group.addTask {
+                    guard let reply = try? await client.serverInfo(pin: pin), reply.info.uniqueID == id else { return (index, nil) }
+                    return (index, reply)
+                }
+            }
+            defer { group.cancelAll() }
+            var open = Set(clients.indices), best: (address: Int, reply: ServerInfoReply)?, unproven: (address: Int, reply: ServerInfoReply)?
+            while !open.isEmpty, let next = await group.next() {
+                // The wait is over
+                guard let next else { break }
+                open.remove(next.address)
+                if let reply = next.reply {
+                    if pin != nil, reply.source != .pinnedHTTPS {
+                        if next.address < unproven?.address ?? .max { unproven = (next.address, reply) }
+                    } else {
+                        if best == nil { group.addTask { try? await Task.sleep(for: Self.betterAddressWait); return nil } }
+                        if next.address < best?.address ?? .max { best = (next.address, reply) }
+                    }
+                }
+                if let best, !open.contains(where: { $0 < best.address }) { break }
+            }
+            return (best ?? unproven)?.reply
         }
     }
 

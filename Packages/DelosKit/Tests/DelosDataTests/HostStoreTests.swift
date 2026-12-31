@@ -204,10 +204,65 @@ import Testing
         #expect(store.host("BBBB")?.name == "Living room")
         #expect(store.host("BBBB")?.reachability == .offline)
     }
+
+    /// A PC found at home and typed with its VPN address (`ComputerManagerService.parallelPollPc` of DELOS for Android asks both).
+    private func away(local: HostAddress, manual: HostAddress?, remote: HostAddress? = nil, last: HostAddress? = nil) throws -> HostStore {
+        let store = HostStore(defaults: suite(), identities: Self.identities)
+        var pc = try record(id: "BBBB", name: "Desk PC", address: last ?? local)
+        (pc.localAddress, pc.manualAddress, pc.remoteAddress) = (local, manual, remote)
+        store.store(pc.markedOffline())
+        return store
+    }
+
+    private static let closed = HostAddress(host: "127.0.0.1", port: 1)
+
+    @Test func aPCThatDoesNotAnswerAtItsLastAddressIsFoundAtAnotherOne() async throws {
+        let vpn = try await HoldingHost(id: "BBBB")
+        let store = try away(local: Self.closed, manual: vpn.address)
+        await store.refresh("BBBB")
+        #expect(store.host("BBBB")?.reachability == .online)
+        #expect(store.host("BBBB")?.activeAddress == vpn.address)
+    }
+
+    /// The home address reaches nothing and takes the whole time-out: the answer over the VPN does not wait for that.
+    @Test func anAddressThatStaysSilentDoesNotHoldTheAnswerUp() async throws {
+        let home = try await HoldingHost(), vpn = try await HoldingHost(id: "BBBB")
+        let store = try away(local: home.address, manual: vpn.address)
+        let took = await ContinuousClock().measure { await store.refresh("BBBB") }
+        #expect(store.host("BBBB")?.activeAddress == vpn.address)
+        #expect(took < .seconds(4), "\(took)")
+    }
+
+    @Test func theLocalNetworkIsTakenBeforeTheOthers() async throws {
+        let home = try await HoldingHost(id: "BBBB", delay: 0.1), vpn = try await HoldingHost(id: "BBBB")
+        let store = try away(local: home.address, manual: vpn.address, last: vpn.address)
+        await store.refresh("BBBB")
+        #expect(store.host("BBBB")?.activeAddress == home.address)
+    }
+
+    /// Another network may have another PC at the home address.
+    @Test func anotherPCAtOneOfItsAddressesIsNotTakenForIt() async throws {
+        let other = try await HoldingHost(id: "OTHER"), vpn = try await HoldingHost(id: "BBBB")
+        let store = try away(local: other.address, manual: Self.closed, remote: vpn.address)
+        await store.refresh("BBBB")
+        #expect(store.host("BBBB")?.activeAddress == vpn.address)
+        #expect(store.host("BBBB")?.serverName == "Desk PC")
+        #expect(store.hosts.count == 1)
+        let alone = try away(local: other.address, manual: Self.closed)
+        await alone.refresh("BBBB")
+        #expect(alone.host("BBBB")?.reachability == .offline)
+    }
+
+    @Test func eachAddressIsAskedOnce() throws {
+        var pc = try record(id: "BBBB", name: "Desk PC")
+        let home = HostAddress(host: "192.168.1.5", port: 47989), vpn = HostAddress(host: "100.64.0.2", port: 47989)
+        (pc.localAddress, pc.manualAddress, pc.activeAddress) = (home, vpn, home)
+        #expect(pc.addresses == [home, vpn])
+    }
 }
 
 /// A PC on the loopback interface that answers `/unpair` and holds every other request (a `serverinfo` on its way,
-/// over HTTP or HTTPS) until the test releases it, which breaks the connection.
+/// over HTTP or HTTPS) until the test releases it, which breaks the connection. With an `id` it answers `serverinfo` as that PC.
 private final class HoldingHost: Sendable {
     private final class Held: Sendable {
         let connections = Mutex<[NWConnection]>([])
@@ -217,7 +272,7 @@ private final class HoldingHost: Sendable {
     private let listener: NWListener
     private let held: Held
 
-    init() async throws {
+    init(id: String? = nil, delay: TimeInterval = 0) async throws {
         let listener = try NWListener(using: .tcp, on: .any)
         let held = Held()
         let queue = DispatchQueue(label: "holding-host")
@@ -228,6 +283,15 @@ private final class HoldingHost: Sendable {
                     let body = #"<root status_code="200"/>"#
                     let answer = "HTTP/1.1 200 OK\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
                     connection.send(content: Data(answer.utf8), completion: .contentProcessed { _ in connection.cancel() })
+                } else if let id, let data, data.starts(with: Data("GET /serverinfo".utf8)) {
+                    let body = """
+                    <root status_code="200"><hostname>Desk PC</hostname><uniqueid>\(id)</uniqueid><HttpsPort>47984</HttpsPort>\
+                    <appversion>7.1.431.-1</appversion><PairStatus>0</PairStatus><state>SUNSHINE_SERVER_FREE</state></root>
+                    """
+                    let answer = "HTTP/1.1 200 OK\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+                    queue.asyncAfter(deadline: .now() + delay) {
+                        connection.send(content: Data(answer.utf8), completion: .contentProcessed { _ in connection.cancel() })
+                    }
                 } else {
                     held.connections.withLock { $0.append(connection) }
                 }
