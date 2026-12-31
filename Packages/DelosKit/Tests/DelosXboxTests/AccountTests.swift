@@ -279,6 +279,33 @@ extension XboxTests {
             silent()
         }
 
+        /// The app opens before its Wi-Fi is there, or comes back hours later: a console must not stay unknown or off until the player asks for a new
+        /// list himself.
+        @Test func aListThatDidNotComeOrIsOldIsAskedForWhenTheSideShows() async throws {
+            store.refreshToken = Secrets.refresh
+            service.override = { _, _ throws(XboxNoAnswer) in throw XboxNoAnswer(reason: "offline") }
+            let account = account()
+            await done(account) { $0.open() }
+            #expect(account.state.failure == .noNetwork && account.state.listed == nil)
+            service.override = { _, _ in nil }
+            await done(account) { $0.sideShown() }
+            #expect(account.state.failure == nil && account.state.listed?.first?.power == "On")
+            // Asked for a moment ago
+            let asked = service.count("console list")
+            service.power = "Off"
+            await done(account) { $0.sideShown() }
+            try clock.sleep(4 * 60_000)
+            await done(account) { $0.sideShown() }
+            #expect(service.count("console list") == asked)
+            try clock.sleep(60_000)
+            await done(account) { $0.sideShown() }
+            #expect(service.count("console list") == asked + 1 && account.state.listed?.first?.power == "Off")
+            // Not beside a sign-in, which it would end
+            try clock.sleep(5 * 60_000)
+            await done(account) { $0.signIn(); $0.sideShown() }
+            #expect(account.state.signIn == .idle && account.state.signedIn == true && service.count("sign-in") > 0)
+        }
+
         /// Microsoft ends the sign-in in the cloud library or a stream, with the same tokens: the start side must not go on as signed in.
         @Test func aSignInThatEndedElsewhereEndsHereWhenTheSideShows() async throws {
             store.refreshToken = Secrets.refresh

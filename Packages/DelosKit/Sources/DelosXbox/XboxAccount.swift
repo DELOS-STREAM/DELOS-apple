@@ -77,6 +77,8 @@ package final class XboxAccount {
     @ObservationIgnored private var profileJob: XboxJob?
     @ObservationIgnored private var keptProfile: XboxKeptProfile?
     @ObservationIgnored private var profileTriedAt: Int64?
+    /// When the consoles were asked for last.
+    @ObservationIgnored private var listTriedAt: Int64 = 0
 
     init(_ http: any XboxHttp, _ clock: any XboxClock, _ store: any XboxStore, _ kept: XboxConsoleStore, _ profiles: XboxProfiles,
          _ profileStore: any XboxProfileStore, _ log: XboxLog, wall: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
@@ -153,7 +155,7 @@ package final class XboxAccount {
                     state = XboxAccountState(signedIn: false, signIn: .refused(code: refused.code))
                 } else {
                     state.signIn = .idle
-                    sideShown()
+                    askProfile()
                 }
             } catch let error as XboxException {
                 log.line("sign-in ended: \(error)")
@@ -182,12 +184,14 @@ package final class XboxAccount {
         }
     }
 
-    /// The XBOX side is on the screen: asks for the profile when the kept one, or the last try, is more than some minutes old.
+    /// The XBOX side is on the screen: asks for the consoles when the last list did not come or is more than some minutes old (one may have been turned on or
+    /// off since), and for the profile when the kept one, or the last try, is.
     package func sideShown() {
         // Microsoft ended the sign-in in the cloud library or a stream: the side learns it now, as from its own calls
         if state.signedIn == true, !tokens().signedIn { return refresh(all: false) }
-        if let keptProfile, (0..<Self.profileFreshMs).contains(wall() - keptProfile.at) { return }
-        if let profileTriedAt, clock.now() - profileTriedAt < Self.profileFreshMs { return }
+        if !state.loading, state.failure != nil || clock.now() - listTriedAt >= Self.freshMs { refresh(all: false) }
+        if let keptProfile, (0..<Self.freshMs).contains(wall() - keptProfile.at) { return }
+        if let profileTriedAt, clock.now() - profileTriedAt < Self.freshMs { return }
         askProfile()
     }
 
@@ -243,6 +247,7 @@ package final class XboxAccount {
 
     /// Gets the consoles; returns the refusal when the account itself was refused, for the sign-in that led here.
     private func load() async throws -> XboxException? {
+        listTriedAt = clock.now()
         state.loading = true
         state.failure = nil
         let (http, tokens, log) = (http, tokens, log)
@@ -310,7 +315,8 @@ package final class XboxAccount {
         }
     }
 
-    static let profileFreshMs: Int64 = 5 * 60_000
+    /// So long a list of the consoles and a profile are good for when the side shows again.
+    private static let freshMs: Int64 = 5 * 60_000
 
     /// The steps in which XBOX looks at the account, not at a console.
     private static let accountSteps: Set<String> = ["user token", "streaming token", "streaming login"]
