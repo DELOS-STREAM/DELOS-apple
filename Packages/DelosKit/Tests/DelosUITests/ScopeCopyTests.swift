@@ -51,7 +51,15 @@ import DelosXbox
         #expect(Set(answers("list_fps", .playStation, .text("30")).values) == [.takes])
     }
 
+    @Test func aConsoleWithAnAutomaticBitrateTakesNone() {
+        let undo = give("seekbar_bitrate_kbps", .pc, .int(10_000))
+        #expect(Set(answers("seekbar_bitrate_kbps", .pc, .int(10_000)).values) == [.refuses], "its stream would not ask for it")
+        #expect([ps5, xbox].allSatisfy { $0.stored("seekbar_bitrate_kbps") == .int(20_000) })
+        undo()
+    }
+
     @Test func aSliderStaysInTheOthersRange() {
+        for console in [ps5, xbox] { console.set("ps_auto_bitrate", .bool(false)) }
         #expect(answers("seekbar_bitrate_kbps", .pc, .int(45_000)) == ["PlayStation": .takes, "XBOX": .refuses], "an XBOX ends at 30 Mbps, a PlayStation at 50")
         #expect(answers("seekbar_bitrate_kbps", .pc, .int(90_000))["PlayStation"] == .refuses)
         ps5.set("ps_unlock_bitrate", .bool(true))

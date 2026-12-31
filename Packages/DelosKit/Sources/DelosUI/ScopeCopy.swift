@@ -184,7 +184,8 @@ final class ScopeCopy {
                 if let own = offers(key, value) { return own }
                 let choices = ConsoleRows.choices(key)
                 switch (key, value) {
-                case (StreamSettingsForm.bitrate, .int(let kbps)): return (2000...kind.bitrate.most(settings.unlockBitrate)).contains(kbps)
+                // An automatic bitrate would leave it unused
+                case (StreamSettingsForm.bitrate, .int(let kbps)): return !settings.autoBitrate && (2000...kind.bitrate.most(settings.unlockBitrate)).contains(kbps)
                 case ("ps_metered_bitrate", .int(let kbps)): return (2000...kind.bitrate.most(false)).contains(kbps)
                 case (_, .text(let text)) where !choices.isEmpty: return choices.contains(text)
                 default: return ConsoleRows.keys.contains(key) || form().offers(key, value)
