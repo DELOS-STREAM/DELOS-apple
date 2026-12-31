@@ -135,6 +135,24 @@ import DelosXbox
         #expect([ps5, xbox].map { $0.stored(key) } == [.bool(false), .bool(false)])
     }
 
+    /// The rows as Settings makes them: what an own row holds is offered, what every platform shares is not.
+    @Test func theSettingsRowsSayWhatCanBeOffered() {
+        let covers = CoversForm(enabled: false, automatic: false, pcName: nil), startup = StartupSetting(startup: Startup(), pcs: [])
+        let appearance = AppearanceForm(appearance: Appearance()), form = StreamSettingsForm(settings: store.load(profile: "p"), device: device)
+        #if os(macOS)
+        var source = SettingsRowSource(appearance: appearance, form: form, covers: covers, startup: startup, diagnosticLogs: false, hintsReset: false, transport: .other,
+                                       minute: 0, gpuRevision: 0, language: 0, updatesOn: false)
+        #else
+        var source = SettingsRowSource(appearance: appearance, form: form, covers: covers, startup: startup, diagnosticLogs: false, hintsReset: false, transport: .other,
+                                       minute: 0, gpuRevision: 0)
+        #endif
+        func holds(_ id: String) -> Bool? { SettingsTab.on(.pc).flatMap(source.rows).first { $0.id == id }?.holds }
+        source.shown = all
+        #expect(holds("checkbox_flip_face_buttons") == true && holds("ui_sounds") == false)
+        source.shown = [.pc]
+        #expect(holds("checkbox_flip_face_buttons") == false, "nobody to offer it to")
+    }
+
     /// The owner's case: the PS5 has the PC's size already, the PS4 still has another one.
     @Test func aRowNamesEveryPlaceWithWhatItHolds() throws {
         XboxPrefs.setSize(xboxPrefs, "1080")
