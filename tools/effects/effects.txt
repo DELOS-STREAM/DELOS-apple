@@ -94,7 +94,7 @@ Entrance.swift | visual effect | 2 | bounded: opacity, offset and scale of an en
 Layers.swift | visual effect | 1 | bounded: a dialog's offset while it enters and leaves
 ToastHost.swift | visual effect | 1 | bounded: the toast's offset
 ToastHost.swift | clock | 1 | light: runs while a toast shows, without the halo's Canvas
-FirstUseHint.swift | clock | 2 | bounded: the bubble's shimmer and ripple, about a second once it lands
+FirstUseHint.swift | clock | 1 | bounded: the bubble's shimmer and ripple, about a second once it lands
 FirstUseHint.swift | mask | 1 | bounded: the 3 px light on the edge of one small bubble, still
 DeviceBenchmarkResult.swift | mask | 1 | bounded: the fade of a pager's ends, only while its pages turn
 DeviceBenchmarkScreen.swift | clock | 1 | off: still by LightLook.loops
@@ -105,7 +105,7 @@ LaunchTunnelScene.swift | clock | 2 | absent: the debug preview of the tunnels, 
 TunnelBenchmark.swift | clock | 3 | absent: the debug measurement of the tunnels, not in a release
 LaunchScene.swift | clock | 4 | bounded: the progress bar while a stream starts, a fade while it ends; one of them is touch only
 PortalOverlay.swift | clock | 2 | light: no ripples (LightLook.loops); one arc orbits in the orb instead, as TvLoader's on Android
-TutorialParts.swift | clock | 4 | light: the stage card and the glyph are still (LightLook.loops); the sparks last 0.9 s; the finger is touch only
+TutorialParts.swift | clock | 3 | light: the stage card and the glyph are still (LightLook.loops); the sparks last 0.9 s; the finger is touch only
 TutorialParts.swift | blur | 1 | off: TutorialCardGlows
 
 # Game info
