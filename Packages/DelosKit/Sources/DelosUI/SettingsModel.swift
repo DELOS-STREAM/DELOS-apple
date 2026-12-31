@@ -169,8 +169,6 @@ struct SettingRow: Identifiable, Equatable {
     var inside: String? = nil
     /// Whose value it is (a subpage's entry: whose values it holds): a badge behind the name (``SettingsScopes``).
     var scopes: [ValueScope] = []
-    /// Other platforms have a value of their own for it: holding the row offers them this one (``ScopeCopy``).
-    var holds = false
     /// One of a subpage's advanced rows, which stand in an inset group.
     var inset = false
 }

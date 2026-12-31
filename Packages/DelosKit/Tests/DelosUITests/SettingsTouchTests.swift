@@ -55,9 +55,6 @@ import Testing
         #expect(RowPopupKind.of(row(toggle)) == nil)
         #expect(RowPopupKind.of(row(.action(label: nil))) == nil)
         #expect(RowPopupKind.of(row(.info("x"))) == nil)
-        // Held with something to offer to the other platforms, a switch and a slider list it too
-        #expect([toggle, choice, slider].map { RowPopupKind.of(row($0), more: true) } == [.options, .options, .options])
-        #expect(RowPopupKind.of(row(.info("x")), more: true) == nil)
     }
 
     @Test func optionsOpensThePopoverATapOpensAndACustomAppSettingsMenu() {

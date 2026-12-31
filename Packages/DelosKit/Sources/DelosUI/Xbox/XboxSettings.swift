@@ -35,20 +35,6 @@ import SwiftUI
 
     private static let ids = [XboxPrefs.size, format, server, plan, hours, pictures, who, signIn, signOut]
 
-    /// Its settings as a place a value of another platform can go to.
-    static func place(_ settings: PlayStationSettings, _ prefs: UserDefaults, _ device: StreamDevice) -> ScopeCopy.Place {
-        let kind = ConsoleSettingsKind(
-            side: .xbox, hidden: ["ps_microphone"], bitrate: .init(most: { _ in XboxPrefs.maxBitrateKbps }, sure: { XboxPrefs.sureKbps($0) }, reported: { XboxPrefs.reportedKbps($0) }),
-            gyroAimHeld: L("xbox_settings_gyro_aim_lt"), note: "", add: ("", { _ in }))
-        return ScopeCopy.console(kind, name: PlatformSide.xbox.label, ps5: nil, settings, device,
-                                 offers: { key, value in key == XboxPrefs.size ? XboxPrefs.sizes.contains(value.text ?? "") : nil },
-                                 write: { key, value in
-                                     guard key == XboxPrefs.size, let size = value.text else { return false }
-                                     choose(size, prefs, settings)
-                                     return true
-                                 })
-    }
-
     private static func choose(_ size: String, _ prefs: UserDefaults, _ settings: PlayStationSettings) {
         XboxPrefs.setSize(prefs, size)
         // The screen follows its store

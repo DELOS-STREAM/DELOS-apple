@@ -21,11 +21,10 @@ enum ValueScope: Equatable, Sendable {
     }
 }
 
-/// What the help says of whose value a row holds: its [scope]'s mark before the [text], and how to use it elsewhere ([hold], with a button's glyph).
+/// What the help says of whose value a row holds: its [scope]'s mark before the [text].
 struct ScopeLine: Equatable {
     let scope: ValueScope
     let text: String
-    var hold: String?
 }
 
 /// Whose values the rows of the settings of a side hold (`SettingsScopes.kt`, ``SettingScopes``): the badges behind their names and the sentence in their
@@ -36,24 +35,14 @@ enum SettingsScopes {
         shown.count < 2 || !SettingScopes.known(id) ? [] : [SettingScopes.global(id) ? .global : .own(side)]
     }
 
-    /// Whether holding [row] offers its value to other platforms: a value of the side's own that others have too.
-    static func holds(_ row: SettingRow, _ side: PlatformSide, shown: [PlatformSide]) -> Bool {
-        guard shown.count > 1, row.enabled, SettingScopes.of(row.id, side) == .own else { return false }
-        switch row.value {
-        case .toggle, .choice, .slider: return SettingScopes.others(GeranosPrefs.setting(row.id), side).contains(where: shown.contains)
-        default: return false
-        }
-    }
-
     /// The badges of a subpage's entry: those of the rows behind it, the side's own first.
     static func badges(behind rows: [SettingRow]) -> [ValueScope] {
         let all = rows.flatMap(\.scopes)
         return [all.first { $0 != .global }, all.first { $0 == .global }].compactMap(\.self)
     }
 
-    /// What the help of [row] says of it; nil: nothing. [takes]: whether another platform would take its value; [touch]:
-    /// the row is held with a finger.
-    static func line(_ row: SettingRow, _ side: PlatformSide, shown: [PlatformSide], touch: Bool = false, takes: () -> Bool = { false }) -> ScopeLine? {
+    /// What the help of [row] says of it; nil: nothing.
+    static func line(_ row: SettingRow, _ side: PlatformSide, shown: [PlatformSide]) -> ScopeLine? {
         guard let badge = row.scopes.first else { return nil }
         let name = side.label
         // A row that opens or only says something holds no value
@@ -69,8 +58,7 @@ enum SettingsScopes {
         let others = SettingScopes.others(GeranosPrefs.setting(row.id), side).filter(shown.contains), only = L("settings_scope_only_for", name)
         if others.isEmpty { return ScopeLine(scope: badge, text: fact ? L("settings_scope_only_in", name) : "\(only) \(L("settings_scope_nowhere_else"))") }
         if fact { return ScopeLine(scope: badge, text: only) }
-        return ScopeLine(scope: badge, text: "\(only) \(L(others.count > 1 ? "settings_scope_have_own" : "settings_scope_has_own", names(others)))",
-                         hold: !takes() ? nil : L(touch ? "settings_scope_hold_touch" : "settings_scope_hold"))
+        return ScopeLine(scope: badge, text: "\(only) \(L(others.count > 1 ? "settings_scope_have_own" : "settings_scope_has_own", names(others)))")
     }
 
     /// The platforms [sides] as one phrase.
@@ -156,7 +144,7 @@ struct ScopeSentence: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: stage.px(12)) {
             SymbolView(symbol: line.scope.icon, size: size + 6, color: line.scope == .global ? colors.accentText : colors.text2)
-            GlyphTextView(text: [line.text, line.hold].compactMap(\.self).joined(separator: " "), size: size, weight: .semibold, color: colors.text, lineHeight: 1.45)
+            GlyphTextView(text: line.text, size: size, weight: .semibold, color: colors.text, lineHeight: 1.45)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

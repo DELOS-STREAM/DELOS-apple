@@ -1916,7 +1916,6 @@ public struct DelosRoot: View {
         self.kishiNotice = kishiNotice
         #endif
         navigator.cancelRepeats = { [weak input] in input?.cancelRepeats() }
-        input.holdsAccept = { [navigator, layers] in !layers.isOpen && navigator.holdsAccept?() == true }
         navigator.screenChanged = { DuoDevice.shared.screenChanged() }
     }
 

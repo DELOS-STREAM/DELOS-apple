@@ -75,13 +75,6 @@ public final class PlayStationSettings {
         return ps4
     }
 
-    /// Whether a PS5's ([ps5]) or a PS4's settings were ever changed or streamed with; asking makes none (Android `PsPrefs.used`).
-    nonisolated public static func used(ps5: Bool, ps5Suite: String = "ps_settings", ps4Suite: String = "ps_settings_ps4") -> Bool {
-        let suite = ps5 ? ps5Suite : ps4Suite, stored = UserDefaults(suiteName: suite)?.persistentDomain(forName: suite) ?? [:]
-        // What carrying it over writes by itself says nothing (``ConsoleStorage``)
-        return stored.keys.contains { $0 != ConsoleStorage.flag && $0 != SettingKey.controllerRumbleIntensity.rawValue }
-    }
-
     /// The rows a PS4 cannot use (Android `PsPrefs.PS5_ONLY`): it streams H.264 only and no HDR.
     nonisolated public static let ps5Only: Set<String> = ["video_format", "checkbox_enable_hdr"]
 

@@ -73,8 +73,6 @@ struct SettingsScreen: View {
     @State private var hintsReset = false
     /// The log to share is being put together (``DiagnosticsActions``).
     @State private var readingLog = false
-    /// The other platforms' settings, for what holding a row offers.
-    @State private var copies = Copies()
     /// "Keep diagnostic logs" (device-wide, ``DiagLog``).
     @State private var diagnosticLogs = DiagLog.isEnabled
     #if os(macOS)
@@ -85,19 +83,6 @@ struct SettingsScreen: View {
     #endif
     private let store = StreamSettingsStore()
     private let appearances = AppearanceStore()
-
-    /// ``ScopeCopy`` made when it is first asked for, and again for another screen size.
-    @MainActor private final class Copies {
-        private var made: (device: StreamDevice, copy: ScopeCopy)?
-
-        func of(_ device: StreamDevice, store: StreamSettingsStore, profileID: String, ps5: Bool?) -> ScopeCopy {
-            if let made, made.device == device { return made.copy }
-            let copy = ScopeCopy.of(PlatformSide.shown, device: device, store: store, profileID: profileID, open: ps5,
-                                    paired: Set(PSConsoleStore().consoles.map(PlayStationConsoleIcon.isPS5)))
-            made = (device, copy)
-            return copy
-        }
-    }
 
     /// The row the screen opens with.
     static let initialFocus = StreamSettingsForm.aspectRatio
@@ -288,7 +273,6 @@ struct SettingsScreen: View {
         .onChange(of: WindowPixels.of(CGSize(width: stage.width, height: stage.height), scale: stage.scale)) { form.device = .current }
         .onAppear {
             navigator.takeInput(focus) { command in capture(command) }
-            navigator.holdsAccept = { searchFocus == nil && popup == nil && focusedRow?.holds == true }
             if focusedRow == nil { focus.focus(place.page == nil && console == nil ? Self.firstRow(tab) : rows.first?.id ?? Self.firstRow(tab)) }
             focusMoved()
             session.tab = tab
@@ -331,7 +315,7 @@ struct SettingsScreen: View {
         let searching = searchFocus != nil, focusedRow = focusedRow
         navigator.setHints(
             ScreenHints(
-                adjustable: !searching && ShellHints.adjustable(focusedRow), rowOptions: !searching && (RowOptions.of(focusedRow).opens || focusedRow?.holds == true),
+                adjustable: !searching && ShellHints.adjustable(focusedRow), rowOptions: !searching && RowOptions.of(focusedRow).opens,
                 opensPage: !searching && focusedRow.map { SettingsPage.isEntry($0.id) } == true,
                 settingsSearch: searching, rowPopup: popup?.kind),
             from: focus)
@@ -402,7 +386,7 @@ struct SettingsScreen: View {
                 VStack(spacing: stage.px(tall ? DuoSettings.dockGap : HelpDockLayout.listGap)) {
                     list.padding(.horizontal, tall ? -stage.px(DuoSettings.listReach(stage)) : 0)
                     FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = shownForm.settings.ambientSettings, note = console?.kind.note] row in
-                        CompactHelpDock(tab: tab, row: tall ? row.map(DuoHelp.unnamed) : row, appearance: appearance, ambient: ambient, note: note, scope: row.flatMap(scopeLine), scopes: longestScopeLine,
+                        CompactHelpDock(tab: tab, row: tall ? row.map(DuoHelp.unnamed) : row, appearance: appearance, ambient: ambient, note: note, scope: row.flatMap(scopeLine), scopes: scopeLine,
                                         rows: shownRows.map { tall ? DuoHelp.unnamed($0) : $0 } + [nil],
                                         cap: tall ? DuoSettings.tallDock(area: stage.height - listTop - bottom, list: listHeight) : nil)
                             .transition(duo == nil ? .opacity : .opacity.animation(.easeOut(duration: 0.2)))
@@ -441,7 +425,7 @@ struct SettingsScreen: View {
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
                     row: row, kind: popup.kind, focus: popup.focus, anchor: popupFrame ?? rowActions.frames[row.id] ?? .zero, slider: popup.slider, list: popup.list,
-                    onPick: { index in pick(row.id, index) }, more: popup.more, onAdjust: { openPopup(row) }, onClose: closePopup)
+                    onPick: { index in pick(row.id, index) }, onClose: closePopup)
             }
         }
         .duoTravels(.shell)
@@ -449,39 +433,7 @@ struct SettingsScreen: View {
 
     /// What the help of [row] says of whose value it holds.
     private func scopeLine(_ row: SettingRow) -> ScopeLine? {
-        SettingsScopes.line(row, side, shown: PlatformSide.shown, touch: ControllerGlyphs.shared.kind == .touch) { row.holds && copyLines(row).contains { $0.answer == .takes } }
-    }
-
-    /// ``scopeLine(_:)`` for a dock as high as the longest help: without asking the other platforms' settings.
-    private func longestScopeLine(_ row: SettingRow) -> ScopeLine? { SettingsScopes.line(row, side, shown: PlatformSide.shown) { row.holds } }
-
-    /// What the row's setting holds here.
-    private func stored(_ row: SettingRow) -> StoredSetting? {
-        let id = GeranosPrefs.setting(row.id)
-        return console.map { $0.settings.stored(id) } ?? form.stored(id)
-    }
-
-    private func copyLines(_ row: SettingRow) -> [ScopeCopy.Line] {
-        guard let value = stored(row) else { return [] }
-        return copies.of(form.device, store: store, profileID: profileID, ps5: console?.ps5).lines(GeranosPrefs.setting(row.id), side: side, ps5: console?.ps5, value)
-    }
-
-    /// What holding [row] offers; the toast of a copy takes it back.
-    private func more(_ row: SettingRow) -> RowMore? {
-        guard row.holds, let value = stored(row) else { return nil }
-        return copies.of(form.device, store: store, profileID: profileID, ps5: console?.ps5).more(row, side: side, ps5: console?.ps5, value) { message, undo in
-            followConsole()
-            actions.toasts.show(message, icon: Symbols.checkCircle, action: ToastAction(label: L("settings_game_undo")) { undo() })
-        }
-    }
-
-    /// The row held, or its Options: its values with what it offers besides.
-    private func openOptions(_ row: SettingRow) {
-        guard row.enabled else { feedback?.play(.error); return }
-        let more = more(row)
-        guard RowPopupKind.of(row, more: more != nil) != nil else { return }
-        feedback?.play(.menuOpen)
-        openPopup(row, more: more)
+        SettingsScopes.line(row, side, shown: PlatformSide.shown)
     }
 
     /// Tells iPhone Duo's panel the focused row's help among [rows]; also while there is only the dock, so the panel has it in its first frame.
@@ -525,7 +477,6 @@ struct SettingsScreen: View {
         rowActions.activate = activate
         rowActions.tap = tapped
         rowActions.slide = slide
-        rowActions.hold = openOptions
         rowActions.step = steppedByTouch
         rowActions.moved = { id, frame in if id == popup?.id { DuoMotion.glide { popupFrame = frame } } }
         return ScrollView(.vertical, showsIndicators: false) {
@@ -597,7 +548,6 @@ struct SettingsScreen: View {
         case .options:
             // Options opens the focused row's list of values or its slider, the popover a second tap opens
             guard let row = focusedRow else { return false }
-            if row.holds { openOptions(row); return true }
             switch RowOptions.of(row) {
             case .popup:
                 feedback?.play(.menuOpen)
@@ -842,8 +792,7 @@ struct SettingsScreen: View {
             feedback?.play(.move)
         case .activate:
             if let feedback { feedback.activate(row.value.pressCue) { activate(row); return true } } else { activate(row) }
-        case .pick: openOptions(row)
-        case .adjust:
+        case .pick, .adjust:
             feedback?.play(.menuOpen)
             openPopup(row)
         case .error:
@@ -865,12 +814,6 @@ struct SettingsScreen: View {
 
     private func pick(_ id: String, _ index: Int) {
         feedback?.play(.select)
-        // A switch's own list: On and Off
-        if case .toggle(let on)? = rows.first(where: { $0.id == id })?.value {
-            closePopup()
-            if on != (index == 0) { step(id, by: 1) }
-            return
-        }
         #if os(macOS)
         if id == AppLanguageSetting.id {
             chooseMacLanguage(index)
@@ -915,9 +858,9 @@ struct SettingsScreen: View {
         }
     }
 
-    private func openPopup(_ row: SettingRow, more: RowMore? = nil) {
+    private func openPopup(_ row: SettingRow) {
         popupFrame = nil
-        popup = RowPopupState.open(row, list: console?.kind.list(row), more: more) { value in slide(row.id, to: value) }
+        popup = RowPopupState.open(row, list: console?.kind.list(row)) { value in slide(row.id, to: value) }
     }
 
     private func closePopup() {
@@ -1090,8 +1033,6 @@ final class SettingsRowActions {
     var activate: (SettingRow) -> Void = { _ in }
     var tap: (SettingRow, _ wasFocused: Bool) -> Void = { _, _ in }
     var slide: (_ id: String, _ value: Int) -> Void = { _, _ in }
-    /// The row held with a finger or the remote's select.
-    var hold: (SettingRow) -> Void = { _ in }
     var step: (SettingRow, _ direction: Int) -> Void = { _, _ in }
     /// The rows' frames in the screen (``SettingsScreen/space``), where a row's popover opens. Not observed: every row reports at every
     /// frame of a scroll, and as the screen's state each report was a transaction of the whole interface.
@@ -1138,7 +1079,6 @@ struct SettingsListRow: View, Equatable {
         ) { [row, index, focus, actions] focused in
             SettingsRowContent(row: row, focused: focused, index: index, focus: focus, actions: actions).equatable()
         }
-        .onHold(row.holds ? { [actions, row] in actions.hold(row) } : nil)
         .accessibilityStepper(row.adjustable) { [actions, row] direction in actions.step(row, direction) }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SettingsScreen.space)) } action: { [actions, row] in actions.place(row.id, $0) }
         .reportsRowFrame(row.id)

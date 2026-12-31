@@ -79,7 +79,6 @@ public final class MenuInput {
     private var sourceDevices: [AnyHashable: ObjectIdentifier] = [:]
     private let repeatAfter: Duration
     private let repeatEvery: Duration
-    private let holdAfter: Duration
     /// A text field is typed in (the root keeps it): the keys that are letters, Tab or brackets there are the field's, so
     /// only the arrows, Return, Space and Escape still emit (``keyCommand(_:typing:modified:)``).
     public var typing = false
@@ -94,11 +93,6 @@ public final class MenuInput {
     private var padOptionsDown: Set<AnyHashable> = []
     private var padOptionsChanged: ContinuousClock.Instant?
     private var playPauseAccepted: ContinuousClock.Instant?
-    /// Whether holding A now does something of its own (a settings row's Options): A then counts when it is let go, and held for ``holdTime`` it is
-    /// ``MenuCommand/options`` instead (`RemoteHold` of DELOS for Android).
-    public var holdsAccept: (@MainActor () -> Bool)?
-    nonisolated static let holdTime = Duration.milliseconds(500)
-    private var acceptHeld: (source: AnyHashable, fromReturn: Bool, timer: Task<Void, Never>)?
     /// The time of a press; tests set their own.
     var clock: () -> ContinuousClock.Instant = { .now }
 
@@ -112,12 +106,11 @@ public final class MenuInput {
         pace = .shared
         repeatAfter = Self.repeatAfter
         repeatEvery = Self.repeatEvery
-        holdAfter = Self.holdTime
     }
 
     /// For tests: the repeat timing, the controller-presence fixture of the hints and a pace of their own.
     init(
-        only: Set<MenuCommand>? = nil, repeatAfter: Duration, repeatEvery: Duration, holdAfter: Duration = MenuInput.holdTime,
+        only: Set<MenuCommand>? = nil, repeatAfter: Duration, repeatEvery: Duration,
         glyphs: ControllerGlyphs = .shared, pace: HoldPace = HoldPace(), handler: @escaping @MainActor (MenuCommand, _ repeatCount: Int) -> Void
     ) {
         self.only = only
@@ -126,7 +119,6 @@ public final class MenuInput {
         self.pace = pace
         self.repeatAfter = repeatAfter
         self.repeatEvery = repeatEvery
-        self.holdAfter = holdAfter
     }
 
     private func emits(_ command: MenuCommand) -> Bool { only?.contains(command) ?? true }
@@ -230,16 +222,6 @@ public final class MenuInput {
         sourceDevices[source] = device
         glyphs.note(input)
         release(nil)
-        if command == .accept, holdsAccept?() == true {
-            let timer = Task { [weak self, holdAfter] in
-                do { try await Task.sleep(for: holdAfter) } catch { return }
-                guard let self, self.acceptHeld?.source == source else { return }
-                self.acceptHeld = nil
-                self.handler(.options, 0)
-            }
-            acceptHeld = (source, fromReturn, timer)
-            return
-        }
         self.fromReturn = fromReturn
         self.fromX = fromX
         _ = pace.drops(command, repeatCount: 0, at: clock())
@@ -269,16 +251,6 @@ public final class MenuInput {
         padOptionsDown.remove(source)
         sourceDevices[source] = nil
         release(source)
-        guard let held = acceptHeld, held.source == source else { return }
-        forgetAccept()
-        fromReturn = held.fromReturn
-        handler(.accept, 0)
-        fromReturn = false
-    }
-
-    private func forgetAccept() {
-        acceptHeld?.timer.cancel()
-        acceptHeld = nil
     }
 
     /// Ends the repeats of a held direction: the stream menu opens while the player may still hold one.
@@ -327,7 +299,6 @@ public final class MenuInput {
     /// Forgets what is down: the app lost the keyboard (another app, a locked screen), so an "up" may never come.
     public func forgetDown() {
         release(nil)
-        forgetAccept()
         if !emits(.up) { HoldWatch.shared.forget() }
         down.removeAll()
         padOptionsDown.removeAll()
@@ -337,7 +308,6 @@ public final class MenuInput {
 
     /// A removed device cannot send key-up events. Only its held controls and repeat are forgotten.
     func disconnect(_ device: ObjectIdentifier) {
-        if let held = acceptHeld, sourceDevices[held.source] == device { forgetAccept() }
         for (source, owner) in sourceDevices where owner == device { lift(source) }
         if !emits(.up), let direction = stickDirection[device] { HoldWatch.shared.ended(Self.stickSource(device, direction)) }
         stickDirection[device] = nil

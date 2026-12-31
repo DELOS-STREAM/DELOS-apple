@@ -43,7 +43,6 @@ struct SettingsRowSource: Equatable, Sendable {
         made(tab).map { row in
             var row = row
             row.scopes = SettingsScopes.badges(row.id, side, shown: shown)
-            row.holds = SettingsScopes.holds(row, side, shown: shown)
             return row
         }
     }

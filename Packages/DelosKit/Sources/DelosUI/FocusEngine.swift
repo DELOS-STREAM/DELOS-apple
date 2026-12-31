@@ -827,8 +827,6 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     let tap: (@MainActor (_ wasFocused: Bool) -> Void)?
     let clickCue: Cue?
     let content: (Bool) -> Content
-    /// What holding the item does in place of a menu (``onHold(_:)``).
-    private var hold: (@MainActor () -> Void)?
     /// The item holds a text field (``holdingField()``).
     private var holdsField = false
     /// A first tap only focuses the item (``focusingOnFirstTap()``).
@@ -893,13 +891,6 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     func focusingOnFirstTap() -> Self {
         var item = self
         item.firstTapFocuses = true
-        return item
-    }
-
-    /// A finger, or the Siri Remote's select, that stays on the item runs [hold] in place of a context menu; nil: nothing.
-    func onHold(_ hold: (@MainActor () -> Void)?) -> Self {
-        var item = self
-        item.hold = hold
         return item
     }
 
@@ -1049,10 +1040,9 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             .id(id)
         // A long press on the Siri Remote's touch surface opens the context menu, as Play/Pause does at the root (an optional
         // gesture, not a branch: ``menu``)
-        item.gesture(menu == nil && hold == nil ? nil : LongPressGesture(minimumDuration: 0.6).onEnded { _ in
+        item.gesture(menu == nil ? nil : LongPressGesture(minimumDuration: 0.6).onEnded { _ in
             if layers?.userPress?() == true { return }
             model.focus(AnyHashable(id))
-            if let hold { return hold() }
             layers?.openContextMenu(of: model)
         })
     }
@@ -1119,7 +1109,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             .id(id)
         // A long press is the touch way to the context menu; simultaneous, so a scroll view around still scrolls (an optional
         // gesture, not a branch: ``menu``)
-        item.simultaneousGesture(menu == nil && hold == nil ? nil : LongPressGesture(minimumDuration: ItemTouch.menuHold).onEnded { _ in menuHeld() })
+        item.simultaneousGesture(menu == nil ? nil : LongPressGesture(minimumDuration: ItemTouch.menuHold).onEnded { _ in menuHeld() })
     }
 
     /// The long press on the item ended: its context menu opens. An item that had no focus is scrolled into view first: the
@@ -1128,7 +1118,6 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
         if layers?.userPress?() == true { return }
         let key = AnyHashable(id), hadFocus = model.focused == key
         model.focus(key)
-        if let hold { return hold() }
         if hadFocus {
             layers?.openContextMenu(of: model)
         } else if let row = anchoredRow {
