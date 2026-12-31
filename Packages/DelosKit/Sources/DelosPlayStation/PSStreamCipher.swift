@@ -14,8 +14,12 @@ final class PSStreamCipher {
     let iv: [UInt8]
     /// `iv` as the two little-endian words of its 128-bit integer, for the keystream's counters.
     private let ivLow: UInt64, ivHigh: UInt64
-    private var gmacKeys: [UInt64: SymmetricKey] = [:]
-    private var gmacKeyBytes: [UInt64: [UInt8]] = [:]
+    /// The MAC key of the first 45000 bytes, from which every later one is made.
+    private let gmacBase: [UInt8]
+    /// The newest MAC keys. A stream of 50 Mbit/s goes through 139 of them a second and never needs one of them again; a packet
+    /// later than these has its key made once more.
+    private var gmacKeys: [(index: UInt64, key: SymmetricKey)] = []
+    private static let keptGmacKeys = 8
     private let ecb: CCCryptorRef
     private var counters = [UInt8](repeating: 0, count: 2048)
     private var stream = [UInt8](repeating: 0, count: 2048)
@@ -28,6 +32,7 @@ final class PSStreamCipher {
         let h = Array(mac.finalize())
         key = Array(h[0..<16])
         iv = Array(h[16..<32])
+        gmacBase = Self.fold(SHA256.hash(data: key + iv))
         ivLow = iv.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: 0, as: UInt64.self)) }
         ivHigh = iv.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: 8, as: UInt64.self)) }
         var ref: CCCryptorRef?
@@ -91,23 +96,25 @@ final class PSStreamCipher {
     }
 
     func gmacKey(_ index: UInt64) -> [UInt8] {
-        if let k = gmacKeyBytes[index] { return k }
-        let digest = index == 0
-            ? Array(SHA256.hash(data: key + iv))
-            : Array(SHA256.hash(data: gmacKey(0) + Self.addLE(iv, index * 44910)))
-        let k = (0..<16).map { digest[$0] ^ digest[$0 + 16] }
-        gmacKeyBytes[index] = k
-        return k
+        index == 0 ? gmacBase : Self.fold(SHA256.hash(data: gmacBase + Self.addLE(iv, index * 44910)))
+    }
+
+    private static func fold(_ digest: SHA256.Digest) -> [UInt8] {
+        let d = Array(digest)
+        return (0..<16).map { d[$0] ^ d[$0 + 16] }
+    }
+
+    private func newGmacKey(_ index: UInt64) -> SymmetricKey {
+        let key = SymmetricKey(data: gmacKey(index))
+        if gmacKeys.count == Self.keptGmacKeys { gmacKeys.removeFirst() }
+        gmacKeys.append((index, key))
+        return key
     }
 
     /// The 4-byte MAC of `datagram` (its MAC and, for CONTROL/CONGESTION, key-position fields already zeroed) at `position`.
     func gmac(_ datagram: [UInt8], position: UInt64) -> [UInt8] {
         let keyIndex = (max(position, 1) - 1) / 45000
-        let symmetric: SymmetricKey
-        if let k = gmacKeys[keyIndex] { symmetric = k } else {
-            symmetric = SymmetricKey(data: gmacKey(keyIndex))
-            gmacKeys[keyIndex] = symmetric
-        }
+        let symmetric = gmacKeys.last { $0.index == keyIndex }?.key ?? newGmacKey(keyIndex)
         // A 16-byte GCM nonce: CryptoKit derives J0 with GHASH as the GCM standard does for nonces other than 12 bytes
         let nonce = try! AES.GCM.Nonce(data: Self.addLE(iv, position / 16))
         let box = try! AES.GCM.seal(Data(), using: symmetric, nonce: nonce, authenticating: datagram)

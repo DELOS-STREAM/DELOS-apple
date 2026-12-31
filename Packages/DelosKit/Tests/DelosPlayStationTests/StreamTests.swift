@@ -48,6 +48,16 @@ struct StreamTests {
         #expect(PSAVPacket.parse(&d, v12: true, crypt: cipher(), keyPosition: 0x40) == nil)
     }
 
+    /// A stream of 50 Mbit/s uses 139 MAC keys a second: kept for ever they fill the memory within a few hours.
+    @Test func aLongStreamDoesNotKeepTheMacKeysItIsDoneWith() {
+        let crypt = cipher(), packet = [UInt8](repeating: 0, count: 20)
+        let first = crypt.gmac(packet, position: 1)
+        for span in UInt64(0)...2_000 { _ = crypt.gmac(packet, position: span * 45_000 + 1) }
+        let kept = Mirror(reflecting: crypt).children.filter { $0.label?.hasPrefix("gmac") == true }.map { Mirror(reflecting: $0.value).children.count }.reduce(0, +)
+        #expect(kept < 50)
+        #expect(crypt.gmac(packet, position: 1) == first, "a packet from long ago still has its own key")
+    }
+
     @Test func payloadOffsets() {
         #expect(PSAVPacket.payloadOffset([0x02], v12: true) == 0x15)
         #expect(PSAVPacket.payloadOffset([0x12], v12: true) == 0x18)
