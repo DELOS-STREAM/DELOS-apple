@@ -297,6 +297,13 @@ final class HomeArt {
     private static func renderKey(_ art: GameArt, _ source: CGImage, _ blur: Int, _ area: HeroArea) -> String {
         "\(art.id)/\(ObjectIdentifier(source).hashValue)/\(blur)/\(area.width)x\(area.height)"
     }
+
+    /// The system runs out of memory: what no view holds goes and is decoded again when it is shown.
+    func releaseMemory() {
+        images.removeAll()
+        renders.removeAll()
+        animations.removeAll()
+    }
 }
 
 /// A small least-recently-used memory cache limited by cost (decoded images: bytes), not by count. A value dearer than
@@ -333,6 +340,12 @@ struct MemoryCache<Value> {
                 if let dropped = values.removeValue(forKey: order.removeFirst()) { totalCost -= dropped.cost }
             }
         }
+    }
+
+    mutating func removeAll() {
+        values.removeAll()
+        order.removeAll()
+        totalCost = 0
     }
 }
 

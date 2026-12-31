@@ -100,6 +100,14 @@ import Testing
         #expect(art.heroLumas.count == HomeArt.lumasKept && art.heroLumas["new"] != nil && art.heroLumas["0"] != nil && art.heroLumas["1"] == nil)
     }
 
+    @Test func aMemoryWarningTakesTheKeptPictures() async throws {
+        let art = ShellFixture().homeArt, area = HeroArea.of(stageWidth: 1920, stageHeight: 1080), game = try picture("game", 0.5)
+        _ = await art.background(game, blur: 10, area: area)
+        #expect(art.cachedBackground(game, blur: 10, area: area) != nil)
+        art.releaseMemory()
+        #expect(art.cachedBackground(game, blur: 10, area: area) == nil)
+    }
+
     /// A tag in a layer that is drawn for a fade is no glass: a dark plate there keeps its light words over a bright picture.
     @Test func aFlatTagIsMeasuredAsItIsDrawn() {
         let behind = RGBA(red: 0.7, green: 0.6, blue: 0.7), tint = RGBA(red: 0.1, green: 0.1, blue: 0.15, alpha: 0.6)
