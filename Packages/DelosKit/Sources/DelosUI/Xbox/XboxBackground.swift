@@ -262,7 +262,7 @@ private final class XboxWaveView: UIView {
     }
 
     private func draw() {
-        guard let picture, let program, size.width > 0, size.height > 0, picture.unit > 0 else { return }
+        guard let picture, let program, size.width > 0, size.height > 0, picture.unit > 0, !AppBackground.now else { return }
         // A GPU that is behind has no drawable free: asking for one would hold the main thread until it has
         let now = CACurrentMediaTime()
         guard queued.mayDraw(at: now), let drawable = layer.nextDrawable(), let buffer = program.queue.makeCommandBuffer() else { return }

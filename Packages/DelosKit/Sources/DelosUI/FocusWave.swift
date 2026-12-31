@@ -326,6 +326,8 @@ final class MercuryRenderer: NSObject {
     /// The link sleeps only once a border that stands still is drawn: the GPU may be busy or the app in the background just then. It wakes
     /// with the inputs, never by itself.
     var rests: Bool { inputs.map { $0.still && drawn } ?? false }
+    /// Its link stands still.
+    var sleeps: Bool { link?.isPaused ?? true }
 
     var inputs: MercurySurface? {
         didSet {
@@ -383,7 +385,7 @@ final class MercuryRenderer: NSObject {
 
     /// [together]: on the screen with the interface's own frame, as the view's new size is.
     private func draw(_ now: Double, together: Bool) {
-        guard let view, let layer, let inputs, !inBackground, queued.mayDraw(at: now) else { return }
+        guard let view, let layer, let inputs, !AppBackground.now, queued.mayDraw(at: now) else { return }
         let room = inputs.room, unit = inputs.unit
         let width = (size.width - 2 * room) / unit, height = (size.height - 2 * room) / unit
         guard width > 0, height > 0, let queue = hub.queue, let pipeline = hub.pipeline else { return }
@@ -464,15 +466,6 @@ final class MercuryRenderer: NSObject {
         colors = next
         shown = color
         return next
-    }
-
-    /// Nothing may be drawn there.
-    private var inBackground: Bool {
-        #if os(macOS)
-        false
-        #else
-        UIApplication.shared.applicationState == .background
-        #endif
     }
 }
 

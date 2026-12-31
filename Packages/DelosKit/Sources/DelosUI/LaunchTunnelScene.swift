@@ -153,11 +153,7 @@ private final class TunnelView: PlatformView {
     }
 
     private func draw() {
-        #if !os(macOS)
-        // Nothing may be drawn in the background
-        guard UIApplication.shared.applicationState != .background else { return }
-        #endif
-        if let last { output?.draw(last.frame, last.colours) }
+        if !AppBackground.now, let last { output?.draw(last.frame, last.colours) }
     }
 
     private func arrived() {

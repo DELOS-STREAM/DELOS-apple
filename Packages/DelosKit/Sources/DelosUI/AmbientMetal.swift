@@ -166,7 +166,8 @@ final class AmbientRenderer: NSObject {
                 inStep = CACurrentMediaTime() + Motion.theme / 1000
                 if ThemeFade.runs, inputs.colors.dark != oldValue.colors.dark { fadeIn() }
             }
-            if recolored, inBackground { return redrawStill() }
+            // A theme that changes there is drawn on the way back (``Returning/shows(_:in:covered:)``)
+            if recolored, AppBackground.now { return redrawStill() }
             // A change (another game, the theme) shows at once, not at the next tick
             if recolored || inputs.style != oldValue?.style || (inputs.still && changed) { draw() }
         }
@@ -200,15 +201,6 @@ final class AmbientRenderer: NSObject {
         fade.duration = Motion.theme / 1000
         fade.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1)
         layer.add(fade, forKey: "theme")
-    }
-
-    /// Nothing may be drawn there: a theme that changes in the background is drawn on the way back (``Returning/shows(_:in:covered:)``).
-    private var inBackground: Bool {
-        #if os(macOS)
-        false
-        #else
-        UIApplication.shared.applicationState == .background
-        #endif
     }
 
     override init() {
