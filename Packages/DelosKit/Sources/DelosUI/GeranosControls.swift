@@ -60,6 +60,7 @@ final class GeranosControls {
     private(set) var frame = 0
     @ObservationIgnored var output: GeranosOutput
     @ObservationIgnored let playStation: Bool
+    @ObservationIgnored private let console: Bool
 
     @ObservationIgnored private(set) var touch: GeranosTouch?
     /// How visible each control is, 0 to 1: a hidden button grows out of its place.
@@ -99,23 +100,24 @@ final class GeranosControls {
     /// The mouse's way for one mm of swipe.
     private static let countsPerMm: Float = 12
 
-    init(values: StreamSettings, playStation: Bool = false, gamepads: Int = 0, settle: Duration = GeranosPresence.settle, output: GeranosOutput = GeranosOutput()) {
+    /// `console`: a stream of a console that is no `playStation`.
+    init(values: StreamSettings, playStation: Bool = false, console: Bool = false, gamepads: Int = 0, settle: Duration = GeranosPresence.settle,
+         output: GeranosOutput = GeranosOutput()) {
         self.values = values
         self.playStation = playStation
+        self.console = playStation || console
         self.output = output
         self.settle = settle
-        settings = Self.settings(values, playStation: playStation)
+        settings = Self.settings(values, playStation: playStation, console: self.console)
         presence = GeranosPresence(on: values.bool(.geranos), onlyWithout: values.bool(.geranosOnlyWithout), gamepads: gamepads)
         entered = presence.shown ? 1 : 0
     }
 
-    /// PlayStation has no mouse and a touchpad to click.
-    private static func settings(_ values: StreamSettings, playStation: Bool) -> GeranosSettings {
+    /// A console has no mouse, and a PlayStation a touchpad to click.
+    private static func settings(_ values: StreamSettings, playStation: Bool, console: Bool) -> GeranosSettings {
         var settings = GeranosPrefs.read(values)
-        if playStation {
-            settings.camera = .stick
-            settings.touchpad = true
-        }
+        if console { settings.camera = .stick }
+        if playStation { settings.touchpad = true }
         return settings
     }
 
@@ -168,7 +170,7 @@ final class GeranosControls {
         if key == .geranosOnlyWithout {
             change { $0.onlyWithout = values.bool(.geranosOnlyWithout) }
         } else {
-            settings = Self.settings(values, playStation: playStation)
+            settings = Self.settings(values, playStation: playStation, console: console)
             layOut()
         }
         return true

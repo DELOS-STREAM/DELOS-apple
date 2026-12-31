@@ -445,11 +445,11 @@ import Testing
         var ticks = 0
     }
 
-    private func controls(_ sent: Sent, _ change: [SettingKey: StoredSetting] = [:], playStation: Bool = false) -> GeranosControls {
+    private func controls(_ sent: Sent, _ change: [SettingKey: StoredSetting] = [:], playStation: Bool = false, console: Bool = false) -> GeranosControls {
         var values = StreamSettings()
         values.set(.geranos, .bool(true))
         for (key, value) in change { values.set(key, value) }
-        let controls = GeranosControls(values: values, playStation: playStation, output: GeranosOutput(
+        let controls = GeranosControls(values: values, playStation: playStation, console: console, output: GeranosOutput(
             send: { sent.states.append($0) }, mouse: { sent.mouse.append(($0, $1)) }, tick: { sent.ticks += 1 }))
         // One point is one millimetre
         controls.layOut(size: CGSize(width: 150, height: 65), insets: EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 0), mmPerPoint: 1)
@@ -559,6 +559,16 @@ import Testing
         #expect(controls.settings.camera == .stick && controls.settings.touchpad)
         controls.touch(1, .began, at: point(controls, .back), time: 0)
         #expect(sent.states.last?.buttons == .misc)
+    }
+
+    /// An XBOX has no mouse either, and no touchpad: the camera turns whatever the profile or an older version says.
+    @Test func anotherConsoleGetsTheStickAlone() {
+        let sent = Sent(), controls = controls(sent, [.geranosCamera: .text("mouse"), .geranosLayout: .text("action")], console: true)
+        #expect(controls.settings.camera == .stick && !controls.settings.touchpad)
+        controls.set(.geranosSize, .int(110))
+        #expect(controls.settings.camera == .stick)
+        controls.touch(1, .began, at: point(controls, .back), time: 0)
+        #expect(sent.states.last?.buttons == .back)
     }
 
     @Test func theTouchpadsFingerIsThereBeforeItsClickAndLeavesAfterIt() {
