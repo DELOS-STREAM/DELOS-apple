@@ -4,6 +4,7 @@ import Testing
 @testable import DelosUI
 
 /// A compact bar measures itself with hidden copies of its signs: a charging battery pulses in the one that is seen.
+extension CountedDrawing {
 @MainActor @Suite(.serialized) struct BatteryClockTests {
     @Test func onlyTheShownBatteryPulses() async {
         let fx = ShellFixture()
@@ -20,5 +21,6 @@ import Testing
         // 60 pictures a second
         #expect((1...45).contains(BodyCount.take()["battery", default: 0]))
     }
+}
 }
 #endif

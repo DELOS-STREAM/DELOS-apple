@@ -4,6 +4,7 @@ import Testing
 @testable import DelosUI
 
 /// A first-use hint stays until it is closed: what plays as it lands leaves no clock running behind it.
+extension CountedDrawing {
 @MainActor @Suite(.serialized) struct HintLandingTests {
     @Test func theClockOfTheLandingStopsWithIt() async {
         let fx = ShellFixture(), landed = Date.now
@@ -25,5 +26,6 @@ import Testing
             return quiet > 40 && Date.now.timeIntervalSince(landed) > over
         })
     }
+}
 }
 #endif

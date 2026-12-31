@@ -7,6 +7,7 @@ import Testing
 @testable import DelosUI
 
 /// What a frame of Game info's scroll draws anew: the background that zooms with it, never the page itself.
+extension CountedDrawing {
 @MainActor @Suite(.serialized) struct OverviewScrollCostTests {
     @Test func aScrolledPageIsNotDrawnAgain() async {
         let fx = ShellFixture()
@@ -32,5 +33,6 @@ import Testing
         // It may still settle; 61 steps
         #expect(BodyCount.take()["overview", default: 0] < 10)
     }
+}
 }
 #endif

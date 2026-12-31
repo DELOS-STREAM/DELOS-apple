@@ -7,6 +7,7 @@ import Testing
 
 /// What a step of the focus in Settings and its search draws anew (DELOS-apple#93: on an Apple TV every step drew the whole interface,
 /// every row and the list of every setting), and that the search makes only the rows around its view.
+extension CountedDrawing {
 @MainActor @Suite(.serialized) struct SettingsFocusCostTests {
     private func turns(_ shell: ShellHarness, _ count: Int = 12) async {
         var n = 0
@@ -163,6 +164,7 @@ import Testing
         }
         #expect(focus.focused == seen.first)
     }
+}
 }
 
 /// Which rows of a windowed list exist, and where the others keep their places.
