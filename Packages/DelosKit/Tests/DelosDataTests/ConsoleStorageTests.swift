@@ -27,7 +27,7 @@ import Testing
     private func open() -> [PlayStationSettings] {
         let profile = store.load(profile: "one")
         return consoles.map {
-            ConsoleStorage.carry(suite: $0, profile: profile)
+            ConsoleStorage.carry(suite: $0, profiles: [profile])
             return PlayStationSettings(defaults: UserDefaults(suiteName: $0)!, profileID: "one", streamStore: store)
         }
     }
@@ -93,6 +93,30 @@ import Testing
                     for key in Self.shared { #expect(stream.value(key) == (streamed ? key.defaultValue : profile.value(key)), "\(key) \(paired)") }
                     #expect(stream.rumble.controllerIntensity == 40)
                 }
+            }
+        }
+    }
+
+    /// Version 1.7.4 streamed a console with the same values whoever played: one that agrees with the current profile alone still differs for the other.
+    @Test func aConsoleKeepsItsValuesForEveryProfile() throws {
+        for written in [false, true] {
+            try cleaned {
+                write(id, ["profiles": Data(#"{"all":[{"id":"one","name":"A"},{"id":"two","name":"B"}],"currentID":"one"}"#.utf8)])
+                try pair([.ps5v1, .ps4v10])
+                store.save(StreamSettings(), profile: "one")
+                store.save(Self.ownChoices(), profile: "two")
+                if written { for suite in consoles { write(suite, ["list_resolution": "1280x720", "seekbar_stats_size": 100]) } }
+                let profiles = ProfileStore(suiteName: id, consoles: consoles)
+                @MainActor func check(_ profile: String) {
+                    for ps5 in [true, false] {
+                        let settings = PlayStationSettings(
+                            defaults: PlayStationSettings.defaults(ps5: ps5, ps5Suite: consoles[0], ps4Suite: consoles[1], appSuite: id), profileID: profile, streamStore: store)
+                        for key in Self.shared { #expect(settings.streamSettings.value(key) == key.defaultValue, "\(key) \(profile) \(written) \(ps5)") }
+                    }
+                }
+                check("one")
+                profiles.switchTo("two")
+                check("two")
             }
         }
     }

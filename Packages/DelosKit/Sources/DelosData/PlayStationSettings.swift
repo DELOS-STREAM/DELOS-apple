@@ -58,7 +58,7 @@ public final class PlayStationSettings {
         StoredSettings.migrate(suite: ps5Suite)
         if !ps5 { StoredSettings.migrate(suite: ps4Suite) }
         let app = appSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
-        ConsoleStorage.carry(suite: ps5Suite, streamed: PSConsoleRecord.stored(in: app).contains(where: \.isPS5), profile: ConsoleStorage.currentProfile(appSuite))
+        ConsoleStorage.carry(suite: ps5Suite, streamed: PSConsoleRecord.stored(in: app).contains(where: \.isPS5), profiles: ConsoleStorage.storedProfiles(appSuite))
         guard !ps5 else { return UserDefaults(suiteName: ps5Suite)! }
         let ps4 = UserDefaults(suiteName: ps4Suite)!
         // Its own stored values only: the registered defaults are the whole process's
@@ -71,7 +71,7 @@ public final class PlayStationSettings {
             ps4.set(false, forKey: "checkbox_enable_hdr")
             ps4.set(12_000, forKey: "seekbar_bitrate_kbps")
         }
-        ConsoleStorage.carry(suite: ps4Suite, profile: ConsoleStorage.currentProfile(appSuite))
+        ConsoleStorage.carry(suite: ps4Suite, profiles: ConsoleStorage.storedProfiles(appSuite))
         return ps4
     }
 
