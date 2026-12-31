@@ -15,8 +15,13 @@ public enum ConsoleStorage {
     public static let shared: Set<SettingKey> = [.displayCutout, .ignoreGpuFit, .statsSize, .statsPosition, .multiController, .systemTextKeyboard]
     static let sharedKeys = Set(shared.map(\.rawValue))
 
-    /// The shared ones a console's stream read from its own suite.
-    private static let kept: [SettingKey] = [.displayCutout, .ignoreGpuFit, .statsSize, .multiController]
+    /// The shared ones a console's stream read from its own suite. The corner of the statistics had no row there, so it was always the default (a console's
+    /// stream of DELOS for Android took the profile's).
+    private static let kept: [SettingKey] = [.displayCutout, .ignoreGpuFit, .statsSize, .statsPosition, .multiController]
+
+    /// The rows a console reads from the profile that plays while its suite holds none: the shared ones, and the gamepad's rumble strength until it is set
+    /// for the console.
+    static let profileKeys = sharedKeys.union([SettingKey.controllerRumbleIntensity.rawValue])
 
     /// Every console's suite, a PS5's first.
     static let suites: [String] = {
@@ -27,8 +32,9 @@ public enum ConsoleStorage {
         return suites
     }()
 
-    /// What to write into a console's `stored` settings (nil: delete the key) next to the `profiles`' ones, the current one's first. The gamepad's rumble
-    /// strength was the profile's for every stream and becomes the console's own. A `fresh` suite starts with the shared values as they are.
+    /// What to write into a console's `stored` settings (nil: delete the key) next to the `profiles`' ones. The gamepad's rumble strength was the playing
+    /// profile's for every stream and becomes the console's own; where the profiles differ it stays theirs until the player sets it for the console.
+    /// A `fresh` suite starts with the shared values as they are.
     static func changes(_ stored: [String: StoredSetting], profiles: [StreamSettings], fresh: Bool = false) -> [String: StoredSetting?] {
         guard stored[flag] != .bool(true) else { return [:] }
         var changes: [String: StoredSetting?] = [:]
@@ -39,12 +45,13 @@ public enum ConsoleStorage {
                 if profiles.contains(where: { $0.value(key) != console }) { changes[key.rawValue] = .some(console) }
             }
         }
-        changes[SettingKey.controllerRumbleIntensity.rawValue] = .some(profiles[0].value(.controllerRumbleIntensity))
+        let rumble = Set(profiles.map(\.rumble.controllerIntensity))
+        changes.updateValue(rumble.count == 1 ? rumble.first.map(StoredSetting.int) : nil, forKey: SettingKey.controllerRumbleIntensity.rawValue)
         changes[flag] = .some(.bool(true))
         return changes
     }
 
-    /// Carries a console's `suite` over next to the `profiles`, the current one first, when that is still to do. What it held is copied to ``backup(of:)``
+    /// Carries a console's `suite` over next to the `profiles` when that is still to do. What it held is copied to ``backup(of:)``
     /// first. One with nothing in it is a new console's, unless a console was `streamed` with it: then it stands for the defaults, which nothing had written.
     package static func carry(suite: String, streamed: @autoclosure () -> Bool = false, profiles: @autoclosure () -> [StreamSettings] = storedProfiles()) {
         guard let defaults = UserDefaults(suiteName: suite) else { return }
@@ -69,11 +76,9 @@ public enum ConsoleStorage {
         }
     }
 
-    /// The settings of every profile as they are stored, the current one's first, the defaults without any; `suiteName`: where the app keeps its own, nil
-    /// for the standard defaults.
+    /// The settings of every profile as they are stored, the defaults without any; `suiteName`: where the app keeps its own, nil for the standard defaults.
     package static func storedProfiles(_ suiteName: String? = nil) -> [StreamSettings] {
         let stored = Profiles.stored(in: suiteName.flatMap(UserDefaults.init(suiteName:)) ?? .standard), store = StreamSettingsStore(suiteName: suiteName)
-        guard let current = stored.current else { return [StreamSettings()] }
-        return ([current] + stored.all.filter { $0.id != current.id }).map { store.load(profile: $0.id) }
+        return stored.all.isEmpty ? [StreamSettings()] : stored.all.map { store.load(profile: $0.id) }
     }
 }
