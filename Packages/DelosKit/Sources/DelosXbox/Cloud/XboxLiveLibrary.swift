@@ -956,16 +956,19 @@ package final class XboxLiveLibrary: XboxLibrary {
 enum XboxCatalogMedia {
     private static let hosts = [".s-microsoft.com", ".xboxservices.com"]
 
-    /// The host of `address`; nil when it is not over HTTPS at one of Microsoft's for pictures and trailers.
-    static func host(_ address: String) -> String? {
+    /// Whether `address` may play: some of the catalogue's trailers are at Steam (12 of 3933, 2026-12-31).
+    static func isTrailer(_ address: String) -> Bool { host(address, hosts + [".steamstatic.com"]) != nil }
+
+    /// The host of `address`; nil when it is not over HTTPS at one of `hosts`.
+    private static func host(_ address: String, _ hosts: [String]) -> String? {
         guard let url = URLComponents(string: address), let host = url.host?.lowercased(), url.scheme == "https", url.user == nil, url.password == nil, url.port == nil,
               hosts.contains(where: host.hasSuffix) else { return nil }
         return host
     }
 
-    /// The picture at `address`, `width` wide, as a JPEG; nil when it is not at one of ``hosts``.
+    /// The picture at `address`, `width` wide, as a JPEG; nil when it is not at one of Microsoft's hosts.
     static func url(_ address: String, _ width: Int) -> String? {
-        guard let host = host(address), let url = URLComponents(string: address) else { return nil }
+        guard let host = host(address, hosts), let url = URLComponents(string: address) else { return nil }
         return "https://\(host)\(url.percentEncodedPath)?w=\(width)&format=jpg"
     }
 
