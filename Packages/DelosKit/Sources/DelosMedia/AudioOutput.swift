@@ -30,7 +30,12 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         }
     }
 
-    private var ring: AudioRing?
+    /// Behind a lock: the statistics may ask while the stream ends.
+    private var ring: AudioRing? {
+        get { currentRing.withLock { $0 } }
+        set { currentRing.withLock { $0 = newValue } }
+    }
+    private let currentRing = Mutex<AudioRing?>(nil)
     private var decoding: Decoding?
     /// Takes the backlog a network stall leaves in the ring out of the sound again; belongs to the decoder thread.
     private var catchUp: AudioCatchUp?

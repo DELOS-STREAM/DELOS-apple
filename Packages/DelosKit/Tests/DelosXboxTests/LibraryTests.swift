@@ -100,7 +100,8 @@ extension XboxTests {
             var company = "Someone"
             var sourceDown = false
             /// The time to beat is answered once this is false.
-            var timeWaits = false
+            var timeWaits: Bool { get { waits.load(ordering: .relaxed) } set { waits.store(newValue, ordering: .relaxed) } }
+            private let waits = Atomic(false)
             var looked: [String] { lock.withLock { sources } }
             private func look(_ what: String) throws {
                 lock.withLock { sources.append(what) }
