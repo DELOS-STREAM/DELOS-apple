@@ -188,8 +188,8 @@ struct LiquidGlass<S: Shape>: View {
                 .mask(VStack(spacing: 0) { Rectangle().frame(height: 3 * w); Spacer(minLength: 0) })
             shape.stroke(hintRim(colors.accent2), lineWidth: w)
             if let landedAt {
-                TimelineView(.animation(paused: Date().timeIntervalSince(landedAt) * 1000 > Motion.shimmerMs)) { context in
-                    let p = min(context.date.timeIntervalSince(landedAt) * 1000 / Motion.shimmerMs, 1)
+                Landing(at: landedAt, lasts: Motion.shimmerMs) { ms in
+                    let p = min(ms / Motion.shimmerMs, 1)
                     let a = p * 2 * .pi
                     shape.stroke(LinearGradient(colors: HintShimmer.colors, startPoint: UnitPoint(x: 0.5 + cos(a) / 2, y: 0.5 + sin(a) / 2),
                                                 endPoint: UnitPoint(x: 0.5 - cos(a) / 2, y: 0.5 - sin(a) / 2)), lineWidth: 2.5 * w)
@@ -206,6 +206,31 @@ enum HintShimmer {
                                   Color(.sRGB, red: 1, green: 0xD2 / 255.0, blue: 0x7A / 255.0), Color(.sRGB, red: 0x7C / 255.0, green: 0xF3 / 255.0, blue: 1, opacity: 0)]
 }
 
+/// What plays once after a hint landed [at]: [content] by the ms since then, for as long as it [lasts]. The hint stays until it is closed, so
+/// its clock must not.
+private struct Landing<Content: View>: View {
+    let at: Date
+    let lasts: Double
+    @ViewBuilder let content: (Double) -> Content
+    @State private var over = false
+
+    var body: some View {
+        ZStack {
+            if !over {
+                TimelineView(.animation) { context in
+                    let _ = BodyCount.note("landing")
+                    content(context.date.timeIntervalSince(at) * 1000)
+                }
+            }
+        }
+        .task(id: at) {
+            over = false
+            guard (try? await Task.sleep(for: .milliseconds(lasts + at.timeIntervalSinceNow * 1000))) != nil else { return }
+            over = true
+        }
+    }
+}
+
 /// The bubble's landing ripple (`FirstUseHint.kt · hintRipple`; Motion "Bubble"): two accent2 rings run out from [tip] (points) after
 /// [landedAt], each over ``Motion/rippleMs`` on the ease-out to ``Motion/rippleReach``, the second ``Motion/rippleDelay`` later.
 struct HintRipple: View {
@@ -215,10 +240,8 @@ struct HintRipple: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let total = Motion.rippleDelay + Motion.rippleMs
-        TimelineView(.animation(paused: Date().timeIntervalSince(landedAt) * 1000 > total)) { context in
+        Landing(at: landedAt, lasts: Motion.rippleDelay + Motion.rippleMs) { t in
             Canvas { gc, _ in
-                let t = context.date.timeIntervalSince(landedAt) * 1000
                 for ring in 0..<2 {
                     let a = min(max((t - Double(ring) * Motion.rippleDelay) / Motion.rippleMs, 0), 1)
                     guard a > 0, a < 1 else { continue }
