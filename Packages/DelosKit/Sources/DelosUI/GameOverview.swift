@@ -592,7 +592,7 @@ struct GameOverview: View {
 
     /// The theme's colors, in the light theme legible over the game background under the header (``Legibility/header(_:stage:opacity:hero:luma:)``).
     var headerColors: DelosColors {
-        Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.hero.flatMap { art.heroLumas[$0.id] })
+        Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.heroLuma)
     }
 
     private func header(_ content: OverviewContent?) -> some View {
@@ -1827,7 +1827,8 @@ struct OverviewBackdrop: View {
                 deepImage = nil
                 return
             }
-            deepImage = await art.background(hero, blur: OverviewMotion.deepBlur(from: look.blur), area: area)
+            let picture = await art.background(hero, blur: OverviewMotion.deepBlur(from: look.blur), area: area)
+            if !Task.isCancelled { deepImage = picture }
         }
     }
 }

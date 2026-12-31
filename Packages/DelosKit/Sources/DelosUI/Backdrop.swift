@@ -459,7 +459,8 @@ private struct HeroArt: View {
             .modifier(PlaceholderFade(on: art.image == nil))
             .clipped()
             .task(id: "\(blur)/\(area.width)x\(area.height)") {
-                rendered = await homeArt.background(art, blur: blur, area: area, behindTexts: true)
+                let picture = await homeArt.background(art, blur: blur, area: area, behindTexts: true)
+                if !Task.isCancelled { rendered = picture }
             }
             // The animation starts only after the game has stayed in focus for a moment, so holding or tapping the D-pad does not
             // create and drop a decoder per step; losing the focus ends it at once

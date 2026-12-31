@@ -64,7 +64,7 @@ import Testing
         for one in [bright, dark] { _ = await art.background(one, blur: 10, area: area, behindTexts: true) }
         art.hero = bright
         let host = ScreenHost(size: size) {
-            fx.environment(TopBar(brand: false, clock: .h24).frame(maxHeight: .infinity, alignment: .top)).environment(\.standsOnHero, true).environment(\.heroLook, HeroLook(appearance))
+            fx.environment(TopBar(brand: false, clock: .h24).modifier(ZoomedBar()).frame(maxHeight: .infinity, alignment: .top)).environment(\.standsOnHero, true).environment(\.heroLook, HeroLook(appearance))
                 .environment(\.reducedMotion, true)
         }
         /// The brightest solid pixel of the clock.
@@ -92,6 +92,18 @@ import Testing
         #expect(art.heroLumas["game"] == shown, "a render that was kept brings its measurement along")
     }
 
+    /// A window made larger and at once small again: the large picture comes last, and nobody waits for it any more.
+    @Test func aPictureThatIsNoLongerWantedIsNotMeasured() async throws {
+        let art = ShellFixture().homeArt, game = try picture("game", 0.1, right: 0.9), now = HeroArea.of(stageWidth: 1920, stageHeight: 1080)
+        _ = await art.background(game, blur: 10, area: now, behindTexts: true)
+        let shown = try #require(art.heroLumas["game"])
+        let large = Task { await art.background(game, blur: 0, area: HeroArea.of(stageWidth: 1440, stageHeight: 1080), behindTexts: true) }
+        await Task.yield()
+        large.cancel()
+        _ = await art.background(game, blur: 10, area: now, behindTexts: true)
+        #expect(await large.value == nil && art.heroLumas["game"] == shown)
+    }
+
     @Test func onlyTheLastPicturesKeepTheirMeasurement() async throws {
         let art = ShellFixture().homeArt, area = HeroArea.of(stageWidth: 1920, stageHeight: 1080)
         for n in 0..<HomeArt.lumasKept { _ = await art.background(try picture("\(n)", 0.5), blur: 10, area: area, behindTexts: true) }
@@ -101,10 +113,11 @@ import Testing
     }
 
     @Test func aMemoryWarningTakesTheKeptPictures() async throws {
-        let art = ShellFixture().homeArt, area = HeroArea.of(stageWidth: 1920, stageHeight: 1080), game = try picture("game", 0.5)
+        let center = NotificationCenter(), art = HomeArt(artwork: ShellFixture().homeArt.artwork, center: center)
+        let area = HeroArea.of(stageWidth: 1920, stageHeight: 1080), game = try picture("game", 0.5)
         _ = await art.background(game, blur: 10, area: area)
         #expect(art.cachedBackground(game, blur: 10, area: area) != nil)
-        art.releaseMemory()
+        center.post(name: MemoryWarning.name, object: nil)
         #expect(art.cachedBackground(game, blur: 10, area: area) == nil)
     }
 
@@ -139,6 +152,10 @@ import Testing
         #expect(bare.ink == words && bare.rim == line, "on something else a tag keeps its colors")
         art.hero = dark
         #expect(await host.until { seen.ink == words && seen.rim == line })
+        art.hero = bright
+        #expect(await host.until { seen.ink != words })
+        art.hero = GameArt(id: bright.id, hue: 0, icon: "", image: nil)
+        #expect(await host.until { seen.ink == words && seen.rim == line }, "the game lost its picture")
     }
 }
 #endif

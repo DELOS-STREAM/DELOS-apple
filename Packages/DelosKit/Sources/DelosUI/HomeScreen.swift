@@ -1926,7 +1926,7 @@ private struct GameInfo: View {
 
     /// iPhone Duo's words stand on the bare game background, so their small labels are as strong as the notes.
     private var duoColors: DelosColors {
-        var colors = Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.hero.flatMap { art.heroLumas[$0.id] })
+        var colors = Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.heroLuma)
         colors.text3 = colors.text2
         return colors
     }
@@ -1949,7 +1949,7 @@ private struct GameInfo: View {
                     hasFacts: badges.hasFacts, hasTags: badges.hasTags, above: metrics.blockAbove || metrics.beside,
                     identity: GameArt.key(hostID, app.id), travel: travel, revision: known, away: passing) { badges.facts } tags: { badges.tags }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .environment(\.delosColors, Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.hero.flatMap { art.heroLumas[$0.id] }))
+            .environment(\.delosColors, Legibility.header(colors, stage: stage, opacity: heroLook?.opacity, hero: art.hero != nil, luma: art.heroLuma))
             .heldBlocks(passing, HeldInfo.info)
             // Home's entrance (M1; HomeScreen.kt `infoIntro`): the info row rises in with the first covers
             .staggerEntrance(index: 0)
@@ -2045,7 +2045,7 @@ extension GameInfo {
             HomeTabletDetails(content: OverviewContent(details: details, library: [], region: Locale.current.region?.identifier), band: tablet.band)
                 // The ratings' and the facts' grey labels stay legible over the game background under them (Legibility)
                 .environment(\.delosColors, Legibility.overHero(colors, stage: stage, tablet: tablet, opacity: heroLook?.opacity,
-                                                                luma: art.hero.flatMap { art.heroLumas[$0.id] }))
+                                                                luma: art.heroLuma))
         }
     }
 }

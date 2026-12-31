@@ -47,11 +47,11 @@ struct HeroInk: ViewModifier {
     }
 
     private var ink: RGBA {
-        guard stands, let look, let hero = art?.hero, hero.image != nil else {
+        guard stands, let look, art?.hero?.image != nil else {
             choice.other = false
             return colors.text
         }
-        if let luma = art?.heroLumas[hero.id] {
+        if let luma = art?.heroLuma {
             let at = HeroArea.fractions(of: place, stage: stage)
             let behind = luma.over(left: at.minX, top: at.minY, right: at.maxX, bottom: at.maxY, under: Legibility.luminance(colors.bg), opacity: look.opacity)
             choice.other = Legibility.givesWay(colors.text, background: behind, other: choice.other)
@@ -124,7 +124,7 @@ struct TagInk<Content: View>: View {
 
     private var ink: RGBA {
         if choice.words != words || art?.hero?.image == nil { (choice.words, choice.other, choice.ink) = (words, false, nil) }
-        guard let ground, let look, let place, let hero = art?.hero, let luma = art?.heroLumas[hero.id] else { return choice.ink ?? words }
+        guard let ground, let look, let place, let luma = art?.heroLuma else { return choice.ink ?? words }
         let seen = TagGround.seen(ground, luma, place.applying(.init(scaleX: Self.step, y: Self.step)), look: look, stage: stage, duo: duo, colors: colors)
         var shown = GlassShare.shown(seen, tint: glass, share: share, flat: flat)
         if let fill { shown = fill.over(shown) }

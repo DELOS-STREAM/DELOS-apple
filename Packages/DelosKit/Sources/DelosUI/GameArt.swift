@@ -73,8 +73,11 @@ final class HomeArt {
     @ObservationIgnored private var measured: [(id: String, render: String)] = []
     /// More than are ever on their way through the backdrop at once.
     static let lumasKept = 24
+    /// How bright the picture of ``hero`` is where; nil: it has none, or is not measured yet.
+    var heroLuma: HeroLuma? { hero.flatMap { $0.image == nil ? nil : heroLumas[$0.id] } }
 
     @ObservationIgnored let artwork: ArtworkStore
+    @ObservationIgnored private var warning: MemoryWarning?
     @ObservationIgnored private var images = MemoryCache<CGImage>(imageBytes: 96 * 1024 * 1024)
     @ObservationIgnored private var renders = MemoryCache<HeroRender.Result>(costLimit: 64 * 1024 * 1024) { $0.image.width * $0.image.height * 4 + $0.luma.bytes }
     /// What ``animation(hostID:app:kind:)`` found, by image and the game's artwork revision (an entry may be nil: a still image).
@@ -82,8 +85,10 @@ final class HomeArt {
     /// The image each game's cover colors were taken from.
     @ObservationIgnored private var coverSources: [String: ObjectIdentifier] = [:]
 
-    init(artwork: ArtworkStore) {
+    /// [center]: where the system says that it runs out of memory.
+    init(artwork: ArtworkStore, center: NotificationCenter = .default) {
         self.artwork = artwork
+        warning = MemoryWarning(center) { [weak self] in self?.releaseMemory() }
     }
 
     /// The colors the interface takes from a game: its cover's, the game background's while those are unknown.
@@ -264,6 +269,7 @@ final class HomeArt {
 
     /// The game background of [art] with a blur of [blur] stage pixels for [area], rendered once and kept. [behindTexts]: it is the backdrop's, by which
     /// the texts over it are judged (``heroLumas``), not another crop or blur of the same game.
+    /// Nil for a task that was cancelled meanwhile: a newer picture is there already.
     func background(_ art: GameArt, blur: Int, area: HeroArea, behindTexts: Bool = false) async -> CGImage? {
         guard let source = art.image else { return nil }
         let key = Self.renderKey(art, source, blur, area)
@@ -279,6 +285,7 @@ final class HomeArt {
             renders[key] = made
             heroColors[art.id] = .some(made.colors)
         }
+        guard !Task.isCancelled else { return nil }
         if behindTexts { measure(art.id, key, result.luma) }
         return result.image
     }
@@ -299,7 +306,7 @@ final class HomeArt {
     }
 
     /// The system runs out of memory: what no view holds goes and is decoded again when it is shown.
-    func releaseMemory() {
+    private func releaseMemory() {
         images.removeAll()
         renders.removeAll()
         animations.removeAll()

@@ -1717,10 +1717,6 @@ public struct DelosRoot: View {
             TunnelRenderer.shared.prepare(LaunchTunnels().next())
         }
         .onChange(of: scenePhase) { _, now in if now == .background { TunnelRenderer.shared.restSoon() } }
-        #if canImport(UIKit)
-        // Also during a stream, when nothing of the library is on the screen
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in homeArt.releaseMemory() }
-        #endif
         #if DEBUG
         .task {
             var due = ContinuousClock.now
