@@ -699,7 +699,8 @@ struct HomeScreen: View {
         // A swipe that opened it may have left its drag state behind (its end never came): the row's own drags are free
         launcher.reset()
         guard let target = session.jumpTarget else {
-            focus.focus(session.coverID)
+            // A game that left the library meanwhile has no cover: the one in its place has the focus already (``GameLibrary``)
+            if focus.frameNow(session.coverID) != nil { focus.focus(session.coverID) }
             return
         }
         let targetID = AnyHashable(GameLibrary.id(target))

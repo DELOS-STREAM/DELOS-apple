@@ -1,5 +1,5 @@
 #if os(macOS)
-import DelosData
+@testable import DelosData
 import DelosHost
 import DelosInput
 import SwiftUI
@@ -263,6 +263,25 @@ import Testing
         await shell.waitFor(CreateProfileScreen.avatarID(0))
         shell.press(.menu)
         #expect(shell.router.sideMenu == nil, "creating a profile has none")
+    }
+
+    // MARK: Game info
+
+    /// The PC removed the game while its Game info was open: closing it leaves the focus on the cover that took the game's place.
+    @Test func gameInfoOfAGameThatIsGoneClosesOnTheCoverInItsPlace() async {
+        let shell = await library(seeded: true)
+        shell.press(.right)
+        #expect(shell.focused == "app-10")
+        await shell.waitFor("app-10")
+        shell.press(.down)
+        #expect(await shell.host.until { shell.navigator.screenModal != nil })
+        shell.fx.hosts.apps[hostID]?.removeAll { $0.id == 10 }
+        #expect(await shell.host.until { shell.navigator.focus.registeredFrames["app-10"] == nil })
+        shell.press(.back)
+        for _ in 0..<4 where shell.navigator.screenModal != nil { await shell.host.until { shell.navigator.screenModal == nil } }
+        #expect(shell.navigator.screenModal == nil)
+        #expect(shell.focused == "app-11")
+        #expect(shell.focused.map { shell.navigator.focus.registeredFrames[$0] != nil } == true)
     }
 
     // MARK: The filter sheet
