@@ -25,6 +25,8 @@ struct ScreenHints: Equatable, Sendable {
     var searching = false
     /// The Settings screen's search is open (`Screen.SettingsSearch`): Select and Back.
     var settingsSearch = false
+    /// A subpage of a settings tab is open (``SettingsPlace``): Back closes it first.
+    var settingsPage = false
     /// The popover of the focused row is open (Android's `shell.picker`): a list of values or a slider.
     var rowPopup: RowPopupKind?
     /// The game overview is open on the home screen: Select and Back.
@@ -47,6 +49,7 @@ struct ScreenHints: Equatable, Sendable {
 /// What the shell around a screen (its bars, its backdrop) takes from the screen's hints: what is open on it.
 struct ScreenChrome: Equatable, Sendable {
     let settingsSearch: Bool
+    let settingsPage: Bool
     let overview: Bool
     /// The overview's viewer is open, and its overlay shows.
     let viewer: Bool
@@ -57,6 +60,7 @@ struct ScreenChrome: Equatable, Sendable {
 
     init(_ hints: ScreenHints) {
         settingsSearch = hints.settingsSearch
+        settingsPage = hints.settingsPage
         overview = hints.overview
         viewer = hints.overviewViewer != nil
         viewerControls = hints.overviewViewerControlsVisible
@@ -64,6 +68,9 @@ struct ScreenChrome: Equatable, Sendable {
         sheetOpen = hints.sheetOpen
         streamResult = hints.streamResult
     }
+
+    /// Something open inside the screen takes Back before the screen leaves (``ShellRouter/arrowBack()``).
+    var capturesBack: Bool { settingsSearch || settingsPage || overview || playStationPairing }
 }
 
 /// The button hints of the shell (`hints` in DELOS for Android's `Shell.kt`, the prototype's `updateHints`): by screen and

@@ -91,7 +91,7 @@ struct HarnessRoot: View {
                                 onDevices: { navigator.openFromNavigation(.devices, focus: fx.actions.devicesFocus()) }),
                             focus: entry.focus) : nil,
                         pc: entry.screen.showsNavigation ? (name: "Meiton-PC", online: true) : nil,
-                        onBack: navigator.canGoBack ? { _ = navigator.back() } : nil)
+                        onBack: navigator.canGoBack ? { router.arrowBack() } : nil)
                         .id(ObjectIdentifier(entry.focus))
                 }
                 if let sideMenu = router.sideMenu {

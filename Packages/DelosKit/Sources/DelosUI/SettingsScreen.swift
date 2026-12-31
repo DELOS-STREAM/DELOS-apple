@@ -307,7 +307,10 @@ struct SettingsScreen: View {
         }
         #endif
         .onChange(of: tab) { _, next in session.tab = next }
-        .onChange(of: place, initial: true) { _, now in session.place = now }
+        .onChange(of: place, initial: true) { _, now in
+            session.place = now
+            sendHints()
+        }
         .onFocusChange(focus) { _ in focusMoved() }
         .onChange(of: searchFocus == nil) { sendHints() }
         .onChange(of: popup?.kind) { sendHints() }
@@ -331,7 +334,7 @@ struct SettingsScreen: View {
             ScreenHints(
                 adjustable: !searching && ShellHints.adjustable(focusedRow), rowOptions: !searching && (RowOptions.of(focusedRow).opens || focusedRow?.holds == true),
                 opensPage: !searching && focusedRow.map { SettingsPage.isEntry($0.id) } == true,
-                settingsSearch: searching, rowPopup: popup?.kind),
+                settingsSearch: searching, settingsPage: place.page != nil, rowPopup: popup?.kind),
             from: focus)
     }
 

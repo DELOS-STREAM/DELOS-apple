@@ -18,6 +18,7 @@ struct GameSettingsScreen: View {
         let custom: Int
         let popup: RowPopupKind?
         let opensPage: Bool
+        let inPage: Bool
     }
 
     let hostID: String
@@ -209,11 +210,13 @@ struct GameSettingsScreen: View {
         .onDisappear { navigator.releaseInput(focus) }
         // iPhone Duo: Reset all is a button of the rail while anything is the app's own
         .duoRailActions(model.overrides.isEmpty ? [] : [DuoRailAction(id: Self.resetAllID, icon: Symbols.reset, label: L("settings_game_reset_all"), run: resetAll)])
-        .onChange(of: HintKey(focus: focus.focused, custom: model.overrides.count, popup: popup?.kind, opensPage: focusedRow.map { SettingsPage.isEntry($0.id) } == true), initial: true) {
+        .onChange(of: HintKey(focus: focus.focused, custom: model.overrides.count, popup: popup?.kind, opensPage: focusedRow.map { SettingsPage.isEntry($0.id) } == true,
+                              inPage: place.page != nil), initial: true) {
             navigator.setHints(ScreenHints(
                 adjustable: ShellHints.adjustable(focusedRow),
                 rowOptions: RowOptions.of(focusedRow, custom: focusedRow.map { model.isCustom($0.id) } ?? false).opens,
                 opensPage: focusedRow.map { SettingsPage.isEntry($0.id) } == true,
+                settingsPage: place.page != nil,
                 rowPopup: popup?.kind), from: focus)
         }
         .onChange(of: focus.focused) { _, now in

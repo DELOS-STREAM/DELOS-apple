@@ -38,6 +38,27 @@ import Testing
         #expect(shell.navigator.current == .start && shell.navigator.stack.count == 1)
     }
 
+    /// The bar's arrow, the only way back a finger has, closes a subpage of Controls as B does; the next one leaves.
+    @Test(arguments: [false, true]) func theArrowClosesASettingsSubpageBeforeItLeaves(ofAnApp: Bool) async {
+        let shell = ShellHarness(), screen: Screen = ofAnApp ? .appSettings(hostID: hostID, appID: 10) : .settings
+        await shell.waitFor(pc)
+        let page = ControlsPages.on(.pc)[0]
+        shell.navigator.push(screen, focus: "none")
+        await shell.host.until { shell.focused != nil && shell.focused != "none" }
+        for _ in 0..<3 { shell.press(.nextTab) }
+        await shell.waitFor(page.entry)
+        shell.focusItem(page.entry)
+        shell.letGatesPass()
+        shell.press(.accept)
+        await shell.host.until { shell.navigator.chrome.capturesBack }
+        #expect(shell.focused != page.entry)
+        shell.router.arrowBack()
+        #expect(shell.navigator.current == screen && shell.focused == page.entry)
+        await shell.host.until { !shell.navigator.chrome.capturesBack }
+        shell.router.arrowBack()
+        #expect(shell.navigator.current == .start)
+    }
+
     @Test func theTopNavigationOpensSettingsProfileAndDevicesAndBGoesBackToTheLibrary() async {
         let shell = await library()
         let wanted: [(id: String, screen: Screen)] = [("nav-settings", .settings), ("nav-profile", .profile), ("nav-devices", .devices)]

@@ -328,6 +328,13 @@ final class ShellRouter {
         feedback?.play(.move)
     }
 
+    /// The status bar's back arrow, for a finger or the pointer: what is open inside the screen closes as with B, else the screen goes back.
+    func arrowBack() {
+        if navigator.chrome.capturesBack { _ = navigator.commandCapture?(.back); return }
+        feedback?.play(.back)
+        transition { _ = navigator.back() }
+    }
+
     // MARK: Pointer
 
     /// The focus the pointer's own entry point acts on (``secondaryClick(at:)``): the side menu's, an open layer's or a
