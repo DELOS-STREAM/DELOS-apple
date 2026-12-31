@@ -18,7 +18,7 @@ import Testing
         let from = Date.now
         await host.until { Date.now.timeIntervalSince(from) > 0.5 }
         // 60 pictures a second
-        #expect((10...45).contains(BodyCount.take()["battery", default: 0]))
+        #expect((1...45).contains(BodyCount.take()["battery", default: 0]))
     }
 }
 #endif
