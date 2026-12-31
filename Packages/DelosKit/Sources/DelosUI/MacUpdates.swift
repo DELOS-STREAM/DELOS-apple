@@ -92,7 +92,7 @@ public final class MacUpdates {
     private(set) var state: UpdateState = .idle {
         didSet { if state.kind != oldValue.kind || state.candidate?.tag != oldValue.candidate?.tag { focus = FocusModel(initial: Self.primaryID) } }
     }
-    /// True while the current offer came from Check now: the user asked, so the card shows over Settings too.
+    /// True while the current offer came from Check now: the user asked, so the card shows over every platform's settings too.
     private(set) var requested = false
     /// The card's own focus: it starts on its first button.
     private(set) var focus = FocusModel(initial: MacUpdates.primaryID)
@@ -316,13 +316,20 @@ public final class MacUpdates {
     }
 
     /// Whether the card shows now (Shell.kt:430-433): a background offer on the start and home screens, an offer from Check now
-    /// over Settings too; never with the problem card, a layer, the side menu or the portal up.
+    /// over the settings too; never with the problem card, a layer, the side menu or the portal up.
     func shown(screen: Screen, layerOpen: Bool, sideMenu: Bool, portal: Bool) -> Bool {
-        guard state != .idle, ProblemOffers.shared.problem == nil, !layerOpen, !sideMenu, !portal else { return false }
+        state != .idle && ProblemOffers.shared.problem == nil && !layerOpen && !sideMenu && !portal && Self.shows(on: screen, requested: requested)
+    }
+
+    /// The screens an offer comes over; [requested]: by Check now, a row of every platform's settings.
+    nonisolated static func shows(on screen: Screen, requested: Bool) -> Bool {
         switch screen {
-        case .start, .home: return true
-        case .settings: return requested
-        default: return false
+        case .start, .home: true
+        case .settings, .playStationSettings: requested
+        #if DELOS_XBOX
+        case .xboxSettings: requested
+        #endif
+        default: false
         }
     }
 }
