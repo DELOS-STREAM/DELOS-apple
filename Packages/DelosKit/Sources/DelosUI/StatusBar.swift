@@ -568,7 +568,7 @@ private struct CompactStatusBar: View {
             ZStack(alignment: .topLeading) {
                 measured(left(wordmark: true).erased(), "left")
                 measured(left(wordmark: false).erased(), "bare")
-                ForEach(StatusBarStep.allCases, id: \.self) { step in measured(cluster(step), Self.key(step)) }
+                ForEach(StatusBarStep.allCases, id: \.self) { step in measured(cluster(step, seen: false), Self.key(step)) }
             }
             .hidden()
             .accessibilityHidden(true)
@@ -603,9 +603,10 @@ private struct CompactStatusBar: View {
         .animation(TopBar.backAnimation(bar.backMotion, reduced: reduced), value: bar.onBack != nil)
     }
 
-    private func cluster(_ step: StatusBarStep) -> some View {
+    /// One that is only measured is as wide with a battery that does not pulse.
+    private func cluster(_ step: StatusBarStep, seen: Bool = true) -> some View {
         StatusCluster(
-            wifi: bar.wifi, battery: bar.battery, clock: bar.clock, cellularName: bar.cellularName,
+            wifi: bar.wifi, battery: seen ? bar.battery : bar.battery.map { BatteryStatus(level: $0.level, charging: false) }, clock: bar.clock, cellularName: bar.cellularName,
             gap: step.tight ? StatusBarLayout.statusGapTight : StatusBarLayout.statusGap,
             batteryGap: step.tight ? StatusBarLayout.batteryGapTight : StatusBarLayout.batteryGap, percent: step.percent)
     }
@@ -699,6 +700,7 @@ struct BatteryIndicator: View {
         ZStack {
             if battery.charging {
                 TimelineView(.ambient()) { context in
+                    let _ = BodyCount.note("battery")
                     let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period) / Self.period
                     canvas(phase: phase)
                 }

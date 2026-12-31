@@ -508,8 +508,8 @@ private struct TutorialBurst: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        TimelineView(.animation) { timeline in
-            let p = Motion.easeOut(min(timeline.date.timeIntervalSince(start) / 0.9, 1))
+        Landing(at: start, lasts: 900) { ms in
+            let p = Motion.easeOut(min(ms / 900, 1))
             Canvas { context, size in
                 guard p < 1 else { return }
                 let c = CGPoint(x: stage.px(48), y: size.height / 2)

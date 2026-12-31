@@ -206,9 +206,9 @@ enum HintShimmer {
                                   Color(.sRGB, red: 1, green: 0xD2 / 255.0, blue: 0x7A / 255.0), Color(.sRGB, red: 0x7C / 255.0, green: 0xF3 / 255.0, blue: 1, opacity: 0)]
 }
 
-/// What plays once after a hint landed [at]: [content] by the ms since then, for as long as it [lasts]. The hint stays until it is closed, so
-/// its clock must not.
-private struct Landing<Content: View>: View {
+/// What plays once from [at] on: [content] by the ms since then, for as long as it [lasts]. What it plays on stays longer (a hint until it is
+/// closed), so its clock must not.
+struct Landing<Content: View>: View {
     let at: Date
     let lasts: Double
     @ViewBuilder let content: (Double) -> Content
