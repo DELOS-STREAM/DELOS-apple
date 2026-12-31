@@ -183,7 +183,7 @@ final class MetalComputeKernels {
 }
 
 /// Hands `body` the bytes of `uniforms` and how many the Metal struct has: its size there is Swift's stride, so the padding after the last member goes along.
-private func withMetalBytes<Uniforms: BitwiseCopyable>(of uniforms: Uniforms, _ body: (UnsafeRawPointer, Int) -> Void) {
+func withMetalBytes<Uniforms: BitwiseCopyable>(of uniforms: Uniforms, _ body: (UnsafeRawPointer, Int) -> Void) {
     withUnsafeTemporaryAllocation(of: Uniforms.self, capacity: 1) { room in
         room.initialize(repeating: uniforms)
         body(UnsafeRawPointer(room.baseAddress!), MemoryLayout<Uniforms>.stride)

@@ -244,16 +244,16 @@ final class PyroWaveDecoder {
         let dequantThreads = MTLSize(width: 128, height: 1, depth: 1)
         encoder.setBuffer(offsets, offset: 0, index: 0)
         encoder.setBuffer(payload, offset: 0, index: 1)
-        for var pass in dequantPasses {
+        for pass in dequantPasses {
             let target = bands[pass.component][pass.level]!
             encoder.setComputePipelineState(target.pixelFormat == .r32Float ? dequantFloat : dequantHalf)
             encoder.setTexture(target, index: 0)
-            encoder.setBytes(&pass.params, length: MemoryLayout<DequantParams>.size, index: 2)
+            withMetalBytes(of: pass.params) { encoder.setBytes($0, length: $1, index: 2) }
             encoder.dispatchThreadgroups(pass.groups, threadsPerThreadgroup: dequantThreads)
         }
 
         let idwtThreads = MTLSize(width: 64, height: 1, depth: 1)
-        for var pass in idwtPasses {
+        for pass in idwtPasses {
             let output: any MTLTexture
             if pass.writesPlane {
                 output = pass.component == 0 ? luma : chromaPlanes[pass.component - 1]
@@ -263,7 +263,7 @@ final class PyroWaveDecoder {
             encoder.setComputePipelineState(pass.pipeline)
             encoder.setTexture(bands[pass.component][pass.level], index: 0)
             encoder.setTexture(output, index: 1)
-            encoder.setBytes(&pass.params, length: MemoryLayout<IDWTParams>.size, index: 0)
+            withMetalBytes(of: pass.params) { encoder.setBytes($0, length: $1, index: 0) }
             encoder.dispatchThreadgroups(pass.groups, threadsPerThreadgroup: idwtThreads)
         }
 
