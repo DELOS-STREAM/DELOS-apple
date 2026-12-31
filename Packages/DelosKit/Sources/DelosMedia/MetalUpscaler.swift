@@ -104,6 +104,7 @@ final class MetalPipelineCache {
         encoder.setVertexBytes(&crop, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
         for (index, texture) in textures.enumerated() { encoder.setFragmentTexture(texture, index: index) }
         if var uniforms {
+            assert(MemoryLayout<Uniforms>.size == MemoryLayout<Uniforms>.stride, "\(Uniforms.self) lacks its padding: bytes behind it would be read")
             encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
         }
         if let data {
@@ -154,6 +155,7 @@ final class MetalComputeKernels {
         _ kernel: String, textures: [any MTLTexture], uniforms: Uniforms, buffer: (any MTLBuffer)? = nil,
         size: (width: Int, height: Int), group: Int = 8, encoder: any MTLComputeCommandEncoder
     ) -> Bool {
+        assert(MemoryLayout<Uniforms>.size == MemoryLayout<Uniforms>.stride, "\(Uniforms.self) lacks its padding: bytes behind it would be read")
         var uniforms = uniforms
         encoder.setBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
         return dispatch(kernel, textures: textures, buffer: buffer, size: size, group: group, encoder: encoder)
