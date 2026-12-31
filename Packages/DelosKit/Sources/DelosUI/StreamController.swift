@@ -1406,7 +1406,10 @@ final class StreamController {
         }
         picker = nil
         playCue?(page.parent == .main ? .menuOpen : .open)
-        if page == .overlay { statisticsOffCompact = statisticsOverlay == .compact }
+        if page == .overlay {
+            let kept = menuVariant.isConsole && !statisticsOverlay.isShown && playStationSettings.bool(StreamSettingsForm.perfOverlayLite)
+            statisticsOffCompact = statisticsOverlay == .compact || kept
+        }
         menu.open(page, focusing: firstFocus(page))
         // SpecialKeys.kt:33: a custom key file that could not be read
         if page == .keys, specialKeysFailed { toast?(L("wrong_import_format"), .warning, ToastTiming.streamShortMs) }

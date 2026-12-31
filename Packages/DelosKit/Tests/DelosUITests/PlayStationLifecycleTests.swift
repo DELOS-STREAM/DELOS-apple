@@ -93,6 +93,26 @@ private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFrames
         #expect(controller.phase == .ended)
     }
 
+    /// Turned on again in the stream menu, the statistics are as compact as the console's settings keep them.
+    @Test func theStreamMenuKnowsTheConsolesCompactStatistics() async {
+        let suite = "ps-compact-test-\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = PlayStationSettings(defaults: defaults), controller = StreamController { ConsoleSteps(ConsoleCalls()) }
+        settings.keepStatisticsOverlay(.compact)
+        settings.keepStatisticsOverlay(.off)
+        controller.menuVariant = .playStation
+        controller.playStationSettings = settings
+        controller.statisticsChosen = { settings.keepStatisticsOverlay($0) }
+        controller.start(display: display)
+        await eventually { controller.phase == .streaming }
+        controller.loaderEnded()
+        controller.openMenu()
+        controller.openMenuPage(.overlay)
+        controller.statisticsRows.first { $0.id == MenuRowID.statisticsEnabled.rawValue }?.activate()
+        #expect(controller.statisticsOverlay == .compact && settings.streamSettings.statisticsOverlay == .compact)
+        await controller.leave(quit: false)
+    }
+
     #if DELOS_XBOX
     /// A console that refuses to sleep keeps its stream; one that takes the command is left, not quit (`StreamMenu.android.kt:716-722`).
     @Test func aConsoleIsAskedToSleepBeforeItsStreamEnds() async {
