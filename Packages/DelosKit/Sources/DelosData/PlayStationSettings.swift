@@ -17,8 +17,8 @@ public final class PlayStationSettings {
         self.defaults = defaults
         self.profileID = profileID
         self.streamStore = streamStore
-        // A mode's parked Sharpness has no default: it is there only once the mode was left; nor has a shared row, whose value is the profile's
-        for key in SettingKey.allCases where !ConsoleStorage.shared.contains(key) && !Self.parkedSharpness.contains(key) {
+        // A mode's parked Sharpness has no default: it is there only once the mode was left; nor has a row whose value may be the profile's
+        for key in SettingKey.allCases where !ConsoleStorage.profileKeys.contains(key.rawValue) && !Self.parkedSharpness.contains(key) {
             let value: Any = switch key.defaultValue {
             case .bool(let value): value
             case .int(let value): value
@@ -146,9 +146,9 @@ public final class PlayStationSettings {
         }
     }
 
-    /// The profile's value of a row every platform shares; nil for the console's own rows, and where its suite still keeps a value.
+    /// The profile's value of a row that is read there (``ConsoleStorage/profileKeys``); nil for the console's own rows, and where its suite holds a value.
     private func shared(_ key: String) -> StoredSetting? {
-        guard ConsoleStorage.sharedKeys.contains(key), defaults.object(forKey: key) == nil, let setting = SettingKey(rawValue: key) else { return nil }
+        guard ConsoleStorage.profileKeys.contains(key), defaults.object(forKey: key) == nil, let setting = SettingKey(rawValue: key) else { return nil }
         return profileID.map { streamStore.load(profile: $0).value(setting) } ?? setting.defaultValue
     }
 

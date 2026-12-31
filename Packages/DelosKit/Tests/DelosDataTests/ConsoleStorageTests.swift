@@ -55,11 +55,12 @@ import Testing
         profile.set(.displayCutout, .text(CameraCutout.beside))
         profile.set(.ignoreGpuFit, .bool(true))
         profile.set(.statsSize, .int(110))
+        profile.set(.statsPosition, .text("BOTTOM_RIGHT"))
         profile.set(.multiController, .bool(false))
         profile.set(.controllerRumbleIntensity, .int(40))
         return profile
     }
-    private static let shared: [SettingKey] = [.displayCutout, .ignoreGpuFit, .statsSize, .multiController]
+    private static let shared: [SettingKey] = [.displayCutout, .ignoreGpuFit, .statsSize, .statsPosition, .multiController]
 
     @Test func aPlayStationIsCarriedOverAsItIsOpened() throws {
         try cleaned {
@@ -97,7 +98,8 @@ import Testing
         }
     }
 
-    /// Version 1.7.4 streamed a console with the same values whoever played: one that agrees with the current profile alone still differs for the other.
+    /// Version 1.7.4 streamed a console with the same values whoever played: one that agrees with the current profile alone still differs for the other. Its
+    /// gamepad rumbled as the profile that played had it, until the console has a strength of its own.
     @Test func aConsoleKeepsItsValuesForEveryProfile() throws {
         for written in [false, true] {
             try cleaned {
@@ -105,18 +107,27 @@ import Testing
                 try pair([.ps5v1, .ps4v10])
                 store.save(StreamSettings(), profile: "one")
                 store.save(Self.ownChoices(), profile: "two")
-                if written { for suite in consoles { write(suite, ["list_resolution": "1280x720", "seekbar_stats_size": 100]) } }
+                if written { for suite in consoles { write(suite, ["list_resolution": "1280x720", "seekbar_stats_size": 100, "controller_rumble_intensity": 95]) } }
                 let profiles = ProfileStore(suiteName: id, consoles: consoles)
-                @MainActor func check(_ profile: String) {
+                @MainActor func console(_ ps5: Bool, _ profile: String) -> PlayStationSettings {
+                    PlayStationSettings(
+                        defaults: PlayStationSettings.defaults(ps5: ps5, ps5Suite: consoles[0], ps4Suite: consoles[1], appSuite: id), profileID: profile, streamStore: store)
+                }
+                @MainActor func check(_ profile: String, rumble: Int) {
                     for ps5 in [true, false] {
-                        let settings = PlayStationSettings(
-                            defaults: PlayStationSettings.defaults(ps5: ps5, ps5Suite: consoles[0], ps4Suite: consoles[1], appSuite: id), profileID: profile, streamStore: store)
-                        for key in Self.shared { #expect(settings.streamSettings.value(key) == key.defaultValue, "\(key) \(profile) \(written) \(ps5)") }
+                        let stream = console(ps5, profile).streamSettings
+                        for key in Self.shared { #expect(stream.value(key) == key.defaultValue, "\(key) \(profile) \(written) \(ps5)") }
+                        #expect(stream.rumble.controllerIntensity == rumble, "\(profile) \(written) \(ps5)")
                     }
                 }
-                check("one")
+                check("one", rumble: 100)
                 profiles.switchTo("two")
-                check("two")
+                check("two", rumble: 40)
+                // The row set for one console is that console's, whoever plays, and nobody else's
+                console(true, "two").set("controller_rumble_intensity", 70)
+                #expect(["one", "two"].map { console(true, $0).streamSettings.rumble.controllerIntensity } == [70, 70])
+                #expect(["one", "two"].map { console(false, $0).streamSettings.rumble.controllerIntensity } == [100, 40])
+                #expect(["one", "two"].map { store.load(profile: $0).rumble.controllerIntensity } == [100, 40])
             }
         }
     }
@@ -147,7 +158,7 @@ import Testing
                     let stream = console.streamSettings
                     #expect(!stream.bool(.multiController) && stream.int(.statsSize) == 110)
                     #expect(stream.text(.displayCutout) == CameraCutout.whole && stream.bool(.ignoreGpuFit) && stream.fps == 30)
-                    #expect(stream.text(.statsPosition) == "BOTTOM_RIGHT", "a console never had one of its own")
+                    #expect(stream.text(.statsPosition) == "TOP_LEFT", "it had no row for the corner, and its panel was always there")
                 }
             }
             for suite in consoles {
