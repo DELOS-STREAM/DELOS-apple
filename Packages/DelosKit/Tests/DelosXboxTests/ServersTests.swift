@@ -177,6 +177,29 @@ extension XboxTests {
             #expect(now.failed, "none answered")
         }
 
+        /// The two logins need not list the same servers: while one has a fault, the chosen one is not "no longer offered", and stays in the list.
+        @Test func aChosenServerIsNotGoneWhileTheLoginThatHasItHasAFault() async throws {
+            store.server = "SWEDENCENTRAL"
+            func ask(broken: HttpsAnswer) async throws {
+                try clock.sleep(15_000_000)
+                servers.leave()
+                service.override = { r, _ in
+                    switch r.step {
+                    case "cloud login": broken
+                    case "free cloud login": Self.answer(["WESTEUROPE", "UKSOUTH"])
+                    default: nil
+                    }
+                }
+                await servers.measure()
+            }
+            try await ask(broken: FakeService.error(503, "Down"))
+            #expect(!now.gone && now.plays == "SWEDENCENTRAL")
+            #expect(now.servers.contains("SWEDENCENTRAL") && now.ms["SWEDENCENTRAL"] == 31, "it can be seen and measured")
+            // A login that has no such offer for the account says for good that its servers are not there
+            try await ask(broken: FakeService.error(403, "OfferingAccessDenied"))
+            #expect(now.gone && now.plays == "WESTEUROPE")
+        }
+
         @Test func leavingDuringTheLoginIsNoAnswerOfIt() async {
             store.server = "UKSOUTH"
             let asked = Mutex(false)
