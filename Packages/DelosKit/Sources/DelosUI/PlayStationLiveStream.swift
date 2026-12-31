@@ -168,6 +168,8 @@ final class PlayStationLiveStream: StreamSteps {
         }
         // Mobile data: the stream keeps to the metered bitrate, and the player sees what an hour of it uses
         let metered = await NetworkPath.isMetered()
+        // Left meanwhile: nobody would give the audio session back any more
+        guard !stopped else { throw .cancelled }
         if metered { emit.yield(.notice(Self.meteredNotice(kbps: plan.meteredBitrateKbps))) }
         do {
             try await audioSession.prepare(microphone: wantsMicrophone)

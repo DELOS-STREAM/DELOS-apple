@@ -52,10 +52,10 @@ final class XboxLiveStream: StreamSteps, PlayStationStreamActions {
     func launch(display: DisplayInfo) async throws(LaunchFailure) {}
 
     func connect() async throws(StreamError) {
-        guard !stopped else { throw .cancelled }
         let metered = await NetworkPath.isMetered()
-        do { try await audioSession.prepare(microphone: false) } catch { throw .stageFailed(.audioStreamStart, errorCode: -1) }
+        // Left meanwhile: nobody would give the audio session back any more
         guard !stopped else { throw .cancelled }
+        do { try await audioSession.prepare(microphone: false) } catch { throw .stageFailed(.audioStreamStart, errorCode: -1) }
         let (connection, readings) = XboxConnection.open(target, mode: mode, metered: metered, renderer: renderer, managesAudioSession: false,
                                                          avoidsDualSenseOutput: soundOnDevice, listener: listener)
         self.connection = connection
