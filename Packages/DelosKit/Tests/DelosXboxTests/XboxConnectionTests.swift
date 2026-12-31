@@ -128,6 +128,18 @@ extension XboxTests {
             expectEnded()
         }
 
+        /// Its decoder, renderer and sound go with it: nothing of a stream that was left holds it.
+        @Test func aStreamThatWasLeftIsLetGo() throws {
+            weak var gone: XboxConnection?
+            try autoreleasepool { gone = untilItEnds(try connection()) }
+            // What the test alone still holds: the transport, and the plans of its clock that were closed
+            made.value = nil
+            try clock.sleep(600_000)
+            // The thread of the stream lets go of it as it ends
+            for _ in 0..<500 where gone != nil { usleep(2_000) }
+            #expect(gone == nil)
+        }
+
         @Test func leavingEndsTheSessionAtOnceAndTellsNoFailure() throws {
             let streaming = DispatchSemaphore(value: 0)
             play.value = { [clock] _ in clock.after(5_000) { streaming.signal(); Self.untilStopped() } }
