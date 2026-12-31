@@ -14,7 +14,7 @@ enum TagGround {
     case overview
 }
 
-/// Which ink stands over the picture, kept while the next picture is measured.
+/// Which ink stands over the picture, kept while the next picture is measured; a game without one has nothing to be judged by.
 private final class InkChoice {
     var other = false
     var ink: RGBA?
@@ -47,7 +47,7 @@ struct HeroInk: ViewModifier {
     }
 
     private var ink: RGBA {
-        guard stands, let look, let hero = art?.hero else {
+        guard stands, let look, let hero = art?.hero, hero.image != nil else {
             choice.other = false
             return colors.text
         }
@@ -123,7 +123,7 @@ struct TagInk<Content: View>: View {
     }
 
     private var ink: RGBA {
-        if choice.words != words || art?.hero == nil { (choice.words, choice.other, choice.ink) = (words, false, nil) }
+        if choice.words != words || art?.hero?.image == nil { (choice.words, choice.other, choice.ink) = (words, false, nil) }
         guard let ground, let look, let place, let hero = art?.hero, let luma = art?.heroLumas[hero.id] else { return choice.ink ?? words }
         let seen = TagGround.seen(ground, luma, place.applying(.init(scaleX: Self.step, y: Self.step)), look: look, stage: stage, duo: duo, colors: colors)
         var shown = GlassShare.shown(seen, tint: glass, share: share, flat: flat)

@@ -116,6 +116,9 @@ struct HeroLuma: Equatable, Sendable {
     /// One cell per this many pixels each way.
     private static let cell = 12
 
+    /// What it takes in memory.
+    var bytes: Int { columns * rows * (2 * MemoryLayout<Double>.stride + MemoryLayout<SIMD3<Double>>.stride) }
+
     /// The grid of straight ARGB [pixels], [width] × [height].
     init(argb pixels: [UInt32], width: Int, height: Int) {
         columns = (width + Self.cell - 1) / Self.cell

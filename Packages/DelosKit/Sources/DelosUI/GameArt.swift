@@ -67,12 +67,16 @@ final class HomeArt {
     private(set) var coverColors: [String: GameColors?] = [:]
     /// The colors of each game's background once rendered.
     private(set) var heroColors: [String: GameColors?] = [:]
-    /// How bright each game's background is where, once rendered (``HeroLuma``; text over it reads it to stay legible).
+    /// How bright the background behind the texts is where, by game (``HeroLuma``; they read it to stay legible): of the ``lumasKept`` games shown last.
     private(set) var heroLumas: [String: HeroLuma] = [:]
+    /// The render each of ``heroLumas`` was measured on, the one shown last at the end.
+    @ObservationIgnored private var measured: [(id: String, render: String)] = []
+    /// More than are ever on their way through the backdrop at once.
+    static let lumasKept = 24
 
     @ObservationIgnored let artwork: ArtworkStore
     @ObservationIgnored private var images = MemoryCache<CGImage>(imageBytes: 96 * 1024 * 1024)
-    @ObservationIgnored private var renders = MemoryCache<CGImage>(imageBytes: 64 * 1024 * 1024)
+    @ObservationIgnored private var renders = MemoryCache<HeroRender.Result>(costLimit: 64 * 1024 * 1024) { $0.image.width * $0.image.height * 4 + $0.luma.bytes }
     /// What ``animation(hostID:app:kind:)`` found, by image and the game's artwork revision (an entry may be nil: a still image).
     @ObservationIgnored private var animations = MemoryCache<AnimatedSource?>(costLimit: 512) { _ in 1 }
     /// The image each game's cover colors were taken from.
@@ -258,24 +262,40 @@ final class HomeArt {
         }
     }
 
-    /// The game background of [art] with a blur of [blur] stage pixels for [area], rendered once and kept.
-    func background(_ art: GameArt, blur: Int, area: HeroArea) async -> CGImage? {
+    /// The game background of [art] with a blur of [blur] stage pixels for [area], rendered once and kept. [behindTexts]: it is the backdrop's, by which
+    /// the texts over it are judged (``heroLumas``), not another crop or blur of the same game.
+    func background(_ art: GameArt, blur: Int, area: HeroArea, behindTexts: Bool = false) async -> CGImage? {
         guard let source = art.image else { return nil }
-        let key = "\(art.id)/\(ObjectIdentifier(source).hashValue)/\(blur)/\(area.width)x\(area.height)"
-        if let image = renders[key] { return image }
-        guard let result = await Task.detached(priority: .userInitiated, operation: {
-            InterfaceTestSignals.timed(.render) { HeroRender.render(source, blur: blur, area: area) }
-        }).value
-        else { return nil }
-        renders[key] = result.image
-        heroColors[art.id] = .some(result.colors)
-        heroLumas[art.id] = result.luma
+        let key = Self.renderKey(art, source, blur, area)
+        let result: HeroRender.Result
+        if let known = renders[key] {
+            result = known
+        } else {
+            guard let made = await Task.detached(priority: .userInitiated, operation: {
+                InterfaceTestSignals.timed(.render) { HeroRender.render(source, blur: blur, area: area) }
+            }).value
+            else { return nil }
+            result = made
+            renders[key] = made
+            heroColors[art.id] = .some(made.colors)
+        }
+        if behindTexts { measure(art.id, key, result.luma) }
         return result.image
     }
 
+    private func measure(_ id: String, _ render: String, _ luma: HeroLuma) {
+        let known = measured.firstIndex { $0.id == id }.map { measured.remove(at: $0) }
+        measured.append((id, render))
+        if known?.render != render { heroLumas[id] = luma }
+        if measured.count > Self.lumasKept { heroLumas[measured.removeFirst().id] = nil }
+    }
+
     func cachedBackground(_ art: GameArt, blur: Int, area: HeroArea) -> CGImage? {
-        guard let source = art.image else { return nil }
-        return renders["\(art.id)/\(ObjectIdentifier(source).hashValue)/\(blur)/\(area.width)x\(area.height)"]
+        art.image.flatMap { renders[Self.renderKey(art, $0, blur, area)]?.image }
+    }
+
+    private static func renderKey(_ art: GameArt, _ source: CGImage, _ blur: Int, _ area: HeroArea) -> String {
+        "\(art.id)/\(ObjectIdentifier(source).hashValue)/\(blur)/\(area.width)x\(area.height)"
     }
 }
 
