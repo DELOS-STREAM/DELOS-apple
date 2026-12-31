@@ -17,6 +17,15 @@ public struct PSConsoleRecord: Codable, Identifiable, Equatable, Sendable {
         self.id = id; self.name = name; self.address = address; self.mac = mac
         self.targetRawValue = targetRawValue; self.nickname = nickname; self.hostID = hostID
     }
+
+    /// By its saved target; a PS4 otherwise (#180).
+    public var isPS5: Bool { PSTarget(rawValue: targetRawValue)?.isPS5 ?? true }
+
+    static let key = "ps_consoles.list"
+
+    static func stored(in defaults: UserDefaults) -> [PSConsoleRecord] {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode([PSConsoleRecord].self, from: $0) } ?? []
+    }
 }
 
 @MainActor @Observable
@@ -30,7 +39,7 @@ public final class PSConsoleStore {
     }
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        consoles = defaults.data(forKey: "ps_consoles.list").flatMap { try? JSONDecoder().decode([PSConsoleRecord].self, from: $0) } ?? []
+        consoles = PSConsoleRecord.stored(in: defaults)
     }
     public func add(name: String, address: String, console: PSRegisteredConsole, hostID: String? = nil) throws {
         let id = console.mac.map { String(format: "%02x", $0) }.joined()
@@ -81,7 +90,7 @@ public final class PSConsoleStore {
     }
     private func save(_ records: [PSConsoleRecord]) throws {
         // Preferences are the primary store on every platform, including purgeable-storage tvOS.
-        defaults.set(try JSONEncoder().encode(records), forKey: "ps_consoles.list")
+        defaults.set(try JSONEncoder().encode(records), forKey: PSConsoleRecord.key)
         consoles = records
     }
 

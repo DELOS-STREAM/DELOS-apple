@@ -3085,7 +3085,9 @@ Everything else of a console stays in its own suite, the gamepad's rumble streng
 
 Each suite is carried over once, when it is opened (`ui_shared_settings` says that it was). A value of its own that differs from the profile's stays in the
 suite and is read first, so an update changes nobody's stream; the first change of that row, on any side, is the one value from then on. The rumble strength,
-which was the profile's for every stream, is copied into the suite. What the suite held before is kept next to it, in `<suite>.before-shared`.
+which was the profile's for every stream, is copied into the suite. What the suite held before is kept next to it, in `<suite>.before-shared`. A PS5's suite is
+opened at the start of DELOS, before a console can be paired: with a PS5 paired by then an empty suite stands for the defaults it was streamed with, and
+without one a new console starts with the profile's values. A new profile is a copy, which is no change of a row.
 
 ### Subpages of Controls
 

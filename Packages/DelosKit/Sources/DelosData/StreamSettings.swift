@@ -508,6 +508,12 @@ public struct StreamSettingsStore: Sendable {
         NotificationCenter.default.post(name: Self.didSave, object: profile)
     }
 
+    /// A new profile starts with the settings of `old`. Nobody changed a row by it, so the consoles keep the values of their own.
+    func copy(from old: String, to new: String) {
+        guard let data = defaults.data(forKey: key(old)) else { return }
+        defaults.set(data, forKey: key(new))
+    }
+
     /// The player chose [value] for a row every platform shares: the profile's, and no console keeps one of its own any more, also when the profile
     /// had that value already.
     func share(_ key: SettingKey, _ value: StoredSetting, profile: String) {

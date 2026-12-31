@@ -18,7 +18,7 @@ public enum ConsoleStorage {
     /// The shared ones a console's stream read from its own suite.
     private static let kept: [SettingKey] = [.displayCutout, .ignoreGpuFit, .statsSize, .multiController]
 
-    /// Every console's suite.
+    /// Every console's suite, a PS5's first.
     static let suites: [String] = {
         var suites = ["ps_settings", "ps_settings_ps4"]
         #if DELOS_XBOX
@@ -44,19 +44,15 @@ public enum ConsoleStorage {
         return changes
     }
 
-    /// Carries a console's `suite` over next to the current profile when that is still to do. What it held is copied to ``backup(of:)`` first.
-    package static func carry(suite: String, profile: @autoclosure () -> StreamSettings = currentProfile()) {
+    /// Carries a console's `suite` over next to the current profile when that is still to do. What it held is copied to ``backup(of:)`` first. One with
+    /// nothing in it is a new console's, unless a console was `streamed` with it: then it stands for the defaults, which nothing had written.
+    package static func carry(suite: String, streamed: @autoclosure () -> Bool = false, profile: @autoclosure () -> StreamSettings = currentProfile()) {
         guard let defaults = UserDefaults(suiteName: suite) else { return }
         let stored = defaults.persistentDomain(forName: suite) ?? [:]
         guard stored[flag] as? Bool != true else { return }
         if !stored.isEmpty { UserDefaults(suiteName: backup(of: suite))?.setPersistentDomain(stored, forName: backup(of: suite)) }
-        let settings = profile()
-        StoredSettings.rewrite(suite: suite) { own, _ in changes(own, profile: settings, fresh: stored.isEmpty) }
-        // A suite with nothing in it has no domain to rewrite yet
-        if stored.isEmpty {
-            defaults.set(settings.int(.controllerRumbleIntensity), forKey: SettingKey.controllerRumbleIntensity.rawValue)
-            defaults.set(true, forKey: flag)
-        }
+        let settings = profile(), fresh = stored.isEmpty && !streamed()
+        StoredSettings.rewrite(suite: suite) { own, _ in changes(own, profile: settings, fresh: fresh) }
     }
 
     /// Where a suite's settings from before the rows were shared are kept.
@@ -73,8 +69,9 @@ public enum ConsoleStorage {
         }
     }
 
-    /// The current profile's settings, as they are stored.
-    package static func currentProfile() -> StreamSettings {
-        Profiles.stored().current.map { StreamSettingsStore().load(profile: $0.id) } ?? StreamSettings()
+    /// The current profile's settings, as they are stored; `suiteName`: where the app keeps its own, nil for the standard defaults.
+    package static func currentProfile(_ suiteName: String? = nil) -> StreamSettings {
+        let app = suiteName.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+        return Profiles.stored(in: app).current.map { StreamSettingsStore(suiteName: suiteName).load(profile: $0.id) } ?? StreamSettings()
     }
 }

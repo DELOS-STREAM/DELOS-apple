@@ -122,12 +122,14 @@ public final class ProfileStore {
 
     /// - Parameters:
     ///   - suiteName: a `UserDefaults` suite; nil is the app's standard defaults.
+    ///   - consoles: the suites of the consoles' settings, a PS5's first; nil: the app's own beside its standard defaults, else none.
     ///   - deleteGrace: how long a deleted profile's settings are kept for Undo (`DELETE_GRACE_MS` of DELOS for
     ///     Android).
-    public init(suiteName: String? = nil, deleteGrace: Duration = .seconds(10)) {
+    public init(suiteName: String? = nil, consoles: [String]? = nil, deleteGrace: Duration = .seconds(10)) {
+        let consoles = consoles ?? (suiteName == nil ? ConsoleStorage.suites : [])
         defaults = suiteName.flatMap(UserDefaults.init(suiteName:)) ?? .standard
         appearance = AppearanceStore(suiteName: suiteName)
-        stream = StreamSettingsStore(suiteName: suiteName)
+        stream = StreamSettingsStore(suiteName: suiteName, consoles: consoles)
         startups = StartupStore(suiteName: suiteName)
         playtimes = PlaytimeStore(suiteName: suiteName)
         played = PlayedGames(suiteName: suiteName)
@@ -137,6 +139,8 @@ public final class ProfileStore {
         self.deleteGrace = deleteGrace
         GeranosMigration.run(defaults)
         ControlsMigration.run(defaults)
+        // Before a console can be paired: one that is there at the first start of this version was streamed with the settings it finds
+        if let ps5 = consoles.first { _ = PlayStationSettings.defaults(ps5: true, ps5Suite: ps5, appSuite: suiteName) }
         let stored = Profiles.stored(in: defaults)
         profiles = stored
         startup = stored.current.map { startups.load(profile: $0.id) } ?? Startup()
@@ -159,7 +163,7 @@ public final class ProfileStore {
         let profile = Profile(id: UUID().uuidString.lowercased(), name: name, avatar: max(avatar, 0))
         if let current = profiles.current {
             appearance.save(appearance.load(profile: current.id), profile: profile.id)
-            stream.save(stream.load(profile: current.id), profile: profile.id)
+            stream.copy(from: current.id, to: profile.id)
             gameSettings.copy(from: current.id, to: profile.id)
             startups.save(startups.load(profile: current.id), profile: profile.id)
             specialKeys.copy(from: current.id, to: profile.id)
