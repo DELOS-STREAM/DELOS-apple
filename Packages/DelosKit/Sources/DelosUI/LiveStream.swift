@@ -135,8 +135,7 @@ final class LiveStream: StreamSteps {
         Task { [weak self] in
             guard let reply = try? await client.serverInfo(pin: pin), reply.source == .pinnedHTTPS else { return }
             self?.serverCommands = reply.info.serverCommands
-            self?.permission = reply.info.permission
-            self?.watchInput()
+            self?.inputPermission.answered(reply.info.permission)
         }
         self.plan = (StreamPlan.serverInformation(record, address: client.address, sessionURL: sessionURL), plan.configuration)
         warnings = StreamWarnings.of(settings: settings, decodable: formats, displaySupportsHDR: HDRDisplay.isSupported, metered: metered,
@@ -170,19 +169,31 @@ final class LiveStream: StreamSteps {
             throw error
         }
         negotiatedVideo = await session.negotiatedVideo
-        connected = true
-        watchInput()
+        inputPermission.connected()
         // `checkbox_prevent_packet_loss`: empty payloads keep the device's Wi-Fi awake between frames
         if settings.bool(.preventPacketLoss) { await session.keepWiFiAwake() }
     }
 
-    /// `Permission` of this launch's own serverinfo; nil before it answered. Never the stored PC's: the player may have changed it since.
-    private var permission: Int?
-    private var connected = false
+    private lazy var inputPermission = InputPermissionLink { [session] in session.inputPermission($0) }
 
-    /// The input counts once the stream runs and the PC has said what it allows, whichever comes last.
-    private func watchInput() {
-        if connected, let permission { session.inputPermission(permission) }
+    /// Tells the session what the PC lets this device do once the stream runs and the PC has said it, whichever comes last.
+    struct InputPermissionLink {
+        let tell: (Int) -> Void
+        private var runs = false
+        /// `Permission` of this launch's own serverinfo; nil before it answered. Never the stored PC's: the player may have changed it since.
+        private var permission: Int?
+
+        init(tell: @escaping (Int) -> Void) { self.tell = tell }
+
+        mutating func connected() {
+            runs = true
+            if let permission { tell(permission) }
+        }
+
+        mutating func answered(_ permission: Int?) {
+            self.permission = permission
+            if runs, let permission { tell(permission) }
+        }
     }
 
     func stop() async {

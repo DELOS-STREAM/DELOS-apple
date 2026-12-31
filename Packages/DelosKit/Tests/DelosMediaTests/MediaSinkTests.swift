@@ -138,6 +138,11 @@ import Testing
 }
 
 @Suite struct AudioOutputTests {
+    /// What a stall held back comes at once and is a console's to keep: only the system's own buffer is added to it.
+    @Test func aSourceKeepsTheSoundItMayHold() {
+        #expect(AudioOutput().keepSound(ms: 20, atMost: 140) == 145)
+    }
+
     /// The engine accepts the stream's audio format: the first device stream crashed in setup when it did not.
     @Test(arguments: [AudioConfiguration.stereo, .surround51, .surround71])
     func setupConnectsTheEngine(audio: AudioConfiguration) {

@@ -225,13 +225,15 @@ private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFrames
         controller.playStationActions = ConsoleActions(calls)
         let grace = FakeGrace(.seconds(30))
         controller.backgroundGrace = grace
+        var told = 0
+        controller.onTakeBack = { told += 1 }
         controller.start(display: display)
         await eventually { controller.phase == .streaming }
         #expect(controller.enteredBackground() == nil)
-        #expect(controller.consoleParked && grace.running)
+        #expect(controller.consoleParked && grace.running && told == 0)
         controller.returnedToForeground()
         #expect(controller.phase == .streaming)
-        #expect(!controller.consoleParked && !grace.running)
+        #expect(!controller.consoleParked && !grace.running && told == 1)
         #expect(calls.values == ["park", "takeBack"])
         #expect(sessions == 1)
     }

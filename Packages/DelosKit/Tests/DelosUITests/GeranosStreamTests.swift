@@ -135,7 +135,22 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
         let sent = steps.sink.controllers.count
         swipe(5, x: 700, at: 6)
         #expect(controller.menuOpen && geranos.state == ControllerState())
-        #expect(steps.sink.controllers.count == sent || steps.sink.controllers.last?.state == ControllerState())
+        #expect(steps.sink.controllers.dropFirst(sent).allSatisfy { $0.state == ControllerState() })
+    }
+
+    /// The last gamepad goes in the middle of a game: the PC keeps player 1 until the controls come for it.
+    @Test func thePCKeepsPlayerOneWhenTheLastGamepadGoes() async throws {
+        let (controller, steps, geranos) = await geranos()
+        let input = try #require(controller.input), pad = GCController.withExtendedGamepad()
+        input.attach(pad)
+        geranos.setGamepads(1)
+        #expect(!geranos.visible && steps.sink.controllers.last?.mask == 1)
+        let before = steps.sink.controllers.count
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: pad)
+        geranos.setGamepads(0)
+        controller.touch(1, .began, at: CGPoint(x: 300, y: 400), area: .init(width: 1500, height: 700), time: 0)
+        let sent = steps.sink.controllers.dropFirst(before)
+        #expect(!sent.isEmpty && sent.allSatisfy { $0.number == 0 && $0.mask == 1 })
     }
 
     @Test func theTouchPageChangesGeranosAtOnceAndKeepsIt() async throws {
