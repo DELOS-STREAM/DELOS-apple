@@ -142,8 +142,7 @@ private final class XboxWaveView: NSView {
 
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
-        renderer.layer.contentsScale = window?.backingScaleFactor ?? 1
-        renderer.resize(bounds.size)
+        renderer.rescale(window?.backingScaleFactor ?? 1)
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -243,6 +242,14 @@ private final class XboxWaveView: UIView {
         drawn = false
         rest()
         draw()
+    }
+
+    /// The window is on another screen.
+    func rescale(_ scale: CGFloat) {
+        layer.contentsScale = scale
+        applySize()
+        drawn = false
+        rest()
     }
 
     /// The drawable's pixels of one stage px.

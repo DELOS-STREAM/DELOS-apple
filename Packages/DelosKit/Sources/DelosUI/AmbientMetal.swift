@@ -92,8 +92,7 @@ final class AmbientMetalView: NSView {
 
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
-        renderer.layer.contentsScale = window?.backingScaleFactor ?? 1
-        renderer.resize(bounds.size)
+        renderer.rescale(window?.backingScaleFactor ?? 1)
     }
 
     override func layout() {
@@ -231,6 +230,15 @@ final class AmbientRenderer: NSObject {
     func resize(_ size: CGSize) {
         guard size != self.size else { return }
         self.size = size
+        applyResolution()
+        redrawStill()
+        draw()
+    }
+
+    /// The window is on another screen.
+    func rescale(_ scale: CGFloat) {
+        guard scale != layer.contentsScale else { return }
+        layer.contentsScale = scale
         applyResolution()
         redrawStill()
         draw()

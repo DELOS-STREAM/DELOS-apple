@@ -1,3 +1,4 @@
+import QuartzCore
 import Testing
 @testable import DelosUI
 
@@ -33,5 +34,15 @@ import Testing
         #expect(abs(AmbientResolution.budget(refresh: 60) - 1000.0 / 60 / 4) < 0.01)
         // 144 Hz: the interface runs at 48 fps on whole refreshes
         #expect(abs(AmbientResolution.budget(refresh: 144) - 1000.0 / 48 / 4) < 0.01)
+    }
+
+    /// A Mac's window moved from a display to its Retina screen: as sharp as if it had been opened there.
+    @Test @MainActor func aWindowOnAnotherScreenGetsItsPixels() {
+        let renderer = AmbientRenderer()
+        renderer.layer.contentsScale = 1
+        renderer.resize(CGSize(width: 300, height: 200))
+        #expect(renderer.layer.drawableSize == CGSize(width: 300, height: 200))
+        renderer.rescale(2)
+        #expect(renderer.layer.drawableSize == CGSize(width: 600, height: 400))
     }
 }
