@@ -103,9 +103,8 @@ final class MetalPipelineCache {
         var crop = crop
         encoder.setVertexBytes(&crop, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
         for (index, texture) in textures.enumerated() { encoder.setFragmentTexture(texture, index: index) }
-        if var uniforms {
-            assert(MemoryLayout<Uniforms>.size == MemoryLayout<Uniforms>.stride, "\(Uniforms.self) lacks its padding: bytes behind it would be read")
-            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
+        if let uniforms {
+            withMetalBytes(of: uniforms) { encoder.setFragmentBytes($0, length: $1, index: 0) }
         }
         if let data {
             data.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
@@ -155,9 +154,7 @@ final class MetalComputeKernels {
         _ kernel: String, textures: [any MTLTexture], uniforms: Uniforms, buffer: (any MTLBuffer)? = nil,
         size: (width: Int, height: Int), group: Int = 8, encoder: any MTLComputeCommandEncoder
     ) -> Bool {
-        assert(MemoryLayout<Uniforms>.size == MemoryLayout<Uniforms>.stride, "\(Uniforms.self) lacks its padding: bytes behind it would be read")
-        var uniforms = uniforms
-        encoder.setBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
+        withMetalBytes(of: uniforms) { encoder.setBytes($0, length: $1, index: 0) }
         return dispatch(kernel, textures: textures, buffer: buffer, size: size, group: group, encoder: encoder)
     }
 
@@ -185,14 +182,20 @@ final class MetalComputeKernels {
     }
 }
 
+/// Hands `body` the bytes of `uniforms` and how many the Metal struct has: its size there is Swift's stride, so the padding after the last member goes along.
+private func withMetalBytes<Uniforms: BitwiseCopyable>(of uniforms: Uniforms, _ body: (UnsafeRawPointer, Int) -> Void) {
+    withUnsafeTemporaryAllocation(of: Uniforms.self, capacity: 1) { room in
+        room.initialize(repeating: uniforms)
+        body(UnsafeRawPointer(room.baseAddress!), MemoryLayout<Uniforms>.stride)
+    }
+}
+
 /// UpscalerShaders.metal `SharpenUniforms`.
 struct SharpenUniforms {
     /// 1 / width, 1 / height of the sampled texture.
     var texelSize: SIMD2<Float>
     /// The sharpness, 0–1.
     var strength: Float
-    /// The Metal struct's padding to 16 bytes, so the bytes handed over are the struct's own.
-    var padding: Float = 0
 
     init(sampled: (width: Int, height: Int), strength: Float) {
         texelSize = SIMD2(1 / Float(sampled.width), 1 / Float(sampled.height))

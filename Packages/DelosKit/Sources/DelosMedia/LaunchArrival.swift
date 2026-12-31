@@ -84,8 +84,6 @@ struct ArrivalUniforms: Equatable {
     var effects: SIMD2<Float>
     var sourceSize: SIMD2<Float>
     var presentationSize: SIMD2<Float>
-    /// The Metal struct's padding to 48 bytes, so the bytes handed over are the struct's own.
-    var padding = SIMD2<Float>()
 
     /// The source is drawn into a texture of its own size, so the blur's mip level counts source pixels.
     init(pose: ArrivalPose, width: Int, height: Int) {
