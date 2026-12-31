@@ -37,6 +37,23 @@ import Testing
         #expect(form.aspectRatioOptions.first?.label == L("settings_aspect_native", AspectRatios.label(width: 2440, height: 1288)))
     }
 
+    @Test func theScreensOwnAspectRatioIsListedOnce() {
+        var form = StreamSettingsForm(settings: StreamSettings(), device: iPad)
+        let native = L("settings_aspect_native", "4:3")
+        #expect(form.aspectRatioOptions.map(\.label) == [native, "16:9", "16:10", "21:9", "32:9", "3:2"])
+        // The list's last entry is picked by its place in the shorter list, and a step wraps around to Device native
+        form.pick("list_aspect_ratio", option: 5)
+        #expect(form.settings.text(.aspectRatio) == "3:2")
+        form.step("list_aspect_ratio", by: 1)
+        #expect(form.settings.text(.aspectRatio) == AspectRatios.native)
+        // A profile that saved 4:3 itself keeps it, shown as the one Device native
+        form.settings.set(.aspectRatio, .text("4:3"))
+        #expect(form.aspectRatioOptions.filter { $0.label == native }.map(\.value) == ["4:3"])
+        #expect(form.aspectRatioOptions.count == 6)
+        // A screen of no preset ratio offers them all
+        #expect(StreamSettingsForm(settings: StreamSettings(), device: phone).aspectRatioOptions.count == AspectRatios.choices.count)
+    }
+
     @Test func switchingMovesANativeResolutionAndKeepsOthers() {
         var settings = StreamSettings()
         settings.resolution = StreamResolution(width: 2796, height: 1290)

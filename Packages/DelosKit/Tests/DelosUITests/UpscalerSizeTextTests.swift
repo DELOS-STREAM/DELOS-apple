@@ -45,10 +45,10 @@ import Testing
         var form = StreamSettingsForm(settings: StreamSettings(resolution: StreamResolution(width: 1920, height: 1080)), device: tv)
         let row = try #require(form.catalogRow("list_aspect_ratio"))
         #expect(row.value == .choice(label: L("settings_aspect_native", "16:9"),
-                                     options: [L("settings_aspect_native", "16:9"), "16:9", "16:10", "21:9", "32:9", "4:3", "3:2"], selected: 0))
+                                     options: [L("settings_aspect_native", "16:9"), "16:10", "21:9", "32:9", "4:3", "3:2"], selected: 0))
         #expect(row.help == L("settings_aspect_native", "16:9") + "\n" + L("help_list_aspect_ratio_native"))
         // Same width first (Full HD 16:10 is 1920 × 1200), else the nearest height
-        form.pick("list_aspect_ratio", option: 2)
+        form.pick("list_aspect_ratio", option: 1)
         #expect(form.settings.text(.aspectRatio) == "16:10")
         #expect(form.settings.resolution == StreamResolution(width: 1920, height: 1200))
         form.step("list_aspect_ratio", by: 1)
@@ -57,7 +57,7 @@ import Testing
             StreamResolution(width: 2560, height: 1080), StreamResolution(width: 3440, height: 1440)])
         // Automatic stays Automatic
         var automatic = StreamSettingsForm(settings: StreamSettings(), device: tv)
-        automatic.pick("list_aspect_ratio", option: 5)
+        automatic.pick("list_aspect_ratio", option: 4)
         #expect(automatic.settings.resolution == nil)
     }
 

@@ -509,11 +509,13 @@ struct StreamSettingsForm: Equatable {
     /// The name of a frame rate a console streams at, "Native" where it is the screen's highest.
     func rateName(_ fps: Int) -> String { fps == device.maxFramesPerSecond ? L("settings_fps_native", fps) : Self.presetLabel(fps: fps) }
 
-    /// The aspect ratios, Device native first labelled with the screen's ratio ("Device native (16:9)").
+    /// The aspect ratios, Device native first labelled with the screen's ratio ("Device native (16:9)"). That ratio is listed
+    /// once; a saved preset of it keeps its value under the same name (Android `SettingsCapabilities.deviceChoices`).
     var aspectRatioOptions: [(value: String, label: String)] {
-        AspectRatios.choices.map { value in
-            (value, value == AspectRatios.native
-                ? L("settings_aspect_native", AspectRatios.label(width: screen.width, height: screen.height)) : value)
+        let own = AspectRatios.label(width: screen.width, height: screen.height)
+        let twin = settings.text(.aspectRatio) == own ? AspectRatios.native : own
+        return AspectRatios.choices.filter { $0 != twin }.map { value in
+            (value, value == AspectRatios.native || value == own ? L("settings_aspect_native", own) : value)
         }
     }
 
@@ -1092,7 +1094,7 @@ struct StreamSettingsForm: Equatable {
     mutating func step(_ id: String, by direction: Int) -> Bool {
         let before = settings
         switch id {
-        case Self.aspectRatio: chooseAspectRatio(Self.next(settings.text(.aspectRatio), in: AspectRatios.choices, direction))
+        case Self.aspectRatio: chooseAspectRatio(Self.next(settings.text(.aspectRatio), in: aspectRatioOptions.map(\.value), direction))
         case Self.resolution: settings.resolution = Self.next(settings.resolution, in: resolutionOptions.map(\.value), direction)
         case Self.frameRate:
             let choices = frameRateOptions.map(\.value)
@@ -1129,7 +1131,7 @@ struct StreamSettingsForm: Equatable {
     mutating func pick(_ id: String, option index: Int) {
         let before = settings
         switch id {
-        case Self.aspectRatio: if AspectRatios.choices.indices.contains(index) { chooseAspectRatio(AspectRatios.choices[index]) }
+        case Self.aspectRatio: if aspectRatioOptions.indices.contains(index) { chooseAspectRatio(aspectRatioOptions[index].value) }
         case Self.resolution: if resolutionOptions.indices.contains(index) { settings.resolution = resolutionOptions[index].value }
         case Self.frameRate: if frameRateOptions.indices.contains(index) { chooseFrameRate(frameRateOptions[index].value) }
         case Self.codec: if codecOptions.indices.contains(index) { setCodec(codecOptions[index].value) }
