@@ -188,6 +188,8 @@ final class PlayStationLiveStream: StreamSteps {
             throw Self.connectionFailure(error)
         }
         guard let stream = await session.stream else { throw .stageFailed(.videoStreamStart, errorCode: -1) }
+        // Left meanwhile: what starts below, the microphone too, nobody would end any more
+        guard !stopped else { throw .cancelled }
         DiagLog.i("PlayStation", "Stream started after \(Int(started.duration(to: .now) / .milliseconds(1))) ms")
         controls.stream = stream
         current.stream = stream
