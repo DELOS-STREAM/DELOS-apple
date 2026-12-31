@@ -592,7 +592,10 @@ struct RemoteImage: View {
         .animation(.easeOut(duration: 0.3), value: image.map(ObjectIdentifier.init))
         .task(id: url) {
             if let placeholder, image == nil { fallback = await load(placeholder, placeholderPixels) }
-            if let url { image = await load(url, maxPixels) }
+            guard let url else { return }
+            let loaded = await load(url, maxPixels)
+            // Another size of it may be there already (a tablet turned and turned back)
+            if !Task.isCancelled { image = loaded }
         }
     }
 
