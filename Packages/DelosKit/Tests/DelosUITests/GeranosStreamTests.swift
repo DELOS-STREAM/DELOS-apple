@@ -16,11 +16,17 @@ private final class TouchSteps: StreamSteps {
     private let continuation: AsyncStream<StreamEvent>.Continuation
     let sink = TouchSink()
     var input: (any StreamInputSink)? { sink }
+    /// What the PC says while the connection still starts.
+    var early: [StreamEvent] = []
 
     init() { (events, continuation) = AsyncStream.makeStream(of: StreamEvent.self) }
 
     func launch(display: DisplayInfo) async throws(LaunchFailure) {}
-    func connect() async throws(StreamError) { continuation.yield(.connectionStarted) }
+    func connect() async throws(StreamError) {
+        for event in early + [.connectionStarted] { continuation.yield(event) }
+        // The real start goes on for a while: the PC's words are read before it is over
+        try? await Task.sleep(for: .milliseconds(20))
+    }
     func stop() async { continuation.finish() }
     func quitApp() async -> Bool { true }
 }
@@ -105,6 +111,19 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
         for _ in 0..<500 where controller.phase != .streaming { try? await Task.sleep(for: .milliseconds(2)) }
         controller.loaderEnded()
         return (controller, steps, geranos)
+    }
+
+    /// Back in a game that ran on, the PC asks for motion while the connection still starts: it has a PlayStation controller, whose map is the touchpad.
+    @Test(arguments: [true, false]) func motionAskedForBeforeTheStreamRunsIsNotLost(asked: Bool) async {
+        let steps = TouchSteps()
+        if asked { steps.early = [.motionEventState(controller: 0, motionType: MotionSensor.gyroscope.rawValue, reportRateHz: 100)] }
+        let controller = StreamController { steps }
+        controller.start(display: DisplayInfo(pixelWidth: 1500, pixelHeight: 700, maxFramesPerSecond: 60))
+        for _ in 0..<500 where controller.phase != .streaming { try? await Task.sleep(for: .milliseconds(2)) }
+        controller.loaderEnded()
+        controller.input?.setOnScreenControls(ControllerState(buttons: .back))
+        #expect(steps.sink.controllers.last?.state.buttons == (asked ? .touchpad : .back))
+        await controller.leave(quit: false)
     }
 
     @Test func geranosTakesEveryFingerAndTheMenusSwipeLetsItGo() async throws {

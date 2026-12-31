@@ -2223,8 +2223,10 @@ Share, `GCInputBackLeftButton` and `GCInputBackRightButton` are grips on the rea
   Select would arrive as Create, which PC games ignore. There Select is the touchpad's press, from its press to its release, and Select + L1 with nothing
   else is Create until Select is let go (`ButtonCombos.selectIsTouchpad`, owner 2026-12-30, as in DELOS for Android). The PC asks motion of a player it
   made such a controller for: from that request until the player's number leaves the mask it counts for every pad of the player and for DELOS Geranos
-  (`GameInput.touchpadPlayers`). A Nintendo pad is the exception: Sunshine since v2026.906 makes a Switch controller for it, which has motion but no touchpad,
-  so its Select stays Select. PlayStation pads themselves and consoles are unchanged.
+  (`GameInput.touchpadPlayers`). A Nintendo pad announced without motion is the exception: Sunshine since v2026.906 makes a Switch controller for it, whose
+  motion it asks for but which has no touchpad, so its Select stays Select. PlayStation pads themselves and consoles are unchanged. The PC does not say which
+  controller it made, which leaves two limits where its gamepad type is fixed instead of automatic: fixed to Switch, Select does nothing for any other pad and
+  for DELOS Geranos (Select + L1 is its minus); fixed to a PlayStation controller, a Nintendo pad's Select is Create.
 - On a PlayStation there is no Back that could be the PS button; Home is (above), and Select stays the console's.
 - What still opens the menu for a player without a controller: the Siri Remote's Back and the swipe up. iOS has no Back gesture.
 

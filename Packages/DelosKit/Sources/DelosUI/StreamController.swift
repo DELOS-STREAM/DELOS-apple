@@ -413,6 +413,7 @@ final class StreamController {
         loader = LoaderCancel()
         progress = 0
         negotiatedVideo = nil
+        earlyMotion = []
         line = StageLines.line(.platform, pcName: steps.pcName)
         let steps = self.steps
         steps.waiting = { [weak self] in self?.waitingForPC(from: id) }
@@ -594,13 +595,20 @@ final class StreamController {
         case let .adaptiveTriggers(controller, flags, typeLeft, typeRight, left, right):
             input?.adaptiveTriggers(controller: controller, flags: flags, typeLeft: typeLeft, typeRight: typeRight, left: left, right: right)
         case let .motionEventState(controller, motionType, reportRateHz):
-            input?.motionEventState(controller: controller, motionType: motionType, reportRateHz: reportRateHz)
+            guard let input else {
+                earlyMotion.append((controller, motionType, reportRateHz))
+                return
+            }
+            input.motionEventState(controller: controller, motionType: motionType, reportRateHz: reportRateHz)
         case let .controllerLED(controller, red, green, blue):
             input?.controllerLED(controller: controller, red: red, green: green, blue: blue)
         default:
             break
         }
     }
+
+    /// The motion the host asked for before the stream had its input: it asks once, as the control connection starts.
+    @ObservationIgnored private var earlyMotion: [(controller: UInt16, motionType: UInt8, reportRateHz: UInt16)] = []
 
     private func connected() {
         guard phase == .connecting else { return }
@@ -625,6 +633,7 @@ final class StreamController {
             input.onEvent = { [weak self] event in self?.inputEvent(event) }
             inputGrabbed = true
             input.start()
+            for asked in earlyMotion { input.motionEventState(controller: asked.controller, motionType: asked.motionType, reportRateHz: asked.reportRateHz) }
             // The scene is still opening over the picture: B, keys and touches are the loader's, not the game's
             input.paused = true
             self.input = input
