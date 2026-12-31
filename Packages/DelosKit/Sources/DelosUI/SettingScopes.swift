@@ -35,7 +35,7 @@ enum SettingScopes {
     private static let twins: [[String]] = {
         var twins = [["seekbar_metered_bitrate_kbps", "ps_metered_bitrate"], ["checkbox_sound_on_device", "ps_sound_on_device"]]
         #if DELOS_XBOX
-        twins += [["list_resolution", XboxPrefs.size], ["video_format", XboxSettings.format]]
+        twins.append(["list_resolution", XboxPrefs.size])
         #endif
         return twins
     }()
