@@ -276,6 +276,8 @@ struct SettingsScreen: View {
         .screenModal(searchFocus ?? popup?.focus)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: form.settings) { _, now in store.save(now, profile: profileID) }
+        // The Undo of a value that was copied to the others may come from another platform's settings
+        .onChange(of: actions.toasts.actionPresses) { followConsole() }
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of these settings are measured in the background
         .task(id: shownForm.gpuSize) { if !actions.interfaceTest.running { await GpuFitRunner.shared.measure(shownForm.gpuSize) } }
         // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; SettingsScreen.kt:216-217); the
@@ -472,7 +474,7 @@ struct SettingsScreen: View {
         guard row.holds, let value = stored(row) else { return nil }
         return copies.of(form.device, store: store, profileID: profileID, ps5: console?.ps5).more(row, side: side, ps5: console?.ps5, value) { message, undo in
             followConsole()
-            actions.toasts.show(message, icon: Symbols.checkCircle, action: ToastAction(label: L("settings_game_undo")) { undo(); followConsole() })
+            actions.toasts.show(message, icon: Symbols.checkCircle, action: ToastAction(label: L("settings_game_undo")) { undo() })
         }
     }
 

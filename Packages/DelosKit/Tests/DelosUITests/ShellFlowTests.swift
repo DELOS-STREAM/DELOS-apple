@@ -310,6 +310,24 @@ import Testing
         #expect(shell.navigator.current == .home(hostID: hostID))
     }
 
+    /// Undo of a copied value, pressed in the settings of another platform: what is changed there next does not bring the copy back.
+    @Test func anUndoReachesTheSettingsThatAreOpenNow() async throws {
+        let shell = ShellHarness(), store = StreamSettingsStore(), profile = try #require(shell.fx.profiles.current).id
+        defer { store.remove(profile: profile) }
+        var before = store.load(profile: profile), copied = before
+        (before.fps, copied.fps) = (60, 30)
+        store.save(copied, profile: profile)
+        await shell.waitFor(pc)
+        await shell.open(.settings, focus: SettingsScreen.initialFocus)
+        shell.fx.toasts.show("Copied", icon: Symbols.checkCircle, action: ToastAction(label: "Undo") { [before] in store.save(before, profile: profile) })
+        shell.press(.toastAction)
+        #expect(store.load(profile: profile).fps == 60)
+        await shell.host.until { false }
+        shell.press(.right)
+        await shell.host.until { store.load(profile: profile) != before }
+        #expect(store.load(profile: profile) != before && store.load(profile: profile).fps == 60)
+    }
+
     @Test func aToastWithAnActionKeepsYFromTheFilter() async {
         let shell = await library(seeded: true)
         var undone = 0
