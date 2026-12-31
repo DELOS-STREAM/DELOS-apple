@@ -413,6 +413,7 @@ final class StreamController {
         loader = LoaderCancel()
         progress = 0
         negotiatedVideo = nil
+        earlyMotion = []
         line = StageLines.line(.platform, pcName: steps.pcName)
         let steps = self.steps
         steps.waiting = { [weak self] in self?.waitingForPC(from: id) }
@@ -452,6 +453,8 @@ final class StreamController {
                 let test = ports == 0 ? PortTest.Result.passed : await steps.testPorts(ports)
                 if self.isCurrent(id), let text = StreamText.startFailure(error, ports: Self.describe(ports), blocked: test.blocked, pcName: steps.pcName, cloud: self.leavingQuits) {
                     self.fail(text)
+                    // The console's session and the device's sound may be taken already: nobody else gives them back
+                    if self.menuVariant.isConsole { self.endAttempt() }
                 }
             }
         }
@@ -594,13 +597,20 @@ final class StreamController {
         case let .adaptiveTriggers(controller, flags, typeLeft, typeRight, left, right):
             input?.adaptiveTriggers(controller: controller, flags: flags, typeLeft: typeLeft, typeRight: typeRight, left: left, right: right)
         case let .motionEventState(controller, motionType, reportRateHz):
-            input?.motionEventState(controller: controller, motionType: motionType, reportRateHz: reportRateHz)
+            guard let input else {
+                earlyMotion.append((controller, motionType, reportRateHz))
+                return
+            }
+            input.motionEventState(controller: controller, motionType: motionType, reportRateHz: reportRateHz)
         case let .controllerLED(controller, red, green, blue):
             input?.controllerLED(controller: controller, red: red, green: green, blue: blue)
         default:
             break
         }
     }
+
+    /// The motion the host asked for before the stream had its input: it asks once, as the control connection starts.
+    @ObservationIgnored private var earlyMotion: [(controller: UInt16, motionType: UInt8, reportRateHz: UInt16)] = []
 
     private func connected() {
         guard phase == .connecting else { return }
@@ -625,6 +635,7 @@ final class StreamController {
             input.onEvent = { [weak self] event in self?.inputEvent(event) }
             inputGrabbed = true
             input.start()
+            for asked in earlyMotion { input.motionEventState(controller: asked.controller, motionType: asked.motionType, reportRateHz: asked.reportRateHz) }
             // The scene is still opening over the picture: B, keys and touches are the loader's, not the game's
             input.paused = true
             self.input = input
@@ -1395,7 +1406,10 @@ final class StreamController {
         }
         picker = nil
         playCue?(page.parent == .main ? .menuOpen : .open)
-        if page == .overlay { statisticsOffCompact = statisticsOverlay == .compact }
+        if page == .overlay {
+            let kept = menuVariant.isConsole && !statisticsOverlay.isShown && playStationSettings.bool(StreamSettingsForm.perfOverlayLite)
+            statisticsOffCompact = statisticsOverlay == .compact || kept
+        }
         menu.open(page, focusing: firstFocus(page))
         // SpecialKeys.kt:33: a custom key file that could not be read
         if page == .keys, specialKeysFailed { toast?(L("wrong_import_format"), .warning, ToastTiming.streamShortMs) }
@@ -2174,6 +2188,9 @@ final class StreamController {
 
     // MARK: Leaving
 
+    /// An XBOX was told to sleep and has not answered yet.
+    @ObservationIgnored private var askingToSleep = false
+
     /// Leaves the stream: Disconnect (`quit` false) keeps the app running on the PC, Quit app ends it there too. As on
     /// Android the player does not wait for the stop, which goes on behind the library and holds back the next stream
     /// (``StreamStops``, DelosStreamActivity.java:1741-1835): Disconnect ends with its exit scene (``leavingHold``), Quit app
@@ -2198,7 +2215,12 @@ final class StreamController {
             hideMenu()
             menuLeaving = false
             input?.paused = false
-            if await actions.restMode() {
+            // Chosen again while it is still being asked
+            guard !askingToSleep else { return }
+            askingToSleep = true
+            let sleeps = await actions.restMode()
+            askingToSleep = false
+            if sleeps {
                 await leave(quit: false, scene: scene)
             } else {
                 toast?(L("xbox_menu_sleep_failed"), .error, ToastTiming.streamLongMs)

@@ -151,9 +151,9 @@ public final class GameInput {
     /// The players the PC shows its games with a PlayStation controller: it asks motion of them as it makes the controller, and keeps that one whatever
     /// plays, until the number leaves the mask.
     private var touchpadPlayers: Set<UInt8> = []
-    /// The players a Nintendo controller arrived for: a newer PC makes them one, which has motion too, but no touchpad.
+    /// The players a Nintendo controller without motion arrived for: a newer PC makes them one, whose motion it asks for too, but which has no touchpad.
     private var nintendoPlayers: Set<UInt8> = []
-    /// The mask the PC got last.
+    /// The players the PC knows: each came with its arrival or its first state and goes with the first of its own states whose mask lacks it.
     private var sentMask: UInt16 = 0
     private let deviceMotion = DeviceMotion()
     private var motionRate = MotionSendRate()
@@ -585,14 +585,13 @@ public final class GameInput {
 
     /// Tells the PC the `state` of controller `number`, and which ones there are: it removes one whose bit left the mask.
     private func sendState(_ state: ControllerState, of number: UInt8) {
-        let mask = activeMask, gone = sentMask & ~mask
-        sentMask = mask
-        if gone != 0 {
-            for number in touchpadPlayers where gone & 1 << number != 0 {
-                touchpadPlayers.remove(number)
-                setSelect(of: number)
-            }
-            nintendoPlayers = nintendoPlayers.filter { gone & 1 << $0 == 0 }
+        let mask = activeMask, player: UInt16 = 1 << number
+        if mask & player != 0 {
+            sentMask |= player
+        } else if sentMask & player != 0 {
+            sentMask &= ~player
+            nintendoPlayers.remove(number)
+            if touchpadPlayers.remove(number) != nil { setSelect(of: number) }
         }
         try? sink.sendController(number: number, activeGamepadMask: mask, state: state)
     }
@@ -754,8 +753,17 @@ public final class GameInput {
         pad.announced = (try? sink.sendControllerArrival(
             number: pad.number, activeGamepadMask: activeMask, type: reported,
             supportedButtons: Self.supportedButtons(pad.controller), capabilities: capabilities)) != nil
-        if pad.announced, reported == .nintendo { nintendoPlayers.insert(pad.number) }
-        guard pad.announced, !wasAnnounced else { return }
+        guard pad.announced else { return }
+        let player: UInt16 = 1 << pad.number
+        if sentMask & player == 0 {
+            sentMask |= player
+            if reported == .nintendo {
+                nintendoPlayers.insert(pad.number)
+                // Back in a game that ran on, the PC asked for the motion of the controller it kept before this one arrived
+                if touchpadPlayers.remove(pad.number) != nil { setSelect(of: pad.number) }
+            }
+        }
+        guard !wasAnnounced else { return }
         startBatteryReports(pad)
     }
 
@@ -783,10 +791,11 @@ public final class GameInput {
     /// For tests: what plays the rumble of the pad.
     func haptics(of id: ObjectIdentifier) -> ControllerHaptics? { pads[id]?.haptics }
 
-    /// For tests: the pad as a controller of `type`, which the PC is told.
+    /// For tests: the pad as a controller of `type`, which the PC is told as if it had just come.
     func usePad(_ id: ObjectIdentifier, as type: ControllerType) {
         guard let pad = pads[id] else { return }
         pad.type = type
+        sentMask &= ~(1 << pad.number)
         announce(pad)
     }
 

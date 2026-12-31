@@ -157,6 +157,66 @@ private final class ControllerSink: StreamInputSink, @unchecked Sendable {
         }
     }
 
+    /// What the PC made for a gamepad that came and went with the stream menu open says nothing about the next one.
+    @Test func aGamepadThatCameAndWentInTheMenuLeavesNothingBehind() {
+        let sink = ControllerSink()
+        let input = GameInput(sink: sink) {}
+        input.start()
+        defer { input.stop() }
+        guard sink.sent.isEmpty else { return }
+        let first = GCController.withExtendedGamepad(), second = GCController.withExtendedGamepad(), third = GCController.withExtendedGamepad()
+        input.attach(first)
+        input.paused = true
+        input.attach(second)
+        input.motionEventState(controller: 1, motionType: MotionSensor.gyroscope.rawValue, reportRateHz: 100)
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: second)
+        input.paused = false
+        input.attach(third)
+        var pressed = GamepadSnapshot()
+        pressed.options = true
+        input.send(pressed, from: ObjectIdentifier(third))
+        #expect(sink.sent.last?.number == 1 && sink.sent.last?.state.buttons == .back)
+    }
+
+    /// The PC removes the controller a packet is about: another one's leaving the menu's player 1 is not his.
+    @Test func controlsSwitchedOffInTheMenuLeaveThoughAnotherGamepadWentToo() {
+        let sink = ControllerSink()
+        let input = GameInput(sink: sink) {}
+        input.start()
+        defer { input.stop() }
+        guard sink.sent.isEmpty else { return }
+        let first = GCController.withExtendedGamepad(), second = GCController.withExtendedGamepad()
+        input.onScreenFollows = true
+        input.attach(first)
+        input.attach(second)
+        input.setOnScreenControls(ControllerState())
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: first)
+        input.paused = true
+        input.onScreenFollows = false
+        input.setOnScreenControls(nil)
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: second)
+        input.paused = false
+        #expect(sink.sent.contains { $0.number == 0 && $0.mask & 1 == 0 })
+    }
+
+    /// Back in a game that ran on, the PC asks for the motion of the controller it kept before the gamepad is there: a Nintendo one's has no touchpad,
+    /// any other one's is a PlayStation controller.
+    @Test(arguments: [ControllerType.nintendo, .xbox]) func motionAskedForBeforeTheGamepadIsThere(type: ControllerType) {
+        let sink = ControllerSink()
+        let input = GameInput(sink: sink) {}
+        input.start()
+        defer { input.stop() }
+        guard sink.sent.isEmpty else { return }
+        input.motionEventState(controller: 0, motionType: MotionSensor.gyroscope.rawValue, reportRateHz: 100)
+        let pad = GCController.withExtendedGamepad()
+        input.attach(pad)
+        input.usePad(ObjectIdentifier(pad), as: type)
+        var pressed = GamepadSnapshot()
+        pressed.options = true
+        input.send(pressed, from: ObjectIdentifier(pad))
+        #expect(sink.sent.last?.state.buttons == (type == .nintendo ? .back : .touchpad))
+    }
+
     /// Switched off in the stream menu, whose input is paused, they are gone at the PC as soon as it closes.
     @Test func controlsSwitchedOffInTheMenuLeaveThePC() {
         let sink = ControllerSink()

@@ -127,7 +127,7 @@ import Testing
             let defaults = try #require(UserDefaults(suiteName: suite))
             for (key, value) in own { defaults.set(value, forKey: key) }
             StoredSettings.migrate(suite: suite)
-            ConsoleStorage.carry(suite: suite, profile: profile)
+            ConsoleStorage.carry(suite: suite, profiles: [profile])
             let console = PlayStationSettings(defaults: defaults, profileID: "one", streamStore: store), stream = console.streamSettings
             let changed = ["frame_pacing": "smoothness", "checkbox_vibrate_fallback": nil, "checkbox_gamepad_motion_fallback": nil, "checkbox_force_device_motion": nil]
             for (key, value) in own where changed[key] == nil {
