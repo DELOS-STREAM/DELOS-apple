@@ -453,6 +453,8 @@ final class StreamController {
                 let test = ports == 0 ? PortTest.Result.passed : await steps.testPorts(ports)
                 if self.isCurrent(id), let text = StreamText.startFailure(error, ports: Self.describe(ports), blocked: test.blocked, pcName: steps.pcName, cloud: self.leavingQuits) {
                     self.fail(text)
+                    // The console's session and the device's sound may be taken already: nobody else gives them back
+                    if self.menuVariant.isConsole { self.endAttempt() }
                 }
             }
         }

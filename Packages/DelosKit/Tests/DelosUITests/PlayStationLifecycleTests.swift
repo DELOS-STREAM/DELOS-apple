@@ -18,13 +18,18 @@ import Testing
     private let emit: AsyncStream<StreamEvent>.Continuation
     let calls: ConsoleCalls
     let input: (any StreamInputSink)?
-    init(_ calls: ConsoleCalls, input: (any StreamInputSink)? = nil) {
+    private let failure: StreamError?
+    init(_ calls: ConsoleCalls, input: (any StreamInputSink)? = nil, failure: StreamError? = nil) {
         self.calls = calls
         self.input = input
+        self.failure = failure
         (events, emit) = AsyncStream.makeStream(of: StreamEvent.self)
     }
     func launch(display: DisplayInfo) async throws(LaunchFailure) {}
-    func connect() async throws(StreamError) { emit.yield(.connectionStarted) }
+    func connect() async throws(StreamError) {
+        if let failure { throw failure }
+        emit.yield(.connectionStarted)
+    }
     func stop() async { calls.values.append("stop"); emit.finish() }
     func quitApp() async -> Bool { calls.values.append("quit"); return true }
 }
@@ -75,6 +80,19 @@ private func eventually(_ condition: @MainActor () -> Bool) async {
 private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFramesPerSecond: 120)
 
 @MainActor struct PlayStationLifecycleTests {
+    /// A start that failed holds the device's sound and perhaps the console's session: they are given back before the player leaves the message.
+    @Test func aConsolesFailedStartIsStopped() async {
+        let calls = ConsoleCalls()
+        let controller = StreamController { ConsoleSteps(calls, failure: .stageFailed(.audioStreamStart, errorCode: -1)) }
+        controller.menuVariant = .playStation
+        controller.start(display: display)
+        await eventually { calls.values == ["stop"] }
+        #expect(calls.values == ["stop"])
+        guard case .failed = controller.phase else { Issue.record("\(controller.phase)"); return }
+        await controller.leave(quit: false)
+        #expect(controller.phase == .ended)
+    }
+
     #if DELOS_XBOX
     /// A console that refuses to sleep keeps its stream; one that takes the command is left, not quit (`StreamMenu.android.kt:716-722`).
     @Test func aConsoleIsAskedToSleepBeforeItsStreamEnds() async {
