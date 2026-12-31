@@ -217,7 +217,7 @@ final class PlayStationLiveStream: StreamSteps {
             do {
                 guard try capture.start() else { throw NSError(domain: "PlayStationMicrophone", code: -1) }
                 microphone = capture
-                await session.connectMicrophone()
+                await session.connectMicrophone(muted: capture.muted)
             } catch {
                 DiagLog.e("PlayStation", "Microphone capture failed: \(error)")
                 await session.close()
@@ -306,10 +306,7 @@ final class PlayStationLiveStream: StreamSteps {
                 current.stream = stream
                 emit.yield(.connectionStatus(.okay))
                 // The new ctrl session has no microphone until it is told again (8.5 step 1)
-                if let microphone {
-                    await session.connectMicrophone()
-                    await session.setMicrophoneMuted(microphone.muted)
-                }
+                if let microphone { await session.connectMicrophone(muted: microphone.muted) }
                 DiagLog.i("PlayStation", "Reconnected")
                 return true
             } catch {
