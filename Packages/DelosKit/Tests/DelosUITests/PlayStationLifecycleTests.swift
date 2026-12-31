@@ -114,6 +114,20 @@ private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFrames
     }
 
     #if DELOS_XBOX
+    /// Chosen again while the console is still being asked, it is asked once and nothing says that it failed.
+    @Test func aConsoleIsAskedToSleepOnce() async {
+        let calls = ConsoleCalls(), actions = ConsoleActions(calls), controller = StreamController { ConsoleSteps(calls) }
+        controller.menuVariant = .xbox
+        controller.playStationActions = actions
+        controller.start(display: display)
+        await eventually { controller.phase == .streaming }
+        async let first: Void = controller.leave(quit: true)
+        async let second: Void = controller.leave(quit: true)
+        _ = await (first, second)
+        await eventually { controller.phase == .ended }
+        #expect(calls.values.filter { $0 == "rest" } == ["rest"] && controller.phase == .ended)
+    }
+
     /// A console that refuses to sleep keeps its stream; one that takes the command is left, not quit (`StreamMenu.android.kt:716-722`).
     @Test func aConsoleIsAskedToSleepBeforeItsStreamEnds() async {
         for rests in [false, true] {

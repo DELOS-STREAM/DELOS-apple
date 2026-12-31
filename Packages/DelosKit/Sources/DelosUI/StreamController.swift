@@ -2188,6 +2188,9 @@ final class StreamController {
 
     // MARK: Leaving
 
+    /// An XBOX was told to sleep and has not answered yet.
+    @ObservationIgnored private var askingToSleep = false
+
     /// Leaves the stream: Disconnect (`quit` false) keeps the app running on the PC, Quit app ends it there too. As on
     /// Android the player does not wait for the stop, which goes on behind the library and holds back the next stream
     /// (``StreamStops``, DelosStreamActivity.java:1741-1835): Disconnect ends with its exit scene (``leavingHold``), Quit app
@@ -2212,7 +2215,12 @@ final class StreamController {
             hideMenu()
             menuLeaving = false
             input?.paused = false
-            if await actions.restMode() {
+            // Chosen again while it is still being asked
+            guard !askingToSleep else { return }
+            askingToSleep = true
+            let sleeps = await actions.restMode()
+            askingToSleep = false
+            if sleeps {
                 await leave(quit: false, scene: scene)
             } else {
                 toast?(L("xbox_menu_sleep_failed"), .error, ToastTiming.streamLongMs)
