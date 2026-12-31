@@ -120,11 +120,14 @@ final class OverviewSession {
     var viewerMedia: [OverviewContent.Media] = []
     /// The viewer's video player.
     let video = OverviewVideo()
-    /// The page's scroll position (page pixels, points) and the request to scroll it.
-    var scroll = 0.0
+    /// The page's scroll position (page pixels, points), new in every frame of a scroll: nothing is drawn by it. What is follows ``left``.
+    @ObservationIgnored var scroll = 0.0
+    /// The page is scrolled past ``OverviewMotion/cueLeaves``: its cue is out of sight.
+    var left = false
     /// How far the page is pulled down past its top (points): changes only while pulled, so the header cover is not
     /// re-evaluated on every scroll frame.
     var pull = 0.0
+    /// The request to scroll the page.
     var position = ScrollPosition(y: 0)
 
     /// Frames (in the page's space) of the sections and items, for the focus scroll.
@@ -320,8 +323,8 @@ struct GameOverview: View {
     /// The name of the PC the game runs on.
     var runningOn: String? { hosts.host(session.hostID).flatMap { $0.runningAppID == session.app.id ? $0.name : nil } }
 
-    /// The cue still shows: the page is scrolled less than 160 px (GameOverview.kt `cueVisible`).
-    private var cueVisible: Bool { session.scroll < stage.px(160) }
+    /// The cue still shows (GameOverview.kt `cueVisible`).
+    private var cueVisible: Bool { !session.left }
 
     /// The page's fade at the bottom (distances from the bottom edge, stage px): solid until the content area's bottom, clear at the
     /// hint glyphs' top, so nothing runs behind the hint labels on any layout (L1; GameOverview.kt `pageFade`; the Steam Deck's hint
@@ -337,6 +340,7 @@ struct GameOverview: View {
     private var travelling: Bool { DuoTravel.shared.travelling }
 
     var body: some View {
+        let _ = BodyCount.note("overview", of: session.focus)
         let content = session.details.map {
             OverviewContent(details: $0, library: library, region: Locale.current.region?.identifier)
         }
@@ -466,6 +470,8 @@ struct GameOverview: View {
         .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { globalTop = $0 }
         .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, now in
             session.scroll = now
+            let left = now >= stage.px(OverviewMotion.cueLeaves)
+            if left != session.left { session.left = left }
             art.overviewScroll = max(now, 0) / stage.scale
             let pull = max(-now, 0)
             if pull != session.pull { session.pull = pull }

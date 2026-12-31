@@ -43,6 +43,21 @@ final class ScreenHost {
         return condition()
     }
 
+    /// What is drawn now, one pixel per point.
+    func drawn() -> NSBitmapImageRep? {
+        hosting.layoutSubtreeIfNeeded()
+        let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                     isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        if let image { hosting.cacheDisplay(in: hosting.bounds, to: image) }
+        return image
+    }
+
+    /// The page's vertical scroll view: the highest one that scrolls down.
+    var page: NSScrollView? {
+        func all(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all) }
+        return all(hosting).max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }
+    }
+
     /// Runs the main loop until [model] has registered [count] or more items and the number has not changed for a few
     /// turns of the loop (the screen's layout has settled). The wait is for the layout, not for a time: it ends as soon as the
     /// items are stable, and after 200 turns of the loop whatever there is.

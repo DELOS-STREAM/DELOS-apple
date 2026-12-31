@@ -359,6 +359,8 @@ enum OverviewMotion {
     static let ratingFrom = 0.92, chipFrom = 0.9
     /// The hero blurs fully over this much scroll, drifts at 10 % of it (up to 700 px) and zooms by 1/9000 per pixel.
     static let deepBlurScroll = 520.0
+    /// Scrolled this far, the page has its cue out of sight (stage pixels).
+    static let cueLeaves = 160.0
     static func heroDrift(_ scroll: Double) -> Double { -min(scroll, 700) * 0.1 }
     static func heroZoom(_ scroll: Double) -> Double { 1 + min(max(scroll, 0), 900) / 9000 }
     /// The deeper render's blur: 60 % of the former 40 px maximum, never below the dashboard's own blur.
