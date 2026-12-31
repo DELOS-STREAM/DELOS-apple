@@ -110,4 +110,57 @@ private final class ControllerSink: StreamInputSink, @unchecked Sendable {
         NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: second)
         #expect(sink.sent.last?.mask == 0)
     }
+
+    /// The PC keeps the PlayStation controller it made for player 1 while the controls play on for the one that left: their Select opens the map there too.
+    @Test func theControlsPlayOnWithTheControllerThePCHas() {
+        let sink = ControllerSink()
+        let input = GameInput(sink: sink) {}
+        input.start()
+        defer { input.stop() }
+        guard sink.sent.isEmpty else { return }
+        func select() -> ControllerButtons? {
+            input.setOnScreenControls(ControllerState(buttons: .back))
+            defer { input.setOnScreenControls(ControllerState()) }
+            return sink.sent.last?.state.buttons
+        }
+        let pad = GCController.withExtendedGamepad(), second = GCController.withExtendedGamepad()
+        input.onScreenFollows = true
+        input.attach(pad)
+        input.usePlayStationPad(ObjectIdentifier(pad))
+        input.motionEventState(controller: 0, motionType: MotionSensor.gyroscope.rawValue, reportRateHz: 100)
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: pad)
+        #expect(select() == .touchpad)
+        // A gamepad without motion that takes over plays the same controller
+        input.attach(second)
+        input.setOnScreenControls(nil)
+        var pressed = GamepadSnapshot()
+        pressed.options = true
+        input.send(pressed, from: ObjectIdentifier(second))
+        #expect(sink.sent.last?.state.buttons == .touchpad)
+        // Once nobody played, the PC makes a new one
+        input.onScreenFollows = false
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: second)
+        #expect(sink.sent.last?.mask == 0 && select() == .back)
+    }
+
+    /// Switched off in the stream menu, whose input is paused, they are gone at the PC as soon as it closes.
+    @Test func controlsSwitchedOffInTheMenuLeaveThePC() {
+        let sink = ControllerSink()
+        let input = GameInput(sink: sink) {}
+        input.start()
+        defer { input.stop() }
+        guard sink.sent.isEmpty else { return }
+        input.onScreenFollows = true
+        input.setOnScreenControls(ControllerState())
+        input.paused = true
+        input.onScreenFollows = false
+        input.setOnScreenControls(nil)
+        #expect(sink.sent.last?.mask == 1)
+        input.paused = false
+        #expect(sink.sent.last?.mask == 0)
+        let count = sink.sent.count
+        input.paused = true
+        input.paused = false
+        #expect(sink.sent.count == count, "once")
+    }
 }

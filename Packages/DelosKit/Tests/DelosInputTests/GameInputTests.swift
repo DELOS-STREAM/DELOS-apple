@@ -316,7 +316,7 @@ private final class Record {
     }
 
     /// One controller on a PC stream; not [home]: on a console.
-    private func stream(home: Bool = true, selectIsTouchpad: Bool = false, own: Set<ShortcutButton> = []) -> (input: GameInput, sink: EventSink, id: ObjectIdentifier, record: Record) {
+    private func stream(home: Bool = true, own: Set<ShortcutButton> = []) -> (input: GameInput, sink: EventSink, id: ObjectIdentifier, record: Record) {
         let sink = EventSink(), record = Record()
         var options = ControllerOptions()
         options.motionSensors = false
@@ -325,7 +325,6 @@ private final class Record {
         input.clock = { record.now }
         let pad = GCController.withExtendedGamepad()
         input.attach(pad)
-        if selectIsTouchpad { input.emulateTouchpad(on: ObjectIdentifier(pad)) }
         input.send(GamepadSnapshot(), from: ObjectIdentifier(pad))
         sink.clear()
         return (input, sink, ObjectIdentifier(pad), record)
@@ -483,9 +482,42 @@ private final class Record {
         #expect(sink.states.map(\.buttons) == [.special, [.special, .x]])
     }
 
-    /// A pad that sends motion and is no PlayStation one: Select is the touchpad's press, but not of what opens the menu or was held over it.
+    /// The PC asks for motion as it makes a PlayStation controller, of every player: this Mac may have a gamepad of its own.
+    private func askForMotion(_ input: GameInput, rate: UInt16 = 100) {
+        input.start()
+        for number in UInt16(0)..<16 { input.motionEventState(controller: number, motionType: MotionSensor.gyroscope.rawValue, reportRateHz: rate) }
+    }
+
+    /// Select is the game's left menu button at the PC whichever controller that made: the touchpad's press only of a PlayStation one.
+    @Test(arguments: ["pad", "PlayStation", "console"]) func selectIsTheTouchpadOnceThePCHasAPlayStationController(which: String) {
+        let (input, sink, id, _) = stream(home: which != "console")
+        defer { input.stop() }
+        if which == "PlayStation" { input.usePlayStationPad(id) }
+        func pressed() -> ControllerButtons? {
+            input.send(snapshot { $0.options = true }, from: id)
+            defer { input.send(GamepadSnapshot(), from: id) }
+            return sink.states.last?.buttons
+        }
+        #expect(pressed() == .back)
+        askForMotion(input, rate: 0)
+        #expect(pressed() == .back)
+        // One that is down stays what it was sent as
+        input.send(snapshot { $0.options = true }, from: id)
+        askForMotion(input)
+        input.send(snapshot { $0.options = true; $0.a = true }, from: id)
+        #expect(sink.states.last?.buttons == [.back, .a])
+        input.send(GamepadSnapshot(), from: id)
+        #expect(pressed() == (which == "pad" ? .touchpad : .back))
+        askForMotion(input, rate: 0)
+        #expect(pressed() == (which == "pad" ? .touchpad : .back), "a game that wants no motion now has the same controller")
+    }
+
+    /// Where Select is the touchpad's press, it is not one of what opens the menu or was held over it.
     @Test func selectAsTheTouchpadLeavesNothingBehind() {
-        let (input, sink, id, _) = stream(selectIsTouchpad: true)
+        let (input, sink, id, _) = stream()
+        defer { input.stop() }
+        askForMotion(input)
+        sink.clear()
         input.send(snapshot { $0.options = true }, from: id)
         #expect(sink.states.last?.buttons == .touchpad)
         input.send(snapshot { $0.options = true; $0.menu = true }, from: id)

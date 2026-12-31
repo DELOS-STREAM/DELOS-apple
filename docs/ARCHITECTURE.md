@@ -2219,9 +2219,11 @@ Share, `GCInputBackLeftButton` and `GCInputBackRightButton` are grips on the rea
 
 - Options is always Select, the game's left menu button (owner, 2026-12-30: "Back as Guide and Task View", which took it for Guide and Task View, is gone; Home does
   that). A profile or a backup that still has `checkbox_back_game_bar` is read without it.
-- With motion on, a PC shows its games a PlayStation controller for a pad that is none, where Select would arrive as Create, which PC games ignore. There
-  Select is the touchpad's press, from its press to its release, and Select + L1 with nothing else is Create until Select is let go (`ButtonCombos.selectIsTouchpad`,
-  owner 2026-12-30, as in DELOS for Android). PlayStation pads, pads without motion and consoles are unchanged.
+- A PC may show its games a PlayStation controller for a pad that is none (one with motion, or whoever plays on for a PlayStation pad that left), where
+  Select would arrive as Create, which PC games ignore. There Select is the touchpad's press, from its press to its release, and Select + L1 with nothing
+  else is Create until Select is let go (`ButtonCombos.selectIsTouchpad`, owner 2026-12-30, as in DELOS for Android). The PC asks motion only of a player it
+  made such a controller for: from that request until the player's number leaves the mask it counts for every pad of the player and for DELOS Geranos
+  (`GameInput.touchpadPlayers`). PlayStation pads themselves and consoles are unchanged.
 - On a PlayStation there is no Back that could be the PS button; Home is (above), and Select stays the console's.
 - What still opens the menu for a player without a controller: the Siri Remote's Back and the swipe up. iOS has no Back gesture.
 

@@ -128,8 +128,9 @@ public final class GameInput {
     /// The on-screen controls' state while they are on (controller 0, `defaultContext` of Android's `ControllerHandler`):
     /// fused with the physical controllers of number 0, if any, and counted in the mask. Nil: off.
     private var onScreen: ControllerState?
+    private var onScreenCombos = ButtonCombos(hasSelect: true, hasHome: true, touchpadEmulation: false)
     /// The on-screen controls come as soon as the last gamepad stays away: they are player 1 from its going on, so the host does not lose him.
-    public var onScreenFollows = false
+    public var onScreenFollows = false { didSet { leavePlayerOne() } }
     /// Whether the on-screen controls play, or are about to.
     private var onScreenPlays: Bool { onScreen != nil || onScreenFollows && pads.isEmpty }
     /// Whether the host's rumble of controller 0 with no physical controller 0 plays on this device while the on-screen controls are on
@@ -147,6 +148,11 @@ public final class GameInput {
     private(set) var inputGrabTask: Task<Void, Never>?
     /// The motion readings the host asked for, by controller number (kept for a controller that arrives later).
     private var motionRequests: [UInt8: [MotionSensor: Int]] = [:]
+    /// The players the PC shows its games with a PlayStation controller: it asks motion of those alone, as it makes the controller, and keeps that one
+    /// whatever plays, until the number leaves the mask.
+    private var touchpadPlayers: Set<UInt8> = []
+    /// The mask the PC got last.
+    private var sentMask: UInt16 = 0
     private let deviceMotion = DeviceMotion()
     private var motionRate = MotionSendRate()
     private var motionLog: Task<Void, Never>?
@@ -276,6 +282,7 @@ public final class GameInput {
                 // The host sends a level once: what the game holds goes on, as the menu's rows have it now
                 pads.values.forEach { $0.haptics.muted = false }
                 refreshDeviceRumble()
+                leavePlayerOne()
             }
             guard paused, !oldValue else { return }
             pads.values.forEach { $0.forgetGestures() }
@@ -296,9 +303,7 @@ public final class GameInput {
             guard (oldValue == nil) != (padCapture == nil) else { return }
             pads.values.forEach { $0.forgetGestures() }
             for pad in pads.values { pad.state = ControllerState() }
-            for number in Set(pads.values.map(\.number) + (onScreen == nil ? [] : [0])) {
-                try? sink.sendController(number: number, activeGamepadMask: activeMask, state: ControllerState())
-            }
+            for number in Set(pads.values.map(\.number) + (onScreen == nil ? [] : [0])) { sendState(ControllerState(), of: number) }
         }
     }
 
@@ -485,7 +490,15 @@ public final class GameInput {
     public func motionEventState(controller number: UInt16, motionType: UInt8, reportRateHz: UInt16) {
         guard running, let sensor = MotionSensor(rawValue: motionType), let number = UInt8(exactly: number) else { return }
         motionRequests[number, default: [:]][sensor] = Int(reportRateHz)
+        if options.pcHost, reportRateHz > 0, touchpadPlayers.insert(number).inserted { setSelect(of: number) }
         applyMotion(number)
+    }
+
+    /// Select is the touchpad's press for whoever plays `number` without being a PlayStation controller, while the PC shows one.
+    private func setSelect(of number: UInt8) {
+        let touchpad = touchpadPlayers.contains(number)
+        for pad in pads(UInt16(number)) { pad.combos.setSelectIsTouchpad(touchpad && !pad.isPlayStation, held: pad.state.buttons.contains(.back)) }
+        if number == 0 { onScreenCombos.setSelectIsTouchpad(touchpad, held: onScreen?.buttons.contains(.back) == true) }
     }
 
     /// Turns the sensors of controller `number`'s motion source on or off as the host asked.
@@ -566,6 +579,25 @@ public final class GameInput {
     /// The controllers the host is told about; while the on-screen controls are on, controller 0 is one of them.
     private var activeMask: UInt16 { (options.multiController ? slots.mask : 1) | (onScreenPlays ? 1 : 0) }
 
+    /// Tells the PC the `state` of controller `number`, and which ones there are: it removes one whose bit left the mask.
+    private func sendState(_ state: ControllerState, of number: UInt8) {
+        let mask = activeMask, gone = sentMask & ~mask
+        sentMask = mask
+        if gone != 0 {
+            for number in touchpadPlayers where gone & 1 << number != 0 {
+                touchpadPlayers.remove(number)
+                setSelect(of: number)
+            }
+        }
+        try? sink.sendController(number: number, activeGamepadMask: mask, state: state)
+    }
+
+    /// Nobody plays player 1 any more, neither the on-screen controls nor a gamepad: the PC removes him.
+    private func leavePlayerOne() {
+        guard running, !paused, sentMask & ~activeMask & 1 != 0 else { return }
+        sendState(ControllerState(), of: 0)
+    }
+
     private func attachAll() {
         guard running else { return }
         GCController.controllers().forEach(attach)
@@ -584,15 +616,14 @@ public final class GameInput {
             number = 0
         }
         let source = motionSource(of: controller, number: number)
-        // With motion the PC shows its games a PlayStation controller
-        let emulated = source != nil && Self.type(of: controller) != .playStation
+        let isPlayStation = Self.type(of: controller) == .playStation
         let combos = ButtonCombos(
             hasSelect: gamepad.buttonOptions != nil, hasHome: gamepad.buttonHome != nil,
-            touchpadEmulation: emulated && !options.pcHost, selectIsTouchpad: emulated && options.pcHost)
+            touchpadEmulation: source != nil && !isPlayStation && !options.pcHost, selectIsTouchpad: !isPlayStation && touchpadPlayers.contains(number))
         let pad = Pad(controller: controller, number: number, motionSource: source, combos: combos, touchpadAsMouse: options.touchpadAsMouse)
         pad.haptics.configuration = rumbleConfiguration
         pad.haptics.muted = paused
-        pad.isPlayStation = Self.type(of: controller) == .playStation
+        pad.isPlayStation = isPlayStation
         pads[id] = pad
         padOrder.append(id)
         for element in controller.physicalInputProfile.allElements {
@@ -684,8 +715,7 @@ public final class GameInput {
             sendState(of: pad.number)
             applyMotion(pad.number)
         } else {
-            // The host removes a controller whose bit left the mask
-            try? sink.sendController(number: pad.number, activeGamepadMask: activeMask, state: ControllerState())
+            sendState(ControllerState(), of: pad.number)
         }
         updateMotionLog()
     }
@@ -744,11 +774,6 @@ public final class GameInput {
         guard report != pad.battery else { return }
         try? sink.sendControllerBattery(number: pad.number, state: report.state, percentage: report.percentage)
         pad.battery = report
-    }
-
-    /// For tests: the pad as one with motion that is no PlayStation controller; one of the system's has none here.
-    func emulateTouchpad(on id: ObjectIdentifier) {
-        pads[id]?.combos = ButtonCombos(hasSelect: true, hasHome: true, touchpadEmulation: false, selectIsTouchpad: true)
     }
 
     /// For tests: what plays the rumble of the pad.
@@ -824,7 +849,7 @@ public final class GameInput {
         var states = pads(UInt16(number)).filter { $0.emulation == nil }.map(\.state)
         if number == 0, let onScreen { states.append(onScreen) }
         guard !states.isEmpty else { return }
-        try? sink.sendController(number: number, activeGamepadMask: activeMask, state: GamepadMapping.fuse(states))
+        sendState(GamepadMapping.fuse(states), of: number)
     }
 
     /// The shared stream menu shortcut takes what every controller and the keyboard hold now (Android's one
@@ -943,7 +968,7 @@ public final class GameInput {
         if pad.number == 0, onScreen != nil {
             sendState(of: 0)
         } else {
-            try? sink.sendController(number: pad.number, activeGamepadMask: activeMask, state: ControllerState())
+            sendState(ControllerState(), of: pad.number)
         }
     }
 
@@ -954,12 +979,13 @@ public final class GameInput {
     public func setOnScreenControls(_ state: ControllerState?) {
         let wasOn = onScreen != nil
         onScreen = state
+        onScreen?.buttons = onScreenCombos.apply(state?.buttons ?? [], now: clock())
         guard running, !paused, state != nil || wasOn else { return }
         if state != nil || pads(0).contains(where: { $0.emulation == nil }) {
             sendState(of: 0)
         } else {
-            // Off with no controller 0 left: the host removes it, its bit left the mask
-            try? sink.sendController(number: 0, activeGamepadMask: activeMask, state: ControllerState())
+            // Off with no controller 0 left
+            sendState(ControllerState(), of: 0)
         }
     }
 
@@ -1392,9 +1418,7 @@ public final class GameInput {
     /// after the stream.
     private func releaseAll() {
         cancelEscapeHold()
-        for number in Set(pads.values.map(\.number) + (onScreen == nil ? [] : [0])) {
-            try? sink.sendController(number: number, activeGamepadMask: activeMask, state: ControllerState())
-        }
+        for number in Set(pads.values.map(\.number) + (onScreen == nil ? [] : [0])) { sendState(ControllerState(), of: number) }
         for pad in pads.values {
             for (index, touch) in pad.touches.enumerated() where touch != nil {
                 pad.touches[index] = nil
