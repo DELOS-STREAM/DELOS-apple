@@ -1,9 +1,10 @@
 import DelosCore
 import DelosData
-import DelosInput
 import Foundation
+import GameController
 import SwiftUI
 import Testing
+@testable import DelosInput
 @testable import DelosUI
 
 /// A stream that is up at once, for the stream menu's rows and the touches.
@@ -91,9 +92,10 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
 @MainActor
 @Suite struct GeranosStreamTests {
     /// A stream with DELOS Geranos on, one point of the surface a tenth of a millimetre.
-    private func geranos(haptics: Bool = false) async -> (StreamController, TouchSteps, GeranosControls) {
+    private func geranos(haptics: Bool = false, _ change: [SettingKey: StoredSetting] = [:]) async -> (StreamController, TouchSteps, GeranosControls) {
         var values = StreamSettings()
         values.set(.geranos, .bool(true))
+        for (key, value) in change { values.set(key, value) }
         let geranos = GeranosControls(values: values)
         geranos.layOut(size: CGSize(width: 1500, height: 700), insets: EdgeInsets(), mmPerPoint: 0.1)
         let steps = TouchSteps()
@@ -133,7 +135,22 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
         let sent = steps.sink.controllers.count
         swipe(5, x: 700, at: 6)
         #expect(controller.menuOpen && geranos.state == ControllerState())
-        #expect(steps.sink.controllers.count == sent || steps.sink.controllers.last?.state == ControllerState())
+        #expect(steps.sink.controllers.dropFirst(sent).allSatisfy { $0.state == ControllerState() })
+    }
+
+    /// The last gamepad goes in the middle of a game: the PC keeps player 1 until the controls come for it.
+    @Test func thePCKeepsPlayerOneWhenTheLastGamepadGoes() async throws {
+        let (controller, steps, geranos) = await geranos()
+        let input = try #require(controller.input), pad = GCController.withExtendedGamepad()
+        input.attach(pad)
+        geranos.setGamepads(1)
+        #expect(!geranos.visible && steps.sink.controllers.last?.mask == 1)
+        let before = steps.sink.controllers.count
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: pad)
+        geranos.setGamepads(0)
+        controller.touch(1, .began, at: CGPoint(x: 300, y: 400), area: .init(width: 1500, height: 700), time: 0)
+        let sent = steps.sink.controllers.dropFirst(before)
+        #expect(!sent.isEmpty && sent.allSatisfy { $0.number == 0 && $0.mask == 1 })
     }
 
     @Test func theTouchPageChangesGeranosAtOnceAndKeepsIt() async throws {
@@ -153,6 +170,29 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
         #expect(steps.sink.controllers.last?.mask == 0, "controller 0 left the PC's mask")
     }
 
+    /// A console has no mouse: the camera is no choice there, and what goes with its stick shows whatever an older version stored.
+    @Test func aConsolesTouchPageHasNoCamera() async {
+        let (controller, _, _) = await geranos([.geranosCamera: .text("mouse"), .geranosLayout: .text("action")])
+        func rows() -> [String] {
+            guard case let .rows(rows) = controller.menuContent(.touch) else { return [] }
+            return rows.map(\.id)
+        }
+        let camera = SettingKey.geranosCamera.rawValue, zone = SettingKey.geranosDeadZone.rawValue
+        #expect(rows().contains(camera) && !rows().contains(zone))
+        for variant in Self.consoles {
+            controller.menuVariant = variant
+            #expect(!rows().contains(camera) && rows().contains(zone), "\(variant)")
+        }
+    }
+
+    private static var consoles: [StreamMenuVariant] {
+        #if DELOS_XBOX
+        [.playStation, .xbox]
+        #else
+        [.playStation]
+        #endif
+    }
+
     /// Share takes a screenshot of the running stream only, a PC's or a console's, and not while the menu has the input.
     @Test func shareIsForAnyStreamInPlay() async throws {
         let (controller, _, _) = await geranos()
@@ -167,12 +207,8 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
         #expect(shots == 1)
         share()
         #expect(shots == 2)
-        var consoles = [StreamMenuVariant.playStation]
-        #if DELOS_XBOX
-        consoles.append(.xbox)
-        #endif
-        for variant in consoles {
-            let console = StreamController { TouchSteps() }
+        for variant in Self.consoles {
+            let steps = TouchSteps(), console = StreamController { steps }
             console.menuVariant = variant
             console.start(display: DisplayInfo(pixelWidth: 1500, pixelHeight: 700, maxFramesPerSecond: 60))
             for _ in 0..<500 where console.input == nil { try? await Task.sleep(for: .milliseconds(2)) }
@@ -181,6 +217,13 @@ private final class TouchSink: StreamInputSink, @unchecked Sendable {
             console.screenshotOverStream = { taken += 1 }
             console.input?.onShare?()
             #expect(taken == 1, "\(variant)")
+            // Home is the console's own button from the press on, not a PC's Task View after a while
+            let pad = GCController.withExtendedGamepad()
+            var home = GamepadSnapshot()
+            home.home = true
+            console.input?.attach(pad)
+            console.input?.send(home, from: ObjectIdentifier(pad))
+            #expect(steps.sink.controllers.last?.state.buttons == .special, "\(variant)")
         }
     }
 

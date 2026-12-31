@@ -1,4 +1,5 @@
 import DelosInput
+import DelosPlayStation
 import Foundation
 import Testing
 @testable import DelosData
@@ -28,6 +29,82 @@ import Testing
         return consoles.map {
             ConsoleStorage.carry(suite: $0, profile: profile)
             return PlayStationSettings(defaults: UserDefaults(suiteName: $0)!, profileID: "one", streamStore: store)
+        }
+    }
+
+    /// What DELOS has stored itself: the one player with `profile`, and the paired consoles.
+    private func player(_ profile: StreamSettings, paired: [PSTarget] = []) throws {
+        write(id, ["profiles": Data(#"{"all":[{"id":"one","name":"Player"}],"currentID":"one"}"#.utf8)])
+        try pair(paired)
+        store.save(profile, profile: "one")
+    }
+
+    private func pair(_ targets: [PSTarget]) throws {
+        write(id, ["ps_consoles.list": try JSONEncoder().encode(targets.map {
+            PSConsoleRecord(id: $0.rawValue, name: "Console", address: "192.0.2.1", mac: [], targetRawValue: $0.rawValue, nickname: nil)
+        })])
+    }
+
+    /// A PlayStation's settings as a stream and their screen open them.
+    private func opened(ps5: Bool) -> PlayStationSettings {
+        PlayStationSettings(defaults: PlayStationSettings.defaults(ps5: ps5, ps5Suite: consoles[0], ps4Suite: consoles[1], appSuite: id), profileID: "one", streamStore: store)
+    }
+
+    private static func ownChoices() -> StreamSettings {
+        var profile = StreamSettings()
+        profile.set(.displayCutout, .text(CameraCutout.beside))
+        profile.set(.ignoreGpuFit, .bool(true))
+        profile.set(.statsSize, .int(110))
+        profile.set(.multiController, .bool(false))
+        profile.set(.controllerRumbleIntensity, .int(40))
+        return profile
+    }
+    private static let shared: [SettingKey] = [.displayCutout, .ignoreGpuFit, .statsSize, .multiController]
+
+    @Test func aPlayStationIsCarriedOverAsItIsOpened() throws {
+        try cleaned {
+            try player(Self.ownChoices(), paired: [.ps5v1, .ps4v10])
+            for suite in consoles { write(suite, ["list_resolution": "1280x720", "seekbar_stats_size": 90]) }
+            for (ps5, suite) in [(true, consoles[0]), (false, consoles[1])] {
+                let stream = opened(ps5: ps5).streamSettings
+                #expect(stream.rumble.controllerIntensity == 40, "the profile's was every stream's")
+                #expect(stream.int(.statsSize) == 90 && stream.text(.displayCutout) == CameraCutout.whole)
+                #expect(own(ConsoleStorage.backup(of: suite))["seekbar_stats_size"] as? Int == 90)
+            }
+            // The PC's screen reaches a console that was carried over
+            var profile = store.load(profile: "one")
+            profile.set(.statsSize, .int(80))
+            store.save(profile, profile: "one")
+            #expect([true, false].allSatisfy { opened(ps5: $0).integer("seekbar_stats_size") == 80 })
+        }
+    }
+
+    /// Version 1.7.4 wrote nothing for a PS5 whose settings the player never touched: he streamed with the defaults, not with his PC's settings.
+    @Test func aPlayStationStreamedWithTheDefaultsKeepsThem() throws {
+        for paired in [[PSTarget.ps5v1], [.ps4v10], []] {
+            try cleaned {
+                let profile = Self.ownChoices()
+                try player(profile, paired: paired)
+                _ = ProfileStore(suiteName: id, consoles: consoles)
+                // One that is paired later is new
+                try pair([.ps5v1])
+                for _ in 0..<2 {
+                    let stream = opened(ps5: true).streamSettings, streamed = paired == [.ps5v1]
+                    for key in Self.shared { #expect(stream.value(key) == (streamed ? key.defaultValue : profile.value(key)), "\(key) \(paired)") }
+                    #expect(stream.rumble.controllerIntensity == 40)
+                }
+            }
+        }
+    }
+
+    @Test func anotherProfileTakesNothingFromTheConsoles() throws {
+        try cleaned {
+            try player(Self.ownChoices(), paired: [.ps5v1])
+            let profiles = ProfileStore(suiteName: id, consoles: consoles)
+            let second = try #require(profiles.create(name: "Second", avatar: 1))
+            #expect(store.load(profile: second.id) == store.load(profile: "one"))
+            let stream = opened(ps5: true).streamSettings
+            for key in Self.shared { #expect(stream.value(key) == key.defaultValue, "\(key)") }
         }
     }
 

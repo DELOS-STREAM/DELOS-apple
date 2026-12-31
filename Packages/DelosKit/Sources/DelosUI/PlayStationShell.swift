@@ -150,7 +150,7 @@ enum PlayStationConsoleIcon {
     static func glyph(_ console: PSConsoleRecord) -> String { glyph(ps5: isPS5(console)) }
 
     /// Whether a saved console is a PS5, by its saved target; a PS4 otherwise (#180).
-    static func isPS5(_ console: PSConsoleRecord) -> Bool { PSTarget(rawValue: console.targetRawValue)?.isPS5 ?? true }
+    static func isPS5(_ console: PSConsoleRecord) -> Bool { console.isPS5 }
 }
 
 /// The internet play indicator of the PlayStation start screen (Android `ps/PsInternetIndicator.kt`, owner 2026-12-12, prototype A).

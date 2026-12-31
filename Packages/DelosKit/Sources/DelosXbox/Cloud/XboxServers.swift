@@ -166,16 +166,16 @@ package struct CloudServers: Equatable, Sendable {
 
     /// Both logins' servers, each once; false when there are none.
     private func learn() async -> Bool {
-        let regions: [XboxRegion]?
+        let told: (regions: [XboxRegion], faulty: Bool)?
         do {
             let (tokens, log) = (tokens, log)
-            regions = try await blocking { () throws(XboxException) in tokens().signedIn ? try Self.regions(tokens(), log) : nil }
+            told = try await blocking { () throws(XboxException) in tokens().signedIn ? try Self.regions(tokens(), log) : nil }
         } catch {
-            regions = nil
+            told = nil
         }
         // The settings were left: the interrupted call says nothing about the servers
         guard !Task.isCancelled else { return false }
-        guard let regions, !regions.isEmpty else {
+        guard let (regions, faulty) = told, !regions.isEmpty else {
             var none = CloudServers(failed: true)
             show(&none)
             // The numbers go, and the round that brought them is none any more
@@ -183,7 +183,9 @@ package struct CloudServers: Equatable, Sendable {
             return false
         }
         var next = state, seen = Set<String>()
-        let automatic = (regions.first(where: \.isDefault) ?? regions[0]).name, names = regions.map(\.name).filter { seen.insert($0).inserted }
+        let automatic = (regions.first(where: \.isDefault) ?? regions[0]).name
+        // While a login has a fault, nobody knows whether it still has the chosen one
+        let names = (regions.map(\.name) + (faulty ? [store.server].compactMap(\.self) : [])).filter { seen.insert($0).inserted }
         if Set(next.servers) != seen { next.servers = XboxPlaces.near(automatic, names) }
         (next.automatic, next.failed) = (automatic, false)
         show(&next)
@@ -191,18 +193,20 @@ package struct CloudServers: Equatable, Sendable {
         return true
     }
 
-    /// What the logins that work list; each is asked only when it is not known, and a refusal or a fault of one says nothing about the other.
-    private nonisolated static func regions(_ tokens: XboxTokens, _ log: XboxLog) throws(XboxException) -> [XboxRegion] {
-        var regions: [XboxRegion] = []
+    /// What the logins that work list; each is asked only when it is not known, and a refusal or a fault of one says nothing about the other. `faulty`: one is
+    /// left out for a fault, not because the account may not use its offer.
+    private nonisolated static func regions(_ tokens: XboxTokens, _ log: XboxLog) throws(XboxException) -> (regions: [XboxRegion], faulty: Bool) {
+        var regions: [XboxRegion] = [], faulty = false
         for offering in XboxOffering.allCases where offering.isCloud {
             do throws(XboxException) {
                 regions += try tokens.streaming(offering).regions
             } catch {
                 log.line("servers: \(error)")
                 if XboxCloud.forAll.contains(error.failure) { throw error }
+                if !XboxCloud.definite(error) { faulty = true }
             }
         }
-        return regions
+        return (regions, faulty)
     }
 
     /// Leaves at once when its caller does: what still waits for an answer is cut off and is no answer.

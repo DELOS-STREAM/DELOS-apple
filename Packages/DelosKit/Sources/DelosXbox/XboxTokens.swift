@@ -30,88 +30,90 @@ struct XboxLiveToken: Sendable {
 }
 
 /// The signed-in account (XboxTokens.kt): owns the token chain (2.2, steps 3 to 6) and its renewal (2.3). Everything but the refresh token
-/// lives in memory only. Calls are blocking and one at a time.
+/// lives in memory only. Calls are blocking and one at a time; a sign-out waits for none of them.
 package final class XboxTokens: @unchecked Sendable {
     private let http: any XboxHttp
     private let clock: any XboxClock
     private let store: any XboxStore
     private let log: XboxLog
-    private let lock = NSRecursiveLock()
-    // Also here, for a device whose Keychain cannot keep it: the sign-in then lasts as long as the app
-    private let kept: Mutex<String?>
-    private var refresh: String? {
-        get { kept.withLock { $0 } }
-        set { kept.withLock { $0 = newValue } }
+    /// Held by the calls, several requests long.
+    private let calls = NSLock()
+
+    /// What is kept of a sign-in; the store is written with it, so the two never disagree.
+    private struct SignIn {
+        /// Which one it is, for ``belongs(_:_:)``: counts the ends of the ones before.
+        var number = 0
+        // Also here, for a device whose Keychain cannot keep it: the sign-in then lasts as long as the app
+        var refresh: String?
+        var access: XboxAccessToken?
+        var grants: [XboxOffering: XboxGrant] = [:]
+
+        mutating func end(_ store: any XboxStore) {
+            self = SignIn(number: number + 1)
+            store.refreshToken = nil
+            store.account = nil
+        }
+
+        mutating func keep(_ fresh: String?, _ store: any XboxStore) {
+            guard let fresh else { return }
+            refresh = fresh
+            store.refreshToken = fresh
+        }
     }
-    /// Which sign-in this is, for ``belongs(_:_:)``: counts the ends of the ones before.
-    private let ends = Mutex(0)
-    var signInNumber: Int { ends.withLock { $0 } }
+    private let signIn: Mutex<SignIn>
+    var signInNumber: Int { signIn.withLock { $0.number } }
     var account: String? { store.account }
 
     /// Whether the tokens are still those of the sign-in `number`, or again of its `account` (``XboxStore/account``).
     func belongs(_ number: Int, _ account: String?) -> Bool { number == signInNumber || account != nil && account == store.account }
 
-    private var access: XboxAccessToken?
-    private var grants: [XboxOffering: XboxGrant] = [:]
-
     init(_ http: any XboxHttp, _ clock: any XboxClock, _ store: any XboxStore, _ log: XboxLog) {
         (self.http, self.clock, self.store, self.log) = (http, clock, store, log)
-        kept = Mutex(store.refreshToken)
+        signIn = Mutex(SignIn(refresh: store.refreshToken))
     }
 
     /// Never waits for a call that runs.
-    var signedIn: Bool { refresh != nil }
+    var signedIn: Bool { signIn.withLock { $0.refresh != nil } }
 
     /// Takes the tokens of a finished sign-in. Nothing of the account before stays, also when the new one brings no refresh token.
     func signIn(_ token: XboxAccessToken) {
-        lock.withLock {
-            forget()
-            accept(token)
+        log.hide(token.access, token.refresh)
+        signIn.withLock {
+            $0.end(store)
+            $0.access = token
+            $0.keep(token.refresh, store)
         }
     }
 
-    /// Forgets the sign-in, here and on the device. The returned function takes it back, unless someone has signed in since.
+    /// Forgets the sign-in, here and on the device, at once: the app may be closed at any moment, and a login that runs takes several requests. The
+    /// returned function takes it back, unless someone has signed in since.
     @discardableResult
     func signOut() -> @Sendable () -> Void {
-        lock.withLock {
-            let gone = refresh
-            forget()
-            return { self.restore(gone) }
+        let gone = signIn.withLock { signIn in
+            defer { signIn.end(store) }
+            return signIn.refresh
         }
+        return { [self] in signIn.withLock { if $0.refresh == nil { $0.keep(gone, store) } } }
     }
 
-    private func forget() {
-        ends.withLock { $0 += 1 }
-        refresh = nil
-        access = nil
-        grants = [:]
-        store.refreshToken = nil
-        store.account = nil
+    /// One call at a time; `body` gets the number of the sign-in it is for.
+    private func call<T>(_ body: (_ number: Int) throws(XboxException) -> T) throws(XboxException) -> T {
+        try calls.locked { () throws(XboxException) in try body(signInNumber) }
     }
 
-    private func restore(_ token: String?) {
-        lock.withLock {
-            guard let token, refresh == nil else { return }
-            refresh = token
-            store.refreshToken = token
+    /// Changes what is kept of the sign-in `number`. An answer that comes after its end leaves nothing behind.
+    private func keep(_ number: Int, _ step: String, _ change: (inout SignIn) -> Void) throws(XboxException) {
+        let there = signIn.withLock { signIn in
+            guard signIn.number == number else { return false }
+            change(&signIn)
+            return true
         }
-    }
-
-    private func accept(_ token: XboxAccessToken) {
-        log.hide(token.access, token.refresh)
-        access = token
-        rotate(token)
-    }
-
-    private func rotate(_ token: XboxAccessToken) {
-        guard let fresh = token.refresh else { return }
-        refresh = fresh
-        store.refreshToken = fresh
+        if !there { throw XboxException(.signedOut, step) }
     }
 
     /// A Microsoft access token, renewed when it has under a minute left or `anyway`.
-    private func accessToken(anyway: Bool = false) throws(XboxException) -> String {
-        if let access, !anyway, clock.now() + Self.marginMs < access.expiresAt { return access.access }
+    private func accessToken(_ number: Int, anyway: Bool = false) throws(XboxException) -> String {
+        if !anyway, let access = signIn.withLock({ $0.access }), clock.now() + Self.marginMs < access.expiresAt { return access.access }
         let step = "token renewal"
         let asked = clock.now()
         let answer = try http.call(.form(step, XboxConstants.tokenURL, ["grant_type": "refresh_token", "client_id": XboxConstants.clientID,
@@ -119,36 +121,40 @@ package final class XboxTokens: @unchecked Sendable {
         if !answer.ok, errorCode(answer.body) == "invalid_grant" {
             // Microsoft no longer accepts the kept sign-in: it goes. Any other refusal keeps it
             log.line("\(step): HTTP \(answer.code) invalid_grant, signed out")
-            signOut()
+            try keep(number, step) { $0.end(store) }
             throw XboxException(.signedOut, step, answer.code, "invalid_grant")
         }
         _ = try answer.objectOrFail(step, log)
         guard let token = XboxSignIn.readToken(answer.body, asked) else { throw XboxException(.unreadable, step, answer.code) }
-        accept(token)
+        log.hide(token.access, token.refresh)
+        try keep(number, step) {
+            $0.access = token
+            $0.keep(token.refresh, store)
+        }
         return token.access
     }
 
     private func keptToken(_ step: String) throws(XboxException) -> String {
-        guard let refresh else { throw XboxException(.signedOut, step) }
+        guard let refresh = signIn.withLock({ $0.refresh }) else { throw XboxException(.signedOut, step) }
         return refresh
     }
 
-    private func liveToken(_ party: String, anyway: Bool = false) throws(XboxException) -> XboxLiveToken {
+    private func liveToken(_ number: Int, _ party: String, anyway: Bool = false) throws(XboxException) -> XboxLiveToken {
         func user(_ ticket: String) throws(XboxException) -> HttpsAnswer {
             try http.call(.json("user token", XboxConstants.userTokenURL, Self.contract, [
                 "RelyingParty": "http://auth.xboxlive.com", "TokenType": "JWT",
                 "Properties": ["AuthMethod": "RPS", "SiteName": "user.auth.xboxlive.com", "RpsTicket": .text("d=\(ticket)")]]), log)
         }
 
-        var answer = try user(accessToken(anyway: anyway))
-        if answer.code == 401, !anyway { answer = try user(accessToken(anyway: true)) }
-        let user = try readLiveToken(answer.objectOrFail("user token", log), "user token")
+        var answer = try user(accessToken(number, anyway: anyway))
+        if answer.code == 401, !anyway { answer = try user(accessToken(number, anyway: true)) }
+        let user = try readLiveToken(number, answer.objectOrFail("user token", log), "user token")
         let step = switch party {
         case XboxConstants.streamingParty: "streaming token"
         case XboxConstants.webParty: "web token"
         default: "store token"
         }
-        return try readLiveToken(http.call(.json(step, XboxConstants.xstsURL, Self.contract, [
+        return try readLiveToken(number, http.call(.json(step, XboxConstants.xstsURL, Self.contract, [
             "RelyingParty": .text(party), "TokenType": "JWT",
             "Properties": ["SandboxId": "RETAIL", "UserTokens": [.text(user.token)]]]), log).objectOrFail(step, log), step)
     }
@@ -156,11 +162,12 @@ package final class XboxTokens: @unchecked Sendable {
     /// Learns which account this is, when that is not known yet (``XboxStore/account``).
     func learnAccount() throws(XboxException) { if store.account == nil { _ = try web() } }
 
-    private func readLiveToken(_ o: JsonObject, _ step: String) throws(XboxException) -> XboxLiveToken {
+    private func readLiveToken(_ number: Int, _ o: JsonObject, _ step: String) throws(XboxException) -> XboxLiveToken {
         let claims = o.child("DisplayClaims")?.children("xui").first
-        if let id = claims?.text("xid") {
-            store.account = SHA256.hash(data: Data("delos-xbox-\(id)".utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
+        let account = claims?.text("xid").map { id in
+            SHA256.hash(data: Data("delos-xbox-\(id)".utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
         }
+        try keep(number, step) { _ in if let account { store.account = account } }
         // The names of the account come with the claims: kept out of the log
         log.hide(o.text("Token"), claims?.text("uhs"), claims?.text("gtg"), claims?.text("xid"))
         guard let token = o.text("Token") else { throw XboxException(.unreadable, step) }
@@ -169,16 +176,16 @@ package final class XboxTokens: @unchecked Sendable {
 
     /// The grant of `offering`, renewed when it has under a minute left or `anyway` (a region host refused it). Each login stands alone (2.4).
     func streaming(_ offering: XboxOffering = .home, anyway: Bool = false) throws(XboxException) -> XboxGrant {
-        try lock.locked { () throws(XboxException) in
-            if let grant = grants[offering], !anyway, clock.now() + Self.marginMs < grant.expiresAt { return grant }
+        try call { number throws(XboxException) in
+            if !anyway, let grant = signIn.withLock({ $0.grants[offering] }), clock.now() + Self.marginMs < grant.expiresAt { return grant }
             let step = offering.loginStep
-            let token = try liveToken(XboxConstants.streamingParty).token
+            let token = try liveToken(number, XboxConstants.streamingParty).token
             let asked = clock.now()
             let o = try http.call(.json(step, offering.loginURL, ["x-gssv-client": XboxConstants.streamingClient],
                                         ["token": .text(token), "offeringId": .text(offering.id)]), log).objectOrFail(step, log)
             guard let fresh = Self.readGrant(o, asked) else { throw XboxException(.unreadable, step, nil, "no_token_or_region") }
             log.hide(fresh.token)
-            grants[offering] = fresh
+            try keep(number, step) { $0.grants[offering] = fresh }
             return fresh
         }
     }
@@ -188,13 +195,13 @@ package final class XboxTokens: @unchecked Sendable {
 
     /// A token for XBOX's web API; `anyway`: from a renewed sign-in, after the API refused the one before.
     func web(anyway: Bool = false) throws(XboxException) -> XboxLiveToken {
-        try lock.locked { () throws(XboxException) in try liveToken(XboxConstants.webParty, anyway: anyway) }
+        try call { number throws(XboxException) in try liveToken(number, XboxConstants.webParty, anyway: anyway) }
     }
 
     #if DELOS_XBOX_CLOUD
     /// A token for the Store's services.
     func storeToken() throws(XboxException) -> XboxLiveToken {
-        try lock.locked { () throws(XboxException) in try liveToken(XboxConstants.storeParty) }
+        try call { number throws(XboxException) in try liveToken(number, XboxConstants.storeParty) }
     }
     #endif
 
@@ -208,7 +215,7 @@ package final class XboxTokens: @unchecked Sendable {
 
     /// A transfer token for one connection (2.2, step 6); a new refresh token in the answer replaces the kept one.
     func transferToken() throws(XboxException) -> String {
-        try lock.locked { () throws(XboxException) in
+        try call { number throws(XboxException) in
             let step = "transfer token"
             let asked = clock.now()
             let answer = try http.call(.form(step, XboxConstants.transferTokenURL, ["client_id": XboxConstants.clientID, "grant_type": "refresh_token",
@@ -217,7 +224,7 @@ package final class XboxTokens: @unchecked Sendable {
             _ = try answer.objectOrFail(step, log)
             guard let token = XboxSignIn.readToken(answer.body, asked) else { throw XboxException(.unreadable, step, answer.code) }
             log.hide(token.access, token.refresh)
-            rotate(token)
+            try keep(number, step) { $0.keep(token.refresh, store) }
             return token.access
         }
     }

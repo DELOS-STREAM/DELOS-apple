@@ -198,6 +198,9 @@ final class XboxCloud: Sendable {
     /// The failures of one login that are the other's as well.
     static let forAll: Set<XboxFailure> = [.noNetwork, .signedOut, .cancelled]
 
+    /// The account may not use this offer; any other refusal of a login may be gone at the next try.
+    static func definite(_ refusal: XboxException) -> Bool { refusal.code == "OfferingAccessDenied" || refusal.status == 404 }
+
     static func wait(_ api: XboxApi, _ titleID: String, _ log: XboxLog) throws(XboxException) -> Int64? {
         let base = if let base = api.base { base } else { try api.cloudBase() }
         var refused = false

@@ -394,7 +394,11 @@ package final class XboxConnection: @unchecked Sendable {
         }
         worker?.stop.stop()
         worker?.join(ms: Int(XboxLeftSessions.limitMs) + 2_000)
-        state.withLock { $0.video }?.close()
+        // It holds this stream, and with it the decoder and the renderer
+        state.withLock { state in
+            defer { state.video = nil }
+            return state.video
+        }?.close()
     }
 
     /// The page that explains why the stream failed or ended; nil: the general one.

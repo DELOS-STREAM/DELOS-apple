@@ -66,7 +66,7 @@ final class GpuFitRunner {
     /// The sizes' streams the background benchmark and the device benchmark measure: the current profile's stream settings and
     /// both consoles' settings; a PS4 whose settings were never opened has none yet and is left to its Settings.
     private static func streamSources() -> (own: StreamSettings?, consoles: [StreamSettings]) {
-        let own = ProfileStore().current.map { StreamSettingsStore().load(profile: $0.id) }
+        let own = Profiles.stored().current.map { StreamSettingsStore().load(profile: $0.id) }
         var consoles = [PlayStationSettings(ps5: true).streamSettings]
         if UserDefaults(suiteName: "ps_settings_ps4")?.persistentDomain(forName: "ps_settings_ps4")?["list_resolution"] != nil {
             consoles.append(PlayStationSettings(ps5: false).streamSettings)

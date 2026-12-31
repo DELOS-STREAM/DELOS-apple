@@ -93,7 +93,7 @@ struct XboxCatalog: Sendable {
             wide: picture(o.child("Image_Hero")) ?? picture(o.child("Image_TitledHero")),
             screenshots: o.children("Screenshots").compactMap(picture).filter { seen.insert($0).inserted },
             trailers: o.children("Trailers").compactMap { t in
-                guard let stream = t.child("FormatURL")?.named("Hls"), stream.hasPrefix("https://") else { return nil }
+                guard let stream = t.child("FormatURL")?.named("Hls"), XboxCatalogMedia.isTrailer(stream) else { return nil }
                 return CloudTrailer(title: t.named("Caption"), stream: stream, poster: t.named("PreviewImageURL").map(address))
             },
             players: players(features.compactMap { $0.text("Name") }))

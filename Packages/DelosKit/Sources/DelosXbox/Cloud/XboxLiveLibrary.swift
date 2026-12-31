@@ -337,12 +337,12 @@ package final class XboxLiveLibrary: XboxLibrary {
             if grants.isEmpty { return try await refused(logins) }
             // One login that did not work this time must not take its games, covers and records away
             let before = Set(state.games.map(\.target.offering))
-            if let failed = logins.first(where: { before.contains($0.offering) && $0.refusal.map(Self.definite) == false })?.refusal { throw failed }
+            if let failed = logins.first(where: { before.contains($0.offering) && $0.refusal.map(XboxCloud.definite) == false })?.refusal { throw failed }
             market = grants.lazy.compactMap(\.market).first ?? market
             let market = market
             // A game in both lists is the plan's, unless only the other lets this account play it
             // Whether every offering said what it has: a login that did not work this time, or an empty list, says nothing of its games
-            let answered = !logins.contains { $0.refusal.map(Self.definite) == false }
+            let answered = !logins.contains { $0.refusal.map(XboxCloud.definite) == false }
             var told = answered
             var titles: [String: XboxTitle] = [:]
             var order: [String] = []
@@ -428,14 +428,11 @@ package final class XboxLiveLibrary: XboxLibrary {
     /// How long the picture host is left alone when it gives nothing; longer each time.
     @ObservationIgnored private var awayMs = offlineMs
 
-    /// The account may not use this offer; any other refusal may be gone at the next try.
-    private static func definite(_ refusal: XboxException) -> Bool { refusal.code == "OfferingAccessDenied" || refusal.status == 404 }
-
     /// Neither login lets the account in: its library is over. A fault of the service is thrown and changes nothing.
     private func refused(_ logins: [XboxCloudLogin]) async throws {
         let refusals = logins.compactMap(\.refusal)
         // One offer's word is not the other's: the plan is only known when both gave theirs
-        if let unsure = refusals.first(where: { !Self.definite($0) }) { throw unsure }
+        if let unsure = refusals.first(where: { !XboxCloud.definite($0) }) { throw unsure }
         let access: CloudAccess
         if refusals.contains(where: { $0.code == "OfferingAccessDenied" }) { access = .noPlan }
         else if refusals.allSatisfy({ $0.status == 404 }) { access = .notInCountry }
@@ -745,7 +742,7 @@ package final class XboxLiveLibrary: XboxLibrary {
     }
 
     private func load(_ address: String, _ kind: CloudPicture) async -> Fetched {
-        guard let url = XboxCatalogPictures.url(address, kind.width) else { return .none(forGood: true) }
+        guard let url = XboxCatalogMedia.url(address, kind.width) else { return .none(forGood: true) }
         let (pictures, files) = (parts.pictures, files)
         let fetched = try? await blocking { () -> Fetched in
             let file: XboxPictureFile?
@@ -756,7 +753,7 @@ package final class XboxLiveLibrary: XboxLibrary {
                 case .unreached: return .unreached
                 }
             }
-            guard let file, XboxCatalogPictures.isPicture(file.bytes) else { return .none(forGood: true) }
+            guard let file, XboxCatalogMedia.isPicture(file.bytes) else { return .none(forGood: true) }
             // Not for an account that is gone
             if XboxStop.isStopped { return .unreached }
             return files.keep(address, kind, file.bytes).map(Fetched.kept) ?? .full
@@ -952,14 +949,23 @@ package final class XboxLiveLibrary: XboxLibrary {
     }
 }
 
-/// The catalogue's pictures: which address may be asked, in which size, and whether a file is one.
-enum XboxCatalogPictures {
+/// The catalogue's pictures and trailers: which address may be asked, a picture's in which size, and whether a file is one.
+enum XboxCatalogMedia {
     private static let hosts = [".s-microsoft.com", ".xboxservices.com"]
 
-    /// `address` over HTTPS, `width` wide, as a JPEG; nil when it is not at one of Microsoft's picture hosts.
-    static func url(_ address: String, _ width: Int) -> String? {
+    /// Whether `address` may play: some of the catalogue's trailers are at Steam (12 of 3933, 2026-12-31).
+    static func isTrailer(_ address: String) -> Bool { host(address, hosts + [".steamstatic.com"]) != nil }
+
+    /// The host of `address`; nil when it is not over HTTPS at one of `hosts`.
+    private static func host(_ address: String, _ hosts: [String]) -> String? {
         guard let url = URLComponents(string: address), let host = url.host?.lowercased(), url.scheme == "https", url.user == nil, url.password == nil, url.port == nil,
               hosts.contains(where: host.hasSuffix) else { return nil }
+        return host
+    }
+
+    /// The picture at `address`, `width` wide, as a JPEG; nil when it is not at one of Microsoft's hosts.
+    static func url(_ address: String, _ width: Int) -> String? {
+        guard let host = host(address, hosts), let url = URLComponents(string: address) else { return nil }
         return "https://\(host)\(url.percentEncodedPath)?w=\(width)&format=jpg"
     }
 

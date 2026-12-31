@@ -48,9 +48,9 @@ package enum StoredSettings {
 
     /// A console's own settings, the values of [suite] under their keys.
     static func rewrite(suite: String, _ changes: Changes) {
-        guard let defaults = UserDefaults(suiteName: suite), let all = defaults.persistentDomain(forName: suite) else { return }
+        guard let defaults = UserDefaults(suiteName: suite) else { return }
         // Its own stored values only: the registered defaults are the whole process's
-        let stored = all.compactMapValues(setting)
+        let stored = (defaults.persistentDomain(forName: suite) ?? [:]).compactMapValues(setting)
         for (key, value) in changes(stored, nil) {
             switch value {
             case .bool(let on): defaults.set(on, forKey: key)

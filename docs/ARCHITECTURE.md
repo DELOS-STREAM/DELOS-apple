@@ -2219,9 +2219,12 @@ Share, `GCInputBackLeftButton` and `GCInputBackRightButton` are grips on the rea
 
 - Options is always Select, the game's left menu button (owner, 2026-12-30: "Back as Guide and Task View", which took it for Guide and Task View, is gone; Home does
   that). A profile or a backup that still has `checkbox_back_game_bar` is read without it.
-- With motion on, a PC shows its games a PlayStation controller for a pad that is none, where Select would arrive as Create, which PC games ignore. There
-  Select is the touchpad's press, from its press to its release, and Select + L1 with nothing else is Create until Select is let go (`ButtonCombos.selectIsTouchpad`,
-  owner 2026-12-30, as in DELOS for Android). PlayStation pads, pads without motion and consoles are unchanged.
+- A PC may show its games a PlayStation controller for a pad that is none (one with motion, or whoever plays on for a PlayStation pad that left), where
+  Select would arrive as Create, which PC games ignore. There Select is the touchpad's press, from its press to its release, and Select + L1 with nothing
+  else is Create until Select is let go (`ButtonCombos.selectIsTouchpad`, owner 2026-12-30, as in DELOS for Android). The PC asks motion of a player it
+  made such a controller for: from that request until the player's number leaves the mask it counts for every pad of the player and for DELOS Geranos
+  (`GameInput.touchpadPlayers`). A Nintendo pad is the exception: Sunshine since v2026.906 makes a Switch controller for it, which has motion but no touchpad,
+  so its Select stays Select. PlayStation pads themselves and consoles are unchanged.
 - On a PlayStation there is no Back that could be the PS button; Home is (above), and Select stays the console's.
 - What still opens the menu for a player without a controller: the Siri Remote's Back and the swipe up. iOS has no Back gesture.
 
@@ -2390,7 +2393,8 @@ every profile, every game's own settings and each console's settings. Only the o
 |---|---|
 | On or off, in a profile, for one game or on a console | DELOS Geranos on or off, unless that is stored already |
 | Opacity and vibration the player had changed (a game's own always count) | DELOS Geranos' opacity, and vibration on touch and of the game, unless stored already or DELOS Geranos was on |
-| Hide with a gamepad, only L3 and R3, Guide button, free sticks and their opacity, moved buttons | Deleted |
+| Hide with a gamepad, turned off (a game's own always counts) | **Only without a gamepad** off, under the same conditions |
+| Only L3 and R3, Guide button, free sticks and their opacity, moved buttons | Deleted |
 
 The same run carries the size over: `seekbar_geranos_size`, percent of one size for every screen, becomes `seekbar_geranos_scale`, percent of what suits the
 window. A size the player had set stays as large in the hand on this device's screen (`PanelSize.shortSide`), to the slider's nearest step and within its
@@ -3083,7 +3087,9 @@ Everything else of a console stays in its own suite, the gamepad's rumble streng
 
 Each suite is carried over once, when it is opened (`ui_shared_settings` says that it was). A value of its own that differs from the profile's stays in the
 suite and is read first, so an update changes nobody's stream; the first change of that row, on any side, is the one value from then on. The rumble strength,
-which was the profile's for every stream, is copied into the suite. What the suite held before is kept next to it, in `<suite>.before-shared`.
+which was the profile's for every stream, is copied into the suite. What the suite held before is kept next to it, in `<suite>.before-shared`. A PS5's suite is
+opened at the start of DELOS, before a console can be paired: with a PS5 paired by then an empty suite stands for the defaults it was streamed with, and
+without one a new console starts with the profile's values. A new profile is a copy, which is no change of a row.
 
 ### Subpages of Controls
 
@@ -4413,7 +4419,9 @@ vibration and 1–200% device strength. Interface haptics are independent.
 `RumbleChannel` preserves eight-bit motor truncation, weighted single-motor mixing, immediate zero cancellation,
 100 ms kick settling and fractional smoothing. `ControllerHaptics` uses CoreHaptics looping patterns for continuous
 output and 20 ms on / 20 ms off pulses. Steady output and silence require no polling task; only kick/smoothing
-transitions schedule a settling task. Pause, disconnect and stream stop release motors and adaptive triggers.
+transitions schedule a settling task. Disconnect and stream stop release motors and adaptive triggers. A pause (the
+stream menu, picture in picture) only silences them (`ControllerHaptics.muted`): the host sends each level and each
+trigger's effect once, so what the game holds then goes on after it.
 Only player zero may use device vibration. Device fallback does not duplicate a supported controller's rumble
 unless forced device vibration is enabled.
 

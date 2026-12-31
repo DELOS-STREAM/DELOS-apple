@@ -2,9 +2,9 @@ import DelosCore
 
 /// A console's Opus units in order (ConsoleAudio of DELOS for Android; it runs on the stream's audio queue,
 /// and the audio output's ring paces the playback): filled to `startFrames` once, then each unit in index order; one missing
-/// unit in front of later ones is concealed (nil = Opus PLC), more than one is jumped over; the deepest units go when it holds
-/// more than `maxFrames`. After a real gap it refills from scratch, including when the console's index restarted behind the
-/// last played unit.
+/// unit in front of later ones is concealed (nil = Opus PLC), more than one is jumped over. Once filled it hands every unit on at once, so the
+/// most it may hold (`maxFrames`) is the output's to keep (``heldMs(frameMs:)``). After a real gap it refills from scratch, including when the
+/// console's index restarted behind the last played unit.
 public struct ConsoleAudioJitter: Sendable {
     public let startFrames: Int
     public let maxFrames: Int
@@ -38,8 +38,8 @@ public struct ConsoleAudioJitter: Sendable {
         self.maxFrames = max(self.startFrames, maxFrames)
     }
 
-    /// The most sound the output may hold behind this buffer of frames of `frameMs`, in milliseconds. This buffer hands everything on at once, so its
-    /// own maximum is the output's to keep; the frame more is the one that comes while the burst plays.
+    /// The most sound the output may hold behind this buffer of frames of `frameMs`, in milliseconds; the frame more is the one that comes while the
+    /// burst plays.
     public func heldMs(frameMs: Int) -> Int { (maxFrames + 1) * frameMs }
 
     private func distance(_ index: Int) -> Int { (index - next) & 0xFFFF }
@@ -76,11 +76,6 @@ public struct ConsoleAudioJitter: Sendable {
         }
         lastAcceptedAt = now
         if queue[index] == nil { queue[index] = packet }
-        while queue.count > maxFrames {
-            let oldest = next >= 0 ? queue.keys.min(by: { distance($0) < distance($1) })! : queue.keys.first!
-            queue[oldest] = nil
-            if next >= 0, oldest == next { next = (next + 1) & 0xFFFF }
-        }
         if next < 0 {
             guard queue.count >= startFrames else { return [] }
             // The oldest unit: the one the others are least far ahead of the wrong way (their distances from it stay small)

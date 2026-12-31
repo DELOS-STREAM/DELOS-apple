@@ -10,7 +10,12 @@ final class ControllerHaptics {
     private static let logger = Logger(subsystem: "io.github.meitoncz.delos", category: "Rumble")
     private let controller: GCController?
     private var motors: [GCHapticsLocality: Motor] = [:]
-    private var last = (low: UInt16(0), high: UInt16(0), left: UInt16(0), right: UInt16(0))
+    /// What the host sent last: it sends each level and each trigger's effect once.
+    private var last = Held()
+    private struct Held {
+        var low: UInt16 = 0, high: UInt16 = 0, left: UInt16 = 0, right: UInt16 = 0
+        var leftEffect: (type: UInt8, payload: [UInt8])?, rightEffect: (type: UInt8, payload: [UInt8])?
+    }
     private(set) var problem: RumbleProblem?
     /// Each reason a motor could not be made is logged once per controller.
     private var loggedMotorFailures: Set<String> = []
@@ -20,18 +25,22 @@ final class ControllerHaptics {
     var configuration = RumbleConfiguration() {
         didSet {
             guard configuration != oldValue else { return }
-            let saved = last
-            stop()
+            silence()
             // A new feel starts without the old one's failures, as Android's new RumblePlayback per profile
             // (ControllerHandler.java:315-316)
             problem = nil
             engineFailures.removeAll()
-            if configuration.enabled {
-                rumble(low: saved.low, high: saved.high)
-                rumbleTriggers(left: saved.left, right: saved.right)
-            }
+            playHeld()
         }
     }
+    /// While true (the stream menu is open) nothing plays; what the game holds then goes on afterwards.
+    var muted = false {
+        didSet {
+            guard muted != oldValue else { return }
+            if muted { silence() } else { playHeld() }
+        }
+    }
+    private var plays: Bool { configuration.enabled && !muted }
 
     init(controller: GCController? = nil) {
         self.controller = controller
@@ -112,7 +121,7 @@ final class ControllerHaptics {
         last.low = low
         last.high = high
         let profile = configuration.translation
-        guard configuration.enabled else { return }
+        guard plays else { return }
         if controller == nil {
             motor(.all, active: low != 0 || high != 0)?.set(
                 low: low, high: high, profile: profile, strength: strength ?? configuration.deviceStrength)
@@ -134,20 +143,30 @@ final class ControllerHaptics {
     func rumbleTriggers(left: UInt16, right: UInt16) {
         last.left = left
         last.right = right
-        guard configuration.enabled, controller != nil else { return }
+        guard plays, controller != nil else { return }
         motor(.leftTrigger, active: left != 0)?.set(low: left, profile: configuration.translation, strength: configuration.controllerIntensity)
         motor(.rightTrigger, active: right != 0)?.set(low: right, profile: configuration.translation, strength: configuration.controllerIntensity)
     }
 
     func adaptiveTriggers(flags: UInt8, typeLeft: UInt8, typeRight: UInt8, left: [UInt8], right: [UInt8]) {
         guard let pad = controller?.extendedGamepad as? GCDualSenseGamepad else { return }
-        guard configuration.enabled, configuration.adaptiveTriggers else {
+        if flags & 0x08 != 0 { last.leftEffect = (typeLeft, left) }
+        if flags & 0x04 != 0 { last.rightEffect = (typeRight, right) }
+        guard plays, configuration.adaptiveTriggers else {
             pad.leftTrigger.setModeOff()
             pad.rightTrigger.setModeOff()
             return
         }
         if flags & 0x08 != 0 { apply(type: typeLeft, payload: left, to: pad.leftTrigger) }
         if flags & 0x04 != 0 { apply(type: typeRight, payload: right, to: pad.rightTrigger) }
+    }
+
+    private func playHeld() {
+        rumble(low: last.low, high: last.high)
+        rumbleTriggers(left: last.left, right: last.right)
+        guard plays, configuration.adaptiveTriggers, let pad = controller?.extendedGamepad as? GCDualSenseGamepad else { return }
+        if let (type, payload) = last.leftEffect { apply(type: type, payload: payload, to: pad.leftTrigger) }
+        if let (type, payload) = last.rightEffect { apply(type: type, payload: payload, to: pad.rightTrigger) }
     }
 
     private func apply(type: UInt8, payload: [UInt8], to trigger: GCDualSenseAdaptiveTrigger) {
@@ -160,10 +179,15 @@ final class ControllerHaptics {
         effect.apply(to: trigger)
     }
 
+    /// Ends what plays; nothing is held any more.
     func stop() {
+        silence()
+        last = Held()
+    }
+
+    private func silence() {
         motors.values.forEach { $0.stop() }
         motors.removeAll()
-        last = (0, 0, 0, 0)
         if let pad = controller?.extendedGamepad as? GCDualSenseGamepad {
             pad.leftTrigger.setModeOff()
             pad.rightTrigger.setModeOff()
@@ -189,8 +213,12 @@ final class ControllerHaptics {
         return motor
     }
 
+    /// Makes the motors' outputs in the tests, which have no motor.
+    var outputs: (@MainActor (GCHapticsLocality) -> (any HapticMotorOutput)?)?
+
     /// A new engine for [locality]: the controller's, or this device's when there is no controller.
     private func makeOutput(_ locality: GCHapticsLocality) -> (any HapticMotorOutput)? {
+        if let outputs { return outputs(locality) }
         #if os(macOS) || os(iOS)
         if locality == Self.kishiLeft || locality == Self.kishiRight {
             return KishiChannel(channel: locality == Self.kishiLeft ? 0 : 1)

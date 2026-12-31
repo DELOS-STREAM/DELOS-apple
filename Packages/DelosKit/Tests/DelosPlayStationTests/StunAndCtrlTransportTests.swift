@@ -116,6 +116,23 @@ struct StunAndCtrlTransportTests {
         func close() async {}
     }
 
+    /// The console holds the microphone for muted from the session's start, so it is told that it is not once there is one (MIC_TOGGLE: 0 is not muted).
+    @Test func aConnectedMicrophoneIsHeardUntilItIsMuted() async throws {
+        let nonce = (0..<16).map { UInt8($0 * 3) }
+        let console = PSRegisteredConsole(target: .ps5v1, registKey: Array("0a0b".utf8), morning: (0..<16).map { UInt8($0) }, mac: [0, 0, 0, 0, 0, 0])
+        let crypt = RPCrypt.session(target: .ps5v1, nonce: nonce, morning: console.morning)
+        let did = [UInt8](repeating: 1, count: 32)
+        let first = PSControlSession.ctrlHeaders(crypt: crypt, registKey: console.registKey, did: did, codec: .hevc).nextCounter
+        let transport = FakeTransport(nonce: nonce, ctrlCounterSkip: 0)
+        let control = PSControlSession(transport: transport, console: console)
+        try await control.open(did: did)
+        try await control.connectMicrophone(muted: false)
+        try await control.setMicrophoneMuted(true)
+        try await control.connectMicrophone(muted: true)
+        let sent = await transport.written.enumerated().map { index, message in [message[5]] + crypt.decrypt(first + UInt64(index), Array(message[8...])) }
+        #expect(sent == [[0x30, 0, 0], [0x36, 0, 1, 0, 0x59], [0x36, 0, 1, 1, 0x59], [0x30, 0, 0], [0x36, 0, 1, 1, 0x59]])
+    }
+
     @Test func ctrlOverAnotherTransportUsesItsHostAndSkipsACounterStep() async throws {
         let nonce = (0..<16).map { UInt8($0 * 3) }
         let console = PSRegisteredConsole(target: .ps5v1, registKey: Array("0a0b".utf8), morning: (0..<16).map { UInt8($0) }, mac: [0, 0, 0, 0, 0, 0])

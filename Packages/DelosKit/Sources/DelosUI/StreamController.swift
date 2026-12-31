@@ -1509,10 +1509,14 @@ final class StreamController {
     /// The Touch page (`MenuPage.TOUCH`): the rows of Settings → Controls → Touch controls, live.
     private var touchControlRows: [StreamMenuRow] {
         guard let geranos else { return [] }
-        var values = geranos.values
+        // A console has no mouse: its camera is the stick, whatever an older version stored
+        var chosen = geranos.values
+        if menuVariant.isConsole { chosen.set(.geranosCamera, SettingKey.geranosCamera.defaultValue) }
+        var values = chosen
         values.set(.geranos, .bool(touchControlsOn))
         // All of them also while only a gamepad keeps the controls away
-        return GeranosPrefs.rows(geranos.values, haptics: capabilities.haptics).compactMap { id in
+        return GeranosPrefs.rows(chosen, haptics: capabilities.haptics).compactMap { id in
+            if menuVariant.isConsole, id == SettingKey.geranosCamera.rawValue { return nil }
             if GeranosPrefs.places[id] != nil { return touchRumbleRow(id) }
             guard let key = SettingKey(rawValue: id), let spec = SettingsCatalog.spec(id) else { return nil }
             @MainActor func set(_ value: StoredSetting) { setTouchControl(key, value) }
@@ -2190,7 +2194,10 @@ final class StreamController {
         #if DELOS_XBOX
         // This console may refuse to sleep: it is asked first, and the stream ends only once it took the command (`StreamMenu.android.kt:716-722`)
         if quit, menuVariant == .xbox, !leavingQuits, let actions = playStationActions {
-            closeMenu()
+            // Also after the menu's exit, which had kept the input
+            hideMenu()
+            menuLeaving = false
+            input?.paused = false
             if await actions.restMode() {
                 await leave(quit: false, scene: scene)
             } else {

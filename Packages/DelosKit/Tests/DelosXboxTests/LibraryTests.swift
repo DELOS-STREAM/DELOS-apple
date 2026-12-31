@@ -51,7 +51,9 @@ extension XboxTests {
                     "Image_Hero": ["URL": .text("\(host)/wide.\(id)")], "Screenshots": [["URL": .text("\(host)/shot.\(id)")]],
                     "ContentRating": ["LongName": "PEGI 12", "Description": "Od dvanácti let", "Age": 12, "LocalizedDescriptors": ["Násilí"]],
                     "Trailers": [["Caption": "First", "FormatURL": ["Hls": "https://cdn.trailers.xboxservices.com/a.m3u8"], "PreviewImageURL": "https://store-images.s-microsoft.com/image/poster"],
-                                 ["Caption": "No stream"]],
+                                 ["Caption": "Steam's", "FormatURL": ["Hls": "https://video.akamai.steamstatic.com/a.m3u8"]],
+                                 ["Caption": "No stream"], ["Caption": "Not Microsoft's", "FormatURL": ["Hls": "https://cdn.trailers.xboxservices.com.example/a.m3u8"]],
+                                 ["Caption": "In the open", "FormatURL": ["Hls": "http://cdn.trailers.xboxservices.com/a.m3u8"]]],
                     "Image_Poster": ["URL": .text(cover)]]
             }
         }
@@ -99,7 +101,8 @@ extension XboxTests {
             var company = "Someone"
             var sourceDown = false
             /// The time to beat is answered once this is false.
-            var timeWaits = false
+            var timeWaits: Bool { get { waits.load(ordering: .relaxed) } set { waits.store(newValue, ordering: .relaxed) } }
+            private let waits = Atomic(false)
             var looked: [String] { lock.withLock { sources } }
             private func look(_ what: String) throws {
                 lock.withLock { sources.append(what) }
@@ -706,7 +709,8 @@ extension XboxTests {
             #expect(service.count("game details") == 0, "from the device")
             #expect([details.description, details.developer, details.rating?.name, details.rating?.reasons.first] == ["Long", "Someone", "PEGI 12", "Násilí"])
             #expect(details.features == ["jeden hráč", "spolupráce (2)"])
-            #expect(details.trailers == [CloudTrailer(title: "First", stream: "https://cdn.trailers.xboxservices.com/a.m3u8", poster: "https://store-images.s-microsoft.com/image/poster")])
+            #expect(details.trailers == [CloudTrailer(title: "First", stream: "https://cdn.trailers.xboxservices.com/a.m3u8", poster: "https://store-images.s-microsoft.com/image/poster"),
+                                         CloudTrailer(title: "Steam's", stream: "https://video.akamai.steamstatic.com/a.m3u8", poster: nil)])
             script.forget()
             async let one = library.picture(details.wide!, .wide)
             async let two = library.picture(details.wide!, .wide)

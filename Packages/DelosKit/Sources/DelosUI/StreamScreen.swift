@@ -542,7 +542,8 @@ extension StreamScreen {
     private func makeGeranos() -> GeranosControls? {
         #if os(iOS)
         let haptics = GeranosHaptics()
-        return GeranosControls(values: settings, playStation: playStation != nil, gamepads: ControllerGlyphs.shared.gamepads, output: GeranosOutput(tick: { haptics.tick() }))
+        return GeranosControls(values: settings, playStation: playStation != nil, console: console != nil, gamepads: ControllerGlyphs.shared.gamepads,
+                               output: GeranosOutput(tick: { haptics.tick() }))
         #else
         nil
         #endif

@@ -83,13 +83,20 @@ final class FakeClock: XboxClock, @unchecked Sendable {
     }
 }
 
-final class FakeStore: XboxStore, @unchecked Sendable {
-    var refreshToken: String?
-    var pendingSession: String?
-    var account: String?
-    var server: String?
+final class FakeStore: XboxStore {
+    private struct Kept {
+        var refreshToken: String?
+        var pendingSession: String?
+        var account: String?
+        var server: String?
+    }
+    private let kept: Mutex<Kept>
+    var refreshToken: String? { get { kept.withLock { $0.refreshToken } } set { kept.withLock { $0.refreshToken = newValue } } }
+    var pendingSession: String? { get { kept.withLock { $0.pendingSession } } set { kept.withLock { $0.pendingSession = newValue } } }
+    var account: String? { get { kept.withLock { $0.account } } set { kept.withLock { $0.account = newValue } } }
+    var server: String? { get { kept.withLock { $0.server } } set { kept.withLock { $0.server = newValue } } }
     let installID = "0f0e0d0c-0b0a-4908-8706-050403020100"
-    init(_ refreshToken: String? = nil, pendingSession: String? = nil) { (self.refreshToken, self.pendingSession) = (refreshToken, pendingSession) }
+    init(_ refreshToken: String? = nil, pendingSession: String? = nil) { kept = Mutex(Kept(refreshToken: refreshToken, pendingSession: pendingSession)) }
 }
 
 /// The Keychain; ``broken``: it cannot be opened now.

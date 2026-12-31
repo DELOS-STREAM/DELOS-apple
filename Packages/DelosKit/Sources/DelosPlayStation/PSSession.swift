@@ -295,11 +295,11 @@ public actor PSSession {
         return id
     }
 
-    /// What follows the session id on ctrl (protocol 4.5, "After SESSION_ID"): the microphone switch twice and the display
-    /// devices, as the console's own client does before the stream.
+    /// What follows the session id on ctrl (protocol 4.5, "After SESSION_ID"): the microphone, muted until it is connected, twice and
+    /// the display devices, as the console's own client does before the stream.
     private func sendSessionFeatures(_ session: PSControlSession) async {
-        try? await session.send(type: PSControlSession.micToggle, payload: [0, 1, 1, 0x59])
-        try? await session.send(type: PSControlSession.micToggle, payload: [0, 1, 1, 0x59])
+        try? await session.setMicrophoneMuted(true)
+        try? await session.setMicrophoneMuted(true)
         try? await session.send(type: PSControlSession.displayDevices, payload: [0, 0, 0, 0])
     }
 
@@ -358,14 +358,14 @@ public actor PSSession {
         try? await control?.send(type: PSControlSession.gotoBed)
     }
 
-    /// Tells the console a microphone is connected (MIC_CONNECT); frames then go through `stream.sendMicrophone`.
-    public func connectMicrophone() async {
-        try? await control?.send(type: PSControlSession.micConnect, payload: [0, 0])
+    /// Tells the console that a microphone is connected and whether it is muted; frames then go through `stream.sendMicrophone`.
+    public func connectMicrophone(muted: Bool) async {
+        try? await control?.connectMicrophone(muted: muted)
     }
 
-    /// Mutes or unmutes this client's microphone at the console (MIC_TOGGLE, 4.5).
+    /// Mutes or unmutes this client's microphone at the console.
     public func setMicrophoneMuted(_ muted: Bool) async {
-        try? await control?.send(type: PSControlSession.micToggle, payload: [0, 1, muted ? 0 : 1, 0x59])
+        try? await control?.setMicrophoneMuted(muted)
     }
 
     /// Ends the stream and the session; the game keeps running on the console. A start still on its way (internet play:

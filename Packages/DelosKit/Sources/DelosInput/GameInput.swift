@@ -128,8 +128,9 @@ public final class GameInput {
     /// The on-screen controls' state while they are on (controller 0, `defaultContext` of Android's `ControllerHandler`):
     /// fused with the physical controllers of number 0, if any, and counted in the mask. Nil: off.
     private var onScreen: ControllerState?
+    private var onScreenCombos = ButtonCombos(hasSelect: true, hasHome: true, touchpadEmulation: false)
     /// The on-screen controls come as soon as the last gamepad stays away: they are player 1 from its going on, so the host does not lose him.
-    public var onScreenFollows = false
+    public var onScreenFollows = false { didSet { leavePlayerOne() } }
     /// Whether the on-screen controls play, or are about to.
     private var onScreenPlays: Bool { onScreen != nil || onScreenFollows && pads.isEmpty }
     /// Whether the host's rumble of controller 0 with no physical controller 0 plays on this device while the on-screen controls are on
@@ -147,6 +148,13 @@ public final class GameInput {
     private(set) var inputGrabTask: Task<Void, Never>?
     /// The motion readings the host asked for, by controller number (kept for a controller that arrives later).
     private var motionRequests: [UInt8: [MotionSensor: Int]] = [:]
+    /// The players the PC shows its games with a PlayStation controller: it asks motion of them as it makes the controller, and keeps that one whatever
+    /// plays, until the number leaves the mask.
+    private var touchpadPlayers: Set<UInt8> = []
+    /// The players a Nintendo controller arrived for: a newer PC makes them one, which has motion too, but no touchpad.
+    private var nintendoPlayers: Set<UInt8> = []
+    /// The mask the PC got last.
+    private var sentMask: UInt16 = 0
     private let deviceMotion = DeviceMotion()
     private var motionRate = MotionSendRate()
     private var motionLog: Task<Void, Never>?
@@ -175,8 +183,9 @@ public final class GameInput {
         let number: UInt8
         let haptics: ControllerHaptics
         var announced = false
+        var type: ControllerType
         /// Its Create is Select, and what else it calls Share is its own.
-        var isPlayStation = false
+        var isPlayStation: Bool { type == .playStation }
         /// Home as Guide from the press on.
         var guide = GuideTapHold()
         /// Home on a PC stream until its press is decided, and whether it is down now.
@@ -206,8 +215,9 @@ public final class GameInput {
         var battery: BatteryReport?
         var batteryTimer: Task<Void, Never>?
 
-        init(controller: GCController, number: UInt8, motionSource: MotionSource?, combos: ButtonCombos, touchpadAsMouse: Bool) {
+        init(controller: GCController, type: ControllerType, number: UInt8, motionSource: MotionSource?, combos: ButtonCombos, touchpadAsMouse: Bool) {
             self.controller = controller
+            self.type = type
             self.number = number
             self.motionSource = motionSource
             self.combos = combos
@@ -274,14 +284,16 @@ public final class GameInput {
                     pad.state = ControllerState()
                 }
                 // The host sends a level once: what the game holds goes on, as the menu's rows have it now
+                pads.values.forEach { $0.haptics.muted = false }
                 refreshDeviceRumble()
+                leavePlayerOne()
             }
             guard paused, !oldValue else { return }
             pads.values.forEach { $0.forgetGestures() }
             releaseAll()
             deviceRumble.stop()
             deviceHaptics.stop()
-            pads.values.forEach { $0.haptics.stop() }
+            pads.values.forEach { $0.haptics.muted = true }
         }
     }
 
@@ -295,9 +307,7 @@ public final class GameInput {
             guard (oldValue == nil) != (padCapture == nil) else { return }
             pads.values.forEach { $0.forgetGestures() }
             for pad in pads.values { pad.state = ControllerState() }
-            for number in Set(pads.values.map(\.number) + (onScreen == nil ? [] : [0])) {
-                try? sink.sendController(number: number, activeGamepadMask: activeMask, state: ControllerState())
-            }
+            for number in Set(pads.values.map(\.number) + (onScreen == nil ? [] : [0])) { sendState(ControllerState(), of: number) }
         }
     }
 
@@ -383,7 +393,6 @@ public final class GameInput {
     public func rumble(controller number: UInt16, low: UInt16, high: UInt16, fromWaveform: Bool = false) {
         guard running else { return }
         if number == 0 { (deviceRumble.low, deviceRumble.high) = (low, high) }
-        guard !paused else { return }
         let matching = pads(number)
         // A Joy-Con pair (two halves on this number, or the combined pair): each half gets the stronger value on both motors
         // (JoyConRumble, ControllerHandler.java:2406-2420)
@@ -398,16 +407,16 @@ public final class GameInput {
                 pad.haptics.rumble(low: low, high: high)
             }
         }
-        let supports = matching.contains { ControllerHaptics.capabilities(of: $0.controller).rumble }
         if !loggedRumbleRoute, low != 0 || high != 0 {
             loggedRumbleRoute = true
+            let supports = matching.contains { ControllerHaptics.capabilities(of: $0.controller).rumble }
             let device = rumbleConfiguration.usesDevice(controllerCanRumble: supports, controllerNumber: number)
             DiagLog.i("Rumble", "First rumble for controller \(number): \(matching.count) pad(s), "
                 + "controller motors \(supports ? "yes" : "no"), device \(device ? "yes" : "no"), "
                 + "enabled \(rumbleConfiguration.enabled ? "yes" : "no"), feel \(rumbleConfiguration.profile.rawValue)"
                 + "\(rumbleConfiguration.custom == nil ? "" : " (custom)"), controller intensity \(rumbleConfiguration.controllerIntensity) %")
         }
-        if number == 0 { playDeviceRumble() }
+        if number == 0, !paused { playDeviceRumble() }
     }
 
     /// Plays player 1's rumble on this device where the settings ask for it; where they no longer do, the rumble that still plays ends. Its feel and
@@ -426,6 +435,7 @@ public final class GameInput {
     public func forgetRumble() {
         deviceRumble = DeviceRumble()
         deviceHaptics.stop()
+        pads.values.forEach { $0.haptics.stop() }
     }
 
     /// The stream menu changed what this device vibrates for: a rumble the game holds follows, with the menu open once it closes.
@@ -449,12 +459,12 @@ public final class GameInput {
     }
 
     public func rumbleTriggers(controller number: UInt16, left: UInt16, right: UInt16) {
-        guard running, !paused else { return }
+        guard running else { return }
         pads(number).forEach { $0.haptics.rumbleTriggers(left: left, right: right) }
     }
 
     public func adaptiveTriggers(controller number: UInt16, flags: UInt8, typeLeft: UInt8, typeRight: UInt8, left: [UInt8], right: [UInt8]) {
-        guard running, !paused else { return }
+        guard running else { return }
         pads(number).forEach {
             $0.haptics.adaptiveTriggers(flags: flags, typeLeft: typeLeft, typeRight: typeRight, left: left, right: right)
         }
@@ -484,7 +494,15 @@ public final class GameInput {
     public func motionEventState(controller number: UInt16, motionType: UInt8, reportRateHz: UInt16) {
         guard running, let sensor = MotionSensor(rawValue: motionType), let number = UInt8(exactly: number) else { return }
         motionRequests[number, default: [:]][sensor] = Int(reportRateHz)
+        if options.pcHost, reportRateHz > 0, !nintendoPlayers.contains(number), touchpadPlayers.insert(number).inserted { setSelect(of: number) }
         applyMotion(number)
+    }
+
+    /// Select is the touchpad's press for whoever plays `number` without being a PlayStation controller, while the PC shows one.
+    private func setSelect(of number: UInt8) {
+        let touchpad = touchpadPlayers.contains(number)
+        for pad in pads(UInt16(number)) { pad.combos.setSelectIsTouchpad(touchpad && !pad.isPlayStation, held: pad.state.buttons.contains(.back)) }
+        if number == 0 { onScreenCombos.setSelectIsTouchpad(touchpad, held: onScreen?.buttons.contains(.back) == true) }
     }
 
     /// Turns the sensors of controller `number`'s motion source on or off as the host asked.
@@ -565,6 +583,26 @@ public final class GameInput {
     /// The controllers the host is told about; while the on-screen controls are on, controller 0 is one of them.
     private var activeMask: UInt16 { (options.multiController ? slots.mask : 1) | (onScreenPlays ? 1 : 0) }
 
+    /// Tells the PC the `state` of controller `number`, and which ones there are: it removes one whose bit left the mask.
+    private func sendState(_ state: ControllerState, of number: UInt8) {
+        let mask = activeMask, gone = sentMask & ~mask
+        sentMask = mask
+        if gone != 0 {
+            for number in touchpadPlayers where gone & 1 << number != 0 {
+                touchpadPlayers.remove(number)
+                setSelect(of: number)
+            }
+            nintendoPlayers = nintendoPlayers.filter { gone & 1 << $0 == 0 }
+        }
+        try? sink.sendController(number: number, activeGamepadMask: mask, state: state)
+    }
+
+    /// Nobody plays player 1 any more, neither the on-screen controls nor a gamepad: the PC removes him.
+    private func leavePlayerOne() {
+        guard running, !paused, sentMask & ~activeMask & 1 != 0 else { return }
+        sendState(ControllerState(), of: 0)
+    }
+
     private func attachAll() {
         guard running else { return }
         GCController.controllers().forEach(attach)
@@ -583,14 +621,13 @@ public final class GameInput {
             number = 0
         }
         let source = motionSource(of: controller, number: number)
-        // With motion the PC shows its games a PlayStation controller
-        let emulated = source != nil && Self.type(of: controller) != .playStation
+        let type = Self.type(of: controller), isPlayStation = type == .playStation
         let combos = ButtonCombos(
             hasSelect: gamepad.buttonOptions != nil, hasHome: gamepad.buttonHome != nil,
-            touchpadEmulation: emulated && !options.pcHost, selectIsTouchpad: emulated && options.pcHost)
-        let pad = Pad(controller: controller, number: number, motionSource: source, combos: combos, touchpadAsMouse: options.touchpadAsMouse)
+            touchpadEmulation: source != nil && !isPlayStation && !options.pcHost, selectIsTouchpad: !isPlayStation && touchpadPlayers.contains(number))
+        let pad = Pad(controller: controller, type: type, number: number, motionSource: source, combos: combos, touchpadAsMouse: options.touchpadAsMouse)
         pad.haptics.configuration = rumbleConfiguration
-        pad.isPlayStation = Self.type(of: controller) == .playStation
+        pad.haptics.muted = paused
         pads[id] = pad
         padOrder.append(id)
         for element in controller.physicalInputProfile.allElements {
@@ -682,8 +719,7 @@ public final class GameInput {
             sendState(of: pad.number)
             applyMotion(pad.number)
         } else {
-            // The host removes a controller whose bit left the mask
-            try? sink.sendController(number: pad.number, activeGamepadMask: activeMask, state: ControllerState())
+            sendState(ControllerState(), of: pad.number)
         }
         updateMotionLog()
     }
@@ -699,7 +735,6 @@ public final class GameInput {
         // A Kishi V3 Pro XL plays a game's DualSense haptics as Sensa HD frames: a Vibepollo PC that emulates a DualSense for
         // it sends the waveform (0x5601) instead of reducing it to rumble (Android advertises it for a DualSense on USB)
         if pad.haptics.hasSensa { capabilities.insert(.hapticsPCM) }
-        let type = Self.type(of: pad.controller)
         switch pad.motionSource {
         case .controller(let motion)?:
             // GameController reports the total acceleration of every controller with motion
@@ -714,11 +749,12 @@ public final class GameInput {
         // The PC emulates a controller with motion sensors (a PlayStation one) only for a type it does not know
         // (`sendControllerArrival`, `PadArrival.kt:35`)
         let motion = pad.motionSource != nil
-        let reported = PadArrival.reportedType(type, motion: motion)
+        let reported = PadArrival.reportedType(pad.type, motion: motion)
         let wasAnnounced = pad.announced
         pad.announced = (try? sink.sendControllerArrival(
             number: pad.number, activeGamepadMask: activeMask, type: reported,
             supportedButtons: Self.supportedButtons(pad.controller), capabilities: capabilities)) != nil
+        if pad.announced, reported == .nintendo { nintendoPlayers.insert(pad.number) }
         guard pad.announced, !wasAnnounced else { return }
         startBatteryReports(pad)
     }
@@ -744,13 +780,15 @@ public final class GameInput {
         pad.battery = report
     }
 
-    /// For tests: the pad as one with motion that is no PlayStation controller; one of the system's has none here.
-    func emulateTouchpad(on id: ObjectIdentifier) {
-        pads[id]?.combos = ButtonCombos(hasSelect: true, hasHome: true, touchpadEmulation: false, selectIsTouchpad: true)
-    }
+    /// For tests: what plays the rumble of the pad.
+    func haptics(of id: ObjectIdentifier) -> ControllerHaptics? { pads[id]?.haptics }
 
-    /// For tests: the pad as a PlayStation controller.
-    func usePlayStationPad(_ id: ObjectIdentifier) { pads[id]?.isPlayStation = true }
+    /// For tests: the pad as a controller of `type`, which the PC is told.
+    func usePad(_ id: ObjectIdentifier, as type: ControllerType) {
+        guard let pad = pads[id] else { return }
+        pad.type = type
+        announce(pad)
+    }
 
     /// How far a trigger or a stick goes to count as used.
     private nonisolated static let used: Float = 0.5
@@ -819,7 +857,7 @@ public final class GameInput {
         var states = pads(UInt16(number)).filter { $0.emulation == nil }.map(\.state)
         if number == 0, let onScreen { states.append(onScreen) }
         guard !states.isEmpty else { return }
-        try? sink.sendController(number: number, activeGamepadMask: activeMask, state: GamepadMapping.fuse(states))
+        sendState(GamepadMapping.fuse(states), of: number)
     }
 
     /// The shared stream menu shortcut takes what every controller and the keyboard hold now (Android's one
@@ -938,7 +976,7 @@ public final class GameInput {
         if pad.number == 0, onScreen != nil {
             sendState(of: 0)
         } else {
-            try? sink.sendController(number: pad.number, activeGamepadMask: activeMask, state: ControllerState())
+            sendState(ControllerState(), of: pad.number)
         }
     }
 
@@ -949,12 +987,13 @@ public final class GameInput {
     public func setOnScreenControls(_ state: ControllerState?) {
         let wasOn = onScreen != nil
         onScreen = state
+        onScreen?.buttons = onScreenCombos.apply(state?.buttons ?? [], now: clock())
         guard running, !paused, state != nil || wasOn else { return }
         if state != nil || pads(0).contains(where: { $0.emulation == nil }) {
             sendState(of: 0)
         } else {
-            // Off with no controller 0 left: the host removes it, its bit left the mask
-            try? sink.sendController(number: 0, activeGamepadMask: activeMask, state: ControllerState())
+            // Off with no controller 0 left
+            sendState(ControllerState(), of: 0)
         }
     }
 
@@ -1387,9 +1426,7 @@ public final class GameInput {
     /// after the stream.
     private func releaseAll() {
         cancelEscapeHold()
-        for number in Set(pads.values.map(\.number) + (onScreen == nil ? [] : [0])) {
-            try? sink.sendController(number: number, activeGamepadMask: activeMask, state: ControllerState())
-        }
+        for number in Set(pads.values.map(\.number) + (onScreen == nil ? [] : [0])) { sendState(ControllerState(), of: number) }
         for pad in pads.values {
             for (index, touch) in pad.touches.enumerated() where touch != nil {
                 pad.touches[index] = nil

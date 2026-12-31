@@ -13,7 +13,7 @@ public final class PlayStationSettings {
     private var revision = 0
 
     public init(defaults: UserDefaults = PlayStationSettings.defaults(ps5: true),
-                profileID: String? = ProfileStore().current?.id, streamStore: StreamSettingsStore = StreamSettingsStore()) {
+                profileID: String? = Profiles.stored().current?.id, streamStore: StreamSettingsStore = StreamSettingsStore()) {
         self.defaults = defaults
         self.profileID = profileID
         self.streamStore = streamStore
@@ -51,10 +51,14 @@ public final class PlayStationSettings {
 
     /// The PS5's store (`ps_settings`, every console's before #180) or the PS4's (`ps_settings_ps4`), which starts as a copy
     /// of the PS5's with a PS4's picture: 720p (1080p needs a PS4 Pro), H.264, no HDR, the 720p bitrate (Android `seedPs4`).
-    nonisolated public static func defaults(ps5: Bool, ps5Suite: String = "ps_settings", ps4Suite: String = "ps_settings_ps4") -> UserDefaults {
+    /// `appSuite`: where the app keeps the profiles and the paired consoles, nil for the standard defaults.
+    nonisolated public static func defaults(
+        ps5: Bool, ps5Suite: String = "ps_settings", ps4Suite: String = "ps_settings_ps4", appSuite: String? = nil
+    ) -> UserDefaults {
         StoredSettings.migrate(suite: ps5Suite)
         if !ps5 { StoredSettings.migrate(suite: ps4Suite) }
-        ConsoleStorage.carry(suite: ps5Suite)
+        let app = appSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+        ConsoleStorage.carry(suite: ps5Suite, streamed: PSConsoleRecord.stored(in: app).contains(where: \.isPS5), profile: ConsoleStorage.currentProfile(appSuite))
         guard !ps5 else { return UserDefaults(suiteName: ps5Suite)! }
         let ps4 = UserDefaults(suiteName: ps4Suite)!
         // Its own stored values only: the registered defaults are the whole process's
@@ -67,7 +71,7 @@ public final class PlayStationSettings {
             ps4.set(false, forKey: "checkbox_enable_hdr")
             ps4.set(12_000, forKey: "seekbar_bitrate_kbps")
         }
-        ConsoleStorage.carry(suite: ps4Suite)
+        ConsoleStorage.carry(suite: ps4Suite, profile: ConsoleStorage.currentProfile(appSuite))
         return ps4
     }
 
@@ -136,7 +140,10 @@ public final class PlayStationSettings {
         if rumble.profile != old.profile { set("list_rumble_feel", rumble.profile.rawValue) }
         if rumble.device != old.device { set("list_device_vibration", rumble.device.rawValue) }
         if rumble.deviceStrength != old.deviceStrength { set("seekbar_vibrate_fallback_strength", rumble.deviceStrength) }
-        if settings.statisticsOverlay != before.statisticsOverlay { keepStatisticsOverlay(settings.statisticsOverlay) }
+        if settings.statisticsOverlay != before.statisticsOverlay {
+            // The switch of a hidden overlay does not know what it showed
+            if before.statisticsOverlay.isShown { keepStatisticsOverlay(settings.statisticsOverlay) } else { set("checkbox_enable_perf_overlay", true) }
+        }
     }
 
     /// The profile's value of a row every platform shares; nil for the console's own rows, and where its suite still keeps a value.
@@ -265,9 +272,10 @@ public final class PlayStationSettings {
         return stream
     }
 
+    /// Switched off it keeps whether it was compact.
     public func keepStatisticsOverlay(_ overlay: StatisticsOverlay) {
-        set("checkbox_enable_perf_overlay", overlay != .off)
-        set("checkbox_enable_perf_overlay_lite", overlay == .compact)
+        set("checkbox_enable_perf_overlay", overlay.isShown)
+        if overlay.isShown { set("checkbox_enable_perf_overlay_lite", overlay == .compact) }
     }
 }
 

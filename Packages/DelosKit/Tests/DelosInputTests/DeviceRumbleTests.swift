@@ -1,4 +1,5 @@
 import DelosCore
+import GameController
 import Testing
 @testable import DelosInput
 
@@ -90,6 +91,45 @@ import Testing
         input.forgetRumble()
         input.paused = false
         #expect(played.count == 1, "a session that was away starts without one")
+    }
+
+    /// The gamepads' own motors as well: the host sends a held level once.
+    @MainActor @Test func aRumbleHeldAcrossTheMenuGoesOnInTheGamepad() throws {
+        let input = GameInput(sink: NoSink()) {}, pad = GCController.withExtendedGamepad(), motor = Motor()
+        input.start()
+        defer { input.stop() }
+        input.attach(pad)
+        let haptics = try #require(input.haptics(of: ObjectIdentifier(pad)))
+        haptics.outputs = { _ in motor }
+        // Player 1 may be a gamepad of this Mac
+        for number in UInt16(0)..<4 { input.rumble(controller: number, low: 0x4000, high: 0x4000) }
+        #expect(haptics.amplitude > 0)
+        input.paused = true
+        #expect(haptics.amplitude == 0)
+        input.rumbleConfiguration.controllerIntensity = 50
+        #expect(haptics.amplitude == 0, "the menu's rows do not start it")
+        input.paused = false
+        let held = haptics.amplitude
+        #expect(held > 0)
+        input.paused = true
+        for number in UInt16(0)..<4 { input.rumble(controller: number, low: 0, high: 0) }
+        input.paused = false
+        #expect(haptics.amplitude == 0, "the game ended it behind the menu")
+        input.paused = true
+        for number in UInt16(0)..<4 { input.rumble(controller: number, low: 0x4000, high: 0x4000) }
+        #expect(haptics.amplitude == 0)
+        input.paused = false
+        #expect(haptics.amplitude == held, "and one that began there")
+        input.paused = true
+        input.forgetRumble()
+        input.paused = false
+        #expect(haptics.amplitude == 0, "a session that was away starts without one")
+    }
+
+    private final class Motor: HapticMotorOutput {
+        var interrupted: (@MainActor () -> Void)?
+        func set(amplitude: Int, pulseMilliseconds: Double, sharpness: Float?) throws {}
+        func stop() throws {}
     }
 }
 

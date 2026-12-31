@@ -164,6 +164,20 @@ private final class TestDefaults {
         #expect(!store.undoDelete(bob.id))
     }
 
+    /// Whoever only wants to know the current profile (a console's settings, a stream) leaves a deleted one's settings to Undo.
+    @Test func askingForTheCurrentProfileTakesNothingFromUndo() throws {
+        let suite = TestDefaults()
+        let store = ProfileStore(suiteName: suite.name), appearance = AppearanceStore(suiteName: suite.name)
+        let ann = try #require(store.create(name: "Ann", avatar: 0)), bob = try #require(store.create(name: "Bob", avatar: 1))
+        var light = Appearance()
+        light.dark = false
+        appearance.save(light, profile: bob.id)
+        store.delete(bob.id)
+        #expect(Profiles.stored(in: try #require(UserDefaults(suiteName: suite.name))).current == ann)
+        store.undoDelete(bob.id)
+        #expect(appearance.load(profile: bob.id) == light)
+    }
+
     @Test func undoKeepsAProfileChosenSinceTheDeletion() throws {
         let suite = TestDefaults()
         let store = ProfileStore(suiteName: suite.name)

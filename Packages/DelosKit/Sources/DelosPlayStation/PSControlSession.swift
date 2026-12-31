@@ -419,6 +419,17 @@ public actor PSControlSession {
         try await transport.write(Self.frame(type: type, payload: body))
     }
 
+    /// Tells the console that a microphone is connected (MIC_CONNECT) and whether it is muted: a session starts with it muted.
+    func connectMicrophone(muted: Bool) async throws {
+        try await send(type: Self.micConnect, payload: [0, 0])
+        try await setMicrophoneMuted(muted)
+    }
+
+    /// Mutes or unmutes this client's microphone at the console (MIC_TOGGLE, 4.5), as chiaki-ng sends it: 1 is muted, 0 is not.
+    func setMicrophoneMuted(_ muted: Bool) async throws {
+        try await send(type: Self.micToggle, payload: [0, 1, muted ? 1 : 0, 0x59])
+    }
+
     /// Reads one non-heartbeat message. Only one reader may be active; writes can proceed while it awaits the network.
     public func receiveMessage() async throws -> Message {
         guard !receiving else { throw PSControlError.invalidResponse("ctrl already has a reader") }

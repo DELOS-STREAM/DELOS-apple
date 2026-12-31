@@ -120,6 +120,19 @@ private let display = DisplayInfo(pixelWidth: 2000, pixelHeight: 1000, maxFrames
         #expect(toasts.items.count == 3)
     }
 
+    @Test func thePCsPermissionCountsOnceTheStreamRunsWhicheverComesLast() {
+        func told(_ steps: (inout LiveStream.InputPermissionLink) -> Void) -> [Int] {
+            var told: [Int] = []
+            var link = LiveStream.InputPermissionLink { told.append($0) }
+            steps(&link)
+            return told
+        }
+        #expect(told { $0.answered(0x0100); $0.connected() } == [0x0100])
+        #expect(told { $0.connected(); $0.answered(0x0100) } == [0x0100])
+        #expect(told { $0.answered(0x0100) }.isEmpty && told { $0.connected() }.isEmpty)
+        #expect(told { $0.answered(nil); $0.connected() }.isEmpty, "a PC without permissions")
+    }
+
     @Test func everyInputHasItsOwnText() {
         let texts = HostInput.allCases.map(StreamWarnings.denied)
         #expect(Set(texts).count == HostInput.allCases.count)

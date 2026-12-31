@@ -168,6 +168,8 @@ final class PlayStationLiveStream: StreamSteps {
         }
         // Mobile data: the stream keeps to the metered bitrate, and the player sees what an hour of it uses
         let metered = await NetworkPath.isMetered()
+        // Left meanwhile: nobody would give the audio session back any more
+        guard !stopped else { throw .cancelled }
         if metered { emit.yield(.notice(Self.meteredNotice(kbps: plan.meteredBitrateKbps))) }
         do {
             try await audioSession.prepare(microphone: wantsMicrophone)
@@ -188,6 +190,8 @@ final class PlayStationLiveStream: StreamSteps {
             throw Self.connectionFailure(error)
         }
         guard let stream = await session.stream else { throw .stageFailed(.videoStreamStart, errorCode: -1) }
+        // Left meanwhile: what starts below, the microphone too, nobody would end any more
+        guard !stopped else { throw .cancelled }
         DiagLog.i("PlayStation", "Stream started after \(Int(started.duration(to: .now) / .milliseconds(1))) ms")
         controls.stream = stream
         current.stream = stream
@@ -213,7 +217,7 @@ final class PlayStationLiveStream: StreamSteps {
             do {
                 guard try capture.start() else { throw NSError(domain: "PlayStationMicrophone", code: -1) }
                 microphone = capture
-                await session.connectMicrophone()
+                await session.connectMicrophone(muted: capture.muted)
             } catch {
                 DiagLog.e("PlayStation", "Microphone capture failed: \(error)")
                 await session.close()
@@ -302,10 +306,7 @@ final class PlayStationLiveStream: StreamSteps {
                 current.stream = stream
                 emit.yield(.connectionStatus(.okay))
                 // The new ctrl session has no microphone until it is told again (8.5 step 1)
-                if let microphone {
-                    await session.connectMicrophone()
-                    await session.setMicrophoneMuted(microphone.muted)
-                }
+                if let microphone { await session.connectMicrophone(muted: microphone.muted) }
                 DiagLog.i("PlayStation", "Reconnected")
                 return true
             } catch {

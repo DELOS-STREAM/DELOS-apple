@@ -1,4 +1,5 @@
 import AVFAudio
+import Synchronization
 import Testing
 @testable import DelosCore
 @testable import DelosMedia
@@ -137,6 +138,11 @@ import Testing
 }
 
 @Suite struct AudioOutputTests {
+    /// What a stall held back comes at once and is a console's to keep: only the system's own buffer is added to it.
+    @Test func aSourceKeepsTheSoundItMayHold() {
+        #expect(AudioOutput().keepSound(ms: 20, atMost: 140) == 145)
+    }
+
     /// The engine accepts the stream's audio format: the first device stream crashed in setup when it did not.
     @Test(arguments: [AudioConfiguration.stereo, .surround51, .surround71])
     func setupConnectsTheEngine(audio: AudioConfiguration) {
@@ -148,6 +154,24 @@ import Testing
         let output = AudioOutput()
         #expect(output.setup(configuration: audio, opus: opus))
         output.cleanup()
+    }
+
+    /// The statistics ask once a second on a thread of their own, also while a stream ends.
+    @Test func theReadingsMayComeWhileTheSoundGoes() {
+        let opus = OpusMultistreamConfiguration(
+            sampleRate: 48000, channelCount: 2, streams: 1, coupledStreams: 1, samplesPerFrame: 240, mapping: [0, 1])
+        let output = AudioOutput(), over = Atomic(false), left = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            while !over.load(ordering: .relaxed) { _ = (output.playbackState, output.playbackHealth) }
+            left.signal()
+        }
+        for _ in 0..<20 {
+            #expect(output.setup(configuration: .stereo, opus: opus))
+            output.cleanup()
+        }
+        over.store(true, ordering: .relaxed)
+        left.wait()
+        #expect(output.playbackState == nil)
     }
 
     @Test func theRenderBlockSplitsInterleavedSamplesIntoChannels() throws {

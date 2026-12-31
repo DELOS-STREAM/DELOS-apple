@@ -143,7 +143,7 @@ public struct ControllerSlots<Key: Hashable> {
 /// - without Home: Start + Select is Guide (Start + R1 when it has no Select either);
 /// - on a console, the touchpad click of a controller with motion that is not a PlayStation one: Select + L1 is the touchpad button.
 ///
-/// On a PC such a controller is announced as a generic one, so the PC shows its games a PlayStation controller. There Select arrives as Create, which
+/// A PC may show its games a PlayStation controller for one that is none. There Select arrives as Create, which
 /// PC games ignore: their left menu, the map, is the touchpad's press. So Select is that from its press to its release (``selectIsTouchpad``), and Create
 /// is Select + L1 (owner, 2026-12-30; `InputDeviceContext.hostButtons` of DELOS for Android).
 ///
@@ -157,7 +157,7 @@ public struct ButtonCombos: Sendable {
     public let hasSelect: Bool
     public let hasHome: Bool
     public let touchpadEmulation: Bool
-    public let selectIsTouchpad: Bool
+    public private(set) var selectIsTouchpad: Bool
 
     private var physical: ControllerButtons = []
     /// Android's `inputMap`: the physical buttons, without the ones a combination took, with the ones it made.
@@ -173,6 +173,13 @@ public struct ButtonCombos: Sendable {
         self.hasSelect = hasSelect
         self.hasHome = hasHome
         self.touchpadEmulation = touchpadEmulation
+    }
+
+    /// The PC shows another controller from now on; a Select that is `held` stays what the PC got it as.
+    mutating func setSelectIsTouchpad(_ on: Bool, held: Bool) {
+        guard on != selectIsTouchpad else { return }
+        selectIsTouchpad = on
+        selectIsCreate = on && held
     }
 
     /// Whether this controller needs any of the combinations.

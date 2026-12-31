@@ -65,7 +65,8 @@ import Testing
         #expect(SettingScopes.key("ui_clock", on: .playStation) == nil, "a global row has no other place")
         #expect(SettingScopes.others("ps_unlock_bitrate", .playStation).isEmpty)
         #if DELOS_XBOX
-        #expect(SettingScopes.key("list_resolution", on: .xbox) == "xbox_resolution" && SettingScopes.key("xbox_format", on: .playStation) == "video_format")
+        #expect(SettingScopes.key("list_resolution", on: .xbox) == "xbox_resolution")
+        #expect(SettingScopes.others("video_format", .pc) == [.playStation], "an XBOX streams one format, which is no choice")
         #expect(SettingScopes.others("list_fps", .pc) == [.playStation, .xbox] && SettingScopes.others("checkbox_enable_hdr", .pc) == [.playStation])
         #endif
     }

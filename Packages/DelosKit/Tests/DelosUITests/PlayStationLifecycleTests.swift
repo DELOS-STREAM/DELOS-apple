@@ -95,6 +95,26 @@ private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFrames
         }
     }
 
+    /// From the stream menu, whose exit keeps the input paused until the stream is left: with a console that refuses, the player plays on and the
+    /// menu opens again.
+    @Test func aConsoleThatRefusesToSleepGivesTheControlsBack() async {
+        let calls = ConsoleCalls(), actions = ConsoleActions(calls), console = PlayStationInput()
+        let controller = StreamController { ConsoleSteps(calls, input: console) }
+        actions.rests = false
+        controller.menuVariant = .xbox
+        controller.playStationActions = actions
+        controller.start(display: display)
+        await eventually { controller.phase == .streaming }
+        controller.loaderEnded()
+        controller.openMenu()
+        await controller.leaveFromMenu(quit: true)
+        #expect(controller.phase == .streaming && calls.values == ["rest"])
+        #expect(controller.input?.paused == false, "the game takes the controls again")
+        controller.openMenu()
+        #expect(controller.menuOpen)
+        await controller.leave(quit: false)
+    }
+
     #if DELOS_XBOX_CLOUD
     /// A game of the cloud has one way out, which quits it: nothing is asked to sleep.
     @Test func leavingAGameOfTheCloudQuitsIt() async {
@@ -205,13 +225,15 @@ private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFrames
         controller.playStationActions = ConsoleActions(calls)
         let grace = FakeGrace(.seconds(30))
         controller.backgroundGrace = grace
+        var told = 0
+        controller.onTakeBack = { told += 1 }
         controller.start(display: display)
         await eventually { controller.phase == .streaming }
         #expect(controller.enteredBackground() == nil)
-        #expect(controller.consoleParked && grace.running)
+        #expect(controller.consoleParked && grace.running && told == 0)
         controller.returnedToForeground()
         #expect(controller.phase == .streaming)
-        #expect(!controller.consoleParked && !grace.running)
+        #expect(!controller.consoleParked && !grace.running && told == 1)
         #expect(calls.values == ["park", "takeBack"])
         #expect(sessions == 1)
     }
