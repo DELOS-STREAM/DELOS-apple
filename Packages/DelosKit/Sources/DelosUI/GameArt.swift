@@ -62,7 +62,14 @@ final class HomeArt {
     /// How far the game overview's page is scrolled (stage pixels, 0 without an overview): the backdrop zooms and drifts
     /// with it (``OverviewMotion/heroZoom(_:)``, ``OverviewMotion/heroDrift(_:)``), as the whole background does in DELOS
     /// for Android.
-    var overviewScroll = 0.0
+    var overviewScroll = 0.0 {
+        didSet {
+            let deep = OverviewMotion.deep(overviewScroll) > 0.5
+            if deep != heroDeep { heroDeep = deep }
+        }
+    }
+    /// The page is scrolled so far that Game info's darkened copy of ``hero`` is what shows.
+    private(set) var heroDeep = false
     /// The colors of each game's cover once worked out (a nil value: a grey cover), by game key.
     private(set) var coverColors: [String: GameColors?] = [:]
     /// The colors of each game's background once rendered.

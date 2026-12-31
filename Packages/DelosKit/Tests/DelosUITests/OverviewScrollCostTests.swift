@@ -3,6 +3,7 @@ import CoreGraphics
 import DelosData
 import DelosHost
 import Foundation
+import SwiftUI
 import Testing
 @testable import DelosUI
 
@@ -32,6 +33,29 @@ extension CountedDrawing {
         #expect(session.scroll > 800 && session.left)
         // It may still settle; 61 steps
         #expect(BodyCount.take()["overview", default: 0] < 10)
+    }
+
+    /// The status bar's ink changes with the picture that the scroll darkens, once on the way.
+    @Test func theBarIsDrawnAgainOnceHalfWayAlone() async throws {
+        let fx = ShellFixture(), art = fx.homeArt
+        let context = try #require(CGContext(data: nil, width: 64, height: 32, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        art.hero = GameArt(id: "game", hue: 0, icon: "", image: context.makeImage())
+        let host = ScreenHost(size: CGSize(width: 1920, height: 1080)) {
+            fx.environment(Color.clear.modifier(HeroInk(place: CGRect(x: 1500, y: 26, width: 340, height: 52))))
+                .environment(\.standsOnHero, true).environment(\.heroLook, HeroLook(Appearance()))
+        }
+        _ = await art.background(try #require(art.hero), blur: 10, area: HeroArea.of(stageWidth: 1920, stageHeight: 1080), behindTexts: true)
+        var turns = 0
+        await host.until { turns += 1; return turns > 20 }
+        BodyCount.start()
+        defer { BodyCount.stop() }
+        for y in stride(from: 0.0, through: 900, by: 10) {
+            art.overviewScroll = y
+            turns = 0
+            await host.until { turns += 1; return turns > 1 }
+        }
+        #expect(BodyCount.take()["ink", default: 0] == 1)
     }
 }
 }

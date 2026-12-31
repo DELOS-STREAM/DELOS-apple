@@ -40,6 +40,7 @@ struct HeroInk: ViewModifier {
     static func ease(_ seconds: Double) -> Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: seconds) }
 
     func body(content: Content) -> some View {
+        let _ = BodyCount.note("ink")
         let ink = ink
         content
             .modifier(InkGlide(ink: ink, colors: colors))
@@ -53,7 +54,10 @@ struct HeroInk: ViewModifier {
         }
         if let luma = art?.heroLuma {
             let at = HeroArea.fractions(of: place, stage: stage)
-            let behind = luma.over(left: at.minX, top: at.minY, right: at.maxX, bottom: at.maxY, under: Legibility.luminance(colors.bg), opacity: look.opacity)
+            // Under Game info's scrolled page its copy of the picture hides what lies below, whole and darkened
+            let deep = art?.heroDeep == true
+            let behind = luma.over(left: at.minX, top: at.minY, right: at.maxX, bottom: at.maxY, under: Legibility.luminance(colors.bg), opacity: deep ? 1 : look.opacity)
+                * (deep ? OverviewMotion.deepLight : 1)
             choice.other = Legibility.givesWay(colors.text, background: behind, other: choice.other)
             if choice.other { choice.ink = luma.color(left: at.minX, top: at.minY, right: at.maxX, bottom: at.maxY).map { Legibility.otherInk($0, background: behind, dark: colors.dark) } }
         }

@@ -359,6 +359,8 @@ enum OverviewMotion {
     static let ratingFrom = 0.92, chipFrom = 0.9
     /// The hero blurs fully over this much scroll, drifts at 10 % of it (up to 700 px) and zooms by 1/9000 per pixel.
     static let deepBlurScroll = 520.0
+    /// How much of the deeper render shows at [scroll], 0 to 1.
+    static func deep(_ scroll: Double) -> Double { min(1, scroll / deepBlurScroll) }
     /// Scrolled this far, the page has its cue out of sight (stage pixels).
     static let cueLeaves = 160.0
     static func heroDrift(_ scroll: Double) -> Double { -min(scroll, 700) * 0.1 }
@@ -367,6 +369,8 @@ enum OverviewMotion {
     static func deepBlur(from dashboard: Int) -> Int { max(dashboard, 24) }
     /// The deeper render is saturated by 1.35 and darkened to 62 %.
     static let deepSaturation = 1.35, deepBrightness = 0.62
+    /// What that leaves of a color's light.
+    static let deepLight = pow(deepBrightness, 2.2)
     /// The shades under the text start at this opacity and deepen by a quarter with the scroll (then 70 % of that).
     static let shade = 0.62
     /// The left shade starts under the top bar at [shadeTop] and is whole from [shadeSolid] down (stage pixels).

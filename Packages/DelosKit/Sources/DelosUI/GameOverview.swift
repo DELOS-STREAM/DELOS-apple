@@ -1778,7 +1778,7 @@ struct OverviewBackdrop: View {
 
     var body: some View {
         let scroll = art.overviewScroll
-        let deep = min(1, scroll / OverviewMotion.deepBlurScroll)
+        let deep = OverviewMotion.deep(scroll)
         let shade = (OverviewMotion.shade + deep * 0.25) * 0.7
         let area = HeroArea.of(stageWidth: stage.width, stageHeight: stage.height)
         // Sized by the screen, never by the pictures (filled pictures are larger than it)

@@ -55,6 +55,32 @@ import Testing
         #expect(await host.until { seen.text == text }, "a game without a picture has nothing to be judged by")
     }
 
+    /// Game info's page brings a darker copy of the picture: what the theme's ink cannot (dark) or can (light) hold at its top is the other way round below.
+    @Test(arguments: [true, false]) func theInkFollowsThePictureThatGameInfoDarkens(dark: Bool) async throws {
+        let fx = ShellFixture(), seen = Seen(), size = CGSize(width: 1920, height: 1080), art = fx.homeArt, area = HeroArea.of(stageWidth: size.width, stageHeight: size.height)
+        let colors = DelosColors(palette: .delos, dark: dark)
+        var appearance = Appearance()
+        (appearance.heroBackground, appearance.heroOpacity) = (true, 100)
+        let haze = try picture("haze", dark ? 0.66 : 0.5), sky = try picture("sky", 1)
+        for one in [haze, sky] { _ = await art.background(one, blur: 10, area: area, behindTexts: true) }
+        art.hero = haze
+        let host = ScreenHost(size: size) {
+            fx.environment(Probe(seen: seen).modifier(HeroInk(place: CGRect(x: 1500, y: 26, width: 340, height: 52))).environment(\.delosColors, colors))
+                .environment(\.standsOnHero, true).environment(\.heroLook, HeroLook(appearance)).environment(\.reducedMotion, true)
+        }
+        func own() -> Bool { seen.text == colors.text }
+        #expect(await host.until { own() != dark }, "at the top: \(seen.text)")
+        art.overviewScroll = OverviewMotion.deepBlurScroll
+        #expect(await host.until { own() == dark }, "scrolled: \(seen.text)")
+        art.overviewScroll = 0
+        #expect(await host.until { own() != dark })
+        guard dark else { return }
+        art.hero = sky
+        art.overviewScroll = OverviewMotion.deepBlurScroll
+        #expect(await host.until { !own() })
+        #expect(await !host.until { own() }, "a white sky stays bright when darkened")
+    }
+
     /// The status bar's own signs, on the side of the picture where they stand.
     @Test func theStatusBarIsJudgedByThePictureBehindIt() async throws {
         let fx = ShellFixture(), size = CGSize(width: 1920, height: 1080), art = fx.homeArt, area = HeroArea.of(stageWidth: size.width, stageHeight: size.height)
