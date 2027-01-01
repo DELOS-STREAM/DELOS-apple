@@ -141,7 +141,6 @@ struct SettingsListScroll: ViewModifier {
     @State private var glide = ScrollGlide()
     @State private var state = ScrollState()
     @State private var frames = SettingsRowFrames()
-    @State private var rowStack = RowStack()
     @State private var travel = SettingsListTravel()
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
@@ -193,8 +192,6 @@ struct SettingsListScroll: ViewModifier {
             .environment(\.settingsListTravel, rowCarriesHelp ? travel : nil)
             // A row whose dissolve is switched on is not drawn for two or three frames: here rows move into the faded edge at every step
             .environment(\.dissolveStays, rowCarriesHelp && !DuoTravel.shared.travelling)
-            // The list stacks as a whole (``RowStack``; Android `SettingRowList`)
-            .environment(\.rowStack, rowStack)
             .onDisappear { focus.setUnreachable(nil) }
             // A list that opens on a row further down goes to it once the row stands open
             .onAppear {

@@ -310,7 +310,7 @@ struct DebugInfoScreen: View {
                 // The details beside the list where the dock leaves fewer than three whole rows; the rows on two lines, without
                 // their inline description (SettingsFit, DebugInfoScreen.kt)
                 HStack(alignment: .top, spacing: stage.px(SettingsFit.panelGap)) {
-                    list.environment(\.rowValueUnder, true)
+                    list.rowStack(rows.map(\.settingRow), width: SettingsFit.rowWidth(stage))
                     DebugDetails(row: focusedRow, compact: false, dpad: detailsScroll).frame(width: stage.px(SettingsFit.panelWidth(stage)))
                 }
                 .padding(.leading, stage.px(margin))
@@ -318,18 +318,19 @@ struct DebugInfoScreen: View {
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
             } else if compact {
+                let edges = SettingsHeaderLayout.edges(stage), reach = duo == nil ? 0 : DuoSettings.listReach(stage)
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
-                        .environment(\.rowValueUnder, stage.duo != nil)
-                        .padding(.horizontal, duo == nil ? 0 : -stage.px(DuoSettings.listReach(stage)))
+                        .rowStack(rows.map(\.settingRow), width: stage.duo == nil ? nil : stage.width - edges.left - edges.right + 2 * reach - 2 * SettingsRowsRoom.side)
+                        .padding(.horizontal, -stage.px(reach))
                     // Unfolded, iPhone Duo's panel has the details
                     if duo?.side == nil { DebugDetails(row: focusedRow, compact: true, dpad: detailsScroll, rows: rows.map(Optional.some) + [nil])
                         .frame(maxHeight: stage.px(HelpDockLayout.height(
                             stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
                             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage)))) }
                 }
-                .padding(.leading, stage.px(SettingsHeaderLayout.edges(stage).left))
-                .padding(.trailing, stage.px(SettingsHeaderLayout.edges(stage).right))
+                .padding(.leading, stage.px(edges.left))
+                .padding(.trailing, stage.px(edges.right))
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
                 .background { DuoHelpSource(help: duoHelp, pick: { _ in }) }
@@ -402,7 +403,7 @@ struct DebugInfoScreen: View {
                 }
             }
             // Room for the focused row's scale and glow, which the scroll view would cut
-            .padding(.horizontal, stage.px(18))
+            .padding(.horizontal, stage.px(SettingsRowsRoom.side))
             .padding(.top, stage.px(14))
             .padding(.bottom, stage.px(140))
             .focusDrivenScroll()

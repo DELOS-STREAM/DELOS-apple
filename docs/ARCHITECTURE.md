@@ -3026,6 +3026,13 @@ each twice, and folded and measured every text on the main thread, again at ever
   the screen), never `screenHints`. A step draws the row that loses the focus, the row that gains it and the help.
 - **Rows are made once per change.** `SettingsRowSource` is everything they are made from, as one value; `SettingsRowCache` keeps each tab's
   rows while it is the same. A list that is still growing (`PacedRows`) draws itself, not the header and the help.
+- **How a narrow list stands is worked out before its rows are drawn** (`RowStack`, DELOS-apple#88). With the help beside a compact list
+  every value row stacks (the value in a pill under its name) while any of them does not fit on one line. `View.rowStack` decides it once
+  for a tab from all its rows, the advanced ones too, the width `SettingsFit.rowWidth` gives them and the widths of their texts
+  (`RowWidths`; `DrawnText` measures each text once for a size and a weight, in whole pixels as SwiftUI does), and keeps the answer until
+  the rows, the stage or the language change. A list that grows never changes its arrangement. Before, each row drew hidden copies of its
+  name and its value, wrote three widths into its state, and the whole list was built again once one row had to stack. What a row's name
+  or value is drawn with has to be counted in `RowWidths` too: `RowStackTests` compares both for every row of every side.
 - **What changes at every frame of a scroll is not view state**: the rows' frames, the scroll metrics. The glide itself still sets the
   SwiftUI `ScrollPosition`: moving the platform scroll view (`ScrollGlide.native`) took a third off the main thread's work in a held
   scroll, but on tvOS the system's focus engine scrolls that view too, and the list could come to rest with the focused row out of view.

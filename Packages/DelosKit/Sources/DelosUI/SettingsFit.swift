@@ -10,7 +10,7 @@ import Foundation
 /// - ``Variant/beside``: a compact stage where the dock leaves fewer (the AYN Thor's lower screen at every interface size, the
 ///   shorter panels): the panel beside the list, ``panelShare`` of the content's width and ``panelGap`` from the list, from the list's
 ///   top to the content area's bottom; every value row stacks (its value in a ``SelectorPill`` under its name) while any of them does
-///   not fit its name and its value on one line (``EnvironmentValues/rowValueUnder``, ``RowStack``), a switch or an action's chevron stays at the right, and Debug info's rows
+///   not fit its name and its value on one line (``RowStack``), a switch or an action's chevron stays at the right, and Debug info's rows
 ///   leave their description to the panel.
 enum SettingsFit {
     enum Variant: Sendable { case wide, dock, beside }
@@ -59,4 +59,11 @@ enum SettingsFit {
     /// The width of the panel beside a compact list (``Variant/beside``): ``panelShare`` of the content between the side margins,
     /// whole pixels.
     static func panelWidth(_ stage: Stage) -> Double { ((stage.width - 2 * SettingsLayout.margin(stage)) * panelShare).rounded() }
+
+    /// The width of a row of the list beside the panel (``Variant/beside``): the content between the side margins without the panel, its
+    /// gap and the room the list keeps at both sides for the focused row's plate.
+    static func rowWidth(_ stage: Stage) -> Double {
+        let edges = SettingsHeaderLayout.edges(stage)
+        return stage.width - edges.left - edges.right - panelGap - panelWidth(stage) - 2 * SettingsRowsRoom.side
+    }
 }
