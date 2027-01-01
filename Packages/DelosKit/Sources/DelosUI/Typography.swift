@@ -135,29 +135,35 @@ enum DrawnText {
 
 /// A Phosphor icon from ``Symbols`` at a size in stage pixels. [filled] cross-fades from Regular to Fill over
 /// ``Motion/iconFill`` (the Regular and the Fill glyph are both drawn, `Symbol` of DELOS for Android); the filled check is
-/// the tick in a circle.
+/// the tick in a circle. Nil: it never fills, and is one glyph.
 struct SymbolView: View {
     let symbol: String
     let size: Double
     var color: RGBA
-    var filled = false
+    var filled: Bool?
     @Environment(\.stage) private var stage
 
     var body: some View {
-        ZStack {
-            Text(symbol)
-                .font(DelosFonts.symbol(symbol, stage.tpx(size), filled: false))
-                .opacity(filled ? 0 : 1)
-            Text(symbol == Symbols.check ? Symbols.checkCircle : symbol)
-                .font(DelosFonts.symbol(symbol, stage.tpx(size), filled: true))
-                .opacity(filled ? 1 : 0)
+        Group {
+            if let filled {
+                ZStack {
+                    regular.opacity(filled ? 0 : 1)
+                    Text(symbol == Symbols.check ? Symbols.checkCircle : symbol)
+                        .font(DelosFonts.symbol(symbol, stage.tpx(size), filled: true))
+                        .opacity(filled ? 1 : 0)
+                }
+                .foregroundStyle(color.color)
+                .animation(Motion.out(Motion.iconFill), value: filled)
+            } else {
+                regular.foregroundStyle(color.color)
+            }
         }
-        .foregroundStyle(color.color)
-        .animation(Motion.out(Motion.iconFill), value: filled)
         // A glyph of the icon font is a private-use character that VoiceOver cannot read: an icon is decoration, and an
         // icon-only control carries its own label
         .accessibilityHidden(true)
     }
+
+    private var regular: Text { Text(symbol).font(DelosFonts.symbol(symbol, stage.tpx(size), filled: false)) }
 }
 
 extension String {

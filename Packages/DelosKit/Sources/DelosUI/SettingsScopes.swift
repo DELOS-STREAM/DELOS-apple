@@ -103,8 +103,19 @@ struct BadgedName: Layout {
     /// From the name to a badge behind it, and from its line to the badges under it.
     let gap: CGFloat, under: CGFloat
 
-    private func arrange(_ width: CGFloat?, _ subviews: Subviews) -> (size: CGSize, places: [CGRect]) {
-        let badges = subviews.dropFirst().map { $0.sizeThatFits(.unspecified) }, whole = subviews[0].sizeThatFits(.unspecified).width
+    /// What the name and the badges measured, and the arrangements so far: each is asked once, however often the row is laid out. SwiftUI starts
+    /// an empty one when one of them changes.
+    struct Cache {
+        fileprivate var ideal: (name: CGFloat, badges: [CGSize])?
+        fileprivate var arranged: [(width: CGFloat?, size: CGSize, places: [CGRect])] = []
+    }
+
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+
+    private func arrange(_ width: CGFloat?, _ subviews: Subviews, _ cache: inout Cache) -> (size: CGSize, places: [CGRect]) {
+        if let known = cache.arranged.first(where: { $0.width == width }) { return (known.size, known.places) }
+        let (whole, badges) = cache.ideal ?? (subviews[0].sizeThatFits(.unspecified).width, subviews.dropFirst().map { $0.sizeThatFits(.unspecified) })
+        cache.ideal = (whole, badges)
         let room = width ?? .infinity
         // As many badges as the name leaves room for on its line; a name of two lines keeps them all under it
         var used = whole, beside = 0
@@ -122,13 +133,17 @@ struct BadgedName: Layout {
             x += badge.width + gap
         }
         let rest = badges.dropFirst(beside).map(\.height).max()
-        return (CGSize(width: max(places.map(\.maxX).max() ?? 0, 0), height: line + (rest.map { $0 + under } ?? 0)), places)
+        let size = CGSize(width: max(places.map(\.maxX).max() ?? 0, 0), height: line + (rest.map { $0 + under } ?? 0))
+        // A window that is resized asks for one width after another
+        if cache.arranged.count >= 8 { cache.arranged = [] }
+        cache.arranged.append((width, size, places))
+        return (size, places)
     }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { arrange(proposal.width, subviews).size }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize { arrange(proposal.width, subviews, &cache).size }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (subview, place) in zip(subviews, arrange(proposal.width ?? bounds.width, subviews).places) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        for (subview, place) in zip(subviews, arrange(proposal.width ?? bounds.width, subviews, &cache).places) {
             subview.place(at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY), proposal: ProposedViewSize(place.size))
         }
     }

@@ -512,9 +512,7 @@ struct SettingsScreen: View {
     /// The list of [rows] (the drawn tab's, ``TabTurn/shown``); the controller reaches only [reachable], the selected tab's rows:
     /// the leaving tab's are drawn, never reached (``TabTurn``). [narrow]: how wide the rows of a narrow list are (``RowStack``).
     private func list(_ paged: PagedRows, reachable: [SettingRow], narrow: Double?) -> some View {
-        // The first rows now, the rest over the next frames (``PacedRows``)
         let rows = paged.shown
-        let built = paced.built(listKey, total: rows.count) { rows.firstIndex { focus.focused == AnyHashable($0.id) } }
         // The rows call this drawing's handlers
         rowActions.activate = activate
         rowActions.tap = tapped
@@ -523,11 +521,15 @@ struct SettingsScreen: View {
         rowActions.moved = { id, frame in if id == popup?.id { DuoMotion.glide { popupFrame = frame } } }
         return ScrollView(.vertical, showsIndicators: false) {
             SettingsRows(rows: rows, focus: focus) {
-                SettingsPagedRows(rows: paged, focus: focus, built: built) { index, row in
-                    SettingsListRow(row: row, index: index, focus: focus, actions: rowActions)
-                        .equatable()
-                        .id(row.id)
-                        .rowPlace(row, stage)
+                // The first rows now, the rest over the next frames (``PacedRows``). On their own: a row that is added draws nothing around
+                // the rows, whose surroundings every text in them would be worked out for again
+                OwnReads {
+                    SettingsPagedRows(rows: paged, focus: focus, built: paced.built(listKey, total: rows.count) { rows.firstIndex { focus.focused == AnyHashable($0.id) } }) { index, row in
+                        SettingsListRow(row: row, index: index, focus: focus, actions: rowActions)
+                            .equatable()
+                            .id(row.id)
+                            .rowPlace(row, stage)
+                    }
                 }
             }
             // Room for the focused row's scale and glow, which the scroll view would cut

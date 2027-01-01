@@ -124,6 +124,19 @@ private struct ReportsRowFrame: ViewModifier {
     }
 }
 
+/// Gives a settings list all the room it is offered without asking it. The stacks around a scroll view ask it for its size at several widths, and
+/// it lays out every row at each of them, again for every row a growing list gets (``PacedRows``): most of a tab change's time.
+struct SettingsListRoom: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+
+    func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? { nil }
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? { nil }
+}
+
 struct SettingsListScroll: ViewModifier {
     nonisolated static let contentSpace = "settings-list-content"
     /// The list among what travels between iPhone Duo's layouts (``DuoRoom``).
@@ -169,6 +182,10 @@ struct SettingsListScroll: ViewModifier {
         let _ = frames.moved = duo == nil ? nil : { [state, focus] id in
             if state.follows, focus.focused == AnyHashable(id) { bringIntoView(id) }
         }
+        SettingsListRoom { scrolling(content) }
+    }
+
+    private func scrolling(_ content: Content) -> some View {
         content
             .scrollGlide(glide, axis: .vertical, position: $position)
             .onScrollGeometryChange(for: SettingsScrollMetrics.self) { geometry in

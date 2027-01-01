@@ -217,10 +217,11 @@ struct ImpactChips: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
+        let glyph = focused ? colors.text2 : colors.text3
         HStack(spacing: stage.px(26)) {
-            ForEach(Array(ImpactAxes.all.enumerated()), id: \.offset) { index, axis in
-                ImpactChip(glyph: axis.glyph, level: impact.levels[index], glyphColor: focused ? colors.text2 : colors.text3)
-            }
+            ImpactChip(glyph: Symbols.gpu, level: impact.gpu, glyphColor: glyph)
+            ImpactChip(glyph: Symbols.timer, level: impact.latency, glyphColor: glyph)
+            ImpactChip(glyph: Symbols.wifi, level: impact.network, glyphColor: glyph)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(ImpactAxes.description(impact))
@@ -234,21 +235,33 @@ struct ImpactChip: View {
     let glyphColor: RGBA
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        let fill = level.color(colors)
         HStack(spacing: stage.px(5)) {
             SymbolView(symbol: glyph, size: 25, color: glyphColor)
-            HStack(alignment: .bottom, spacing: stage.px(3)) {
-                ForEach(1...3, id: \.self) { step in
-                    RoundedRectangle(cornerRadius: stage.px(2))
-                        .fill(step <= level.rawValue ? fill.color : colors.text3.opacity(0.3).color)
-                        .frame(width: stage.px(6), height: stage.px(Double(9 + (step - 1) * 6)))
-                }
-            }
-            .frame(width: stage.px(24), height: stage.px(21), alignment: .bottomLeading)
+            ImpactBars(unit: stage.scale, pixel: 1 / displayScale, steps: 0..<level.rawValue).fill(level.color(colors).color)
+                .background { ImpactBars(unit: stage.scale, pixel: 1 / displayScale, steps: level.rawValue..<3).fill(colors.text3.opacity(0.3).color) }
+                .frame(width: stage.px(24), height: stage.px(21))
         }
         .opacity(level == .none ? 0.4 : 1)
+    }
+}
+
+/// The [steps] of a chip's three bars, 6 px wide and 9, 15 and 21 px high, on whole pixels: a shape for each colour, where three views for
+/// each of three chips were a good part of a row.
+private struct ImpactBars: Shape {
+    /// Points per stage pixel, and per pixel of the display.
+    let unit: Double, pixel: Double
+    let steps: Range<Int>
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        func whole(_ value: Double) -> Double { (value / pixel).rounded() * pixel }
+        return steps.reduce(into: Path()) { path, step in
+            let left = whole(Double(step) * 9 * unit), top = whole((12 - Double(step) * 6) * unit)
+            path.addRoundedRect(in: CGRect(x: left, y: top, width: whole(Double(step * 9 + 6) * unit) - left, height: rect.height - top),
+                                cornerSize: CGSize(width: 2 * unit, height: 2 * unit), style: .continuous)
+        }
     }
 }
 
