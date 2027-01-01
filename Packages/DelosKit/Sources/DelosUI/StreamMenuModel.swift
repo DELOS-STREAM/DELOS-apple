@@ -105,7 +105,7 @@ enum MenuPage: Equatable, Sendable {
         }
     }
 
-    /// The stream behind the menu is sharp while this page is open, so its changes to the picture can be judged
+    /// The stream behind the menu is sharp and keeps its own brightness while this page is open, so its changes to the picture can be judged
     /// (StreamMenuRoot.kt:186-191,329-331): the Upscaler page, More → Visuals, whose rows are only Ambient mode's, and the
     /// touch controls' page.
     var showsVideoSharp: Bool { self == .upscaler || self == .category(.visuals) || self == .touch }

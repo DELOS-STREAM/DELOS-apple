@@ -393,24 +393,19 @@ struct StreamMenu: View {
     /// `#grad`: the soft ramp under the dock; with the extra scrim while a popover is open (`#scrim`, ``scrim(t:exitT:)``) nothing else dims the
     /// stream; a tap beside the tiles closes the popover and never resumes.
     private func backdrop(t: Double, exitT: Double) -> some View {
-        let ink = Self.ink
         let rise = M.gradientRise(stageHeight: stage.height, tilesTop: top)
         return ZStack {
             Color.clear
             // The clamshell's half has its own dark ground
             if !clamshell {
-                LinearGradient(stops: [
-                    .init(color: ink.opacity(0).color, location: 0),
-                    .init(color: ink.opacity(0).color, location: 0.34 - rise),
-                    .init(color: ink.opacity(0.22).color, location: 0.48 - rise),
-                    .init(color: ink.opacity(0.55).color, location: 0.66 - rise),
-                    .init(color: ink.opacity(0.80).color, location: 0.84 - rise),
-                    .init(color: ink.opacity(0.90).color, location: 1),
-                ], startPoint: .top, endPoint: .bottom)
-                .padding(.horizontal, -turnReach)
-                .overlay(alignment: .bottom) { ink.opacity(0.90).color.padding(.horizontal, -turnReach).frame(height: turnReach).offset(y: turnReach) }
+                shade([(0, 0), (0.34 - rise, 0), (0.48 - rise, 0.22), (0.66 - rise, 0.55), (0.84 - rise, 0.80), (1, 0.90)])
+                    .opacity(bright ? 0 : 1)
+                // On a page that changes the picture itself only the ground of the tiles and their labels keeps a shade
+                shade([(0, 0), (0.70 - rise, 0), (0.84 - rise, 0.50), (1, 0.85)])
+                    .opacity(bright ? 1 : 0)
             }
         }
+        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: D.gradientIn / 1000), value: bright)
         .opacity(backdropAlpha(t: t, exitT: exitT))
         .ignoresSafeArea()
         .contentShape(Rectangle())
@@ -418,6 +413,17 @@ struct StreamMenu: View {
             guard controller.menuOpen else { return }
             controller.tapOutside()
         }
+    }
+
+    /// The open page changes the picture itself (``MenuPage/showsVideoSharp``): it shows in its own brightness (owner, 2027-01-01).
+    private var bright: Bool { popOpen && controller.menu.page.showsVideoSharp }
+
+    private func shade(_ stops: [(Double, Double)]) -> some View {
+        LinearGradient(stops: stops.map { .init(color: Self.ink.opacity($0.1).color, location: $0.0) }, startPoint: .top, endPoint: .bottom)
+            .padding(.horizontal, -turnReach)
+            .overlay(alignment: .bottom) {
+                Self.ink.opacity(stops.last?.1 ?? 0).color.padding(.horizontal, -turnReach).frame(height: turnReach).offset(y: turnReach)
+            }
     }
 
     /// How far the shades go on past iPhone Duo's window: while the outer display turns, the system shows what lies beside it.
@@ -431,9 +437,9 @@ struct StreamMenu: View {
             : 1 - Motion.progress(exitT, delay: 0, duration: D.gradientOut, Motion.ease)
     }
 
-    /// The extra scrim under an open page; none in the clamshell, whose page has a dark ground of its own.
+    /// The extra scrim under an open page; none in the clamshell, whose page has a dark ground of its own, nor on a page that changes the picture.
     private func scrim(t: Double, exitT: Double) -> some View {
-        let shows = popOpen && !clamshell
+        let shows = popOpen && !clamshell && !bright
         return Self.ink.opacity(M.scrimPopover).color
             .padding(-turnReach)
             .opacity(shows ? 1 : 0)
