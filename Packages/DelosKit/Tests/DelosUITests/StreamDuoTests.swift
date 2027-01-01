@@ -497,6 +497,15 @@ import Testing
         #expect(play.geranos.state.buttons == .x && play.sink.touches == 0)
     }
 
+    /// The clamshell's halves meet in the middle of the fold: a picture of the upper half's shape fills it without bars.
+    @Test func theClamshellsPictureEndsInTheMiddleOfTheFold() throws {
+        let duo = Self.duo(.clamshell).duo, fold = try #require(duo.fold)
+        let stream = StreamDuo(duo, aspect: duo.window.width / fold.midY, touch: true), picture = try #require(stream.picture), controls = try #require(stream.controls)
+        #expect(abs(picture.maxY - fold.midY) < 0.01 && abs(picture.minY) < 0.01 && abs(picture.width - duo.window.width) < 0.01)
+        #expect(stream.surface.maxY == fold.midY)
+        #expect(controls.minY >= fold.maxY)
+    }
+
     /// The swipe starts at the window's bottom edge: in the clamshell that is the controls' half, never the picture's edge at the fold.
     @Test func theMenusSwipeStartsAtTheWindowsEdge() async throws {
         let play = await Self.playing(.clamshell), duo = Self.duo(.clamshell), area = Self.area(duo), height = try #require(duo.touches).height

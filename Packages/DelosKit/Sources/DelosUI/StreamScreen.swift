@@ -705,7 +705,7 @@ struct StreamContent: View {
             // The clamshell's lower half: a calm dark ground from the fold down
             if let duo, duo.clamshell, controller.phase == .streaming {
                 StreamDuoGround()
-                    .streamPart(CGRect(x: 0, y: duo.duo.column.maxY, width: duo.duo.window.width, height: duo.duo.window.height - duo.duo.column.maxY), of: duo)
+                    .streamPart(CGRect(x: 0, y: duo.surface.maxY, width: duo.duo.window.width, height: duo.duo.window.height - duo.surface.maxY), of: duo)
                     .overVideoColors()
                     .transition(.opacity)
             }

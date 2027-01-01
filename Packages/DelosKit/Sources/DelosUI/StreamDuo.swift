@@ -44,9 +44,9 @@ struct StreamDuo: Equatable {
             (picture, controls) = (nil, nil)
             surface = CGRect(x: sides.0, y: 0, width: window.width - sides.0 - sides.1, height: window.height)
         case .clamshell:
-            let size = fit(duo.column.size)
-            picture = CGRect(x: (window.width - size.width) / 2, y: topAligned ? 0 : (duo.column.height - size.height) / 2, width: size.width, height: size.height)
-            surface = duo.column
+            let half = Self.upperHalf(duo), size = fit(half.size)
+            picture = CGRect(x: (window.width - size.width) / 2, y: topAligned ? 0 : (half.height - size.height) / 2, width: size.width, height: size.height)
+            surface = half
             controls = duo.lower.map { CGRect(x: 0, y: $0.minY, width: $0.width, height: $0.height - duo.safe.bottom) }
         case .closed, .tall:
             let band = max(Duo.contentTop * duo.unit, camera)
@@ -68,6 +68,12 @@ struct StreamDuo: Equatable {
     }
 
     var clamshell: Bool { duo.pose == .clamshell }
+
+    /// The clamshell's upper half, down to the middle of the fold: the picture fills it, as the system's own player does. Only what is
+    /// touched or read keeps clear of the fold.
+    static func upperHalf(_ duo: Duo) -> CGRect {
+        CGRect(x: 0, y: 0, width: duo.window.width, height: duo.fold?.midY ?? duo.column.maxY)
+    }
 
     /// Where the touch controls are drawn: ``controls``, or on the video view that keeps beside the camera; nil: over the whole window.
     var canvas: CGRect? { controls ?? (duo.pose == .tent && surface != duo.window ? surface : nil) }

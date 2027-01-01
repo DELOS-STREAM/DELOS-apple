@@ -221,8 +221,8 @@ laid out as before. The rules of its look are in DELOS for Android's `docs/DESIG
   tutorial's end keeps its lessons there, all of them checked. What a stream lays over its picture and is shown without one (the preview of the on-screen
   controls, the interface test's stream menu: `Screen.showsStreamPart`) has the whole window, divided as in a stream.
 - **The stream** has the whole window and divides it itself (`StreamDuo`): closed and tall, the whole picture with the controls below it; open, book
-  and tent, the picture over the window; clamshell, the picture above and DELOS Geranos below, or without touch controls the menu's
-  row. The controls' room has a touch view of its own, so its fingers never reach the picture. A fold releases held controls once.
+  and tent, the picture over the window; clamshell, the picture on the whole upper half, down to the middle of the fold (`StreamDuo.upperHalf`), and DELOS Geranos below, or without touch controls the menu's
+  row; only what is touched or read keeps clear of the fold. The controls' room has a touch view of its own, so its fingers never reach the picture. A fold releases held controls once.
 - **The stream menu** is the dock of every other device, one scrolling row (`StreamMenu`), in `StreamDuo.menu`: the window, in the book the half
   under the hand and in the clamshell the lower half, so no tile, page or hint is in the active fold. Its pages open over their tile as elsewhere; the
   clamshell's half is too low for that, so there a page stands in the middle over the tiles, which fade, and under the statistics, and a hint of the
