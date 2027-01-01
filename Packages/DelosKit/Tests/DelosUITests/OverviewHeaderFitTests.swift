@@ -194,6 +194,11 @@ import Testing
                 case .tablet: #expect(max(f.coverHeight, n.header(f.column)) + n.cue <= area, "\(name) \(s)")
                 case .today: #expect(max(OverviewSize.coverH, n.header(f.column)) + n.cue <= area, "\(name) \(s)")
                 case .c:
+                    let rated = f.ratings ? OverviewSize.ratingsRow + OverviewSpacing.headerBreath : 0
+                    #expect(max(f.coverHeight, n.columnC(f.column) + rated) + n.cue <= area + 0.5, "\(name) \(s)")
+                    if f.ratings { #expect(f.column >= n.ratings, "\(name) \(s)") }
+                    // The large iPhone has the ratings beside its cover (owner, 2027-01-01)
+                    if name == "iPhone 16 Pro Max", s == 1 { #expect(f.ratings) }
                     #expect(max(f.coverHeight, n.columnC(f.column)) + n.cue <= area + 0.5, "\(name) \(s)")
                     #expect(f.column >= max(n.buttons, OverviewSize.columnMin))
                 case .c2: #expect(f.column >= OverviewSize.columnMin, "\(name) \(s)")

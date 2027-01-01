@@ -572,6 +572,8 @@ enum OverviewSize {
     static let coverH = 510.0
     static let coverGap = 72.0
     static let compactCoverGap = 40.0
+    /// The ratings row with the gap under it: the rings' height and ``OverviewSpacing/headerGap``.
+    static let ratingsRow = 104 + OverviewSpacing.headerGap
     /// The cover's least scale on a compact stage (L7).
     static let coverMin = 0.45
     /// C's column never gets narrower than this.
@@ -599,7 +601,7 @@ enum OverviewSize {
     static let stillMin = 240.0
 
     /// About: the facts card stacks under the summary when the summary would get less than ``aboutSummaryMin`` beside it.
-    static func aboutStacked(_ width: Double) -> Bool { width - aboutGap - factsW < aboutSummaryMin }
+    static func aboutStacked(_ width: Double, facts: Double = factsW) -> Bool { width - aboutGap - facts < aboutSummaryMin }
 
     /// Details: two columns while each keeps ``detailsColumnMin`` inside the card, else one.
     static func detailsColumns(_ width: Double) -> Int { (width - 2 * cardPad - detailsGap) / 2 >= detailsColumnMin ? 2 : 1 }
@@ -611,7 +613,8 @@ enum OverviewSize {
 /// The game overview's header (Android OverviewHeaderFit.kt; audit P1 #9, owner 2026-12-15: prototype `build/audit-protos/overview`
 /// variant C "essentials first"). ``today``: the cover beside the eyebrow, title, tags, ratings, Play + App settings and the stat row,
 /// 150 px from the sides. ``c``: sides 72; the cover (scaled, L7) beside eyebrow, title, tags and Play + App settings, the whole header
-/// and the cue in the first screen; the ratings and the stat row open the page as the glance strip. ``c2``: the shortest stages; the
+/// and the cue in the first screen; the stat row opens the page as the glance strip, and so do the ratings unless the first screen has
+/// room for them over the buttons (owner, 2027-01-01: ``OverviewHeaderFit/ratings``). ``c2``: the shortest stages; the
 /// tags move to the glance strip too, no cue. ``tablet`` (owner, 2026-12-18, #306; prototype `build/tablet-proto/gameinfo.html`, B
 /// "Header and gallery"): today's header with the cover grown by the room share, then About and the launch trailer side by side on
 /// the first page (``OverviewBand``); the Screenshots and videos section stays on the page under them (owner, 2026-12-19).
@@ -643,6 +646,8 @@ struct OverviewHeaderFit: Equatable, Sendable {
     var roundSettings: Bool
     /// The tablet's band of About and the launch trailer; nil in every other layout.
     var band: OverviewBand? = nil
+    /// The ratings row stands in the header, over the buttons; else it opens the page in the glance strip (iPhone Duo's page has its own).
+    var ratings = true
     /// How iPhone Duo is held; nil in every other layout.
     var duo: OverviewDuoShape? = nil
     /// How far inside its sides a section stands (iPhone Duo's unfolded page, ``OverviewDuoSize/indent``).
@@ -682,7 +687,8 @@ func overviewBand(stageWidth: Double, room: Double) -> OverviewBand? {
 /// clearly taller than the Odin's, ``RoomShare/tablet(compact:areaHeight:)``) where its column holds the buttons, the ratings row and
 /// the title's longest word and its band fits under the header (``overviewBand(stageWidth:room:)``); then today while its column (the
 /// stage less the sides, the cover and the gap) holds the buttons, the ratings row and the title's longest word and its header fits
-/// the area; else C, then C2 (with the round App settings where Play and App settings do not fit side by side).
+/// the area; else C with the ratings over the buttons where its column holds their row and the header still fits, then C without them,
+/// then C2 (with the round App settings where Play and App settings do not fit side by side).
 func overviewHeaderFit(stageWidth: Double, areaHeight: Double, need: OverviewHeaderNeed, compact: Bool = false) -> OverviewHeaderFit {
     typealias S = OverviewSize
     // The column fits with the gaps around the focused buttons open (Android OverviewHeaderFit.kt; today above and below them, in C
@@ -708,21 +714,23 @@ func overviewHeaderFit(stageWidth: Double, areaHeight: Double, need: OverviewHea
         return fit
     }
     let width = stageWidth - 2 * S.compactSide
-    func build(_ layout: OverviewHeaderLayout) -> (fit: OverviewHeaderFit, fits: Bool) {
+    func build(_ layout: OverviewHeaderLayout, ratings: Bool = false) -> (fit: OverviewHeaderFit, fits: Bool) {
         let c2 = layout == .c2
         let cueRoom = c2 ? 0 : need.cue
         // The cover: as tall as the first screen allows and the column needs, the column at least as wide as its widest row
         let most = max(S.coverH * S.coverMin, min(S.coverH, areaHeight - cueRoom))
         let coverWidth = max(S.coverW * S.coverMin, min(most * S.coverW / S.coverH, width - S.compactCoverGap - max(need.titleWord, need.buttons, S.columnMin)))
         let column = width - coverWidth - S.compactCoverGap
-        let columnHeight = c2 ? need.columnC2(column) : need.columnC(column)
+        let columnHeight = c2 ? need.columnC2(column) : need.columnC(column) + (ratings ? S.ratingsRow : 0)
         let coverHeight = max(S.coverH * S.coverMin, min(coverWidth * S.coverH / S.coverW, columnHeight))
         let round = c2 && column < need.buttons
         let buttonsFit = column >= (round ? need.buttonsRoundSettings : need.buttons)
-        let fits = max(coverHeight, columnHeight + breath) + cueRoom <= areaHeight + 0.5 && buttonsFit
+        let fits = max(coverHeight, columnHeight + breath) + cueRoom <= areaHeight + 0.5 && buttonsFit && (!ratings || column >= need.ratings)
         return (OverviewHeaderFit(layout: layout, side: S.compactSide, cover: coverHeight * S.coverW / S.coverH, coverHeight: coverHeight,
-                                  column: column, roundSettings: round), fits)
+                                  column: column, roundSettings: round, ratings: ratings), fits)
     }
+    let rated = build(.c, ratings: true)
+    if rated.fits { return rated.fit }
     let c = build(.c)
     if c.fits { return c.fit }
     return build(.c2).fit

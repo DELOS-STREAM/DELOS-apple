@@ -106,7 +106,7 @@ extension OverviewHeaderFit {
         case .clamshell: S.clamshellCover
         }
         return OverviewHeaderFit(layout: .duo, side: side, cover: cover, coverHeight: cover * 1.5, column: width - cover - S.coverGap(shape), roundSettings: false,
-                                 duo: shape, indent: shape == .rail && width <= S.unfoldedWidth ? 0 : S.indent)
+                                 ratings: false, duo: shape, indent: shape == .rail && width <= S.unfoldedWidth ? 0 : S.indent)
     }
 }
 

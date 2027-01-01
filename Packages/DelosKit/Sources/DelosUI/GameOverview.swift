@@ -605,8 +605,8 @@ struct GameOverview: View {
           VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: stage.px(fit.compact ? OverviewSize.compactCoverGap : OverviewSize.coverGap)) {
                 OverviewCover(session: session)
-                // A compact header (C, C2) keeps the eyebrow, the title, the tags (C) and the buttons; the ratings and the stat row
-                // open the page as the glance strip (GameOverview.kt · Header, ``glance(_:)``)
+                // A compact header (C, C2) keeps the eyebrow, the title, the tags (C), the ratings where they fit (C) and the buttons;
+                // the rest opens the page as the glance strip (GameOverview.kt · Header, ``glance(_:)``)
                 // A breathing column (GameOverview.kt · Header, Patterns): the gaps above and below Play and App settings open while
                 // either has the focus, so the ratings, tags or title above and the stats below keep the focus air; its top stays
                 FocusColumn(gap: OverviewSpacing.headerGap, alignment: .leading) {
@@ -620,7 +620,7 @@ struct GameOverview: View {
                     if fit.layout != .c2 {
                         tags(data, popping: true).modifier(Rise(index: 1, delay: OverviewMotion.headerDelay, shown: session.shown))
                     }
-                    if !fit.compact {
+                    if fit.ratings {
                         ratings(content).modifier(Rise(index: 2, delay: OverviewMotion.headerDelay, shown: session.shown))
                     }
                     buttons(round: fit.roundSettings)
@@ -802,17 +802,17 @@ struct GameOverview: View {
         .textShadow(color: .black.opacity(0.6), radius: stage.px(4), y: stage.px(2), themed: true)
     }
 
-    /// The glance strip under a compact header (C, C2; audit P1 #9, Android GameOverview.kt `GlanceSection`): the ratings and the stat
-    /// row, the tags too on the shortest stages (C2). The ratings are its focus stop, so the D-pad passes through it on the way from Play
+    /// The glance strip under a compact header (C, C2; audit P1 #9, Android GameOverview.kt `GlanceSection`): the stat row, the
+    /// ratings where the header has no room for them, the tags too on the shortest stages (C2). Its first row is its focus stop, so the D-pad passes through it on the way from Play
     /// to About.
     private func glance(_ content: OverviewContent?) -> some View {
         let data = metadata.data(for: session.app)
         return VStack(alignment: .leading, spacing: stage.px(24)) {
             if layout.layout == .c2 { tags(data, popping: false) }
             OverviewFocusable(id: OverviewNavigation.glance, focus: session.focus, corner: 18, pad: 14, scale: 1) {
-                ratings(content)
+                if layout.ratings { stats(data) } else { ratings(content) }
             } action: {}
-            stats(data)
+            if !layout.ratings { stats(data) }
         }
     }
 
@@ -896,7 +896,9 @@ struct GameOverview: View {
     private func about(_ content: OverviewContent) -> some View {
         // The facts card stacks under the summary where the summary would get less than 640 beside it (OverviewSize.aboutStacked);
         // in a tablet's band beside the gallery it always does (GameOverview.kt · AboutSection, inBand)
-        let stacked = layout.band != nil || layout.compact && OverviewSize.aboutStacked(sectionWidth)
+        // As wide as its longest label needs: a phone's smallest text is larger than the design's ("DEVELOPE-R", 2027-01-01)
+        let factsWidth = max(OverviewSize.factsW, OverviewDuoMeasure.factsLeast(content.facts, stage: stage))
+        let stacked = layout.band != nil || layout.compact && OverviewSize.aboutStacked(sectionWidth, facts: factsWidth)
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(OverviewSize.aboutGap)))
             : AnyLayout(HStackLayout(alignment: .top, spacing: stage.px(OverviewSize.aboutGap)))
         let textSize = self.layout.duo == .rail ? OverviewDuoSize.summary : 28, lines = sectionWidth / textSize
@@ -935,7 +937,7 @@ struct GameOverview: View {
             if !content.facts.isEmpty, self.layout.duo == nil {
                 OverviewFocusable(id: OverviewNavigation.facts, focus: session.focus, corner: 34, pad: 8, scale: 1) {
                     FactsCard(facts: content.facts)
-                        .frame(width: stacked ? nil : stage.px(OverviewSize.factsW), alignment: .leading)
+                        .frame(width: stacked ? nil : stage.px(factsWidth), alignment: .leading)
                         .frame(maxWidth: stacked ? stage.px(OverviewSize.factsStackedMax) : nil, alignment: .leading)
                         .background(OverviewCard())
                 } action: {}
