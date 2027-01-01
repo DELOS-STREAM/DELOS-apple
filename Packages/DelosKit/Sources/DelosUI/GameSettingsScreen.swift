@@ -128,9 +128,9 @@ struct GameSettingsScreen: View {
                     } else if besideList {
                         // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
                         let panelWidth = SettingsFit.panelWidth(stage)
-                        list(paged, current: current)
-                            .environment(\.rowValueUnder, true)
-                            .frame(width: stage.px(stage.width - 2 * margin - panelWidth - SettingsFit.panelGap + 18))
+                        let listWidth = stage.width - 2 * margin - panelWidth - SettingsFit.panelGap + 18
+                        list(paged, current: current, narrow: listWidth - 2 * SettingsRowsRoom.side)
+                            .frame(width: stage.px(listWidth))
                             .padding(.leading, stage.px(margin - 18))
                             .tvFocusSection(alignment: .leading)
                             .padding(.bottom, stage.px(bottom))
@@ -296,7 +296,8 @@ struct GameSettingsScreen: View {
 
     // MARK: List
 
-    private func list(_ paged: PagedRows, current: SettingsSpot<SettingsTab>) -> some View {
+    /// [narrow]: how wide the rows of a narrow list are (``RowStack``).
+    private func list(_ paged: PagedRows, current: SettingsSpot<SettingsTab>, narrow: Double? = nil) -> some View {
         // Reached by the controller: the selected tab's rows only; the leaving tab's are drawn, never reached (``TabTurn``)
         let rows = paged.shown, reachable = current == spot ? rows : self.rows
         return ScrollView(.vertical, showsIndicators: false) {
@@ -319,13 +320,15 @@ struct GameSettingsScreen: View {
                     .rowPlace(row, stage)
                 }
             }
-            .padding(.horizontal, stage.px(18))
+            .padding(.horizontal, stage.px(SettingsRowsRoom.side))
             .padding(.top, stage.px(stage.duo == nil ? GameSettingsLayout.innerTop(stage.compact) : SettingsRowsRoom.top))
             .padding(.bottom, stage.px(SettingsRowsRoom.bottom))
             .focusDrivenScroll()
             .coordinateSpace(.named(SettingsListScroll.contentSpace))
             // A tab that is switched starts a new entrance
             .entranceScope()
+            // Inside the tab's identity: the rows of the tab before never hear how the new ones stand
+            .rowStack(paged.whole, width: narrow)
             .id(current)
         }
         .settingsListScroll(

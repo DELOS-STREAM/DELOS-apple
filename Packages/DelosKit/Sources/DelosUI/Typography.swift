@@ -40,17 +40,20 @@ public enum DelosFonts {
     /// ``mono(_:weight:)`` as a Core Text font, for measuring.
     static func monoFont(_ size: CGFloat, weight: Double = 400) -> CTFont { variable("JetBrains Mono", size, weight: weight) }
 
-    /// Figtree as a Core Text font at a weight of its variable axis, for measuring.
-    static func figtreeFont(_ size: CGFloat, weight: Double = 400) -> CTFont { variable("Figtree", size, weight: weight) }
+    /// Figtree as a Core Text font at a weight of its variable axis, for measuring; [tabular]: with figures of one width (`monospacedDigit`).
+    static func figtreeFont(_ size: CGFloat, weight: Double = 400, tabular: Bool = false) -> CTFont { variable("Figtree", size, weight: weight, tabular: tabular) }
 
     /// Unbounded as a Core Text font at a weight of its variable axis, for measuring.
     static func unboundedFont(_ size: CGFloat, weight: Double = 600) -> CTFont { variable("Unbounded", size, weight: weight) }
 
-    private static func variable(_ family: String, _ size: CGFloat, weight: Double) -> CTFont {
-        let attributes: [CFString: Any] = [
+    private static func variable(_ family: String, _ size: CGFloat, weight: Double, tabular: Bool = false) -> CTFont {
+        var attributes: [CFString: Any] = [
             kCTFontFamilyNameAttribute: family,
             kCTFontVariationAttribute: [NSNumber(value: 0x7767_6874): NSNumber(value: weight)],
         ]
+        if tabular {
+            attributes[kCTFontFeatureSettingsAttribute] = [[kCTFontFeatureTypeIdentifierKey: kNumberSpacingType, kCTFontFeatureSelectorIdentifierKey: kMonospacedNumbersSelector]]
+        }
         return CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes(attributes as CFDictionary), size, nil)
     }
 
@@ -86,6 +89,47 @@ public enum DelosFonts {
 
     static func symbol(_ size: CGFloat, filled: Bool) -> Font {
         .custom(filled ? "Phosphor-Fill" : "Phosphor", fixedSize: size)
+    }
+}
+
+/// The widths of Figtree's texts on one line as SwiftUI draws them, each text measured once for a size and a weight.
+@MainActor
+enum DrawnText {
+    struct Style: Hashable {
+        let size: CGFloat
+        var weight = 400.0
+        /// Figures of one width (`monospacedDigit`).
+        var tabular = false
+    }
+
+    private struct Key: Hashable { let text: String, style: Style }
+
+    private static var fonts: [Style: CTFont] = [:]
+    private static var widths: [Key: CGFloat] = [:]
+    /// More texts than the settings have at two interface sizes: the oldest sizes' go with all the others.
+    private static let most = 2000
+
+    /// The width of [text], points; [tracking] is added to each character, [displayScale]: pixels in a point.
+    static func width(_ text: String, _ style: Style, tracking: CGFloat = 0, displayScale: Double) -> CGFloat {
+        whole(natural(text, style) + tracking * CGFloat(text.count), displayScale: displayScale)
+    }
+
+    /// SwiftUI gives a text whole pixels. By the pixel's length, as it does: multiplied, a width that ends on a pixel is now and then rounded
+    /// to the one before.
+    static func whole(_ width: CGFloat, displayScale: Double) -> CGFloat {
+        let pixel = 1 / displayScale
+        return (width / pixel).rounded(.up) * pixel
+    }
+
+    private static func natural(_ text: String, _ style: Style) -> CGFloat {
+        let key = Key(text: text, style: style)
+        if let width = widths[key] { return width }
+        if widths.count >= most { (widths, fonts) = ([:], [:]) }
+        let font = fonts[style] ?? DelosFonts.figtreeFont(style.size, weight: style.weight, tabular: style.tabular)
+        fonts[style] = font
+        let width = DelosFonts.width(text, font)
+        widths[key] = width
+        return width
     }
 }
 

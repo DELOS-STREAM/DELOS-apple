@@ -178,9 +178,9 @@ struct PlateSurface: View {
 }
 
 /// Over the first row and under the last one in a settings list's content, stage pixels: room for the plate and its glow, and for the last row to come
-/// up from the faded edge.
+/// up from the faded edge. ``side``: the plate's room at both sides of the rows.
 enum SettingsRowsRoom {
-    static let top = 14.0, bottom = 140.0
+    static let top = 14.0, bottom = 140.0, side = 18.0
 }
 
 /// The rows of a settings list with the plate behind the focused one, which follows the focus by itself: a gliding plate

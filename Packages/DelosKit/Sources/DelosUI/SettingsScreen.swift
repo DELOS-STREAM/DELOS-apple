@@ -333,8 +333,11 @@ struct SettingsScreen: View {
         let (left, right) = SettingsHeaderLayout.edges(stage)
         let bottom = SettingsLayout.bottom(stage)
         let listTop = SettingsLayout.listTop(stage), tall = duo?.pose == .tall
+        // Where the dock leaves fewer than three whole rows the help stands beside a narrow list (SettingsFit)
+        let beside = compact && duo?.listAlone != true && SettingsFit.variant(stage, rowsTop: listTop + 14 + SettingsLayout.sectionHeading) == .beside
+        let narrow = beside ? SettingsFit.rowWidth(stage) : nil
         // On its own: the list grows by a row in each frame after it appears (``PacedRows``), the header and the help do not follow
-        let list = OwnReads { if listed { list(drawn, reachable: rows) } else { Color.clear } }
+        let list = OwnReads { if listed { list(drawn, reachable: rows, narrow: narrow) } else { Color.clear } }
         return ZStack(alignment: .topLeading) {
             // The header row (``SettingsHeader``): the title, the tabs and the search circle; the tabs give way while the circle has the focus
             SettingsHeader(
@@ -366,11 +369,11 @@ struct SettingsScreen: View {
                     .duoSwap()
             } else if compact {
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together;
-                // where the dock leaves fewer than three whole rows the help stands beside the list, the value rows stacked while any of
-                // them does not fit its name and its value on one line (SettingsFit, RowValueFit, RowStack)
-                if SettingsFit.variant(stage, rowsTop: listTop + 14 + SettingsLayout.sectionHeading) == .beside {
+                // or the help stands beside the list, the value rows stacked while any of them does not fit its name and its value on one
+                // line (SettingsFit, RowStack)
+                if beside {
                     HStack(alignment: .top, spacing: stage.px(SettingsFit.panelGap)) {
-                        list.environment(\.rowValueUnder, true)
+                        list
                         FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = shownForm.settings.ambientSettings, note = console?.kind.note] row in
                             DescriptionPanel(tab: tab, row: row, appearance: appearance, ambient: ambient, note: note, scope: row.flatMap(scopeLine))
                         }
@@ -468,8 +471,8 @@ struct SettingsScreen: View {
     private var listKey: AnyHashable { AnyHashable([AnyHashable(turn.shown), AnyHashable(duo?.listAlone)]) }
 
     /// The list of [rows] (the drawn tab's, ``TabTurn/shown``); the controller reaches only [reachable], the selected tab's rows:
-    /// the leaving tab's are drawn, never reached (``TabTurn``).
-    private func list(_ paged: PagedRows, reachable: [SettingRow]) -> some View {
+    /// the leaving tab's are drawn, never reached (``TabTurn``). [narrow]: how wide the rows of a narrow list are (``RowStack``).
+    private func list(_ paged: PagedRows, reachable: [SettingRow], narrow: Double?) -> some View {
         // The first rows now, the rest over the next frames (``PacedRows``)
         let rows = paged.shown
         let built = paced.built(listKey, total: rows.count) { rows.firstIndex { focus.focused == AnyHashable($0.id) } }
@@ -489,7 +492,7 @@ struct SettingsScreen: View {
                 }
             }
             // Room for the focused row's scale and glow, which the scroll view would cut
-            .padding(.horizontal, stage.px(18))
+            .padding(.horizontal, stage.px(SettingsRowsRoom.side))
             .padding(.top, stage.px(SettingsRowsRoom.top))
             .onGeometryChange(for: Double.self) { [k = stage.scale] in $0.size.height / k } action: { if duo?.pose == .tall { listHeight = $0 } }
             .padding(.bottom, stage.px(SettingsRowsRoom.bottom))
@@ -498,6 +501,8 @@ struct SettingsScreen: View {
             // A tab that is switched starts a new entrance (`rememberEntranceStagger(tab)`), its rows at their places' times
             // however many frames they are built after the list (``PacedRows``)
             .entranceScope(anchored: true)
+            // Inside the tab's identity: the rows of the tab before never hear how the new ones stand
+            .rowStack(paged.whole, width: narrow)
             .id(turn.shown)
         }
         .settingsListScroll(
@@ -1127,22 +1132,13 @@ struct SettingRowView: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
-    @Environment(\.rowValueUnder) private var rowValueUnder
     @Environment(\.rowStack) private var rowStack
     @Environment(\.rowCarriesHelp) private var rowCarriesHelp
-    /// A narrow row's width and its name's and value's natural widths, for ``RowValueFit/under(room:name:value:gap:)``.
-    @State private var rowWidth: CGFloat = 0
-    @State private var nameWidth: CGFloat = 0
-    @State private var valueWidth: CGFloat = 0
 
-    /// In a narrow list the row may stack with the rest of its list (``EnvironmentValues/rowValueUnder``, ``RowStack``): the name, the
-    /// value in a ``SelectorPill`` under it, the chips under the pill; a switch and an action's chevron stay at the right (Rows.kt `narrow`).
-    private var narrow: Bool {
-        switch row.value {
-        case .toggle, .action: false
-        default: rowValueUnder
-        }
-    }
+    /// In a narrow list the row may stack with the rest of its list (``RowStack``): the name, the value in a ``SelectorPill`` under it,
+    /// the chips under the pill; a switch and an action's chevron stay at the right (Rows.kt `narrow`).
+    private var narrow: Bool { rowStack != .wide && !row.value.wrapsName }
+    private var stacks: Bool { rowStack == .stacked && narrow }
 
     /// How the row's parts move with the focus where the focused row opens: all of it in the list's one movement (``SettingsPlateGeometry/opening``).
     private var opening: Animation? { reduceMotion ? nil : SettingsPlateGeometry.opening }
@@ -1214,35 +1210,12 @@ struct SettingRowView: View {
                 .duoTravel(row.element("icon"))
                 .frame(width: stage.cpx(compact ? RowValueFit.iconCompact : RowValueFit.icon), alignment: .leading)
                 // Stacked, the icon's ink keeps the row's inset from the left edge as the pill does from the right (Rows.kt `iconShift`)
-                .offset(x: narrow && (rowStack?.stacked ?? needsStack) ? -stage.px(RowValueFit.iconInk) : 0)
+                .offset(x: stacks ? -stage.px(RowValueFit.iconInk) : 0)
                 .modifier(Greyed(on: !row.enabled))
-            if narrow {
-                // One line while every value row of the list fits its name and its value on one line, else stacked (RowValueFit.under per
-                // row, RowStack per list; Android Rows.kt:463-508)
-                Group { if rowStack?.stacked ?? needsStack { stacked.erased() } else { beside.erased() } }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
-                    .background(alignment: .leading) {
-                        // The natural widths, measured as drawn (Android: the text measurer and the value's intrinsic width)
-                        HStack(spacing: 0) {
-                            name.fixedSize().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { nameWidth = $0 }
-                            valueLine(value).fixedSize().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { valueWidth = $0 }
-                        }
-                        .hidden()
-                        .environment(\.duoScene, nil)
-                    }
-                    .onChange(of: needsStack, initial: true) { _, now in rowStack?.report(row.id, need: now) }
-                    .onDisappear { rowStack?.leave(row.id) }
-                    .erased()
-            } else {
-                beside.erased()
-            }
+            // One line while every value row of the list fits its name and its value on one line, else stacked (RowStack; Android
+            // Rows.kt:463-508)
+            if stacks { stacked.erased() } else { beside.erased() }
         }
-    }
-
-    /// Whether this row has to stack at its width (``RowValueFit/under(room:name:value:gap:)``); before it is measured, no.
-    private var needsStack: Bool {
-        rowWidth > 0 && RowValueFit.under(room: rowWidth, name: nameWidth, value: valueWidth, gap: stage.cpx(RowValueFit.gap))
     }
 
     /// The chips, the name, the value at the right and the notes on one line (``RowBodyLayout``).
@@ -1282,10 +1255,10 @@ struct SettingRowView: View {
 
     /// The value with what stands before it: the benchmark's verdict on DELOS Pearl's switch and DELOS Tide's row (Rows.kt `status`,
     /// it keeps its colour) and a custom row's reset.
-    private func valueLine(_ content: some View) -> some View {
+    func valueLine(_ content: some View) -> some View {
         HStack(spacing: stage.cpx(RowValueFit.gap)) {
             if let note = row.gpuFit, StreamSettingsForm.showsGpuFitDot(row.id) { ToneDot(tone: note.state.tone).duoTravel(row.element("tone")) }
-            if RowResetButton.touch || narrow && (rowStack?.stacked ?? needsStack), row.customLine != nil, let onReset {
+            if RowResetButton.touch || stacks, row.customLine != nil, let onReset {
                 RowResetButton(focused: focused && row.enabled, onReset: onReset).duoTravel(row.element("reset"))
             }
             content.modifier(Greyed(on: !row.enabled))
@@ -1395,7 +1368,7 @@ struct SettingRowView: View {
     }
 
     /// The row's name: the label, a product name's subtitle.
-    private var name: some View {
+    var name: some View {
         VStack(alignment: .leading, spacing: stage.px(4)) {
             MarqueeLabel(text: row.label, active: focused)
                 .font(DelosFonts.figtree(stage.tpx(28), .semibold))
@@ -1416,7 +1389,7 @@ struct SettingRowView: View {
     /// SettingsScreen.kt:403 `danger`).
     private var danger: Bool { row.id == SettingKey.ignoreGpuFit.rawValue }
 
-    @ViewBuilder private var value: some View {
+    @ViewBuilder var value: some View {
         let arrows = focused ? colors.accent2Text : colors.text3
         switch row.value {
         case .toggle(let on):
@@ -2412,15 +2385,4 @@ private struct DangerRowTint: View {
         ], startPoint: .leading, endPoint: .trailing))
         .overlay(shape.strokeBorder(tint.opacity(0.45).color, lineWidth: stage.px(1.5)))
     }
-}
-
-extension EnvironmentValues {
-    /// A narrow list: its ``SettingRowView``s stack (the name, the value in a ``SelectorPill`` under it, the impact chips under the pill)
-    /// while any value row does not fit its name and its value on one line (``RowValueFit``, ``RowStack``); otherwise every value stays
-    /// beside its name, as in a wide list. A switch and an action's
-    /// chevron always stay at the right. The settings family sets it while its help panel stands beside a compact list (Android
-    /// `ui/Rows.kt · LocalRowValueUnder`, ``SettingsFit/Variant/beside``).
-    @Entry var rowValueUnder = false
-    /// The stacking of the settings list the row is in (``RowStack``; Android `ui/Rows.kt · LocalRowStack`); none outside a list.
-    @Entry var rowStack: RowStack? = nil
 }
