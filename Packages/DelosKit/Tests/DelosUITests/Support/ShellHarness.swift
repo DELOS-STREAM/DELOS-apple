@@ -148,8 +148,11 @@ struct HarnessRoot: View {
             OnScreenControlsPreview(profileID: fx.profiles.current?.id ?? "", onBack: { navigator.back() })
         case .streamMenuPreview:
             if let model = fx.actions.interfaceTest.streamMenu { StreamMenuPreview(focus: entry.focus, model: model, navigator: navigator) }
-        case .debugInfo:
-            DebugInfoScreen(profileID: fx.profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: nil, actions: fx.actions)
+        case .debugInfo, .hapticsTrial:
+            DebugInfoScreen(profileID: fx.profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: nil, actions: fx.actions,
+                            trial: entry.screen == .hapticsTrial ? fx.layers.feedback.map {
+                                HapticsTrial(feedback: $0, store: CueTuningStore(defaults: UserDefaults(suiteName: "ShellHarness.haptics")!))
+                            } : nil)
         case .reportCode(let code):
             ReportCodeScreen(code: code, focus: entry.focus) { navigator.back() }
         case .deviceBenchmark:

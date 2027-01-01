@@ -113,6 +113,19 @@ the same page as on an Android TV (`ReportNext`, `ReportCodeScreen`, both named 
 is not shown; the card's waits until a stream started meanwhile is over. The texts of the card and of the rows say this before anything
 is sent.
 
+### Interface haptics trial
+
+Settings → About → Diagnostics → **Interface haptics trial** (`DelosUI/HapticsTrial.swift`, drawn by `DebugInfoScreen`), beside Debug info, in an iPhone's Debug
+build only; English only.
+
+| Section | Rows |
+|---|---|
+| All cues | where the haptics go now; **Strength** (0–150 %); **Sharpness** (0–200 %); **Sound**; **Held direction** (a step, then the weaker run); **Back to the design** |
+| Cues | every cue: a press plays its sound and haptics, whatever the settings and controllers say, and opens its variants below it; the details list the taps as they play |
+
+A choice counts for the whole app at once and is kept in `UserDefaults` (`debug.cueHaptics`). Each change, and a start with a choice, writes one line to
+the diagnostic log: `CueHaptics: strength=… sharpness=… sound=… move=… select=…`.
+
 ## Crash capture and the report offer
 
 Markers in `Application Support/diagnostics` (on tvOS, `Caches/diagnostic-state`) (`DelosCore/DiagnosticsCrash.swift`):
@@ -195,6 +208,7 @@ The report service is used only when the build sets `DELOS_REPORTS_URL` (Info.pl
 | `DelosData/DiagnosticsIssue.swift`, `DiagnosticsUpload.swift` | draft address, upload, the choice between upload and save |
 | `DelosUI/DiagnosticsModel.swift` | start-up, device facts, export, toasts, `ProblemOffers` |
 | `DelosUI/DebugInfoScreen.swift`, `DebugRumbleLab.swift`, `DiagnosticsRows.swift` | Debug info |
+| `DelosUI/HapticsTrial.swift` | Interface haptics trial |
 | `DelosUI/ProblemOfferCard.swift` | the card |
 | `DelosData/ReportCode.swift`, `DelosUI/ReportCodeScreen.swift` | where a finished report goes on; the QR code page of an Apple TV |
 

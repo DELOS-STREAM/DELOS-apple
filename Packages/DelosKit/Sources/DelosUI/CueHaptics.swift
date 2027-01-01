@@ -14,28 +14,34 @@ protocol Rumbler: AnyObject {
 /// Where the interface haptics of a cue go (`CueHaptics`, CueHaptics.kt): every connected game controller that can vibrate
 /// ([controllers], asked on each cue), and the device itself ([device]) only when no such controller is there (owner,
 /// 2026-11-29: with a controller in hand the player feels the controller, not the device). Cues in ``noHaptics`` and the
-/// haptics switch off play nothing anywhere. Every output plays the same five feels (``CueHaptic``) as well as it can.
+/// haptics switch off play nothing anywhere. A controller plays the five feels (``CueHaptic``) as well as it can, the iPhone each cue's
+/// own pattern (``PhoneCuePlayer``).
 @MainActor
 final class CueHaptics {
     var enabled = true
-    private let device: @MainActor (CueHaptic) -> Void
+    private let device: @MainActor (Cue) -> Void
     private let controllers: @MainActor () -> [any Rumbler]
 
-    init(device: @escaping @MainActor (CueHaptic) -> Void, controllers: @escaping @MainActor () -> [any Rumbler]) {
+    init(device: @escaping @MainActor (Cue) -> Void, controllers: @escaping @MainActor () -> [any Rumbler]) {
         self.device = device
         self.controllers = controllers
     }
 
     func play(_ cue: Cue) {
-        let haptic = cue.haptic
-        guard enabled, haptic != .none else { return }
+        guard enabled else { return }
         let pads = controllers()
         if pads.isEmpty {
-            device(haptic)
+            // The device knows by itself which cues have a pattern
+            device(cue)
             return
         }
+        let haptic = cue.haptic
+        guard haptic != .none else { return }
         pads.forEach { $0.play(haptic) }
     }
+
+    /// A connected controller takes the haptics, not the device.
+    var onControllers: Bool { !controllers().isEmpty }
 
     /// Cues without a feel (`NO_HAPTICS`): undo (the toast's action), and what the app announces on its own (toasts, a
     /// controller coming or going, the end of a stream): a vibration there would feel like a press that did not happen.
@@ -46,9 +52,9 @@ final class CueHaptics {
     nonisolated static let doubleGapMilliseconds = 200
 }
 
-/// One tap of a cue's feel on Core Haptics (GameController pads, the iPhone's Taptic Engine): a transient tap, or with a
+/// One tap of a cue on Core Haptics (GameController pads, the iPhone's Taptic Engine): a transient tap, or with a
 /// [duration] a continuous one shaped by its [envelope].
-struct CueTap: Equatable {
+struct CueTap: Equatable, Sendable {
     var time: Double
     var intensity: Float
     var sharpness: Float
@@ -56,7 +62,7 @@ struct CueTap: Equatable {
     var envelope: Envelope = .flat
 
     /// How a continuous tap's strength (and a sweep's sharpness) moves over its duration.
-    enum Envelope: Equatable {
+    enum Envelope: Equatable, Sendable {
         /// Held as it is.
         case flat
         /// Full at the start, fading out: the ringing body of a click.
@@ -65,10 +71,35 @@ struct CueTap: Equatable {
         case swell
         /// Ramping up to full while the sharpness rises from dull to crisp: a sweep.
         case sweep
+        /// Growing from half to full, and easing off at the very end: the soft body under rising taps.
+        case rise
+        /// Sinking from full to less than half: the soft body under falling taps.
+        case fall
+
+        /// The strength over the tap (0...1 of its duration); empty: held.
+        var strength: [(at: Double, level: Float)] {
+            switch self {
+            case .flat: []
+            case .decay: [(0, 1), (1, 0.15)]
+            case .swell: [(0, 0.15), (0.7, 1), (1, 0)]
+            case .sweep: [(0, 0.4), (0.8, 1), (1, 0.6)]
+            case .rise: [(0, 0.5), (0.9, 1), (1, 0.7)]
+            case .fall: [(0, 1), (1, 0.4)]
+            }
+        }
+
+        /// The strength [fraction] of the way through the tap; after it, its last.
+        func level(at fraction: Double) -> Float {
+            let points = strength
+            guard let after = points.firstIndex(where: { $0.at >= fraction }) else { return points.last?.level ?? 1 }
+            guard after > 0 else { return points[after].level }
+            let from = points[after - 1], to = points[after]
+            return from.level + (to.level - from.level) * Float((fraction - from.at) / (to.at - from.at))
+        }
     }
 }
 
-/// The feels as Core Haptics taps, the same on both grips (``ControllerCueRumbler``, the iPhone's own haptics). They differ
+/// The feels as Core Haptics taps, the same on both grips (``ControllerCueRumbler``). They differ
 /// in length, rhythm, sharpness and envelope at once (owner, 2026-12-13: a bit stronger, and clearly different): a tick is
 /// one short, full, sharpest tap; a click a firm tap over a dull body that rings and fades (a two-stage thunk, 70 ms); a
 /// soft click a dull, gentle swell (180 ms, the longest and weakest); a double two buzzes (a sharp tap over a 50 ms
@@ -94,9 +125,14 @@ enum CueTaps {
     /// [haptic] as a pattern; nil for no feel.
     static func pattern(for haptic: CueHaptic) throws -> CHHapticPattern? {
         let taps = taps(for: haptic)
-        guard !taps.isEmpty else { return nil }
+        return taps.isEmpty ? nil : try pattern(taps)
+    }
+
+    /// [taps] as a pattern. A shaped tap's curve scales everything that plays while it runs, so a pattern shapes one tap at most,
+    /// and the transient taps over it are raised by what the curve takes from them.
+    static func pattern(_ taps: [CueTap]) throws -> CHHapticPattern {
         let events = taps.map { tap in
-            let parameters = [CHHapticEventParameter(parameterID: .hapticIntensity, value: tap.intensity),
+            let parameters = [CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity(of: tap, in: taps)),
                               CHHapticEventParameter(parameterID: .hapticSharpness, value: tap.sharpness)]
             return tap.duration > 0
                 ? CHHapticEvent(eventType: .hapticContinuous, parameters: parameters, relativeTime: tap.time, duration: tap.duration)
@@ -105,22 +141,22 @@ enum CueTaps {
         return try CHHapticPattern(events: events, parameterCurves: taps.flatMap(curves))
     }
 
-    /// The control curves that shape a continuous [tap] (``CueTap/Envelope``); a curve scales the strength (and shifts the
-    /// sharpness) of everything playing while it runs, so a feel shapes one continuous tap at most.
+    /// What [tap] asks for so that its own strength is felt under the curve of the shaped tap of [taps].
+    static func intensity(of tap: CueTap, in taps: [CueTap]) -> Float {
+        guard tap.duration == 0, let shaped = taps.first(where: { $0.envelope != .flat }), tap.time >= shaped.time else { return tap.intensity }
+        return min(tap.intensity / shaped.envelope.level(at: (tap.time - shaped.time) / shaped.duration), 1)
+    }
+
+    /// The control curves that shape a continuous [tap] (``CueTap/Envelope``).
     private static func curves(_ tap: CueTap) -> [CHHapticParameterCurve] {
-        func curve(_ parameter: CHHapticDynamicParameter.ID, _ points: [(Double, Float)]) -> CHHapticParameterCurve {
+        func curve(_ parameter: CHHapticDynamicParameter.ID, _ points: [(at: Double, level: Float)]) -> CHHapticParameterCurve {
             CHHapticParameterCurve(parameterID: parameter, controlPoints: points.map {
-                .init(relativeTime: tap.time + tap.duration * $0.0, value: $0.1)
+                .init(relativeTime: tap.time + tap.duration * $0.at, value: $0.level)
             }, relativeTime: 0)
         }
-        switch tap.envelope {
-        case .flat: return []
-        case .decay: return [curve(.hapticIntensityControl, [(0, 1), (1, 0.15)])]
-        case .swell: return [curve(.hapticIntensityControl, [(0, 0.15), (0.7, 1), (1, 0)])]
-        case .sweep:
-            return [curve(.hapticIntensityControl, [(0, 0.4), (0.8, 1), (1, 0.6)]),
-                    curve(.hapticSharpnessControl, [(0, -0.6), (1, 0.6)])]
-        }
+        guard tap.envelope != .flat else { return [] }
+        let strength = curve(.hapticIntensityControl, tap.envelope.strength)
+        return tap.envelope == .sweep ? [strength, curve(.hapticSharpnessControl, [(0, -0.6), (1, 0.6)])] : [strength]
     }
 }
 

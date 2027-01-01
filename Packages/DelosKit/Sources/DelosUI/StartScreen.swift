@@ -1959,7 +1959,7 @@ public struct DelosRoot: View {
         switch entry.screen {
         case .boot, .createProfile, .start, .profile, .devices, .pair, .pin, .pairCode, .home, .artwork, .appSettings: mainScreen(entry).erased()
         case .stream, .playStationStream: streamScreen(entry).erased()
-        case .playStationSettings, .playStationInternetSignIn, .playStationPair, .settings, .oscPreview, .streamMenuPreview, .debugInfo, .phoneKey, .reportCode, .tutorial,
+        case .playStationSettings, .playStationInternetSignIn, .playStationPair, .settings, .oscPreview, .streamMenuPreview, .debugInfo, .hapticsTrial, .phoneKey, .reportCode, .tutorial,
              .deviceBenchmark, .deviceDetails: pageScreen(entry).erased()
         #if DELOS_XBOX
         case .xbox, .xboxSettings, .xboxStream: xboxScreen(entry).erased()
@@ -2117,9 +2117,10 @@ public struct DelosRoot: View {
                 onBack: { feedback?.play(.back); go { navigator.back() } })
         case .streamMenuPreview:
             if let model = actions.interfaceTest.streamMenu { StreamMenuPreview(focus: entry.focus, model: model, navigator: navigator) }
-        case .debugInfo:
+        case .debugInfo, .hapticsTrial:
             DebugInfoScreen(
-                profileID: profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: feedback, actions: actions)
+                profileID: profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: feedback, actions: actions,
+                trial: entry.screen == .hapticsTrial ? feedback.map { HapticsTrial(feedback: $0) } : nil)
         case .phoneKey:
             PhoneKeyScreen(focus: entry.focus, artwork: actions.artwork, toasts: toasts, onBack: { go { navigator.back() } })
         case .reportCode(let code):

@@ -57,6 +57,8 @@ public enum Screen: Hashable, Sendable {
     /// The device, its displays and controllers, the diagnostic log and the vibration tests (`Screen.DebugInfo`: Settings → About
     /// → Debug info).
     case debugInfo
+    /// The interface haptics trial of an iPhone's debug build (``HapticsTrial``: Settings → About → Interface haptics trial).
+    case hapticsTrial
     /// The SteamGridDB key from a phone by a QR code (`Screen.PhoneKey`: Settings → Covers → Scan QR code).
     case phoneKey
     /// The uploaded log or the GitHub draft of [code] for the phone, on an Apple TV (`Screen.ReportCode`); back returns to where the
