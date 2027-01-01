@@ -361,20 +361,30 @@ private struct ScaleState: Equatable {
 struct RingSpinner: View {
     let size: Double
     var color: RGBA?
+    /// Turned by Core Animation (``SpinnerLayer``), not by a timeline, whose every step is a SwiftUI update of the whole window; never inside
+    /// a layer effect, which cannot show a platform view.
+    var layered = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.covered) private var asleep
+    /// Seconds a turn takes, and the arc's share of the ring.
+    static let period = 0.9
+    static let arc = 100.0 / 360
 
     var body: some View {
         let ink = (color ?? colors.accent).color
         let stroke = stage.px(size * 0.12)
-        TimelineView(.ambient(paused: asleep)) { context in
-            let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9 * 360
-            ZStack {
-                Circle().inset(by: stroke / 2).stroke(ink.opacity(0.25), lineWidth: stroke)
-                Circle().inset(by: stroke / 2).trim(from: 0, to: 100.0 / 360)
-                    .stroke(ink, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
-                    .rotationEffect(.degrees(turn))
+        ZStack {
+            Circle().inset(by: stroke / 2).stroke(ink.opacity(0.25), lineWidth: stroke)
+            if layered {
+                SpinnerLayer(color: color ?? colors.accent, lineWidth: stroke)
+            } else {
+                TimelineView(.ambient(paused: asleep)) { context in
+                    let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period) / Self.period * 360
+                    Circle().inset(by: stroke / 2).trim(from: 0, to: Self.arc)
+                        .stroke(ink, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
+                        .rotationEffect(.degrees(turn))
+                }
             }
         }
         .frame(width: stage.px(size), height: stage.px(size))

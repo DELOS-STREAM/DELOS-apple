@@ -57,6 +57,7 @@ import UniformTypeIdentifiers
 ///   -DelosDemoCovers <folder>           covers for the demo's apps: <app id>.jpg in that folder (a simulator reads the Mac's files)
 ///   -DelosDemoLibraryDelay <seconds>    the PC's apps come this long after the start (the library still loads when Home shows)
 ///   -DelosDemoInput controller|touch|keyboard|pointer   the kind of input the hints and the back arrow start with (controller: a pad counts as connected)
+///   -DelosDemoKeepArt YES               the games' pictures stay for the next start (else they are downloaded at every start, from the demo itself)
 ///   -DelosDemoProblem YES               the offer to report a crash of the last run (``ProblemOfferCard``) over the first screen
 ///   -DelosMuteMedia YES                 every trailer of the overview starts muted and the interface cues are silent: simulators stay silent
 enum DemoHarness {
@@ -91,7 +92,10 @@ enum DemoHarness {
     }
 
     @MainActor static func artwork() -> ArtworkStore {
-        let dir = FileManager.default.temporaryDirectory.appending(path: "delos-demo-art-\(UUID().uuidString)", directoryHint: .isDirectory)
+        // -DelosDemoKeepArt YES: the pictures stay for the next start, so a measurement does not run beside their download
+        let dir = UserDefaults.standard.bool(forKey: "DelosDemoKeepArt")
+            ? URL.cachesDirectory.appending(path: "delos-demo-art", directoryHint: .isDirectory)
+            : FileManager.default.temporaryDirectory.appending(path: "delos-demo-art-\(UUID().uuidString)", directoryHint: .isDirectory)
         let defaults = UserDefaults(suiteName: "delos-demo-art-\(UUID().uuidString)")!
         return ArtworkStore(secrets: Secrets(), defaults: defaults, matches: dir,
                             cache: DiskCache(directory: dir.appending(path: "cache"), budget: 256 << 20, maxEntryBytes: 32 << 20),
@@ -230,6 +234,10 @@ enum DemoHarness {
             navigator.openHome(hostID: hostID)
             navigator.openFromNavigation(.settings, focus: SettingsScreen.firstRow(.about))
             navigator.push(.debugInfo)
+        case "hapticstrial":
+            navigator.openHome(hostID: hostID)
+            navigator.openFromNavigation(.settings, focus: SettingsScreen.firstRow(.about))
+            navigator.push(.hapticsTrial)
         case "pair": navigator.push(.pair, focus: "address")
         // Start without the welcome (with -DelosPSPreview find / account / pin: the PlayStation pairing steps over it)
         case "startscreen": navigator.reset(to: .start, focus: actions.startFocus())

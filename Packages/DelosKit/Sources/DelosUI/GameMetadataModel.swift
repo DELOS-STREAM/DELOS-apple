@@ -13,8 +13,8 @@ import SwiftUI
 final class GameMetadataModel {
     @ObservationIgnored let store: MetadataStore
     let enabled: Bool
-    /// The state of each game by its literal title key; games not asked for yet have none.
-    private(set) var states: [String: GameMetadataState] = [:]
+    /// The state of each game by its literal title key; games not asked for yet have none. Each game is observed on its own.
+    @ObservationIgnored let states = KeyedValues<GameMetadataState>()
     /// Titles looked up in this session: a game is asked for once, the store decides from its cache and policy.
     @ObservationIgnored private var asked: Set<String> = []
     /// Games being looked up: how far the largest batch is (the library's refresh, or the one game a lookup or a choice is

@@ -16,6 +16,8 @@ import AppKit
 /// tests (``DebugRumbleLab``), the on-screen controls' preview and every connected controller. The panel on the right shows the
 /// focused row's description and its technical details; on a compact stage it is a dock under the list.
 ///
+/// The interface haptics trial (``HapticsTrial``) is this screen with the trial's rows only.
+///
 /// Controller: up and down move between the rows, left and right change a slider or switch, A runs the row, B goes back.
 /// Touch: a tap focuses a row, a tap on the focused row runs it; a row that only runs something runs at once.
 struct DebugInfoScreen: View {
@@ -24,6 +26,8 @@ struct DebugInfoScreen: View {
     let navigator: Navigator
     let feedback: Feedback?
     let actions: ShellActions
+    /// The rows of the trial page; nil: Debug info.
+    @State private var trial: HapticsTrial?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.duo) private var duo
@@ -38,10 +42,23 @@ struct DebugInfoScreen: View {
     @State private var rendererRowFrame = CGRect.zero
     private static let rendererSpace = "debug-info-renderer"
 
+    init(profileID: String, focus: FocusModel, navigator: Navigator, feedback: Feedback?, actions: ShellActions,
+         trial: HapticsTrial? = nil) {
+        self.profileID = profileID
+        self.focus = focus
+        self.navigator = navigator
+        self.feedback = feedback
+        self.actions = actions
+        _trial = State(initialValue: trial)
+    }
+
+    private var title: String { trial == nil ? L("debug_title") : HapticsTrial.title }
+
     private var export: DiagnosticsExport { diagnostics.export }
     private var diagnostics: DiagnosticsActions { DiagnosticsActions(actions: actions) }
 
     private var rows: [DebugRow] {
+        if let trial { return trial.rows() }
         let all = deviceRows + displayRows + diagnosticRows + (lab?.rows() ?? []) + oscRows
         // The lab's controllers come after the on-screen controls, as on Android: the sections in their order, each row kept in place
         return DebugSection.allCases.flatMap { section in all.filter { $0.section == section } }
@@ -63,7 +80,7 @@ struct DebugInfoScreen: View {
             .screenModal(rendererPopup?.focus)
             .onAppear {
                 navigator.takeInput(focus) { command in capture(command) }
-                if lab == nil { lab = DebugRumbleLab(profileID: profileID, toasts: actions.toasts) }
+                if trial == nil, lab == nil { lab = DebugRumbleLab(profileID: profileID, toasts: actions.toasts) }
                 // The first row, every time the screen opens (Android's first-row request): the rows register their frames
                 // before this runs, and the first one to report would otherwise keep the focus, possibly far down the list. Back
                 // from a screen over this one (a log's QR code) the focus is on the row that opened it
@@ -72,10 +89,11 @@ struct DebugInfoScreen: View {
             .onDisappear {
                 navigator.releaseInput(focus)
                 lab?.stopAll()
+                trial?.stop()
             }
-            .task(id: reportRun) { report = await export.report() }
+            .task(id: reportRun) { if trial == nil { report = await export.report() } }
             // A continuous test repeats until it is cancelled, so it must not go on while the app is in the background
-            .onChange(of: scenePhase) { _, now in if now != .active { lab?.stopAll() } }
+            .onChange(of: scenePhase) { _, now in if now != .active { lab?.stopAll(); trial?.stop() } }
             .onChange(of: focus.focused, initial: true) {
                 updateHints()
             }
@@ -205,6 +223,7 @@ struct DebugInfoScreen: View {
             feedback?.play(.error)
             return
         }
+        if let trial { return trial.activate(row.id) }
         switch row.id {
         case RendererChoice.rowID:
             feedback?.play(.open)
@@ -265,7 +284,7 @@ struct DebugInfoScreen: View {
             guard row.enabled else { return true }
             switch row.value {
             case .slider, .toggle:
-                if lab?.step(row.id, by: command == .right ? 1 : -1) == true { feedback?.play(row.value.changeCue) }
+                if step(row, by: command == .right ? 1 : -1) { feedback?.play(row.value.changeCue) }
             default: break
             }
             // Left and right never leave the row
@@ -278,12 +297,17 @@ struct DebugInfoScreen: View {
         }
     }
 
+    /// Left or right on [row]'s slider or switch; true when its value changed.
+    private func step(_ row: DebugRow, by direction: Int) -> Bool {
+        (trial?.step(row.id, by: direction) ?? lab?.step(row.id, by: direction)) == true
+    }
+
     private func tapped(_ row: DebugRow, wasFocused: Bool) {
         switch RowTouch.of(row.value, wasFocused: wasFocused, enabled: row.enabled, canPopup: row.id == RendererChoice.rowID) {
         case .focusOnly: feedback?.play(.move)
         case .pick: activate(row)
         case .activate:
-            if case .toggle = row.value { feedback?.play(.toggle) } else { feedback?.play(.open) }
+            if case .toggle = row.value { feedback?.play(.toggle) } else if !HapticsTrial.playsItself(row.id) { feedback?.play(.open) }
             activate(row)
         case .error: feedback?.play(.error)
         case .adjust, .none: break
@@ -301,7 +325,7 @@ struct DebugInfoScreen: View {
         let bottom = SettingsLayout.bottom(stage)
         let listTop = compact ? DebugLayout.compactListTop(stage) : top + DebugLayout.titleToList
         return ZStack(alignment: .topLeading) {
-            Text(L("debug_title"))
+            Text(title)
                 .font(DelosFonts.unbounded(stage.tpx(46)))
                 .foregroundStyle(colors.text.color)
                 .duoTravel("title")
@@ -351,8 +375,8 @@ struct DebugInfoScreen: View {
 
     /// What iPhone Duo's panel says: the focused row's whole value, its description and its details, in the place of the dock.
     private var duoHelp: DuoHelp {
-        guard let row = focusedRow else { return DuoHelp(id: "debug", icon: Symbols.info, place: L("settings_tab_about"), title: L("debug_title"), about: L("debug_panel_default")) }
-        var help = DuoHelp.row(row.settingRow(note: false), tab: L("debug_title"), foot: L("debug_panel_default"))
+        guard let row = focusedRow else { return DuoHelp(id: "debug", icon: Symbols.info, place: L("settings_tab_about"), title: title, about: L("debug_panel_default")) }
+        var help = DuoHelp.row(row.settingRow(note: false), tab: title, foot: L("debug_panel_default"))
         help.details = row.details
         return help
     }
@@ -377,7 +401,12 @@ struct DebugInfoScreen: View {
                             row: row.settingRow(note: !beside && duo?.side == nil && duo?.pose != .tall), focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
                             onSlide: { value in
                                 focus.focus(AnyHashable(row.id))
-                                lab?.slide(row.id, to: value)
+                                if let trial {
+                                    // The drag is felt as it goes, at the strength it sets
+                                    if trial.slide(row.id, to: value) { feedback?.play(.step) }
+                                } else {
+                                    lab?.slide(row.id, to: value)
+                                }
                             },
                             onStep: { direction in
                                 focus.focus(AnyHashable(row.id))
@@ -385,7 +414,7 @@ struct DebugInfoScreen: View {
                                     feedback?.play(.error)
                                     return
                                 }
-                                if lab?.step(row.id, by: direction) == true { feedback?.play(row.value.changeCue) }
+                                if step(row, by: direction) { feedback?.play(row.value.changeCue) }
                             })
                     }
                     .id(row.id)

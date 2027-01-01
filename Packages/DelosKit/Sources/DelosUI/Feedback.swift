@@ -3,6 +3,7 @@ import CoreHaptics
 import DelosCore
 import Foundation
 import OSLog
+import Synchronization
 #if os(iOS)
 import UIKit
 #endif
@@ -15,7 +16,7 @@ public enum Cue: String, CaseIterable, Sendable {
     case streamStart = "stream_start", streamEnd = "stream_end"
     case menuOpen = "menu_open", menuClose = "menu_close"
 
-    /// The cue's feel on every haptic output (`Cue.haptic`, CueHaptics.kt): a move is a tick, going back a soft click,
+    /// The cue's feel on a controller (`Cue.haptic`, CueHaptics.kt; the iPhone plays ``CuePatterns``): a move is a tick, going back a soft click,
     /// switching tabs a swipe, an error a double, everything else that buzzes a click.
     var haptic: CueHaptic {
         switch self {
@@ -29,7 +30,7 @@ public enum Cue: String, CaseIterable, Sendable {
     }
 }
 
-/// The five feels of the interface haptics (owner, 2026-12-13), one vocabulary every haptic output renders in its own
+/// The five feels of the interface haptics (owner, 2026-12-13), one vocabulary every controller renders in its own
 /// way, the same on both grips (`CueHaptic`, CueHaptics.kt): a tick (short and crisp), a click (fuller), a soft click
 /// (softer and deeper), a double (two taps) and a swipe (a short soft sweep).
 enum CueHaptic: Equatable, CaseIterable { case none, tick, click, soft, double, swipe }
@@ -67,30 +68,59 @@ public final class Feedback {
     public var soundsEnabled = true
     public var hapticsEnabled: Bool {
         get { haptics.enabled }
-        set { haptics.enabled = newValue }
+        set {
+            haptics.enabled = newValue
+            if newValue { phone?.prepare() }
+        }
     }
 
     private let sounds: any CueSoundPlaying
     private var focusSilenced = true
+    /// The iPhone's own haptics; nil where there is no Taptic Engine (an iPad, an Apple TV, a Mac): nothing plays.
+    private let phone: PhoneCuePlayer?
+    /// The trial page's choice, in a debug build only; else the defaults.
+    private(set) var tuning = CueTuning()
+    /// When a held direction last repeated a command (``directionRepeated()``).
+    private var repeatedAt = -Double.infinity
     #if os(iOS)
-    /// The iPhone's Taptic Engine (an iPad has none: nothing plays).
-    private let taptic = CueTapPlayer(label: "the device") {
-        CHHapticEngine.capabilitiesForHardware().supportsHaptics ? try? CHHapticEngine() : nil
-    }
+    private var activeObserver: (any NSObjectProtocol)?
     #endif
     /// Each cue's haptics: on every connected controller that can vibrate, else on the device (``CueHaptics``).
     private var haptics: CueHaptics!
 
     public init() {
         sounds = MediaCueSounds()
+        if AboutSetting.debugBuild { tuning = CueTuningStore().load() }
+        #if os(iOS)
+        phone = CHHapticEngine.capabilitiesForHardware().supportsHaptics ? PhoneCuePlayer(tuning: tuning) { try TapticCueEngine() } : nil
+        #else
+        phone = nil
+        #endif
         let pads = ControllerCueRumblers()
-        haptics = CueHaptics(device: { [weak self] in self?.deviceHaptic($0) }, controllers: { pads.current() })
+        haptics = CueHaptics(device: { [weak self] in self?.playOnPhone($0) }, controllers: { pads.current() })
+        if tuning != CueTuning() { logTuning() }
+        #if os(iOS)
+        // The system stops the engine in the background: it runs again before the first press
+        activeObserver = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.hapticsEnabled else { return }
+                self.phone?.prepare()
+            }
+        }
+        #endif
     }
 
-    init(sounds: any CueSoundPlaying, controllers: @escaping @MainActor () -> [any Rumbler] = { [] }) {
+    init(sounds: any CueSoundPlaying, phone: PhoneCuePlayer? = nil, controllers: @escaping @MainActor () -> [any Rumbler] = { [] }) {
         self.sounds = sounds
-        haptics = CueHaptics(device: { [weak self] in self?.deviceHaptic($0) }, controllers: controllers)
+        self.phone = phone
+        haptics = CueHaptics(device: { [weak self] in self?.playOnPhone($0) }, controllers: controllers)
     }
+
+    #if os(iOS)
+    isolated deinit {
+        if let activeObserver { NotificationCenter.default.removeObserver(activeObserver) }
+    }
+    #endif
 
     /// The next focus change is not announced: the first focus of a screen is silent, like in the prototype.
     public func silenceNextFocus() {
@@ -118,16 +148,53 @@ public final class Feedback {
 
     public func play(_ cue: Cue, haptics: Bool = true) {
         playedCount += 1
-        if soundsEnabled, !Self.debugMuted { sounds.play(cue) }
+        if soundPlays { sounds.play(cue) }
         if haptics { self.haptics.play(cue) }
     }
 
-    /// The device's own haptics for [haptic] (``CueTaps`` on the Taptic Engine; only iPhone has one).
-    private func deviceHaptic(_ haptic: CueHaptic) {
-        #if os(iOS)
-        taptic.play(haptic)
-        #endif
+    /// A held direction sends its command again: the move or step it makes now is a weaker one on the iPhone.
+    func directionRepeated() { repeatedAt = ProcessInfo.processInfo.systemUptime }
+
+    /// How long after a repeated command its move may come: some lists announce the focus with the next drawing.
+    private static let repeatWindow = 0.1
+
+    private var soundPlays: Bool { soundsEnabled && tuning.sound && !Self.debugMuted }
+
+    private func playOnPhone(_ cue: Cue) {
+        phone?.play(cue, repeating: ProcessInfo.processInfo.systemUptime - repeatedAt < Self.repeatWindow,
+                    delay: soundPlays ? Self.hapticDelay(soundLatency: sounds.latency) : 0)
     }
+
+    /// The haptics wait for the sound to leave the speaker, so both are one event. A wireless headphone's sound comes too late for
+    /// that: the press is felt at once.
+    nonisolated static func hapticDelay(soundLatency: Double) -> Double { soundLatency <= 0.06 ? max(soundLatency, 0) : 0 }
+
+    // MARK: The trial page (``HapticsTrial``)
+
+    enum HapticsOutput { case phone, controller, off, none }
+
+    /// Where the interface's haptics go now.
+    var hapticsOutput: HapticsOutput {
+        if !hapticsEnabled { return .off }
+        if haptics.onControllers { return .controller }
+        return phone == nil ? .none : .phone
+    }
+
+    /// Plays [cue] on the iPhone whatever the settings and the controllers say, with its sound unless the trial turned it off.
+    func audition(_ cue: Cue, repeating: Bool = false) {
+        playedCount += 1
+        let sound = tuning.sound && !Self.debugMuted
+        if sound { sounds.play(cue) }
+        phone?.play(cue, repeating: repeating, delay: sound ? Self.hapticDelay(soundLatency: sounds.latency) : 0)
+    }
+
+    /// The whole app plays as [tuning] says from now on.
+    func tune(_ tuning: CueTuning) {
+        self.tuning = tuning
+        phone?.tune(tuning)
+    }
+
+    func logTuning() { DiagLog.i("CueHaptics", tuning.logLine) }
 
     /// DEBUG only: `-DelosMuteMedia YES` keeps simulator runs silent (no interface cues).
     #if DEBUG
@@ -140,6 +207,12 @@ public final class Feedback {
 
 protocol CueSoundPlaying: Sendable {
     func play(_ cue: Cue)
+    /// From asking for a cue until it is heard, in seconds.
+    var latency: Double { get }
+}
+
+extension CueSoundPlaying {
+    var latency: Double { 0 }
 }
 
 /// WAVs decode once, off the main actor. A bounded voice pool mixes cues without cutting off a popup's closing tail
@@ -154,6 +227,8 @@ final class MediaCueSounds: CueSoundPlaying, @unchecked Sendable {
     private var selection = CueTakeSelection()
     private var random = SystemRandomNumberGenerator()
     private var repeatGuard = CueRepeatGuard()
+    private let heardAfter = Mutex(0.0)
+    var latency: Double { heardAfter.withLock { $0 } }
 
     init() {
         queue.async { [self] in
@@ -203,7 +278,10 @@ final class MediaCueSounds: CueSoundPlaying, @unchecked Sendable {
             guard repeatGuard.accepts(cue, at: requestedAt), let takes = buffers[cue], !voices.isEmpty else { return }
             do {
                 try configureSession(activate: true)
-                if !engine.isRunning { try engine.start() }
+                if !engine.isRunning {
+                    try engine.start()
+                    measureLatency()
+                }
                 let now = ProcessInfo.processInfo.systemUptime
                 let index = busyUntil.firstIndex(where: { $0 <= now })
                     ?? busyUntil.indices.min(by: { busyUntil[$0] < busyUntil[$1] })!
@@ -218,6 +296,14 @@ final class MediaCueSounds: CueSoundPlaying, @unchecked Sendable {
                 Self.logger.error("Interface audio playback failed: \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    /// The engine starts anew on every other route (the speaker, a headphone), so this stays true.
+    private func measureLatency() {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        heardAfter.withLock { $0 = session.outputLatency + session.ioBufferDuration }
+        #endif
     }
 
     private func configureSession(activate: Bool) throws {

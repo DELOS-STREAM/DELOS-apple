@@ -1320,11 +1320,6 @@ public struct DelosRoot: View {
     /// The side the volume dial and what lies over a stream's video take their palette from (`PlatformSide.kt · videoColors`): the stream's own, else
     /// the one shown.
     private var videoSide: PlatformSide { .overVideo(stream: streamSide, shown: side.preview) }
-    /// The PC library's artwork and metadata on their way; the cloud's covers have nothing to do with it.
-    private var libraryProgress: (progress: ShellProgress, label: String)? {
-        guard !navigator.current.isXboxCloud else { return nil }
-        return ShellProgress.shown(artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress)
-    }
     /// Its dark colors in either theme.
     private var videoColors: DelosColors { videoSide.colors(appearance, dark: true) }
     /// The next start's tunnel is made ready while the player looks around, never when he starts something (Shell.kt:563-570).
@@ -1495,7 +1490,7 @@ public struct DelosRoot: View {
                     MacUpdateHost(router: router)
                     #endif
                     // Downloading artwork or looking up metadata: above the button hints on every screen (`ArtworkProgressBar`)
-                    ShellProgressPill(shown: libraryProgress)
+                    LibraryProgress(artwork: actions.artwork, metadata: metadata) { ShellProgressPill(shown: navigator.current.isXboxCloud ? nil : $0) }
                         // iPhone Duo: over the hints, in the clamshell too; what is open there has its place
                         .duoLayer { $0.lower ?? $0.layer }
                         .opacity(duo != nil && (librarySheetOpen || sideMenu != nil || layers.isOpen) ? 0 : 1)
@@ -1965,7 +1960,7 @@ public struct DelosRoot: View {
         switch entry.screen {
         case .boot, .createProfile, .start, .profile, .devices, .pair, .pin, .pairCode, .home, .artwork, .appSettings: mainScreen(entry).erased()
         case .stream, .playStationStream: streamScreen(entry).erased()
-        case .playStationSettings, .playStationInternetSignIn, .playStationPair, .settings, .oscPreview, .streamMenuPreview, .debugInfo, .phoneKey, .reportCode, .tutorial,
+        case .playStationSettings, .playStationInternetSignIn, .playStationPair, .settings, .oscPreview, .streamMenuPreview, .debugInfo, .hapticsTrial, .phoneKey, .reportCode, .tutorial,
              .deviceBenchmark, .deviceDetails: pageScreen(entry).erased()
         #if DELOS_XBOX
         case .xbox, .xboxSettings, .xboxStream: xboxScreen(entry).erased()
@@ -2030,10 +2025,12 @@ public struct DelosRoot: View {
         case .pairCode(let hostID, let code):
             pinScreen(hostID: hostID, code: code, entry: entry)
         case .home(let hostID):
-            KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus), filling: libraryProgress != nil) {
-                HomeScreen(hostID: hostID, focus: entry.focus, actions: actions).equatable()
+            LibraryProgress(artwork: actions.artwork, metadata: metadata) { progress in
+                KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus), filling: progress != nil) {
+                    HomeScreen(hostID: hostID, focus: entry.focus, actions: actions).equatable()
+                }
+                .equatable()
             }
-            .equatable()
         case .artwork(let hostID, let appID):
             if let app = hosts.apps[hostID]?.first(where: { $0.id == appID }) {
                 ArtworkScreen(hostID: hostID, app: app, focus: entry.focus, navigator: navigator, actions: actions)
@@ -2121,9 +2118,10 @@ public struct DelosRoot: View {
                 onBack: { feedback?.play(.back); go { navigator.back() } })
         case .streamMenuPreview:
             if let model = actions.interfaceTest.streamMenu { StreamMenuPreview(focus: entry.focus, model: model, navigator: navigator) }
-        case .debugInfo:
+        case .debugInfo, .hapticsTrial:
             DebugInfoScreen(
-                profileID: profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: feedback, actions: actions)
+                profileID: profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: feedback, actions: actions,
+                trial: entry.screen == .hapticsTrial ? feedback.map { HapticsTrial(feedback: $0) } : nil)
         case .phoneKey:
             PhoneKeyScreen(focus: entry.focus, artwork: actions.artwork, toasts: toasts, onBack: { go { navigator.back() } })
         case .reportCode(let code):

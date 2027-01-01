@@ -1,3 +1,4 @@
+import DelosData
 import SwiftUI
 
 /// How far a run over many games is: [done] of [total] (`ArtworkProgress` of DELOS for Android).
@@ -49,7 +50,7 @@ struct ShellProgressPill: View {
         let shape = RoundedRectangle(cornerRadius: stage.px(26))
         return VStack(spacing: stage.px(12)) {
             HStack(spacing: stage.px(14)) {
-                RingSpinner(size: 28, color: colors.accent2)
+                RingSpinner(size: 28, color: colors.accent2, layered: true)
                 Text(label)
                     .font(DelosFonts.figtree(stage.tpx(22), .semibold))
                     .foregroundStyle(colors.text.color)
@@ -75,5 +76,16 @@ struct ShellProgressPill: View {
         .frame(width: stage.px(stage.duo == nil ? 620 : min(620, stage.width - stage.railWidth - 2 * Duo.margin)))
         .background(GlassShape(shape, tint: colors.surface3, role: .panel))
         .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+    }
+}
+
+/// Reads the PC library's artwork and metadata on their way for [content]: each game that arrives draws this view again, not the root.
+struct LibraryProgress<Content: View>: View {
+    let artwork: ArtworkStore
+    let metadata: GameMetadataModel
+    @ViewBuilder let content: ((progress: ShellProgress, label: String)?) -> Content
+
+    var body: some View {
+        content(ShellProgress.shown(artwork: artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress))
     }
 }

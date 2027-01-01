@@ -2601,7 +2601,7 @@ Preparation and audio-session calls run on a dedicated serial queue, never on th
 the playback category with mixing outside a stream; an existing playback category and the stream's
 moviePlayback mode are preserved. UI cues never deactivate the shared session.
 The media volume controls sound; the ring/silent switch does not select the playback policy.
-Interface sounds and haptics have independent toggles. Every cue that buzzes has one of five feels (`CueHaptic`,
+Interface sounds and haptics have independent toggles. On a controller every cue that buzzes has one of five feels (`CueHaptic`,
 Android's `CueHaptic` in `CueHaptics.kt`; owner, 2026-12-13), one vocabulary every output renders as well as it can and
 always the same on both grips, and differing in length, rhythm, pitch and envelope at once (owner, 2026-12-13: a bit
 stronger, and clearly different): a tick for moves, steps and menus opening or closing (very short, sharp and high), a
@@ -2621,9 +2621,8 @@ at about 187 and 303 Hz (about 15 ms); a click two frames, a full 131 Hz attack 
 into the second frame and fades; a soft click three frames at 47 Hz swelling up to code 48 and back; an error's buzz one
 full frame of 76 and 131 Hz, twice; a swipe two frames rising from 76 to 303 Hz while the strength ramps up; on a V3 Pro
 as many frames of rumble at the heavy frequency (`RazerHaptics.clickLevels`); its GameController motors do nothing and
-are skipped), and the Interface haptics row shows with it; and to the device's own Taptic Engine (iPhone; the same `CueTaps`
-on a haptics-only `CHHapticEngine`) only when no such controller is connected. Undo, toasts, a controller coming or going
-and the end of a
+are skipped), and the Interface haptics row shows with it; and to the iPhone's own Taptic Engine ([below](#haptics-of-the-iphone))
+only when no such controller is connected. Undo, toasts, a controller coming or going and the end of a
 stream never buzz. Limit, as against Android's f6cb0ddf6: a wired DualSense gets interface haptics only where the
 system offers it as a controller with haptics; Android's burst on its voice coils through the controller's USB audio
 interface has no counterpart here, because an iOS app has one audio output route (`AVAudioSession`), so playing on the
@@ -2637,6 +2636,31 @@ error on wake timeout, select on arrival and back on cancellation.
 `FeedbackTests`, `CueHapticsTests`, `PolishFeedbackTests` and `ConnectFlowTests` cover suppression, de-duplication,
 haptics routing and flow cues.
 Physical-device media volume, silent-switch behavior, first-cue latency and mixing with a real stream are not verified.
+
+### Haptics of the iPhone
+
+The iPhone's vibration follows each cue's sound: one tap where the sound has one, two where it has two, brighter or duller with it.
+
+- **Patterns** (`CuePatterns`): data, measured from the sound files: a transient tap at each onset, its strength from the sound's
+  envelope (at most 0.65 of full), its sharpness from the brightness. A cue has one or more variants (`CueVariant`); the first is the app's.
+  A swell adds one soft continuous body under the taps. Its control curve scales everything that plays, so `CueTaps.pattern` raises the
+  taps over it by what the curve takes, and the body lasts from the pattern's start past its last tap. A sound that changes its onsets needs new times:
+  `CuePatternTests` compares them with the files.
+- **One cue at a time** (`CueVoice`): a new cue ends what is left of the last. A move within 50 ms of another cue is that press's own
+  focus change and is not felt. A step (`move`, `step`) of a held direction (`ShellRouter` reports the repeats), or within 120 ms of the
+  same step, plays at 0.55 of its strength.
+- **Player** (`PhoneCuePlayer` over `TapticCueEngine`, a haptics-only `CHHapticEngine`): the engine runs and each pattern has its player before the
+  first cue. Everything runs on a queue of its own; the main thread only hands the cue over. After a reset the engine and its
+  players are made again at once; after a stop it starts with the next cue or when the app becomes active. Without a cue for 30 s it rests.
+- **With the sound**: the pattern starts when the sound leaves the speaker (the output latency plus one buffer, `CueSoundPlaying.latency`). Over 60 ms
+  (a wireless headphone), or without the sound, it starts at once.
+- **Who gets it**: the Interface haptics switch and the controller rule above. Undo, toasts, a controller coming or going and the end of a
+  stream have patterns that are off. An iPad, an Apple TV and a Mac have no Taptic Engine and play nothing.
+- **Trial** (`HapticsTrial`, [DIAGNOSTICS.md](DIAGNOSTICS.md#interface-haptics-trial)): a debug build's `CueTuning` changes the strength, the sharpness
+  and the variants of the whole app.
+
+`PhoneCueTests` covers the held step, the replaced tail, the switch, the missing engine, resets and the trial. Not verified on an iPhone: the feel, the
+match with the sound, the first cue's latency and the ring switch.
 
 ## Glass
 

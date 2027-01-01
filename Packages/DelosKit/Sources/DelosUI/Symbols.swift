@@ -186,6 +186,7 @@ public enum Symbols {
     public static let clipboardSync = "\u{E198}"
     public static let notifications = "\u{E6FA}"
     public static let clipboardPrivacy = "\u{E308}"
+    public static let privacyPolicy = "\u{E40C}"
     public static let width = "\u{E534}"
     public static let height = "\u{E536}"
     public static let stickyKeys = "\u{E3E2}"

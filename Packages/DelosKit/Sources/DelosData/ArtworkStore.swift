@@ -45,9 +45,9 @@ public final class ArtworkStore {
     /// Bumped per game ("host/app") whenever that game's stored images change. A screen that shows one game keys its decoded
     /// images by it, so another game's download (the bulk download bumps ``version`` once per game) does not decode, fade
     /// and slide in this game's hero, logo and covers again.
-    public private(set) var revisions: [String: Int] = [:]
+    @ObservationIgnored private let revisions = KeyedValues<Int>()
 
-    /// The revision of one game's stored images (``revisions``), 0 before its first change.
+    /// The revision of one game's stored images, 0 before its first change.
     public func revision(hostID: String, appID: Int) -> Int { revisions[Self.game(hostID, appID)] ?? 0 }
 
     /// The SteamGridDB API key; empty: SteamGridDB is off and the library shows the PCs' box art.
@@ -56,8 +56,8 @@ public final class ArtworkStore {
     public var automatic: Bool {
         didSet { defaults.set(automatic, forKey: Self.automaticKey) }
     }
-    /// The games ("host/app") whose artwork is being downloaded now.
-    public private(set) var busy: Set<String> = []
+    /// The games ("host/app") whose artwork is being downloaded now, each observed on its own as ``revisions`` are.
+    @ObservationIgnored private let busy = KeyedValues<Bool>()
     /// Downloading the artwork of many games: how far it is, nil when nothing runs.
     public private(set) var progress: (done: Int, total: Int)?
     /// The image being downloaded for a kind of a game ("host/app/kind" → the image's id, ``noImage`` for none).
@@ -138,7 +138,7 @@ public final class ArtworkStore {
     /// Whether a background lookup is expected to bring [app]'s artwork: SteamGridDB is on and automatic.
     public var lookupExpected: Bool { enabled && automatic }
 
-    public func isBusy(hostID: String, appID: Int) -> Bool { busy.contains(Self.game(hostID, appID)) }
+    public func isBusy(hostID: String, appID: Int) -> Bool { busy[Self.game(hostID, appID)] == true }
 
     // MARK: Images
 
@@ -223,15 +223,15 @@ public final class ArtworkStore {
         let files = files
         let task = Task { try await files.fetch(hostID: hostID, appID: appID, name: name, refresh: refresh, client: client) }
         running[game] = task
-        busy.insert(game)
+        busy[game] = true
         defer {
             running[game] = nil
-            busy.remove(game)
+            busy[game] = nil
         }
         let found = try await task.value
         settled.insert(game)
         version += 1
-        revisions[game, default: 0] += 1
+        revisions[game] = (revisions[game] ?? 0) + 1
         return found
     }
 
@@ -314,12 +314,12 @@ public final class ArtworkStore {
         let game = Self.game(hostID, appID)
         let key = game + "/" + kind.rawValue
         applyingImages[key] = image?.id ?? Self.noImage
-        busy.insert(game)
+        busy[game] = true
         defer {
             applyingImages[key] = nil
-            busy.remove(game)
+            busy[game] = nil
             version += 1
-            revisions[game, default: 0] += 1
+            revisions[game] = (revisions[game] ?? 0) + 1
         }
         try await files.apply(hostID: hostID, appID: appID, kind: kind, image: image, client: client)
     }

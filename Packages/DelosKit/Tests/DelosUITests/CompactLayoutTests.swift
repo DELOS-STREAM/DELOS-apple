@@ -83,18 +83,18 @@ import Testing
     @Test func aboutLeadsWithTheVersionAndReplayingTheWelcomeThenTheDiagnosticLog() {
         let rows = AboutSetting.rows(.about, diagnosticLogs: false, debug: false)
         #expect(rows.map(\.id) == [AboutSetting.versionID, AboutSetting.deviceID, AboutSetting.welcomeID,
-                                   AboutSetting.diagLogsID])
-        #expect(rows[3].value == .toggle(false) && rows[3].section == "Diagnostics")
+                                   AboutSetting.privacyID, AboutSetting.diagLogsID])
+        #expect(rows[4].value == .toggle(false) && rows[4].section == "Diagnostics")
         #expect(AboutSetting.rows(.stream).isEmpty)
         #expect(AboutSetting.firstID == SettingsScreen.firstRow(.about))
     }
 
     @Test func aboutFollowsAndroidsSectionsWithTheLanguageInDelosAndDebugInfoInDiagnostics() {
-        // SettingsLayout.kt: Delos (version, device details, language, welcome), then Diagnostics (logs, debug info)
+        // SettingsLayout.kt: Delos (version, device details, language, welcome; the privacy policy is this app's own), then Diagnostics (logs, debug info)
         let rows = (AboutSetting.rows(.about, debug: false) + AppLanguageSetting.rows(.about, supported: true) + DebugInfoSetting.rows(.about)).groupedBySection()
         #expect(rows.map(\.id) == [AboutSetting.versionID, AboutSetting.deviceID, AppLanguageSetting.id, AboutSetting.welcomeID,
-                                   AboutSetting.diagLogsID, DebugInfoSetting.id])
-        #expect(rows[3].section == rows[0].section && rows[5].section == rows[4].section && rows[4].section != rows[0].section)
+                                   AboutSetting.privacyID, AboutSetting.diagLogsID, DebugInfoSetting.id])
+        #expect(rows[4].section == rows[0].section && rows[6].section == rows[5].section && rows[5].section != rows[0].section)
         #expect(rows.last?.value == .action(label: nil) && rows.last?.icon == Symbols.debug)
         #expect(DebugInfoSetting.rows(.stream).isEmpty)
     }
