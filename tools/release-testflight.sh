@@ -38,8 +38,14 @@ cat > "$work/export.plist" <<PLIST
 <key>manageAppVersionAndBuildNumber</key><false/>
 </dict></plist>
 PLIST
-# No release holds anything of XBOX play (docs/XBOX.md)
-export DELOS_XBOX=0
+# XBOX console play is in from 1.8.0; the cloud (Game Pass) only with DELOS_XBOX_CLOUD=1, since App Review may ask for Microsoft's
+# permission (guideline 5.2.2). Without it nothing of the cloud is compiled (docs/XBOX.md, "The switches")
+export DELOS_XBOX=1 DELOS_XBOX_CLOUD="${DELOS_XBOX_CLOUD:-0}"
+case "$DELOS_XBOX_CLOUD" in
+    0) xbox_check=--without-cloud ;;
+    1) xbox_check=--present ;;
+    *) echo "release-testflight: DELOS_XBOX_CLOUD is 0 or 1" >&2; exit 1 ;;
+esac
 for platform in iOS tvOS; do
     name=$(echo "$platform" | tr A-Z a-z)
     # tvOS archives unsigned: automatic signing would want a development profile, which needs a registered Apple TV
@@ -47,7 +53,7 @@ for platform in iOS tvOS; do
     xcodebuild -quiet archive -project DELOS.xcodeproj -scheme DELOS -configuration Release \
         -destination "generic/platform=$platform" -archivePath "$work/$name.xcarchive" -allowProvisioningUpdates \
         DELOS_EMBED_KISHI_DRIVER="$kishi" $sign
-    python3 tools/xbox/check_absent.py "$work/$name.xcarchive/Products"
+    python3 tools/xbox/check_absent.py "$xbox_check" "$work/$name.xcarchive/Products"
     xcodebuild -quiet -exportArchive -archivePath "$work/$name.xcarchive" -exportOptionsPlist "$work/export.plist" \
         -exportPath "$work/$name" -allowProvisioningUpdates
     # A build without the report service cannot send a tester's log (10702.1), one without the metadata service has no game details
