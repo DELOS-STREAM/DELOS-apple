@@ -50,7 +50,7 @@ struct SettingsRowSource: Equatable, Sendable {
     private func made(_ tab: SettingsTab) -> [SettingRow] {
         guard let console else { return (appearance.rows(tab) + shellRows(tab) + catalogRows(tab)).groupedBySection() }
         // What every platform shares, but for the stream settings a console may still keep a value of (``ConsoleStorage``)
-        let global = (appearance.rows(tab) + shellRows(tab) + languageRows(tab) + DebugInfoSetting.rows(tab)).filter { row in
+        let global = (appearance.rows(tab) + shellRows(tab) + languageRows(tab) + DebugInfoSetting.rows(tab) + HapticsTrialSetting.rows(tab)).filter { row in
             SettingScopes.global(row.id) && !ConsoleStorage.shared.contains { $0.rawValue == row.id }
         }
         return (global + console.rows(tab)).groupedBySection()
@@ -79,7 +79,7 @@ struct SettingsRowSource: Equatable, Sendable {
     /// The stream settings' rows of [tab] (the catalog), with the link guidance's rows after the bitrate row.
     private func catalogRows(_ tab: SettingsTab) -> [SettingRow] {
         LinkGuidanceRows.apply(form.catalogRows(tab), guidance: guidance, host: linkHost, form: form, nowMs: minute * 60_000, transport: transport)
-            + languageRows(tab) + DebugInfoSetting.rows(tab)
+            + languageRows(tab) + DebugInfoSetting.rows(tab) + HapticsTrialSetting.rows(tab)
     }
 
     private func languageRows(_ tab: SettingsTab) -> [SettingRow] {

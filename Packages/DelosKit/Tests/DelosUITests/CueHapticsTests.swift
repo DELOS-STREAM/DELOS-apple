@@ -3,7 +3,7 @@ import DelosInput
 import Testing
 @testable import DelosUI
 
-/// CueHapticsTest.kt of DELOS for Android: where an interface cue's haptics go, and the five feels every output plays.
+/// CueHapticsTest.kt of DELOS for Android: where an interface cue's haptics go, and the five feels every controller plays.
 @MainActor
 @Suite struct CueHapticsTests {
     private final class Pad: Rumbler {
@@ -12,7 +12,7 @@ import Testing
     }
 
     @MainActor private final class Routing {
-        var device: [CueHaptic] = []
+        var device: [Cue] = []
         let padA = Pad(), padB = Pad()
         lazy var pads: [any Rumbler] = [padA, padB]
         lazy var haptics = CueHaptics(device: { [unowned self] in device.append($0) }, controllers: { [unowned self] in pads })
@@ -29,7 +29,7 @@ import Testing
         let routing = Routing()
         routing.pads = []
         routing.haptics.play(.move)
-        #expect(routing.device == [.tick])
+        #expect(routing.device == [.move])
     }
 
     @Test func hapticsOffPlayNothing() {
@@ -41,11 +41,9 @@ import Testing
         #expect(routing.device.isEmpty && routing.padA.played.isEmpty)
     }
 
-    @Test func announcementsPlayNothingAnywhere() {
+    @Test func announcementsPlayNothingOnControllers() {
         #expect(CueHaptics.noHaptics == [.undo, .toastInfo, .toastWarning, .toastSuccess, .padConnect, .padDisconnect, .streamEnd])
         let routing = Routing()
-        CueHaptics.noHaptics.forEach { routing.haptics.play($0) }
-        routing.pads = []
         CueHaptics.noHaptics.forEach { routing.haptics.play($0) }
         #expect(routing.device.isEmpty && routing.padA.played.isEmpty && routing.padB.played.isEmpty)
     }

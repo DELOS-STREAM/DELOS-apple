@@ -23,7 +23,7 @@ struct DuoSide: View {
         case .start: StartDuoSide(focus: entry.focus, actions: actions)
         // The library has the whole display and places its boxes itself
         case .home: Color.clear
-        case .settings, .appSettings, .playStationSettings, .debugInfo: SettingsDuoSide(focus: entry.focus, actions: actions)
+        case .settings, .appSettings, .playStationSettings, .debugInfo, .hapticsTrial: SettingsDuoSide(focus: entry.focus, actions: actions)
         #if DELOS_XBOX_CLOUD
         case .xboxCloud: Color.clear
         #endif

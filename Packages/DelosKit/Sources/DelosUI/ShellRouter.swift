@@ -233,6 +233,7 @@ final class ShellRouter {
             return
         }
         navigator.commandRepeat = repeatCount
+        if repeatCount > 0 { feedback?.directionRepeated() }
         navigator.commandFromRemote = fromRemote
         navigator.commandFromReturn = input?.fromReturn ?? false
         navigator.commandFromX = fromX || input?.fromX == true

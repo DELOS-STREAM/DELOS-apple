@@ -230,6 +230,10 @@ enum DemoHarness {
             navigator.openHome(hostID: hostID)
             navigator.openFromNavigation(.settings, focus: SettingsScreen.firstRow(.about))
             navigator.push(.debugInfo)
+        case "hapticstrial":
+            navigator.openHome(hostID: hostID)
+            navigator.openFromNavigation(.settings, focus: SettingsScreen.firstRow(.about))
+            navigator.push(.hapticsTrial)
         case "pair": navigator.push(.pair, focus: "address")
         // Start without the welcome (with -DelosPSPreview find / account / pin: the PlayStation pairing steps over it)
         case "startscreen": navigator.reset(to: .start, focus: actions.startFocus())

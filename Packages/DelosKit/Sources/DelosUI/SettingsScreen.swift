@@ -614,6 +614,7 @@ struct SettingsScreen: View {
         #endif
         case DeviceBenchmarkSetting.id: actions.openDeviceBenchmark()
         case DebugInfoSetting.id: go { navigator.push(.debugInfo) }
+        case HapticsTrialSetting.id: go { navigator.push(.hapticsTrial) }
         case AboutSetting.versionID, CoversForm.choose: return
         case StreamSettingsForm.oscPreview: go { navigator.push(.oscPreview) }
         case LinkGuidanceRows.testID: testLink()

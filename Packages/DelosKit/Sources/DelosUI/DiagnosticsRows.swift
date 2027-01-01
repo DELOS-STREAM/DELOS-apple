@@ -44,6 +44,8 @@ extension InterfaceTest {
 /// DebugInfoScreen.kt). The shape simulator of Android's debug builds is a tool of its emulator setup and has no rows here.
 enum DebugSection: CaseIterable, Sendable {
     case device, displays, diagnostics, haptics, vibrationTest, rumbleLab, rumblePatterns, rumbleAdvanced, onScreenControls, controllers
+    /// The page of ``HapticsTrial``.
+    case hapticsTuning, hapticsCues
 
     var title: String {
         switch self {
@@ -57,6 +59,8 @@ enum DebugSection: CaseIterable, Sendable {
         case .rumbleAdvanced: L("debug_section_rumble_advanced")
         case .onScreenControls: L("debug_section_osc")
         case .controllers: L("debug_section_controllers")
+        case .hapticsTuning: "All cues" // l10n-ignore
+        case .hapticsCues: "Cues" // l10n-ignore
         }
     }
 }
@@ -75,6 +79,8 @@ extension DebugSection {
         case .rumbleAdvanced: Symbols.advanced
         case .onScreenControls: Symbols.swipeUp
         case .controllers: Symbols.sportsEsports
+        case .hapticsTuning: Symbols.tune
+        case .hapticsCues: Symbols.haptics
         }
     }
 }

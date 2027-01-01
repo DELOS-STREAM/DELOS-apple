@@ -74,7 +74,7 @@ enum SettingsSections {
         Section(tab: .about, titleKey: "settings_native_section_updates", keys: ["about_update_check", "about_update_now", "about_update_debug_server"]),
         Section(tab: .about, titleKey: "settings_native_section_diagnostics", keys: [
             "about_diag_logs", DiagnosticsActions.report, DiagnosticsActions.save, DiagnosticsActions.share, DiagnosticsActions.clear]
-                + DiagnosticsActions.tests + ["pref_debug_info", "about_ps_remote_play_debug", "about_network_preview_debug", "about_hints_reset_debug",
+                + DiagnosticsActions.tests + ["pref_debug_info", HapticsTrialSetting.id, "about_ps_remote_play_debug", "about_network_preview_debug", "about_hints_reset_debug",
         ]),
         Section(tab: .about, titleKey: "settings_native_section_game_data", keys: ["about_igdb", "about_pcgw", "about_steam", "about_hltb"]),
     ]
