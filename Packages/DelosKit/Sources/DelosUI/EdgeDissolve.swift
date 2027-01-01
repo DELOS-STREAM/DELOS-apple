@@ -19,7 +19,7 @@ enum EdgeDissolve {
     /// The kernel's reach: 3 σ on each side (`EdgeDissolve.REACH`).
     static let reach = 3.0
     /// The shader's most taps on each side of a pixel (`EdgeDissolve.TAPS`, the loop bound in EdgeDissolve.metal).
-    static let taps = 96
+    static let taps = 16
     /// The layer a dissolving ``FocusItem`` keeps around itself, stage pixels: its focus ring, glow and scale-up.
     static let focusRoom = 60.0
 

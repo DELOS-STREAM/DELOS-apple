@@ -4042,7 +4042,7 @@ An edge that fades also blurs what fades (Android `EdgeDissolve.kt`, owner 2026-
 the fade starts to the Edge blur strength where it is clear (Settings → Appearance → Interface → Edge blur, per profile, also
 on the PlayStation settings' Appearance tab: Off, Soft 8 px, Strong 16 px). Only the faded strips of the element's own pixels
 blur; the background behind stays sharp. The shader `delosEdgeDissolve` is Android's `EdgeDissolve.SHADER` in Metal, run
-twice through SwiftUI's `layerEffect` (across, then along the fade): one tap per device pixel out to 3σ, at most 96 a side.
+twice through SwiftUI's `layerEffect` (across, then along the fade): one tap per device pixel out to 3σ, at most 16 a side (then spread evenly over the reach).
 It is the same on every OS version; the system's scroll edge effect (iOS 26, soft or hard only) is not used.
 
 Inside elements yes, whole-screen scroll no: rows, lists, menus, dialogs, the context menu, help panels, the story box, the
