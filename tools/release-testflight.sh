@@ -38,9 +38,9 @@ cat > "$work/export.plist" <<PLIST
 <key>manageAppVersionAndBuildNumber</key><false/>
 </dict></plist>
 PLIST
-# XBOX console play is in from 1.8.0; the cloud (Game Pass) only with DELOS_XBOX_CLOUD=1, since App Review may ask for Microsoft's
-# permission (guideline 5.2.2). Without it nothing of the cloud is compiled (docs/XBOX.md, "The switches")
-export DELOS_XBOX=1 DELOS_XBOX_CLOUD="${DELOS_XBOX_CLOUD:-0}"
+# XBOX play, consoles and cloud, is in from 1.8.0. DELOS_XBOX_CLOUD=0 leaves the cloud (Game Pass) out, should App Review refuse it
+# (guideline 5.2.2): nothing of it is compiled then (docs/XBOX.md, "The switches")
+export DELOS_XBOX=1 DELOS_XBOX_CLOUD="${DELOS_XBOX_CLOUD:-1}"
 case "$DELOS_XBOX_CLOUD" in
     0) xbox_check=--without-cloud ;;
     1) xbox_check=--present ;;

@@ -1,7 +1,7 @@
 # XBOX console and cloud play
 
 DELOS streams an XBOX console of the player's own Microsoft account, and XBOX Cloud Gaming, with a transport core and a package of their
-own. The console is in releases from 1.8.0, the cloud only in those built with it (below). DELOS is not affiliated with Microsoft; "XBOX" is a trademark of the Microsoft
+own. Releases have both from 1.8.0. DELOS is not affiliated with Microsoft; "XBOX" is a trademark of the Microsoft
 group of companies.
 
 ## The switches
@@ -11,8 +11,8 @@ group of companies.
 | `DELOS_XBOX` | The part is built in every configuration | Not even its targets are in the package | In Debug builds only |
 | `DELOS_XBOX_CLOUD` | With `DELOS_XBOX`: the cloud too | The console alone: no cloud code, text or address | In Debug builds only |
 
-The App Store build (`tools/release-testflight.sh`) has the console and leaves the cloud out; `DELOS_XBOX_CLOUD=1 sh tools/release-testflight.sh`
-puts it in. What App Review may ask for the cloud: Microsoft's permission (guideline 5.2.2).
+The App Store build (`tools/release-testflight.sh`) has both; `DELOS_XBOX_CLOUD=0 sh tools/release-testflight.sh` leaves the cloud out,
+should App Review refuse it (guideline 5.2.2 may ask for Microsoft's permission).
 
 They are read from the environment when SwiftPM loads `Packages/DelosKit/Package.swift` (`DELOS_XBOX=1 xcodebuild …`; Xcode itself must
 be started from a shell that has them), and reach the code as `#if DELOS_XBOX` and `#if DELOS_XBOX_CLOUD`.
