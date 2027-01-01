@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-There is no release of DELOS for Apple yet. Reports against the current `main` are handled.
+Reports against the latest release and the current `main` are handled. Older releases: update to the latest one.
 
 ## Reporting a vulnerability
 
@@ -11,7 +11,7 @@ Report it privately through GitHub:
 Advisories → Report a vulnerability). Do not open a public issue and do not post details in a discussion or a pull
 request.
 
-Include the commit, the device and system version, the host software and version, and the steps that show the problem.
+Include the DELOS version or commit, the device and system version, the host software and version, and the steps that show the problem.
 Remove addresses, PC names and keys from logs.
 
 DELOS is maintained by the small DELOS team. A report is answered as soon as the team can; there is no guaranteed response
@@ -23,7 +23,7 @@ not to be.
 | In scope | Out of scope |
 |---|---|
 | This repository: the app, its packages and build files | The host software on the PC ([Vibepollo](https://github.com/Nonary/Vibepollo), [Apollo](https://github.com/ClassicOldSong/Apollo), [Sunshine](https://github.com/LizardByte/Sunshine)): report there |
-| The streaming core fork [DELOS-STREAM/Delos-common-c](https://github.com/DELOS-STREAM/Delos-common-c) | DELOS for Android: report in [DELOS-STREAM/DELOS-android](https://github.com/DELOS-STREAM/DELOS-android/security/advisories/new) |
+| The streaming core fork [DELOS-STREAM/DELOS-common-c](https://github.com/DELOS-STREAM/DELOS-common-c) | DELOS for Android: report in [DELOS-STREAM/DELOS-android](https://github.com/DELOS-STREAM/DELOS-android/security/advisories/new) |
 
 A problem inherited from Moonlight is in scope; it is also reported upstream.
 
@@ -49,7 +49,7 @@ listens on, keeps and sends.
 | SteamGridDB key (`ArtworkStore`) | Saved when a valid key is entered | Keychain item, never synced; never logged | The SteamGridDB API key |
 | Razer Kishi V3 Pro / Pro XL haptics interface (`KishiHIDHaptics`, macOS) | When a controller named Kishi V3 Pro is used; the Razer 1532:0724/0728/0729 interface with HID usage page 0x0E is opened while plugged in | Entitlement `com.apple.security.device.usb`; opened non-exclusively through IOKit, the gamepad stays with GameController | Out: only Razer's rumble frames (output report 2, command 0x0E), nothing while idle. In: the pad's echo of each frame, used only to see whether it still answers. No personal data, nothing stored |
 | Razer Kishi haptics driver and its connection (`KishiDriver`, `KishiUserClient`, iPad) | A DriverKit extension inside the iPhone and iPad app; it runs only on an iPad with an M-series chip, after the user turned it on in Settings → DELOS → Drivers, while a Kishi is plugged in. DELOS opens its connection when a Kishi rumbles and in Debug info | Matches only the haptics interface of Razer 1532:0724/0728/0729 (the gamepad stays with the system); writes only frames that pass its own bit-by-bit check of Razer's rumble frame, nothing while idle, and the silent frame when a connection closes while its rumble plays. Development signing allows any USB vendor (`driverkit.transport.usb` `idVendor` `*`, matching is by the personalities) and a connection from any app (`allow-any-userclient-access`): another app could only make the pad vibrate | Out: only Razer's rumble frames (output report 2, command 0x0E). In: the pad's echoes, only counted; the device and interface descriptors (ids and names), shown in Debug info. No personal data, nothing stored |
-| XBOX sign-in (`XboxTokenStore`), in builds with XBOX play only ([docs/XBOX.md](docs/XBOX.md)); no release has it | From the sign-in with a code on Microsoft's page until Sign out, a refusal by Microsoft or deleting the app | A Keychain item of this device only (`AfterFirstUnlockThisDeviceOnly`, never synced); an item an earlier installation left is deleted at the first look. Access tokens stay in memory. No token, name, id or address is logged (`XboxLog`). Sign out does not revoke the sign-in at Microsoft | Microsoft's refresh token |
+| XBOX sign-in (`XboxTokenStore`), in builds with XBOX play only ([docs/XBOX.md](docs/XBOX.md)), releases from 1.8.0 | From the sign-in with a code on Microsoft's page until Sign out, a refusal by Microsoft or deleting the app | A Keychain item of this device only (`AfterFirstUnlockThisDeviceOnly`, never synced); an item an earlier installation left is deleted at the first look. Access tokens stay in memory. No token, name, id or address is logged (`XboxLog`). Sign out does not revoke the sign-in at Microsoft | Microsoft's refresh token |
 | XBOX player (`XboxProfileCache`), in builds with XBOX play only | While signed in | Names and Gamerscore in the Keychain as above; the picture as a file in the app's cache | The player's gamertag, his real name where Microsoft gives it to his own account, Gamerscore and picture |
 | XBOX consoles and sessions (`XboxRecords`), in builds with XBOX play only | The consoles until they are taken off or Sign out; a session's address until the service confirmed its end, a day at most | A file in the app's sandbox (`xbox/account.json`), not encrypted, left out of backups; on Apple TV, which has no device backup, the app's preferences | Console ids, names and types, and the name the player gives one, which is never sent; a hash that stands for the account; a random installation id; the address of a session not ended yet |
 | XBOX cloud library (`xbox-cloud`), in builds with XBOX cloud play only | While signed in; the covers and the play time stay (the covers until Delete pictures) | The app's sandbox, not encrypted; all files are left out of backups (on Apple TV they are in its caches, the play time in its preferences) | Which games the account may play and what was played last, the plan and its hours, a hash that stands for the account, the public catalogue with its covers, ratings and times to beat of the games that were looked at; how long each game was played, under a hash of the account and the game; the chosen cloud server, under a hash of the account |
@@ -67,7 +67,9 @@ listens on, keeps and sends.
 | `mobile-pushcl.np.communication.playstation.net` (HTTPS), then the push server it names (`wss://<host>/np/pushNotification`), only a plain name under `playstation.net` | Internet play, for the length of the connection setup and the stream | PSN access token; Sony pushes the session's notifications |
 | `stun.l.google.com`, `stun1.l.google.com` to `stun4.l.google.com` (UDP 19302), `stun.cloudflare.com` (UDP 3478) | Internet play, at every connection, all at once with one server per address: up to four for the control path, up to three for the stream path | STUN Binding requests; the servers see the public IP address and port |
 | The PS5 over the internet (UDP, the address and port PSN signalling gives) | Internet play | Connectivity checks (hole punching, no relay), then registration, session and control over RUDP, Senkusha and the Takion stream, with the same encryption as on the LAN |
-| **The rows below: only builds with XBOX play ([docs/XBOX.md](docs/XBOX.md)); no release has it.** All HTTPS calls refuse redirects and keep no cookies | | |
+| `howlongtobeat.com` (HTTPS) | Game facts are looked up, in builds that have the metadata service's address | Game titles |
+| `ios.conntest.moonlight-stream.org` (Moonlight project) | A PC stream fails to connect or is cut off, to tell the user which ports are blocked | A connection test; the server sees the public IP address |
+| **The rows below: only builds with XBOX play ([docs/XBOX.md](docs/XBOX.md)), releases from 1.8.0.** All HTTPS calls refuse redirects and keep no cookies | | |
 | `login.microsoftonline.com/consumers/oauth2/v2.0/devicecode` and `/token` (HTTPS) | XBOX sign-in and token renewal | Client id and scopes, then the device code or the refresh token |
 | `login.live.com/oauth20_token.srf` (HTTPS) | Each XBOX session, when the service asks for it | The refresh token, for a transfer token |
 | `user.auth.xboxlive.com` and `xsts.auth.xboxlive.com` (HTTPS) | After an XBOX sign-in or renewal | Microsoft's access token, then the user token |
