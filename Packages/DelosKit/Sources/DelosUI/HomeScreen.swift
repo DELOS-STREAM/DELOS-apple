@@ -2654,7 +2654,7 @@ private struct Cover: View, Equatable {
             .modifier(CoverSwipeArt(appID: app.id))
             .erased()
             if art.artwork.isBusy(hostID: hostID, appID: app.id) {
-                RingSpinner(size: 32)
+                RingSpinner(size: 32, layered: !copy)
                     .frame(width: stage.px(56), height: stage.px(56))
                     .background(GlassShape(Circle(), tint: .overArt(0.55), role: .badge, share: 1))
                     .padding(stage.px(16))
