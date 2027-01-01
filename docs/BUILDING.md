@@ -185,6 +185,13 @@ identity. The entitlements are in `Config/DELOS-macOS.entitlements` (sandbox, ne
 and Bonjour); the ad-hoc copy adds `Config/DELOS-macOS-adhoc.entitlements`' library-validation exception, since an
 ad-hoc signature has no team and the hardened runtime would not load the app's own `OpenSSL.framework`.
 
+## Privacy manifest
+
+`App/Shared/PrivacyInfo.xcprivacy` is the app's privacy manifest, which App Store Connect asks for: no tracking, the one kind of data DELOS
+collects (the cleaned log of a problem report the user sends) and the reasons for the system functions Apple lists (preferences, time since
+the start of the device, dates of files). A new function of that list or a new kind of collected data needs its entry here, in
+[SECURITY.md](../SECURITY.md) and in App Store Connect's App Privacy answers.
+
 ## Releases: TestFlight and the Mac disk image
 
 Only the owner's Mac releases; since 2026-12-27 the lead agent runs the Mac release there itself. One command each:
