@@ -524,12 +524,21 @@ private struct PopoverRow: View {
             case let .slider(number, range, step, _, _, _):
                 HStack(spacing: stage.px(14)) {
                     PopoverSlider(value: number, range: range, focused: focused, step: row.set == nil ? 1 : step, onChange: { row.set?($0) })
-                    Text(row.sliderSpec?.label(number) ?? "\(number)")
-                        .font(text)
-                        .monospacedDigit()
-                        .foregroundStyle(colors.text.color)
-                        .lineLimit(1)
-                        .frame(width: stage.px(M.numberMinWidth), alignment: .trailing)
+                    // As wide as the longest value the slider has ("1000 Mbps", "0 % (off)"): its unit is never cut, and the track
+                    // stands still while the number changes (StreamMenuPopover.kt `RowValueView`)
+                    ZStack(alignment: .trailing) {
+                        ForEach([range.lowerBound, range.upperBound], id: \.self) { end in
+                            Text(row.sliderSpec?.label(end) ?? "").hidden()
+                        }
+                        Text(row.sliderSpec?.label(number) ?? "\(number)")
+                    }
+                    .font(text)
+                    .monospacedDigit()
+                    .foregroundStyle(colors.text.color)
+                    .lineLimit(1)
+                    .frame(minWidth: stage.px(M.numberMinWidth), alignment: .trailing)
+                    // Outside the frame: offered less than the text needs, a frame with only a minimum takes the offer and the text runs out of it
+                    .fixedSize()
                 }
             case .toggle(let on):
                 PopoverSwitch(on: on)
