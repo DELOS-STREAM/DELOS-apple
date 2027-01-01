@@ -620,6 +620,7 @@ struct SettingsScreen: View {
         case LinkGuidanceRows.useID: useRecommendedBitrate()
         case _ where GameDataSetting.website(row.id) != nil:
             if let url = GameDataSetting.website(row.id) { openURL(url) }
+        case AboutSetting.privacyID: openPage(AboutSetting.privacyPage)
         case "import_special_button_file":
             #if os(tvOS)
             // Apple TV has no file picker (`settings_actions_no_file_picker`)
@@ -640,13 +641,17 @@ struct SettingsScreen: View {
                 return
             }
             if let spec = SettingsCatalog.spec(row.id), case .action(let url?) = spec.kind {
-                // A web page (`WebLauncherPreference`); no app for it says so
-                openURL(url) { accepted in
-                    if !accepted { actions.toasts.show(L("settings_actions_no_app_for_link"), icon: Symbols.error) }
-                }
+                openPage(url)
                 return
             }
             if step(row.id, by: 1) { feedback?.play(row.value.changeCue) }
+        }
+    }
+
+    /// A web page (`WebLauncherPreference`); no app for it says so.
+    private func openPage(_ url: URL) {
+        openURL(url) { accepted in
+            if !accepted { actions.toasts.show(L("settings_actions_no_app_for_link"), icon: Symbols.error) }
         }
     }
 

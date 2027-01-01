@@ -1345,6 +1345,9 @@ enum AboutSetting {
     static let versionID = "about_version"
     static let deviceID = "about_device"
     static let welcomeID = "about_welcome"
+    /// Opens ``privacyPage``: App Review wants the privacy policy within reach inside the app (guideline 5.1.1).
+    static let privacyID = "about_privacy"
+    static let privacyPage = URL(string: "https://delos-stream.com/privacy.html")!
     static let diagLogsID = "about_diag_logs"
     /// Debug builds only: every first-use hint again without replaying the tutorial (NativeSettings.kt `about_hints_reset_debug`).
     static let hintsResetID = "about_hints_reset_debug"
@@ -1380,6 +1383,9 @@ enum AboutSetting {
             SettingRow(
                 id: welcomeID, tab: .about, section: section, icon: Symbols.replay, label: L("settings_native_welcome_title"),
                 value: .action(label: nil), help: L("settings_native_welcome_description")),
+            SettingRow(
+                id: privacyID, tab: .about, section: section, icon: Symbols.privacyPolicy, label: L("settings_native_privacy_title"),
+                value: .action(label: nil), help: L("settings_native_privacy_description")),
             SettingRow(
                 id: diagLogsID, tab: .about, section: L("settings_native_section_diagnostics"), icon: Symbols.diagnosticLogs,
                 label: L("settings_native_diag_logs_title"), value: .toggle(diagnosticLogs),

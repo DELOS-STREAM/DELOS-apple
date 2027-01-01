@@ -47,7 +47,7 @@ enum SettingScopes {
         AppearanceForm.sounds, AppearanceForm.haptics, StreamSettingsForm.menuButtons, StreamSettingsForm.menuSwipe,
         AppearanceForm.theme, AppearanceForm.interfaceSize, AppearanceForm.motion, AppearanceForm.edgeBlur, AppearanceForm.clock, AppearanceForm.discordPresence,
         // The app
-        AboutSetting.versionID, AboutSetting.deviceID, AppLanguageSetting.id, AboutSetting.welcomeID, "about_update_check", "about_update_now",
+        AboutSetting.versionID, AboutSetting.deviceID, AppLanguageSetting.id, AboutSetting.welcomeID, AboutSetting.privacyID, "about_update_check", "about_update_now",
         AboutSetting.diagLogsID, DiagnosticsActions.report, DiagnosticsActions.save, DiagnosticsActions.share, DiagnosticsActions.clear, DebugInfoSetting.id, AboutSetting.hintsResetID, "about_igdb", "about_pcgw", "about_steam", "about_hltb",
     ] + DiagnosticsActions.tests + ConsoleStorage.shared.map(\.rawValue))
 

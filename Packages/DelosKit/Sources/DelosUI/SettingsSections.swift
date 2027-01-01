@@ -70,7 +70,7 @@ enum SettingsSections {
         Section(tab: .devices, titleKey: "settings_native_section_paired_devices", keys: ["devices_manage", "devices_pair", DevicesSetting.addConsoleID]),
         Section(tab: .devices, titleKey: "settings_native_section_startup", keys: ["ui_default_pc", "ui_skip_start"]),
     ] + xboxAccount + [
-        Section(tab: .about, titleKey: "settings_native_section_delos", keys: ["about_version", "about_device", "list_languages", "about_welcome"]),
+        Section(tab: .about, titleKey: "settings_native_section_delos", keys: ["about_version", "about_device", "list_languages", "about_welcome", "about_privacy"]),
         Section(tab: .about, titleKey: "settings_native_section_updates", keys: ["about_update_check", "about_update_now", "about_update_debug_server"]),
         Section(tab: .about, titleKey: "settings_native_section_diagnostics", keys: [
             "about_diag_logs", DiagnosticsActions.report, DiagnosticsActions.save, DiagnosticsActions.share, DiagnosticsActions.clear]
