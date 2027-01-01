@@ -2027,9 +2027,9 @@ public struct DelosRoot: View {
         case .home(let hostID):
             LibraryProgress(artwork: actions.artwork, metadata: metadata) { progress in
                 KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus), filling: progress != nil) {
-                    HomeScreen(hostID: hostID, focus: entry.focus, actions: actions).equatable()
+                    HomeScreen(hostID: hostID, focus: entry.focus, actions: actions).steady()
                 }
-                .equatable()
+                .steady()
             }
         case .artwork(let hostID, let appID):
             if let app = hosts.apps[hostID]?.first(where: { $0.id == appID }) {
@@ -2142,7 +2142,7 @@ public struct DelosRoot: View {
                 profileID: profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,
                 feedback: feedback, actions: actions, tab: settingsTab)
         }
-        .equatable()
+        .steady()
     }
 
     private func pinScreen(hostID: String, code: OneTimeCode?, entry: Navigator.Entry) -> some View {

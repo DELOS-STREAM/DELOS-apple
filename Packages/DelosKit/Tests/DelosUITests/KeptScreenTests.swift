@@ -257,7 +257,7 @@ private struct KeptProbe: View {
 private struct KeptRoot: View {
     let world: KeptWorld
     var body: some View {
-        KeptScreen(covered: world.covered) { KeptProbe() }.equatable().environment(\.delosColors, world.colors)
+        KeptScreen(covered: world.covered) { KeptProbe() }.steady().environment(\.delosColors, world.colors)
     }
 }
 
