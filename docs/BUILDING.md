@@ -96,7 +96,7 @@ running) and a second, offline PC, generated covers, backgrounds and logos from 
 theme, HDR, length), and its own profile "Player", all in a separate defaults suite and a temporary directory: no network, no
 client identity, none of the app's own data. `-DelosScreen <name>` then opens `start` (default), `home`, `homeoffline`, `homenopc`, `devices`, `profile`,
 `pair`, `create`, `artwork`, `appsettings`, `phonekey`, `reportcode`, `reportcode:log` or `settings:<tab>` (with `-DelosSettingsPage <key>`: the subpage with that row);
-`-DelosDemoApps <n>` sets the number of games (0: an empty library);
+`-DelosDemoApps <n>` sets the number of games (0: an empty library; 64: as long as a player's, for the interface test);
 `-DelosDemoInput controller|touch|keyboard` sets the kind of input the hints and the back arrow start with (`controller` also
 counts a pad as connected, which the simulator lacks); `-DelosDemoProblem YES` shows the offer to report a crash of the last run;
 `-DelosScreen streampreview` is the interface test's stream menu over its moving picture, without a stream: the command `streammenu` opens

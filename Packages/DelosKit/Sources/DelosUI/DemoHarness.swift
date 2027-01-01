@@ -76,9 +76,11 @@ enum DemoHarness {
             : ["Desktop", "Starfall Odyssey: Definitive Edition", "Hades", "Celeste", "Portal 2", "Hollow Knight: Silksong",
                "Stardew Valley", "Disco Elysium - The Final Cut", "Control", "Outer Wilds", "Tunic", "Cyberpunk 2077",
                "Doom Eternal", "Baldur's Gate 3", "Elden Ring", "Remote Input"]
-        return titles.prefix(appCount).enumerated().map {
-            HostApp(id: $0.offset + 1, title: $0.element, uuid: $0.element == "Remote Input" ? "8CB5C136-DA67-4F99-B4A1-F9CD35005CF4" : nil,
-                    isHDRSupported: $0.offset % 3 == 0)
+        // More than there are titles: the games again, numbered, for a library as long as a player's
+        return (0..<max(appCount, 0)).map { index in
+            let title = titles[index % titles.count], round = index / titles.count
+            return HostApp(id: index + 1, title: round == 0 ? title : "\(title) \(round + 1)",
+                           uuid: round == 0 && title == "Remote Input" ? "8CB5C136-DA67-4F99-B4A1-F9CD35005CF4" : nil, isHDRSupported: index % 3 == 0)
         }
     }
 

@@ -1124,6 +1124,9 @@ struct GameLibrary: View {
         let start = metrics.rowStart(safeLeading: stage.safe.leading)
         let end = duo == nil ? metrics.rowEnd : row.trailing
         let _ = focus.carry = { carry($0, $1) }
+        let _ = focus.nextRow = { [weak focus, apps] item, direction in
+            CoverBuild.next(from: item, direction, in: apps.map { AnyHashable(Self.id($0)) }) { focus?.registeredFrames[$0] != nil }
+        }
         ZStack(alignment: .topLeading) {
             GameInfo(hostID: hostID, app: shown, pcName: host?.name ?? "", running: running == shown.id,
                      virtualDisplay: VirtualDisplayChip.shows(app: shown, support: host?.virtualDisplay),
@@ -1307,6 +1310,7 @@ struct GameLibrary: View {
         }
         .onDisappear {
             focus.carry = nil
+            focus.nextRow = nil
             cancelWrap()
             infoRelease?.cancel()
         }
@@ -1509,30 +1513,33 @@ private struct LibraryCovers: View, Equatable {
         let up = duo?.rail == nil || duo?.unfolded == false ? nil : AnyHashable(picture ? HomeDuoPicture.id(0) : "nav-devices")
         HStack(spacing: stage.px(covers.gap)) {
             ForEach(Array(apps.enumerated()), id: \.element.id) { index, app in
-                let badge = coverBadge(app, index: index)
-                FocusItem(
-                    id: GameLibrary.id(app), model: focus, moves: LibraryWrap.moves(index: index, ids: keys, up: up),
-                    menu: { actions.gameMenu(hostID: hostID, app: app) },
-                    // The offer menu plays its own OPEN cue, not SELECT
-                    clickCue: offersChoices(app) ? nil : .select,
-                    action: { actions.activate(hostID: hostID, app: app, focus: focus) }
-                ) { isFocused in
-                    slot(app, index: index, badge: badge, focused: isFocused)
+                CoverSlot(distance: abs(index - focusedIndex), size: place(index).size, item: AnyHashable(GameLibrary.id(app)), focus: focus,
+                          spot: spots.spot(index)) {
+                    let badge = coverBadge(app, index: index)
+                    FocusItem(
+                        id: GameLibrary.id(app), model: focus, moves: LibraryWrap.moves(index: index, ids: keys, up: up),
+                        menu: { actions.gameMenu(hostID: hostID, app: app) },
+                        // The offer menu plays its own OPEN cue, not SELECT
+                        clickCue: offersChoices(app) ? nil : .select,
+                        action: { actions.activate(hostID: hostID, app: app, focus: focus) }
+                    ) { isFocused in
+                        slot(app, index: index, badge: badge, focused: isFocused)
+                    }
+                    // Touch: a first tap only focuses the cover (its hero, info and chips follow), a tap on the focused one starts
+                    // or resumes it, as a settings row's; a tap meant to look at a game never launches it
+                    .focusingOnFirstTap()
+                    // Its place in the row's content, from the row's own layout: no geometry reader per cover (``focusPlace``), and
+                    // where the row shows it (``ScrollSpot``), from which it dissolves at the edges and knows whether it is in view
+                    .environment(\.focusPlace, place(index))
+                    .environment(\.scrollSpot, spots.spot(index))
+                    // The cover dissolves in the row's faded edges through a mirror of its own (``Cover``), so its focus look never
+                    // sits in an effect layer
+                    .environment(\.dissolveMirrored, true)
+                    // Left to right, as Android's lazy row composes them
+                    .staggerEntrance(index: min(index, Motion.staggerCap))
+                    .modifier(DuoGapGlide(index: index, focused: focusedIndex, row: row, spot: spots.spot(index)))
+                    .modifier(CoverDescent(app: app, distance: abs(index - focusedIndex), descent: descent))
                 }
-                // Touch: a first tap only focuses the cover (its hero, info and chips follow), a tap on the focused one starts
-                // or resumes it, as a settings row's; a tap meant to look at a game never launches it
-                .focusingOnFirstTap()
-                // Its place in the row's content, from the row's own layout: no geometry reader per cover (``focusPlace``), and
-                // where the row shows it (``ScrollSpot``), from which it dissolves at the edges and knows whether it is in view
-                .environment(\.focusPlace, place(index))
-                .environment(\.scrollSpot, spots.spot(index))
-                // The cover dissolves in the row's faded edges through a mirror of its own (``Cover``), so its focus look never
-                // sits in an effect layer
-                .environment(\.dissolveMirrored, true)
-                // Left to right, as Android's lazy row composes them
-                .staggerEntrance(index: min(index, Motion.staggerCap))
-                .modifier(DuoGapGlide(index: index, focused: focusedIndex, row: row, spot: spots.spot(index)))
-                .modifier(CoverDescent(app: app, distance: abs(index - focusedIndex), descent: descent))
             }
         }
         .padding(.leading, start)
@@ -1562,6 +1569,65 @@ private struct LibraryCovers: View, Equatable {
     /// Cover [index]'s frame in the row's content (points) (``CoverPlaces``).
     private func place(_ index: Int) -> CGRect {
         CoverPlaces(start: start, pad: pad, covers: covers, scale: stage.scale).place(index)
+    }
+}
+
+/// When a cover of Home's row is built. The library is made again on every return to it, and all its covers in one turn of the main thread
+/// held the screen for 300 to 400 ms on an iPhone 14 Pro Max with 64 games (DELOS-apple#88).
+enum CoverBuild {
+    /// Covers on each side of the focused one that are there from the first frame: more than any stage shows.
+    static let near = 8
+    /// The others wait for the screen's transition and the covers' entrance to end, ms.
+    static let settle = 1000
+    /// Then one after another, the nearest first, ms apart.
+    static let step = 24
+
+    /// The wait of the cover [distance] places from the focused one, ms; nil: it is there at once.
+    static func delay(distance: Int) -> Int? {
+        distance <= near ? nil : settle + (distance - near - 1) * step
+    }
+
+    /// The cover beside [item] among [items] when it is not there yet ([built]), for the step to it; nil: the step finds its own way.
+    static func next(from item: AnyHashable, _ direction: FocusDirection, in items: [AnyHashable], built: (AnyHashable) -> Bool) -> AnyHashable? {
+        guard direction == .left || direction == .right, let index = items.firstIndex(of: item) else { return nil }
+        let next = index + (direction == .left ? -1 : 1)
+        return items.indices.contains(next) && !built(items[next]) ? items[next] : nil
+    }
+}
+
+/// The place of a cover in Home's row, with the cover and its focus item in it once ``CoverBuild`` says so, or as soon as it has the focus or
+/// is in view. Its size never changes, so the row's layout is whole from the start; a step to a cover that is not there yet finds it
+/// (``GameLibrary``'s ``FocusModel/nextRow``).
+private struct CoverSlot<Content: View>: View {
+    let distance: Int
+    let size: CGSize
+    let item: AnyHashable
+    let focus: FocusModel
+    let spot: ScrollSpot
+    @ViewBuilder let content: () -> Content
+    @State private var built: Bool
+
+    init(distance: Int, size: CGSize, item: AnyHashable, focus: FocusModel, spot: ScrollSpot, @ViewBuilder content: @escaping () -> Content) {
+        self.distance = distance
+        self.size = size
+        self.item = item
+        self.focus = focus
+        self.spot = spot
+        self.content = content
+        _built = State(initialValue: CoverBuild.delay(distance: distance) == nil)
+    }
+
+    var body: some View {
+        // One structure before and after, or the cover shown early would be made a second time. Focus and spot are read only until then
+        let now = built || focus.isFocused(item) || spot.visible
+        ZStack { if now { content() } }
+            .frame(width: size.width, height: size.height)
+            .onChange(of: now, initial: true) { _, now in if now { built = true } }
+            .task {
+                guard !built, let delay = CoverBuild.delay(distance: distance) else { return }
+                try? await Task.sleep(for: .milliseconds(delay))
+                if !Task.isCancelled { built = true }
+            }
     }
 }
 

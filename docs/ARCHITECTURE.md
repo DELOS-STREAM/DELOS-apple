@@ -3950,6 +3950,10 @@ item; a view that reads `focused` itself is redrawn at every step), the covers a
 (`LibraryCovers`), so the library's redraws at each step do not rebuild them, and the root reads the game background in
 `ShellBackdrop`, so a new focused game's background redraws the backdrop alone.
 
+Home is made again on every return to it. Only the covers within `CoverBuild.near` places of the focused one are built with the screen;
+the others follow after its transition, one every 24 ms, the nearest first, or at once when they get the focus or come into view
+(`CoverSlot`). Each keeps its place from the start, and a step to a cover that is not there yet waits for it (`FocusModel.nextRow`).
+
 While a direction is held (`HoldPace.holding`) nothing is looked up, decoded, blurred or laid out for the games passed: `HomeFollow`
 keeps the info block and the game background at the game the hold left, and quiet rounded bars stand in the places of the logo, the info
 row, the description and the ratings (`HeldBlocks.swift`, `HeldInfo`; Android `ui/HeldBlocks.kt`): the text color at 14 %, breathing to
