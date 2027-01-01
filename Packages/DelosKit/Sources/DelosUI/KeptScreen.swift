@@ -51,13 +51,17 @@ extension Navigator {
 /// ``SwiftUI/View/screenTask(id:_:)``.
 ///
 /// Unseen, its views go after a memory warning, with another pose of iPhone Duo and while the library is [filling] (every picture that arrives
-/// would be drawn in covers nobody sees); it is then made again as it comes back. A screen that was never shown has no views either.
+/// would be drawn in covers nobody sees); it is then made again as it comes back. A screen that was never shown has views only if it is built
+/// [ahead], one ``AheadPart`` after the other while the player rests (``PlayerRest``).
 struct KeptScreen<Content: View>: View, Equatable {
     let covered: Bool
     var filling = false
+    var ahead = false
     @ViewBuilder let content: () -> Content
     /// It was shown: there is something to keep.
     @State private var built = false
+    /// The parts built ahead.
+    @State private var parts = 0
     /// The transition out is over.
     @State private var faded = false
     /// Its views go once it has faded out.
@@ -66,15 +70,16 @@ struct KeptScreen<Content: View>: View, Equatable {
     @Environment(\.duo) private var duo
 
     /// What the root gives a covered screen waits until it is shown.
-    nonisolated static func == (a: Self, b: Self) -> Bool { a.covered && b.covered && a.filling == b.filling }
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.covered && b.covered && a.filling == b.filling && a.ahead == b.ahead }
 
     var body: some View {
-        let unseen = covered && faded
+        let unseen = covered && (faded || !built)
         ZStack {
-            if !covered || built && !(unseen && dropped) {
+            if !covered || (built || ahead) && !(unseen && dropped) {
                 content()
                     .environment(\.screenCovered, covered)
                     .environment(\.covered, unseen)
+                    .environment(\.aheadParts, covered && !built ? parts : .max)
                     .wavesStill(under: unseen)
                     #if os(tvOS)
                     .disabled(covered)
@@ -97,15 +102,22 @@ struct KeptScreen<Content: View>: View, Equatable {
             guard covered, (try? await Task.sleep(for: .seconds(ScreenMotion.exit))) != nil else { return }
             faded = true
         }
+        .task(id: ahead && covered && !built) {
+            guard ahead, covered, !built else { return }
+            while parts < AheadOrder.count, await PlayerRest.wait() {
+                parts += 1
+                try? await Task.sleep(for: PlayerRest.step)
+            }
+        }
     }
 }
 
-/// The surroundings a screen was shown in last.
+/// The surroundings a screen was shown in last, or built ahead in.
 @MainActor private final class HeldEnvironment {
     private var values: EnvironmentValues?
 
     func pass(_ environment: inout EnvironmentValues, covered: Bool) {
-        if !covered { values = environment } else if let values { environment = values }
+        if let values, covered { environment = values } else { values = environment }
     }
 }
 
