@@ -16,8 +16,8 @@ Backdrop.swift | offscreen layer | 2 | light: the game background's fade is one 
 HeroTiltLayer.swift | clock | 2 | off: HeroArt draws the plain picture while its background is still (stillHero)
 HeroTiltLayer.swift | endless animation | 1 | off: the same, no tilt
 HeroLoop.swift | endless animation | 2 | off: no animated game background is loaded (stillHero)
-PlayStationBackground.swift | clock | 2 | off: LightLook.loops, the still frame without its dust; one of the two runs but while the theme cross-fades, which the light look changes at once
-PlayStationVeil.swift | shader | 1 | bounded: still in the light look and part of one texture (bakedInLightLook)
+PlayStationBackground.swift | clock | 2 | off: LightLook.loops, the link stands still once the still picture is drawn, without its dust; one of the two runs but while the theme cross-fades, which the light look changes at once
+PlayStationBackground.swift | shader | 1 | light: drawn once for a theme and size, none at rest
 Xbox/XboxBackground.swift | clock | 2 | off: LightLook.loops, the link stands still once the still picture is drawn; one of the two runs but while the theme cross-fades, which the light look changes at once
 Xbox/XboxBackground.swift | shader | 1 | light: drawn once for a theme and size, none at rest
 Xbox/XboxStartSide.swift | clock | 1 | off: LightLook.loops, the ghosts of the consoles that load keep one strength

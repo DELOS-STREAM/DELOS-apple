@@ -1,26 +1,30 @@
-import DelosCore
+import Metal
+import QuartzCore
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// The PlayStation side's own background in the player's theme (`ps/PsBackground.kt · PlayStationBackground`): [dark], navy with slow blue
-/// ribbons and depth-layered dust; light, the same places and motion as a pale ``PlayStationVeil``. When the theme changes, the old picture
-/// fades out over the new one in the time of the colors (``ThemeFade``).
+/// ribbons and depth-layered dust (``PlayStationNavy``, ``PlayStationDust``); light, the same places and motion as a pale ``PlayStationVeil``. When
+/// the theme changes, the old picture fades out over the new one in the time of the colors (``ThemeFade``).
+///
+/// Reduced motion and the light look show one still picture. The light one has no dust then, the dark one only under reduced motion (the light
+/// look's has none, as on a TV on Android).
 struct PlayStationBackground: View {
     let dark: Bool
-    /// The dust follows the Canvas's own size. It used to be made in a task keyed by a size from `onGeometryChange`, which
-    /// did not report again when the background came back (the second switch to the PlayStation tab, or after a stream),
-    /// so the new view never got its dust. Both pictures draw the same one: making it for the arriving picture would hold up the first
-    /// frames of the cross-fade.
-    @State private var dust = PlayStationDust()
 
     var body: some View {
-        Pictures(dark: dark, dust: dust, darkness: dark ? 1 : 0).animation(ThemeFade.animation, value: dark)
+        Pictures(dark: dark, darkness: dark ? 1 : 0).animation(ThemeFade.animation, value: dark)
     }
 
     /// How much of the dark picture shows ([darkness]) lies between 0 and 1 only while the theme changes.
     private struct Pictures: View, Animatable {
         let dark: Bool
-        let dust: PlayStationDust
         var darkness: Double
+        @Environment(\.reducedMotion) private var reducedMotion
 
         nonisolated var animatableData: Double {
             get { darkness }
@@ -28,169 +32,218 @@ struct PlayStationBackground: View {
         }
 
         var body: some View {
-            let share = min(max(darkness, 0), 1)
+            let share = min(max(darkness, 0), 1), moves = LightLook.loops(reduced: reducedMotion)
             ZStack {
-                if dark || share > 0 { PlayStationNavy(dust: dust).opacity(dark ? 1 : share).zIndex(dark ? 0 : 1) }
-                if !dark || share < 1 { PlayStationLightPicture(dust: dust).opacity(dark ? 1 - share : 1).zIndex(dark ? 1 : 0) }
+                if dark || share > 0 { PlayStationLayer(dark: true, moves: moves).ignoresSafeArea().opacity(dark ? 1 : share).zIndex(dark ? 0 : 1) }
+                if !dark || share < 1 { PlayStationLayer(dark: false, moves: moves).ignoresSafeArea().opacity(dark ? 1 - share : 1).zIndex(dark ? 1 : 0) }
             }
             .ignoresSafeArea().allowsHitTesting(false)
         }
     }
-
-    fileprivate static let epoch = Date.now
 }
 
-/// The light theme's picture: the veil, the light dust and the shell's vignette. Reduced motion and the light look show one still picture
-/// without the dust.
-private struct PlayStationLightPicture: View {
-    let dust: PlayStationDust
-    @Environment(\.reducedMotion) private var reducedMotion
+/// One theme's picture in a layer of its own on its own display link, outside SwiftUI's graph: a picture costs the main thread its uniforms and a
+/// few draw calls.
+private struct PlayStationLayer {
+    let dark: Bool
+    let moves: Bool
 
-    var body: some View {
-        let moves = LightLook.loops(reduced: reducedMotion)
-        ZStack {
-            TimelineView(.ambient(fps: 30, paused: !moves)) { timeline in
-                let time = moves ? timeline.date.timeIntervalSince(PlayStationBackground.epoch) : 0
-                ZStack {
-                    PlayStationVeil(time: time)
-                    if moves {
-                        Canvas { context, size in
-                            let scale = min(size.width / 1920, size.height / 1080)
-                            context.scaleBy(x: scale, y: scale)
-                            dust.draw(in: &context, time: time, width: size.width / scale, height: size.height / scale, light: true)
-                        }
-                    }
-                }
-            }
-            Vignette(scrim: DelosColors.playStation(dark: false).scrim.color)
-        }
-        .ignoresSafeArea()
-        .bakedInLightLook()
-    }
+    var dusty: Bool { moves || dark && !LightLook.on }
 }
 
-/// The dark theme's picture. The still frame keeps every light under reduced motion; the light look's has no dust (as on a TV on Android).
-private struct PlayStationNavy: View {
-    let dust: PlayStationDust
-    @Environment(\.reducedMotion) private var reducedMotion
-    var body: some View {
-        let moves = LightLook.loops(reduced: reducedMotion)
-        TimelineView(.ambient(fps: 30, paused: !moves)) { timeline in
-            let time = moves ? timeline.date.timeIntervalSince(PlayStationBackground.epoch) : 0
-            // A paused timeline still draws again once the dust is made
-            let _ = dust.made
-            Canvas { context, size in
-                let scale = min(size.width / 1920, size.height / 1080)
-                let w = size.width / scale, h = size.height / scale
-                context.scaleBy(x: scale, y: scale)
-                context.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .linearGradient(
-                    Gradient(colors: [Self.lit(hsl(222, 82, 7)), Self.lit(hsl(226, 88, 3))]), startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
-                context.blendMode = .plusLighter
-                for lane in 0..<2 {
-                    let center = lane == 0
-                        ? CGPoint(x: w * (0.62 + 0.14 * sin(time * 0.07)), y: h * (0.42 + 0.12 * cos(time * 0.05)))
-                        : CGPoint(x: w * (0.22 + 0.1 * cos(time * 0.06)), y: h * (0.8 + 0.08 * sin(time * 0.08)))
-                    let radius = w * (lane == 0 ? 0.55 : 0.42)
-                    let color = lane == 0 ? Self.lit(hsl(214, 100, 50), 0.24) : Self.lit(hsl(192, 90, 55), 0.16)
-                    context.fill(Path(CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
-                                 with: .radialGradient(Gradient(colors: [color, .clear]), center: center, startRadius: 0, endRadius: radius))
-                }
-                for lane in 0..<2 {
-                    let y0 = h * (0.58 + Double(lane) * 0.16)
-                    let speed = 0.16 + Double(lane) * 0.07
-                    var ribbon = Path()
-                    ribbon.move(to: CGPoint(x: -80, y: y0))
-                    for x in stride(from: -80.0, through: w + 80, by: 32) {
-                        ribbon.addLine(to: CGPoint(x: x, y: y0 + sin(x * 0.0026 + time * speed + Double(lane) * 2.1) * 104
-                            + sin(x * 0.0055 - time * speed * 1.4) * 32))
-                    }
-                    let glow = lane == 0 ? Self.lit(hsl(196, 85, 60), 0.1) : Self.lit(RGBA(red: 1, green: 0.68, blue: 0.3), 0.12)
-                    context.stroke(ribbon, with: .linearGradient(Gradient(colors: [.clear, glow, .clear]),
-                        startPoint: .zero, endPoint: CGPoint(x: w, y: 0)), lineWidth: 14)
-                    if lane == 0 {
-                        context.stroke(ribbon, with: .linearGradient(Gradient(colors: [.clear, Self.lit(hsl(196, 85, 64), 0.62), .clear]),
-                            startPoint: .zero, endPoint: CGPoint(x: w, y: 0)), lineWidth: 2.8)
-                    } else {
-                        // The second line is gold: it covers what is under it, for gold added to the blue turns white
-                        context.blendMode = .normal
-                        context.stroke(ribbon, with: .linearGradient(Gradient(stops: [
-                            .init(color: Self.gold.opacity(0), location: 0), .init(color: Self.gold, location: 0.435),
-                            .init(color: Self.gold, location: 0.565), .init(color: Self.gold.opacity(0), location: 1)]),
-                            startPoint: .zero, endPoint: CGPoint(x: w, y: 0)), lineWidth: 3.2)
-                        context.blendMode = .plusLighter
-                        // Its wide soft light, stronger towards the middle of the screen
-                        let light = Self.litParts(RGBA(red: 0.97, green: 0.7, blue: 0.3))
-                        context.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .shader(ShaderLibrary.bundle(.module).delosGoldLight(
-                            .float(w), .float4(y0, time * speed + Double(lane) * 2.1, time * speed * 1.4, 0.34), .float2(24, 300),
-                            .float3(light.red, light.green, light.blue))))
-                    }
-                }
-                if !LightLook.on { dust.draw(in: &context, time: time, width: w, height: h) }
-            }
-        }
-        .ignoresSafeArea().allowsHitTesting(false)
-    }
-    private static let gold = Color(.sRGB, red: 0.97, green: 0.77, blue: 0.38, opacity: 0.85)
-    private static func lit(_ color: RGBA, _ strength: Double = 1) -> Color { litParts(color, strength).color }
-    private static func litParts(_ color: RGBA, _ strength: Double = 1) -> RGBA {
-        let gain = -1.35 * 0.82 * strength
-        return RGBA(red: 1 - exp(gain * color.red), green: 1 - exp(gain * color.green), blue: 1 - exp(gain * color.blue))
-    }
+#if os(macOS)
+extension PlayStationLayer: NSViewRepresentable {
+    func makeNSView(context: Context) -> PlayStationLayerView { PlayStationLayerView(self) }
+    func updateNSView(_ view: PlayStationLayerView, context: Context) { view.renderer.inputs = self }
+    static func dismantleNSView(_ view: PlayStationLayerView, coordinator: ()) { view.renderer.stop() }
 }
 
-extension PlayStationDustPopulation {
-    /// The population of the last picture size, made once for every background that shows it: the background leaves the
-    /// view tree under a stream's picture and comes back as a new view, which takes the made population at once instead of
-    /// making it again. The making task is not tied to a view, so a view leaving early does not throw its result away.
-    @MainActor static func shared(width: Double, height: Double) async -> PlayStationDustPopulation {
-        if let made = cached(width: width, height: height) { return made }
-        if let making = sharedMaking, making.width == width, making.height == height { return await making.task.value }
-        let task = Task.detached(priority: .userInitiated) { PlayStationDustPopulation(width: width, height: height) }
-        sharedMaking = (width, height, task)
-        let made = await task.value
-        if sharedMaking?.width == width, sharedMaking?.height == height {
-            sharedPopulation = made
-            sharedMaking = nil
-            DiagLog.i("Background", "PlayStation dust: \(made.motes.count) motes for \(Int(width))x\(Int(height))")
-        }
-        return made
+private final class PlayStationLayerView: NSView {
+    let renderer: PlayStationRenderer
+
+    init(_ inputs: PlayStationLayer) {
+        renderer = PlayStationRenderer(inputs)
+        super.init(frame: .zero)
+        wantsLayer = true
     }
 
-    /// The made population of this size, if there is one.
-    @MainActor static func cached(width: Double, height: Double) -> PlayStationDustPopulation? {
-        guard let made = sharedPopulation, made.width == width, made.height == height else { return nil }
-        return made
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func makeBackingLayer() -> CALayer { renderer.layer }
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard let window else { return renderer.stop() }
+        renderer.start(displayLink(target: renderer, selector: #selector(PlayStationRenderer.tick(_:))), scale: window.backingScaleFactor)
     }
 
-    @MainActor private static var sharedPopulation: PlayStationDustPopulation?
-    @MainActor private static var sharedMaking: (width: Double, height: Double, task: Task<PlayStationDustPopulation, Never>)?
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        renderer.rescale(window?.backingScaleFactor ?? 1)
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        renderer.resize(newSize)
+    }
+}
+#else
+extension PlayStationLayer: UIViewRepresentable {
+    func makeUIView(context: Context) -> PlayStationLayerView { PlayStationLayerView(self) }
+    func updateUIView(_ view: PlayStationLayerView, context: Context) { view.renderer.inputs = self }
+    static func dismantleUIView(_ view: PlayStationLayerView, coordinator: ()) { view.renderer.stop() }
 }
 
-/// One background's dust: drawn once the population of the Canvas's picture size is made, which starts from the first
-/// drawing at that size (shared by every background, ``PlayStationDustPopulation/shared(width:height:)``).
-@MainActor @Observable final class PlayStationDust {
-    /// How many populations arrived; reading it makes a still background draw again when one does.
-    private(set) var made = 0
-    @ObservationIgnored private var renderer: PlayStationDustRenderer?
-    @ObservationIgnored private var rendererSize = CGSize.zero
-    @ObservationIgnored private var requested = CGSize.zero
+private final class PlayStationLayerView: UIView {
+    let renderer: PlayStationRenderer
 
-    /// [light]: over the light theme's veil.
-    func draw(in context: inout GraphicsContext, time: Double, width: Double, height: Double, light: Bool = false) {
-        let size = CGSize(width: width, height: height)
-        if rendererSize != size, let population = PlayStationDustPopulation.cached(width: width, height: height) {
-            renderer = PlayStationDustRenderer(population)
-            rendererSize = size
+    init(_ inputs: PlayStationLayer) {
+        renderer = PlayStationRenderer(inputs)
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        layer.addSublayer(renderer.layer)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard let window else { return renderer.stop() }
+        renderer.start(CADisplayLink(target: renderer, selector: #selector(PlayStationRenderer.tick(_:))), scale: window.interfaceDisplayScale)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        renderer.layer.frame = bounds
+        CATransaction.commit()
+        renderer.resize(bounds.size)
+    }
+}
+#endif
+
+@MainActor private final class PlayStationRenderer: NSObject {
+    let layer = CAMetalLayer()
+    var inputs: PlayStationLayer {
+        didSet {
+            guard inputs.moves != oldValue.moves else { return }
+            drawn = false
+            rest()
         }
-        if rendererSize != size, requested != size, width > 0, height > 0 {
-            requested = size
-            // The next drawing after it is made takes it from the cache
-            Task { [weak self] in
-                _ = await PlayStationDustPopulation.shared(width: width, height: height)
-                self?.made += 1
-            }
+    }
+
+    private var program = PlayStationProgram.made
+    private var link: CADisplayLink?
+    private var size = CGSize.zero
+    private var queued = AmbientQueue()
+    /// The still picture is on the layer, with its dust.
+    private var drawn = false
+    private var dust: PlayStationDust?
+    /// The picture size whose dust is being made.
+    private var requested: CGSize?
+    /// The background's clock runs on from here as long as the app does, whatever shows it.
+    private static let epoch = CACurrentMediaTime()
+
+    init(_ inputs: PlayStationLayer) {
+        self.inputs = inputs
+        super.init()
+        layer.pixelFormat = PlayStationProgram.format
+        layer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+        layer.isOpaque = true
+        // Shows until the first picture
+        let ground = inputs.dark ? PlayStationNavy.ground : PlayStationVeil.bottom
+        layer.backgroundColor = CGColor(srgbRed: ground.red, green: ground.green, blue: ground.blue, alpha: 1)
+        layer.maximumDrawableCount = 3
+        layer.device = program?.device
+        guard program == nil else { return }
+        Task { [weak self] in
+            guard let program = await PlayStationProgram.load(), let self else { return }
+            self.program = program
+            layer.device = program.device
+            draw(at: CACurrentMediaTime())
         }
-        guard rendererSize == size else { return }
-        renderer?.draw(in: &context, time: time, light: light)
+    }
+
+    func start(_ link: CADisplayLink, scale: CGFloat) {
+        stop()
+        self.link = link
+        link.preferredFrameRateRange = .effect(fps: 30)
+        link.add(to: .main, forMode: .common)
+        rescale(scale)
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+    }
+
+    func resize(_ size: CGSize) {
+        guard size != self.size else { return }
+        self.size = size
+        remake()
+    }
+
+    /// The window is on another screen.
+    func rescale(_ scale: CGFloat) {
+        layer.contentsScale = scale
+        remake()
+    }
+
+    /// Draws the picture at a new size within the interface's commit: shown by itself it would come a frame after it.
+    private func remake() {
+        let scale = layer.contentsScale
+        layer.drawableSize = CGSize(width: max(1, (size.width * scale).rounded()), height: max(1, (size.height * scale).rounded()))
+        drawn = false
+        rest()
+        draw(at: CACurrentMediaTime(), inStep: true)
+    }
+
+    /// The still picture is drawn once; the link asks again until it is.
+    private func rest() { link?.isPaused = !inputs.moves && drawn }
+
+    @objc func tick(_ link: CADisplayLink) { draw(at: link.timestamp) }
+
+    /// [inStep]: the picture reaches the screen with the interface's commit.
+    private func draw(at now: Double, inStep: Bool = false) {
+        guard let program, link != nil, size.width > 0, size.height > 0, !AppBackground.now else { return }
+        let picture = PlayStationPicture(dark: inputs.dark, time: inputs.moves ? max(now - Self.epoch, 0) : 0, size: size, density: layer.contentsScale)
+        let dust = inputs.dusty ? dust(of: picture, program) : nil
+        // A GPU that is behind has no drawable free: asking for one would hold the main thread until it has
+        guard queued.mayDraw(at: now), let drawable = layer.nextDrawable(), let buffer = program.queue.makeCommandBuffer() else { return }
+        queued.drew(at: now)
+        program.draw(picture, dust: dust, into: drawable.texture, buffer)
+        if layer.presentsWithTransaction != inStep { layer.presentsWithTransaction = inStep }
+        if !inStep { buffer.present(drawable) }
+        buffer.addCompletedHandler { [weak self] _ in Task { @MainActor in self?.queued.finished() } }
+        buffer.commit()
+        if inStep {
+            buffer.waitUntilScheduled()
+            drawable.present()
+        }
+        drawn = true
+        rest()
+    }
+
+    /// The dust of [picture]'s size; nil while it is being made, which the first picture of a size begins.
+    private func dust(of picture: PlayStationPicture, _ program: PlayStationProgram) -> PlayStationDust? {
+        let width = picture.width, height = picture.height, size = CGSize(width: width, height: height)
+        if let dust, dust.width == width, dust.height == height { return dust }
+        dust = PlayStationDust.cached(width: width, height: height)
+        guard dust == nil, requested != size else { return dust }
+        requested = size
+        Task { [weak self] in
+            let made = await PlayStationDust.shared(width: width, height: height, device: program.device)
+            guard let self, requested == size else { return }
+            requested = nil
+            guard let made else { return }
+            dust = made
+            // A still picture is drawn again with it
+            drawn = false
+            rest()
+        }
+        return nil
     }
 }

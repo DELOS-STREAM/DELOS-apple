@@ -1,61 +1,49 @@
 #include <metal_stdlib>
-#include <SwiftUI/SwiftUI_Metal.h>
 using namespace metal;
 
-// The PlayStation side's light background, "Veil" (PlayStationVeil.swift): the program of DELOS for Android's ps/PsVeil.kt · PROGRAM.
-// Everything is in units, [unit] is a unit's size in points and in pixels.
+// The PlayStation side's light background, "Veil" (PlayStationVeil.swift), drawn over the whole layer: the program of DELOS for Android's
+// ps/PsVeil.kt · PROGRAM. Everything is in the backgrounds' units.
+//
+// The uniforms (PlayStationVeil.uniforms): 0 the size and a unit's pixels, 1 the centres of the two glows, 2 the two sines' phases of each
+// line, 3-4 the gradient, 5-6 the glows with their strength, 7-8 the lines with theirs, 9-10 their sheets with half the line's width, 11 the
+// sheet's strength and reach, the white edge's strength and the share of the ends, 12 the shade's strength, half the edge's width, the
+// shade's spread.
 
-static float veilCurve(float2 size, float time, float x, float i) {
-    float sp = 0.16 + i * 0.07;
-    return size.y * (0.58 + i * 0.16) + sin(x * 0.0052 + time * sp + i * 2.1) * 52.0 + sin(x * 0.011 - time * sp * 1.4) * 16.0;
-}
+struct VeilIn {
+    float4 position [[position]];
+};
 
-static float veilSlope(float time, float x, float i) {
-    float sp = 0.16 + i * 0.07;
-    return cos(x * 0.0052 + time * sp + i * 2.1) * 52.0 * 0.0052 + cos(x * 0.011 - time * sp * 1.4) * 16.0 * 0.011;
-}
-
-static float3 veilLine(float3 c, float2 p, float2 size, float unit, float time, float i, float3 ink, float3 sheet, float fade,
-                       float3 look, float4 fall, float2 width, float2 line) {
-    float g = veilSlope(time, p.x, i);
+static float3 veilLine(float3 c, float2 p, float fade, float i, float2 phase, float4 ink, float4 sheet, constant float4 *u) {
+    float unit = u[0].z;
+    float curve = u[0].y * (0.58 + i * 0.16) + sin(p.x * 0.0052 + phase.x) * 52.0 + sin(p.x * 0.011 - phase.y) * 16.0;
+    float slope = cos(p.x * 0.0052 + phase.x) * 52.0 * 0.0052 + cos(p.x * 0.011 - phase.y) * 16.0 * 0.011;
     // Pixels from the line, positive under it
-    float s = (p.y - veilCurve(size, time, p.x, i)) / sqrt(1.0 + g * g) * unit;
+    float s = (p.y - curve) / sqrt(1.0 + slope * slope) * unit;
     float d = abs(s);
-    float under = s > 0.0 ? exp(-s / (fall.y * unit)) : 0.0;
-    c = mix(c, sheet, under * smoothstep(-0.8, 0.8, s) * fall.x * fade);
-    float w = width.y * unit;
-    c = mix(c, ink, exp(-d * d / (2.0 * w * w)) * look.z * fade);
-    c = mix(c, float3(1.0), clamp(width.x * unit - abs(s + width.x * unit) + 0.5, 0.0, 1.0) * fall.z * fade);
-    return mix(c, ink, clamp(line.y * unit - d + 0.5, 0.0, 1.0) * line.x * fade);
+    float under = s > 0.0 ? exp(-s / (u[11].y * unit)) : 0.0;
+    c = mix(c, sheet.rgb, under * smoothstep(-0.8, 0.8, s) * u[11].x * fade);
+    float spread = u[12].z * unit, edge = u[12].y * unit;
+    c = mix(c, ink.rgb, exp(-d * d / (2.0 * spread * spread)) * u[12].x * fade);
+    c = mix(c, float3(1.0), clamp(edge - abs(s + edge) + 0.5, 0.0, 1.0) * u[11].z * fade);
+    return mix(c, ink.rgb, clamp(sheet.a * unit - d + 0.5, 0.0, 1.0) * ink.a * fade);
 }
 
-[[ stitchable ]] half4 delosVeil(float2 position, half4 color, float2 size, float2 unit, float time,
-                                 float3 top, float3 bottom, float3 glowBlue, float3 glowCyan,
-                                 float3 line0, float3 line1, float3 sheet0, float3 sheet1,
-                                 float3 look, float4 fall, float2 width, float2 lookOf0, float2 lookOf1) {
-    float2 p = position / unit.x;
-    float3 c = mix(top, bottom, p.y / size.y);
-    float a = max(0.0, 1.0 - length(p - size * float2(0.62 + 0.14 * sin(time * 0.07), 0.42 + 0.12 * cos(time * 0.05))) / (size.x * 0.55));
-    float b = max(0.0, 1.0 - length(p - size * float2(0.22 + 0.1 * cos(time * 0.06), 0.8 + 0.08 * sin(time * 0.08))) / (size.x * 0.42));
-    c = mix(c, glowBlue, a * a * (3.0 - 2.0 * a) * look.x);
-    c = mix(c, glowCyan, b * b * (3.0 - 2.0 * b) * look.y);
-    float fade = smoothstep(0.0, fall.w, 1.0 - abs(p.x / size.x * 2.0 - 1.0));
-    c = veilLine(c, p, size, unit.y, time, 0.0, line0, sheet0, fade, look, fall, width, lookOf0);
-    c = veilLine(c, p, size, unit.y, time, 1.0, line1, sheet1, fade, look, fall, width, lookOf1);
+fragment half4 delosPlayStationVeil(VeilIn in [[stage_in]], constant float4 *u [[buffer(0)]]) {
+    float2 size = u[0].xy, p = in.position.xy / u[0].z;
+    float3 c = mix(u[3].rgb, u[4].rgb, p.y / size.y);
+    float a = max(0.0, 1.0 - length(p - u[1].xy) / (size.x * 0.55)), b = max(0.0, 1.0 - length(p - u[1].zw) / (size.x * 0.42));
+    c = mix(c, u[5].rgb, a * a * (3.0 - 2.0 * a) * u[5].a);
+    c = mix(c, u[6].rgb, b * b * (3.0 - 2.0 * b) * u[6].a);
+    float fade = smoothstep(0.0, u[11].w, 1.0 - abs(p.x / size.x * 2.0 - 1.0));
+    c = veilLine(c, p, fade, 0.0, u[2].xy, u[7], u[9], u);
+    c = veilLine(c, p, fade, 1.0, u[2].zw, u[8], u[10], u);
     // The pale gradients would show their steps without it
-    float grain = fract(sin(dot(p * unit.y, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    float grain = fract(sin(dot(in.position.xy, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
     return half4(half3(clamp(c + grain / 255.0, 0.0, 1.0)), 1.0h);
 }
 
-// The dark picture's wide soft gold light along its second line (PsBackground.kt · PsGoldLight), to add to what is there. The line stands at
-// [line].x with its phase [line].y at [line].z of its own time; reach: how far the light goes over and under it, all in picture pixels.
-[[ stitchable ]] half4 delosGoldLight(float2 position, float width, float4 line, float2 reach, float3 colour) {
-    float x = position.x, unit = 2.0;
-    float y = line.x + sin(x * 0.0026 + line.y) * 104.0 + sin(x * 0.0055 - line.z) * 32.0;
-    float s = (position.y - y) / unit, up = reach.x, down = reach.y;
-    if (s < -up || s > down) { return half4(0.0h); }
-    // To exactly nothing at the lower edge
-    float fall = s > 0.0 ? exp(-s / 70.0) - exp(-down / 70.0) * s / down : exp(-s * s / 60.0);
-    float light = clamp(fall, 0.0, 1.0) * line.w * max(0.0, 1.0 - abs(2.0 * x / width - 1.0));
-    return half4(half3(colour * light), 0.0h);
+// The shell's vignette (Backdrop.swift · Vignette) over the veil and its dust. 0: the picture's size in pixels, 1: the scrim
+fragment half4 delosPlayStationVignette(VeilIn in [[stage_in]], constant float4 *u [[buffer(0)]]) {
+    float share = clamp((length((in.position.xy / u[0].xy - float2(0.5, 0.4)) / float2(1.2, 0.9)) - 0.55) / 0.45, 0.0, 1.0) * u[1].a;
+    return half4(half3(u[1].rgb * share), half(share));
 }

@@ -72,23 +72,7 @@ import Testing
 
     private static let points = (0..<32 * 18).map { (x: 32 + $0 % 32 * 60, y: 32 + $0 / 32 * 60) }
 
-    private func colors(_ view: some View) throws -> [Int] {
-        let pixels = try picture(view)
-        return Self.points.map { pixels[$0.y * 1920 + $0.x] }
-    }
-
-    private func picture(_ view: some View) throws -> [Int] {
-        let renderer = ImageRenderer(content: view.frame(width: 1920, height: 1080))
-        renderer.scale = 1
-        let image = try #require(renderer.cgImage)
-        var bytes = [UInt8](repeating: 0, count: 1920 * 1080 * 4)
-        let context = try #require(CGContext(data: &bytes, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 1920 * 4,
-                                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.draw(image, in: CGRect(x: 0, y: 0, width: 1920, height: 1080))
-        return stride(from: 0, to: bytes.count, by: 4).map { at in
-            Int(bytes[at]) << 16 | Int(bytes[at + 1]) << 8 | Int(bytes[at + 2])
-        }
-    }
+    private func colors(_ picture: PlayStationShot.Pixels) -> [Int] { Self.points.map { picture.color($0.x, $0.y) } }
 
     private func expectPrototype(_ moment: Moment, _ found: [Int], at points: [Int] = Array(0..<32 * 18)) {
         let apart = points.map { i in [16, 8, 0].map { abs((moment.colors[i] >> $0 & 0xFF) - (found[i] >> $0 & 0xFF)) } }
@@ -96,9 +80,10 @@ import Testing
         #expect(mean < 0.6 && visible <= 5, "\(moment.seconds) s: mean \(mean), \(visible) points visibly off")
     }
 
-    @Test func theVeilIsThePrototypesPicture() throws {
+    @Test func theVeilIsThePrototypesPicture() async throws {
         #expect(Self.moments.count == 3)
-        for moment in Self.moments { expectPrototype(moment, try colors(PlayStationVeil(time: moment.seconds))) }
+        let program = try await PlayStationShot.program()
+        for moment in Self.moments { expectPrototype(moment, colors(try PlayStationShot.draw(program, dark: false, time: moment.seconds, scrim: .white.opacity(0)))) }
     }
 
     /// A text on the veil itself has no shadow of its letters and no stronger colour: it reads on the ground, and only the veil's fine
@@ -117,8 +102,8 @@ import Testing
     }
 
     /// Reduced motion shows the veil still and without its dust. Compared inside the vignette, which darkens the corners alone.
-    @Test func reducedMotionShowsOneStillPicture() throws {
-        let still = try colors(PlayStationBackground(dark: false).environment(\.reducedMotion, true))
+    @Test func reducedMotionShowsOneStillPicture() async throws {
+        let still = colors(try PlayStationShot.draw(await PlayStationShot.program(), dark: false))
         let inside = Self.points.indices.filter { i in
             hypot((Double(Self.points[i].x) - 960) / (1920 * 1.2), (Double(Self.points[i].y) - 432) / (1080 * 0.9)) < 0.55
         }
@@ -127,9 +112,9 @@ import Testing
     }
 
     /// The light dust stands on the veil as ink: it is opaque only as far as it is bright, and never dark.
-    @Test func theLightDustIsLaidOverTheVeil() throws {
-        let population = PlayStationDustPopulation(width: 1920, height: 1080), renderer = PlayStationDustRenderer(population)
-        let dusty = try colors(ZStack { PlayStationVeil(time: 0); Canvas { context, _ in renderer.draw(in: &context, time: 0, light: true) } })
+    @Test func theLightDustIsLaidOverTheVeil() async throws {
+        let program = try await PlayStationShot.program(), dust = try await PlayStationShot.dust(CGSize(width: 1920, height: 1080), program)
+        let dusty = colors(try PlayStationShot.draw(program, dark: false, dust: dust, scrim: .white.opacity(0)))
         let clean = try #require(Self.moments.first { $0.seconds == 0 }).colors
         func green(_ all: [Int]) -> Double { Double(all.map { $0 >> 8 & 0xFF }.reduce(0, +)) / Double(all.count) }
         #expect(dusty != clean)
@@ -137,25 +122,28 @@ import Testing
     }
 
     /// The second colour of the side is in the dust too, among the white and the blue, on the navy and on the pale veil (`PsDustTest.kt`).
-    @Test func aPartOfTheDustIsGoldInBothThemes() throws {
-        let renderer = PlayStationDustRenderer(PlayStationDustPopulation(width: 1920, height: 1080))
-        for light in [false, true] {
-            let ground = light ? RGBA(red: 0xDC / 255, green: 0xEB / 255, blue: 0xFA / 255) : RGBA(red: 0, green: 0x0A / 255, blue: 0x20 / 255)
-            let pixels = try picture(ZStack { ground.color; Canvas { context, _ in renderer.draw(in: &context, time: 0, light: light) } })
-            let gold = pixels.count { $0 >> 16 > ($0 >> 8 & 0xFF) + 10 && $0 >> 8 & 0xFF > ($0 & 0xFF) + 10 }
-            let blue = pixels.count { $0 & 0xFF > ($0 >> 16) + 60 }
-            #expect(gold > 160 && blue > 160, "light \(light): gold \(gold), blue \(blue)")
+    @Test func aPartOfTheDustIsGoldInBothThemes() async throws {
+        let program = try await PlayStationShot.program(), dust = try await PlayStationShot.dust(CGSize(width: 1920, height: 1080), program)
+        for dark in [true, false] {
+            let dusty = try PlayStationShot.draw(program, dark: dark, dust: dust), clean = try PlayStationShot.draw(program, dark: dark)
+            var gold = 0, blue = 0
+            for i in stride(from: 0, to: dusty.bytes.count, by: 4) {
+                // How much more red than blue the dust brought
+                let warmth = Int(dusty.bytes[i + 2]) - Int(clean.bytes[i + 2]) - Int(dusty.bytes[i]) + Int(clean.bytes[i])
+                if warmth > 20 { gold += 1 } else if warmth < -20 { blue += 1 }
+            }
+            #expect(gold > 160 && blue > 160, "dark \(dark): gold \(gold), blue \(blue)")
         }
     }
 
     /// The first line is blue, the second gold, on both grounds (`PsVeilPainterTest.kt`).
-    @Test(arguments: [true, false]) func theSecondLineIsGold(dark: Bool) throws {
-        let pixels = try picture(PlayStationBackground(dark: dark).environment(\.reducedMotion, true))
+    @Test(arguments: [true, false]) func theSecondLineIsGold(dark: Bool) async throws {
+        let picture = try PlayStationShot.draw(await PlayStationShot.program(), dark: dark)
         func line(_ x: Int, _ i: Double) -> Int { Int(1080 * (0.58 + i * 0.16) + sin(Double(x) * 0.0026 + i * 2.1) * 104 + sin(Double(x) * 0.0055) * 32) }
         for x in stride(from: 700, through: 1220, by: 80) where abs(line(x, 0) - line(x, 1)) > 24 {
             func near(_ i: Double, _ test: (Int, Int, Int) -> Bool) -> Bool {
                 (-4...4).contains { d in
-                    let c = pixels[(line(x, i) + d) * 1920 + x]
+                    let c = picture.color(x, line(x, i) + d)
                     return test(c >> 16, c >> 8 & 0xFF, c & 0xFF)
                 }
             }
