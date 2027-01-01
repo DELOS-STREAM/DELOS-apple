@@ -252,7 +252,10 @@ struct HomeTablet: Equatable, Sendable {
 /// covers, the PC's box art, or placeholder art; the first one three covers wide). A starts the app, its context menu
 /// resumes, quits or starts it. The PC is asked again and its apps loaded when the screen shows; with SteamGridDB on,
 /// the artwork of games never looked up is downloaded in the background.
-struct HomeScreen: View {
+///
+/// Equatable, as ``GameLibrary``: made anew with new objects for its state, it would never be the same to SwiftUI, and every drawing of what
+/// holds it drew the whole library again.
+struct HomeScreen: View, Equatable {
     let hostID: String
     let focus: FocusModel
     let actions: ShellActions
@@ -288,6 +291,8 @@ struct HomeScreen: View {
 
     /// The focus the screen opens with: no item has it, so the covers, once loaded, give it to the first one.
     static let initialFocus = "first-app"
+
+    nonisolated static func == (a: HomeScreen, b: HomeScreen) -> Bool { a.hostID == b.hostID && a.focus === b.focus && a.actions === b.actions }
 
     private var content: HomeContent {
         HomeContent(paired: hosts.host(hostID)?.pin != nil, apps: hosts.apps[hostID], loadFailed: loadFailed)
@@ -328,6 +333,7 @@ struct HomeScreen: View {
                         // (`rememberArtworkMotion`); each cover adds whether it is on screen. The overview hides the library: its
                         // animations are released meanwhile
                         GameLibrary(hostID: hostID, apps: visible, focus: focus, actions: actions, sight: sight)
+                            .equatable()
                             .environment(\.artMotion, artMotion(visible: !sheetOpen && overview == nil))
                             // The card hides while it flies, and shows again under the flying cover once that has landed
                             .environment(\.overviewDescent, OverviewDescent(active: overview?.shown ?? false,
@@ -1115,7 +1121,7 @@ enum RowFade {
 /// starts (Android keeps it at the left edge too). The focused game is remembered, so the way back from Settings,
 /// Profile, Devices or a stream returns to it with the row scrolled to it; the row wraps at its ends and fades where
 /// more covers continue; the covers of the first screenful enter one after the other.
-struct GameLibrary: View {
+struct GameLibrary: View, Equatable {
     let hostID: String
     let apps: [HostApp]
     let focus: FocusModel
@@ -1157,6 +1163,10 @@ struct GameLibrary: View {
     @State private var firstUse = FirstUseHintState(.home)
 
     static let focusScale = CoverGeometry.focusScale
+
+    nonisolated static func == (a: GameLibrary, b: GameLibrary) -> Bool {
+        a.hostID == b.hostID && a.apps == b.apps && a.focus === b.focus && a.actions === b.actions && a.sight === b.sight
+    }
 
     private var menuOpen: Bool { sight.menuOpen }
 

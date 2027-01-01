@@ -208,7 +208,15 @@ public final class Navigator {
         if resting?.focus !== next?.focus { resting = next }
     }
 
-    /// The Settings that rest are another profile's.
+    /// Settings nobody has opened yet rest as well: they are built ahead (``SettingsAhead``).
+    func restSettings() {
+        guard resting == nil, current.restsSettings, !stack.contains(where: { $0.screen == .settings }), DuoDevice.shared.window == nil else { return }
+        let focus = FocusModel(initial: SettingsScreen.initialFocus)
+        focus.parked = true
+        resting = Entry(screen: .settings, focus: focus)
+    }
+
+    /// The Settings that rest go: they are another profile's, or the memory is short.
     func forgetResting() { resting = nil }
 
     /// Another screen is shown now. Set by the root that shows this navigator: SwiftUI makes the root's value anew whenever the app's body runs, with

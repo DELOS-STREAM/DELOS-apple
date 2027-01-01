@@ -76,12 +76,18 @@ extension CountedDrawing {
             shell.press(.back)
             await turns(shell)
         }
-        #expect(back["cover-made"] == nil, "\(back)")
-        #expect((back["item"] ?? 0) <= covers.count, "no cover is drawn but for what the PC answers: \(back)")
+        #expect(back["cover-made"] == nil && back["home"] == nil && back["covers"] == nil && (back["item"] ?? 0) < covers.count, "\(back)")
         #expect(shell.focused == game)
         shell.letGatesPass()
         shell.press(.right)
         #expect(shell.focused == GameLibrary.id(covers[4]), "the library has the commands")
+    }
+
+    /// A step of the focus draws the library around its covers, not the covers.
+    @Test func aStepLeavesTheOtherCoversAlone() async {
+        let shell = await library()
+        let counts = await drawn(shell, of: shell.navigator.focus) { shell.press(.right) }
+        #expect(counts["home"] == nil && counts["covers"] == nil && (counts["item"] ?? 0) <= 2, "\(counts)")
     }
 
     /// Opened from the top navigation the focus was on its button: it returns to the game, as when the library is made again.
@@ -122,6 +128,31 @@ extension CountedDrawing {
         shell.press(.down)
         #expect(shell.focused != SettingsScreen.firstRow(tab), "Settings have the commands")
         #expect(shell.navigator.screenHints != ScreenHints(), "and say their hints")
+    }
+
+    /// Built while the library rests, Settings open for the first time as they do later: on their first row, with nothing left to make.
+    @Test func settingsBuiltAheadOpenWithNothingLeftToMake() async throws {
+        let shell = await library()
+        let game = shell.focused
+        PlayerRest.disturbed()
+        shell.navigator.restSettings()
+        let settings = try #require(shell.navigator.resting?.focus)
+        await turns(shell)
+        #expect(settings.registeredFrames.isEmpty, "the player has just pressed something")
+        try? await Task.sleep(for: PlayerRest.needed + .milliseconds(600))
+        #expect(await shell.host.until { settings.registeredFrames.count > 8 })
+        await turns(shell)
+        #expect(shell.focused == game && shell.navigator.screenHints.filterLabel != nil, "the library has the focus, the commands and the hints")
+        let drawn = await drawn(shell, of: settings) {
+            shell.navigator.openFromNavigation(.settings, focus: SettingsScreen.initialFocus)
+            await turns(shell)
+        }
+        #expect(!drawn.keys.contains { $0.hasPrefix("row ") }, "\(drawn)")
+        #expect(shell.navigator.focus === settings && shell.focused == SettingsScreen.firstRow(.stream))
+        shell.letGatesPass()
+        shell.press(.nextTab)
+        await turns(shell)
+        #expect(shell.fx.settingsSession.tab != .stream, "Settings have the commands")
     }
 
     /// Nothing of Settings that rest takes a command, a hint or the sheet's focus from the library.
@@ -231,6 +262,26 @@ private struct KeptRoot: View {
 }
 
 @MainActor @Suite struct MountedScreensTests {
+    @Test func whatIsBuiltAheadWaitsForThePlayerToRest() {
+        let now = ContinuousClock.now
+        PlayerRest.disturbed(at: now)
+        #expect(PlayerRest.left(now: now) == PlayerRest.needed)
+        #expect(PlayerRest.left(now: now + .milliseconds(500)) == PlayerRest.needed - .milliseconds(500))
+        #expect(PlayerRest.left(now: now + PlayerRest.needed) == nil)
+    }
+
+    @Test func settingsAreBuiltAheadOnlyWhereTheyRest() {
+        let navigator = opened()
+        navigator.restSettings()
+        let ahead = navigator.resting?.focus
+        #expect(ahead?.parked == true && screens(navigator) == [home, .settings])
+        navigator.restSettings()
+        #expect(navigator.resting?.focus === ahead, "once")
+        navigator.push(.stream(hostID: "pc", appID: 1))
+        navigator.restSettings()
+        #expect(navigator.resting == nil)
+    }
+
     private let home = Screen.home(hostID: "pc")
     private func screens(_ navigator: Navigator) -> [Screen] { navigator.mounted.map(\.screen) }
 

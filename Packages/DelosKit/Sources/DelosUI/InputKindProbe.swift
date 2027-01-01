@@ -71,6 +71,7 @@ private final class ProbeView: UIView, UIGestureRecognizerDelegate {
     /// screen (a height above it) is not the pointer.
     @objc private func hovered(_ hover: UIHoverGestureRecognizer) {
         guard hover.state == .changed, hover.zOffset == 0 else { return }
+        PlayerRest.disturbed()
         ControllerGlyphs.shared.note(.pointer)
     }
 
@@ -78,6 +79,7 @@ private final class ProbeView: UIView, UIGestureRecognizerDelegate {
     /// (``gestureRecognizer(_:shouldReceive:)``).
     @objc private func secondaryClicked(_ tap: UITapGestureRecognizer) {
         guard tap.state == .ended, let router, let window else { return }
+        PlayerRest.disturbed()
         ControllerGlyphs.shared.note(.pointer)
         let point = tap.location(in: window)
         Task { await router.secondaryClick(at: point) }
@@ -110,6 +112,7 @@ final class TouchKindRecognizer: UIGestureRecognizer, UIGestureRecognizerDelegat
 
     /// A touch began: a finger or the Pencil (touch), or the system pointer's click (pointer).
     @MainActor func began(indirect: Bool) {
+        PlayerRest.disturbed()
         ControllerGlyphs.shared.note(indirect ? .pointer : .touch)
     }
 
@@ -154,6 +157,7 @@ private final class MonitorView: NSView {
             let secondary = event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
             let (location, windowNumber) = (event.locationInWindow, event.windowNumber)
             let taken = MainActor.assumeIsolated {
+                PlayerRest.disturbed()
                 ControllerGlyphs.shared.note(.pointer)
                 return secondary && self?.secondaryClick(at: location, windowNumber: windowNumber) == true
             }

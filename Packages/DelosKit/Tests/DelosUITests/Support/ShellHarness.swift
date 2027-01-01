@@ -128,9 +128,9 @@ struct HarnessRoot: View {
         case .pair:
             PairPCScreen(focus: entry.focus, onHost: { _ in }, onCode: { _ in }, onAddress: {})
         case .home(let hostID):
-            KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus)) { HomeScreen(hostID: hostID, focus: entry.focus, actions: fx.actions) }.equatable()
+            KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus)) { HomeScreen(hostID: hostID, focus: entry.focus, actions: fx.actions).equatable() }.equatable()
         case .settings:
-            KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus)) {
+            KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus), ahead: navigator.resting?.focus === entry.focus) {
                 SettingsScreen(profileID: fx.profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,
                                feedback: nil, actions: fx.actions, tab: nil, session: fx.settingsSession)
             }

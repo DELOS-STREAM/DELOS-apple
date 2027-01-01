@@ -418,6 +418,12 @@ then made again as they come back. The pages between keep no views.
 - On tvOS the system's focus may land on any item first as the screen comes back: for up to a second the model keeps its own
   (`FocusModel.awaitsSystemFocus`) and the item asks for it.
 
+- **Built ahead** (`SettingsAhead`, `BuiltAhead.swift`): the first opening of Settings finds them built too. Once the library is shown with nothing
+  over it, its covers are complete, no artwork is on its way and the player has done nothing for 1.5 s (`PlayerRest`), Settings rest
+  (`Navigator.restSettings`) and their parts are made one after the other, 60 ms apart (`AheadPart`: the header, the list with four rows, the
+  help), then a row a frame (`PacedRows`). Any press, touch or scroll stops it where it is until he rests again; opened meanwhile, the rest is
+  made as in a new screen. Not in the light look, and not again after a memory warning.
+
 `KeptScreenTests` count what is drawn meanwhile. A new screen that relies on `onAppear`, a repeating animation or the shell's state in its body has to be
 made ready for this before `Screen.isKept` names it.
 
