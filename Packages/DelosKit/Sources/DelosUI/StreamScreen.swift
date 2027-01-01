@@ -1369,13 +1369,12 @@ private struct StatsStage: ViewModifier {
 }
 
 #if os(iOS)
-/// The ground of the clamshell's lower half: dark in both themes, black at the fold as the picture's own surround.
+/// The ground of the clamshell's lower half: dark in both themes, one colour from the fold down (a fade to black looked like a shadow).
 private struct StreamDuoGround: View {
     @Environment(\.delosColors) private var colors
 
     var body: some View {
-        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: colors.bg.color, location: 0.35), .init(color: colors.bg.color, location: 1)],
-                       startPoint: .top, endPoint: .bottom)
+        colors.bg.color
             .allowsHitTesting(false)
     }
 }

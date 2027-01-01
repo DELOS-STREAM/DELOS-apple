@@ -326,7 +326,7 @@ private struct TabScrollTarget<ID: Hashable>: Hashable { let id: ID }
 
 /// The previous / next tab hint beside a row of tabs (the connected controller's L1 / R1, LB / RB, L / R; the keyboard's [ and
 /// ], ``KeyCap/of(_:)``); its border sits ``outset`` inside the room it takes (`ShoulderLabel`). A trigger's badge (L2 / R2) has
-/// no key: the keyboard shows only its room.
+/// no key: the keyboard shows only its room. On touch without a controller there is nothing to press: only the room too.
 struct ShoulderLabel: View {
     /// The room outside the border: the visible ends of a tab row sit this far inside the row (stage px, `SHOULDER_OUTSET`).
     static let outset = 10.0
@@ -342,13 +342,14 @@ struct ShoulderLabel: View {
     var body: some View {
         let keyboard = ControllerGlyphs.shared.kind == .keyboard
         let trigger = role == .leftTrigger || role == .rightTrigger
+        let touch = ControllerGlyphs.shared.kind == .touch && !ControllerGlyphs.shared.hasGamepad
         Text(Self.text(role))
             .font(DelosFonts.figtree(stage.tpx(SettingsLayout.tabShoulder), .bold))
             .foregroundStyle(colors.text3.color)
             .padding(.horizontal, stage.px(14))
             .padding(.vertical, stage.px(7))
             .overlay(RoundedRectangle(cornerRadius: stage.px(12)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-            .opacity(keyboard && trigger ? 0 : 1)
+            .opacity(keyboard && trigger || touch ? 0 : 1)
             .padding(.horizontal, stage.px(Self.outset))
     }
 }
