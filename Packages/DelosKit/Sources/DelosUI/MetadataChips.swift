@@ -184,10 +184,11 @@ private struct BadgeBounce: ViewModifier {
     /// The room's width (points), as laid out.
     let onRoom: (Double) -> Void
     @Environment(\.stage) private var stage
+    @Environment(\.covered) private var asleep
     @State private var started = Date.now
 
     func body(content: Content) -> some View {
-        TimelineView(.ambient(paused: !moving)) { clock in
+        TimelineView(.ambient(paused: !moving || asleep)) { clock in
             let shift = moving
                 ? SettingsReadingMotion.bounceOffset(elapsed: clock.date.timeIntervalSince(started), travel: overflow,
                                                      speed: Double(stage.px(SettingsReadingMotion.speed)))
@@ -208,5 +209,6 @@ private struct BadgeBounce: ViewModifier {
         }
         .onChange(of: moving, initial: true) { _, _ in started = .now }
         .onChange(of: overflow) { _, _ in started = .now }
+        .onScreenCovered { if !$0 { started = .now } }
     }
 }

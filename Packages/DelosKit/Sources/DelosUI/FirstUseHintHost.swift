@@ -72,6 +72,13 @@ final class FirstUseHintState {
         waiting = nil
     }
 
+    /// The screen is covered: on its return the hint is decided anew, as when it opens.
+    func rest() {
+        unready()
+        decided = false
+        if shown { shown = false }
+    }
+
     private func decide() {
         guard !decided else { return }
         decided = true
@@ -105,13 +112,15 @@ private struct FirstUseHintShown: ViewModifier {
     let hint: HintContent?
     let place: HintPlace?
     @Environment(\.duo) private var duo
+    @Environment(\.screenCovered) private var covered
 
     /// iPhone Duo's panel beside Game info shows already what its hint teaches.
     private var needless: Bool { state.kind == .gameInfo && duo?.side != nil }
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: ready && !needless, initial: true) { _, now in if now, !host.held { state.ready() } else { state.unready() } }
+            .onScreenCovered { if $0 { state.rest() } }
+            .onChange(of: ready && !needless && !covered, initial: true) { _, now in if now, !host.held { state.ready() } else { state.unready() } }
             .onChange(of: FirstUseHintSync(content: needless ? nil : hint, place: place), initial: true) { _, sync in
                 if let content = sync.content, let place = sync.place {
                     host.show(ShellHint(kind: state.kind, content: content, place: place) { state.finish() })

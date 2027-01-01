@@ -383,6 +383,8 @@ private struct ScreenModal: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: focus.map(ObjectIdentifier.init), initial: true) { _, _ in navigator.screenModal = focus }
+            // The change of the screen has cleared it
+            .onScreenCovered { if !$0 { navigator.screenModal = focus } }
             .onDisappear { if navigator.screenModal === focus { navigator.screenModal = nil } }
     }
 }

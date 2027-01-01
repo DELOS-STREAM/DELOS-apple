@@ -80,7 +80,7 @@ struct HarnessRoot: View {
         let entry = navigator.stack[navigator.stack.count - 1]
         fx.environment(
             ZStack {
-                screen(entry).id(ObjectIdentifier(entry.focus))
+                ForEach(navigator.mounted, id: \.id) { screen($0) }
                 if case .stream = entry.screen {} else {
                     TopBar(
                         brand: entry.screen != .start,
@@ -127,10 +127,14 @@ struct HarnessRoot: View {
                           onPair: { navigator.push(.pair, focus: PairPCScreen.firstFocus(fx.hosts.hosts)) })
         case .pair:
             PairPCScreen(focus: entry.focus, onHost: { _ in }, onCode: { _ in }, onAddress: {})
-        case .home(let hostID): HomeScreen(hostID: hostID, focus: entry.focus, actions: fx.actions)
+        case .home(let hostID):
+            KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus)) { HomeScreen(hostID: hostID, focus: entry.focus, actions: fx.actions) }.equatable()
         case .settings:
-            SettingsScreen(profileID: fx.profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,
-                           feedback: nil, actions: fx.actions, tab: nil, session: fx.settingsSession)
+            KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus)) {
+                SettingsScreen(profileID: fx.profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,
+                               feedback: nil, actions: fx.actions, tab: nil, session: fx.settingsSession)
+            }
+            .equatable()
         case .artwork(let hostID, let appID):
             if let app = fx.hosts.apps[hostID]?.first(where: { $0.id == appID }) {
                 ArtworkScreen(hostID: hostID, app: app, focus: entry.focus, navigator: navigator, actions: fx.actions)

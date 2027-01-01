@@ -647,6 +647,7 @@ struct GameInfoHint: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.covered) private var asleep
     @State private var hovered = false
 
     static func dpadDown(_ family: PadFamily) -> String {
@@ -734,8 +735,8 @@ struct GameInfoHint: View {
         }
     }
 
-    /// No clock while hidden, in the background, with reduced motion or in the light look.
-    private var bobPaused: Bool { !LightLook.loops(reduced: reduced) || !active || scenePhase != .active }
+    /// No clock while hidden, under a page, in the background, with reduced motion or in the light look.
+    private var bobPaused: Bool { !LightLook.loops(reduced: reduced) || !active || scenePhase != .active || asleep }
 }
 
 /// The hint's bob: 5 px down and back over 2.2 s; touch's chevrons rise 10 px and fade in and out over 2.2 s, looping.

@@ -184,6 +184,8 @@ public final class FocusModel {
     @ObservationIgnored var parked = false {
         didSet {
             guard oldValue, !parked else { return }
+            // tvOS: a screen that stayed (``KeptScreen``) has its item there at once, and the system's focus first lands on any other
+            returnedSince = .now
             // The screen's items register again as it comes back: asked once its entrance has settled
             Task { [weak self] in
                 try? await Task.sleep(for: .seconds(ScreenMotion.enter))
@@ -225,18 +227,20 @@ public final class FocusModel {
 
     /// When the focus was given to an item that was not on screen yet (another tab's first row); nil once the system's focus is on it.
     @ObservationIgnored private var awaitedSince: ContinuousClock.Instant?
+    /// When the screen was shown again (``parked``); nil once the system's focus is on its item.
+    @ObservationIgnored private var returnedSince: ContinuousClock.Instant?
     /// How long the focus waits for the system's to come to that item before it follows the system's.
     static let arrival: Duration = .seconds(1)
 
     /// Whether the system's focus is still on its way to the focused item. tvOS moves it as soon as the item that had it leaves, to a tab
     /// above the list, and once more shortly after the new item appeared: neither is a press of the player's (DELOS-apple#107).
     func awaitsSystemFocus(now: ContinuousClock.Instant = .now) -> Bool {
-        awaitedSince.map { now - $0 < Self.arrival } ?? false
+        [awaitedSince, returnedSince].contains { $0.map { now - $0 < Self.arrival } ?? false }
     }
 
     /// The system's focus came to [id].
     func systemFocusArrived(at id: AnyHashable) {
-        if id == focused { awaitedSince = nil }
+        if id == focused { (awaitedSince, returnedSince) = (nil, nil) }
     }
 
     /// The pointer moved over [id] or clicked it: it takes the focus where it is, and nothing scrolls for that move
@@ -800,10 +804,11 @@ extension EnvironmentValues {
 private struct PreferredFocus: ViewModifier {
     let preferred: Bool
     let namespace: Namespace.ID?
+    @Environment(\.screenCovered) private var covered
 
     func body(content: Content) -> some View {
         #if os(tvOS)
-        if let namespace { content.prefersDefaultFocus(preferred, in: namespace) } else { content }
+        if let namespace { content.prefersDefaultFocus(preferred && !covered, in: namespace) } else { content }
         #else
         content
         #endif
@@ -1029,6 +1034,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             }
             // When the layer closes, the item that had the focus gets it back
             .onChange(of: blocked) { _, now in if !now { requestFocus() } }
+            .onScreenCovered { if !$0 { requestFocus() } }
             .onAppear {
                 requestFocus()
                 revealed(model.focused, animated: false)

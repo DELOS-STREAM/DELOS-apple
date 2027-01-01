@@ -253,14 +253,34 @@ struct AnimatedArtLayer: View {
     /// True once the animation has faded in over the still, false as soon as it is released: the caller hides the still
     /// meanwhile, so a transparent animation does not show the first frame through it.
     var covering: Binding<Bool>?
+
+    /// Most pictures have no animation: nothing is made for them.
+    var body: some View {
+        if let source {
+            PlayedArt(source: source, playing: playing, width: width, height: height, fit: fit, alignment: alignment, layered: layered, covering: covering)
+                .transition(.identity)
+        }
+    }
+}
+
+private struct PlayedArt: View {
+    let source: AnimatedSource
+    let playing: Bool
+    let width: Int
+    let height: Int
+    let fit: Bool
+    let alignment: Alignment
+    let layered: Bool
+    let covering: Binding<Bool>?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.focusRun) private var focusRun
+    @Environment(\.covered) private var asleep
     @State private var player: AnimationPlayer?
     @State private var retainedKey: String?
     @State private var shown = false
 
     private struct LoadKey: Equatable {
-        let source: AnimatedSource?
+        let source: AnimatedSource
         let playing: Bool
         let width: Int
         let height: Int
@@ -268,15 +288,15 @@ struct AnimatedArtLayer: View {
     }
 
     var body: some View {
-        let foreground = scenePhase == .active
+        let foreground = scenePhase == .active, playing = playing && !asleep
         ZStack {
             if let player, layered, !fit, alignment == .center {
-                AnimatedFramesLayer(player: player, key: source?.key, paused: AnimatedPlayback.held(foreground: foreground, focusRun: focusRun))
+                AnimatedFramesLayer(player: player, key: source.key, paused: AnimatedPlayback.held(foreground: foreground, focusRun: focusRun))
                     .opacity(shown ? 1 : 0)
             } else if let player {
                 TimelineView(.ambient(paused: !foreground)) { context in
                     let frame = player.frame(at: context.date)
-                    let _ = source.map { AnimatedFrames.shown($0.key, frame) }
+                    let _ = AnimatedFrames.shown(source.key, frame)
                     Image(decorative: frame, scale: 1)
                         .resizable()
                         .aspectRatio(contentMode: fit ? .fit : .fill)
@@ -293,7 +313,7 @@ struct AnimatedArtLayer: View {
             shown = false
             player = nil
             covering?.wrappedValue = false
-            guard playing, let source else { return }
+            guard playing else { return }
             guard let loaded = await AnimationPlayer.load(source.data, label: source.key, maxWidth: width, maxHeight: height, fit: fit) else { return }
             AnimatedFrames.retain(source.key)
             retainedKey = source.key
@@ -301,7 +321,10 @@ struct AnimatedArtLayer: View {
             withAnimation(Motion.fadeIn) { shown = true } completion: { if shown { covering?.wrappedValue = true } }
         }
         .onChange(of: foreground) { _, now in if now { player?.restart() } }
-        .onDisappear { releaseFrame() }
+        .onDisappear {
+            releaseFrame()
+            covering?.wrappedValue = false
+        }
     }
 
     private func releaseFrame() {

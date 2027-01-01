@@ -1395,15 +1395,20 @@ public struct DelosRoot: View {
                         // The unfolded device's other half: under the scrims of the screen it belongs to, and blurred with it
                         if duo?.side != nil, shellInFront { DuoSide(entry: entry, actions: actions).duoBleed().opacity(duoFaded ? 0 : 1) }
                         #endif
-                        screen(entry)
-                            .erased()
-                            .duoColumn(shellInFront ? duo : nil, whole: showsLibrary || navigator.current.isXboxCloud || navigator.current.showsStreamPart)
-                            .opacity(duoFaded ? 0 : 1)
-                            // Its content area follows what its own bar can show (L1), the same for as long as it is open
-                            .modifier(ScreenBarReach(reach: entry.screen.barReach(canGoBack: navigator.canGoBack)))
-                            .id(ObjectIdentifier(entry.focus))
-                            .transition(ScreenMotion.transition(reduced: systemReduceMotion || appearance.reducedMotion))
-                            .zIndex(librarySheetOpen ? 1 : 0)
+                        // The screen shown and those that stay unseen (``KeptScreen``)
+                        ForEach(navigator.mounted, id: \.id) { entry in
+                            let covered = entry.id != ObjectIdentifier(navigator.focus), reduced = systemReduceMotion || appearance.reducedMotion
+                            screen(entry)
+                                .erased()
+                                .duoColumn(shellInFront ? duo : nil,
+                                           whole: entry.screen.showsGameBackground || entry.screen.isXboxCloud || entry.screen.showsStreamPart)
+                                .opacity(duoFaded ? 0 : 1)
+                                // Its content area follows what its own bar can show (L1), the same for as long as it is open
+                                .modifier(ScreenBarReach(reach: entry.screen.barReach(canGoBack: navigator.canGoBack)))
+                                .modifier(KeptScreenMotion(covered: entry.screen.isKept ? covered : nil, reduced: reduced))
+                                .transition(ScreenMotion.transition(reduced: reduced))
+                                .zIndex(librarySheetOpen ? 1 : 0)
+                        }
                         if !navigator.current.hidesChrome {
                             // Settings' search is a screen of its own on Android (`Screen.SettingsSearch`): no navigation, no PC, and
                             // the back arrow closes the search the way B does
@@ -1656,6 +1661,7 @@ public struct DelosRoot: View {
         .windowTheme(colors, streaming: streamOnScreen)
         .onChange(of: profiles.current?.id) { _, id in
             appearance = id.map { appearances.load(profile: $0) } ?? Appearance()
+            navigator.forgetResting()
         }
         .onChange(of: appearance, initial: true) { _, now in
             feedback?.soundsEnabled = now.sounds
@@ -2023,7 +2029,10 @@ public struct DelosRoot: View {
         case .pairCode(let hostID, let code):
             pinScreen(hostID: hostID, code: code, entry: entry)
         case .home(let hostID):
-            HomeScreen(hostID: hostID, focus: entry.focus, actions: actions)
+            KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus), filling: libraryProgress != nil) {
+                HomeScreen(hostID: hostID, focus: entry.focus, actions: actions)
+            }
+            .equatable()
         case .artwork(let hostID, let appID):
             if let app = hosts.apps[hostID]?.first(where: { $0.id == appID }) {
                 ArtworkScreen(hostID: hostID, app: app, focus: entry.focus, navigator: navigator, actions: actions)
@@ -2100,14 +2109,10 @@ public struct DelosRoot: View {
                     PlayStationSettingsScreen(ps5: true, focus: entry.focus, actions: actions, profileID: profiles.current?.id ?? "", appearance: $appearance)
                         .playStationColors().background(DelosColors.playStation(dark: appearance.showsDark).bg.color)
             } else {
-                SettingsScreen(
-                    profileID: profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,
-                    feedback: feedback, actions: actions, tab: settingsTab)
+                settings(entry)
             }
             #else
-            SettingsScreen(
-                profileID: profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,
-                feedback: feedback, actions: actions, tab: settingsTab)
+            settings(entry)
             #endif
         case .oscPreview:
             OnScreenControlsPreview(
@@ -2130,6 +2135,15 @@ public struct DelosRoot: View {
             DeviceDetailsScreen(focus: entry.focus, onOk: { feedback?.play(.back); go { navigator.back() } })
         default: EmptyView()
         }
+    }
+
+    private func settings(_ entry: Navigator.Entry) -> some View {
+        KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus)) {
+            SettingsScreen(
+                profileID: profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,
+                feedback: feedback, actions: actions, tab: settingsTab)
+        }
+        .equatable()
     }
 
     private func pinScreen(hostID: String, code: OneTimeCode?, entry: Navigator.Entry) -> some View {

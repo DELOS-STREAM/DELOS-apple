@@ -374,14 +374,19 @@ enum ScreenMotion {
     static let exit = 0.240
     static let scale = 1.035
 
+    // MotionKit.kt:553–558: separate opacity/scale clocks, including the outward exit scale.
+    static var fadeIn: Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: fade) }
+    static var fadeOut: Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: exit) }
+    static var scaleIn: Animation { .timingCurve(0.16, 1, 0.3, 1, duration: enter) }
+    static var scaleOut: Animation { .timingCurve(0.5, 0, 0.75, 0, duration: exit) }
+
+    /// A screen that stays goes out and comes in by the same clocks (``KeptScreenMotion``).
     static func transition(reduced: Bool) -> AnyTransition {
-        // MotionKit.kt:553–558: separate opacity/scale clocks, including the outward exit scale.
-        let fadeIn = AnyTransition.opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: fade))
-        let fadeOut = AnyTransition.opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: exit))
-        if reduced { return .asymmetric(insertion: fadeIn, removal: fadeOut) }
+        let enters = AnyTransition.opacity.animation(fadeIn), leaves = AnyTransition.opacity.animation(fadeOut)
+        if reduced { return .asymmetric(insertion: enters, removal: leaves) }
         return .asymmetric(
-            insertion: fadeIn.combined(with: .scale(scale: scale).animation(.timingCurve(0.16, 1, 0.3, 1, duration: enter))),
-            removal: fadeOut.combined(with: .scale(scale: scale).animation(.timingCurve(0.5, 0, 0.75, 0, duration: exit))))
+            insertion: enters.combined(with: .scale(scale: scale).animation(scaleIn)),
+            removal: leaves.combined(with: .scale(scale: scale).animation(scaleOut)))
     }
 }
 

@@ -231,6 +231,8 @@ public final class ControllerGlyphs {
 
     public private(set) var family = PadFamily.generic
     public private(set) var kind = InputKind.platformDefault
+    /// ``kind`` for a view that need not be drawn again when it changes.
+    public var kindNow: InputKind { _kind }
     /// The keys of the TV remote while the remote is the controller in use (Apple TV; Android `ControllerGlyphs.remote`,
     /// issue #151): the hints show its keys; nil while a gamepad is (``TvGlyphChoice``), and always off Apple TV. The input
     /// kind stays the controller: the remote drives the shell as a pad does.

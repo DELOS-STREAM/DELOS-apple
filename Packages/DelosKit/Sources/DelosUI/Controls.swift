@@ -363,11 +363,12 @@ struct RingSpinner: View {
     var color: RGBA?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.covered) private var asleep
 
     var body: some View {
         let ink = (color ?? colors.accent).color
         let stroke = stage.px(size * 0.12)
-        TimelineView(.ambient()) { context in
+        TimelineView(.ambient(paused: asleep)) { context in
             let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9 * 360
             ZStack {
                 Circle().inset(by: stroke / 2).stroke(ink.opacity(0.25), lineWidth: stroke)

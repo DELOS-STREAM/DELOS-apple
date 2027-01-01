@@ -392,6 +392,37 @@ the timing contract. The root provides the navigator and the one `HostStore` in 
 | `openStream(hostID:appID:)` | Pushes the stream of an app |
 | `openFromNavigation(_:focus:)` | Settings or Profile from the top navigation or the side menu: they take each other's place, so B returns to the screen below them (Android: their `back` is the library) |
 
+### Screens that stay
+
+Building a screen is what held the display at its transition (DELOS-apple#88), so two of them keep their views while another one is shown
+(`KeptScreen`; `Navigator.mounted` names the entries there are views of):
+
+| Screen | Stays | Goes |
+|---|---|---|
+| The library | Under a page that says so (`Screen.keepsOthers`): Settings, Profile, Devices, App settings, Artwork and what opens from them | Under everything else: a stream, which needs the GPU and the memory, the tutorial's film, the device benchmark, pairing |
+| Settings | Under such a page, and once they are closed (`Navigator.resting`): the next opening puts the same entry on the stack | With another profile, on a screen outside `Screen.restsSettings`, when they are opened on a certain row, on iPhone Duo |
+
+Both also go after a memory warning, when iPhone Duo's pose changes, and while the library's pictures or information are on their way; they are
+then made again as they come back. The pages between keep no views.
+
+- **Covered** (`EnvironmentValues.screenCovered`, from the change of the screen on): no touch, no focus (`disabled` on tvOS), no commands and hints,
+  hidden from VoiceOver; what it tells the shell by preferences is cut. Its environment is held as it was, so another theme, palette or size
+  reaches it once, as it comes back. What the library reads of the shell's state it reads from `HomeSight`, which stands still meanwhile; only
+  a change of its own data (a game hidden, a PC's answer) still draws it.
+- **Unseen** (`EnvironmentValues.covered`, once it has faded out): its focus border, animated pictures, marquees and bobbing hints stand still, and
+  closed Settings go back to how they open: the tab shown last, its first row, the top of the list.
+- **Coming back** (`onScreenCovered`, `screenTask`): the library takes the commands, says its hints, gives the focus to the game it left and asks
+  the PC again; an overview left open is still there, unless its game has gone. Settings read the stored values again. The transition is
+  `ScreenMotion`'s, as for a screen that is made (`KeptScreenMotion`); the entrance of the covers and the rows belongs to a new screen and does
+  not play again.
+- On tvOS the system's focus may land on any item first as the screen comes back: for up to a second the model keeps its own
+  (`FocusModel.awaitsSystemFocus`) and the item asks for it.
+
+`KeptScreenTests` count what is drawn meanwhile. A new screen that relies on `onAppear`, a repeating animation or the shell's state in its body has to be
+made ready for this before `Screen.isKept` names it.
+
+### Typing and commands
+
 While a text field is typed in, `isEditingText` is true and `DelosRoot` gives the controller and keyboard commands to
 the field instead of the focus; B or Escape stops typing. The Return that ends typing also reaches `MenuInput` as a key
 press, so an accept within 0.3 s after it is ignored (`swallowsAccept`). While `commandCapture` is set (the stream
@@ -3950,7 +3981,8 @@ item; a view that reads `focused` itself is redrawn at every step), the covers a
 (`LibraryCovers`), so the library's redraws at each step do not rebuild them, and the root reads the game background in
 `ShellBackdrop`, so a new focused game's background redraws the backdrop alone.
 
-Home is made again on every return to it. Only the covers within `CoverBuild.near` places of the focused one are built with the screen;
+Home stays under Settings and the other pages ([Screens that stay](#screens-that-stay)) and is made again after a stream. Only the covers within
+`CoverBuild.near` places of the focused one are built with the screen;
 the others follow after its transition, one every 24 ms, the nearest first, or at once when they get the focus or come into view
 (`CoverSlot`). Each keeps its place from the start, and a step to a cover that is not there yet waits for it (`FocusModel.nextRow`).
 
