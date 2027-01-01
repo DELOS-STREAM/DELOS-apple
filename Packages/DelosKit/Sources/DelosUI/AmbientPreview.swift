@@ -21,6 +21,7 @@ struct AmbientPreview: View {
     @Environment(HomeArt.self) private var homeArt
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.covered) private var covered
     @State private var glow: AmbientPreviewGlow?
 
     var body: some View {
@@ -90,7 +91,7 @@ struct AmbientPreview: View {
             if let glow {
                 let topAndBottom = screen.height - picture.height >= screen.width - picture.width
                 let moves = LightLook.loops(reduced: reducedMotion)
-                TimelineView(.animation(minimumInterval: AmbientSchedule.interval, paused: !moves)) { timeline in
+                TimelineView(.animation(minimumInterval: AmbientSchedule.interval, paused: !moves || covered)) { timeline in
                     // Held still with Reduce Motion and in the light look: the light as it stands once the smoothing has settled
                     let state = moves ? glow.advance(to: timeline.date, topAndBottom: topAndBottom) : glow.settled(topAndBottom: topAndBottom)
                     Canvas { context, size in

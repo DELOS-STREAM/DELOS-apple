@@ -71,6 +71,10 @@ struct SettingsScreen: View {
     /// The file picker of Import Custom Keys is open.
     @State private var importingSpecialKeys = false
     @State private var hintsReset = false
+    /// Settings were closed, not covered by a page of theirs: they open anew (``KeptScreen``).
+    @State private var closed = false
+    /// How often they were: each opening's list stands at its top.
+    @State private var closings = 0
     /// The log to share is being put together (``DiagnosticsActions``).
     @State private var readingLog = false
     /// "Keep diagnostic logs" (device-wide, ``DiagLog``).
@@ -239,7 +243,7 @@ struct SettingsScreen: View {
         // search's own motion
         ZStack(alignment: .topLeading) {
             content(paged(spot, of: source), listed: searchFocus == nil)
-                .environment(\.covered, searchFocus != nil)
+                .transformEnvironment(\.covered) { [searching = searchFocus != nil] in if searching { $0 = true } }
                 .opacity(searchFocus == nil ? 1 : 0)
                 .allowsHitTesting(searchFocus == nil)
                 .accessibilityHidden(searchFocus != nil)
@@ -252,7 +256,7 @@ struct SettingsScreen: View {
         // and not twice. A dialog over it goes before
         .transformEnvironment(\.modalFocus) { [searchFocus] modal in if modal == nil { modal = searchFocus } }
         // Every tab's rows and texts for the search, made off the main thread: ahead once the settings rest, at once when it is open
-        .task(id: SearchPreparation(key: .init(source: .settings(source), sizes: SettingsSearchView.sizes(stage)), open: searchFocus != nil)) {
+        .screenTask(id: SearchPreparation(key: .init(source: .settings(source), sizes: SettingsSearchView.sizes(stage)), open: searchFocus != nil)) {
             await search.prepare(.init(source: .settings(source), sizes: SettingsSearchView.sizes(stage)), urgent: searchFocus != nil)
         }
         .coordinateSpace(.named(Self.space))
@@ -264,15 +268,15 @@ struct SettingsScreen: View {
         // The Undo of a value that was copied to the others may come from another platform's settings
         .onChange(of: actions.toasts.actionPresses) { followConsole() }
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of these settings are measured in the background
-        .task(id: shownForm.gpuSize) { if !actions.interfaceTest.running { await GpuFitRunner.shared.measure(shownForm.gpuSize) } }
+        .screenTask(id: shownForm.gpuSize) { if !actions.interfaceTest.running { await GpuFitRunner.shared.measure(shownForm.gpuSize) } }
         // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; SettingsScreen.kt:216-217); the
         // interface test, which only looks, changes nothing
-        .onChange(of: gpuVerdict, initial: true) { _, verdict in if let verdict, !actions.interfaceTest.running { turnOffWhatDoesNotFit(verdict) } }
+        .onChange(of: gpuVerdict, initial: true) { _, verdict in if let verdict, shown, !actions.interfaceTest.running { turnOffWhatDoesNotFit(verdict) } }
         .onChange(of: appearance) { _, now in appearances.save(now, profile: profileID) }
         // iPhone Duo folded or unfolded: Automatic resolution and Device native describe the display the app is on now
         .onChange(of: WindowPixels.of(CGSize(width: stage.width, height: stage.height), scale: stage.scale)) { form.device = .current }
         .onAppear {
-            navigator.takeInput(focus) { command in capture(command) }
+            if shown { navigator.takeInput(focus) { command in capture(command) } }
             if focusedRow == nil { focus.focus(place.page == nil && console == nil ? Self.firstRow(tab) : rows.first?.id ?? Self.firstRow(tab)) }
             focusMoved()
             session.tab = tab
@@ -283,6 +287,13 @@ struct SettingsScreen: View {
             }
             #endif
         }
+        .onScreenCovered { covered in
+            guard covered else { return comeBack() }
+            navigator.releaseInput(focus)
+            closed = !navigator.stack.contains { $0.focus === focus }
+        }
+        // While nobody sees it
+        .onScreenUnseen { if closed { startAnew() } }
         .onDisappear { navigator.releaseInput(focus) }
         .erased()
         // iPhone Duo: the search is a button of the rail, and Back in the rail closes it
@@ -301,6 +312,33 @@ struct SettingsScreen: View {
         .onChange(of: duo?.rail == nil) { if popup != nil { closePopup() } }
     }
 
+    /// This is the screen shown, not one that waits (``KeptScreen``).
+    private var shown: Bool { navigator.focus === focus }
+
+    /// The views as a new screen would begin: the tab shown last, its entries, the first row.
+    private func startAnew() {
+        closed = false
+        closings += 1
+        popup = nil
+        searchFocus = nil
+        hintsReset = false
+        tab = session.opening(on: side)
+        place.leave()
+        turn.show(spot)
+        rowActions.lastRow = nil
+        if let first = rows.first { focus.focus(AnyHashable(first.id)) }
+    }
+
+    /// Shown again: what may have changed meanwhile is read anew.
+    private func comeBack() {
+        navigator.takeInput(focus) { command in capture(command) }
+        if closed || tab != session.opening(on: side) { startAnew() }
+        followConsole()
+        form.device = .current
+        if let verdict = gpuVerdict, !actions.interfaceTest.running { turnOffWhatDoesNotFit(verdict) }
+        focusMoved()
+    }
+
     /// The focus moved: the header's circle leads down to the row it is on, the hint bar shows that row's buttons.
     private func focusMoved() {
         let rows = self.rows
@@ -312,6 +350,7 @@ struct SettingsScreen: View {
     /// The hint bar: the search's own set while it is open (`Screen.SettingsSearch`), a row popover's while one is open, else
     /// the focused row's.
     private func sendHints() {
+        guard shown else { return }
         let searching = searchFocus != nil, focusedRow = focusedRow
         navigator.setHints(
             ScreenHints(
@@ -506,7 +545,7 @@ struct SettingsScreen: View {
             .id(turn.shown)
         }
         .settingsListScroll(
-            focus: focus, contains: { id in reachable.contains { $0.id == id } }, headed: paged.headed, resetKey: AnyHashable(turn.shown),
+            focus: focus, contains: { id in reachable.contains { $0.id == id } }, headed: paged.headed, resetKey: AnyHashable([AnyHashable(turn.shown), AnyHashable(closings)]),
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact, reveal: $reveal)
         .task(id: listKey) {

@@ -99,6 +99,7 @@ private struct MarqueeTrack<Key: Equatable, Content: View>: View {
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.covered) private var covered
     @State private var naturalWidth = 0.0
     @State private var started = Date.now
 
@@ -106,7 +107,7 @@ private struct MarqueeTrack<Key: Equatable, Content: View>: View {
         GeometryReader { proxy in
             let overflow = naturalWidth > proxy.size.width + 0.5
             let scrolling = overflow && active && !reduced
-            TimelineView(.animation(paused: !scrolling)) { clock in
+            TimelineView(.animation(paused: !scrolling || covered)) { clock in
                 let travel = max(0, (naturalWidth - proxy.size.width) / stage.scale)
                 let elapsed = clock.date.timeIntervalSince(started)
                 let offset = !scrolling ? 0 : (bounce
@@ -129,6 +130,7 @@ private struct MarqueeTrack<Key: Equatable, Content: View>: View {
             }
             // The keys of MarqueeContent's LaunchedEffect: whether it scrolls, the content and its width
             .onChange(of: scrolling, initial: true) { _, _ in started = .now }
+            .onChange(of: covered) { _, covered in if !covered { started = .now } }
             .onChange(of: key) { _, _ in started = .now }
             .onChange(of: naturalWidth) { _, _ in started = .now }
         }
@@ -300,8 +302,8 @@ struct AutoScrollingHelp<Content: View>: View {
 }
 
 extension EnvironmentValues {
-    /// The content here stays while something of its own screen covers it (Settings under its search): it is not seen, so a help rests at
-    /// its start and is read from there once it shows again.
+    /// The content here stays while it is not seen: Settings under their search, a screen under another one (``KeptScreen``). Nothing of it
+    /// moves by itself; a help rests at its start and is read from there once it shows again.
     @Entry var covered = false
 }
 

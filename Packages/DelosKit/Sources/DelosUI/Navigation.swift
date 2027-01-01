@@ -191,9 +191,26 @@ public final class Navigator {
         // Only the top screen's focus may move on by itself (``FocusModel/parked``)
         didSet {
             for (index, entry) in stack.enumerated() { entry.focus.parked = index != stack.count - 1 }
+            rest(oldValue)
             if oldValue.last?.focus !== stack.last?.focus { screenChanged?() }
         }
     }
+    /// Settings that were closed: they wait, with their focus, for the next opening (``KeptScreen``).
+    private(set) var resting: Entry?
+
+    /// Settings that left the stack rest while the screen shown lets them (``Screen/restsSettings``). On iPhone Duo they would take part in the
+    /// other pages' ways between its poses (``DuoTravelScene/shell``).
+    private func rest(_ before: [Entry]) {
+        let left = before.last { $0.screen == .settings } ?? resting
+        let rests = current.restsSettings && !stack.contains { $0.screen == .settings } && DuoDevice.shared.window == nil
+        let next = rests ? left : nil
+        next?.focus.parked = true
+        if resting?.focus !== next?.focus { resting = next }
+    }
+
+    /// The Settings that rest are another profile's.
+    func forgetResting() { resting = nil }
+
     /// Another screen is shown now. Set by the root that shows this navigator: SwiftUI makes the root's value anew whenever the app's body runs, with
     /// a navigator nobody shows.
     @ObservationIgnored var screenChanged: (@MainActor () -> Void)?
@@ -354,7 +371,13 @@ public final class Navigator {
     public func openFromNavigation(_ screen: Screen, focus: AnyHashable? = nil) {
         guard current != screen else { return }
         if current.replacesOnNavigation, canGoBack { stack.removeLast() }
-        push(screen, focus: focus)
+        if screen == .settings, focus == AnyHashable(SettingsScreen.initialFocus), let resting {
+            armInputGate()
+            screenModal = nil
+            stack.append(resting)
+        } else {
+            push(screen, focus: focus)
+        }
     }
 
     /// Drops the libraries of the PC [hostID] from the stack (the PC was removed or unpaired): what is below the screen

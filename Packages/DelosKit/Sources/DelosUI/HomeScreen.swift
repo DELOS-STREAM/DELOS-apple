@@ -256,7 +256,6 @@ struct HomeScreen: View {
     let hostID: String
     let focus: FocusModel
     let actions: ShellActions
-    @Environment(Layers.self) private var layers
     @Environment(HostStore.self) private var hosts
     @Environment(HomeArt.self) private var art
     @Environment(GameMetadataModel.self) private var metadata
@@ -285,6 +284,7 @@ struct HomeScreen: View {
     @State private var jumping: Task<Void, Never>?
     /// Where the screen stands in global points (the covers' frames are global).
     @State private var homeOrigin = CGPoint.zero
+    @State private var sight = HomeSight()
 
     /// The focus the screen opens with: no item has it, so the covers, once loaded, give it to the first one.
     static let initialFocus = "first-app"
@@ -304,6 +304,7 @@ struct HomeScreen: View {
     }
 
     var body: some View {
+        let _ = BodyCount.note("home", of: focus)
         let name = hosts.host(hostID)?.name ?? ""
         let listed = self.listed
         let filters = self.filters
@@ -326,7 +327,7 @@ struct HomeScreen: View {
                         // Animated artwork (covers, the wide cover, the logo) plays only while nothing covers or stops it
                         // (`rememberArtworkMotion`); each cover adds whether it is on screen. The overview hides the library: its
                         // animations are released meanwhile
-                        GameLibrary(hostID: hostID, apps: visible, focus: focus, actions: actions)
+                        GameLibrary(hostID: hostID, apps: visible, focus: focus, actions: actions, sight: sight)
                             .environment(\.artMotion, artMotion(visible: !sheetOpen && overview == nil))
                             // The card hides while it flies, and shows again under the flying cover once that has landed
                             .environment(\.overviewDescent, OverviewDescent(active: overview?.shown ?? false,
@@ -361,6 +362,7 @@ struct HomeScreen: View {
             }
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
             .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { homeOrigin = $0 }
+            HomeSightObserver(sight: sight)
             HomeHintObserver(overview: overview, viewer: overview ?? duoLink.pictures, label: offeredNow ? LibraryFilter.hintLabel(filters) : nil,
                              sheetOpen: sheetOpen, navigator: navigator, focus: focus)
         }
@@ -377,10 +379,9 @@ struct HomeScreen: View {
             // A tap took the focus from the cover: it comes back, so the next tap there starts the game
             if ControllerGlyphs.shared.kind == .touch { focus.focus(session.coverID) }
         }
-        // Runs on every return to the library (the screen is made again) as well as for another PC: only another PC's game
-        // background is dropped, so coming back from Settings does not fade the same background out and in again (Android
-        // clears it only without games, `HomeScreen.kt`)
-        .task(id: hostID) {
+        // Runs on every return to the library as well as for another PC: only another PC's game background is dropped, so coming
+        // back from Settings does not fade the same background out and in again (Android clears it only without games, `HomeScreen.kt`)
+        .screenTask(id: hostID) {
             if let hero = art.hero, !hero.id.hasPrefix("\(hostID)/") { art.hero = nil }
             await hosts.refresh(hostID)
             do {
@@ -393,8 +394,8 @@ struct HomeScreen: View {
             }
             await actions.downloadArtwork(hostID: hostID, refresh: false, quiet: true)
         }
-        // Back from a screen pushed over the open overview (App settings, a stream): the overview is there again, landed,
-        // without the flight (Android `HomeScreen.kt`, "Back from the app settings"). It waits for the card's frame, which
+        // Back from a screen over the open overview that did not keep this one (a stream; ``KeptScreen``): the overview is there again,
+        // landed, without the flight (Android `HomeScreen.kt`, "Back from the app settings"). It waits for the card's frame, which
         // the covers register once they are laid out.
         .task(id: "\(hostID)#\(listed.isEmpty)") {
             guard overview == nil, let open = actions.overviewGame, open.hostID == hostID, !listed.isEmpty else { return }
@@ -410,7 +411,7 @@ struct HomeScreen: View {
         }
         .erased()
         // The whole library's information, so the filter and its genre list are complete (the focused game is asked for by the row)
-        .task(id: "\(hostID)#\(metadata.enabled)#\(listed.map(\.id))") {
+        .screenTask(id: "\(hostID)#\(metadata.enabled)#\(listed.map(\.id))") {
             guard metadata.enabled else { return }
             await metadata.ensureLibrary(listed)
         }
@@ -437,13 +438,25 @@ struct HomeScreen: View {
         // They measure with the stage of the moment they were made: iPhone Duo's comes after the first layout, and changes with the pose
         // Never from a screen opened meanwhile: a stream takes the whole window, which changes the stage under Home as it leaves
         .onChange(of: stage) { _, _ in if navigator.owns(focus) { takeInput() } }
-        .onDisappear {
-            navigator.releaseInput(focus)
-            jumping?.cancel()
-            jumping = nil
-        }
+        .onScreenCovered { $0 ? leave() : comeBack() }
+        .onDisappear { leave() }
     }
 
+    private func leave() {
+        navigator.releaseInput(focus)
+        jumping?.cancel()
+        jumping = nil
+    }
+
+    /// Back on the views that stayed under a page: what it does as it opens, and an overview whose game has gone meanwhile goes too.
+    private func comeBack() {
+        takeInput()
+        if listed.isEmpty { focus.focusFirstItem() }
+        guard let app = overview?.app else { return }
+        if let open = actions.overviewGame, open.hostID == hostID, open.appID == app.id, listed.contains(where: { $0.id == app.id }), metadata.hasOverview(app) { return }
+        actions.overviewGame = nil
+        overview = nil
+    }
 
     /// The commands and what the covers ask of the overview run against this drawing of the screen.
     private func takeInput() {
@@ -488,7 +501,7 @@ struct HomeScreen: View {
     /// of the shell covering it or stopping it.
     private func artMotion(visible: Bool) -> Bool {
         AnimatedPlayback.shouldPlay(
-            visible: visible && !shellCoversArt && !AnimatedPlayback.layerStopsLibraryArt(layers.layer),
+            visible: visible && !shellCoversArt && !sight.layerStopsArt,
             foreground: true, streaming: false, reducedMotion: reducedMotion, systemReduceMotion: systemReduceMotion)
     }
 
@@ -883,14 +896,16 @@ private struct HomeHintObserver: View {
     let sheetOpen: Bool
     let navigator: Navigator
     let focus: FocusModel
+    @Environment(\.screenCovered) private var covered
 
     var body: some View {
         Color.clear.frame(width: 0, height: 0)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onChange(of: ScreenFilter(label: label, open: sheetOpen, overview: overview != nil,
-                                      viewer: viewerItem, viewerControlsVisible: viewer?.viewerControlsVisible ?? true),
+                                      viewer: viewerItem, viewerControlsVisible: viewer?.viewerControlsVisible ?? true, covered: covered),
                       initial: true) { _, now in
+                guard !now.covered else { return }
                 navigator.setHints(ScreenHints(sheetOpen: now.open, filterLabel: now.label, overview: now.overview,
                                                overviewViewer: now.viewer, overviewViewerControlsVisible: now.viewerControlsVisible),
                                    from: focus)
@@ -903,12 +918,58 @@ private struct HomeHintObserver: View {
         let overview: Bool
         let viewer: OverviewViewerItem?
         let viewerControlsVisible: Bool
+        /// A page over the library says its own hints; on the return these are said again.
+        let covered: Bool
     }
 
     private var viewerItem: OverviewViewerItem? {
         guard let session = viewer, let index = session.viewer, session.viewerMedia.indices.contains(index) else { return nil }
         guard session.viewerMedia[index].kind == .video else { return .screenshot }
         return session.video.error == nil ? .video(playing: session.video.playing, muted: session.video.muted, focus: session.video.controls.focus) : .unplayable
+    }
+}
+
+/// What the library draws of the shell around it. It reads it from here, so what a page over it opens or the player takes in hand there
+/// draws nothing of the library (``KeptScreen``).
+@MainActor @Observable
+final class HomeSight {
+    fileprivate(set) var input = ControllerGlyphs.shared.kindNow
+    /// A layer is open, a context menu of a game's.
+    fileprivate(set) var layerOpen = false
+    fileprivate(set) var menuOpen = false
+    fileprivate(set) var layerStopsArt = false
+}
+
+private struct HomeSightObserver: View {
+    let sight: HomeSight
+    @Environment(Layers.self) private var layers
+    @Environment(\.screenCovered) private var covered
+
+    private struct Seen: Equatable {
+        let input: InputKind
+        let layerOpen: Bool
+        let menuOpen: Bool
+        let layerStopsArt: Bool
+    }
+
+    private var seen: Seen? {
+        guard !covered else { return nil }
+        let menu = if case .context = layers.layer { true } else { false }
+        return Seen(input: ControllerGlyphs.shared.kind, layerOpen: layers.isOpen, menuOpen: menu,
+                    layerStopsArt: AnimatedPlayback.layerStopsLibraryArt(layers.layer))
+    }
+
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: seen, initial: true) { _, now in
+                guard let now else { return }
+                if sight.input != now.input { sight.input = now.input }
+                if sight.layerOpen != now.layerOpen { sight.layerOpen = now.layerOpen }
+                if sight.menuOpen != now.menuOpen { sight.menuOpen = now.menuOpen }
+                if sight.layerStopsArt != now.layerStopsArt { sight.layerStopsArt = now.layerStopsArt }
+            }
     }
 }
 
@@ -1059,10 +1120,10 @@ struct GameLibrary: View {
     let apps: [HostApp]
     let focus: FocusModel
     let actions: ShellActions
+    let sight: HomeSight
     @Environment(HostStore.self) private var hosts
     @Environment(HomeArt.self) private var art
     @Environment(GameMetadataModel.self) private var metadata
-    @Environment(Layers.self) private var layers
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.overviewDescent) private var descent
@@ -1097,15 +1158,14 @@ struct GameLibrary: View {
 
     static let focusScale = CoverGeometry.focusScale
 
-    private var menuOpen: Bool {
-        if case .context = layers.layer { true } else { false }
-    }
+    private var menuOpen: Bool { sight.menuOpen }
 
     private var metrics: HomeMetrics {
         HomeMetrics(stage: stage, duo: duo, rich: duo == nil || apps.contains { HomeDuoParts.of($0, metadata).ratings })
     }
 
     var body: some View {
+        let _ = BodyCount.note("library", of: focus)
         let ids = apps.map(\.id)
         let focusedIndex = apps.firstIndex { focus.focused == AnyHashable(Self.id($0)) }
         // Before the library takes the focus, the game it will take it with is the one shown
@@ -1159,7 +1219,7 @@ struct GameLibrary: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 LibraryCovers(
-                    hostID: hostID, apps: apps, focus: focus, actions: actions, running: running, last: last, menuOpen: menuOpen,
+                    hostID: hostID, apps: apps, focus: focus, actions: actions, sight: sight, running: running, last: last, menuOpen: menuOpen,
                     row: row, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad), descent: descent,
                     focusedIndex: current, spots: spots, picture: metrics.duo?.boxes != nil && metadata.details(for: shown).map { !OverviewContent.media($0).isEmpty } ?? false)
                     .equatable()
@@ -1291,22 +1351,21 @@ struct GameLibrary: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .firstUseHint(firstUse, host: actions.hints, ready: !apps.isEmpty, content: FirstUseHintTexts.home(),
-                      place: descent.active || layers.isOpen || actions.connection.isActive ? nil : .aboveEnd)
+                      place: descent.active || sight.layerOpen || actions.connection.isActive ? nil : .aboveEnd)
         .onChange(of: descent.active || menuOpen) { _, now in
             guard now else { return }
             firstUse.finish()
             if wrapTarget != nil { endWrap(at: lastIndex) }
         }
-        // The covers register after the screen shows, and the model would take whichever comes first: the game that had
-        // the focus when the library was left (or was remembered from the last time), else the first one, takes it,
-        // and the row opens scrolled to it
-        .onAppear {
-            let focusedID = apps.first { focus.focused == AnyHashable(Self.id($0)) }?.id
-            let index = LibraryFocus.initial(apps: ids, focused: focusedID, remembered: actions.homeGame(hostID: hostID))
-            lastIndex = index
-            actions.rememberHomeGame(hostID: hostID, appID: apps[index].id)
-            focus.focus(Self.id(apps[index]))
-            scroll(to: index)
+        .onAppear { takeFocus() }
+        .onScreenCovered { covered in
+            guard covered else { return takeFocus() }
+            cancelWrap()
+            infoRelease?.cancel()
+            // The block shows the focused game, not what a run of steps left it at
+            guard follower.settling else { return }
+            follower.settle()
+            settled += 1
         }
         .onDisappear {
             focus.carry = nil
@@ -1316,7 +1375,7 @@ struct GameLibrary: View {
         }
         // The information of the game the focus rests on is looked up (the store decides from its cache whether it is due), not that of
         // the games a held direction passes (#102)
-        .task(id: rested.id) {
+        .screenTask(id: rested.id) {
             // Nor for every game quick presses pass
             try? await Task.sleep(for: .milliseconds(Motion.infoHoldStep))
             guard !Task.isCancelled else { return }
@@ -1328,7 +1387,7 @@ struct GameLibrary: View {
         }
         // The game background follows the focus with a short delay, so it does not flicker while scrolling fast; it is loaded
         // again only when this game's own artwork changes, not at another game's download
-        .task(id: "\(GameArt.key(hostID, rested.id))#\(art.artwork.revision(hostID: hostID, appID: rested.id))") {
+        .screenTask(id: "\(GameArt.key(hostID, rested.id))#\(art.artwork.revision(hostID: hostID, appID: rested.id))") {
             // The delay comes first: quick presses pass several games, and each one's hero was read, decoded and stored before the
             // delay cancelled it (#102)
             try? await Task.sleep(for: .milliseconds(140))
@@ -1339,6 +1398,18 @@ struct GameLibrary: View {
             // The same picture again (the library shown anew, the same revision) leaves the backdrop alone
             if art.hero != hero { art.hero = hero }
         }
+    }
+
+    /// The library opens or comes back. The covers register after the screen shows, and the model would take whichever comes first: the
+    /// game that had the focus when the library was left (or was remembered from the last time), else the first one, takes it, and the
+    /// row stands scrolled to it.
+    private func takeFocus() {
+        let focusedID = apps.first { focus.focused == AnyHashable(Self.id($0)) }?.id
+        let index = LibraryFocus.initial(apps: apps.map(\.id), focused: focusedID, remembered: actions.homeGame(hostID: hostID))
+        lastIndex = index
+        actions.rememberHomeGame(hostID: hostID, appID: apps[index].id)
+        focus.focus(Self.id(apps[index]))
+        if !spots.shows(from: place(index)) { scroll(to: index) }
     }
 
     /// After a run of quick presses the info block takes the focused game once no step came for ``Motion/infoHoldSettle`` ms.
@@ -1469,6 +1540,7 @@ private struct LibraryCovers: View, Equatable {
     let apps: [HostApp]
     let focus: FocusModel
     let actions: ShellActions
+    let sight: HomeSight
     /// The running game and the last one played.
     let running: Int?
     let last: Int?
@@ -1491,7 +1563,7 @@ private struct LibraryCovers: View, Equatable {
     @Environment(\.stage) private var stage
 
     nonisolated static func == (a: LibraryCovers, b: LibraryCovers) -> Bool {
-        a.hostID == b.hostID && a.apps == b.apps && a.focus === b.focus && a.actions === b.actions && a.running == b.running
+        a.hostID == b.hostID && a.apps == b.apps && a.focus === b.focus && a.actions === b.actions && a.sight === b.sight && a.running == b.running
             && a.last == b.last && a.menuOpen == b.menuOpen && a.row == b.row && a.start == b.start && a.end == b.end
             && a.pad == b.pad && a.descent == b.descent
             // The focused index matters only to the covers' lift while an overview is there: each cover's focus follows its
@@ -1508,6 +1580,7 @@ private struct LibraryCovers: View, Equatable {
     }
 
     var body: some View {
+        let _ = BodyCount.note("covers", of: focus)
         let keys = apps.map { AnyHashable(GameLibrary.id($0)) }
         // iPhone Duo unfolded: over the row is the game's picture (``HomeDuoBoxes``), and beside that the rail
         let up = duo?.rail == nil || duo?.unfolded == false ? nil : AnyHashable(picture ? HomeDuoPicture.id(0) : "nav-devices")
@@ -1556,8 +1629,9 @@ private struct LibraryCovers: View, Equatable {
     /// Cover [index] ([app]). Equatable: a run of the row's body redraws only the covers whose values changed (#102).
     private func slot(_ app: HostApp, index: Int, badge: CoverBadge?, focused: Bool) -> some View {
         Cover(hostID: hostID, app: app, wide: index == 0, focused: focused, menuOpen: menuOpen, badge: badge,
-              marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers)
+              marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers, sight: sight)
             .equatable()
+            .onAppear { BodyCount.note("cover-made", of: focus) }
     }
 
     /// The badge on [app], the cover at [index]: running, or the last played on the first cover.
@@ -1572,7 +1646,7 @@ private struct LibraryCovers: View, Equatable {
     }
 }
 
-/// When a cover of Home's row is built. The library is made again on every return to it, and all its covers in one turn of the main thread
+/// When a cover of Home's row is built. All the covers of a library that is made in one turn of the main thread
 /// held the screen for 300 to 400 ms on an iPhone 14 Pro Max with 64 games (DELOS-apple#88).
 enum CoverBuild {
     /// Covers on each side of the focused one that are there from the first frame: more than any stage shows.
@@ -1620,14 +1694,17 @@ private struct CoverSlot<Content: View>: View {
     var body: some View {
         // One structure before and after, or the cover shown early would be made a second time. Focus and spot are read only until then
         let now = built || focus.isFocused(item) || spot.visible
-        ZStack { if now { content() } }
-            .frame(width: size.width, height: size.height)
-            .onChange(of: now, initial: true) { _, now in if now { built = true } }
-            .task {
-                guard !built, let delay = CoverBuild.delay(distance: distance) else { return }
-                try? await Task.sleep(for: .milliseconds(delay))
-                if !Task.isCancelled { built = true }
+        ZStack {
+            if now { content() } else {
+                // A page over the library holds the wait up (``KeptScreen``)
+                Color.clear.screenTask(id: 0) {
+                    try? await Task.sleep(for: .milliseconds(CoverBuild.delay(distance: distance) ?? 0))
+                    if !Task.isCancelled { built = true }
+                }
             }
+        }
+        .frame(width: size.width, height: size.height)
+        .onChange(of: now, initial: true) { _, now in if now { built = true } }
     }
 }
 
@@ -1873,6 +1950,9 @@ final class RowSpots {
         resting = false
         showAll()
     }
+
+    /// Whether the row shows its content from [place] now.
+    func shows(from place: Double) -> Bool { viewport > 0 && abs(offset - place) < 0.5 }
 
     /// Cover [index]'s spot.
     func spot(_ index: Int) -> ScrollSpot {
@@ -2452,6 +2532,7 @@ private struct Cover: View, Equatable {
     var marks: [CoverMark] = []
     /// The covers' size: the prototype's, or a compact stage's.
     var geometry = CoverGeometry.standard
+    let sight: HomeSight
     @Environment(HostStore.self) private var hosts
     @Environment(HomeArt.self) private var art
     @Environment(GameMetadataModel.self) private var metadata
@@ -2482,11 +2563,11 @@ private struct Cover: View, Equatable {
     /// What the row gives the cover; its art, state and environment redraw it by themselves.
     nonisolated static func == (a: Cover, b: Cover) -> Bool {
         a.hostID == b.hostID && a.app == b.app && a.wide == b.wide && a.focused == b.focused && a.menuOpen == b.menuOpen
-            && a.badge == b.badge && a.marks == b.marks && a.geometry == b.geometry
+            && a.badge == b.badge && a.marks == b.marks && a.geometry == b.geometry && a.sight === b.sight
     }
 
     private var touchCueActive: Bool {
-        focused && visible && artMotion && scenePhase == .active && ControllerGlyphs.shared.kind == .touch && metadata.hasOverview(app)
+        focused && visible && artMotion && scenePhase == .active && sight.input == .touch && metadata.hasOverview(app)
     }
 
     /// A lookup that never finishes (offline, failed) stops being waited for after this long.
@@ -2495,7 +2576,7 @@ private struct Cover: View, Equatable {
     static let chipBottom = 22.0
 
     /// The Game info hint inside the focused cover, at its bottom (not on a compact stage, whose covers are small).
-    private var hint: Bool { focused && !focusRun && (!stage.compact || geometry.roomy || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app) }
+    private var hint: Bool { focused && !focusRun && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app) }
 
     var body: some View {
         // Home's first-use hint lifts the focused cover above its scrim (HomeScreen.kt `hintLift`): the copy is made from this cover's
@@ -2517,7 +2598,6 @@ private struct Cover: View, Equatable {
         .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
         // The overview's flight starts from the picture this cover shows and lands on it (``OverviewLauncher/pictures``)
         .onChange(of: shown.map(ObjectIdentifier.init), initial: true) { _, _ in launcher?.pictures[app.id] = shown }
-        .onAppear { BodyCount.note("cover-made") }
         .onDisappear { launcher?.pictures[app.id] = nil }
         .task(id: touchCueActive) {
             guard touchCueActive, !touchLiftShown else { return }
@@ -2542,7 +2622,7 @@ private struct Cover: View, Equatable {
         let size = CGSize(width: stage.px(width), height: stage.px(geometry.height))
         let tone = CoverTone.of(focused: focused, menuOpen: menuOpen)
         let shape = RoundedRectangle(cornerRadius: stage.px(geometry.corner))
-        let hint = focused && !focusRun && (!stage.compact || geometry.roomy || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app)
+        let hint = focused && !focusRun && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app)
         return ZStack(alignment: .topLeading) {
             shape.fill(colors.surface2.color)
             ZStack {
@@ -2620,7 +2700,7 @@ private struct Cover: View, Equatable {
                         .frame(height: stage.px(geometry.height * 0.36))
                         .allowsHitTesting(false)
                         .transition(.opacity)
-                    let chip = geometry.roomy ? HomeDuoChips.hint(ControllerGlyphs.shared.kind, width: width, stage: stage) : (kind: ControllerGlyphs.shared.kind, words: true)
+                    let chip = geometry.roomy ? HomeDuoChips.hint(sight.input, width: width, stage: stage) : (kind: sight.input, words: true)
                     DuoChipFade(words: chip.words, alignment: .bottom) { words in
                         GameInfoHint(kind: chip.kind, onOpen: openInfo, active: visible && artMotion, layered: !copy, appID: app.id, words: words)
                             .onGeometryChange(for: CGSize.self) { $0.size } action: { chipSize = $0 }
@@ -2798,10 +2878,13 @@ private struct FilteredLibraryEmpty: View {
         // Centred in the content area (MetadataUi.kt `FilteredLibraryEmpty`, L1–L2)
         .contentAreaPadding()
         .duoClearOfRail()
-        .onAppear {
-            art.hero = nil
-            focus.focus(LibraryFilterIDs.emptyReset)
-        }
+        .onAppear { takeFocus() }
+        .onScreenCovered { if !$0 { takeFocus() } }
+    }
+
+    private func takeFocus() {
+        art.hero = nil
+        focus.focus(LibraryFilterIDs.emptyReset)
     }
 }
 

@@ -1314,6 +1314,7 @@ struct OverviewButton: View {
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.shellCoversArt) private var covered
+    @Environment(\.covered) private var asleep
 
     var body: some View {
         FocusItem(id: id, model: focus, action: action, tap: { wasFocused in if wasFocused { action() } }) { focused in
@@ -1343,7 +1344,7 @@ struct OverviewButton: View {
                         .padding(-stage.px(OverviewSpacing.buttonRingOut))
                             .matchedGeometryEffect(id: "overview-button-ring", in: ringNamespace)
                             .animation(.timingCurve(0.3, 1.22, 0.42, 1, duration: 0.56), value: focused)
-                        if primary && scenePhase == .active && !covered && !reduced && ControllerGlyphs.shared.kind != .touch { PlayPerimeterSweep() }
+                        if primary && scenePhase == .active && !covered && !asleep && !reduced && ControllerGlyphs.shared.kind != .touch { PlayPerimeterSweep() }
                     }
                 }
                 .animation(.easeOut(duration: 0.24), value: active)
