@@ -40,6 +40,13 @@ extension View {
     func wavesOver() -> some View { modifier(WavesOver()) }
 }
 
+/// ``SwiftUI/View/wavesStill(under:)`` while [covered] says so, which is read here and not in the view around.
+struct LevelWaves: ViewModifier {
+    let covered: () -> Bool
+
+    func body(content: Content) -> some View { content.wavesStill(under: covered()) }
+}
+
 private struct CoveredWaves: ViewModifier {
     let covered: Bool
     @State private var cover = Cover()

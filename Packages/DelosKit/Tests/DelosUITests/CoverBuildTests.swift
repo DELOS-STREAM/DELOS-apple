@@ -12,6 +12,18 @@ import Testing
     }
     private func built(_ spots: RowSpots) -> [Int] { (0..<64).filter { spots.spot($0).built } }
 
+    /// A library that opens begins with the cover in focus; the ones beside it follow before they enter.
+    @Test func aRowThatComesInIsBuiltFromItsFocusOn() async {
+        let spots = RowSpots()
+        spots.list(Array(0..<64), around: 3, entering: true)
+        #expect((0..<64).filter { spots.spot($0).built } == [3])
+        await spots.enter()
+        #expect((0..<64).filter { spots.spot($0).built } == Array(0...(3 + CoverBuild.near)))
+        // A game that joins it later is there at once
+        spots.list([100] + Array(0..<64), around: 4, entering: true)
+        #expect(spots.spot(0).built)
+    }
+
     @Test func aLongLibraryOpensWithTheCoversAroundTheFocusOnly() {
         for focused in [0, 5, 31, 63] {
             #expect(built(row(around: focused)) == (0..<64).filter { abs($0 - focused) <= CoverBuild.near })

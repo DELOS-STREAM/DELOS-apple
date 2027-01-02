@@ -1275,7 +1275,13 @@ struct GameLibrary: View, Equatable {
         let last = actions.lastPlayed(hostID: hostID)
         let start = metrics.rowStart(safeLeading: stage.safe.leading)
         let end = duo == nil ? metrics.rowEnd : row.trailing
-        let _ = spots.list(ids, around: current)
+        #if os(macOS)
+        // A Mac makes what it opens at once (``PacedRows``)
+        let entering = false
+        #else
+        let entering = duo == nil
+        #endif
+        let _ = spots.list(ids, around: current, entering: entering)
         let _ = focus.carry = { carry($0, $1) }
         let _ = focus.nextRow = { [weak focus, apps] item, direction in
             CoverBuild.next(from: item, direction, in: apps.map { AnyHashable(Self.id($0)) }) { focus?.registeredFrames[$0] != nil }
@@ -1320,7 +1326,8 @@ struct GameLibrary: View, Equatable {
             // The row then has its new height on the stage at once too, which its glide makes up for
             .transaction(value: covers) { if duo != nil { $0.animation = nil } }
             .environment(\.focusRun, follower.running)
-            .entranceScope()
+            // At their places' times, whichever frame each is built in (``RowSpots/enter()``)
+            .entranceScope(anchored: true)
             .scrollClipDisabled()
             // The row is moved by the focus alone: without this a hardware keyboard's arrow keys also scroll the
             // scroll view by themselves, on top of the focus (owner's iPad with a Magic Keyboard: a crawl, then the
@@ -1463,7 +1470,10 @@ struct GameLibrary: View, Equatable {
             cancelWrap()
             infoRelease?.cancel()
         }
-        .screenTask(id: ids) { await spots.buildTheRest(actions.navigator.playerRest) }
+        .screenTask(id: ids) {
+            await spots.enter()
+            await spots.buildTheRest(actions.navigator.playerRest)
+        }
         // The information of the game the focus rests on is looked up (the store decides from its cache whether it is due), not that of
         // the games a held direction passes (#102)
         .screenTask(id: rested.id) {
@@ -2076,11 +2086,41 @@ final class RowSpots {
 
     /// The row is of the games [ids] now: each keeps its spot, a new one is built with this drawing if it is within ``CoverBuild/near`` places of
     /// cover [focused].
-    func list(_ ids: [Int], around focused: Int) {
+    /// [entering]: the first row it is given comes in with its screen, and is built by ``enter()``.
+    func list(_ ids: [Int], around focused: Int, entering: Bool = false) {
         guard ids != self.ids else { return }
+        if self.ids.isEmpty, entering { self.entering = focused }
+        let near = self.entering == nil ? CoverBuild.near : 0
         let known = Dictionary(zip(self.ids, spots)) { first, _ in first }
-        spots = ids.enumerated().map { known[$1] ?? ScrollSpot(fade: fade, built: abs($0 - focused) <= CoverBuild.near) }
+        spots = ids.enumerated().map { known[$1] ?? ScrollSpot(fade: fade, built: abs($0 - focused) <= near) }
         self.ids = ids
+    }
+
+    /// The cover the row comes in around; nil once the covers beside it are there.
+    private var entering: Int?
+    private let display = DisplayFrames()
+
+    /// Builds the covers of a row that comes in, the nearest first, one in each frame the display shows. The first enters 120 ms after its screen
+    /// and each next one 46 ms later (``Motion/staggerDelay(_:base:step:)``), so each is there before its turn. All in the frame the library opens in
+    /// held an iPhone 14 Pro Max for 100 ms.
+    func enter() async {
+        guard let focused = entering else { return }
+        func next() -> ScrollSpot? {
+            CoverBuild.nearest(to: focused..<(focused + 1), count: spots.count, built: { spots[$0].built })
+                .flatMap { abs($0 - focused) <= CoverBuild.near ? spots[$0] : nil }
+        }
+        if let frames = display.frames() {
+            for await _ in frames {
+                guard !Task.isCancelled, entering != nil, let next = next() else { break }
+                next.build()
+            }
+            display.stop()
+        }
+        guard !Task.isCancelled else { return }
+        // No display tells its frames
+        while let next = next() { next.build() }
+        entering = nil
+        showAll()
     }
 
     /// The covers of ``list(_:around:)`` are laid out: each learns where it is now.
@@ -2141,6 +2181,9 @@ final class RowSpots {
             spots[index].show(away: min(abs(index - shown.lowerBound), abs(index - shown.upperBound + 1)))
         }
         fade.moved()
+        // The player scrolls it already
+        if direction != 0 { entering = nil }
+        guard entering == nil else { return }
         for index in CoverBuild.wanted(shown: shown, direction: direction, count: spots.count, built: { spots[$0].built }) { spots[index].build() }
     }
 

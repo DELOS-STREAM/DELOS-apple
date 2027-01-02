@@ -57,9 +57,11 @@ struct SettingsScreen: View {
     /// What the rows do, behind one reference (``SettingsRowActions``).
     @State private var rowActions = SettingsRowActions()
     /// The popover that is open on a row (its options, or its slider), and the focus inside the options.
-    @State private var popup: RowPopupState?
-    /// Where the popover's row went since it opened (the list may still glide); nil: where it was.
-    @State private var popupFrame: CGRect?
+    @State private var popups = RowPopupHost()
+    private var popup: RowPopupState? {
+        get { popups.popup }
+        nonmutating set { popups.popup = newValue }
+    }
     @State private var screenPlace = ScreenPlace()
     /// A row of the search to bring into view once its tab is laid out.
     @State private var reveal: String?
@@ -238,12 +240,12 @@ struct SettingsScreen: View {
         // Of iPhone Duo's list and results only one is there (``SettingsSearchModel/keepsViews(_:)``)
         content(paged(spot, of: source), listed: SettingsSearchModel.keepsViews(stage) || !search.shown)
             .modifier(SettingsWithSearch(search: search, key: .init(source: .settings(source), sizes: SettingsSearchView.sizes(stage)), navigator: navigator,
-                                         popup: popup?.focus, onShown: searchShown))
+                                         popup: { popup?.focus }, onShown: searchShown))
             .erased()
         .coordinateSpace(.named(Self.space))
         .tells(screenPlace)
         // The rows cannot take the system focus (tvOS) while the list of values or the search is open
-        .wavesStill(under: popup != nil)
+        .modifier(LevelWaves { popup != nil })
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: form.settings) { _, now in store.save(now, profile: profileID) }
         // The Undo of a value that was copied to the others may come from another platform's settings
@@ -287,7 +289,7 @@ struct SettingsScreen: View {
         .onChange(of: tab) { _, next in session.tab = next }
         .onChange(of: place, initial: true) { _, now in session.place = now }
         .onFocusChange(focus) { _ in focusMoved() }
-        .onChange(of: popup?.kind) { sendHints() }
+        .background { OwnReads { Color.clear.onChange(of: popup?.kind) { sendHints() }.accessibilityHidden(true) } }
         // Its row follows the picture as iPhone Duo unfolds or closes; turned or bent, the list is another one
         .onChange(of: duo?.rail == nil) { if popup != nil { closePopup() } }
     }
@@ -449,10 +451,13 @@ struct SettingsScreen: View {
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
             }
-            if let popup, let row = rows.first(where: { $0.id == popup.id }) {
-                RowPopover(
-                    row: row, kind: popup.kind, focus: popup.focus, anchor: popupFrame ?? screenPlace.frame(row.id, focus) ?? .zero, slider: popup.slider, list: popup.list,
-                    onPick: { index in pick(row.id, index) }, onClose: closePopup)
+            // On its own, as everything that follows the popover: the screen is not drawn for it
+            OwnReads {
+                if let popup, let row = rows.first(where: { $0.id == popup.id }) {
+                    RowPopover(
+                        row: row, kind: popup.kind, focus: popup.focus, anchor: popups.frame ?? screenPlace.frame(row.id, focus) ?? .zero, slider: popup.slider, list: popup.list,
+                        onPick: { index in pick(row.id, index) }, onClose: closePopup)
+                }
             }
         }
         .duoTravels(.shell)
@@ -523,7 +528,9 @@ struct SettingsScreen: View {
             .padding(.bottom, stage.px(SettingsRowsRoom.bottom))
             .focusDrivenScroll()
             .background(alignment: .topLeading) {
-                if let popup { FollowedRow(id: popup.id, space: Self.space, stands: screenPlace.frame(popup.id, focus)) { frame in DuoMotion.glide { popupFrame = frame } } }
+                OwnReads {
+                    if let popup { FollowedRow(id: popup.id, space: Self.space, stands: screenPlace.frame(popup.id, focus)) { frame in DuoMotion.glide { popups.frame = frame } } }
+                }
             }
             .settingsListContent()
             // A tab that is switched starts a new entrance (`rememberEntranceStagger(tab)`), its rows at their places' times
@@ -903,7 +910,7 @@ struct SettingsScreen: View {
     }
 
     private func openPopup(_ row: SettingRow) {
-        popupFrame = nil
+        popups.frame = nil
         popup = RowPopupState.open(row, list: console?.kind.list(row)) { value in slide(row.id, to: value) }
     }
 
