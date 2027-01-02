@@ -123,6 +123,8 @@ final class Layers {
     /// Set while the interface test runs: every press, tap and click of the player's is asked about first (``ShellRouter/press(_:repeatCount:fromRemote:)``,
     /// ``FocusItem``); true takes it, and it does nothing else.
     @ObservationIgnored var userPress: (@MainActor () -> Bool)?
+    /// Whose focus holds every other item back now (``ShellRouter/modalFocus``).
+    @ObservationIgnored var modalFocus: (@MainActor () -> FocusModel?)?
     /// Counts every layer that opened or closed: what the layers' appearance animates on.
     private(set) var generation = 0
     /// The element frame the last context menu opened at, in global points.

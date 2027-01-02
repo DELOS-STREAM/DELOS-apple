@@ -51,6 +51,24 @@ extension CountedDrawing {
         return BodyCount.take()
     }
 
+    /// A game's menu dims the library by the filters of the covers in view alone (``CoverDim``): all covers were drawn twice as it opened
+    /// and as it closed.
+    @Test func aMenuOverTheLibraryDrawsNoCover() async {
+        let shell = await library()
+        shell.pressAll(.right, .right)
+        // Past the glide and the cover's own Game info hint
+        try? await Task.sleep(for: .milliseconds(1200))
+        await turns(shell)
+        for open in [true, false] {
+            let counts = await drawn(shell, of: shell.navigator.focus) {
+                shell.press(open ? .options : .back)
+                await turns(shell)
+            }
+            #expect(shell.layers.isOpen == open)
+            #expect(counts["library"] == nil && counts["covers"] == nil && counts["item"] == nil && counts["home"] == nil, "open \(open): \(counts)")
+        }
+    }
+
     @Test func nothingOfTheLibraryIsDrawnWhileSettingsAreUsedOrMadeOnTheWayBack() async {
         let shell = await library()
         shell.pressAll(.right, .right, .right)
