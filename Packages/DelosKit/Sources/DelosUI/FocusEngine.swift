@@ -460,6 +460,10 @@ public final class FocusModel {
     /// The list on screen names the items that are not its current ones ([test]; nil: none).
     func setUnreachable(_ test: (@MainActor (AnyHashable) -> Bool)?) { unreachable = test }
 
+    /// Whether the pointer over [id] may focus it. AppKit tells every view of the pointer that is under it, seen or not: not a screen that is parked,
+    /// nor the rows of a settings tab that is not shown.
+    func takesPointer(_ id: AnyHashable) -> Bool { !parked && unreachable?(id) != true }
+
     /// The registered items the focus may move to.
     var reachableFrames: [AnyHashable: CGRect] {
         guard let unreachable else { return frames }
@@ -1124,7 +1128,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             // scrolls under a pointer at rest does not take the focus; the item stays where it is, no scroll follows
             .onContinuousHover(coordinateSpace: .global) { phase in
                 // A screen that stays unseen hears the pointer too (AppKit asks every view under it), and the first to hear it uses the move up
-                guard case .active(let point) = phase, !model.parked, !blocked, layers?.userPress == nil, PointerHover.shared.moved(to: point) else { return }
+                guard case .active(let point) = phase, model.takesPointer(AnyHashable(id)), !blocked, layers?.userPress == nil, PointerHover.shared.moved(to: point) else { return }
                 let key = AnyHashable(id)
                 guard model.focused != key else { return }
                 model.point(to: key)

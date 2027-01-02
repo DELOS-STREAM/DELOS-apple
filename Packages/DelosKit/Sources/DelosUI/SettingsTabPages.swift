@@ -201,7 +201,10 @@ struct SettingsTabPages: View {
             }
         }
         .onChange(of: surroundings, initial: true) { tabs.stand(in: surroundings) }
-        .onChange(of: shown, initial: true) { if keeps { tabs.keep(shown) } }
+        .onChange(of: shown, initial: true) {
+            if keeps { tabs.keep(shown) }
+            InterfaceTestSignals.note(.list, value: Double(now.paged.shown.count), extra: Double(place(shown)))
+        }
         .onChange(of: closings) { tabs.page(turn.shown)?.opened(focus) }
         .onReceive(NotificationCenter.default.publisher(for: MemoryWarning.name)) { _ in tabs.release() }
         .onDisappear { focus.setUnreachable(nil) }
@@ -396,8 +399,7 @@ private struct PageContent: View {
             focus: focus, contains: { [actions] in actions.reaches(AnyHashable($0)) }, headed: input.paged.headed, resetKey: 0,
             fade: SettingsLayout.listFade(stage.compact), compact: stage.compact,
             reveal: Binding(get: { [reveal = input.reveal] in reveal }, set: { [actions] in if $0 == nil { actions.revealed() } }), frames: page.frames, seen: seen)
-        .background { PageTurns(turn: turn, spot: spot, page: page, tabs: tabs, grow: grow) { [page, focus, rows] in
-            InterfaceTestSignals.note(.list, value: Double(rows.count), extra: Double(SettingsTab.on(input.side).firstIndex(of: spot.tab) ?? 0))
+        .background { PageTurns(turn: turn, spot: spot, page: page, tabs: tabs, grow: grow) { [page, focus] in
             page.opened(focus)
         } }
         .frame(maxWidth: .infinity)

@@ -1,4 +1,5 @@
 #if os(macOS)
+import AppKit
 import DelosData
 import DelosInput
 import Foundation
@@ -200,6 +201,44 @@ extension CountedDrawing {
         world.covered = true
         await settle()
         #expect((BodyCount.take()["asleep true"] != nil) == !asleep)
+    }
+
+    /// The Mac: the wheel and a click over the rows are the shown tab's, and no hidden list lies under the pointer, where AppKit would tell its rows of
+    /// the pointer too.
+    @Test func thePointerOverTheRowsFindsTheTabShownAlone() async throws {
+        let shell = await settings()
+        await rest(shell)
+        let content = shell.host.content
+        func lists(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(lists) }
+        var scrolled = 0
+        for tab in tabs.prefix(3) {
+            if tab != .stream { _ = await change(shell, .nextTab) }
+            try? await Task.sleep(for: .milliseconds(Int(Motion.titleIn) + 300))
+            let focus = shell.navigator.focus, row = AnyHashable(SettingsScreen.firstRow(tab))
+            let frame = try #require(focus.frameNow(row)), point = content.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil)
+            let under = lists(content).filter { $0.convert($0.bounds, to: nil).contains(point) }
+            #expect(under.count == 1, "\(tab): \(under.map { $0.convert($0.bounds, to: nil) })")
+            let list = try #require(under.first)
+            // A short tab has nothing to scroll
+            guard (list.documentView?.frame.height ?? 0) > list.contentView.bounds.height + 1 else { continue }
+            scrolled += 1
+            let found = try #require(WheelScrollView.target(at: point, in: content, sideways: false))
+            found.scroll.contentView.scroll(to: CGPoint(x: 0, y: 40))
+            found.scroll.reflectScrolledClipView(found.scroll.contentView)
+            await turns(shell)
+            #expect(abs((focus.frameNow(row)?.minY ?? 0) - (frame.minY - 40)) < 1, "\(tab): the wheel moves the list that is seen")
+            var view = content.hitTest(content.superview?.convert(point, from: nil) ?? point), own = false
+            while let current = view { own = own || current === found.scroll; view = current.superview }
+            #expect(own, "\(tab): a click is the seen list's")
+        }
+        #expect(scrolled >= 2)
+    }
+
+    /// A row of a tab that is not shown does not take the focus from the pointer, wherever its view lies.
+    @Test func thePointerNeverFocusesARowOutOfReach() {
+        let model = FocusModel(initial: AnyHashable("seen"))
+        model.setUnreachable { $0 == AnyHashable("hidden") }
+        #expect(model.takesPointer(AnyHashable("seen")) && !model.takesPointer(AnyHashable("hidden")))
     }
 
     @Test func aMemoryWarningLeavesTheTabShown() async {
