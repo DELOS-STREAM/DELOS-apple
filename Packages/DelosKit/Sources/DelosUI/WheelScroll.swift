@@ -203,7 +203,8 @@ final class WheelScrollView: NSView {
         // of them whose frame holds the pointer; with none hit, those of the window whose frame holds it. A row scrolls only
         // over its items, anywhere else the page.
         var hit: [NSScrollView] = []
-        var view = content.hitTest(content.convert(location, from: nil))
+        // hitTest takes a point of the superview: the content's own coordinates run down, so there the point was mirrored
+        var view = content.hitTest(content.superview?.convert(location, from: nil) ?? location)
         while let current = view {
             if let scroll = current as? NSScrollView, scroll.convert(scroll.bounds, to: nil).contains(location) { hit.append(scroll) }
             // A screen that stays under another one (``KeptScreen``) is found too: nothing of it is seen
