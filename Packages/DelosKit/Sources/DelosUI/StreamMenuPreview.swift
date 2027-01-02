@@ -72,7 +72,7 @@ struct StreamMenuPreview: View {
     @Environment(\.glassFlat) private var flat
     @State private var start = Date.now
     @State private var tints = BackdropTintClock()
-    /// The dock is mounted while the menu is open and for its exit after it closed, as on the stream screen.
+    /// The dock shows while the menu is open and for its exit after it closed, as on the stream screen.
     @State private var mounted = false
     private static let sinkID = "stream-preview-sink"
 
@@ -88,13 +88,12 @@ struct StreamMenuPreview: View {
                 .softBlur(radius: model.open && !flat ? stage.px(StreamDockLayout.videoBlur) : 0)
                 .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (model.open ? StreamDockLayout.gradientIn : StreamDockLayout.gradientOut) / 1000),
                            value: model.open)
-            if mounted {
-                StreamMenu(focus: focus, controller: model.controller, open: model.open, duo: duo)
-                    .streamPart(duo?.menu, of: duo)
-                    .environment(\.streamDuo, duo)
-                    .overVideoColors()
-                    .environment(\.glassOverMedia, true)
-            }
+            StreamMenuKeeper(shown: mounted || model.open, settled: true, wait: .milliseconds(200),
+                             menu: StreamMenu(focus: focus, controller: model.controller, open: model.open, duo: duo))
+                .streamPart(duo?.menu, of: duo)
+                .environment(\.streamDuo, duo)
+                .overVideoColors()
+                .environment(\.glassOverMedia, true)
             #if os(tvOS)
             // Menu reaches the app only through a focused view (as on the stream screen)
             if !model.open {

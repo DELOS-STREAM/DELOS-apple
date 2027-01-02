@@ -13,10 +13,12 @@ import SwiftUI
 struct OwnGraph<Content: View>: View {
     /// Takes the room it is given instead of asking the content for its size.
     var fills = false
+    /// Nobody sees it: its view is hidden, so nothing of it is drawn, and what is given to it waits until it is shown.
+    var asleep = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        GraphSurrounded(fills: fills, content: content())
+        GraphSurrounded(fills: fills, asleep: asleep, content: content())
             .transformEnvironment(\.self) { $0.surroundings = Surroundings($0) }
     }
 }
@@ -36,10 +38,11 @@ extension EnvironmentValues {
 
 private struct GraphSurrounded<Content: View>: View {
     let fills: Bool
+    let asleep: Bool
     let content: Content
     @Environment(\.surroundings) private var surroundings
 
-    var body: some View { GraphHost(fills: fills, content: content, environment: surroundings?.values ?? EnvironmentValues()) }
+    var body: some View { GraphHost(fills: fills, asleep: asleep, content: content, environment: surroundings?.values ?? EnvironmentValues()) }
 }
 
 /// A whole screen in a graph of its own. What the shell needs of its preferences is carried across (``GraphLifts``).
@@ -180,6 +183,7 @@ final class GraphHolder<Content: View> {
 
 private struct GraphHost<Content: View> {
     let fills: Bool
+    let asleep: Bool
     let content: Content
     let environment: EnvironmentValues
 
@@ -190,14 +194,14 @@ private struct GraphHost<Content: View> {
 extension GraphHost: NSViewRepresentable {
     func makeCoordinator() -> Holder { Holder() }
     func makeNSView(context: Context) -> GraphView { context.coordinator.make(self) }
-    func updateNSView(_ view: GraphView, context: Context) { context.coordinator.holder?.take(content, environment, context.transaction) }
+    func updateNSView(_ view: GraphView, context: Context) { context.coordinator.update(self, context.transaction) }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: GraphView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
 }
 #else
 extension GraphHost: UIViewRepresentable {
     func makeCoordinator() -> Holder { Holder() }
     func makeUIView(context: Context) -> GraphView { context.coordinator.make(self) }
-    func updateUIView(_ view: GraphView, context: Context) { context.coordinator.holder?.take(content, environment, context.transaction) }
+    func updateUIView(_ view: GraphView, context: Context) { context.coordinator.update(self, context.transaction) }
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: GraphView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
 }
 #endif
@@ -209,7 +213,14 @@ extension GraphHost {
         func make(_ host: GraphHost) -> GraphView {
             let holder = GraphHolder(host.content, host.environment, fills: host.fills)
             self.holder = holder
+            holder.controller.view.isHidden = host.asleep
             return holder.controller.view
+        }
+
+        func update(_ host: GraphHost, _ transaction: Transaction) {
+            guard let holder, !host.asleep || !holder.controller.view.isHidden else { return }
+            holder.take(host.content, host.environment, transaction)
+            if holder.controller.view.isHidden != host.asleep { holder.controller.view.isHidden = host.asleep }
         }
     }
 }

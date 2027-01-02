@@ -3183,6 +3183,12 @@ each twice, and folded and measured every text on the main thread, again at ever
   artwork read: neither the root nor the library is drawn as it opens, closes or follows a finger.
 - **The stream menu's entrance draws no tile** (`DockClock`): only the modifiers that move and fade the dock's parts read the time. With the time
   passed down, all eleven tiles were drawn at every frame of the entrance and the exit (iPhone simulator, debug build: about 17 ms a frame, now 7).
+- **The stream menu waits unseen behind the stream** (`StreamMenuKeeper`): made five seconds after the picture stands, a part every 60 ms, then a page's
+  card and rows once, and kept after it closes. It is a hidden view in a graph of its own (`OwnGraph(asleep:)`), which is not drawn, samples no glass
+  and takes nothing from the stream screen: no body runs, and the main thread of the preview is idle. Not on Apple TV, iPhone Duo or in the light look,
+  nor after a memory warning. A step of its focus draws two tiles (`DockCell`), an open page none (`DockDims`), and a page's card comes first, its rows
+  one in a frame behind their fade (`PopoverPace`). The ring's glows breathe between still pictures (`DockRingGlow`): a blur of another radius at every
+  step took more than half of the main thread all the time the menu was open.
 - **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured,
   before its views and again after a change. A letter then only looks for bytes.
 - **Only the results around the view exist** (`RowWindow`): those in view and three more on each side, up to six that just left, and three
