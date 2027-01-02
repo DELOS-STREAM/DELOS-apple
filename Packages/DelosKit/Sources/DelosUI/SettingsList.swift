@@ -1,16 +1,154 @@
 import SwiftUI
 
-/// The frames of the rows of a settings list in its content, which the list reads when the focus moves (not observed: they change
-/// with every scrolled frame).
+/// A settings list's scroll and the frames of its rows in its content. Not observed, and nothing here runs at every frame of a player's scroll:
+/// a row reports its frame when it is laid out (``FocusSpace``), and where the content stands is asked when it is needed.
 @MainActor
-final class SettingsRowFrames {
+final class SettingsRowFrames: FocusSpace {
+    let glide = ScrollGlide()
     private(set) var frames: [String: CGRect] = [:]
     /// A row got another frame (iPhone Duo: the focused row opens a moment after it has the focus).
     var moved: ((String) -> Void)?
+    /// The row a popover stands at (``FollowedRow``).
+    let followed = Followed()
 
-    func place(_ id: String, _ frame: CGRect) {
-        frames[id] = frame
-        moved?(id)
+    @Observable final class Followed {
+        fileprivate(set) var id: String?
+        fileprivate(set) var frame: CGRect?
+    }
+
+    /// How far from the viewport's ends a row may dissolve (``fade``), points.
+    private var fade = 0.0
+    /// How high the list is, points.
+    private var height = 0.0
+    private var sights: [AnyHashable: DissolveSight] = [:]
+    /// What the content may scroll on (points) before the rows are told of it: a fling's frame or two.
+    private static let slack = 120.0
+    /// How far the content scrolls (points) between two looks.
+    nonisolated static let step = 30.0
+
+    init() {
+        glide.axis = .vertical
+        #if !os(tvOS)
+        glide.asks = true
+        #endif
+    }
+
+    var space: AnyHashable { SettingsListScroll.contentSpace }
+    var viewport: CGRect { glide.viewport }
+    var origin: CGPoint { CGPoint(x: glide.viewport.minX, y: glide.viewport.minY - glide.geometry.offset) }
+
+    func placed(_ id: AnyHashable, _ frame: CGRect) {
+        guard let row = id as? String else { return }
+        frames[row] = frame
+        if followed.id == row { followed.frame = frame }
+        if let sight = sights[id] { show(sight, frame) }
+        moved?(row)
+    }
+
+    func follow(_ id: String) {
+        followed.id = id
+        followed.frame = frames[id]
+    }
+
+    /// Whether the row [id] is near a faded edge.
+    func sight(_ id: AnyHashable) -> DissolveSight {
+        if let sight = sights[id] { return sight }
+        let sight = DissolveSight()
+        sights[id] = sight
+        return sight
+    }
+
+    /// The edges of the list fade over [fade] points, the blur's reach and a row's room counted.
+    func fades(over fade: Double) {
+        guard self.fade != fade else { return }
+        self.fade = fade
+        look()
+    }
+
+    /// The list is [height] points high.
+    func shows(_ height: Double) {
+        guard self.height != height else { return }
+        self.height = height
+        look()
+    }
+
+    /// The list scrolled: tells the rows that came near a faded edge or left it.
+    func look() {
+        for (id, sight) in sights { if let row = id as? String, let frame = frames[row] { show(sight, frame) } }
+    }
+
+    private func show(_ sight: DissolveSight, _ frame: CGRect) {
+        guard fade > 0, height > 0 else { return }
+        sight.show(Self.near(frame, offset: glide.geometry.offset, viewport: height, fade: fade))
+    }
+
+    /// Whether a row at [frame] in the content may dissolve at one of the edges that fade over [fade], in a list [viewport] high that shows its
+    /// content from [offset]: it is in sight, or soon will be, and not clear of both edges.
+    static func near(_ frame: CGRect, offset: Double, viewport: Double, fade: Double) -> Bool {
+        let top = offset, bottom = offset + viewport
+        let sees = frame.maxY > top - fade - slack && frame.minY < bottom + fade + slack
+        return sees && (frame.minY < top + fade + slack || frame.maxY > bottom - fade - slack)
+    }
+}
+
+/// Where the row a popover stands at is, in the coordinate space [space] of its screen, while it stands there: the one row whose place is read
+/// while the list scrolls. In the list's content, at its start.
+struct FollowedRow: View {
+    let id: String
+    let space: String
+    /// Where it stood when the popover opened: [moved] hears of it once it is elsewhere.
+    let stands: CGRect?
+    let moved: (CGRect) -> Void
+    @State private var left = false
+    @Environment(\.settingsRowFrames) private var frames
+
+    var body: some View {
+        let frame = frames?.followed.frame ?? .zero
+        Color.clear
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { now in
+                guard frames?.followed.id == id, now.height > 0 else { return }
+                if !left, let stands, abs(now.minY - stands.minY) < 0.5, abs(now.minX - stands.minX) < 0.5, abs(now.height - stands.height) < 0.5 { return }
+                left = true
+                moved(now)
+            }
+            .frame(width: frame.width, height: frame.height)
+            .offset(x: frame.minX, y: frame.minY)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: id, initial: true) { frames?.follow(id) }
+    }
+}
+
+/// Where a screen stands (global points), for what is asked of its rows' places in it. Not observed.
+@MainActor
+final class ScreenPlace {
+    fileprivate var origin = CGPoint.zero
+
+    /// The item [id] of [focus] in the screen, as it stands now.
+    func frame(_ id: String, _ focus: FocusModel) -> CGRect? { focus.frameNow(AnyHashable(id))?.offsetBy(dx: -origin.x, dy: -origin.y) }
+}
+
+extension View {
+    /// Tells [place] where this screen stands.
+    func tells(_ place: ScreenPlace) -> some View {
+        onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { place.origin = $0 }
+    }
+
+    /// The content of a settings list, inside its scroll view: the space its rows' frames are in (``SettingsRowFrames``).
+    func settingsListContent() -> some View { modifier(SettingsListContent()) }
+}
+
+private struct SettingsListContent: ViewModifier {
+    @Environment(\.settingsRowFrames) private var frames
+
+    func body(content: Content) -> some View {
+        content
+            .coordinateSpace(.named(SettingsListScroll.contentSpace))
+            #if !os(tvOS)
+            // Not on tvOS: the system's focus engine moves that scroll view too, and the list came to rest with its focused row out of view
+            // The rows of the tab before leave the window after the new ones have come, in the same scroll view
+            .nativeScroll { [weak frames] in if let scroll = $0 { frames?.glide.native = scroll } }
+            #endif
     }
 }
 
@@ -94,18 +232,13 @@ final class PacedRows {
 }
 
 extension EnvironmentValues {
-    /// Where the rows of a ``settingsListScroll(focus:contains:resetKey:fade:compact:reveal:)`` list report their frames
-    /// in the list's content (see ``View/reportsRowFrame(_:)``).
+    /// The ``settingsListScroll(focus:contains:resetKey:fade:compact:reveal:)`` list around: its rows register their frames in its content.
     @Entry var settingsRowFrames: SettingsRowFrames?
 }
 
 extension View {
-    /// Reports the frame of the row [id] in the content of the surrounding settings list (the content must be marked with
-    /// ``SettingsListScroll/contentSpace``).
-    func reportsRowFrame(_ id: String) -> some View { modifier(ReportsRowFrame(id: id)) }
-
     /// The scrolling of a list of settings rows (`SettingRowList` and `rememberMarginBringIntoView` of DELOS for Android), on the
-    /// `ScrollView` that holds them: the focused row is kept clear of the faded edges and only scrolls when it would leave
+    /// `ScrollView` that holds them, its content marked with ``settingsListContent()``: the focused row is kept clear of the faded edges and only scrolls when it would leave
     /// them, on a critically damped spring (``SettingsScrollMotion``); the top and bottom edges fade alike ([fade],
     /// ``SettingsLayout/listFade(_:)``) only while rows continue behind them. [contains] says whether an id is one of the list's rows, [resetKey] scrolls it back to the top when it changes
     /// (another tab), [reveal] brings a row into view once its list is laid out (a result of the search).
@@ -117,13 +250,17 @@ extension View {
     }
 }
 
-private struct ReportsRowFrame: ViewModifier {
-    let id: String
-    @Environment(\.settingsRowFrames) private var sink
+/// Gives a settings list all the room it is offered without asking it. The stacks around a scroll view ask it for its size at several widths, and
+/// it lays out every row at each of them, again for every row a growing list gets (``PacedRows``): most of a tab change's time.
+struct SettingsListRoom: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
 
-    func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SettingsListScroll.contentSpace)) } action: { sink?.place(id, $0) }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
+
+    func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? { nil }
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? { nil }
 }
 
 struct SettingsListScroll: ViewModifier {
@@ -140,7 +277,6 @@ struct SettingsListScroll: ViewModifier {
     let compact: Bool
     @Binding var reveal: String?
     @State private var position = ScrollPosition(y: 0)
-    @State private var glide = ScrollGlide()
     @State private var state = ScrollState()
     @State private var frames = SettingsRowFrames()
     @State private var travel = SettingsListTravel()
@@ -148,13 +284,26 @@ struct SettingsListScroll: ViewModifier {
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.rowCarriesHelp) private var rowCarriesHelp
     @Environment(\.duo) private var duo
+    @Environment(\.edgeBlur) private var edgeBlur
 
-    /// Not observed: it changes at every frame of a scroll and only the next move of the focus reads it. As the view's state it had the
-    /// interface updated a second time in each of those frames.
-    private final class ScrollState {
+    private var glide: ScrollGlide { frames.glide }
+    /// How far from the list's ends a row may dissolve: the fade, the blur's reach inwards and the room a row's layer has.
+    private var dissolves: Double { edgeBlur > 0 ? stage.px(fade + EdgeDissolve.focusRoom + EdgeDissolve.reach * edgeBlur) : 0 }
+
+    /// Not observed: only the next move of the focus reads it.
+    @MainActor private final class ScrollState {
+        /// How high the list and its content are; where it stands the glide says (``ScrollGlide/asks``).
         var metrics = SettingsScrollMetrics()
-        /// Where the list is scrolling to (nil: at rest): a new focus is judged against it, not against where the spring is now.
-        var goal: Double?
+        /// Where the list went last, and when: a new focus is judged against it while the list is on its way there, not against where the spring
+        /// is now.
+        var goal: Double? { didSet { set = .now } }
+        private var set = ContinuousClock.now
+
+        /// The offset a new focus is judged against, in a list that [glide] moves; a jump shows with the next layout.
+        func heading(_ glide: ScrollGlide) -> Double {
+            if let goal, glide.isGliding || .now - set < .milliseconds(100) { return goal }
+            return glide.geometry.offset
+        }
         /// The list follows the focused row while it opens; the player's own scroll ends it.
         var follows = false
         /// The focus has moved since the list appeared: until then it goes to its row at once, not on a glide.
@@ -171,20 +320,28 @@ struct SettingsListScroll: ViewModifier {
         let _ = frames.moved = duo == nil ? nil : { [state, focus] id in
             if state.follows, focus.focused == AnyHashable(id) { bringIntoView(id) }
         }
+        SettingsListRoom { scrolling(content) }
+    }
+
+    private func scrolling(_ content: Content) -> some View {
         content
             .scrollGlide(glide, axis: .vertical, position: $position)
-            .onScrollGeometryChange(for: SettingsScrollMetrics.self) { geometry in
-                SettingsScrollMetrics(offset: geometry.contentOffset.y + geometry.contentInsets.top, viewport: geometry.containerSize.height, content: geometry.contentSize.height)
-            } action: { [state] old, now in
+            // Where the list stands is told only where the rows' layout scrolls it (``DuoRows``): a player's scroll then costs nothing here
+            .onScrollGeometryChange(for: SettingsScrollMetrics.self) { [rowCarriesHelp] geometry in
+                SettingsScrollMetrics(offset: rowCarriesHelp ? geometry.contentOffset.y + geometry.contentInsets.top : 0,
+                                      viewport: geometry.containerSize.height, content: geometry.contentSize.height)
+            } action: { [state, frames] old, now in
                 state.metrics = now
                 if rowCarriesHelp { travel.report(now) }
-                if let goal = state.goal, abs(goal - now.offset) < 1 { state.goal = nil }
+                frames.shows(now.viewport)
                 // iPhone Duo: the list has got its height, or its rows
                 if duo != nil, state.follows, old.viewport != now.viewport || old.content != now.content, let id = focus.focused as? String, contains(id) {
                     if !state.moved { state.goal = nil }
                     bringIntoView(id)
                 }
             }
+            .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.y / SettingsRowFrames.step).rounded(.down)) } action: { [frames] _, _ in frames.look() }
+            .onChange(of: dissolves, initial: true) { _, now in frames.fades(over: now) }
             .leavesFocusToItems()
             .scrollClipDisabled()
             // The top and bottom edges fade only while rows continue behind them, so the first and the last row's plate are
@@ -194,7 +351,10 @@ struct SettingsListScroll: ViewModifier {
             .environment(\.settingsListTravel, rowCarriesHelp ? travel : nil)
             // A row whose dissolve is switched on is not drawn for two or three frames: here rows move into the faded edge at every step
             .environment(\.dissolveStays, rowCarriesHelp && !DuoTravel.shared.travelling)
-            .onDisappear { focus.setUnreachable(nil) }
+            .onDisappear {
+                focus.setUnreachable(nil)
+                GpuFitRunner.shared.playerScrolls = false
+            }
             // A list that opens on a row further down goes to it once the row stands open
             .onAppear {
                 guard duo != nil else { return }
@@ -212,7 +372,11 @@ struct SettingsListScroll: ViewModifier {
             // The rows' layout moved the scroll view: SwiftUI's position learns it, else a later jump to the one it last had would do nothing
             .onChange(of: travel.distance) { position.scrollTo(y: travel.offset) }
             // The player scrolls (a finger, the trackpad, a wheel): a later focus is judged from where the list is then
-            .onScrollPhaseChange { [state] _, phase in if ScrollGlide.isPlayers(phase) { state.goal = nil; state.follows = false; travel.playerScrolls() } }
+            .onScrollPhaseChange { [state] _, phase in
+                let players = ScrollGlide.isPlayers(phase)
+                GpuFitRunner.shared.playerScrolls = players
+                if players { state.goal = nil; state.follows = false; travel.playerScrolls() }
+            }
             .onChange(of: resetKey) { _, _ in
                 state.goal = nil
                 if rowCarriesHelp {
@@ -243,7 +407,7 @@ struct SettingsListScroll: ViewModifier {
         let metrics = state.metrics
         guard let frame = frames.frames[id], metrics.viewport > 0 else { return }
         let scale = stage.scale
-        let current = state.goal ?? metrics.offset
+        let current = state.heading(glide)
         guard let next = SettingsScrollMotion.target(
             rowTop: frame.minY, rowBottom: frame.maxY, current: current, viewport: metrics.viewport, maxOffset: metrics.maxOffset,
             room: SettingsLayout.listRoom(compact) * scale, heading: headed.contains(id) ? SettingsLayout.headingRoom(compact) * scale : 0, opens: rowCarriesHelp)

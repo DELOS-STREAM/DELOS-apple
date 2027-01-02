@@ -1,6 +1,7 @@
 #if os(macOS)
 import CoreGraphics
 import DelosData
+import DelosInput
 import SwiftUI
 import Testing
 @testable import DelosUI
@@ -62,12 +63,46 @@ extension CountedDrawing {
         shell.press(.down)
         let row = try #require(shell.focused)
         shell.press(.toastAction)
-        await shell.host.until { shell.navigator.screenModal != nil && shell.navigator.focus.registeredFrames[AnyHashable(row)] == nil }
+        await shell.host.until { shell.navigator.screenModal != nil }
         await turns(shell)
         #expect(shell.focused == row)
         shell.press(.back)
         #expect(await shell.waitFor(AnyHashable(row)))
         #expect(shell.focused == row)
+    }
+
+    /// Both stay: opening the search and closing it shows the one and hides the other, whatever is in them.
+    @Test func openingAndClosingTheSearchMakesNothing() async {
+        let (shell, search) = await search()
+        let settings = shell.navigator.focus
+        for focus in [settings, search] {
+            shell.press(.back)
+            await shell.host.until { shell.navigator.screenModal == nil }
+            // Past the rest after which the search goes back to its start
+            try? await Task.sleep(for: SettingsSearchModel.rest + .milliseconds(300))
+            await turns(shell)
+            for command in [MenuCommand.toastAction, .back, .toastAction] {
+                let counts = await drawn(shell, of: focus) { shell.press(command) }
+                #expect(counts.keys.allSatisfy { !$0.hasPrefix("row ") }, "\(command): \(counts)")
+                #expect(counts["screen"] == nil && counts["header"] == nil, "\(command): \(counts)")
+                #expect((counts["item"] ?? 0) <= 5, "\(command): \(counts)")
+            }
+            #expect(shell.navigator.screenModal === search)
+        }
+    }
+
+    /// It opens as a new search, also right after the last one: no query, the first results, the focus where it starts.
+    @Test func theSearchOpensAnewEachTime() async {
+        let (shell, focus) = await search()
+        focus.focus(SettingsSearchView.letterID(0))
+        for _ in 0..<5 { focus.handle(.accept) }
+        await turns(shell)
+        #expect(built(focus) == 0)
+        shell.press(.back)
+        shell.press(.toastAction)
+        await turns(shell)
+        #expect(shell.navigator.screenModal === focus && focus.focused == AnyHashable(SettingsSearchView.initialFocus))
+        #expect(built(focus) > 0)
     }
 
     /// The tab's own rows show, not those of the tab the search was opened from.
@@ -81,7 +116,9 @@ extension CountedDrawing {
         shell.press(.accept)
         #expect(await shell.waitFor(AnyHashable(AppearanceForm.theme)))
         #expect(shell.focused == AppearanceForm.theme)
-        #expect(shell.navigator.focus.registeredFrames[AnyHashable(SettingsScreen.firstRow(.stream))] == nil)
+        let old = AnyHashable(SettingsScreen.firstRow(.stream))
+        await shell.host.until { shell.navigator.focus.registeredFrames[old] == nil }
+        #expect(shell.navigator.focus.registeredFrames[old] == nil)
         shell.press(.down)
         #expect(shell.focused != AppearanceForm.theme, "the new rows take the moves")
     }
@@ -224,6 +261,35 @@ extension CountedDrawing {
     }
 }
 
+/// The order the search's elements are made in.
+@MainActor @Suite struct SettingsSearchBuildTests {
+    @Test func theKeysComeFirstThenTheResultsInViewThenThoseAhead() {
+        let build = SettingsSearchBuild(keys: 5)
+        (build.inView, build.ahead) = (2, 3)
+        #expect(!build.hasKey(0))
+        build.advance(found: 90)
+        #expect(build.hasKey(0) && build.hasKey(1) && !build.hasKey(2))
+        build.advance(found: 90)
+        build.advance(found: 90)
+        #expect(build.hasKey(4) && !build.hasActions)
+        build.advance(found: 90)
+        #expect(build.hasActions && build.rows == 0 && !build.ready)
+        build.advance(found: 90)
+        #expect(build.rows == 1 && !build.ready)
+        build.advance(found: 90)
+        #expect(build.rows == 2 && build.ready && !build.done)
+        for _ in 0..<3 { build.advance(found: 90) }
+        #expect(build.done && build.rows == .max)
+    }
+
+    @Test func nothingFoundHoldsNothingUp() {
+        let build = SettingsSearchBuild(keys: 2)
+        (build.inView, build.ahead) = (4, 3)
+        for _ in 0..<3 { build.advance(found: 0) }
+        #expect(build.ready && build.done)
+    }
+}
+
 /// The search's model: one index for the same settings, and what the shell around the screen takes from its hints.
 @MainActor @Suite struct SettingsSearchModelTests {
     private func placed(_ labels: String...) -> [SettingsSearchIndex.Placed] {
@@ -266,11 +332,11 @@ extension CountedDrawing {
     @Test func theRowsHintsDoNotReachTheShellAround() {
         final class Seen: @unchecked Sendable { var changed = false }
         let navigator = Navigator(root: .settings), owner = FocusModel(), seen = Seen()
-        withObservationTracking { _ = navigator.chrome } onChange: { seen.changed = true }
+        withObservationTracking { _ = (navigator.chrome, navigator.settingsSearch) } onChange: { seen.changed = true }
         navigator.setHints(ScreenHints(adjustable: true, rowOptions: true), from: owner)
         #expect(!seen.changed && navigator.screenHints.adjustable)
         navigator.setHints(ScreenHints(settingsSearch: true), from: owner)
-        #expect(seen.changed && navigator.chrome.settingsSearch)
+        #expect(seen.changed && navigator.settingsSearch)
     }
 
     @Test func aLinkLeadsBeforeTheItemsOwnMovesWhileItsTargetIsThere() {

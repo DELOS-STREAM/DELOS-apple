@@ -7,6 +7,19 @@ import Testing
 /// What a measured GPU greys out in Settings, why, and what a stream then starts with (Android `GpuFitStoreTest`).
 @Suite struct GpuFitSettingsTests {
     private let device = StreamDevice(pixelWidth: 1920, pixelHeight: 1080, maxFramesPerSecond: 120, decodable: [.h264, .hevc])
+    /// Opening Settings never runs the benchmark into its entrance; a size the player chooses there is measured soon.
+    @MainActor @Test func theSettingsRestBeforeTheirSizesAreMeasured() {
+        let ask = GpuFitAsk()
+        var smaller = settings()
+        smaller.resolution = StreamResolution(width: 1280, height: 720)
+        let first = form(settings()).gpuSize, chosen = form(smaller).gpuSize
+        #expect(first != chosen)
+        #expect(ask.rest(first) == GpuFitRunner.prewarmDelay)
+        #expect(ask.rest(chosen) == GpuFitRunner.settle)
+        // The same screen shown again
+        #expect(ask.rest(chosen) == GpuFitRunner.prewarmDelay)
+    }
+
     private let suite = "delos.tests.\(UUID().uuidString)"
     private var store: GpuFitStore { GpuFitStore(suiteName: suite) }
 

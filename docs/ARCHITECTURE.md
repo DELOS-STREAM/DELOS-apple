@@ -1399,7 +1399,8 @@ shader: a requested upscaler is unavailable there. `VideoRenderer.setUpscaler`, 
 Upscaler page uses.
 
 The GPU fit (Android `GpuFit.java`, docs/FRAME_GENERATION.md "GPU fit" in DELOS for Android; owner, 2026-12-13, under full
-load and three levels 2026-12-14): when the settings shown rest for 600 ms at sizes nothing was measured for, `GpuFitRunner`
+load and three levels 2026-12-14): when the settings shown rest at sizes nothing was measured for (`GpuFitAsk`: 600 ms after the
+player chose them, 4 s after the screen opened, and never while a finger scrolls the list), `GpuFitRunner`
 runs `GpuBenchmark` in the background: Pearl flat out for 3 s (warm-up), then Pearl's picture from the stream to its
 internal size with every step on, Tide's first frame of a pair (new picture, motion estimation and frame) and a further
 step at the panel's size, each back to back for 1 s, and one copy to the panel for 0.5 s. At most two command buffers are
@@ -2895,7 +2896,7 @@ and popovers have the palette's surface colour already.
 
 `Backdrop(kind:)` draws every background of DELOS for Android (`BackgroundKind`), ported from `AnimatedBackground` in
 `shell/ui/Backdrop.kt` and the AGSL sources in `shell/ui/BackgroundShaders.kt`. As there, the theme color lies at the
-bottom; over it a layer with the base gradient (`hsl(base, 40, 8)` → `hsl(base, 38, 5)` dark, `hsl(base, 45, 96)` →
+bottom; over it a picture with the base gradient (`hsl(base, 40, 8)` → `hsl(base, 38, 5)` dark, `hsl(base, 45, 96)` →
 `hsl(base, 38, 90)` light) and the background, blended with "screen" in the dark theme. Everything is drawn on the
 prototype's 960 × 540 canvas, scaled uniformly and extended along the longer axis (`BackgroundParams.canvas(for:)`).
 The clock runs at 0.96 per second, 0.15 of that with the system's Reduce Motion (the profile's Animations setting
@@ -2927,27 +2928,55 @@ therefore runs outside SwiftUI, looking exactly as before:
 
 | Motion | Drawn by | How it stays identical |
 |---|---|---|
-| Contour and the shader backgrounds | `AmbientMetalBackground`: its own `CAMetalLayer` and display link at the ambient clock's rate | The fragment functions `delosAmbientContour` and `delosAmbientLights` call the same `[[stitchable]]` functions (linked into the pipeline) with the same uniforms and composite as the SwiftUI layers did (base gradient at its opacity, then the glow and the lines or the lights plus-lighter dark / source-over light); the view is blended with "screen" in the dark theme as before. Measured against the SwiftUI path at a fixed clock: 0.03 % of the pixels differ by more than 2 levels (the glow's gradient rounding) |
-| Aurora, Tide and Silk | `AmbientMetalBackground` too | `delosAmbientAurora`, `delosAmbientTide` and `delosAmbientSilk` (AmbientCanvas.metal) draw the shapes `CanvasBackgrounds` works out, waves and ribbons sampled as its paths are. `CanvasBackgroundMetalTests` renders both at one instant: under 0.04 % of the values differ by more than 4 levels, 9 at most (the edges' antialiasing) |
+| Contour and the shader backgrounds | The backdrop's pass ([One pass](#one-pass)), from `AmbientMetalBackground` | The fragment functions `delosAmbientContour` and `delosAmbientLights` call the same `[[stitchable]]` functions (linked into the pipeline) with the same uniforms and composite as the SwiftUI layers did (base gradient at its opacity, then the glow and the lines or the lights plus-lighter dark / source-over light); the pass blends the result with "screen" in the dark theme as before. Measured against the SwiftUI path at a fixed clock: 0.03 % of the pixels differ by more than 2 levels (the glow's gradient rounding) |
+| Aurora, Tide and Silk | The same | `delosAmbientAurora`, `delosAmbientTide` and `delosAmbientSilk` (AmbientCanvas.metal) draw the shapes `CanvasBackgrounds` works out, waves and ribbons sampled as its paths are. `CanvasBackgroundMetalTests` renders both at one instant: under 0.04 % of the values differ by more than 4 levels, 9 at most (the edges' antialiasing) |
 | The PlayStation side's background | `PlayStationBackground`: its own `CAMetalLayer` and display link for each theme, 30 pictures a second | `PlayStationProgram` draws the navy or the veil as one full-screen function, then the large lights and the dust as quads. The dust's population is made once for a size off the main thread and kept in Metal buffers (`PlayStationDust`); a compute pass places every mote and decides which ones show, and a part that does not show has no area. The clock's phases are reduced in double precision before they become floats. `PlayStationPictureTests` compares it with the CPU's picture at one instant, on two screens in both themes: under 0.8 levels of 255 apart on average, 0.007 % of the values by more than 16 (the small points' antialiasing). For an iPhone 14 Pro Max's screen a picture takes 0.1 ms of the main thread on an M6, 4.0 ms as a `Canvas`, and 0.7 ms of the GPU dark, 1.1 ms light |
-| The game background's tilt (still hero) | `HeroTiltLayer`: a layer with the render and a Core Animation keyframe animation of `HeroTiltEffect`'s matrix, 40 samples a second, in phase with the shared clock | Same matrix (`HeroTiltLayer.transform`); compared at the same phase: no visible difference |
+| The game background, its tilt, cross-fades and frames | The same pass, from `HeroScene` | The tilt is the matrix SwiftUI's `HeroTiltEffect` had (`HeroTilt.transform`), worked out for every picture in phase with the shared clock. `BackdropPassTests` |
 | The online pulse (start screen's PC) | `PulseOutline`: a shape layer with keyframes of the same SwiftUI shape at 160 phases per 2.4 s, in phase with the shared clock | Same shapes, easing and opacity |
 
-Every background is drawn at the screen's full pixel size, less only where its GPU time passes a quarter of a frame (`AmbientResolution`,
-down to half). Nebula and Bokeh are always drawn at half the width and height and scaled up linearly (`AmbientMetalBackground.canvasShare`,
+The backdrop is drawn at the screen's full pixel size, less only where its GPU time passes a quarter of a frame (`AmbientResolution`,
+down to half), half a frame while a picture with details shows (an unblurred game background, a placeholder). Nebula and Bokeh are always drawn at half the width and height and scaled up linearly (`AmbientMetalBackground.canvasShare`,
 Android `SMALL_CANVAS`): their shaders cost about three times the others', and at half the size nobody can tell them apart
 (`CanvasBackgroundMetalTests.halfTheSizeLooksTheSame`).
 
 The background never waits for the GPU: `CAMetalLayer.nextDrawable()` holds the main thread while all three drawables are on their
 way, so a tick with two drawings under way is left out (`AmbientQueue`).
 
-The animated game background (`HeroLive`, whose frames tick anyway), reduced
-motion and a copy drawn inside a layer effect (the edge dissolve's mirror, the hint's lifted copy; a layer effect cannot
-draw a platform view and shows SwiftUI's yellow placeholder instead) keep their `TimelineView`. The welcome's shockwave is a layer effect
-over the whole backdrop, so it asks for `ShellBackdrop(inEffect: true)`, which draws the animated backgrounds in SwiftUI
+A copy drawn inside a layer effect (the edge dissolve's mirror, the hint's lifted copy; a layer effect cannot
+draw a platform view and shows SwiftUI's yellow placeholder instead) keeps its `TimelineView`. The welcome's shockwave is a layer effect
+over the whole backdrop, so it asks for `ShellBackdrop(inEffect: true)`, which draws it in SwiftUI (`BackdropInEffect`), without a game background
 (1.7.2 did not: its welcome was the placeholder). With Contour and the shaders, the tilt and the pulse moved, the main thread in the
 library at rest went from 0 % to 76 % idle on that Mac. Aurora followed after a tester's Apple TV 4K (2nd generation) was 77 % busy
 in the library at rest (DELOS-apple#93); in the Apple TV simulator that went from 11 % to 2 %.
+
+### One pass
+
+The whole backdrop is one picture (`BackdropPicture`) that `AmbientRenderer` draws in one render pass into one opaque `CAMetalLayer`. Until
+2027-01 it was five layers: the theme color, the game background as a tilted layer in a group with an opacity, its fade, the animated
+background blended with "screen", and the vignette. The render server drew the groups, the tilt and the blend offscreen over the whole screen at
+every frame, and each glass surface read the result again. On an iPhone 14 Pro Max the library scrolled with 536 to 578 ms of
+hitches a second, with the game background and the blur of the list's edges off with 30.
+
+| Order | What | How it is blended |
+|---|---|---|
+| 1 | The theme color | The pass is cleared to it |
+| 2 | The game background: a quad with `HeroTilt.transform` in the vertex function; `delosHero` lays up to four games over each other (`HeroScene.most`), the one shown and those that fade out, as one group at the App background opacity | source-over |
+| 3 | `HeroFade`, with iPhone Duo's stops there (`delosHeroFade`) | source-over |
+| 4 | The animated background: its own fragment function, or for one that is drawn smaller (Nebula, Bokeh, Aurora in the light look) a texture of it, drawn 30 times a second under a game background | "screen" dark, source-over light |
+| 5 | The vignette (`delosVignette`) | source-over |
+
+- Colors are blended gamma encoded, as Core Animation does (`bgra8Unorm`), and the target stays opaque.
+- `HeroArt` and `HeroLive` are SwiftUI views that draw nothing: they decide what shows (the render, the dwell, the hold, the release) and tell the
+  `HeroScene`. It holds the fades, added up like SwiftUI's own (`BackdropFade`). The cross-fade to another game starts once that game's texture
+  is there; the last game stays until then.
+- `HeroTextures` uploads each picture once, off the main thread, and keeps the last ones (48 MB, none after a memory warning). A frame of an
+  animated game background is uploaded when it changes. A placeholder is drawn once for its hues, icon and size (`HeroPlaceholder`).
+- The link runs at the effects' rate while the tilt, a fade or an animation moves, at 30 while only the animated background does under a game
+  background, and stands still when nothing moves: with the light look the backdrop draws nothing at rest.
+- The game overview's zoom and drift are a transform of the one layer (`BackdropDepth`); `delosVignette` is told of them, so the vignette stays in place.
+
+`BackdropPassTests` composites the same pictures with the old SwiftUI layers and compares, in both themes, at three phases of the tilt, in a
+cross-fade, unblurred, with a placeholder, an animated background and the Duo's fade: under half a level of 255 apart on average, 4 at most.
 
 ### The effects' frame rate
 
@@ -2958,8 +2987,8 @@ because it missed frames at 144 Hz (DELOS-apple#102). A display of 60 Hz, Apple 
 
 | Driver | Limit | Effects |
 |---|---|---|
-| Core Animation, in the render server | `preferredFrameRateRange = .effect()` on the animation and on its group | The game background's tilt (`HeroTiltLayer`), the online pulse (`PulseOutline`), the Game info hint's bob (`LayerBob`) |
-| `CADisplayLink` | the same range on the link | Animated backgrounds (`AmbientMetal`, 30 under a game background), the PlayStation background in either theme (30), the liquid focus border (`MercuryRenderer`), animated covers and game backgrounds, the welcome film |
+| Core Animation, in the render server | `preferredFrameRateRange = .effect()` on the animation and on its group | The online pulse (`PulseOutline`), the Game info hint's bob (`LayerBob`) |
+| `CADisplayLink` | the same range on the link | The backdrop (`AmbientRenderer`, 30 when only the animated background moves, under a game background), the PlayStation background in either theme (30), the liquid focus border (`MercuryRenderer`), animated covers, the welcome film |
 | `TimelineView` | `.ambient()` | The battery, spinners, the stream menu's breathing ring, badges that do not fit |
 | `TimelineView` with a clock of its own | `.animation(minimumInterval: AmbientSchedule.interval)` | The tutorial's breathing card, glyph and ghost finger, the running device benchmark, the Ambient mode preview, the portal's rings and the launch tunnel; these two go to the display's rate for their burst and opening |
 | A SwiftUI animation that repeats for ever | `.atEffectPace()` | The highlight round Play, the held bars' breathing, the PC's dot in the side menu, the dot of a running check |
@@ -3059,7 +3088,7 @@ between tabs. Rows are Android's: icon, name, value, the cost chips (GPU, latenc
 (`SettingImpact`, and their legend in the panel), a switch whose knob springs over 420 ms, a slider that fills in 160 ms and
 whose knob grows by 18 % inside a halo, one plate behind the focused row whose glow is clipped outside it (`PlateGlow`: blur
 50, offset 20, spread -24), and an entrance staggered per tab. On iPhone, iPad and Apple TV a tab's list is made over a few
-frames (`PacedRows`: four rows in the frame it appears in, two more in each frame after it, the focused row always), so a tab
+frames (`PacedRows`: four rows in the frame it appears in, one more in each frame after it, the focused row always), so a tab
 switch never makes and lays out a whole list in one frame (the Controls tab took 140 to 155 ms on an iPad Pro); its rows keep
 their entrance times however late they are made (`entranceScope(anchored:)`), and a row (`SettingsListRow`) is drawn again
 only when it changes, not at every drawing of the screen. Y, or the Search button (a glass circle on a compact stage),
@@ -3087,7 +3116,7 @@ each twice, and folded and measured every text on the main thread, again at ever
   own flag on every platform. The hint bar follows the focus, so the root holds it in `OwnReads` and reads `Navigator.chrome` (what is open on
   the screen), never `screenHints`. A step draws the row that loses the focus, the row that gains it and the help.
 - **Rows are made once per change.** `SettingsRowSource` is everything they are made from, as one value; `SettingsRowCache` keeps each tab's
-  rows while it is the same. A list that is still growing (`PacedRows`) draws itself, not the header and the help.
+  rows while it is the same. A list that is still growing (`PacedRows`) draws its rows alone: nothing around them, so no text in them is worked out again.
 - **How a narrow list stands is worked out before its rows are drawn** (`RowStack`, DELOS-apple#88). With the help beside a compact list
   every value row stacks (the value in a pill under its name) while any of them does not fit on one line. `View.rowStack` decides it once
   for a tab from all its rows, the advanced ones too, the width `SettingsFit.rowWidth` gives them and the widths of their texts
@@ -3095,20 +3124,37 @@ each twice, and folded and measured every text on the main thread, again at ever
   the rows, the stage or the language change. A list that grows never changes its arrangement. Before, each row drew hidden copies of its
   name and its value, wrote three widths into its state, and the whole list was built again once one row had to stack. What a row's name
   or value is drawn with has to be counted in `RowWidths` too: `RowStackTests` compares both for every row of every side.
-- **What changes at every frame of a scroll is not view state**: the rows' frames, the scroll metrics. The glide itself still sets the
-  SwiftUI `ScrollPosition`: moving the platform scroll view (`ScrollGlide.native`) took a third off the main thread's work in a held
-  scroll, but on tvOS the system's focus engine scrolls that view too, and the list could come to rest with the focused row out of view.
+- **A finger's scroll is nobody's news** (`SettingsRowFrames`). UIKit scrolls the list by itself; what hears of it at every frame costs the frame.
+  - A row registers its frame in the list's content (`FocusSpace`, as an anchored row's items do), once for each layout. Where it is on the screen is
+    worked out when a step of the focus, a menu or a popover asks (`FocusModel.frameNow`): from the scroll view's own offset (`ScrollGlide.asks`).
+  - A popover follows its row through one reader that exists while it is open (`FollowedRow`).
+  - Every 30 points the list looks which rows are in or beside a faded edge (`DissolveSight`); only their dissolve reads its place. The others are idle.
+    A row's layer reaches only as far as the row draws (`SettingsRowsRoom.layer`): its plate, ring and glow are the list's.
+  - Only the focused row tells where it is for the plate (`SettingsRowTarget`, `EnvironmentValues.itemFocused`): an anchor changes at every frame of a
+    scroll, and so did everything that gathered those of all rows.
+  - Where iPhone Duo's focused row opens (`DuoRows`), the rows' layout moves the scroll and still hears of each frame.
+  - A glide moves the platform scroll view (`ScrollGlide.native`), which takes a third off the main thread's work in a held scroll. Not on tvOS: the
+    system's focus engine scrolls that view too, and the list could come to rest with the focused row out of view.
+- **The stacks around the list do not ask it** (`SettingsListRoom`): a stack asks a scroll view for its size at several widths, and every row was laid
+  out at each of them, again for every row that a growing list got.
 - **A label that fits is a text alone** (`MarqueeLabel`, `ViewThatFits`): the track of a scrolling label (a clock, a mask, an effect layer, three
   geometry readers) exists only where the text overflows. Two of them in every row were worked out again at every frame of a scroll.
 - **What glides is not drawn by Core Graphics**: on an Apple TV with plates the focus plate on its way and the help panel in a tab's turn draw
   the plates' gradient edge (`GlassDetail.edge`) as a stroke under a gradient mask (`GlidingGlass`, `EnvironmentValues.gliding`); a gradient
   stroke is drawn on the main thread again at every size and place. At rest they are the plain plate.
 - **A row's `FocusItem` is drawn twice in a step on tvOS** (the model's focus, then the system's), its content once (`SettingsRowContent`).
-- **The header and the help stay under the open search** (`EnvironmentValues.covered`: the help rests), and the list goes: with its rows kept
-  too, each frame of the search's own motion cost twice as much. While it is open the settings' focus is `parked`.
-- **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured. It
-  is made ahead once the settings have rested for 0.7 s and again after a change; a search opened before that shows its picker when the index
-  is there, in its final arrangement. A letter then only looks for bytes.
+- **The settings stay under the search, and the search under the settings** (`SettingsWithSearch`, the only view that follows it): opening and
+  closing shows the one and hides the other, in one frame, and the list stands where it was. What is unseen takes no touch and no focus and
+  rests (`EnvironmentValues.covered`), a frame later than it is hidden, for a change of the surroundings is looked at by every element. While
+  the search is open the settings' focus is `parked`. On iPhone Duo only one of the two lists is there, or both would travel with a pose.
+- **The search is made ahead, a little in each frame** (`SettingsSearchBuild`): once the settings have rested for 0.7 s, two keys, then
+  Space, Delete and Clear, then a result at a time, never while the focus or a finger moves. Opened before it is ready, it shows as soon as
+  everything in view is there, whole, and the presses that came meanwhile follow (a Mac makes the rest at once). 0.7 s after it closed it goes
+  back to its start, without a query. Another window size drops the unseen views.
+- **The root does not read the search either**: the top bar (`Navigator.settingsSearch`), the side menu's edge and `ModalFocus` read it in views
+  of their own. Off Apple TV the search's focus is not told to the items around it: nothing there can be reached (`FocusModel.fillsScreen`).
+- **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured,
+  before its views and again after a change. A letter then only looks for bytes.
 - **Only the results around the view exist** (`RowWindow`): those in view and three more on each side, up to six that just left, and three
   around the focused one, since a held arrow runs ahead of the scroll and the controller reaches only rows that are there. `WindowedColumn`
   puts each where it would stand among all of them.
@@ -3118,6 +3164,8 @@ simulator, two interface tests one after the other, the longest frame went from 
 closed and from 93 to 60 in a held scroll. The device's own numbers are still to be measured.
 After an A12 still measured 28 fps in a held scroll (1.7.2, 10702.3), the labels, the plate's edge and the header under the search took the main
 thread's work in the simulator's held scroll from 50 % to 40 %, in the tabs from 42 % to 34 % and as the search closes from 53 % to 37 %.
+With both kept, opening the search draws 4 views instead of some 100 to 190 and its longest turn of the main thread fell from about 145 ms to 28,
+closing from about 105 to 32, the first opening from some 450 to 60 (iPhone simulator, debug build, a loaded Mac).
 
 Every row does something on Apple. Rows Android has with no meaning here are removed, not hidden: auto orientation and
 its resolution swap (the app is landscape only), the trackpad's
@@ -3277,7 +3325,7 @@ left over 28 px only while the text is moved away from its start. A text that st
 its start again. Fitting, unfocused and reduced-motion labels have no active marquee clock. `AutoScrollingHelp`
 restarts on the selected help's identity or viewport size, waits 3 s, travels at 20 stage pixels per second (1–120 s
 per leg), pauses 2.5 s
-at the bottom and returns. Reduced motion leaves help still and touch-scrollable. The reading task is cancelled
+at the bottom and returns. Where it stands is no view state: no frame of the travel draws the help. Reduced motion leaves help still and touch-scrollable. The reading task is cancelled
 when selection, size, motion preference or view lifetime changes. `PolishMotionTests` covers the motion arithmetic,
 plate target, session memory, and localized announcement text/priority.
 
@@ -4052,7 +4100,7 @@ An edge that fades also blurs what fades (Android `EdgeDissolve.kt`, owner 2026-
 the fade starts to the Edge blur strength where it is clear (Settings → Appearance → Interface → Edge blur, per profile, also
 on the PlayStation settings' Appearance tab: Off, Soft 8 px, Strong 16 px). Only the faded strips of the element's own pixels
 blur; the background behind stays sharp. The shader `delosEdgeDissolve` is Android's `EdgeDissolve.SHADER` in Metal, run
-twice through SwiftUI's `layerEffect` (across, then along the fade): one tap per device pixel out to 3σ, at most 96 a side.
+twice through SwiftUI's `layerEffect` (across, then along the fade): one tap per device pixel out to 3σ, at most 16 a side (then spread evenly over the reach).
 It is the same on every OS version; the system's scroll edge effect (iOS 26, soft or hard only) is not used.
 
 Inside elements yes, whole-screen scroll no: rows, lists, menus, dialogs, the context menu, help panels, the story box, the
@@ -4061,7 +4109,8 @@ overview's page and pictures fading into the page (the per-game banner) keep the
 
 A layer effect cannot draw a scroll view (AppKit and UIKit draw it) nor a long scroll content (more than a GPU texture), so
 `scrollEdgeFade` hands the fade to its content (`EnvironmentValues.scrollDissolve`) and each item dissolves itself where it
-lies in a strip: every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`), and content that is
+lies in a strip: every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`; a settings row only while its
+list says that it is near one, `DissolveSight`), and content that is
 not focusable by `edgeDissolveItem` (section headings, help text, the PIN step, benchmark rows); a `FocusScroll` dissolves its
 short content as one (the artwork grid, which may be long, per tile), and a `TabRow` its tabs with the selected tab's pill (touch
 tabs are plain buttons, no `FocusItem`). Whatever is visible in a dissolving scroll view and is no dissolve item only fades, never

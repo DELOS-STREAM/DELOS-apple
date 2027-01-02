@@ -261,8 +261,13 @@ public final class Navigator {
         didSet {
             let next = ScreenChrome(screenHints)
             if next != chrome { chrome = next }
+            if settingsSearch != screenHints.settingsSearch { settingsSearch = screenHints.settingsSearch }
         }
     }
+    /// Settings' search is open. Apart from ``chrome``: only the top bar follows it, not the whole root.
+    private(set) var settingsSearch = false
+    /// Something open inside the screen takes Back, so the arrow is there though the screen itself may have nowhere to go back to.
+    var capturesBack: Bool { settingsSearch || chrome.overview || chrome.playStationPairing }
     /// What of ``screenHints`` the shell around the screen depends on: the root reads this, not the hints, which change with the focus.
     private(set) var chrome = ScreenChrome(ScreenHints())
     @ObservationIgnored private weak var hintsOwner: AnyObject?

@@ -15,14 +15,14 @@ final class DisplayFrames: NSObject {
     private var turn = 0
 
     /// A new sequence of frames; it ends, and the link stops, when the task iterating it is cancelled.
-    func frames() -> AsyncStream<Void>? {
+    func frames(rate: Int? = nil) -> AsyncStream<Void>? {
         stop()
         #if os(macOS)
         guard let link = NSScreen.main?.displayLink(target: self, selector: #selector(frame(_:))) else { return nil }
         #else
         let link = CADisplayLink(target: self, selector: #selector(frame(_:)))
         #endif
-        link.preferredFrameRateRange = .effect()
+        link.preferredFrameRateRange = rate.map { CAFrameRateRange(minimum: Float($0), maximum: Float($0), preferred: Float($0)) } ?? .effect()
         let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         // It comes a moment later: by then the next sequence may have begun, whose link is not this one's to stop
         turn += 1

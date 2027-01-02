@@ -7,14 +7,12 @@ LightLook.swift | shadow | 4 | light: softShadow and DotGlow are off, textShadow
 LightLook.swift | offscreen layer | 1 | bounded: bakedInLightLook is the light look's own way to draw several still passes once
 
 # Backgrounds
-AmbientMetal.swift | clock | 2 | light: the link stands still once the still picture is drawn (AmbientMetalBackground.still)
-AmbientMetal.swift | shader | 1 | light: the pattern is drawn once for a kind, theme and size (AmbientPattern) and only recoloured for a game, none at rest
-Backdrop.swift | clock | 3 | off: paused by Backdrop.still; the live game background and its tilt by ShellBackdrop's stillHero
-Backdrop.swift | shader | 2 | bounded: only behind the welcome film (inEffect), and still there
-Backdrop.swift | mask | 1 | bounded: a placeholder background only, and still; a picture has no mask
-Backdrop.swift | offscreen layer | 2 | light: the game background's fade is one texture (bakedInLightLook); the other is the welcome film's
-HeroTiltLayer.swift | clock | 2 | off: HeroArt draws the plain picture while its background is still (stillHero)
-HeroTiltLayer.swift | endless animation | 1 | off: the same, no tilt
+AmbientMetal.swift | shader | 1 | light: one pass over one opaque layer; the animated background's pattern is drawn once for a kind, theme and size (AmbientPattern) and only recoloured for a game, none at rest
+BackdropPicture.swift | clock | 2 | light: the link stands still once the picture is drawn (AmbientMetalBackground.still, no tilt by stillHero) and runs for the cross-fade to another game alone; one of the two is the Mac's
+Backdrop.swift | clock | 1 | bounded: only behind the welcome film (BackdropInEffect), and paused there by Backdrop.still
+Backdrop.swift | shader | 2 | bounded: only behind the welcome film (BackdropInEffect), and still there
+Backdrop.swift | mask | 1 | bounded: a placeholder background only, drawn once into a texture (HeroPlaceholder)
+Backdrop.swift | offscreen layer | 1 | bounded: only behind the welcome film (BackdropInEffect), and still there
 HeroLoop.swift | endless animation | 2 | off: no animated game background is loaded (stillHero)
 PlayStationBackground.swift | clock | 2 | off: LightLook.loops, the link stands still once the still picture is drawn, without its dust; one of the two runs but while the theme cross-fades, which the light look changes at once
 PlayStationBackground.swift | shader | 1 | light: drawn once for a theme and size, none at rest
@@ -52,6 +50,7 @@ Controls.swift | blur | 1 | off: PlainCovers.on, every Apple TV
 Controls.swift | mask | 1 | off: the same glow
 Controls.swift | offscreen layer | 1 | off: the same glow
 Controls.swift | clock | 1 | bounded: RingSpinner, a small ring only while something loads
+SpinnerLayer.swift | endless animation | 1 | bounded: the same small ring as a Core Animation layer, only while something loads
 TopNav.swift | mask | 1 | off: GlowDisc
 TopNav.swift | offscreen layer | 1 | off: GlowDisc
 CheckOption.swift | blur | 1 | off: LightLook.on; the burst keeps its ring

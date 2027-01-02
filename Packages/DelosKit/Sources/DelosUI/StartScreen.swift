@@ -1405,27 +1405,30 @@ public struct DelosRoot: View {
                                 .zIndex(librarySheetOpen ? 1 : 0)
                         }
                         if !navigator.current.hidesChrome {
-                            // Settings' search is a screen of its own on Android (`Screen.SettingsSearch`): no navigation, no PC, and
-                            // the back arrow closes the search the way B does
-                            let search = navigator.chrome.settingsSearch
-                            let bar = TopBar(
-                                brand: true, navigation: search || navigator.current.isXboxCloud && navigator.chrome.overview ? nil : navigation(entry),
-                                // Settings are the profile's, global for every PC (#179): no PC there, a badge names the settings instead
-                                pc: navigator.current.showsNavigation && !search && navigator.current != .settings && !navigator.current.isXboxCloud ? connectedPC : nil,
-                                badge: Self.settingsBadge(navigator.current), section: navigator.current.isXboxCloud ? "XBOX Game Pass" : nil, wifi: device.wifi, battery: device.battery,
-                                clock: appearance.clock,
-                                // The network warning sits under the bar on the start screen only (its PC and PlayStation tabs), as on
-                                // Android (Shell.kt:936, owner 2026-11-27)
-                                cellularName: device.cellularName, networkProblem: navigator.current == .start && duo?.unfolded != true ? device.networkProblem : nil,
-                                onBack: navigator.current.showsTopBarBack(canGoBack: navigator.canGoBack, capturingBack: navigator.chrome.capturesBack) ? { router.arrowBack() } : nil,
-                                backMotion: navigator.current.animatesTopBarBack)
-                            Group {
-                                if duo?.rail != nil {
-                                    rail(bar)
-                                } else {
-                                    // BarZoom zooms the whole bar
-                                    bar.modifier(ZoomedBar())
-                                        .environment(\.standsOnHero, showsLibrary)
+                            // On its own: only the bar follows the search
+                            OwnReads {
+                                // Settings' search is a screen of its own on Android (`Screen.SettingsSearch`): no navigation, no PC, and
+                                // the back arrow closes the search the way B does
+                                let search = navigator.settingsSearch
+                                let bar = TopBar(
+                                    brand: true, navigation: search || navigator.current.isXboxCloud && navigator.chrome.overview ? nil : navigation(entry),
+                                    // Settings are the profile's, global for every PC (#179): no PC there, a badge names the settings instead
+                                    pc: navigator.current.showsNavigation && !search && navigator.current != .settings && !navigator.current.isXboxCloud ? connectedPC : nil,
+                                    badge: Self.settingsBadge(navigator.current), section: navigator.current.isXboxCloud ? "XBOX Game Pass" : nil, wifi: device.wifi, battery: device.battery,
+                                    clock: appearance.clock,
+                                    // The network warning sits under the bar on the start screen only (its PC and PlayStation tabs), as on
+                                    // Android (Shell.kt:936, owner 2026-11-27)
+                                    cellularName: device.cellularName, networkProblem: navigator.current == .start && duo?.unfolded != true ? device.networkProblem : nil,
+                                    onBack: navigator.current.showsTopBarBack(canGoBack: navigator.canGoBack, capturingBack: navigator.capturesBack) ? { router.arrowBack() } : nil,
+                                    backMotion: navigator.current.animatesTopBarBack)
+                                Group {
+                                    if duo?.rail != nil {
+                                        rail(bar)
+                                    } else {
+                                        // BarZoom zooms the whole bar
+                                        bar.modifier(ZoomedBar())
+                                            .environment(\.standsOnHero, showsLibrary)
+                                    }
                                 }
                             }
                                 .modifier(LayerBackdropBlur(active: librarySheetOpen))
@@ -1447,9 +1450,7 @@ public struct DelosRoot: View {
                     #if os(iOS)
                     // Touch: a drag in from the left edge opens the side menu (the controller's left menu button) and the panel
                     // follows the finger
-                    if router.sideSwipeOpens {
-                        SideMenuEdgeStrip(router: router)
-                    }
+                    OwnReads { if router.sideSwipeOpens { SideMenuEdgeStrip(router: router) } }
                     #endif
                     if let sideMenu {
                         // A group, not a stack: the scrim and the panel keep their own transitions
@@ -1597,22 +1598,15 @@ public struct DelosRoot: View {
         .environment(navigator)
         .environment(layers)
         .environment(toasts)
-        .environment(\.modalFocus, router.modalFocus)
+        #if os(tvOS)
+        .modifier(ModalFocus(router: router, scope: focusScope))
+        #else
+        .modifier(ModalFocus(router: router))
+        #endif
         .environment(\.textEntry, textEntry)
         #if os(tvOS)
-        // The focus engine keeps its focus on an item that can no longer take it until the next press: when the focus
-        // owner changes (a layer opens or closes, another screen shows), it is asked to look for the preferred item,
-        // once the items of the new owner exist. An item that is there asks for the focus itself, a second time after 150 ms
-        // (``FocusItem``): the engine is asked only when that did not do
         .focusScope(focusScope)
         .environment(\.focusNamespace, focusScope)
-        .task(id: ObjectIdentifier(router.modalFocus ?? navigator.focus)) {
-            let focus = router.modalFocus ?? navigator.focus
-            try? await Task.sleep(for: .milliseconds(150))
-            if focus.needsSystemFocus, let item = focus.focused, focus.frameNow(item) != nil { try? await Task.sleep(for: .milliseconds(150)) }
-            guard !Task.isCancelled, focus.needsSystemFocus else { return }
-            resetFocus(in: focusScope)
-        }
         #endif
         .themeColors(PlatformSide.allCases.map { $0.colors(appearance, dark: dark($0)) }, side: side.preview)
         .environment(\.delosOverVideoColors, videoColors.overVideo)
@@ -1738,12 +1732,12 @@ public struct DelosRoot: View {
                 await DemoHarness.waitForTarget(navigator: navigator, actions: actions)
                 if DemoHarness.streamMenu(step.command, navigator: navigator, router: router) { continue }
                 if await DemoHarness.sideDrag(step.command, router: router) { continue }
+                if await DemoHarness.fling(step.command) { continue }
                 if await DemoHarness.duo(step.command) { continue }
                 if await DemoHarness.secondaryClick(step.command, router: router) { continue }
                 if DemoHarness.tap(step.command, navigator: navigator, router: router) { continue }
                 if DemoHarness.hover(step.command) { continue }
                 if await DemoHarness.hold(step.command, router: router) { continue }
-                if await DemoHarness.fling(step.command, rest: actions.navigator.playerRest) { continue }
                 if let command = DemoHarness.command(step.command) {
                     #if canImport(UIKit)
                     // The frame log's trace says when each command went (the long frames of a tab switch after its R1)

@@ -1210,5 +1210,29 @@
     "pt-BR": "A Apple TV não consegue abrir o GitHub nem salvar arquivos, então nada é enviado. Relate o problema no GitHub de outro dispositivo.",
     "uk": "Apple TV не може відкрити GitHub чи зберегти файли, тож нічого не надсилається. Повідом про проблему на GitHub з іншого пристрою.",
     "zh-Hans": "Apple TV 无法打开 GitHub，也无法保存文件，因此不会发送任何内容。请在其他设备上到 GitHub 报告问题。"
+  },
+  "settings_native_privacy_title": {
+    "en": "Privacy policy",
+    "cs": "Zásady ochrany soukromí",
+    "de": "Datenschutz",
+    "es": "Política de privacidad",
+    "fr": "Politique de confidentialité",
+    "ja": "プライバシーポリシー",
+    "ko": "개인정보 처리방침",
+    "pt-BR": "Política de privacidade",
+    "uk": "Політика конфіденційності",
+    "zh-Hans": "隐私政策"
+  },
+  "settings_native_privacy_description": {
+    "en": "What DELOS keeps on this device, which services it contacts and what it never does. Opens delos-stream.com/privacy.html.",
+    "cs": "Co si aplikace DELOS ukládá v tomto zařízení, které služby kontaktuje a co nikdy nedělá. Otevře delos-stream.com/privacy.html.",
+    "de": "Was DELOS auf diesem Gerät speichert, welche Dienste es kontaktiert und was es nie tut. Öffnet delos-stream.com/privacy.html.",
+    "es": "Qué guarda DELOS en este dispositivo, con qué servicios se conecta y qué no hace nunca. Abre delos-stream.com/privacy.html.",
+    "fr": "Ce que DELOS conserve sur cet appareil, les services qu’il contacte et ce qu’il ne fait jamais. Ouvre delos-stream.com/privacy.html.",
+    "ja": "DELOS がこのデバイスに保存する内容、接続するサービス、決して行わないことを確認できます。delos-stream.com/privacy.html を開きます。",
+    "ko": "DELOS가 이 기기에 저장하는 것, 연결하는 서비스, 절대 하지 않는 일을 알려줘요. delos-stream.com/privacy.html을 열어요.",
+    "pt-BR": "O que o DELOS guarda neste dispositivo, quais serviços ele contata e o que nunca faz. Abre delos-stream.com/privacy.html.",
+    "uk": "Що DELOS зберігає на цьому пристрої, до яких служб звертається і чого ніколи не робить. Відкриває delos-stream.com/privacy.html.",
+    "zh-Hans": "DELOS 在此设备上保存什么、会连接哪些服务，以及绝不会做什么。将打开 delos-stream.com/privacy.html。"
   }
 }

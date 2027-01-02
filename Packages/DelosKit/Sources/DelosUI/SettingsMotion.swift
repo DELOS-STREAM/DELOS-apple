@@ -85,7 +85,7 @@ struct SettingsRowEnters: ViewModifier {
     func body(content: Content) -> some View { content.preference(key: SettingsRowEntrance.self, value: entrance) }
 }
 
-/// Where the shared plate goes for a row. Outside of the row's entrance, whose rise would move the plate's target: the plate rises with the row by
+/// Where the shared plate goes for a row while it has the focus. Outside of the row's entrance, whose rise would move the plate's target: the plate rises with the row by
 /// itself (``SettingsPlateEntrance``). The bounds are the row's at rest: the focus item's press (``View/pressLook(_:)``) squeezes the row around them,
 /// which would move the plate's target and send the plate gliding after it (520 ms, behind the row's 120 ms squeeze), so the press is undone here on the
 /// same spring and the plate presses itself with the row (``SettingsPlateGeometry/pressScale(pressed:)``).
@@ -93,16 +93,22 @@ struct SettingsRowTarget: ViewModifier {
     let id: String
     var tint: RGBA? = nil
     @Environment(\.pressed) private var pressed
+    @Environment(\.itemFocused) private var focused
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.rowCarriesHelp) private var opens
 
     func body(content: Content) -> some View {
         content.backgroundPreferenceValue(SettingsRowEntrance.self) { entrance in
-            Color.clear
-                .anchorPreference(key: SettingsRowAnchors.self, value: .bounds) {
-                    [id: SettingsRowAnchor(bounds: $0, entrance: entrance, pressed: pressed, tint: tint)]
-                }
-                // Of the press alone: a tap that also opens the row (iPhone Duo) must not open it on the press's spring
-                .animation(.focusScale(pressed: pressed, reduced: reduced)) { $0.scaleEffect(pressed ? 1 / Motion.pressScale : 1) }
+            // The focused row alone: an anchor is another one at every frame of a scroll, and with it all that gathers them. Where the focused
+            // row opens, the list draws a group behind the others too (``DuoRows``)
+            if opens || focused != false {
+                Color.clear
+                    .anchorPreference(key: SettingsRowAnchors.self, value: .bounds) {
+                        [id: SettingsRowAnchor(bounds: $0, entrance: entrance, pressed: pressed, tint: tint)]
+                    }
+                    // Of the press alone: a tap that also opens the row (iPhone Duo) must not open it on the press's spring
+                    .animation(.focusScale(pressed: pressed, reduced: reduced)) { $0.scaleEffect(pressed ? 1 / Motion.pressScale : 1) }
+            }
         }
     }
 }
@@ -178,8 +184,10 @@ struct PlateSurface: View {
 }
 
 /// Over the first row and under the last one in a settings list's content, stage pixels: room for the plate and its glow, and for the last row to come
-/// up from the faded edge. ``side``: the plate's room at both sides of the rows.
+/// up from the faded edge. ``side``: the plate's room at both sides of the rows. ``layer``: what a row draws beyond itself in its dissolve's layer, its
+/// lift and an attached row's connector: the plate, its ring and its glow are the list's, and each larger layer is drawn anew at every frame of a scroll.
 enum SettingsRowsRoom {
+    static let layer = 24.0
     static let top = 14.0, bottom = 140.0, side = 18.0
 }
 

@@ -53,17 +53,19 @@ struct SettingsScreen: View {
     @State private var place: SettingsPlace
     /// The drawn tab's list is built over a few frames (``PacedRows``).
     @State private var paced = PacedRows()
+    @State private var gpuFit = GpuFitAsk()
     /// What the rows do, behind one reference (``SettingsRowActions``).
     @State private var rowActions = SettingsRowActions()
     /// The popover that is open on a row (its options, or its slider), and the focus inside the options.
     @State private var popup: RowPopupState?
-    /// Where the popover's row went since it opened (the list may still glide); nil: where it was (``SettingsRowActions/frames``).
+    /// Where the popover's row went since it opened (the list may still glide); nil: where it was.
     @State private var popupFrame: CGRect?
+    @State private var screenPlace = ScreenPlace()
     /// A row of the search to bring into view once its tab is laid out.
     @State private var reveal: String?
-    /// The focus of the search while it is open, and the search (its index is made ahead while the settings rest).
-    @State private var searchFocus: FocusModel?
+    /// The search (its index and its views are made ahead while the settings rest), and its focus while it is open.
     @State private var search = SettingsSearchModel()
+    private var searchFocus: FocusModel? { search.isOpen ? search.focus : nil }
     /// The row that was focused when the search opened: B returns to it (`shell.settingsFocus`).
     @State private var focusBeforeSearch: AnyHashable?
     /// The tabs' rows, made once per change (``SettingsRowSource``).
@@ -227,48 +229,27 @@ struct SettingsScreen: View {
 
     static let searchID = "settings-search"
 
-    /// What the search's index is made for; [open]: it is asked for now, not ahead.
-    private struct SearchPreparation: Equatable {
-        let key: SettingsSearchModel.Key
-        let open: Bool
-    }
-
     /// The screen does not read where the focus is: a step of it redraws the row that loses it, the row that gains it and the help
     /// (``FocusedRow``), not the screen, its header and every row (DELOS for Android, docs/gui/PERFORMANCE.md).
     var body: some View {
         let _ = BodyCount.note("screen", of: focus)
         let source = source
-        // The header and the help stay under the search, unseen: closing it makes the list alone, a few rows a frame (``PacedRows``). The
-        // whole screen made at once held an Apple TV for 150 ms (DELOS-apple#93). Not the list: every row there costs each frame of the
-        // search's own motion
-        ZStack(alignment: .topLeading) {
-            content(paged(spot, of: source), listed: searchFocus == nil)
-                .transformEnvironment(\.covered) { [searching = searchFocus != nil] in if searching { $0 = true } }
-                .opacity(searchFocus == nil ? 1 : 0)
-                .allowsHitTesting(searchFocus == nil)
-                .accessibilityHidden(searchFocus != nil)
-            if let searchFocus {
-                SettingsSearchView(model: search, focus: searchFocus, navigator: navigator, onOpen: openResult)
-            }
-        }
-        .erased()
-        // The search has the focus from its first frame, not from when the root has heard of it (``ScreenModal``): each item is drawn once
-        // and not twice. A dialog over it goes before
-        .transformEnvironment(\.modalFocus) { [searchFocus] modal in if modal == nil { modal = searchFocus } }
-        // Every tab's rows and texts for the search, made off the main thread: ahead once the settings rest, at once when it is open
-        .screenTask(id: SearchPreparation(key: .init(source: .settings(source), sizes: SettingsSearchView.sizes(stage)), open: searchFocus != nil)) {
-            await search.prepare(.init(source: .settings(source), sizes: SettingsSearchView.sizes(stage)), urgent: searchFocus != nil)
-        }
+        let _ = search.action.open = openResult
+        // Of iPhone Duo's list and results only one is there (``SettingsSearchModel/keepsViews(_:)``)
+        content(paged(spot, of: source), listed: SettingsSearchModel.keepsViews(stage) || !search.shown)
+            .modifier(SettingsWithSearch(search: search, key: .init(source: .settings(source), sizes: SettingsSearchView.sizes(stage)), navigator: navigator,
+                                         popup: popup?.focus, onShown: searchShown))
+            .erased()
         .coordinateSpace(.named(Self.space))
+        .tells(screenPlace)
         // The rows cannot take the system focus (tvOS) while the list of values or the search is open
         .wavesStill(under: popup != nil)
-        .screenModal(searchFocus ?? popup?.focus)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: form.settings) { _, now in store.save(now, profile: profileID) }
         // The Undo of a value that was copied to the others may come from another platform's settings
         .onChange(of: actions.toasts.actionPresses) { followConsole() }
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of these settings are measured in the background
-        .screenTask(id: shownForm.gpuSize) { if !actions.interfaceTest.running { await GpuFitRunner.shared.measure(shownForm.gpuSize) } }
+        .screenTask(id: shownForm.gpuSize) { if !actions.interfaceTest.running { await gpuFit.measure(shownForm.gpuSize) } }
         // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; SettingsScreen.kt:216-217); the
         // interface test, which only looks, changes nothing
         .onChange(of: gpuVerdict, initial: true) { _, verdict in if let verdict, shown, !actions.interfaceTest.running { turnOffWhatDoesNotFit(verdict) } }
@@ -297,7 +278,7 @@ struct SettingsScreen: View {
         .onDisappear { navigator.releaseInput(focus) }
         .erased()
         // iPhone Duo: the search is a button of the rail, and Back in the rail closes it
-        .duoRailActions(searchFocus == nil ? [DuoRailAction(id: Self.searchID, icon: Symbols.search, label: L("settings_screen_search"), run: openSearch)] : [])
+        .duoRailActions(stage.duo != nil && !search.shown ? [DuoRailAction(id: Self.searchID, icon: Symbols.search, label: L("settings_screen_search"), run: openSearch)] : [])
         #if !os(tvOS)
         .fileImporter(isPresented: $importingSpecialKeys, allowedContentTypes: [.json, .plainText]) { result in
             importSpecialKeys(result)
@@ -306,7 +287,6 @@ struct SettingsScreen: View {
         .onChange(of: tab) { _, next in session.tab = next }
         .onChange(of: place, initial: true) { _, now in session.place = now }
         .onFocusChange(focus) { _ in focusMoved() }
-        .onChange(of: searchFocus == nil) { sendHints() }
         .onChange(of: popup?.kind) { sendHints() }
         // Its row follows the picture as iPhone Duo unfolds or closes; turned or bent, the list is another one
         .onChange(of: duo?.rail == nil) { if popup != nil { closePopup() } }
@@ -320,7 +300,7 @@ struct SettingsScreen: View {
         closed = false
         closings += 1
         popup = nil
-        searchFocus = nil
+        search.close()
         hintsReset = false
         tab = session.opening(on: side)
         place.leave()
@@ -341,6 +321,7 @@ struct SettingsScreen: View {
 
     /// The focus moved: the header's circle leads down to the row it is on, the hint bar shows that row's buttons.
     private func focusMoved() {
+        search.settingsMoved()
         let rows = self.rows
         if let row = focusedRow(in: rows) { rowActions.lastRow = row.id }
         focus.link(Self.searchID, .down, to: downFromHeader(rows))
@@ -351,7 +332,7 @@ struct SettingsScreen: View {
     /// the focused row's.
     private func sendHints() {
         guard shown else { return }
-        let searching = searchFocus != nil, focusedRow = focusedRow
+        let searching = search.shown, focusedRow = focusedRow
         navigator.setHints(
             ScreenHints(
                 adjustable: !searching && ShellHints.adjustable(focusedRow), rowOptions: !searching && RowOptions.of(focusedRow).opens,
@@ -467,7 +448,7 @@ struct SettingsScreen: View {
             }
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
-                    row: row, kind: popup.kind, focus: popup.focus, anchor: popupFrame ?? rowActions.frames[row.id] ?? .zero, slider: popup.slider, list: popup.list,
+                    row: row, kind: popup.kind, focus: popup.focus, anchor: popupFrame ?? screenPlace.frame(row.id, focus) ?? .zero, slider: popup.slider, list: popup.list,
                     onPick: { index in pick(row.id, index) }, onClose: closePopup)
             }
         }
@@ -513,22 +494,23 @@ struct SettingsScreen: View {
     /// The list of [rows] (the drawn tab's, ``TabTurn/shown``); the controller reaches only [reachable], the selected tab's rows:
     /// the leaving tab's are drawn, never reached (``TabTurn``). [narrow]: how wide the rows of a narrow list are (``RowStack``).
     private func list(_ paged: PagedRows, reachable: [SettingRow], narrow: Double?) -> some View {
-        // The first rows now, the rest over the next frames (``PacedRows``)
         let rows = paged.shown
-        let built = paced.built(listKey, total: rows.count) { rows.firstIndex { focus.focused == AnyHashable($0.id) } }
         // The rows call this drawing's handlers
         rowActions.activate = activate
         rowActions.tap = tapped
         rowActions.slide = slide
         rowActions.step = steppedByTouch
-        rowActions.moved = { id, frame in if id == popup?.id { DuoMotion.glide { popupFrame = frame } } }
         return ScrollView(.vertical, showsIndicators: false) {
             SettingsRows(rows: rows, focus: focus) {
-                SettingsPagedRows(rows: paged, focus: focus, built: built) { index, row in
-                    SettingsListRow(row: row, index: index, focus: focus, actions: rowActions)
-                        .equatable()
-                        .id(row.id)
-                        .rowPlace(row, stage)
+                // The first rows now, the rest over the next frames (``PacedRows``). On their own: a row that is added draws nothing around
+                // the rows, whose surroundings every text in them would be worked out for again
+                OwnReads {
+                    SettingsPagedRows(rows: paged, focus: focus, built: paced.built(listKey, total: rows.count) { rows.firstIndex { focus.focused == AnyHashable($0.id) } }) { index, row in
+                        SettingsListRow(row: row, index: index, focus: focus, actions: rowActions)
+                            .steady()
+                            .id(row.id)
+                            .rowPlace(row, stage)
+                    }
                 }
             }
             // Room for the focused row's scale and glow, which the scroll view would cut
@@ -537,7 +519,10 @@ struct SettingsScreen: View {
             .onGeometryChange(for: Double.self) { [k = stage.scale] in $0.size.height / k } action: { if duo?.pose == .tall { listHeight = $0 } }
             .padding(.bottom, stage.px(SettingsRowsRoom.bottom))
             .focusDrivenScroll()
-            .coordinateSpace(.named(SettingsListScroll.contentSpace))
+            .background(alignment: .topLeading) {
+                if let popup { FollowedRow(id: popup.id, space: Self.space, stands: screenPlace.frame(popup.id, focus)) { frame in DuoMotion.glide { popupFrame = frame } } }
+            }
+            .settingsListContent()
             // A tab that is switched starts a new entrance (`rememberEntranceStagger(tab)`), its rows at their places' times
             // however many frames they are built after the list (``PacedRows``)
             .entranceScope(anchored: true)
@@ -941,22 +926,31 @@ struct SettingsScreen: View {
     /// focus starts where Android's does (``SettingsSearchView/initialFocus``), and the row focused now is kept for the way back.
     private func openSearch() {
         feedback?.play(.open)
-        search.clear()
         focusBeforeSearch = focus.focused
         // The row leaves with its list: the focus stays on it and does not fall to the header, which is still there
         focus.parked = true
-        searchFocus = FocusModel(initial: AnyHashable(SettingsSearchView.initialFocus))
+        search.open()
     }
 
     private func closeSearch() {
-        searchFocus = nil
+        search.close()
         focus.parked = false
+    }
+
+    /// The search shows, with the commands that came while it was made, or hides.
+    private func searchShown() {
+        sendHints()
+        for command in search.takeWaiting() { _ = capture(command) }
     }
 
     /// The commands while the search is open: B goes back to the settings, the focus has the rest; typing in the field takes the keys.
     private func captureSearch(_ command: MenuCommand, _ searchFocus: FocusModel) -> Bool {
         if navigator.isEditingText {
             if command == .back { navigator.isEditingText = false }
+            return true
+        }
+        if !search.shown, command != .back {
+            search.wait(command)
             return true
         }
         switch command {
@@ -1085,16 +1079,6 @@ final class SettingsRowActions {
     var tap: (SettingRow, _ wasFocused: Bool) -> Void = { _, _ in }
     var slide: (_ id: String, _ value: Int) -> Void = { _, _ in }
     var step: (SettingRow, _ direction: Int) -> Void = { _, _ in }
-    /// The rows' frames in the screen (``SettingsScreen/space``), where a row's popover opens. Not observed: every row reports at every
-    /// frame of a scroll, and as the screen's state each report was a transaction of the whole interface.
-    private(set) var frames: [String: CGRect] = [:]
-    /// A row moved to another frame.
-    var moved: (_ id: String, CGRect) -> Void = { _, _ in }
-
-    func place(_ id: String, _ frame: CGRect) {
-        frames[id] = frame
-        moved(id, frame)
-    }
 }
 
 /// The focused row of [rows] for what shows it (the help): the one part of the screen a step of the focus draws again besides the two
@@ -1130,11 +1114,9 @@ struct SettingsListRow: View, Equatable {
             clickCue: row.value.pressCue, action: { [actions, row] in actions.activate(row) },
             tap: { [actions, row] wasFocused in actions.tap(row, wasFocused) }
         ) { [row, index, focus, actions] focused in
-            SettingsRowContent(row: row, focused: focused, index: index, focus: focus, actions: actions).equatable()
+            SettingsRowContent(row: row, focused: focused, index: index, focus: focus, actions: actions).steady()
         }
         .accessibilityStepper(row.adjustable) { [actions, row] direction in actions.step(row, direction) }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SettingsScreen.space)) } action: { [actions, row] in actions.place(row.id, $0) }
-        .reportsRowFrame(row.id)
     }
 }
 

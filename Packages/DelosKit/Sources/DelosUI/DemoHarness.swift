@@ -9,8 +9,9 @@ import DelosXbox
 #endif
 import Foundation
 import ImageIO
+import QuartzCore
 import UniformTypeIdentifiers
-#if canImport(UIKit)
+#if os(iOS)
 import UIKit
 #endif
 
@@ -46,8 +47,8 @@ import UIKit
 ///                                       the focused one that way and focuses it; nothing scrolls)
 ///                                       hold-up, hold-down (the direction held 2 s, repeating at ``MenuInput``'s pace; on iOS the
 ///                                       frame times of the hold and its settling are logged under the category `OverviewMotion`)
-///                                       fling-left, fling-right, fling-up, fling-down (iOS: the longest scroll view on the screen that way is
-///                                       scrolled as by a finger's fling, and its frame times are logged the same way)
+///                                       fling-left, fling-right, fling-up, fling-down (on iOS the largest scroll view that scrolls that way
+///                                       runs as after a flick of a finger, which SwiftUI hears at every frame, unlike a move of the focus)
 ///                                       frames-start, frames-stop (on iOS the frame times of the commands between them, logged
 ///                                       the same way as `frames`)
 ///                                       interface-test (Debug info's Interface test starts, as its row does)
@@ -96,11 +97,19 @@ enum DemoHarness {
         func delete(account: String) throws {}
     }
 
+    /// Each start makes a folder of its own, and the one before left it: 26 GB on one simulator. Once, before this start's is made.
+    @MainActor private static let leftArtworkRemoved: Void = {
+        let files = FileManager.default
+        for old in (try? files.contentsOfDirectory(at: files.temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
+            where old.lastPathComponent.hasPrefix("delos-demo-art-") { try? files.removeItem(at: old) }
+    }()
+
     @MainActor static func artwork() -> ArtworkStore {
         // -DelosDemoKeepArt YES: the pictures stay for the next start, so a measurement does not run beside their download
         let dir = UserDefaults.standard.bool(forKey: "DelosDemoKeepArt")
             ? URL.cachesDirectory.appending(path: "delos-demo-art", directoryHint: .isDirectory)
             : FileManager.default.temporaryDirectory.appending(path: "delos-demo-art-\(UUID().uuidString)", directoryHint: .isDirectory)
+        _ = leftArtworkRemoved
         let defaults = UserDefaults(suiteName: "delos-demo-art-\(UUID().uuidString)")!
         return ArtworkStore(secrets: Secrets(), defaults: defaults, matches: dir,
                             cache: DiskCache(directory: dir.appending(path: "cache"), budget: 256 << 20, maxEntryBytes: 32 << 20),
@@ -337,6 +346,33 @@ enum DemoHarness {
         }
     }
 
+    /// `fling-<direction>`: where the content goes, as the finger does. True when [name] was one.
+    @MainActor static func fling(_ name: String) async -> Bool {
+        #if os(iOS)
+        guard name.hasPrefix("fling-"), let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return false }
+        let horizontal = name == "fling-left" || name == "fling-right", back = name == "fling-right" || name == "fling-down"
+        func scrollViews(_ view: UIView) -> [UIScrollView] {
+            (view.isHidden || view.alpha == 0 ? [] : (view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews)
+        }
+        func room(_ view: UIScrollView) -> Double { horizontal ? view.contentSize.width - view.bounds.width : view.contentSize.height - view.bounds.height }
+        guard let view = scrollViews(window).filter({ room($0) > 1 && $0.window != nil })
+            .max(by: { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }) else { return true }
+        let from = horizontal ? view.contentOffset.x : view.contentOffset.y
+        let to = min(max(from + (back ? -1 : 1) * 1.6 * (horizontal ? view.bounds.width : view.bounds.height), 0), room(view))
+        let began = CACurrentMediaTime(), frames = DisplayFrames()
+        // The pace of `UIScrollView.DecelerationRate.normal`
+        guard let ticks = frames.frames(rate: AmbientSchedule.displayRefresh) else { return true }
+        for await _ in ticks {
+            let t = CACurrentMediaTime() - began, at = from + (to - from) * (1 - pow(0.998, t * 1000))
+            if horizontal { view.contentOffset.x = at } else { view.contentOffset.y = at }
+            if t > 1.6 { break }
+        }
+        return true
+        #else
+        return false
+        #endif
+    }
+
     /// `swipe-open` (a drag in from the edge to 70 % of the panel, released slowly), `swipe-peek` (to 30 %: springs back) and
     /// `swipe-close` (to the left by 70 %): a finger's drag of the side menu fed to the router's drag handling at 60 Hz, as
     /// the edge strip and the open menu give it (the simulator has no scripted touch drag). True when [name] was one.
@@ -468,35 +504,6 @@ enum DemoHarness {
         pace.release()
         try? await Task.sleep(for: .seconds(1))
         #if canImport(UIKit)
-        OverviewFrameLog.shared.stop()
-        #endif
-        return true
-    }
-
-    /// `fling-<direction>`: the longest scroll view that is seen scrolls on by 2000 points in two seconds, slowing down as after a finger's fling: the
-    /// simulator has no scripted touch. What follows the scroll hears of it as it does of a finger's. True when [name] was one.
-    @MainActor static func fling(_ name: String, rest: PlayerRest) async -> Bool {
-        guard name.hasPrefix("fling-") else { return false }
-        #if os(iOS)
-        let way = name.dropFirst(6), horizontal = way == "left" || way == "right", sign = way == "right" || way == "down" ? 1.0 : -1.0
-        func all(_ view: UIView) -> [UIScrollView] {
-            view.isHidden || view.alpha == 0 ? [] : ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all)
-        }
-        func room(_ view: UIScrollView) -> Double { Double(horizontal ? view.contentSize.width - view.bounds.width : view.contentSize.height - view.bounds.height) }
-        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-        guard let scroll = windows.flatMap(all).max(by: { room($0) < room($1) }), room(scroll) > 0 else { return true }
-        let start = Double(horizontal ? scroll.contentOffset.x : scroll.contentOffset.y), began = CACurrentMediaTime()
-        let display = DisplayFrames()
-        guard let frames = display.frames() else { return true }
-        rest.disturbed()
-        OverviewFrameLog.shared.start(name)
-        for await _ in frames {
-            let time = CACurrentMediaTime() - began
-            let offset = min(max(start + sign * 2000 * (1 - exp(-time / 0.4)), 0), room(scroll))
-            scroll.contentOffset = horizontal ? CGPoint(x: offset, y: scroll.contentOffset.y) : CGPoint(x: scroll.contentOffset.x, y: offset)
-            if time >= 2 { break }
-        }
-        display.stop()
         OverviewFrameLog.shared.stop()
         #endif
         return true

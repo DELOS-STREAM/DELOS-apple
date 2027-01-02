@@ -81,8 +81,9 @@ struct StreamMenuPreview: View {
             Color.black.ignoresSafeArea()
                 .preference(key: VideoCoversBackdrop.self, value: true)
             // The picture: a full-screen Metal layer drawn anew at every frame, as the video is
-            AmbientMetalBackground(colors: DelosColors(palette: .delos, dark: true), style: .shader("delosPlasma"), gameColors: nil, pending: false,
-                                   heroActive: false, slow: false, start: start, tints: tints)
+            BackdropLayer(picture: BackdropPicture(bg: .black, scrim: RGBA.black.opacity(0), ambient: AmbientMetalBackground(
+                colors: DelosColors(palette: .delos, dark: true), style: .shader("delosPlasma"), gameColors: nil, pending: false,
+                heroActive: false, slow: false, start: start, tints: tints)))
                 .ignoresSafeArea()
                 .softBlur(radius: model.open && !flat ? stage.px(StreamDockLayout.videoBlur) : 0)
                 .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (model.open ? StreamDockLayout.gradientIn : StreamDockLayout.gradientOut) / 1000),

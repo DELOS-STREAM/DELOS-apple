@@ -369,11 +369,13 @@ enum SettingsSearch {
 ///
 /// The picker's body reads neither the query nor the results, and the focus only through the parts that change with it: a letter
 /// typed redraws the field, the count and the results, a move of the focus the two items it concerns.
-struct SettingsSearchView: View {
+///
+/// Its views are made over some frames before it is seen and stay after it closes (``SettingsSearchBuild``); equal while it is the same
+/// search, so the settings screen's drawings leave them alone.
+struct SettingsSearchView: View, Equatable {
     @Bindable var model: SettingsSearchModel
-    let focus: FocusModel
+    let build: SettingsSearchBuild
     let navigator: Navigator
-    let onOpen: (SettingRow) -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @FocusState private var editing: Bool
@@ -381,7 +383,11 @@ struct SettingsSearchView: View {
     @State private var typing = false
     /// The height the wide picker's row leaves its column (stage px), for ``LetterPicker/fit(keys:height:space:)``.
     @State private var pickerHeight = 0.0
-    @State private var resultAction = SettingsResultAction()
+    @State private var lettersAt = ScrollPosition(edge: .leading)
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a._model.wrappedValue === b._model.wrappedValue && a.build === b.build && a.navigator === b.navigator }
+
+    private var focus: FocusModel { model.focus }
 
     static let fieldID = "search-field"
     static let spaceID = "search-space"
@@ -399,7 +405,8 @@ struct SettingsSearchView: View {
     }
     static func resultID(_ id: String) -> String { "search-result-\(id)" }
 
-    private var letters: [Character] { Array(L("settings_screen_search_letters")) }
+    static var letters: [Character] { Array(L("settings_screen_search_letters")) }
+    private var letters: [Character] { Self.letters }
 
     /// The search takes the compact arrangement: on a compact stage, and on a full-size one whose results' column would cut them
     /// (``LetterPicker/beside(content:widestText:)``). Nil until the results' widths are known (``SettingsSearchModel/index``): the
@@ -419,7 +426,6 @@ struct SettingsSearchView: View {
     var body: some View {
         let _ = BodyCount.note("search", of: focus)
         let stacked = stacked
-        let _ = resultAction.open = onOpen
         Group {
             if let stacked {
                 if stacked { compactBody } else { wideBody }
@@ -433,7 +439,18 @@ struct SettingsSearchView: View {
         .padding(.bottom, stage.px(SettingsLayout.bottom(stage)))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: typing) { _, now in navigator.textEditing(now) }
-        .background { DuoSearchHelp(model: model, focus: focus) }
+        .background { OwnReads { if model.shown { DuoSearchHelp(model: model, focus: focus) } } }
+        .background {
+            OwnReads {
+                Color.clear
+                    .onChange(of: model.isOpen) { _, now in
+                        guard !now else { return }
+                        editing = false
+                        if typing { navigator.isEditingText = false }
+                    }
+                    .onChange(of: model.starts) { lettersAt.scrollTo(edge: .leading) }
+            }
+        }
         // The letters are a 2-D grid (with the compact layout's Space key in it): Up and Down keep the column
         .onChange(of: [letters.count, stacked == true || pickerFit.mode == .beside ? 1 : 0], initial: true) { _, now in
             let keys = (0..<now[0]).map { AnyHashable(Self.letterID($0)) }
@@ -479,16 +496,20 @@ struct SettingsSearchView: View {
                     HStack(spacing: 0) {
                         field(width: fit.mode == .beside ? LetterPicker.besideField : 790)
                         if fit.mode == .beside {
-                            FocusItem(id: Self.deleteID, model: focus, action: model.delete) { focused in
-                                circle(Symbols.backspace, focused: focused, size: LetterPicker.circle)
+                            actionsPlace(width: LetterPicker.circleToField + 2 * LetterPicker.circle + LetterPicker.circleGap, height: LetterPicker.circle) {
+                                HStack(spacing: 0) {
+                                    FocusItem(id: Self.deleteID, model: focus, action: model.delete) { focused in
+                                        circle(Symbols.backspace, focused: focused, size: LetterPicker.circle)
+                                    }
+                                    .accessibilityLabel(L("settings_screen_search_delete"))
+                                    .padding(.leading, stage.px(LetterPicker.circleToField))
+                                    FocusItem(id: Self.clearID, model: focus, action: model.clear) { focused in
+                                        circle(Symbols.clear, focused: focused, size: LetterPicker.circle)
+                                    }
+                                    .accessibilityLabel(L("settings_screen_search_clear"))
+                                    .padding(.leading, stage.px(LetterPicker.circleGap))
+                                }
                             }
-                            .accessibilityLabel(L("settings_screen_search_delete"))
-                            .padding(.leading, stage.px(LetterPicker.circleToField))
-                            FocusItem(id: Self.clearID, model: focus, action: model.clear) { focused in
-                                circle(Symbols.clear, focused: focused, size: LetterPicker.circle)
-                            }
-                            .accessibilityLabel(L("settings_screen_search_clear"))
-                            .padding(.leading, stage.px(LetterPicker.circleGap))
                         }
                     }
                     switch fit.mode {
@@ -500,6 +521,7 @@ struct SettingsSearchView: View {
                     case .scroll:
                         // The edges fade only while rows are beyond them
                         FocusScroll(axis: .vertical, fades: FadeEdges(LetterPicker.scrollFade), dissolves: .parts) { keyRows(fit) }
+                            .id(model.starts)
                             .leavesFocusToItems()
                             .frame(height: stage.px(fit.keysHeight))
                             .modifier(keysTop)
@@ -542,8 +564,10 @@ struct SettingsSearchView: View {
     }
 
     private func wideSpaceKey(size: Double) -> some View {
-        FocusItem(id: Self.spaceID, model: focus, action: { [model] in model.type(" ") }) { focused in
-            spaceKey(focused: focused, size: size, ring: LetterPicker.ring)
+        actionsPlace(width: size, height: size) {
+            FocusItem(id: Self.spaceID, model: focus, action: { [model] in model.type(" ") }) { focused in
+                spaceKey(focused: focused, size: size, ring: LetterPicker.ring)
+            }
         }
     }
 
@@ -554,15 +578,17 @@ struct SettingsSearchView: View {
 
     /// The pills breathe apart around the focused one and move down over it (Android SettingsScreen.kt `pills`).
     private var pills: some View {
-        FocusRow(gap: LetterPicker.pillGap, anchor: .start) {
-            FocusItem(id: Self.spaceID, model: focus, action: { [model] in model.type(" ") }) { focused in
-                PillButton(label: L("settings_screen_search_space"), focused: focused)
-            }
-            FocusItem(id: Self.deleteID, model: focus, action: model.delete) { focused in
-                PillButton(label: L("settings_screen_search_delete"), icon: Symbols.backspace, focused: focused)
-            }
-            FocusItem(id: Self.clearID, model: focus, action: model.clear) { focused in
-                PillButton(label: L("settings_screen_search_clear"), icon: Symbols.clear, focused: focused)
+        actionsPlace(width: LetterPicker.width, height: FocusSpacing.pillHeight) {
+            FocusRow(gap: LetterPicker.pillGap, anchor: .start) {
+                FocusItem(id: Self.spaceID, model: focus, action: { [model] in model.type(" ") }) { focused in
+                    PillButton(label: L("settings_screen_search_space"), focused: focused)
+                }
+                FocusItem(id: Self.deleteID, model: focus, action: model.delete) { focused in
+                    PillButton(label: L("settings_screen_search_delete"), icon: Symbols.backspace, focused: focused)
+                }
+                FocusItem(id: Self.clearID, model: focus, action: model.clear) { focused in
+                    PillButton(label: L("settings_screen_search_clear"), icon: Symbols.clear, focused: focused)
+                }
             }
         }
         .modifier(FocusBreathingTop(pair: LetterPicker.keysToPills, focus: focus, after: [Self.spaceID, Self.deleteID, Self.clearID]))
@@ -608,8 +634,10 @@ struct SettingsSearchView: View {
                                     letterKey(String(keys[index]), index: index, size: key, hosted: true)
                                 }
                                 if row == rowsOfKeys.count - 1 {
-                                    FocusItem(id: Self.spaceID, model: focus, action: { [model] in model.type(" ") }) { focused in
-                                        spaceKey(focused: focused, size: key)
+                                    actionsPlace(width: key, height: key) {
+                                        FocusItem(id: Self.spaceID, model: focus, action: { [model] in model.type(" ") }) { focused in
+                                            spaceKey(focused: focused, size: key)
+                                        }
                                     }
                                 }
                             }
@@ -621,21 +649,24 @@ struct SettingsSearchView: View {
                     .padding(.horizontal, stage.px(LetterPicker.compactEdge))
                     .padding(.vertical, stage.px(LetterPicker.compactRingRoom))
                 }
+                .scrollPosition($lettersAt)
                 .leavesFocusToItems()
                 .scrollClipDisabled()
                 // Both ends of the scrolling layer always fade, as Android's `fadeMask` does
                 .scrollEdgeFade(.horizontal, FadeEdges(LetterPicker.compactEdge), growth: .always)
                 // iPhone Duo: the first key stands on the content's edge, its fade in the margin
                 .padding(.leading, stage.duo == nil ? 0 : -stage.px(LetterPicker.compactEdge))
-                FocusColumn(gap: LetterPicker.compactCircles.gap) {
-                    FocusItem(id: Self.deleteID, model: focus, action: model.delete) { focused in
-                        circle(Symbols.backspace, focused: focused, size: key)
+                actionsPlace(width: key, height: 2 * key + LetterPicker.compactCircles.rest) {
+                    FocusColumn(gap: LetterPicker.compactCircles.gap) {
+                        FocusItem(id: Self.deleteID, model: focus, action: model.delete) { focused in
+                            circle(Symbols.backspace, focused: focused, size: key)
+                        }
+                        .accessibilityLabel(L("settings_screen_search_delete"))
+                        FocusItem(id: Self.clearID, model: focus, action: model.clear) { focused in
+                            circle(Symbols.clear, focused: focused, size: key)
+                        }
+                        .accessibilityLabel(L("settings_screen_search_clear"))
                     }
-                    .accessibilityLabel(L("settings_screen_search_delete"))
-                    FocusItem(id: Self.clearID, model: focus, action: model.clear) { focused in
-                        circle(Symbols.clear, focused: focused, size: key)
-                    }
-                    .accessibilityLabel(L("settings_screen_search_clear"))
                 }
             }
             .modifier(FocusBreathingTop(pair: LetterPicker.compactFieldToKeys, focus: focus, before: [Self.fieldID]))
@@ -651,12 +682,19 @@ struct SettingsSearchView: View {
     // MARK: Parts
 
     private func results(stacked: Bool, room: Double) -> some View {
-        SettingsSearchResults(model: model, focus: focus, action: resultAction, room: room, fade: SettingsLayout.listFade(stacked), margin: SettingsLayout.listRoom(stacked))
+        SettingsSearchResults(model: model, build: build, focus: focus, action: model.action, room: room, fade: SettingsLayout.listFade(stacked), margin: SettingsLayout.listRoom(stacked))
     }
 
     private func letterKey(_ letter: String, index: Int, size: Double, hosted: Bool = false) -> some View {
-        LetterKey(letter: letter, index: index, size: size, ring: hosted ? LetterPicker.compactRing : LetterPicker.ring, model: model, focus: focus)
-            .equatable()
+        SearchPlace(width: size, height: size, built: { [build] in build.hasKey(index) }) { [model, focus] in
+            LetterKey(letter: letter, index: index, size: size, ring: hosted ? LetterPicker.compactRing : LetterPicker.ring, model: model, focus: focus)
+                .equatable()
+        }
+    }
+
+    /// Space, Delete and Clear are made in one step.
+    private func actionsPlace(width: Double, height: Double, @ViewBuilder _ content: @escaping () -> some View) -> some View {
+        SearchPlace(width: width, height: height, built: { [build] in build.hasActions }, content: content)
     }
 
     private func spaceKey(focused: Bool, size: Double, ring: Double = LetterPicker.compactRing) -> some View {
@@ -712,6 +750,87 @@ struct SettingsSearchView: View {
                 typing = false
             }
         }
+    }
+}
+
+/// The settings with their search: the settings stay under it, unseen, and the search under the settings, so opening and closing only shows the
+/// one and hides the other. The whole screen made at once held an Apple TV for 150 ms (DELOS-apple#93), the search an iPhone 14 Pro Max for 110.
+/// Only this follows the search, not the screen around it.
+struct SettingsWithSearch: ViewModifier {
+    let search: SettingsSearchModel
+    let key: SettingsSearchModel.Key
+    let navigator: Navigator
+    /// The focus of the settings' own popover.
+    let popup: FocusModel?
+    /// The search shows or hides.
+    let onShown: () -> Void
+    @Environment(\.stage) private var stage
+    /// What nobody sees of the change follows it a frame later: what rests, and what VoiceOver finds.
+    @State private var covers = false
+    @State private var display = DisplayFrames()
+
+    /// What the search is made for; [open]: it is asked for now, not ahead.
+    private struct Preparation: Equatable {
+        let key: SettingsSearchModel.Key
+        let stage: Stage
+        let open: Bool
+    }
+
+    func body(content: Content) -> some View {
+        let shown = search.shown
+        ZStack(alignment: .topLeading) {
+            content
+                .transformEnvironment(\.covered) { [covers] in if covers { $0 = true } }
+                .opacity(shown ? 0 : 1)
+                .allowsHitTesting(!search.isOpen)
+                .accessibilityHidden(covers)
+                #if os(tvOS)
+                .transformEnvironment(\.modalFocus) { [search] modal in if modal == nil, shown { modal = search.focus } }
+                #endif
+            if let build = search.build {
+                SettingsSearchView(model: search, build: build, navigator: navigator)
+                    .equatable()
+                    .id(ObjectIdentifier(build))
+                    .transformEnvironment(\.covered) { [covers] in if !covers { $0 = true } }
+                    .opacity(shown ? 1 : 0)
+                    .allowsHitTesting(shown)
+                    .accessibilityHidden(!covers)
+                    #if os(tvOS)
+                    .disabled(!shown)
+                    #endif
+                    // It has the focus from when it is made, not from when the root has heard of it (``ScreenModal``): each item is drawn
+                    // once and not twice. A dialog over it goes before
+                    .transformEnvironment(\.modalFocus) { [search] modal in if modal == nil || !shown { modal = search.focus } }
+            }
+        }
+        // Made ahead once the settings rest (the rows and texts off the main thread), at once when it is open
+        .screenTask(id: Preparation(key: key, stage: stage, open: search.isOpen)) { await search.keepReady(key, on: stage) }
+        // The rows cannot take the system focus (tvOS) while the list of values or the search is open
+        .screenModal(shown ? search.focus : popup)
+        .onChange(of: shown) { onShown() }
+        .task(id: shown) {
+            guard covers != shown else { return }
+            if let frames = display.frames() {
+                for await _ in frames { break }
+                // Another change is followed already
+                guard !Task.isCancelled else { return }
+                display.stop()
+            }
+            covers = shown
+        }
+    }
+}
+
+/// The place of a part of the search, [width] by [height] stage px, with the part in it once it is [built]: the layout is whole from the start.
+private struct SearchPlace<Content: View>: View {
+    let width: Double
+    let height: Double
+    let built: () -> Bool
+    @ViewBuilder let content: () -> Content
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        if built() { content() } else { Color.clear.frame(width: stage.px(width), height: stage.px(height)) }
     }
 }
 

@@ -152,6 +152,7 @@ private struct SettingsResultRow: View, Equatable {
 /// (``RowWindow``): with all of them there, opening and closing the search made and removed some ninety rows at once.
 struct SettingsSearchResults: View {
     let model: SettingsSearchModel
+    let build: SettingsSearchBuild
     let focus: FocusModel
     let action: SettingsResultAction
     /// The list's height before it is laid out, about, stage px: the rows made in the frame the search opens.
@@ -242,6 +243,11 @@ struct SettingsSearchResults: View {
             view.goal = nil
             follow(now)
         }
+        // From the top again, as a new search
+        .onChange(of: model.starts) {
+            view.goal = nil
+            glide.jump(to: 0)
+        }
         .onAppear {
             focus.nextRow = { [model] item, direction in
                 guard direction == .up || direction == .down, let id = item as? String,
@@ -264,13 +270,16 @@ struct SettingsSearchResults: View {
     }
 
     /// The rows of [found] that exist now; before the list was laid out, or when its rows are all gone from under the view (a letter
-    /// shortened the list), the first ones.
+    /// shortened the list), the first ones. While the search is made, no more than it has come to (``SettingsSearchBuild/rows``).
     private func rows(of found: [SettingRow]) -> [Int] {
         let rows = window.rows(found.count)
-        guard rows.isEmpty, !found.isEmpty else { return rows }
+        guard rows.isEmpty || build.rows < .max, !found.isEmpty else { return rows }
         var first = RowWindow()
         first.show(offset: 0, viewport: stage.px(room), tops: tops(found))
-        return first.rows(found.count)
+        let all = first.rows(found.count)
+        build.ahead = RowWindow.ahead
+        build.inView = max(all.count - RowWindow.ahead, 0)
+        return Array((rows.isEmpty ? all : rows).prefix(build.rows))
     }
 
     private func tops(_ found: [SettingRow]) -> [Double] {

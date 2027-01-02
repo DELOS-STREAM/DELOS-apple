@@ -23,7 +23,7 @@ final class GpuFitRunner {
     /// The sizes whose benchmark finished or could not run (NativeSettings.kt:103-104 `testing` false).
     @ObservationIgnored private var ended: Set<GpuFit.Size> = []
 
-    /// How long the settings rest before a benchmark runs, so stepping through resolutions measures only the one chosen
+    /// How long the settings rest before a benchmark of newly chosen sizes runs, so stepping through resolutions measures only the one chosen
     /// (Android `GPU_BENCHMARK_SETTLE_MS`).
     static let settle: Duration = .milliseconds(600)
 
@@ -38,10 +38,16 @@ final class GpuFitRunner {
         return !ended.contains(size) && GpuFitStore().cost(size) == nil
     }
 
-    /// Measures `size` unless it was measured already; nil measures nothing. Cancelled while it settles, it skips.
-    func measure(_ size: GpuFit.Size?) async {
-        guard let size, GpuFitStore().cost(size) == nil else { return }
-        try? await Task.sleep(for: Self.settle)
+    /// The player scrolls a settings list: no benchmark begins meanwhile, the chip is busy with the picture.
+    @ObservationIgnored var playerScrolls = false
+
+    /// Measures `size` unless it was measured already, once the settings have rested for `rest` and no finger scrolls them; nil measures
+    /// nothing. Cancelled while it waits, it skips.
+    func measure(_ size: GpuFit.Size?, after rest: Duration) async {
+        // One that could not be measured is not tried again at every opening
+        guard let size, !ended.contains(size), GpuFitStore().cost(size) == nil else { return }
+        try? await Task.sleep(for: rest)
+        while playerScrolls, !Task.isCancelled { try? await Task.sleep(for: Self.settle) }
         guard !Task.isCancelled else { return }
         await run(size)
     }
@@ -121,6 +127,22 @@ final class GpuFitRunner {
             await run(size)
         }
     }
+}
+
+/// The background benchmark as one settings screen asks for it: of the sizes it opens with only once it has rested as long as the app's start
+/// does (``GpuFitRunner/prewarmDelay``: it loads the graphics chip fully for some seconds, which fell into the screen's entrance and the first
+/// scroll), of those the player chooses in it after ``GpuFitRunner/settle``.
+@MainActor
+final class GpuFitAsk {
+    private var shown: GpuFit.Size?
+
+    /// How long the benchmark of `size` waits.
+    func rest(_ size: GpuFit.Size?) -> Duration {
+        defer { shown = size }
+        return shown == nil || shown == size ? GpuFitRunner.prewarmDelay : GpuFitRunner.settle
+    }
+
+    func measure(_ size: GpuFit.Size?) async { await GpuFitRunner.shared.measure(size, after: rest(size)) }
 }
 
 /// A finished device benchmark: what it measured (`plan`), on which `display`, for which stream (`stream`: the profile's, if

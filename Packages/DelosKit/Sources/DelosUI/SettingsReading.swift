@@ -178,9 +178,12 @@ struct AutoScrollingHelp<Content: View>: View {
     @Environment(\.covered) private var covered
     @State private var position = ScrollPosition(y: 0)
     @State private var extent = Extent()
-    @State private var offset = 0.0
+    @State private var place = Place()
     @State private var interacting = false
     @State private var touched = false
+
+    /// Where the text stands. Not observed: it changes at every frame of the travel, and as the view's state each of them drew the help anew.
+    private final class Place { var offset = 0.0 }
 
     private struct Extent: Equatable, Hashable {
         var content = 0.0
@@ -211,7 +214,10 @@ struct AutoScrollingHelp<Content: View>: View {
             if ownItems { padded } else { padded.edgeDissolveItem() }
         }
         .scrollPosition($position)
-        .onScrollGeometryChange(for: Double.self) { max(0, $0.contentOffset.y) } action: { _, value in offset = value }
+        .onScrollGeometryChange(for: Double.self) { max(0, $0.contentOffset.y) } action: { [place, dpad] _, value in
+            place.offset = value
+            dpad?.useObservedOffset(value)
+        }
         .onScrollPhaseChange { _, phase, context in
             if phase == .tracking || phase == .interacting || phase == .decelerating {
                 touched = true
@@ -233,7 +239,6 @@ struct AutoScrollingHelp<Content: View>: View {
             touched = true
             withAnimation(reduced ? nil : .easeInOut(duration: 0.2)) { position.scrollTo(y: target) }
         }
-        .onChange(of: offset) { _, value in dpad?.useObservedOffset(value) }
         .onChange(of: extent.overflow, initial: true) { _, value in dpad?.limit = value }
         .onDisappear { dpad?.reset() }
         // Each edge fades as far as the text continues behind it: over [inset] (which is padding at rest), or in the dock over
@@ -243,7 +248,7 @@ struct AutoScrollingHelp<Content: View>: View {
             dpad?.reset(limit: extent.overflow)
             touched = false
             interacting = false
-            offset = 0
+            place.offset = 0
             var reset = Transaction(animation: nil)
             reset.disablesAnimations = true
             withTransaction(reset) { position.scrollTo(y: 0) }
@@ -252,7 +257,7 @@ struct AutoScrollingHelp<Content: View>: View {
             if value {
                 var reset = Transaction(animation: nil)
                 reset.disablesAnimations = true
-                withTransaction(reset) { position.scrollTo(y: offset) }
+                withTransaction(reset) { position.scrollTo(y: place.offset) }
             }
         }
         .task(id: Run(identity: identity, extent: extent, scale: stage.scale, reduced: reduced, interacting: interacting, touched: touched, covered: covered)) {
@@ -268,25 +273,25 @@ struct AutoScrollingHelp<Content: View>: View {
                     while !Task.isCancelled {
                         try await Task.sleep(for: .seconds(max(pause, HelpPaging.rest(page: min(page, extent.overflow), scale: stage.scale))))
                         try Task.checkCancellation()
-                        let next = HelpPaging.next(offset, end: extent.overflow, page: page)
+                        let next = HelpPaging.next(place.offset, end: extent.overflow, page: page)
                         pause = next == 0 ? SettingsReadingMotion.helpFirstPause : SettingsReadingMotion.helpEndPause
                         var jump = Transaction(animation: nil)
                         jump.disablesAnimations = true
                         withTransaction(jump) { position.scrollTo(y: next) }
-                        offset = next
+                        place.offset = next
                     }
                 } catch {
                     // A new selection, size or reduced-motion setting, a touch or disappearance ends the paging.
                 }
                 return
             }
-            var down = offset < extent.overflow - 1
+            var down = place.offset < extent.overflow - 1
             do {
                 while !Task.isCancelled {
                     try await Task.sleep(for: .seconds(pause))
                     try Task.checkCancellation()
                     let target = down ? extent.overflow : 0
-                    let duration = HelpPaging.travel(abs(target - offset), scale: stage.scale)
+                    let duration = HelpPaging.travel(abs(target - place.offset), scale: stage.scale)
                     withAnimation(.linear(duration: duration)) { position.scrollTo(y: target) }
                     try await Task.sleep(for: .seconds(duration))
                     pause = down ? SettingsReadingMotion.helpEndPause : SettingsReadingMotion.helpFirstPause
