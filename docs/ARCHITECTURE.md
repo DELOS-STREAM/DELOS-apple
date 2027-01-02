@@ -3166,6 +3166,10 @@ each twice, and folded and measured every text on the main thread, again at ever
   simulator: opening 257 ms before, now 25 to 31; closing 72 to 81, now 20 to 24.
 - **The library comes in with one cover** (`RowSpots.enter()`): the focused one is built with the screen, the eight on each side one in a frame, the
   nearest first, each before its turn in the entrance (the row's `entranceScope` is anchored). iPhone Duo and the Mac build them at once.
+- **The side menu stands in a view of its own**, and whether the shell covers the artwork is an object (`ShellArtCover`) that the players of
+  artwork read: neither the root nor the library is drawn as it opens, closes or follows a finger.
+- **The stream menu's entrance draws no tile** (`DockClock`): only the modifiers that move and fade the dock's parts read the time. With the time
+  passed down, all eleven tiles were drawn at every frame of the entrance and the exit (iPhone simulator, debug build: about 17 ms a frame, now 7).
 - **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured,
   before its views and again after a change. A letter then only looks for bytes.
 - **Only the results around the view exist** (`RowWindow`): those in view and three more on each side, up to six that just left, and three
@@ -4368,7 +4372,7 @@ thing off, through overrides in memory (`InterfaceTest.off`), each to a look the
 |---|---|
 | `ambient` | The animated background stands still (`AmbientMetalBackground.paused`) |
 | `glass` | Every glass surface is its flat plate (`glassFlat`), nothing under a layer or the stream menu blurs, the lists' edges fade without blur (`edgeBlur` 0) |
-| `artwork` | Covers, logos and game backgrounds are still, the game background does not tilt (`shellCoversArt`, reduced motion's hero) |
+| `artwork` | Covers, logos and game backgrounds are still, the game background does not tilt (`ShellArtCover`, reduced motion's hero) |
 | `scale` | The interface is drawn at 1x (`displayScale`); iPhone and iPad only: Apple TV draws at 1x already (`TVInterfaceScale`), the Mac's scale is the system's |
 
 In the light look `ambient` and `glass` are not compared: neither is there to be switched off.

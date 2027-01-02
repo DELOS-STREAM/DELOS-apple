@@ -266,7 +266,7 @@ struct HomeScreen: View, Equatable {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @Environment(\.shellCoversArt) private var shellCoversArt
+    @Environment(\.shellArtCover) private var shellArtCover
     /// iPhone Duo's layout; nil on every other device.
     @Environment(\.duo) private var duo
     private let duoLink = HomeDuoLink.shared
@@ -372,7 +372,7 @@ struct HomeScreen: View, Equatable {
                              sheetOpen: sheetOpen, navigator: navigator, focus: focus)
         }
         .erased()
-        .onChange(of: artMotion(visible: !sheetOpen), initial: true) { _, now in sight.plays = now }
+        .background { OwnReads { Color.clear.onChange(of: artMotion(visible: !sheetOpen), initial: true) { _, now in sight.plays = now }.accessibilityHidden(true) } }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .wavesStill(under: sheetOpen)
         .screenModal(sheetOpen ? sheetFocus : overview?.focus ?? duoLink.pictures?.focus)
@@ -511,7 +511,7 @@ struct HomeScreen: View, Equatable {
     /// of the shell covering it or stopping it.
     private func artMotion(visible: Bool) -> Bool {
         AnimatedPlayback.shouldPlay(
-            visible: visible && !shellCoversArt && !sight.layerStopsArt,
+            visible: visible && shellArtCover?.covers != true && !sight.layerStopsArt,
             foreground: true, streaming: false, reducedMotion: reducedMotion, systemReduceMotion: systemReduceMotion)
     }
 
@@ -2751,7 +2751,7 @@ private struct Cover: View, Equatable {
     }
 
     private var touchCueActive: Bool {
-        focused && visible && sight.artMotion && scenePhase == .active && sight.input == .touch && metadata.hasOverview(app)
+        focused && visible && sight.input == .touch && scenePhase == .active && metadata.hasOverview(app) && sight.artMotion
     }
 
     /// A lookup that never finishes (offline, failed) stops being waited for after this long.
@@ -2846,9 +2846,12 @@ private struct Cover: View, Equatable {
                         .overlay {
                             let pixels = displayScale * CoverGeometry.focusScale
                             // The live cover's by a layer of its own; a copy lies inside a layer effect, which cannot draw one
-                            AnimatedArtLayer(source: animation, playing: animation != nil && visible && sight.artMotion,
-                                             width: Int((stage.px(width) * pixels).rounded()), height: Int((stage.px(geometry.height) * pixels).rounded()),
-                                             layered: !copy, covering: copy ? .constant(false) : $animating)
+                            // On its own: the cover is not drawn again as the artwork stops and plays
+                            OwnReads {
+                                AnimatedArtLayer(source: animation, playing: animation != nil && visible && sight.artMotion,
+                                                 width: Int((stage.px(width) * pixels).rounded()), height: Int((stage.px(geometry.height) * pixels).rounded()),
+                                                 layered: !copy, covering: copy ? .constant(false) : $animating)
+                            }
                         }
                         // The idle and menu filters (`IdleCoverFilter`, `menuDimCoverFilter`); the placeholder art has none
                         .modifier(CoverDim(focused: focused, visible: visible, sight: sight))
@@ -2910,7 +2913,7 @@ private struct Cover: View, Equatable {
                         .transition(.opacity)
                     let chip = geometry.roomy ? HomeDuoChips.hint(sight.input, width: width, stage: stage) : (kind: sight.input, words: true)
                     DuoChipFade(words: chip.words, alignment: .bottom) { words in
-                        GameInfoHint(kind: chip.kind, onOpen: openInfo, active: visible && sight.artMotion, layered: !copy, appID: app.id, words: words)
+                        OwnReads { GameInfoHint(kind: chip.kind, onOpen: openInfo, active: visible && sight.artMotion, layered: !copy, appID: app.id, words: words) }
                             .onGeometryChange(for: CGSize.self) { $0.size } action: { chipSize = $0 }
                     }
                     .modifier(ChipSize(turn: turn, anchor: .bottom))
