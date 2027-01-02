@@ -79,9 +79,9 @@ struct HeroPicture: @unchecked Sendable {
     }
 
     /// The picture with this [name], which [draw] makes when it is not known.
-    func picture(named name: String, _ draw: () -> CGImage?) async -> HeroPicture? {
+    func picture(named name: String, _ draw: () async -> CGImage?) async -> HeroPicture? {
         if let known = kept[name] { return known }
-        guard let image = draw(), var made = await Self.upload(image) else { return nil }
+        guard let image = await draw(), var made = await Self.upload(image) else { return nil }
         made.covers = true
         kept[name] = made
         return made

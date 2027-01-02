@@ -2984,7 +2984,8 @@ hitches a second, with the game background and the blur of the list's edges off 
   `HeroScene`. It holds the fades, added up like SwiftUI's own (`BackdropFade`). The cross-fade to another game starts once that game's texture
   is there; the last game stays until then.
 - `HeroTextures` uploads each picture once, off the main thread, and keeps the last ones (48 MB, none after a memory warning). A frame of an
-  animated game background is uploaded when it changes. A placeholder is drawn once for its hues, icon and size (`HeroPlaceholder`).
+  animated game background is uploaded when it changes. A placeholder is drawn once for its hues, icon and size (`HeroPlaceholder`), by
+  Core Graphics off the main thread and at most 1920 pixels wide.
 - The link runs at the effects' rate while the tilt, a fade or an animation moves, at 30 while only the animated background does under a game
   background, and stands still when nothing moves: with the light look the backdrop draws nothing at rest.
 - The game overview's zoom and drift are a transform of the one layer (`BackdropDepth`); `delosVignette` is told of them, so the vignette stays in place.

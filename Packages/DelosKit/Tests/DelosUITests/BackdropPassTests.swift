@@ -47,12 +47,54 @@ import UniformTypeIdentifiers
 
     /// A game without an image: unblurred, as it lies on the screen, never tilted; also on the way to one with an image.
     @Test(arguments: [true, false]) func thePlaceholder(dark: Bool) async throws {
-        let art = GameArt(id: "a", hue: 210, icon: Symbols.sportsEsports, image: nil)
-        let renderer = ImageRenderer(content: HeroPlaceholder(art: art, area: Self.area).frame(width: Self.size.width, height: Self.size.height)
-            .environment(\.stage, Self.stage))
-        let image = try #require(renderer.cgImage)
+        let image = try #require(await placeholder(210).image(scale: 1))
         try await compare("placeholder dark \(dark)", dark: dark, turn: 0.2, games: [(image, 1)], covers: [0])
         try await compare("from a placeholder dark \(dark)", dark: dark, turn: 0.2, games: [(image, 1), (game(1, blur: 24), 0.4)], covers: [0])
+    }
+
+    private func placeholder(_ hue: Double) -> HeroPlaceholder {
+        let area = CGSize(width: Self.stage.px(Self.area.width), height: Self.stage.px(Self.area.height))
+        return HeroPlaceholder(hue: hue, hue2: hue + 40, icon: Symbols.sportsEsports, size: Self.size, area: area, unit: Self.stage.scale)
+    }
+
+    /// Core Graphics draws the placeholder as SwiftUI does a cover's, and never larger than it needs to be.
+    @Test(arguments: [210.0, 20]) func thePlaceholderIsTheCoversArt(hue: Double) async throws {
+        DelosFonts.register()
+        let glyph = HeroPlaceholder.glyph
+        let renderer = ImageRenderer(content: Color.clear
+            .overlay {
+                PlaceholderArt(hue: hue, hue2: hue + 40, icon: Symbols.sportsEsports, glyphSize: glyph.size, glyphRight: glyph.right, glyphTop: glyph.top, glyphAlpha: glyph.alpha)
+                    .frame(width: Self.stage.px(Self.area.width), height: Self.stage.px(Self.area.height))
+            }
+            .mask {
+                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.3), .init(color: .clear, location: 0.95)],
+                               startPoint: .topTrailing, endPoint: .bottomLeading)
+            }
+            .clipped().frame(width: Self.size.width, height: Self.size.height).environment(\.stage, Self.stage))
+        renderer.scale = 2
+        let before = try MetalPicture.bytes(#require(renderer.cgImage)), drawn = try MetalPicture.bytes(#require(await placeholder(hue).image(scale: 2)))
+        let apart = zip(before, drawn).map { abs(Int($0) - Int($1)) }
+        if let folder = ProcessInfo.processInfo.environment["DELOS_BACKDROP_PICTURES"] {
+            try MetalPicture.save(before, drawn, apart, width: Int(Self.size.width * 2), to: URL(filePath: folder), name: "placeholder art \(Int(hue))")
+        }
+        let mean = Double(apart.reduce(0, +)) / Double(apart.count), far = Double(apart.count { $0 > 3 }) / Double(apart.count)
+        // More only on the icon's edge, which SwiftUI sets on whole pixels
+        #expect(before.count == drawn.count && mean < 1 && far < 0.006, "\(mean) levels apart on average, \(far * 100) % by more than 3, \(apart.max() ?? 0) at most")
+        let large = try #require(await placeholder(hue).image(scale: 6))
+        #expect(large.width == Int(HeroPlaceholder.most) && large.height == 1080)
+    }
+
+    /// A GPU of the family Apple2 (Apple TV HD) knows no array of textures: the pipeline could not be made there.
+    @Test func theGameBackgroundsNeedNoArrayOfTextures() throws {
+        let device = try #require(MetalPicture.device), library = try device.makeDefaultLibrary(bundle: .module)
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = library.makeFunction(name: "delosHeroVertex")
+        descriptor.fragmentFunction = library.makeFunction(name: "delosHero")
+        descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        var reflection: MTLRenderPipelineReflection?
+        _ = try device.makeRenderPipelineState(descriptor: descriptor, options: .bindingInfo, reflection: &reflection)
+        let textures = try #require(reflection).fragmentBindings.compactMap { $0 as? any MTLTextureBinding }
+        #expect(textures.count == HeroScene.most * 3 && textures.allSatisfy { $0.arrayLength <= 1 })
     }
 
     /// The animated game background over its still one: on its way in, then with two passes at the loop's end.
