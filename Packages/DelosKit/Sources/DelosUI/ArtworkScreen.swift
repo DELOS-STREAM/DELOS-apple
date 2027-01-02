@@ -773,13 +773,13 @@ private struct SheetModalFocus: ViewModifier {
 private struct ArtworkArtMotion: ViewModifier {
     let model: ArtworkModel
     @Environment(Layers.self) private var layers
-    @Environment(\.shellCoversArt) private var shellCoversArt
+    @Environment(\.shellArtCover) private var shellArtCover
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     func body(content: Content) -> some View {
         content.environment(\.artMotion, AnimatedPlayback.shouldPlay(
-            visible: !model.sheetOpen && !layers.isOpen && !shellCoversArt, foreground: true, streaming: false,
+            visible: !model.sheetOpen && !layers.isOpen && shellArtCover?.covers != true, foreground: true, streaming: false,
             reducedMotion: reducedMotion, systemReduceMotion: systemReduceMotion))
     }
 }

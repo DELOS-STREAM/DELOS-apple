@@ -9,6 +9,21 @@ import GameController
 import SwiftUI
 import Synchronization
 
+/// Whether the covers on the start screen's card play (`rememberArtworkMotion`), read on their own.
+private struct StartArtMotion: ViewModifier {
+    let side: ShellSide
+    @Environment(Layers.self) private var layers
+    @Environment(\.shellArtCover) private var shellArtCover
+    @Environment(\.reducedMotion) private var reducedMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    func body(content: Content) -> some View {
+        content.environment(\.artMotion, AnimatedPlayback.shouldPlay(
+            visible: side.preview == .pc && shellArtCover?.covers != true && !AnimatedPlayback.layerStopsLibraryArt(layers.layer),
+            foreground: true, streaming: false, reducedMotion: reducedMotion, systemReduceMotion: systemReduceMotion))
+    }
+}
+
 /// The start screen (`StartScreen` in DELOS for Android's DeviceScreens.kt): the greeting, the current profile's chip at
 /// the top, every paired PC in a circle with its status (the default one marked), and the circle that pairs a new PC.
 /// Showing it starts looking for PCs and asks the paired ones again. The chip opens the profiles menu; a PC's context
@@ -35,7 +50,6 @@ struct StartScreen: View {
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(Layers.self) private var layers
-    @Environment(\.shellCoversArt) private var shellCoversArt
     /// The touch drag on the start screen is a vertical one (not a swipe between the worlds) until the finger lifts.
     @State private var swipeRefused = false
     /// The swipe the finger has begun (``ShellSide/beginSwipe()``).
@@ -383,9 +397,7 @@ struct StartScreen: View {
                         actions: actions)
                 // Its covers play their animated artwork as on Home (Android `rememberArtworkMotion`): only while the PC side shows
                 // and nothing covers it, never with reduced motion
-                .environment(\.artMotion, AnimatedPlayback.shouldPlay(
-                    visible: side.preview == .pc && !shellCoversArt && !AnimatedPlayback.layerStopsLibraryArt(layers.layer),
-                    foreground: true, streaming: false, reducedMotion: reducedMotion, systemReduceMotion: systemReduceMotion))
+                .modifier(StartArtMotion(side: side))
             }
         }
     }
@@ -1169,6 +1181,7 @@ public struct DelosRoot: View {
     @State private var videoCoversBackdrop = false
     /// Who the controller's and keyboard's commands belong to, and the side menu they may open.
     @State private var router: ShellRouter
+    @State private var artCover = ShellArtCover()
     @State private var textEntry = TextEntry()
     /// The battery and the network for the status bar.
     @State private var device = DeviceStatus()
@@ -1453,20 +1466,23 @@ public struct DelosRoot: View {
                     // follows the finger
                     OwnReads { if router.sideSwipeOpens { SideMenuEdgeStrip(router: router) } }
                     #endif
-                    if let sideMenu {
-                        // A group, not a stack: the scrim and the panel keep their own transitions
-                        Group {
-                            LayerScrim(progress: sideProgress, onTap: { router.closeSideMenu(sound: .back) })
-                            SideMenu(
-                                header: sideHeader, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
-                                hidden: actions.hiddenRow(pcName: connectedPC?.name), own: ownSideMenu, progress: sideProgress)
-                                .duoLayer(\.menu)
-                                .modifier(LevelWaves { layers.isOpen })
+                    // On its own: the root is not drawn as it opens and closes, nor for each step of a drag
+                    OwnReads {
+                        if let sideMenu {
+                            // A group, not a stack: the scrim and the panel keep their own transitions
+                            Group {
+                                LayerScrim(progress: sideProgress, onTap: { router.closeSideMenu(sound: .back) })
+                                SideMenu(
+                                    header: sideHeader, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
+                                    hidden: actions.hiddenRow(pcName: connectedPC?.name), own: ownSideMenu, progress: sideProgress)
+                                    .duoLayer(\.menu)
+                                    .modifier(LevelWaves { layers.isOpen })
+                            }
+                            #if os(iOS)
+                            // Touch: a drag to the left on the open menu closes it, the panel following the finger
+                            .modifier(SideMenuSwipeGesture(opening: false, router: router))
+                            #endif
                         }
-                        #if os(iOS)
-                        // Touch: a drag to the left on the open menu closes it, the panel following the finger
-                        .modifier(SideMenuSwipeGesture(opening: false, router: router))
-                        #endif
                     }
                     LayerHost(layers: layers, navigator: navigator)
                     TextKeyboardLayer(entry: textEntry)
@@ -1639,7 +1655,15 @@ public struct DelosRoot: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
-        .environment(\.shellCoversArt, sideMenu != nil || actions.connection.portal != nil || actions.interfaceTest.off == .artwork)
+        .environment(\.shellArtCover, artCover)
+        .background {
+            OwnReads {
+                Color.clear.onChange(of: sideMenu != nil || actions.connection.portal != nil || actions.interfaceTest.off == .artwork, initial: true) { _, now in
+                    artCover.covers = now
+                }
+            }
+            .accessibilityHidden(true)
+        }
         // Material You colors leave the game's colors out, as on Android
         .environment(\.matchGameColors, appearance.matchGameColors && !colors.materialYou)
         .environment(\.heroLook, HeroLook(appearance))
