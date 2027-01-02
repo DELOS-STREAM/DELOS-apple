@@ -572,6 +572,10 @@ private struct DissolveCamera<Picture: View>: View {
                         renderer.scale = scale
                         return renderer.cgImage
                     }
+                    await look.ready()
+                    while spot.stirred { try? await Task.sleep(for: RowSpots.stand) }
+                    // It is gone by now, or looks different
+                    guard taken.wanted == key else { return }
                     taken.take(key, image(look.picture()), over: look.signs.flatMap { image($0()) })
                     await taken.make(upTo: now.sigma)
                     spot.nears?(spot.isAhead)
