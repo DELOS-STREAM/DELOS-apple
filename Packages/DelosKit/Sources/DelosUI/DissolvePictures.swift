@@ -345,6 +345,12 @@ struct DissolvePicture: @unchecked Sendable {
         taken = image.map { (look, DissolvePictures($0, over: over)) }
     }
 
+    /// The cover is gone: so are its pictures, which the studio would keep otherwise (through a stream, beside the decoder).
+    func forget() {
+        if let old = taken?.pictures { DissolveStudio.shared.forget(old) }
+        (taken, last, wanted) = (nil, nil, nil)
+    }
+
     /// Makes the strong blurs of what is there, and returns once they are made.
     func make(upTo most: Double) async {
         _ = taken?.pictures.make(fine: false, upTo: most)

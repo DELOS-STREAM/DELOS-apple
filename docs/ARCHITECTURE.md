@@ -4177,7 +4177,8 @@ anywhere in the row, and Core Animation moves it:
   row moves, and in a strip, the same signs stand on the picture as flat plates.
 - A movement begins and ends on layers alone (`ScrollSpot.stir`, `settle`): no cover is drawn for it. An open menu and the overview are told to the
   covers in view by their spots (`RowSpots.tell`).
-- All blurs together stay under 128 MB: the weak ones away from the ends go first. A memory warning drops them all.
+- All blurs together stay under 128 MB: the weak ones away from the ends go first. A memory warning drops them all. A cover without its blurs passes the
+  strips as its sharp picture. With the library itself, as a stream starts, all pictures go.
 
 `DissolveSlicesTests` lets Core Animation composite the bands and compares them with the shader in the strips, both strengths at 2x and 3x: under 0.3 levels
 of 255 apart on average, 99.9 % of the values by less than 6. `HomeFlingTests` flings over 64 covers, every third animated: from the first

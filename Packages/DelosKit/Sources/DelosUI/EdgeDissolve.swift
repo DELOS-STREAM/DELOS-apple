@@ -583,7 +583,7 @@ private struct DissolveCamera<Picture: View>: View {
             }
             .onDisappear {
                 DissolveStudio.shared.withdraw(taken)
-                spot.nears?(false)
+                taken.forget()
                 spot.nears = nil
             }
             .allowsHitTesting(false)
