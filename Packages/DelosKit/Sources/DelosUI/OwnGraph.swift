@@ -15,7 +15,31 @@ struct OwnGraph<Content: View>: View {
     var fills = false
     @ViewBuilder let content: () -> Content
 
-    var body: some View { GraphHost(fills: fills, content: content()) }
+    var body: some View {
+        GraphSurrounded(fills: fills, content: content())
+            .transformEnvironment(\.self) { $0.surroundings = Surroundings($0) }
+    }
+}
+
+/// The surroundings of an ``OwnGraph`` as values alone, another object with each change of any of them. What a view or a platform view reads as its
+/// environment also carries the record of what was read through it: it is told of changes of that alone, and handed to another graph, views there
+/// missed changes too (they kept the size of another stage, or their own glass setting got lost).
+final class Surroundings {
+    let values: EnvironmentValues
+
+    init(_ values: EnvironmentValues) { self.values = values }
+}
+
+extension EnvironmentValues {
+    @Entry var surroundings: Surroundings?
+}
+
+private struct GraphSurrounded<Content: View>: View {
+    let fills: Bool
+    let content: Content
+    @Environment(\.surroundings) private var surroundings
+
+    var body: some View { GraphHost(fills: fills, content: content, environment: surroundings?.values ?? EnvironmentValues()) }
 }
 
 /// A whole screen in a graph of its own. What the shell needs of its preferences is carried across (``GraphLifts``).
@@ -107,13 +131,22 @@ final class GraphContent<Content: View> {
 struct GraphRoot<Content: View>: View {
     let held: GraphContent<Content>
 
-    var body: some View { held.content.environment(\.self, held.environment) }
+    var body: some View {
+        held.content.transformEnvironment(\.self) { [environment = held.environment] own in
+            // Each hosting view hears for itself that VoiceOver asks; with the value it was made with, its content stayed unknown to it
+            let asked = own.accessibilityEnabled
+            own = environment
+            own.accessibilityEnabled = asked
+        }
+    }
 }
 
 #if os(macOS)
 typealias GraphController = NSHostingController
+typealias GraphView = NSView
 #else
 typealias GraphController = UIHostingController
+typealias GraphView = UIView
 #endif
 
 @MainActor
@@ -148,6 +181,7 @@ final class GraphHolder<Content: View> {
 private struct GraphHost<Content: View> {
     let fills: Bool
     let content: Content
+    let environment: EnvironmentValues
 
     @MainActor private func size(_ proposal: ProposedViewSize, _ holder: GraphHolder<Content>) -> CGSize? { fills ? proposal.replacingUnspecifiedDimensions() : holder.size(proposal) }
 }
@@ -155,29 +189,27 @@ private struct GraphHost<Content: View> {
 #if os(macOS)
 extension GraphHost: NSViewRepresentable {
     func makeCoordinator() -> Holder { Holder() }
-    func makeNSView(context: Context) -> NSView {
-        let holder = GraphHolder(content, context.environment, fills: fills)
-        context.coordinator.holder = holder
-        return holder.controller.view
-    }
-    func updateNSView(_ view: NSView, context: Context) { context.coordinator.holder?.take(content, context.environment, context.transaction) }
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
+    func makeNSView(context: Context) -> GraphView { context.coordinator.make(self) }
+    func updateNSView(_ view: GraphView, context: Context) { context.coordinator.holder?.take(content, environment, context.transaction) }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: GraphView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
 }
 #else
 extension GraphHost: UIViewRepresentable {
     func makeCoordinator() -> Holder { Holder() }
-    func makeUIView(context: Context) -> UIView {
-        let holder = GraphHolder(content, context.environment, fills: fills)
-        context.coordinator.holder = holder
-        return holder.controller.view
-    }
-    func updateUIView(_ view: UIView, context: Context) { context.coordinator.holder?.take(content, context.environment, context.transaction) }
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
+    func makeUIView(context: Context) -> GraphView { context.coordinator.make(self) }
+    func updateUIView(_ view: GraphView, context: Context) { context.coordinator.holder?.take(content, environment, context.transaction) }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: GraphView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
 }
 #endif
 
 extension GraphHost {
     @MainActor final class Holder {
-        var holder: GraphHolder<Content>?
+        private(set) var holder: GraphHolder<Content>?
+
+        func make(_ host: GraphHost) -> GraphView {
+            let holder = GraphHolder(host.content, host.environment, fills: host.fills)
+            self.holder = holder
+            return holder.controller.view
+        }
     }
 }

@@ -21,9 +21,10 @@ import Testing
         @Environment(\.displayScale) private var scale
         @Environment(World.self) private var passed
         @Environment(\.reducedMotion) private var reduced
+        @Environment(\.glassFlat) private var flat
 
         var body: some View {
-            let _ = world.seen.append("\(name) \(passed.label) \(reduced)")
+            let _ = world.seen.append("\(name) \(passed.label) \(reduced)\(flat ? " flat" : "")")
             Color.clear.frame(width: 40, height: 10)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { world.frames[name] = $0 }
         }
@@ -35,7 +36,7 @@ import Testing
             VStack(alignment: .leading, spacing: 7) {
                 Probe(name: "in the shell's", world: world)
                 OwnGraph { Probe(name: "in its own", world: world) }
-                OwnGraph(fills: true) { Probe(name: "filling", world: world).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }.frame(width: 100, height: 20)
+                OwnGraph(fills: true) { Probe(name: "filling", world: world).transformEnvironment(\.glassFlat) { $0 = true }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }.frame(width: 100, height: 20)
             }
             .padding(.leading, 31).padding(.top, 13)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -55,8 +56,8 @@ import Testing
         world.seen = []
         world.tint = 2
         world.label = "b"
-        await host.until { world.seen.contains("in its own b true") && world.seen.contains("filling b true") }
-        #expect(world.seen.contains("in its own b true") && world.seen.contains("filling b true"), "\(world.seen)")
+        await host.until { world.seen.contains("in its own b true") && world.seen.contains("filling b true flat") }
+        #expect(world.seen.contains("in its own b true") && world.seen.contains("filling b true flat"), "\(world.seen)")
     }
 }
 
