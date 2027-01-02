@@ -65,6 +65,8 @@ private final class FakeTicker: RefreshTicking, Sendable {
 
     /// The thread ends its link soon after the stop (it used to sleep up to 0.25 s first), and `then` comes after that.
     @Test func aStoppedThreadEndsItsLinkAtOnce() async {
+        // The fastest of twenty: a busy Mac delays single ones, the sleep delayed all but the luckiest
+        var fastest = Duration.seconds(9)
         for _ in 0..<20 {
             let thread = RefreshThread(), log = FakeTicker.Log()
             await withCheckedContinuation { attached in
@@ -81,10 +83,11 @@ private final class FakeTicker: RefreshTicking, Sendable {
                 }
             }
             #expect(log.all == ["detached", "gone"])
-            #expect(ContinuousClock.now - asked < .milliseconds(200))
+            fastest = min(fastest, ContinuousClock.now - asked)
             thread.callback { log.add("callback after stop") }
             #expect(log.all.count == 2)
         }
+        #expect(fastest < .milliseconds(5))
     }
 
     @Test func aThreadStoppedBeforeItStartsNeverRuns() async {

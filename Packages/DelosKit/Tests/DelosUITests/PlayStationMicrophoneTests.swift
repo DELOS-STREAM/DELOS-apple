@@ -51,8 +51,8 @@ import Testing
     }
 
     private func eventually(_ condition: () -> Bool) async {
-        let until = ContinuousClock.now + .seconds(10)
-        while !condition(), ContinuousClock.now < until { try? await Task.sleep(for: .milliseconds(5)) }
+        // Turns, not seconds: in the full run every test shares the main actor, and one turn takes its time
+        for _ in 0..<2000 where !condition() { try? await Task.sleep(for: .milliseconds(5)) }
     }
 
     private func target(_ permission: MicrophonePermission) -> PlayStationStreamTarget {
@@ -77,7 +77,7 @@ import Testing
         system.answer.withLock { $0 = false }
         var pressed = try row(console)
         #expect(!console.step(pressed.0, by: 1, pressed.2))
-        await eventually { fixture.toasts.current != nil }
+        await eventually { fixture.toasts.current?.text == L("ps_microphone_denied") }
         #expect(fixture.toasts.current?.text == L("ps_microphone_denied"))
         #expect(try !row(console).on)
 

@@ -29,7 +29,7 @@ import Testing
         var left = false
         _ = shutdown.register {
             // A disconnect that hangs
-            try? await Task.sleep(for: .seconds(60))
+            try? await Task.sleep(for: .seconds(3600))
             left = true
         }
         await shutdown.leaveAll(timeout: .milliseconds(100))
