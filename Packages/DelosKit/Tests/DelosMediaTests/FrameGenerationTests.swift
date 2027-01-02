@@ -295,15 +295,15 @@ import Testing
             try PixelBuffers.make(width: 64, height: 64, format: format,
                                   luma: { _, _ in level * scale }, chroma: { _, _ in (128 * scale, 128 * scale) })
         }
-        #expect(cadence.isNew(try picture(40)))
-        #expect(!cadence.isNew(try picture(40)))
+        #expect(cadence.classify(try picture(40)) == .picture)
+        #expect(cadence.classify(try picture(40)) != .picture)
         #expect(cadence.error == 0)
-        #expect(!cadence.isNew(try picture(42)))
-        #expect(cadence.isNew(try picture(100)))
+        #expect(cadence.classify(try picture(42)) != .picture)
+        #expect(cadence.classify(try picture(100)) == .picture)
         // Every cell moved by 58 codes: the summed mean difference is DIFF's G, min(255, 58 × 16 / 4) per cell
         #expect(cadence.error == 64 * 36 * 232)
         cadence.reset()
-        #expect(cadence.isNew(try picture(100)))
+        #expect(cadence.classify(try picture(100)) == .picture)
     }
 
     @Test func aRefinementAfterFastMotionRepeatsThePictureAsOnAndroid() throws {
@@ -313,12 +313,13 @@ import Testing
             try PixelBuffers.make(width: 64, height: 64, format: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
                                   luma: { x, _ in x < 13 ? left : right }, chroma: { _, _ in (128, 128) })
         }
-        #expect(cadence.isNew(try picture(left: 40, right: 40)))
-        #expect(cadence.isNew(try picture(left: 100, right: 100)))
+        #expect(cadence.classify(try picture(left: 40, right: 40)) == .picture)
+        #expect(cadence.classify(try picture(left: 100, right: 100)) == .picture)
         // A fifth of the cells change right after the whole picture moved: the encoder refining the same picture
-        #expect(!cadence.isNew(try picture(left: 160, right: 100)))
+        #expect(cadence.classify(try picture(left: 160, right: 100)) != .picture)
+        #expect(cadence.classify(try picture(left: 160, right: 100)) == .same)
         // Right after a repeat the same small change counts as a new picture (Tide.java:1101)
-        #expect(cadence.isNew(try picture(left: 100, right: 100)))
+        #expect(cadence.classify(try picture(left: 100, right: 100)) == .picture)
     }
 
     @Test func generatedFramesAreCountedOnlyAfterSuccessfulPresentation() {

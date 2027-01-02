@@ -322,6 +322,10 @@ struct TideAnchorPacer {
 /// picture (about 15-20 % of the cells, measured on the Odin). Without this rule fast motion feeds Tide a pair with almost
 /// no motion and then a jump, so only slow motion looked smooth. Storage is allocated once, never per frame.
 struct FramePictureCadence {
+    /// What a decoded frame is to DELOS Tide (Tide.java `classify`): the game's next picture, a repeat with a changed detail
+    /// (a pointer, typed text, the encoder's refinement), or the same picture again.
+    enum Kind { case picture, update, same }
+
     /// The grid of samples of the decoded frames (Android Tide's `PictureChange`).
     private var change = PictureChange()
     private var lastPictureCells = 0
@@ -332,14 +336,14 @@ struct FramePictureCadence {
 
     mutating func reset() { change.forget(); lastPictureCells = 0; lastWasRepeat = false; error = 0 }
 
-    mutating func isNew(_ buffer: CVPixelBuffer) -> Bool {
+    mutating func classify(_ buffer: CVPixelBuffer) -> Kind {
         guard change.sample(buffer) else {
             // The first frame (or one of a new size or format, or one that could not be read): no pair to compare
             change.keepNewest()
             lastPictureCells = 0
             lastWasRepeat = false
             error = 0
-            return true
+            return .picture
         }
         change.compareNewest()
         change.keepNewest()
@@ -350,6 +354,6 @@ struct FramePictureCadence {
         let repeated = TideDecisions.repeated(changed: changed, refinement: refinement)
         if !repeated { lastPictureCells = changed }
         lastWasRepeat = repeated
-        return !repeated
+        return repeated ? changed == 0 ? .same : .update : .picture
     }
 }

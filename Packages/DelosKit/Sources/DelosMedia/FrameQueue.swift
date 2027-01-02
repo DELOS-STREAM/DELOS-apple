@@ -156,6 +156,21 @@ public struct FrameQueue<Frame> {
         if rate == nil { pacer.retime(fps: fps) }
     }
 
+    /// The queue of another pacing mode from now on: what it counted stays, the frames that wait are dropped.
+    func repaced(_ pacing: FramePacing, legacy: Bool, followsArrivalRate: Bool) -> Self {
+        var next = Self(pacing: pacing, fps: pacedFPS, capacity: capacity, legacy: legacy, followsArrivalRate: followsArrivalRate)
+        next.counters = counters
+        next.counters.dropped += entries.count
+        return next
+    }
+
+    /// Changes the newest frame that waits, which keeps its time. False when none waits.
+    mutating func changeNewest(_ change: (inout Frame) -> Void) -> Bool {
+        guard !entries.isEmpty else { return false }
+        change(&entries[entries.count - 1].frame)
+        return true
+    }
+
     /// The rate the frames are paced at.
     public var pacedFPS: Int { Int((1 / pacer.interval).rounded()) }
 
@@ -298,7 +313,7 @@ public struct FrameQueue<Frame> {
                 // make a refresh we've already serviced, even if it arrived before that refresh's latch.
                 let arrival = max(ns(entries[index].due), latch - period + 1)
                 let decision = release!.target(now: arrival, grid: grid, deadline: latch, period: period,
-                                               frameInterval: frameInterval)
+                                               frameInterval: frameInterval, arrived: ns(entries[index].due))
                 if decision.replaces, index > 0 {
                     entries.remove(at: index - 1)
                     counters.dropped += 1

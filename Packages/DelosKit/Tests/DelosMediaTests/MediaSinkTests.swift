@@ -85,6 +85,57 @@ import Testing
         #expect(ring.health == (1, 2, 2))
     }
 
+    /// An output that starts again after a full ring (an interruption) plays what comes from now on, all of it; its start is no gap.
+    @Test func whatWaitedWhileTheOutputStoodStillIsLeftOut() {
+        let ring = AudioRing(channels: 1, capacityFrames: 4, maxFrames: 4)
+        var out = [Float](repeating: 9, count: 2)
+        [1, 2, 3].map(Float.init).withUnsafeBufferPointer { ring.write($0) }
+        _ = out.withUnsafeMutableBufferPointer { ring.read(into: $0) }
+        [4, 5, 6, 7, 8].map(Float.init).withUnsafeBufferPointer { ring.write($0) }
+        #expect(ring.dropQueued() == 4)
+        #expect(ring.queuedFrames == 0 && ring.takeLowestFrames() == nil)
+        let gaps = ring.health.underruns
+        #expect(out.withUnsafeMutableBufferPointer { ring.read(into: $0) } == 0)
+        #expect(out == [0, 0] && ring.health.underruns == gaps && ring.takeLowestFrames() == nil)
+        [9, 10, 11, 12].map(Float.init).withUnsafeBufferPointer { ring.write($0) }
+        #expect(out.withUnsafeMutableBufferPointer { ring.read(into: $0) } == 2)
+        #expect(out == [9, 10] && ring.queuedFrames == 2 && ring.takeLowestFrames() == 2)
+    }
+
+    /// A callback of the stopped engine may still run while the ring is emptied for the next one: no sound comes twice or out of order.
+    @Test func aCallbackThatStillRunsNeverPlaysOldSoundAgain() async {
+        let ring = AudioRing(channels: 2, capacityFrames: 64, maxFrames: 64), over = Atomic(false)
+        let drops = Task.detached {
+            let until = ContinuousClock.now + .milliseconds(300)
+            while ContinuousClock.now < until { ring.dropQueued() }
+        }
+        let writer = Task.detached {
+            var next: Float = 1
+            // Whole numbers a Float tells apart
+            while !over.load(ordering: .relaxed), next < 16_000_000 {
+                [next, next, next + 1, next + 1, next + 2, next + 2].withUnsafeBufferPointer { ring.write($0) }
+                next += 3
+            }
+        }
+        let reader = Task.detached { () -> (frames: Int, wrong: Int) in
+            var out = [Float](repeating: 0, count: 2 * 7), last: Float = 0, frames = 0, wrong = 0
+            while !over.load(ordering: .relaxed) {
+                let real = out.withUnsafeMutableBufferPointer { ring.read(into: $0) }
+                for frame in 0..<(real / 2) {
+                    if out[2 * frame] <= last || out[2 * frame + 1] != out[2 * frame] { wrong += 1 }
+                    last = out[2 * frame]
+                }
+                frames += real / 2
+            }
+            return (frames, wrong)
+        }
+        await drops.value
+        over.store(true, ordering: .relaxed)
+        await writer.value
+        let result = await reader.value
+        #expect(result.frames > 0 && result.wrong == 0)
+    }
+
     /// The decoder's thread writes while the render thread reads, without a lock: every frame arrives once, in order,
     /// with its channels together.
     @Test func aWriterAndAReaderOnTwoThreadsSeeEveryFrameInOrder() async {
@@ -188,6 +239,34 @@ import Testing
         let right = Array(UnsafeBufferPointer(start: pcm.floatChannelData![1], count: 4))
         #expect(left == [1, 2, 3, 0])
         #expect(right == [-1, -2, -3, 0])
+    }
+
+    /// The engine stands still while the system renderer plays on headphones, or during an interruption, which fills the ring: it starts again
+    /// with the sound of now.
+    @Test(arguments: [1, 64]) func anEngineThatStartsAgainLeavesOutTheSoundFromBefore(blocks: Int) throws {
+        let ring = AudioRing(channels: 2, capacityFrames: 1024, maxFrames: 512)
+        func write(_ value: Float) { [Float](repeating: value, count: 2 * 128).withUnsafeBufferPointer { ring.write($0) } }
+        let format = try #require(AudioOutput.format(sampleRate: 48000, channels: 2))
+        let engine = AVAudioEngine()
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 128)
+        let source = AVAudioSourceNode(format: format, renderBlock: AudioOutput.renderBlock(ring: ring))
+        engine.attach(source)
+        engine.connect(source, to: engine.mainMixerNode, format: format)
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: 128))
+        func rendered() throws -> [Float] {
+            #expect(try engine.renderOffline(128, to: buffer) == .success)
+            return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: 128))
+        }
+        try AudioOutput.start(engine, ring: ring)
+        write(0.25)
+        #expect(try rendered().last == 0.25)
+        for _ in 0..<blocks { write(0.5) }
+        engine.stop()
+        try AudioOutput.start(engine, ring: ring)
+        defer { engine.stop() }
+        #expect(try rendered().allSatisfy { $0 == 0 })
+        write(0.75)
+        #expect(try rendered().last == 0.75)
     }
 
     @Test func rejectedControllerRouteRendersSilenceAndDoesNotReplayQueuedSound() throws {

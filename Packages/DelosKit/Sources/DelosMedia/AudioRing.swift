@@ -1,3 +1,4 @@
+import Darwin
 import Synchronization
 
 /// The queue between the core's audio thread (which decodes and writes) and the audio engine's render thread (which
@@ -8,7 +9,7 @@ import Synchronization
 /// Latency stays bounded: before it reads, the reader skips the oldest samples beyond ``maxFrames`` (the network
 /// delivered a burst, or the device fell behind). When the ring is full because nothing reads (the engine stopped), a
 /// write keeps the frames that fit and drops the rest of its block. When the ring runs dry, the render thread gets
-/// silence.
+/// silence. An output that starts again leaves out what waited meanwhile (``dropQueued()``).
 public final class AudioRing: @unchecked Sendable {
     public let channels: Int
     /// The most frames kept; more are skipped from the oldest end. The block the output is about to take counts too, so a longer
@@ -20,8 +21,13 @@ public final class AudioRing: @unchecked Sendable {
     private let storage: UnsafeMutableBufferPointer<Float>
     /// Samples written so far; stored only by the writer.
     private let written = Atomic<Int>(0)
-    /// Samples read or skipped so far; stored only by the reader.
+    /// Samples read or skipped so far; stored only by the reader: whoever holds ``reading``.
     private let read = Atomic<Int>(0)
+    /// Held while the reader's side moves `read`: by the render callback, and by ``dropQueued()`` for an output that stands still.
+    private let reading = Atomic<Bool>(false)
+    /// The sample from which the output plays, zero or where ``dropQueued()`` left off: silence before the first sound is no gap. Belongs to
+    /// whoever holds ``reading``.
+    private var begin = 0
     private let submitted = Atomic<Int>(0)
     private let callbacks = Atomic<Int>(0)
     private let asked = Atomic<Int>(0)
@@ -81,6 +87,23 @@ public final class AudioRing: @unchecked Sendable {
         return frames == .max ? nil : frames
     }
 
+    /// Gives up what waits, on the reader's side, for an output that is about to start again: sound from before it stopped is not played
+    /// after it, and the writer has the whole ring again. Returns the frames given up.
+    ///
+    /// Called with the output stopped, but a callback of the stopped engine may still be on its way out. `read` has one owner at a time all
+    /// the same: the callback plays silence instead of waiting for this, and this waits for the callback, which only copies one block.
+    @discardableResult
+    func dropQueued() -> Int {
+        while reading.exchange(true, ordering: .acquiring) { sched_yield() }
+        defer { reading.store(false, ordering: .releasing) }
+        let written = self.written.load(ordering: .acquiring)
+        let waiting = written - read.load(ordering: .relaxed)
+        begin = written
+        read.store(written, ordering: .releasing)
+        lowest.store(.max, ordering: .relaxed)
+        return waiting / channels
+    }
+
     /// Appends interleaved samples (a multiple of `channels` values). Only one thread writes.
     public func write(_ samples: UnsafeBufferPointer<Float>) {
         submitted.wrappingAdd(samples.count, ordering: .relaxed)
@@ -103,6 +126,11 @@ public final class AudioRing: @unchecked Sendable {
     @discardableResult
     public func read(into output: UnsafeMutableBufferPointer<Float>) -> Int {
         guard let destination = output.baseAddress else { return 0 }
+        guard !reading.exchange(true, ordering: .acquiring) else {
+            output.update(repeating: 0)
+            return 0
+        }
+        defer { reading.store(false, ordering: .releasing) }
         let capacity = storage.count
         let written = self.written.load(ordering: .acquiring)
         var read = self.read.load(ordering: .relaxed)
@@ -112,14 +140,14 @@ public final class AudioRing: @unchecked Sendable {
             read += stale
         }
         let count = min(output.count - output.count % channels, written - read)
-        if written > 0 && count < output.count - output.count % channels { underruns.wrappingAdd(1, ordering: .relaxed) }
+        if written > begin && count < output.count - output.count % channels { underruns.wrappingAdd(1, ordering: .relaxed) }
         let start = read % capacity
         let first = min(count, capacity - start)
         destination.update(from: storage.baseAddress! + start, count: first)
         (destination + first).update(from: storage.baseAddress!, count: count - first)
         (destination + count).update(repeating: 0, count: output.count - count)
         self.read.store(read + count, ordering: .releasing)
-        if written > 0 { lowest.min((written - read - count) / channels, ordering: .relaxed) }
+        if written > begin { lowest.min((written - read - count) / channels, ordering: .relaxed) }
         return count
     }
 }

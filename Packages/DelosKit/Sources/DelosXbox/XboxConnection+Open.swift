@@ -14,6 +14,7 @@ extension XboxConnection {
         let video = VideoOutput(renderer: watchdog, supportedFormats: .h264)
         video.configure(bitrateKbps: XboxStreamSettings.of(prefs, metered: metered).bitsPerSecond / 1000)
         let audio = AudioOutput(managesAudioSession: managesAudioSession, avoidsDualSenseOutput: avoidsDualSenseOutput)
+        audio.whenNetworkPauses { [weak listener] in listener?.networkPauses() }
         let counters = XboxCounters { await renderer.cumulativeCounters() }
         let parts = Parts(http: service.http, tokens: { service.tokens }, store: service.store, clock: SystemXboxClock(), log: service.log,
                           transports: NativeXboxTransport.factory, decoder: XboxVideoOutput(video), speaker: XboxAudioOutput(audio: audio),

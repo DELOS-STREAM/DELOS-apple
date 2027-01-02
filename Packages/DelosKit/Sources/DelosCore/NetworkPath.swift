@@ -4,17 +4,22 @@ import Network
 /// Whether the network in use costs by the byte (`ConnectivityManager.isActiveNetworkMetered` of Android): an expensive
 /// path (cellular, a personal hotspot) or one in Low Data Mode.
 public enum NetworkPath {
-    public static func isMetered() async -> Bool {
+    public static func isMetered() async -> Bool { await current { $0.isExpensive || $0.isConstrained } }
+
+    /// Whether this device is on Wi-Fi now, a cable or mobile data not in use.
+    public static func isWiFi() async -> Bool { await current { $0.usesInterfaceType(.wifi) && !$0.usesInterfaceType(.wiredEthernet) } }
+
+    private static func current(_ read: @escaping @Sendable (NWPath) -> Bool) async -> Bool {
         let monitor = NWPathMonitor()
-        let metered = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+        let answer = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             let once = OnceFlag()
             monitor.pathUpdateHandler = { path in
-                if once.take() { continuation.resume(returning: path.isExpensive || path.isConstrained) }
+                if once.take() { continuation.resume(returning: read(path)) }
             }
-            monitor.start(queue: DispatchQueue(label: "io.github.meitoncz.delos.metered"))
+            monitor.start(queue: DispatchQueue(label: "io.github.meitoncz.delos.path"))
         }
         monitor.cancel()
-        return metered
+        return answer
     }
 }
 

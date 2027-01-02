@@ -127,7 +127,7 @@ import Testing
         pipeline.setUpscaler(UpscalerSettings(enabled: true, mode: .sharpen, sharpness: 80))
         clock.set(1.03)
         pipeline.tick(RefreshTick(presentation: 1.04, refresh: 1.0 / 60, drawable: nil))
-        #expect(pipeline.upscalerStatus == .on(.pearl))
+        #expect(pipeline.upscalerStatus == .on(.sharpen))
         clock.set(1.05)
         #expect(pipeline.enqueue(try stream.sample(1), completeAt: nil))
         pipeline.waitForDecodes()

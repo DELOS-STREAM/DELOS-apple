@@ -237,6 +237,7 @@ public final class MetalRenderer: VideoRenderer {
         }
         pipeline.setVRR(plan.vrr)
         // The host streams the plan's rate (Cap FPS at the refresh rate the display really runs): pace at it
+        pipeline.repace(plan.pacing)
         pipeline.retime(fps: Int(plan.streamFrameRate.rounded()))
         pipeline.setLinkFrameRate(plan.surfaceFrameRate)
         ticker.replace(with: refreshes(at: plan.surfaceFrameRate, on: display))
@@ -278,19 +279,16 @@ public final class MetalRenderer: VideoRenderer {
 /// Timed-present variants are not supported for display-link drawables.
 final class MetalDisplayLinkTicker: NSObject, CAMetalDisplayLinkDelegate, RefreshTicking, @unchecked Sendable {
     private let handler: @Sendable (RefreshTick) -> Void
-    private let nominal: Double
     private let frameRate: Float
     private nonisolated(unsafe) let layer: CAMetalLayer
     private let thread = RefreshThread()
-    private var lastPresentation: Double?
-    private var refresh: Double
+    private var measure: RefreshMeasure
 
     init(layer: CAMetalLayer, frameRate: Double, handler: @escaping @Sendable (RefreshTick) -> Void) {
         self.layer = layer
         self.handler = handler
         self.frameRate = Float(max(frameRate, 1))
-        nominal = 1 / max(frameRate, 1)
-        refresh = nominal
+        measure = RefreshMeasure(nominal: 1 / max(frameRate, 1))
     }
 
     func start() {
@@ -313,12 +311,7 @@ final class MetalDisplayLinkTicker: NSObject, CAMetalDisplayLinkDelegate, Refres
     func metalDisplayLink(_ link: CAMetalDisplayLink, needsUpdate update: CAMetalDisplayLink.Update) {
         thread.callback {
             let presentation = update.targetPresentationTimestamp
-            if let last = lastPresentation {
-                let delta = presentation - last
-                // A missing callback multiplies the delta; retain the nominal refresh in that case.
-                if delta > 0.5 * nominal, delta < 1.5 * nominal { refresh = delta }
-            }
-            lastPresentation = presentation
+            let refresh = measure.next(presentation)
             handler(RefreshTick(
                 presentation: presentation, refresh: refresh, drawable: update.drawable, deadline: update.targetTimestamp))
         }

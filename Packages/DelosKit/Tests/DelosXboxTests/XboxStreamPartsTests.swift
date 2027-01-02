@@ -176,9 +176,9 @@ extension XboxTests {
     struct SoundTests {
         private final class Speaker: XboxSpeaker, @unchecked Sendable {
             let calls = Box<[String]>([])
-            let opens: Bool
-            init(opens: Bool = true) { self.opens = opens }
-            func open(samples: Int, swapChannels: Bool) -> Bool { calls.value += ["open \(samples)\(swapChannels ? " swapped" : "")"]; return opens }
+            let opens: Box<Bool>
+            init(opens: Bool = true) { self.opens = Box(opens) }
+            func open(samples: Int, swapChannels: Bool) -> Bool { calls.value += ["open \(samples)\(swapChannels ? " swapped" : "")"]; return opens.value }
             func received() { calls.value += ["received"] }
             let held = Box<[Int]>([])
             func hold(keepMs: Int, atMostMs: Int) -> Int { held.value = [keepMs, atMostMs]; return atMostMs + 5 }
@@ -218,20 +218,30 @@ extension XboxTests {
             func offered() { (0..<5).forEach { offer(sound, $0) }; sound.settle() }
             offered()
             #expect(lines.all == ["sound: no output"], "not at every packet")
-            for n in 1...20 { time.value = Int64(n) * 3_000; offered() }
-            #expect(busy.calls.value.count == 10, "and not for ever")
+            for n in 1...9 { time.value = Int64(n) * 3_000; offered() }
+            #expect(busy.calls.value.count == 10)
+            time.value += 29_000
+            offered()
+            #expect(busy.calls.value.count == 10, "then not so often")
+            time.value += 1_000
+            busy.opens.value = true
+            offered()
             sound.close()
-            #expect(!busy.calls.value.contains("close"))
+            #expect(busy.calls.value.filter { $0 != "received" } == Array(repeating: "open 960", count: 11) + ["play 0", "play 1", "play 2", "play 3", "play 4", "close"],
+                    "but as long as the stream plays")
         }
 
-        @Test func anUnreadablePacketOnlyLeavesTheSoundOut() {
+        /// A packet of a code that counts its frames, without the count, and an empty one: they tell no length, the next one does.
+        @Test func anUnreadablePacketOnlyLeavesItselfOut() {
             let speaker = Speaker()
             let sound = XboxSound(speaker, prefs, lines.log)
-            [UInt8]().withUnsafeBufferPointer { sound.offer($0, 1) }
+            for packet in [[3], []] as [[UInt8]] { packet.withUnsafeBufferPointer { sound.offer($0, 1) } }
+            sound.settle()
+            #expect(lines.all == ["sound: unreadable packet"], "once")
+            #expect(speaker.calls.value == [])
             offer(sound, 2)
             sound.close()
-            #expect(lines.all == ["sound: unreadable packet"])
-            #expect(speaker.calls.value == [])
+            #expect(speaker.calls.value == ["open 960", "received", "play 2", "close"])
         }
     }
 }

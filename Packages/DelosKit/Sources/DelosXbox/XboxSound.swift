@@ -59,6 +59,8 @@ final class XboxSound: @unchecked Sendable {
     /// An output that cannot be set up now (another app holds it, a device just changed) is tried again.
     private var tries = 0
     private var againAt: Int64 = 0
+    /// The log names the first packet that tells no length; the next one may.
+    private var unreadable = false
     private var closed = false
 
     init(_ speaker: any XboxSpeaker, _ prefs: UserDefaults, _ log: XboxLog, internet: Bool = false, now: @escaping @Sendable () -> Int64 = { SystemXboxClock().now() }) {
@@ -83,16 +85,16 @@ final class XboxSound: @unchecked Sendable {
     private func hold(_ jitter: ConsoleAudioJitter) -> Int { speaker.hold(keepMs: jitter.startFrames * frameMs, atMostMs: jitter.heldMs(frameMs: frameMs)) }
 
     private func open(_ packet: [UInt8]) {
-        guard !closed, tries < Self.maxTries, now() >= againAt else { return }
+        guard !closed, now() >= againAt else { return }
         guard let samples = Self.samples(packet) else {
-            log.line("sound: unreadable packet")
-            tries = Self.maxTries
+            if !unreadable { log.line("sound: unreadable packet") }
+            unreadable = true
             return
         }
         guard speaker.open(samples: samples, swapChannels: XboxPrefs.flag(prefs, "ps_swap_channels", false)) else {
             log.line("sound: no output")
             tries += 1
-            againAt = now() + Self.againMs
+            againAt = now() + (tries < Self.manyTries ? Self.againMs : Self.laterMs)
             return
         }
         frameMs = max(1, samples * 1000 / Self.rate)
@@ -115,8 +117,10 @@ final class XboxSound: @unchecked Sendable {
     }
 
     static let rate = 48_000
-    private static let maxTries = 10
+    private static let manyTries = 10
     private static let againMs: Int64 = 3_000
+    /// After ``manyTries`` of them: another app may hold the output for long.
+    private static let laterMs: Int64 = 30_000
 
     /// The samples per channel in an Opus `packet` at 48 kHz (RFC 6716, 3.1); nil for an empty or impossible one.
     static func samples(_ packet: [UInt8]) -> Int? {

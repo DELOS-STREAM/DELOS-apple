@@ -125,6 +125,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
         var presentationWidth: Int
         var presentationHeight: Int
         var level: Int
+        var net: PearlNet
         var sharpness: Int
         var format: MTLPixelFormat
         /// Sharpen only at the picture's own size: the kept picture is the converted one, and each drawing sharpens it into
@@ -327,7 +328,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
         let key = UpscaleKey(
             sequence: request.sequence, mode: mode, presentationWidth: geometry.presentationWidth,
             presentationHeight: geometry.presentationHeight, level: settings.supersamplingLevel,
-            sharpness: settings.sharpness, format: format, sharpensIntoTarget: sharpensIntoTarget)
+            net: settings.net, sharpness: settings.sharpness, format: format, sharpensIntoTarget: sharpensIntoTarget)
         let sharpness = Float(settings.effectiveSharpness) / 100
         let report: UpscaleReport
         let picture: UpscaledPicture

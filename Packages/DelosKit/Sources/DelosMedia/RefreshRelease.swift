@@ -53,14 +53,17 @@ struct RefreshRelease: Sendable {
         }
     }
 
-    /// Android `RefreshRelease.java:93–129`: retain the exact cadence between refresh slots.
-    mutating func target(now: Int64, grid: Int64, deadline: Int64, period: Int64, frameInterval: Int64)
+    /// Android `RefreshRelease.java:93–129`: retain the exact cadence between refresh slots. `arrived`: when the frame really came,
+    /// if `now` was moved to the refresh that decides; how far ahead it is counts from the first refresh it could have made, as on
+    /// Android, which decides at the arrival. Counted from the later one, a burst left the picture a refresh late for good.
+    mutating func target(now: Int64, grid: Int64, deadline: Int64, period: Int64, frameInterval: Int64, arrived: Int64? = nil)
         -> (time: Int64, replaces: Bool) {
         func floorDiv(_ value: Int64) -> Int64 {
             let quotient = value / period
             return value % period < 0 ? quotient - 1 : quotient
         }
         let next = grid - floorDiv(min(deadline, grid) - now) * period
+        let first = arrived.map { min(next, grid - floorDiv(min(deadline, grid) - $0) * period) } ?? next
         let waiting = lastTarget.map { $0 > next - period / 2 } ?? false
         let target: Int64
         let desired = cadence + frameInterval
@@ -68,7 +71,7 @@ struct RefreshRelease: Sendable {
             let slot = grid + floorDiv(desired - grid + period / 2) * period
             if slot < next {
                 target = next
-            } else if slot - next > frameInterval + period / 2 {
+            } else if slot - first > frameInterval + period / 2 {
                 target = waiting ? lastTarget : next
             } else {
                 target = slot

@@ -44,6 +44,13 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     private var keptSoundMs = 0
     /// The most the source may hold in the ring (``keepSound(ms:atMost:)``).
     private let heldSoundMs = Atomic<Int>(0)
+    /// The same for a network that pauses again and again; `stalls` belongs to the thread that decodes.
+    private let stalledSoundMs = Atomic<Int>(0)
+    private var stalls = AudioStalls()
+    private var toldPauses = false
+    /// Called once, from the thread that decodes, when the network turns out to pause again and again (``AudioStalls``).
+    private let onPauses = Mutex<(@Sendable () -> Void)?>(nil)
+    public func whenNetworkPauses(_ tell: @escaping @Sendable () -> Void) { onPauses.withLock { $0 = tell } }
     private var engine: AVAudioEngine?
     /// The system renderer of a surround stream (``AudioRendererPath/system``); it stays allocated after a fallback to the
     /// engine, which ``usesSystem`` marks for the decoder thread.
@@ -152,6 +159,15 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         engine.attach(source)
         routeOutput(of: engine, channels: ring.channels, spatial: spatial)
         return engine
+    }
+
+    /// Starts the stopped [engine] with the sound of now: what the ring kept from before (an interruption, minutes in which the system renderer
+    /// played) is left out, and the sound that comes while the engine starts is its buffer, as at the stream's first start, which finds the ring
+    /// empty.
+    static func start(_ engine: AVAudioEngine, ring: AudioRing) throws {
+        let old = ring.dropQueued()
+        if old > 0 { DiagLog.i("Audio", "Left out \(old) frames that waited while the engine stood still") }
+        try engine.start()
     }
 
     /// Gives the stream's speakers to the output (Android's `AudioTrack` with `CHANNEL_OUT_5POINT1` or
@@ -305,7 +321,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                 #if os(macOS)
                 MacAudioDevice.setBlock(of: engine, seconds: self.ioBuffer.load(ordering: .relaxed).seconds)
                 #endif
-                try engine.start()
+                try Self.start(engine, ring: ring)
                 return engine.isRunning
             } catch {
                 DiagLog.e("Audio", "Audio engine start failed: \(error)")
@@ -349,7 +365,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                 #if os(macOS)
                 MacAudioDevice.setBlock(of: engine, seconds: self.ioBuffer.load(ordering: .relaxed).seconds)
                 #endif
-                try engine.start()
+                try Self.start(engine, ring: ring)
                 DiagLog.i("Audio", "Rebuilt audio engine and source node")
                 return engine.isRunning
             } catch {
@@ -440,7 +456,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                         if self.ioWatch.misses(at: DispatchTime.now().uptimeNanoseconds, askedFrames: ring.askedFrames, sampleRate: self.sampleRate),
                            let longer = buffer.longer {
                             self.ioBuffer.store(longer, ordering: .relaxed)
-                            ring.keep(frames: longer.ringFrames(sampleRate: self.sampleRate, held: self.heldSoundMs.load(ordering: .relaxed)))
+                            ring.keep(frames: longer.ringFrames(sampleRate: self.sampleRate, held: self.mostSoundMs))
                             #if os(macOS)
                             // A running engine keeps its block: it takes the longer one as it starts again
                             restarter.handle(.configurationChange)
@@ -487,6 +503,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         let channels = ring.channels
         let scratch = UnsafeMutableBufferPointer<Float>.allocate(capacity: maxFrames * channels)
         let holder = ScratchHolder(scratch)
+        let silent = StreamAb.silent
         return { _, _, frameCount, buffers -> OSStatus in
             ring.renderCallback(frames: Int(frameCount))
             let list = UnsafeMutableAudioBufferListPointer(buffers)
@@ -494,7 +511,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             let interleaved = UnsafeMutableBufferPointer(rebasing: holder.buffer[0..<(frames * channels)])
             let count = ring.read(into: interleaved)
             // Still drain the ring while muted: escaping a USB route must not replay stale game sound.
-            let muted = gate?.isMuted == true
+            let muted = silent || gate?.isMuted == true
             for (channel, buffer) in list.enumerated() where channel < channels {
                 guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
                 for frame in 0..<frames {
@@ -599,14 +616,32 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         keptSoundMs = ms
         heldSoundMs.store(atMost, ordering: .relaxed)
         // With every packet: a longer I/O buffer raises the limit from another thread
-        let frames = ioBuffer.load(ordering: .relaxed).ringFrames(sampleRate: sampleRate, held: atMost)
+        return keepMost() * 1000 / sampleRate
+    }
+
+    /// The most sound the ring holds for the source and for a network that pauses again and again (``AudioStalls``).
+    private var mostSoundMs: Int { max(heldSoundMs.load(ordering: .relaxed), stalledSoundMs.load(ordering: .relaxed)) }
+
+    @discardableResult
+    private func keepMost() -> Int {
+        let frames = ioBuffer.load(ordering: .relaxed).ringFrames(sampleRate: sampleRate, held: mostSoundMs)
         ring?.keep(frames: frames)
-        return frames * 1000 / sampleRate
+        return frames
     }
 
     public func decodeAndPlay(_ packet: UnsafeRawBufferPointer?, countUnit: Bool) {
         guard let ring, let decoding else { return }
         if countUnit { ring.receiveUnit() }
+        if stalls.isRegular, !toldPauses {
+            toldPauses = true
+            onPauses.withLock { $0 }?()
+        }
+        if stalls.packet(nowMs: Int(DispatchTime.now().uptimeNanoseconds / 1_000_000)) {
+            // Room for the whole burst on top of what is kept
+            stalledSoundMs.store(stalls.reserveMs > 0 ? stalls.reserveMs + 20 : 0, ordering: .relaxed)
+            keepMost()
+            DiagLog.i("Audio", stalls.reserveMs > 0 ? "The network pauses again and again: \(stalls.reserveMs) ms of sound are kept waiting" : "The network is steady again")
+        }
         let frames = decoding.pcm.withUnsafeMutableBufferPointer { out in
             (try? decoding.decoder.decode(packet, into: out)) ?? 0
         }
@@ -617,13 +652,13 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         }
         if usesSystem.load(ordering: .acquiring), let system {
             // Straight to the renderer as soon as it is decoded; muted on a rejected DualSense route as the engine is
-            let muted = outputGate?.isMuted == true
+            let muted = StreamAb.silent || outputGate?.isMuted == true
             decoding.pcm.withUnsafeMutableBufferPointer { system.enqueue(UnsafeMutableBufferPointer(rebasing: $0.prefix(frames * ring.channels)), muted: muted) }
             return
         }
         let lowest = ring.takeLowestFrames()
         // One block of the output and 5 ms of the network's jitter stay, or what the source asked for
-        catchUp?.keepMs = Float(max(5 + ioBuffer.load(ordering: .relaxed).rawValue, keptSoundMs))
+        catchUp?.keepMs = Float(max(5 + ioBuffer.load(ordering: .relaxed).rawValue, keptSoundMs, stalls.reserveMs))
         decoding.pcm.withUnsafeMutableBufferPointer {
             let samples = UnsafeMutableBufferPointer(rebasing: $0.prefix(frames * ring.channels))
             let played = catchUp?.play(samples, backlogMs: lowest.map { Float($0) * 1000 / Float(sampleRate) }, ranDry: lowest == 0,

@@ -164,6 +164,14 @@ final class MetalPipeline: @unchecked Sendable {
         /// How many refreshes DELOS Tide's anchor waits, from the GPU time of the pictures before.
         var anchorPacer = TideAnchorPacer()
         var generationRedraw = false
+        /// The newest picture came again with a changed detail (``FramePictureCadence/Kind/update``): it is drawn once no step of
+        /// DELOS Tide is left (DelosOutput.java:962).
+        var updateRedraw = false
+        /// The upscaler's settings changed: the last picture is drawn again even without a new frame (a paused game).
+        var upscalerRedraw = false
+        /// A picture waits for a drawable of its colours (``MetalPipeline/waitsForFormat(_:_:waited:)``), and the refreshes so far.
+        var formatRedraw = false
+        var formatWaits = 0
         /// DELOS Tide was set while the stream runs: the drawer's own frames are forgotten before the first drawing
         /// planned with the new settings (``MetalPipeline/setFrameGeneration(_:)``).
         var generationReset = false
@@ -379,7 +387,12 @@ final class MetalPipeline: @unchecked Sendable {
     /// Balanced (DELOS-android #173's presentation), Fast V-Sync and Lowest latency: with no frame waiting at the callback,
     /// the refresh takes the next frame due before its latest drawing time, as Android's compositor latches the newest
     /// frame just before the refresh.
-    private let parks: Bool
+    private var parks: Bool { parking.load(ordering: .acquiring) }
+    private let parking: Atomic<Bool>
+    private let legacyPacing: Bool
+    private let followsArrivalRate: Bool
+    /// The mode the queue runs; under the drawing lock.
+    private nonisolated(unsafe) var pacing: FramePacing
     /// The per-frame figures of the A/B measurement (``StreamAb``) and of the statistics overlay (#162): always kept, a
     /// few assignments under one lock per frame (Android starts them with the overlay, `setLiveStatsEnabled`).
     let abFrames: AbFrames
@@ -398,8 +411,10 @@ final class MetalPipeline: @unchecked Sendable {
         self.clock = clock
         self.perf = perf
         self.probe = probe
-        parks = pacing == .phaseLock || pacing == .fastVSync || pacing == .lowestLatency
-            || (pacing == .balanced && !ab.legacyPacing)
+        parking = Atomic(Self.parks(pacing, legacy: ab.legacyPacing))
+        legacyPacing = ab.legacyPacing
+        followsArrivalRate = options.followsArrivalRate
+        self.pacing = pacing
         topAligned = options.topAligned
         abFrames = AbFrames(pacing: pacing, legacyPacing: ab.legacyPacing, fps: fps)
         state = Mutex(State(
@@ -466,6 +481,7 @@ final class MetalPipeline: @unchecked Sendable {
     func setUpscaler(_ settings: UpscalerSettings) {
         state.withLock { s in
             if settings.enabled, !s.upscaler.enabled { s.upscalerFailed = false; s.upscalerFailures = 0 }
+            if s.upscaler != settings { s.upscalerRedraw = true }
             s.upscaler = settings
         }
     }
@@ -514,6 +530,21 @@ final class MetalPipeline: @unchecked Sendable {
 
     func setVRR(_ active: Bool) {
         state.withLock { $0.vrr = active }
+    }
+
+    private static func parks(_ pacing: FramePacing, legacy: Bool) -> Bool {
+        pacing == .phaseLock || pacing == .fastVSync || pacing == .lowestLatency || (pacing == .balanced && !legacy)
+    }
+
+    /// The plan's pacing mode for the display (DelosStreamActivity.java:1461): Balanced in place of Balanced with FPS limit when the
+    /// stream is faster than the display, which would show every frame in turn and stay its whole queue behind.
+    func repace(_ pacing: FramePacing) {
+        drawing.lock()
+        defer { drawing.unlock() }
+        guard pacing != self.pacing else { return }
+        self.pacing = pacing
+        state.withLock { $0.queue = $0.queue.repaced(pacing, legacy: legacyPacing, followsArrivalRate: followsArrivalRate) }
+        parking.store(Self.parks(pacing, legacy: legacyPacing), ordering: .releasing)
     }
 
     func retime(fps: Int) {
@@ -572,12 +603,13 @@ final class MetalPipeline: @unchecked Sendable {
         let now = clock()
         let generation = state.withLock { $0.frameGeneration.enabled }
         var pairError: Int?
-        let unique = !generation || pictureCadence.withLock {
-            if $0 == nil { $0 = FramePictureCadence() }
-            let unique = $0!.isNew(frame.pixelBuffer)
-            pairError = $0!.error
-            return unique
+        let kind = !generation ? .picture : pictureCadence.withLock { cadence -> FramePictureCadence.Kind in
+            if cadence == nil { cadence = FramePictureCadence() }
+            let kind = cadence!.classify(frame.pixelBuffer)
+            pairError = cadence!.error
+            return kind
         }
+        let unique = kind == .picture
         let overflowed = state.withLock { s -> Int? in
             guard s.accepting else { return nil }
             let dropped = s.queue.counters.dropped, paced = s.queue.pacedFPS
@@ -587,6 +619,14 @@ final class MetalPipeline: @unchecked Sendable {
                     source: frame.sourceTime,
                     enqueued: frame.handedSeconds.map { now - $0 })
                 if s.queue.pacedFPS != paced { abFrames.setStreamFPS(s.queue.pacedFPS) }
+            } else if kind == .update {
+                // The newest picture itself with a changed detail: no new picture for the plan, whose times stay
+                let sequence = s.decoded
+                func update(_ newest: inout NumberedFrame) { newest.frame = frame; newest.sequence = sequence }
+                if !s.queue.changeNewest(update), s.lastFrame != nil {
+                    update(&s.lastFrame!)
+                    s.updateRedraw = true
+                }
             }
             s.decoded += 1
             s.decodeSeconds += frame.decodeSeconds
@@ -888,6 +928,9 @@ final class MetalPipeline: @unchecked Sendable {
                 s.posedOnScreen = pose != nil
                 s.scaleModeRedraw = false
                 s.ambientRedraw = false
+                s.upscalerRedraw = false
+                s.updateRedraw = false
+                s.formatRedraw = false
                 return (step, Work(
                     frame: taken.frame, due: taken.due, pose: pose, scaleMode: s.scaleMode, upscale: upscale(taken.frame),
                     generation: generation, ambient: ambient(taken.frame), resetsGeneration: s.takeGenerationReset()))
@@ -898,9 +941,14 @@ final class MetalPipeline: @unchecked Sendable {
             if let step = tideStep(last) { return (nil, step) }
             let resized = size.map { $0 != s.lastDrawnSize } ?? false
             let upscalerChanged = upscaling != (s.upscaledOnScreen != nil)
+            // A changed detail never comes before a step of DELOS Tide that is still to be shown
+            let updated = s.updateRedraw && !(s.frameGeneration.enabled && s.tide.hasStep)
             guard resized || pose != nil || s.posedOnScreen || upscalerChanged || s.generationRedraw || s.scaleModeRedraw
-                    || s.ambientRedraw || s.ambientMoving
+                    || s.ambientRedraw || s.ambientMoving || s.upscalerRedraw || updated || s.formatRedraw
             else { return (nil, nil) }
+            s.upscalerRedraw = false
+            s.updateRedraw = false
+            s.formatRedraw = false
             s.generationRedraw = false
             s.scaleModeRedraw = false
             s.ambientRedraw = false
@@ -942,6 +990,14 @@ final class MetalPipeline: @unchecked Sendable {
         state.withLock { $0.arrival = nil }
     }
 
+    /// HDR went on or off: the layer takes the new colours on the main thread, and a drawable of the old ones would show this picture grey
+    /// or far too bright. The refresh keeps the picture before, for ``formatPatience`` refreshes at most.
+    static func waitsForFormat(_ format: MTLPixelFormat, _ conversion: ColorConversion, waited: Int) -> Bool {
+        format != LayerRetagger.drawableFormat(conversion) && waited < formatPatience
+    }
+
+    static let formatPatience = 30
+
     private func draw(_ work: Work, tick: RefreshTick, now: Double) {
         // Under the drawing lock, before anything can return: a failed drawing still leaves the drawer reset
         if work.resetsGeneration { drawer.resetFrameGeneration() }
@@ -957,6 +1013,21 @@ final class MetalPipeline: @unchecked Sendable {
             return s.lastConversion != conversion || s.lastHDRInfo != hdrInfo
         }
         if changed { observers.withLock { $0 }.conversion?(conversion, hdrInfo) }
+        if let drawable = tick.drawable {
+            let waits = state.withLock { s -> Bool in
+                guard Self.waitsForFormat(drawable.texture.pixelFormat, conversion, waited: s.formatWaits) else {
+                    s.formatWaits = 0
+                    return false
+                }
+                s.formatWaits += 1
+                s.formatRedraw = true
+                // DELOS Tide has no picture of this drawing: the pair starts over
+                s.tide.reset()
+                s.generationReset = true
+                return true
+            }
+            guard !waits else { return }
+        }
         let sink = tick.sink
         if let sink, !sink.drawsOnGPU(effect: needsEffect(work), now: now) {
             handOver(work, to: sink, tick: tick, now: now)

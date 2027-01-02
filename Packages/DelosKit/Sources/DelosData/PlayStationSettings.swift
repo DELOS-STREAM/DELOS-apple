@@ -200,6 +200,9 @@ public final class PlayStationSettings {
         set { set("seekbar_bitrate_kbps", min(max(newValue, 2000), maximumBitrateKbps)) }
     }
     public var microphone: Bool { get { bool("ps_microphone") } set { set("ps_microphone", newValue) } }
+    /// Whether a stream sends the microphone and its row is on: the console hears nothing without the system's permission, which the player
+    /// can take back at any time; the choice itself stays (Android PsSettingsLogic.microphoneOn).
+    public func microphoneOn(permitted: Bool) -> Bool { permitted && microphone }
     public var gyroAim: String { get { string("ps_gyro_aim") } set { set("ps_gyro_aim", newValue) } }
     public var gyroHorizontal: Int { get { min(max(integer("ps_gyro_aim_h"), 25), 300) } set { set("ps_gyro_aim_h", min(max(newValue, 25), 300)) } }
     public var gyroVertical: Int { get { min(max(integer("ps_gyro_aim_v"), 25), 300) } set { set("ps_gyro_aim_v", min(max(newValue, 25), 300)) } }

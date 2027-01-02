@@ -20,6 +20,18 @@ public enum StreamAb {
     public static let framePacingKey = "ab_frame_pacing"
     public static let secondsKey = "ab_seconds"
 
+    #if DEBUG
+    /// `-ab_link <art://launch?…>`, a launch argument only: the shell opens this link itself, without the security prompt, so a
+    /// measurement starts on a device nobody touches. A link from outside never gets this way.
+    public static let launchLink = ProcessInfo.processInfo.arguments.contains("-ab_link")
+        ? UserDefaults.standard.string(forKey: "ab_link").flatMap { URL(string: $0) } : nil
+    /// `-ab_silent YES`: the stream's sound is decoded, queued and timed as ever, and played as silence.
+    public static let silent = UserDefaults.standard.bool(forKey: "ab_silent")
+    #else
+    public static let launchLink: URL? = nil
+    public static let silent = false
+    #endif
+
     /// What the switches ask for; `framePacing` nil keeps the stored setting.
     public struct Config: Equatable, Sendable {
         public var armed: Bool

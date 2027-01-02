@@ -70,6 +70,12 @@ package protocol XboxConnectionListener: AnyObject, Sendable {
     func motionWanted(rateHz: UInt16)
     /// The decoder refused `mode`: the next smaller one to try, or nil.
     func lowerVideoMode(_ mode: XboxVideoMode) -> XboxVideoMode?
+    /// The network pauses again and again (``AudioStalls``); called once, from the thread that decodes the sound.
+    func networkPauses()
+}
+
+extension XboxConnectionListener {
+    package func networkPauses() {}
 }
 
 /// A stream from an XBOX console, or of a title of XBOX's cloud (XboxConnection.kt): the same decoder, upscalers, pacing, overlay and controller
