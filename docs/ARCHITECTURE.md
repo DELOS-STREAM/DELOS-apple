@@ -3152,12 +3152,16 @@ each twice, and folded and measured every text on the main thread, again at ever
   Space, Delete and Clear, then a result at a time, never while the focus or a finger moves. Opened before it is ready, it shows as soon as
   everything in view is there, whole, and the presses that came meanwhile follow (a Mac makes the rest at once). 0.7 s after it closed it goes
   back to its start, without a query. Another window size drops the unseen views.
-- **The root does not read the search either**: the top bar (`Navigator.settingsSearch`), the side menu's edge and `ModalFocus` read it in views
+- **The root does not read the search either**: the top bar (`ScreenChrome.settingsSearch`), the side menu's edge and `ModalFocus` read it in views
   of their own.
 - **A layer draws nothing under it.** What the root does under an open menu (the blur, the still focus border, the progress pill) reads it in
   `ShellLevelBlur` and its neighbours. Only tvOS tells the items whose focus is modal, for its focus engine; elsewhere an item asks
   (`Layers.modalFocus`) as the pointer gets to it. The covers beside a game's menu dim in `CoverDim`, those in view alone. Before, a menu over 64
   games drew every cover twice as it opened and as it closed (iPhone simulator, debug build: 115 to 135 ms each, now 42 to 53 and 25).
+- **Game info draws no cover either.** The open overview lives in `HomeSight`; the covers in view (`CoverDescent`), the info block (`InfoLift`) and the
+  artwork that may play read it there, and the root reads only the parts of `ScreenChrome` it needs. The page's sections come one in a frame after
+  the landing (`OverviewPart`; iPhone Duo and the Mac: at once). In the same simulator the longest turn of the opening went from 102 ms to 32 to 38,
+  of the landing from 125 to 20, of the closing from 98 to about 40.
 - **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured,
   before its views and again after a change. A letter then only looks for bytes.
 - **Only the results around the view exist** (`RowWindow`): those in view and three more on each side, up to six that just left, and three

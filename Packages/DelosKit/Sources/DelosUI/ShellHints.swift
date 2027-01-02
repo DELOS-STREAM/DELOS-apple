@@ -44,23 +44,31 @@ struct ScreenHints: Equatable, Sendable {
     #endif
 }
 
-/// What the shell around a screen (its bars, its backdrop) takes from the screen's hints: what is open on it.
-struct ScreenChrome: Equatable, Sendable {
-    let overview: Bool
+/// What the shell around a screen (its bars, its backdrop) takes from the screen's hints: what is open on it. Each part is observed by itself: Game
+/// info opens without the root, which reads others of them.
+@MainActor @Observable
+final class ScreenChrome {
+    private(set) var settingsSearch = false
+    private(set) var overview = false
     /// The overview's viewer is open, and its overlay shows.
-    let viewer: Bool
-    let viewerControls: Bool
-    let playStationPairing: Bool
-    let sheetOpen: Bool
-    let streamResult: Bool
+    private(set) var viewer = false
+    private(set) var viewerControls = true
+    private(set) var playStationPairing = false
+    private(set) var sheetOpen = false
+    private(set) var streamResult = false
 
-    init(_ hints: ScreenHints) {
-        overview = hints.overview
-        viewer = hints.overviewViewer != nil
-        viewerControls = hints.overviewViewerControlsVisible
-        playStationPairing = hints.playStationPairing
-        sheetOpen = hints.sheetOpen
-        streamResult = hints.streamResult
+    /// Something open inside the screen takes Back, so the arrow is there though the screen itself may have nowhere to go back to.
+    var capturesBack: Bool { settingsSearch || overview || playStationPairing }
+
+    func take(_ hints: ScreenHints) {
+        func set(_ part: ReferenceWritableKeyPath<ScreenChrome, Bool>, _ now: Bool) { if self[keyPath: part] != now { self[keyPath: part] = now } }
+        set(\.settingsSearch, hints.settingsSearch)
+        set(\.overview, hints.overview)
+        set(\.viewer, hints.overviewViewer != nil)
+        set(\.viewerControls, hints.overviewViewerControlsVisible)
+        set(\.playStationPairing, hints.playStationPairing)
+        set(\.sheetOpen, hints.sheetOpen)
+        set(\.streamResult, hints.streamResult)
     }
 }
 
