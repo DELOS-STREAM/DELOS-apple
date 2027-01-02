@@ -13,8 +13,8 @@ keeps the mark as large in the icon as on Android.
   tinted is Android's monochrome layer in white on black, which the system colours.
 - macOS: Apple's template: an 824 px continuous-corner square (radius 185.4) centred in 1024 px with its drop shadow
   (28 px blur, 12 px down, 50 % black), drawn at each of the ten sizes.
-- tvOS: the layered icons and the Top Shelf images are artwork (the island scene with the sun and moon of the mark,
-  approved by the owner 2026-12-03), kept as PNG masters in tools/icon/tvos/ and copied into the catalog as they are.
+- tvOS: the layered icons and the Top Shelf images are artwork (the landscape of the launch film, the flat logo in front,
+  approved by the owner 2027-01-02), kept as PNG masters in tools/icon/tvos/ and copied into the catalog as they are.
 """
 from pathlib import Path
 import json
