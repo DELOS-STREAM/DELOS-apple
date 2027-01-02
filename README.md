@@ -83,7 +83,7 @@ The goal is to maintain DELOS for the long term, build a community around it and
 
 ## 📜 License and credits
 
-DELOS for Apple is a fork of [Moonlight for iOS/tvOS](https://github.com/moonlight-stream/moonlight-ios). The app is written anew in Swift; the Moonlight code it was forked from is gone from `main`, and the `master` branch mirrors that project. DELOS as a whole started from Artemis by [ClassicOldSong](https://github.com/ClassicOldSong), a fork of [Moonlight](https://moonlight-stream.org), and stands on the work of the Moonlight authors, ClassicOldSong (Artemis and Apollo) and Nonary (Vibepollo). DELOS is made by the DELOS team, led by [@Meitoncz](https://github.com/Meitoncz), and is free software under the [GNU General Public License v3.0](LICENSE.txt). More: [docs/CREDITS.md](docs/CREDITS.md).
+DELOS for Apple is a fork of [Moonlight for iOS/tvOS](https://github.com/moonlight-stream/moonlight-ios). The app is written anew in Swift; the Moonlight code it was forked from is gone from `main`, and the `master` branch mirrors that project. DELOS as a whole started from Artemis by [ClassicOldSong](https://github.com/ClassicOldSong), a fork of [Moonlight](https://moonlight-stream.org), and stands on the work of the Moonlight authors, ClassicOldSong (Artemis and Apollo) and Nonary (Vibepollo). DELOS is made by the DELOS team, led by [Meiton](https://github.com/Meitoncz), and is free software under the [GNU General Public License v3.0](LICENSE.txt). More: [docs/CREDITS.md](docs/CREDITS.md).
 
 ## ™️ PlayStation notice
 
