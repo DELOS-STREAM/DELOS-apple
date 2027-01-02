@@ -410,7 +410,7 @@ then made again as they come back. The pages between keep no views.
   reaches it once, as it comes back. What the library reads of the shell's state it reads from `HomeSight`, which stands still meanwhile, without the menu
   that opened the page; only a change of its own data (a game hidden, a PC's answer) still draws it.
 - **Unseen** (`EnvironmentValues.covered`, once it has faded out): its focus border, animated pictures, marquees and bobbing hints stand still, and
-  closed Settings go back to how they open: the tab shown last, its first row, the top of the list.
+  closed Settings go back to how they open: the tab shown last, its first row, the top of the list, without the answer of Check now.
 - **Coming back** (`onScreenCovered`, `screenTask`): the library takes the commands, says its hints, gives the focus to the game it left and asks
   the PC again; an overview left open is still there, unless its game has gone. Its covers and the logo follow
   SteamGridDB switched off or on meanwhile, and a cover whose picture never came is asked for again. Settings read the stored values again. The transition is

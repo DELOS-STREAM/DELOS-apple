@@ -310,6 +310,28 @@ extension CountedDrawing {
         #expect((back["cover"] ?? 0) >= 1, "the cover has its mark: \(back)")
     }
 
+    /// The answer of Check now goes with the settings that were closed.
+    @Test func theAnswerOfCheckNowIsGoneAtTheNextOpening() async {
+        let shell = await library()
+        await openSettings(shell)
+        let settings = shell.navigator.focus
+        while shell.fx.settingsSession.tab != .about { shell.press(.nextTab); await turns(shell) }
+        #expect(await shell.waitFor(AnyHashable(UpdateSetting.nowID)))
+        let first = settings.focused
+        settings.focus(AnyHashable(UpdateSetting.nowID))
+        await turns(shell)
+        shell.letGatesPass()
+        shell.press(.accept)
+        await turns(shell)
+        if let first { settings.focus(first) }
+        await turns(shell)
+        let closed = await drawn(shell, of: settings) {
+            shell.press(.back)
+            await fade(shell)
+        }
+        #expect(closed["row \(UpdateSetting.nowID)"] == 1, "the row says Check now again: \(closed)")
+    }
+
     /// A change of the surroundings reaches a covered screen once, as it comes back.
     @Test func theSurroundingsAreHeldUntilTheReturn() async {
         let world = KeptWorld()
