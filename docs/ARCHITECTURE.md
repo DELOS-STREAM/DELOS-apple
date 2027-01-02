@@ -418,6 +418,12 @@ then made again as they come back. The pages between keep no views.
 - On tvOS the system's focus may land on any item first as the screen comes back: for up to a second the model keeps its own
   (`FocusModel.awaitsSystemFocus`) and the item asks for it.
 
+- **Built ahead** (`SettingsAhead`, `BuiltAhead.swift`): the first opening of Settings finds them built too. Once the library is shown with nothing
+  over it, its covers are complete, no artwork is on its way and the player has done nothing for 1.5 s (`PlayerRest`), Settings rest
+  (`Navigator.restSettings`) and their parts are made one after the other, 60 ms apart (`AheadPart`: the header, the list with four rows, the
+  help), then a row a frame (`PacedRows`). Any press, touch or scroll stops it where it is until he rests again; opened meanwhile, the rest is
+  made as in a new screen. Not in the light look, and not again after a memory warning.
+
 `KeptScreenTests` count what is drawn meanwhile. A new screen that relies on `onAppear`, a repeating animation or the shell's state in its body has to be
 made ready for this before `Screen.isKept` names it.
 
@@ -4008,8 +4014,8 @@ row has arrived, as on Android: quick presses never leave the focus on a cover o
 from the other end, and a run that reaches an end stops there until a new press, where `HoldPace.end` lets the game's title and background
 catch up at once though the button is still down. On Apple TV the focus engine makes the steps inside the row by itself, so there a press
 back on the way still ends the trip, and the row follows the focus. The filter sheet's sections keep their SwiftUI animations. A focus step redraws only the two items whose focus changed (`FocusModel.isFocused`, one observable flag per
-item; a view that reads `focused` itself is redrawn at every step), the covers are an equatable view of their own
-(`LibraryCovers`), so the library's redraws at each step do not rebuild them, and the root reads the game background in
+item; a view that reads `focused` itself is redrawn at every step), the covers are a view of their own that compares by what it shows
+(`LibraryCovers`, `View.steady()`: `equatable()` alone was redrawn all the same in some runs of the app on iOS), so the library's redraws at each step do not rebuild them, and the root reads the game background in
 `ShellBackdrop`, so a new focused game's background redraws the backdrop alone.
 
 Home stays under Settings and the other pages ([Screens that stay](#screens-that-stay)) and is made again after a stream. Only the covers within

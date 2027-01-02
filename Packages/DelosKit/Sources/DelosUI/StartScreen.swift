@@ -1718,6 +1718,7 @@ public struct DelosRoot: View {
             TunnelRenderer.shared.prepare(LaunchTunnels().next())
         }
         .onChange(of: scenePhase) { _, now in if now == .background { TunnelRenderer.shared.restSoon() } }
+        .background { SettingsAhead(router: router) }
         #if DEBUG
         .task {
             var due = ContinuousClock.now
@@ -2026,9 +2027,9 @@ public struct DelosRoot: View {
         case .home(let hostID):
             LibraryProgress(artwork: actions.artwork, metadata: metadata) { progress in
                 KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus), filling: progress != nil) {
-                    HomeScreen(hostID: hostID, focus: entry.focus, actions: actions)
+                    HomeScreen(hostID: hostID, focus: entry.focus, actions: actions).steady()
                 }
-                .equatable()
+                .steady()
             }
         case .artwork(let hostID, let appID):
             if let app = hosts.apps[hostID]?.first(where: { $0.id == appID }) {
@@ -2136,12 +2137,12 @@ public struct DelosRoot: View {
     }
 
     private func settings(_ entry: Navigator.Entry) -> some View {
-        KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus)) {
+        KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus), ahead: navigator.resting?.focus === entry.focus) {
             SettingsScreen(
                 profileID: profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,
                 feedback: feedback, actions: actions, tab: settingsTab)
         }
-        .equatable()
+        .steady()
     }
 
     private func pinScreen(hostID: String, code: OneTimeCode?, entry: Navigator.Entry) -> some View {

@@ -192,8 +192,9 @@ final class PacedRows {
         #endif
     }
 
-    /// Builds the list [key] of [total] rows, ``perFrame`` more in each frame the display shows.
-    func grow(_ key: AnyHashable, total: Int) async {
+    /// Builds the list [key] of [total] rows, ``perFrame`` more in each frame the display shows, none while it [waits] (one built ahead of its
+    /// opening, ``PlayerRest``).
+    func grow(_ key: AnyHashable, total: Int, waits: () -> Bool = { false }) async {
         #if !os(macOS)
         self.key = key
         count = start
@@ -204,6 +205,7 @@ final class PacedRows {
             return
         }
         for await _ in frames {
+            while waits(), !Task.isCancelled { try? await Task.sleep(for: PlayerRest.step) }
             guard !Task.isCancelled, mine == turn else { break }
             if count + Self.perFrame >= total {
                 count = .max

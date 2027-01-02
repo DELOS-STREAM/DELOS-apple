@@ -207,6 +207,7 @@ final class ShellRouter {
 
     /// A controller, keyboard or remote command, to whoever owns it. [fromRemote]: the Siri Remote's Menu or Play/Pause.
     func route(_ command: MenuCommand, repeatCount: Int, fromRemote: Bool = false, fromX: Bool = false) {
+        PlayerRest.disturbed()
         if let textEntry, textEntry.isOpen {
             // The overlay handles hardware keys as text, not as the shell's menu commands.
             if ControllerGlyphs.shared.kind == .keyboard { return }

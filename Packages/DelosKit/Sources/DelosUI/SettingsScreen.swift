@@ -378,10 +378,10 @@ struct SettingsScreen: View {
         let beside = compact && duo?.listAlone != true && SettingsFit.variant(stage, rowsTop: listTop + 14 + SettingsLayout.sectionHeading) == .beside
         let narrow = beside ? SettingsFit.rowWidth(stage) : nil
         // On its own: the list grows by a row in each frame after it appears (``PacedRows``), the header and the help do not follow
-        let list = OwnReads { if listed { list(drawn, reachable: rows, narrow: narrow) } else { Color.clear } }
+        let list = AheadPart(order: AheadOrder.list) { OwnReads { if listed { list(drawn, reachable: rows, narrow: narrow) } else { Color.clear } } }
         return ZStack(alignment: .topLeading) {
             // The header row (``SettingsHeader``): the title, the tabs and the search circle; the tabs give way while the circle has the focus
-            SettingsHeader(
+            AheadPart(order: AheadOrder.header) { SettingsHeader(
                 tabs: SettingsTabs.specs(side), selected: tab, focus: focus, focusID: SettingsTabs.tabID,
                 buttonID: Self.searchID,
                 onSelect: { next in
@@ -396,6 +396,7 @@ struct SettingsScreen: View {
                 title: { SettingsTitle(page: place.page, over: tab.label) },
                 button: { SearchCircle(focus: focus, id: Self.searchID, action: openSearch) })
                 .offset(y: stage.px(SettingsLayout.top(stage)))
+            }
             if duo?.listAlone == true {
                 // iPhone Duo (and its tent, too low for a panel or a dock): the list alone, its focused row carries its controls and, closed, its help
                 // (``SettingRowView``); the row's room for its plate lies in the margins. Unfolded, the help stands in the panel (``SettingsDuoSide``)
@@ -556,7 +557,7 @@ struct SettingsScreen: View {
             compact: stage.compact, reveal: $reveal)
         .task(id: listKey) {
             InterfaceTestSignals.note(.list, value: Double(rows.count), extra: Double(tabPlace(turn.shown)))
-            await paced.grow(listKey, total: rows.count)
+            await paced.grow(listKey, total: rows.count) { !shown && PlayerRest.left() != nil }
         }
         .onAppear { paced.enter() }
         .onDisappear { paced.leave() }
@@ -1100,8 +1101,10 @@ struct FocusedRow<Content: View>: View {
     @ViewBuilder let content: (SettingRow?) -> Content
 
     var body: some View {
-        let _ = BodyCount.note("help", of: focus)
-        content(rows.first { focus.focused == AnyHashable($0.id) })
+        AheadPart(order: AheadOrder.help) {
+            let _ = BodyCount.note("help", of: focus)
+            content(rows.first { focus.focused == AnyHashable($0.id) })
+        }
     }
 }
 
