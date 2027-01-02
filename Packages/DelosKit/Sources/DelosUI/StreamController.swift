@@ -1867,6 +1867,12 @@ final class StreamController {
         guard let source = steps.statisticsSource else { return }
         // Debug builds: an A/B run (`ab_seconds`, StreamAb) ends its stream itself, as Disconnect does
         let abSeconds = StreamAb.current.armed ? StreamAb.current.seconds : 0
+        if let after = StreamAb.opensMenuAfter {
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(after))
+                self?.openMenu()
+            }
+        }
         statisticsTask = Task { [weak self] in
             do {
                 var elapsed = 0

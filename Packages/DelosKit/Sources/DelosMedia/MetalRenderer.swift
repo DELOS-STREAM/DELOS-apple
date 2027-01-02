@@ -167,6 +167,7 @@ public final class MetalRenderer: VideoRenderer {
     public func setAmbient(_ settings: AmbientSettings) { pipeline.setAmbient(settings) }
     public func setUpscaler(_ settings: UpscalerSettings) { pipeline.setUpscaler(settings) }
     public func setPearlQuality(_ quality: PearlQuality?) { pipeline.setPearlQuality(quality) }
+    public func setBlurred(_ blurred: Bool) { pipeline.setBlurred(blurred) }
     public var upscalerSettings: UpscalerSettings { pipeline.upscaler }
     public var upscalerStatus: UpscalerStatus { pipeline.upscalerStatus }
     public var isSupersampling: Bool { pipeline.isSupersampling }

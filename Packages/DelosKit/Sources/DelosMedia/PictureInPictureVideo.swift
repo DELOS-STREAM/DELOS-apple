@@ -180,6 +180,7 @@ public final class PictureInPictureVideo: VideoRenderer {
     public func setAmbient(_ settings: AmbientSettings) { main.setAmbient(settings) }
     public func setUpscaler(_ settings: UpscalerSettings) { main.setUpscaler(settings) }
     public func setPearlQuality(_ quality: PearlQuality?) { main.setPearlQuality(quality) }
+    public func setBlurred(_ blurred: Bool) { main.setBlurred(blurred) }
     public var upscalerSettings: UpscalerSettings { main.upscalerSettings }
     public var upscalerStatus: UpscalerStatus { main.upscalerStatus }
     public var isSupersampling: Bool { main.isSupersampling }

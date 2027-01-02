@@ -251,6 +251,9 @@ final class MetalPipeline: @unchecked Sendable {
 
         var upscalerActive: Bool { upscaler.enabled && !upscalerFailed }
 
+        /// The picture lies blurred behind the stream menu, where the upscaler rests.
+        var blurred = false
+
         /// Whether the drawing runs a stage the frame budget measures: the upscaler or DELOS Tide (Android's DELOS output).
         var budgetMeasured: Bool { upscalerActive || frameGeneration.enabled }
 
@@ -497,6 +500,9 @@ final class MetalPipeline: @unchecked Sendable {
     /// The stream's bit-rate measurement for DELOS Pearl's net, from the next drawing on.
     func setPearlQuality(_ quality: PearlQuality?) { state.withLock { $0.pearlQuality = quality } }
 
+    /// The stream menu blurs the picture: it is drawn plainly, and with the upscaler again from the first refresh after.
+    func setBlurred(_ blurred: Bool) { state.withLock { $0.blurred = blurred } }
+
     var frameGeneration: FrameGenerationSettings { state.withLock { $0.frameGeneration } }
 
     /// Takes effect at the next drawing, without waiting for the drawing lock (a DELOS Tide toggle on the main thread
@@ -515,6 +521,7 @@ final class MetalPipeline: @unchecked Sendable {
     var upscalerStatus: UpscalerStatus {
         state.withLock { s in
             if s.upscaler.enabled, s.upscalerFailed { return .unavailable }
+            if s.upscaler.enabled, s.blurred { return .on(s.upscaler.mode) }
             switch (s.upscaler.enabled, s.upscaledOnScreen) {
             case (true, nil): return .starting
             case (false, .some): return .stopping
@@ -855,7 +862,7 @@ final class MetalPipeline: @unchecked Sendable {
         var skipped = 0
         let (step, work) = state.withLock { s -> (Work?, Work?) in
             let pose = s.arrivalPose(at: tick.presentation)
-            let upscaling = s.upscalerActive
+            let upscaling = s.upscalerActive && !s.blurred
             s.closeBudgetWindow(at: now)
             let before = s.queue.counters
             refresh.waiting = s.queue.waiting

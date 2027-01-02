@@ -3229,6 +3229,10 @@ each twice, and folded and measured every text on the main thread, again at ever
   artwork read: neither the root nor the library is drawn as it opens, closes or follows a finger.
 - **The stream menu's entrance draws no tile** (`DockClock`): only the modifiers that move and fade the dock's parts read the time. With the time
   passed down, all eleven tiles were drawn at every frame of the entrance and the exit (iPhone simulator, debug build: about 17 ms a frame, now 7).
+- **The upscaler rests behind the stream menu** (`VideoRenderer.setBlurred`): the menu blurs the picture, which hides what DELOS Pearl adds, while
+  Pearl, the blur and the glass together were more than the GPU had. On an iPhone 15 Pro Max that was hot from a game the stream fell from 60 to
+  19 to 43 pictures a second with the menu open, a drawing took 30 to 46 ms; now none is lost and a drawing takes 1 ms. Pages that change the
+  picture show it sharp, with Pearl. To measure it without a PC: `-DelosScreen stream -ab_pacing new -DelosDemoCommands "w8 streammenu w20"`.
 - **The stream menu waits unseen behind the stream** (`StreamMenuKeeper`): made five seconds after the picture stands, a part every 60 ms, then a page's
   card and rows once, and kept after it closes. It is a hidden view in a graph of its own (`OwnGraph(asleep:)`), which is not drawn, samples no glass
   and takes nothing from the stream screen: no body runs, and the main thread of the preview is idle. Not on Apple TV, iPhone Duo or in the light look,

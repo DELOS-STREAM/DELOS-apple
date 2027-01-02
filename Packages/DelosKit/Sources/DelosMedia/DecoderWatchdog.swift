@@ -116,6 +116,7 @@ public final class WatchdogVideoRenderer: VideoRenderer {
     public func setAmbient(_ settings: AmbientSettings) { renderer.setAmbient(settings) }
     public func setUpscaler(_ settings: UpscalerSettings) { renderer.setUpscaler(settings) }
     public func setPearlQuality(_ quality: PearlQuality?) { renderer.setPearlQuality(quality) }
+    public func setBlurred(_ blurred: Bool) { renderer.setBlurred(blurred) }
     public var upscalerSettings: UpscalerSettings { renderer.upscalerSettings }
     public var upscalerStatus: UpscalerStatus { renderer.upscalerStatus }
     public var isSupersampling: Bool { renderer.isSupersampling }

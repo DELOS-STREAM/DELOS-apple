@@ -12,6 +12,7 @@ import Synchronization
 ///   `cap-fps`, `smoothness`, `warp`, `warp2`) for these streams, without touching the stored settings;
 /// - `ab_upscaler` `off` or an upscaler mode (`pearl`, `sharpen`) and `ab_tide` a stored DELOS Tide value (`1` is off), launch
 ///   arguments only: what the measured stream draws with;
+/// - `ab_menu` N, a launch argument only: the stream menu opens N seconds after the start;
 /// - `ab_clock` `NO`, a launch argument only: without ``GpuClockKeeper``;
 /// - `ab_seconds` N: the stream ends itself N seconds after it started (it disconnects; the game keeps running).
 ///
@@ -38,8 +39,11 @@ public enum StreamAb {
     #if DEBUG
     /// `-ab_clock NO`: DELOS Tide without ``GpuClockKeeper``, for a comparison.
     static let keepsClock = UserDefaults.standard.string(forKey: "ab_clock") != "NO"
+    /// `-ab_menu N`: the stream menu opens by itself N seconds after the start, to measure the stream under it.
+    public static let opensMenuAfter = UserDefaults.standard.string(forKey: "ab_menu").flatMap(Double.init)
     #else
     static let keepsClock = true
+    public static let opensMenuAfter: Double? = nil
     #endif
 
     /// What the switches ask for; `framePacing` nil keeps the stored setting.

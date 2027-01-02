@@ -154,6 +154,7 @@ public final class SwitchableVideoRenderer: VideoRenderer, DecodedPictureSource 
     }
 
     public func setPearlQuality(_ quality: PearlQuality?) { current.setPearlQuality(quality) }
+    public func setBlurred(_ blurred: Bool) { current.setBlurred(blurred) }
     public var upscalerSettings: UpscalerSettings { current.upscalerSettings }
     public var upscalerStatus: UpscalerStatus { current.upscalerStatus }
     public var isSupersampling: Bool { current.isSupersampling }

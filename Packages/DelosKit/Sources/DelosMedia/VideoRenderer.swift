@@ -59,6 +59,8 @@ public protocol VideoRenderer: Sendable {
     /// The stream's bit-rate measurement that DELOS Pearl's net follows (``PearlQuality``), from the next drawing on; set by
     /// ``VideoOutput`` when a stream is set up. Only the Metal renderer runs Pearl.
     func setPearlQuality(_ quality: PearlQuality?)
+    /// The picture lies blurred behind the stream menu: the upscaler rests, whose work nobody could see, until it is sharp again.
+    func setBlurred(_ blurred: Bool)
     /// What the stream asks of the upscaler now.
     var upscalerSettings: UpscalerSettings { get }
     /// What the upscaler is doing (the stream menu's status pill).
@@ -95,6 +97,7 @@ extension VideoRenderer {
     public func setAmbient(_ settings: AmbientSettings) {}
     public func setUpscaler(_ settings: UpscalerSettings) {}
     public func setPearlQuality(_ quality: PearlQuality?) {}
+    public func setBlurred(_ blurred: Bool) {}
     public var upscalerSettings: UpscalerSettings { UpscalerSettings() }
     public var upscalerStatus: UpscalerStatus { .off }
     public var isSupersampling: Bool { false }

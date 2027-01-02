@@ -699,7 +699,8 @@ struct StreamContent: View {
                     // The stream behind the menu is blurred (it follows the gradient behind the tiles)
                     // Sharp while the Upscaler or Visuals page is open, so its changes can be judged (StreamMenuRoot.kt:167-170,298-300)
                     // and in iPhone Duo's clamshell, where the menu is on the other half
-                    .softBlur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp && duo?.clamshell != true ? stage.px(StreamDockLayout.videoBlur) : 0)
+                    .softBlur(radius: blursPicture(duo) ? stage.px(StreamDockLayout.videoBlur) : 0)
+                    .onChange(of: blursPicture(duo) && !LightLook.on) { _, blurred in renderer.setBlurred(blurred) }
                     .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: StreamDockLayout.gradientIn / 1000), value: controller.menu.page.showsVideoSharp)
                     .animation(
                         .timingCurve(0.25, 0.1, 0.25, 1, duration: (controller.menuOpen ? StreamDockLayout.gradientIn : StreamDockLayout.gradientOut) / 1000),
@@ -728,7 +729,7 @@ struct StreamContent: View {
                 GeranosCanvas(controls: geranos, besideCutout: controller.besideCutout && duo == nil,
                               apart: duo?.canvas != nil, fold: duo?.foldX)
                     .streamPart(duo?.canvas, of: duo)
-                    .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp && duo?.clamshell != true ? stage.px(StreamDockLayout.videoBlur) : 0)
+                    .blur(radius: blursPicture(duo) ? stage.px(StreamDockLayout.videoBlur) : 0)
                     // In the clamshell the menu and the keyboard take their place, and leave it before they come back
                     .animation(.easeOut(duration: Motion.fade / 1000).delay(geranosAway ? 0 : 0.14)) { $0.opacity(geranosAway ? 0 : 1) }
                     .onDisappear { geranos.stop() }
@@ -1210,6 +1211,11 @@ struct StreamContent: View {
     /// Whether the picture covers the screen, so the animated background is not drawn: while the stream runs and while the
     /// launch scene (opaque until it opens) is up, once the screen's entrance is over. During the entrance the scene fades
     /// in and the background must still show under it, or the screen goes black before the tunnel (Android keeps it too).
+    /// The open menu blurs the picture, except under a page that changes it and beside the clamshell's menu.
+    private func blursPicture(_ duo: StreamDuo?) -> Bool {
+        controller.menuOpen && !controller.menu.page.showsVideoSharp && duo?.clamshell != true
+    }
+
     private var showsBlack: Bool { controller.phase == .streaming || (launching && entered) }
 
     /// Whether no other view of the stream screen can take the focus.

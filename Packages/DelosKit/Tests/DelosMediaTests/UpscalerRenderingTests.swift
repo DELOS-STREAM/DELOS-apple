@@ -145,6 +145,14 @@ import Testing
             #expect(counters.sharpen == nil)
         }
 
+        // Behind the stream menu the upscaler rests and is still the one chosen; a stream without new pictures shows the change too
+        pipeline.setBlurred(true)
+        pipeline.tick(RefreshTick(presentation: 1.07, refresh: 1.0 / 60, drawable: nil))
+        #expect(pipeline.counters().upscale == nil && pipeline.upscalerStatus == .on(.sharpen))
+        pipeline.setBlurred(false)
+        pipeline.tick(RefreshTick(presentation: 1.075, refresh: 1.0 / 60, drawable: nil))
+        #expect(pipeline.counters().upscale != nil)
+
         pipeline.setUpscaler(UpscalerSettings(enabled: false, mode: .sharpen))
         #expect(pipeline.upscalerStatus == .stopping)
         // Switching off redraws the last picture plainly
