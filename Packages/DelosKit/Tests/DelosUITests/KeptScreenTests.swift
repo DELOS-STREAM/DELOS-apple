@@ -332,6 +332,23 @@ extension CountedDrawing {
         #expect(closed["row \(UpdateSetting.nowID)"] == 1, "the row says Check now again: \(closed)")
     }
 
+    /// A page opens over the full-screen trailer by itself (a report's code): it does not go on playing under it.
+    @Test func aTrailerStopsUnderAnotherPage() async {
+        let session = OverviewSession(hostID: "h", app: HostApp(id: 1, title: "G"), coverID: AnyHashable("app-1"), source: .zero, details: nil)
+        let media = [OverviewContent.Media(kind: .video, id: "v", name: nil)]
+        session.viewerMedia = media
+        session.viewer = 0
+        let world = KeptWorld(), fx = ShellFixture()
+        let host = ScreenHost(size: CGSize(width: 1280, height: 720)) {
+            fx.environment(KeptUnder(world: world) { OverviewViewer(session: session, media: media, index: 0) }).environment(\.scenePhase, .active)
+        }
+        #expect(await host.until { session.video.videoID == "v" })
+        session.video.report(state: 1, time: 1, duration: 90, muted: false, loaded: 0, volume: 100)
+        #expect(session.video.playing)
+        world.covered = true
+        #expect(await host.until { !session.video.playing })
+    }
+
     /// A change of the surroundings reaches a covered screen once, as it comes back.
     @Test func theSurroundingsAreHeldUntilTheReturn() async {
         let world = KeptWorld()
@@ -357,6 +374,11 @@ extension CountedDrawing {
 @MainActor @Observable private final class KeptWorld {
     var covered = false
     var colors = DelosColors(palette: .delos, dark: true)
+}
+private struct KeptUnder<Content: View>: View {
+    let world: KeptWorld
+    @ViewBuilder let content: () -> Content
+    var body: some View { KeptScreen(covered: world.covered, content: content).steady() }
 }
 private struct KeptProbe: View {
     @Environment(\.delosColors) private var colors
