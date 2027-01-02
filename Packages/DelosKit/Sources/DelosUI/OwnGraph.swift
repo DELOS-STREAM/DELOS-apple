@@ -150,10 +150,8 @@ struct GraphRoot<Content: View>: View {
 
 #if os(macOS)
 typealias GraphController = NSHostingController
-typealias GraphView = NSView
 #else
 typealias GraphController = UIHostingController
-typealias GraphView = UIView
 #endif
 
 @MainActor
@@ -196,16 +194,19 @@ private struct GraphHost<Content: View> {
 #if os(macOS)
 extension GraphHost: NSViewRepresentable {
     func makeCoordinator() -> Holder { Holder() }
-    func makeNSView(context: Context) -> GraphView { context.coordinator.make(self) }
-    func updateNSView(_ view: GraphView, context: Context) { context.coordinator.holder?.take(content, environment, context.transaction) }
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: GraphView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
+    func makeNSView(context: Context) -> NSView { context.coordinator.make(self).view }
+    func updateNSView(_ view: NSView, context: Context) { context.coordinator.holder?.take(content, environment, context.transaction) }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
 }
 #else
-extension GraphHost: UIViewRepresentable {
+/// As a controller, so that the shell's is its parent: what a screen presents (Settings' file importer) UIKit refuses from one without.
+extension GraphHost: UIViewControllerRepresentable {
     func makeCoordinator() -> Holder { Holder() }
-    func makeUIView(context: Context) -> GraphView { context.coordinator.make(self) }
-    func updateUIView(_ view: GraphView, context: Context) { context.coordinator.holder?.take(content, environment, context.transaction) }
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: GraphView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
+    func makeUIViewController(context: Context) -> GraphController<GraphRoot<Content>> { context.coordinator.make(self) }
+    func updateUIViewController(_ controller: GraphController<GraphRoot<Content>>, context: Context) { context.coordinator.holder?.take(content, environment, context.transaction) }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiViewController: GraphController<GraphRoot<Content>>, context: Context) -> CGSize? {
+        context.coordinator.holder.flatMap { size(proposal, $0) }
+    }
 }
 #endif
 
@@ -213,10 +214,10 @@ extension GraphHost {
     @MainActor final class Holder {
         private(set) var holder: GraphHolder<Content>?
 
-        func make(_ host: GraphHost) -> GraphView {
+        func make(_ host: GraphHost) -> GraphController<GraphRoot<Content>> {
             let holder = GraphHolder(host.content, host.environment, fills: host.fills)
             self.holder = holder
-            return holder.controller.view
+            return holder.controller
         }
     }
 }
