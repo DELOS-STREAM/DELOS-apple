@@ -298,6 +298,27 @@ extension CountedDrawing {
         }
     }
 
+    /// A click over the covers is theirs, not the Settings' that rest unseen above them.
+    @Test func aClickOverTheCoversIsNotForSettingsThatRest() async throws {
+        let shell = await library()
+        await openSettings(shell)
+        shell.press(.back)
+        await fade(shell)
+        #expect(shell.navigator.resting != nil)
+        let content = shell.host.content
+        for app in covers[0..<3] {
+            let frame = try #require(shell.navigator.focus.frameNow(AnyHashable(GameLibrary.id(app))))
+            let point = content.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil)
+            var view = content.hitTest(content.superview?.convert(point, from: nil) ?? point), inRow = false
+            while let current = view {
+                #expect(current.alphaValue > 0, "an unseen view takes the click")
+                inRow = inRow || (current as? NSScrollView).map { $0.frame.width >= shell.host.size.width / 2 } == true
+                view = current.superview
+            }
+            #expect(inRow, "\(app.title): the click is the row's")
+        }
+    }
+
     private static let red = CGColor(srgbRed: 0.9, green: 0.1, blue: 0.1, alpha: 1), blue = CGColor(srgbRed: 0.1, green: 0.2, blue: 0.9, alpha: 1)
     private static func picture(_ color: CGColor) -> CGImage {
         let context = CGContext(data: nil, width: 60, height: 90, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,

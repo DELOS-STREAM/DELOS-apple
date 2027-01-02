@@ -56,13 +56,20 @@ struct ScreenGraph<Content: View>: View {
         content()
         #else
         if duo == nil {
-            OwnGraph(fills: true) { content().modifier(LiftsOut(lifts: lifts)) }
+            OwnGraph(fills: true) { content().modifier(LiftsOut(lifts: lifts)).modifier(CoveredGraph()) }
                 .background { LiftsIn(lifts: lifts) }
         } else {
             content()
         }
         #endif
     }
+}
+
+/// A covered screen takes no pointer and no touch in its own graph either: what the shell says of its hosting view does not reach into it.
+private struct CoveredGraph: ViewModifier {
+    @Environment(\.screenCovered) private var covered
+
+    func body(content: Content) -> some View { content.allowsHitTesting(!covered) }
 }
 
 /// The elements a first-use hint lifts (``HintLiftKey``), carried out of a graph: an anchor is known only in its own, so the shell's side lays an

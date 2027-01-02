@@ -1123,7 +1123,8 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             // The pointer moving over the item focuses it (docs/ARCHITECTURE.md, "Pointer"): global points, so content that
             // scrolls under a pointer at rest does not take the focus; the item stays where it is, no scroll follows
             .onContinuousHover(coordinateSpace: .global) { phase in
-                guard case .active(let point) = phase, !blocked, layers?.userPress == nil, PointerHover.shared.moved(to: point) else { return }
+                // A screen that stays unseen hears the pointer too (AppKit asks every view under it), and the first to hear it uses the move up
+                guard case .active(let point) = phase, !model.parked, !blocked, layers?.userPress == nil, PointerHover.shared.moved(to: point) else { return }
                 let key = AnyHashable(id)
                 guard model.focused != key else { return }
                 model.point(to: key)
