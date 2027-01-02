@@ -26,6 +26,39 @@ extension CountedDrawing {
         return data as Data
     }
 
+    /// A picture taken while a game's menu dims the library is of the cover as it looks once the menu has closed.
+    @Test func aPictureTakenUnderAMenuIsNotDimmed() async throws {
+        let shell = ShellHarness(apps: Array(Self.games.prefix(8)), key: "key", picture: try Self.picture(frames: 1))
+        await shell.host.until { shell.navigator.commandCapture != nil }
+        shell.navigator.openHome(hostID: ShellFixture.hostID)
+        for _ in 0..<8 where await !shell.host.until({ shell.navigator.focus.registeredFrames.count >= 8 }) {}
+        shell.letGatesPass()
+        shell.press(.options)
+        #expect(shell.layers.isOpen)
+        // The art comes, and its pictures are taken, under the menu
+        await shell.fx.actions.downloadArtwork(hostID: ShellFixture.hostID, refresh: false, quiet: true)
+        for _ in 0..<6 {
+            try await Task.sleep(for: .milliseconds(500))
+            await DissolveStudio.shared.finish()
+        }
+        shell.press(.back)
+        #expect(!shell.layers.isOpen)
+        func sharp(_ layer: CALayer) -> [CGImage] {
+            (layer.contents.map { $0 as! CGImage }.map { [$0] } ?? []) + (layer.sublayers ?? []).filter { !$0.isHidden }.flatMap(sharp)
+        }
+        func pictures(_ view: NSView) -> [CGImage] {
+            String(describing: type(of: view)) == "SlicesView" ? Array((view.layer.map(sharp) ?? []).prefix(1)) : view.subviews.flatMap(pictures)
+        }
+        for _ in 0..<20 where pictures(shell.host.content).count < 7 { try await Task.sleep(for: .milliseconds(200)) }
+        let seen = pictures(shell.host.content)
+        #expect(seen.count == 7)
+        for image in seen {
+            // In the middle of the cover, one color all over
+            let bytes = try MetalPicture.bytes(image), green = bytes[(image.height / 2 * image.width + image.width / 2) * 4 + 1]
+            #expect(green > 150, "\(green)")
+        }
+    }
+
     private func row(_ view: NSView) -> NSScrollView? {
         func all(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all) }
         return all(view).max { ($0.documentView?.frame.width ?? 0) < ($1.documentView?.frame.width ?? 0) }

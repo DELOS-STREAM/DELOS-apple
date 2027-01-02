@@ -1130,6 +1130,7 @@ enum CoverTone {
 /// filters of the covers in view, not every cover.
 private struct CoverDim: ViewModifier {
     let focused: Bool
+    /// Nil: no menu dims it, as in the picture that stands for the cover once the menu has closed.
     let spot: ScrollSpot?
 
     func body(content: Content) -> some View {
@@ -2887,6 +2888,11 @@ private struct Cover: View, Equatable {
         .accessibilityActions { if hint { Button(L("overview_game_info"), action: openInfo) } }
     }
 
+    /// The size of the focused cover, the largest it gets.
+    private var largest: CGSize {
+        CGSize(width: stage.px(wide ? geometry.wide : geometry.tile) * CoverGeometry.focusScale, height: stage.px(geometry.height) * CoverGeometry.focusScale)
+    }
+
     /// The cover without the focus, whose picture stands for it in the row (``DissolveLook``).
     private var look: DissolveLook<some View> {
         let busy = art.artwork.isBusy(hostID: hostID, appID: app.id), tone = CoverTone.of(focused: false, menuOpen: false)
@@ -2896,6 +2902,8 @@ private struct Cover: View, Equatable {
                             art: animation.map { _ in ArtTone(saturation: tone.saturation, brightness: tone.brightness, plate: colors.surface2) },
                             signs: badge != nil || !marks.isEmpty ? { face(focused: false, copy: true, part: .signs) } : nil) {
             face(focused: false, copy: true, part: .art)
+        } ready: { [shown, largest, displayScale] in
+            if let shown { await SmallPicture.prepare(shown, box: largest, displayScale: displayScale) }
         }
     }
 
@@ -2916,7 +2924,7 @@ private struct Cover: View, Equatable {
     private func face(focused: Bool, copy: Bool, part: CoverPart = .whole) -> some View {
         let _ = BodyCount.note(copy ? "cover-copy" : "cover", of: spot?.fade.focus)
         let width = wide ? geometry.wide : geometry.tile
-        let size = CGSize(width: stage.px(width), height: stage.px(geometry.height))
+        let size = CGSize(width: stage.px(width), height: stage.px(geometry.height)), largest = largest
         let shape = RoundedRectangle(cornerRadius: stage.px(geometry.corner))
         let hint = focused && !running && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app)
         return ZStack(alignment: .topLeading) {
@@ -2927,7 +2935,7 @@ private struct Cover: View, Equatable {
                 } else if let shown {
                     // For its focused size, the largest it gets
                     OwnReads {
-                        SmallPicture(shown, box: CGSize(width: size.width * CoverGeometry.focusScale, height: size.height * CoverGeometry.focusScale)).scaledToFill()
+                        SmallPicture(shown, box: largest).scaledToFill()
                             .opacity(!copy && played.covers ? 0 : 1)
                     }
                         .frame(width: size.width, height: size.height)
@@ -2944,7 +2952,7 @@ private struct Cover: View, Equatable {
                             }
                         }
                         // The idle and menu filters (`IdleCoverFilter`, `menuDimCoverFilter`); the placeholder art has none
-                        .modifier(CoverDim(focused: focused, spot: spot))
+                        .modifier(CoverDim(focused: focused, spot: part == .art ? nil : spot))
                         .transition(.opacity)
                 } else {
                     PlaceholderArt(cover: app, hostID: hostID, wide: wide, scale: geometry.scale,

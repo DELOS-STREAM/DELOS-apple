@@ -2984,7 +2984,8 @@ hitches a second, with the game background and the blur of the list's edges off 
   `HeroScene`. It holds the fades, added up like SwiftUI's own (`BackdropFade`). The cross-fade to another game starts once that game's texture
   is there; the last game stays until then.
 - `HeroTextures` uploads each picture once, off the main thread, and keeps the last ones (48 MB, none after a memory warning). A frame of an
-  animated game background is uploaded when it changes. A placeholder is drawn once for its hues, icon and size (`HeroPlaceholder`).
+  animated game background is uploaded when it changes. A placeholder is drawn once for its hues, icon and size (`HeroPlaceholder`), by
+  Core Graphics off the main thread and at most 1920 pixels wide.
 - The link runs at the effects' rate while the tilt, a fade or an animation moves, at 30 while only the animated background does under a game
   background, and stands still when nothing moves: with the light look the backdrop draws nothing at rest.
 - The game overview's zoom and drift are a transform of the one layer (`BackdropDepth`); `delosVignette` is told of them, so the vignette stays in place.
@@ -4176,7 +4177,8 @@ anywhere in the row, and Core Animation moves it:
   row moves, and in a strip, the same signs stand on the picture as flat plates.
 - A movement begins and ends on layers alone (`ScrollSpot.stir`, `settle`): no cover is drawn for it. An open menu and the overview are told to the
   covers in view by their spots (`RowSpots.tell`).
-- All blurs together stay under 128 MB: the weak ones away from the ends go first. A memory warning drops them all.
+- All blurs together stay under 128 MB: the weak ones away from the ends go first. A memory warning drops them all. A cover without its blurs passes the
+  strips as its sharp picture. With the library itself, as a stream starts, all pictures go.
 
 `DissolveSlicesTests` lets Core Animation composite the bands and compares them with the shader in the strips, both strengths at 2x and 3x: under 0.3 levels
 of 255 apart on average, 99.9 % of the values by less than 6. `HomeFlingTests` flings over 64 covers, every third animated: from the first
