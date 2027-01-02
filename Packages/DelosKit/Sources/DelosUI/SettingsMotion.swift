@@ -178,8 +178,10 @@ struct PlateSurface: View {
 }
 
 /// Over the first row and under the last one in a settings list's content, stage pixels: room for the plate and its glow, and for the last row to come
-/// up from the faded edge. ``side``: the plate's room at both sides of the rows.
+/// up from the faded edge. ``side``: the plate's room at both sides of the rows. ``layer``: what a row draws beyond itself in its dissolve's layer, its
+/// lift and an attached row's connector: the plate, its ring and its glow are the list's, and each larger layer is drawn anew at every frame of a scroll.
 enum SettingsRowsRoom {
+    static let layer = 24.0
     static let top = 14.0, bottom = 140.0, side = 18.0
 }
 
