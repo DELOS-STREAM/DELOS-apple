@@ -210,8 +210,8 @@ final class SpotFade: Equatable {
 /// Where a row shows an item, for its items that work out their place in the viewport themselves (``MirroredDissolveItem``) instead of reading
 /// it from SwiftUI's scroll geometry on every frame: each has its own (Home's row, ``RowSpots``).
 ///
-/// While the row moves nothing SwiftUI reads here changes but what stops as it begins (``live``, ``mirrored``): an item in a strip is moved by
-/// ``move``, and what came into view or a strip is told once the row rests.
+/// While the row moves, and as it begins to, nothing SwiftUI reads here changes (but ``mirrored``, for the one item in a strip that has the focus):
+/// an item in a strip is moved by ``move``, and what came into view or a strip is told once the row rests.
 @MainActor @Observable
 final class ScrollSpot {
     /// The row's fade.
@@ -225,11 +225,12 @@ final class ScrollSpot {
     @ObservationIgnored private(set) var near = false
     /// Some of the item is in view.
     @ObservationIgnored private(set) var visible = false
-    /// ``visible`` where the row rested last, and whether the item was in view or in a strip there.
+    /// ``visible`` where the row rested last. Read only by what needs it: after a fling it changes for a screenful of items.
     private(set) var seen = false
-    private(set) var close = false
-    /// The row rests with the item in view: what moves by itself in it may.
-    private(set) var live = false
+    /// A menu is open over the item, which is in view, and the overview the items in view leave for: nothing else of a row that comes to rest
+    /// draws them.
+    private(set) var dimmed = false
+    private(set) var descent = OverviewDescent()
     /// The row rests with the item in a strip: one that no picture stands for dissolves there by the shader (``SpottedMirror``).
     private(set) var mirrored = false
     /// How much further on than its place in the content the item is shown (points), and how much where the row comes to rest (``CoverRow``).
@@ -241,8 +242,10 @@ final class ScrollSpot {
     @ObservationIgnored var nears: ((Bool) -> Void)?
     /// Moves what Core Animation shows of the item to where it is now.
     @ObservationIgnored var move: (() -> Void)?
-    /// The row begins to move: takes what of the item moves by itself as it is now, and calls back once that can show.
-    @ObservationIgnored var freeze: ((@escaping () -> Void) -> Void)?
+    /// Plays the item's art (``AnimatedFramesDriver``), which stands while the row moves.
+    @ObservationIgnored weak var player: AnimatedFramesDriver? { didSet { player?.held = stirred } }
+    /// Takes the frames of the item's art while a picture stands for the item, nil when the art stops (``DissolveArt``).
+    @ObservationIgnored var sink: ((CGImage?) -> Void)? { didSet { player?.again() } }
     static let ahead = 2
 
     init(fade: SpotFade = SpotFade(), built: Bool = false) { (self.fade, self.built) = (fade, built) }
@@ -261,24 +264,53 @@ final class ScrollSpot {
         move?()
     }
 
-    /// The row begins to move.
-    func stir() {
-        if mirrored { mirrored = false }
-        guard live else { return }
-        guard let freeze else { return live = false }
-        freeze { [weak self] in if self?.stirred == true { self?.live = false } }
+    /// The item's picture, and its own glass over that.
+    @ObservationIgnored weak var slices: DissolveSlices? { didSet { glaze() } }
+    @ObservationIgnored weak var lid: GlassLidView? { didSet { glaze() } }
+
+    /// At rest outside the strips the glass shows, else the plate it has on the picture: glass is never moved, and cannot dissolve.
+    func glaze() {
+        let glass = !stirred && lid?.drawn == true && slices.map { $0.strips == nil } == true
+        if let lid, lid.isHidden == glass { lid.isHidden = !glass }
+        slices?.glazed = glass
     }
 
-    /// The row moves: what ``stir()`` began late is not wanted any more once it rests again, and no picture is taken.
-    @ObservationIgnored var stirred = false
+    /// The row rests with the item in a strip. ``mirrored`` tells only an item without a picture of it: the others need not be drawn for it.
+    @ObservationIgnored private(set) var strip = false
+    /// A picture stands for the item now, or none any more: then it dissolves by the shader where the row rests.
+    func pictured(_ pictured: Bool) {
+        let bare = strip && !pictured
+        if mirrored != bare { mirrored = bare }
+    }
+
+    /// The row moves: art stands, and no picture is taken.
+    @ObservationIgnored private(set) var stirred = false
+
+    /// The row begins to move. Nothing SwiftUI reads changes but for an item that dissolves by the shader.
+    func stir() {
+        stirred = true
+        player?.held = true
+        strip = false
+        glaze()
+        if mirrored { mirrored = false }
+    }
 
     /// The row rests with the item where it is now; [strip]: it overlaps one.
-    func settle(strip: Bool) {
-        let close = visible || near
+    func settle(strip: Bool, dims: Bool, descent: OverviewDescent) {
+        stirred = false
+        player?.held = false
         if seen != visible { seen = visible }
-        if self.close != close { self.close = close }
-        if live != visible { live = visible }
-        if mirrored != strip { mirrored = strip }
+        self.strip = strip
+        glaze()
+        let bare = strip && move == nil
+        if mirrored != bare { mirrored = bare }
+        tell(dims: dims, descent: descent)
+    }
+
+    func tell(dims: Bool, descent: OverviewDescent) {
+        let dims = dims && visible, descent = visible || near ? descent : OverviewDescent()
+        if dimmed != dims { dimmed = dims }
+        if self.descent != descent { self.descent = descent }
     }
 }
 
@@ -388,20 +420,20 @@ struct DissolveLook<Picture: View> {
     let key: AnyHashable?
     /// The item looks like that now: it has no focus and nothing dims it.
     let plain: Bool
-    /// Something of it moves by itself, or is glass: where the row rests the item itself shows.
-    let alive: Bool
-    /// The frame its art shows, when that plays, and the tone it is shown in.
-    var frame: (() -> CGImage?)?
-    var tone = (saturation: 1.0, brightness: 1.0)
+    /// How its art is shown, when that plays.
+    var art: ArtTone?
+    /// What lies on its art and may be glass, when something does.
+    var signs: (() -> Picture)?
+    /// The rest of it.
     let picture: () -> Picture
 }
 
 /// An item of a dissolving scroll view whose live content is never inside an effect layer (``View/edgeDissolveMirrored(room:look:mirror:)``).
 ///
 /// In a row with spots a picture of the item stands for it (``DissolveSlices``), which Core Animation moves and blurs in the strips: coming to a
-/// strip and leaving it changes nothing in SwiftUI. Only what no picture can show is the item itself: one with the focus, and where the row rests
-/// one whose art plays or that has glass. Resting in a strip that dissolves by the shader: a second instance of it drawn from the same values
-/// ([mirror]) in its place. While the row moves no item uses the shader: one without a picture passes the strip sharp, under the fade alone.
+/// strip and leaving it changes nothing in SwiftUI, and art that plays goes onto the picture (``DissolveArt``). Only what no picture can show is the
+/// item itself: one with the focus, or under an open menu. Resting in a strip that dissolves by the shader: a second instance of it drawn from the same
+/// values ([mirror]) in its place. While the row moves no item uses the shader: one without a picture passes the strip sharp, under the fade alone.
 ///
 /// A view under a layer effect is drawn into one texture in the app's process again on every frame anything in it moves (the focus look's scale,
 /// ring, glow and sweep), enabled or not: the stutter of the Home row on the iPad (55–90 hitches per 2 s of a held D-pad; Fable's analysis,
@@ -453,15 +485,15 @@ private struct SpottedDissolveItem<Mirror: View, Picture: View>: ViewModifier {
     func body(content: Content) -> some View {
         let _ = BodyCount.note("strip", of: spot.fade.focus)
         let pictures = taken.pictures(look?.key), plain = look?.plain == true && pictures != nil
-        let ready = plain && pictures === used
         // What of the spot is not asked for here does not draw the item again
-        let pictured = ready && !(look?.alive == true && spot.live), mirrored = !pictured && spot.mirrored
+        let pictured = plain && pictures === used, mirrored = !pictured && (spot.mirrored || spot.strip)
         content
             .environment(\.dissolveMirrored, false)
             .opacity(pictured || mirrored ? 0 : 1)
             .overlay {
                 Group {
-                    if let pictures = pictured ? pictures : leaving { DissolveSlicesView(pictures: pictures, taken: taken, spot: spot, place: place) }
+                    if let pictures = pictured ? pictures : leaving { DissolveSlicesView(pictures: pictures, art: look?.art, spot: spot, place: place) }
+                    if pictured, let signs = look?.signs { GlassLid(spot: spot, content: signs().environment(\.dissolveMirrored, false)) }
                     if mirrored {
                         mirror().environment(\.dissolveMirrored, false).environment(\.scrollDissolve, nil)
                             .modifier(SpottedMirror(dissolve: SpottedDissolve(spot: spot, place: place, room: stage.px(room), pixel: 1 / max(displayScale, 1))))
@@ -472,10 +504,11 @@ private struct SpottedDissolveItem<Mirror: View, Picture: View>: ViewModifier {
                 .accessibilityHidden(true)
             }
             .background { if let look { DissolveCamera(look: look, spot: spot, taken: taken, size: place.size) } }
-            .onChange(of: ready) { _, ready in
-                if ready { taken.last = pictures }
+            .onChange(of: pictured) { _, pictured in
+                if pictured { taken.last = pictures }
+                spot.pictured(pictured)
                 // Something of the item changes in a strip: its mirror fades in over what was there
-                guard !ready, spot.mirrored, let last = taken.last else { return }
+                guard !pictured, spot.strip, let last = taken.last else { return }
                 leaving = last
                 mirrorShare = 0
                 withAnimation(Motion.fadeIn) { mirrorShare = 1 } completion: { leaving = nil }
@@ -518,23 +551,17 @@ private struct DissolveCamera<Picture: View>: View {
                 spot.nears = now.sigma > 0 && !now.covered ? { near in
                     if taken.show(near: near, upTo: now.sigma) { BodyCount.note("blurs", of: spot.fade.focus) }
                 } : nil
-                spot.freeze = look.frame.map { frame in
-                    { done in
-                        guard let frame = frame() else { return done() }
-                        Task {
-                            await taken.freeze(frame, tone: look.tone)
-                            done()
-                        }
-                    }
-                }
                 guard let key = now.look, now.sigma > 0, !now.covered else { return }
                 if taken.pictures(key) != nil, old.scale == now.scale { return spot.nears?(spot.isAhead) ?? () }
                 DissolveStudio.shared.request(taken, rest: navigator?.playerRest, away: { spot.stirred ? nil : spot.away }) {
-                    // Glass in a picture has no backdrop: the plate it is elsewhere without one
-                    let renderer = ImageRenderer(content: look.picture().frame(width: size.width, height: size.height)
-                        .environment(\.dissolveMirrored, false).environment(\.glassFlat, true).environment(\.self, surroundings))
-                    renderer.scale = scale
-                    taken.take(key, renderer.cgImage)
+                    @MainActor func image(_ picture: Picture) -> CGImage? {
+                        // Glass in a picture has no backdrop: the plate it is elsewhere without one
+                        let renderer = ImageRenderer(content: picture.frame(width: size.width, height: size.height)
+                            .environment(\.dissolveMirrored, false).environment(\.glassFlat, true).environment(\.self, surroundings))
+                        renderer.scale = scale
+                        return renderer.cgImage
+                    }
+                    taken.take(key, image(look.picture()), over: look.signs.flatMap { image($0()) })
                     await taken.make(upTo: now.sigma)
                     spot.nears?(spot.isAhead)
                 }
@@ -542,7 +569,7 @@ private struct DissolveCamera<Picture: View>: View {
             .onDisappear {
                 DissolveStudio.shared.withdraw(taken)
                 spot.nears?(false)
-                (spot.nears, spot.freeze) = (nil, nil)
+                spot.nears = nil
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -552,17 +579,20 @@ private struct DissolveCamera<Picture: View>: View {
 /// The pictures that stand for an item (``DissolveSlices``), moved with the row outside SwiftUI.
 private struct DissolveSlicesView {
     let pictures: DissolvePictures
-    let taken: TakenPictures
+    /// The item's art plays.
+    let art: ArtTone?
     let spot: ScrollSpot
     let place: CGRect
     @Environment(\.displayScale) private var displayScale
 
-    @MainActor final class Coordinator { var end: () -> Void = {} }
+    @MainActor final class Coordinator {
+        var end: () -> Void = {}
+        var art: (tone: ArtTone, pictures: DissolvePictures)?
+    }
     @MainActor func makeCoordinator() -> Coordinator { Coordinator() }
 
     @MainActor private func update(_ slices: DissolveSlices, _ coordinator: Coordinator) {
         let pixel = 1 / max(Double(displayScale), 1), width = Double(place.width), start = Double(place.minX)
-        slices.frame = taken.frame
         if slices.pictures !== pictures { slices.pictures = pictures }
         let move = { [weak slices, unowned spot] in
             guard let slices else { return }
@@ -571,11 +601,18 @@ private struct DissolveSlicesView {
             slices.show(.init(fade: fade, from: start + spot.shift - spot.offset, length: spot.viewport, width: width, pixel: pixel))
         }
         spot.move = move
-        taken.framed = { [weak slices, unowned taken] in slices?.frame = taken.frame }
         move()
-        coordinator.end = { [weak spot, weak taken] in
+        if spot.slices !== slices { spot.slices = slices }
+        if coordinator.art?.tone != art || coordinator.art?.pictures !== pictures {
+            coordinator.art = art.map { ($0, pictures) }
+            slices.show(art: nil)
+            let feed = art.map { DissolveArt(pictures, tone: $0, slices: slices, spot: spot) }
+            spot.sink = feed.map { feed in { feed.show($0) } }
+        }
+        coordinator.end = { [weak spot] in
             spot?.move = nil
-            taken?.framed = {}
+            spot?.slices = nil
+            if spot?.sink != nil { spot?.sink = nil }
         }
     }
 }
@@ -630,6 +667,83 @@ extension DissolveSlicesView: UIViewRepresentable {
     func makeUIView(context: Context) -> SlicesView { SlicesView() }
     func updateUIView(_ view: SlicesView, context: Context) { update(view.slices, context.coordinator) }
     static func dismantleUIView(_ view: SlicesView, coordinator: Coordinator) { coordinator.end() }
+}
+#endif
+
+/// What lies on an item's art, drawn as it is over the picture that stands for the item (``ScrollSpot/glaze()``): glass needs the real thing under
+/// it. In a graph of its own, so that the row hides and shows it on its layer.
+private struct GlassLid<Content: View> {
+    let spot: ScrollSpot
+    let content: Content
+
+    @MainActor final class Coordinator { var holder: GraphHolder<Content>? }
+    @MainActor func makeCoordinator() -> Coordinator { Coordinator() }
+
+    @MainActor private func make(_ coordinator: Coordinator, _ environment: EnvironmentValues) -> GlassLidView {
+        let holder = GraphHolder(content, environment, fills: true), view = GlassLidView()
+        coordinator.holder = holder
+        #if os(macOS)
+        let inner = holder.controller.view
+        inner.autoresizingMask = [.width, .height]
+        #else
+        let inner: UIView = holder.controller.view
+        inner.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        #endif
+        inner.frame = view.bounds
+        view.addSubview(inner)
+        view.isHidden = true
+        return view
+    }
+
+    @MainActor private func update(_ view: GlassLidView, _ holder: GraphHolder<Content>?, _ environment: EnvironmentValues, _ transaction: Transaction) {
+        holder?.take(content, environment, transaction)
+        guard view.spot !== spot else { return }
+        view.spot = spot
+        spot.lid = view
+    }
+}
+
+#if os(macOS)
+final class GlassLidView: NSView {
+    weak var spot: ScrollSpot?
+    /// It has been in the window for a turn: until then the plate on the picture stands there.
+    private(set) var drawn = false { didSet { spot?.glaze() } }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        drawn = false
+        if window != nil { Task { [weak self] in self?.drawn = self?.window != nil } }
+    }
+}
+
+extension GlassLid: NSViewRepresentable {
+    func makeNSView(context: Context) -> GlassLidView { make(context.coordinator, context.environment) }
+    func updateNSView(_ view: GlassLidView, context: Context) { update(view, context.coordinator.holder, context.environment, context.transaction) }
+}
+#else
+final class GlassLidView: UIView {
+    weak var spot: ScrollSpot?
+    /// It has been in the window for a turn: until then the plate on the picture stands there.
+    private(set) var drawn = false { didSet { spot?.glaze() } }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        drawn = false
+        if window != nil { Task { [weak self] in self?.drawn = self?.window != nil } }
+    }
+}
+
+extension GlassLid: UIViewRepresentable {
+    func makeUIView(context: Context) -> GlassLidView { make(context.coordinator, context.environment) }
+    func updateUIView(_ view: GlassLidView, context: Context) { update(view, context.coordinator.holder, context.environment, context.transaction) }
 }
 #endif
 
