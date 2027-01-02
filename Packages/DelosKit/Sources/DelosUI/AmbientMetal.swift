@@ -3,6 +3,7 @@ import AppKit
 #else
 import UIKit
 #endif
+import DelosCore
 import DelosData
 import Metal
 import QuartzCore
@@ -91,6 +92,8 @@ final class AmbientRenderer: NSObject {
     private lazy var queue = device?.makeCommandQueue()
     private lazy var library = device.flatMap { try? $0.makeDefaultLibrary(bundle: .module) }
     private var pipelines: [String: MTLRenderPipelineState] = [:]
+    /// Those this GPU cannot make: asked for once, not at every frame.
+    private var failed: Set<String> = []
     private var link: CADisplayLink?
     private var fps = AmbientSchedule.rate
     private var size = CGSize.zero
@@ -421,6 +424,7 @@ final class AmbientRenderer: NSObject {
     private func pipeline(_ name: String, vertex: String = "delosAmbientVertex", format: MTLPixelFormat, blend: Blend, library: MTLLibrary) -> MTLRenderPipelineState? {
         let key = "\(name)/\(format.rawValue)/\(blend)"
         if let pipeline = pipelines[key] { return pipeline }
+        guard let device, !failed.contains(key) else { return nil }
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library.makeFunction(name: vertex)
         descriptor.fragmentFunction = library.makeFunction(name: name)
@@ -442,9 +446,15 @@ final class AmbientRenderer: NSObject {
             linked.functions = shaders.compactMap { library.makeFunction(name: $0) }
             descriptor.fragmentLinkedFunctions = linked
         }
-        guard let device, let pipeline = try? device.makeRenderPipelineState(descriptor: descriptor) else { return nil }
-        pipelines[key] = pipeline
-        return pipeline
+        do {
+            let pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+            pipelines[key] = pipeline
+            return pipeline
+        } catch {
+            failed.insert(key)
+            DiagLog.w("Backdrop", "\(name) is not drawn on \(device.name): \(error.localizedDescription)")
+            return nil
+        }
     }
 
     /// The shader kinds' index in `delosAmbientLights` (Backgrounds.metal).

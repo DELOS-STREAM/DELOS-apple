@@ -1,6 +1,15 @@
 import DelosCore
 import DelosData
 import DelosHost
+import Observation
+
+/// Changes as a game gets settings of its own or gives up its last one (``ShellActions/marks(hostID:appID:)``).
+@MainActor @Observable
+final class CustomizedGames {
+    private(set) var changes = 0
+
+    func changed() { changes += 1 }
+}
 
 /// What the context menus and dialogs of the screens do (`DeviceActions`, `GameActions` and the profile functions of
 /// DELOS for Android): each menu is built when it opens, from what is true then, and its actions report in a toast.
@@ -272,9 +281,13 @@ final class ShellActions {
         hiding.ids(profile: profiles.current?.id, hostID: hostID).contains(appID)
     }
 
+    /// Games got settings of their own or gave them up: their store tells nobody, and the library stays under App settings.
+    let customized = CustomizedGames()
+
     /// The pills on [appID]'s cover.
     func marks(hostID: String, appID: Int) -> [CoverMark] {
-        (isHidden(hostID: hostID, appID: appID) ? [.hidden] : []) + (gameOverrides(hostID: hostID, appID: appID).isEmpty ? [] : [.custom])
+        _ = customized.changes
+        return (isHidden(hostID: hostID, appID: appID) ? [.hidden] : []) + (gameOverrides(hostID: hostID, appID: appID).isEmpty ? [] : [.custom])
     }
 
     /// Hides or shows [app] (`onHide` of `HomeScreen.kt`); hiding says where the game can be found again.

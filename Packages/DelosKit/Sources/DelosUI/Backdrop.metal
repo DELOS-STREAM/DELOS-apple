@@ -24,27 +24,36 @@ vertex HeroIn delosHeroVertex(uint id [[vertex_id]], constant float4 *u [[buffer
 // has three textures: its still picture, and the animated one's older and newer pass. 0: the target's size in pixels, the group's opacity, the
 // number of games; then for each game 1 how much of it shows, of its still, of the animated one and of the newer pass, 2 whether its picture
 // has the screen's shape and does not tilt (a placeholder)
-fragment half4 delosHero(HeroIn in [[stage_in]], constant float4 *u [[buffer(0)]], array<texture2d<float>, 12> pictures [[texture(0)]]) {
+static float4 delosHeroOver(float4 below, float4 shares, float2 uv, texture2d<float> still, texture2d<float> older, texture2d<float> newer) {
     constexpr sampler smooth(filter::linear, address::clamp_to_edge);
-    float2 screen = in.position.xy / u[0].xy;
-    float4 group = float4(0.0);
-    for (int i = 0; i < int(u[0].w); i++) {
-        float4 shares = u[1 + i * 2];
-        float2 uv = u[2 + i * 2].x > 0.5 ? screen : in.uv;
-        float4 game = float4(0.0);
-        if (shares.y > 0.0) game = pictures[i * 3].sample(smooth, uv, level(0.0)) * shares.y;
-        if (shares.z > 0.0) {
-            float4 live = pictures[i * 3 + 1].sample(smooth, uv, level(0.0));
-            if (shares.w > 0.0) {
-                float4 next = pictures[i * 3 + 2].sample(smooth, uv, level(0.0)) * shares.w;
-                live = next + live * (1.0 - next.a);
-            }
-            live *= shares.z;
-            game = live + game * (1.0 - live.a);
+    float4 game = float4(0.0);
+    if (shares.y > 0.0) game = still.sample(smooth, uv, level(0.0)) * shares.y;
+    if (shares.z > 0.0) {
+        float4 live = older.sample(smooth, uv, level(0.0));
+        if (shares.w > 0.0) {
+            float4 next = newer.sample(smooth, uv, level(0.0)) * shares.w;
+            live = next + live * (1.0 - next.a);
         }
-        game *= shares.x;
-        group = game + group * (1.0 - game.a);
+        live *= shares.z;
+        game = live + game * (1.0 - live.a);
     }
+    game *= shares.x;
+    return game + below * (1.0 - game.a);
+}
+
+// Every texture has a name of its own: an array of them needs the GPU family Apple3, and an Apple TV HD has Apple2
+fragment half4 delosHero(HeroIn in [[stage_in]], constant float4 *u [[buffer(0)]],
+                         texture2d<float> still0 [[texture(0)]], texture2d<float> older0 [[texture(1)]], texture2d<float> newer0 [[texture(2)]],
+                         texture2d<float> still1 [[texture(3)]], texture2d<float> older1 [[texture(4)]], texture2d<float> newer1 [[texture(5)]],
+                         texture2d<float> still2 [[texture(6)]], texture2d<float> older2 [[texture(7)]], texture2d<float> newer2 [[texture(8)]],
+                         texture2d<float> still3 [[texture(9)]], texture2d<float> older3 [[texture(10)]], texture2d<float> newer3 [[texture(11)]]) {
+    float2 screen = in.position.xy / u[0].xy;
+    int games = int(u[0].w);
+    float4 group = float4(0.0);
+    if (games > 0) group = delosHeroOver(group, u[1], u[2].x > 0.5 ? screen : in.uv, still0, older0, newer0);
+    if (games > 1) group = delosHeroOver(group, u[3], u[4].x > 0.5 ? screen : in.uv, still1, older1, newer1);
+    if (games > 2) group = delosHeroOver(group, u[5], u[6].x > 0.5 ? screen : in.uv, still2, older2, newer2);
+    if (games > 3) group = delosHeroOver(group, u[7], u[8].x > 0.5 ? screen : in.uv, still3, older3, newer3);
     return half4(group * u[0].z);
 }
 

@@ -300,6 +300,43 @@ extension CountedDrawing {
         }
     }
 
+    /// A click over the covers is theirs, not the Settings' that rest unseen above them.
+    @Test func aClickOverTheCoversIsNotForSettingsThatRest() async throws {
+        let shell = await library()
+        await openSettings(shell)
+        shell.press(.back)
+        await fade(shell)
+        #expect(shell.navigator.resting != nil)
+        let content = shell.host.content
+        for app in covers[0..<3] {
+            let frame = try #require(shell.navigator.focus.frameNow(AnyHashable(GameLibrary.id(app))))
+            let point = content.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil)
+            var view = content.hitTest(content.superview?.convert(point, from: nil) ?? point), inRow = false
+            while let current = view {
+                #expect(current.alphaValue > 0, "an unseen view takes the click")
+                inRow = inRow || (current as? NSScrollView).map { $0.frame.width >= shell.host.size.width / 2 } == true
+                view = current.superview
+            }
+            #expect(inRow, "\(app.title): the click is the row's")
+        }
+    }
+
+    /// The custom-settings mark of a cover follows App settings though the library stayed under them.
+    @Test func aCoversMarkFollowsAppSettings() async {
+        let shell = await library()
+        let app = covers[0]
+        #expect(shell.fx.actions.marks(hostID: ShellFixture.hostID, appID: app.id).isEmpty)
+        await shell.open(.appSettings(hostID: ShellFixture.hostID, appID: app.id), focus: GameSettingsScreen.firstFocus())
+        shell.letGatesPass()
+        await fade(shell)
+        let counts = await drawn(shell) {
+            shell.press(.right)
+            await turns(shell)
+        }
+        #expect(shell.fx.actions.marks(hostID: ShellFixture.hostID, appID: app.id) == [.custom], "the value is the game's own now")
+        #expect((counts["cover"] ?? 0) >= 1, "\(counts)")
+    }
+
     private static let red = CGColor(srgbRed: 0.9, green: 0.1, blue: 0.1, alpha: 1), blue = CGColor(srgbRed: 0.1, green: 0.2, blue: 0.9, alpha: 1)
     private static func picture(_ color: CGColor) -> CGImage {
         let context = CGContext(data: nil, width: 60, height: 90, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,

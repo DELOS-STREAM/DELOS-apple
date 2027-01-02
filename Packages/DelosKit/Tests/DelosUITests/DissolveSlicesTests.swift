@@ -189,6 +189,33 @@ import Testing
         }
     }
 
+    /// A cover without its blurs passes the strips whole, as its sharp picture: nothing of it ends where the blur would begin.
+    @Test func aCoverWithoutBlursIsWhole() {
+        for from in [-100.0, -500, 250] {
+            let slices = DissolveSlices.slices(.init(fade: fade, from: from, length: 400, width: 600, pixel: 1.0 / 3), levels: [], margin: 0)
+            #expect(slices == [.init(from: from, to: from + 600, level: nil)])
+        }
+    }
+
+    /// The studio keeps nothing of a cover that has gone.
+    @Test func aCoverThatHasGoneLeavesNoPictures() async throws {
+        let taken = TakenPictures(), image = try #require(Bitmap(width: 60, height: 90)?.image())
+        taken.take("a", image)
+        await taken.make(upTo: 15)
+        weak let pictures = taken.pictures("a")
+        #expect(pictures?.blurred.isEmpty == false)
+        taken.forget()
+        #expect(pictures == nil && taken.pictures("a") == nil)
+    }
+
+    /// On a screen of another scale the cover has no picture until one is taken for it.
+    @Test func aPictureIsOfOneScale() throws {
+        let look = DissolveLook(key: "a", plain: true) { EmptyView() }, taken = TakenPictures(), key = try #require(look.key(at: 2))
+        taken.take(key, Bitmap(width: 4, height: 4)?.image())
+        #expect(taken.pictures(look.key(at: 2)) != nil && taken.pictures(look.key(at: 1)) == nil)
+        #expect(DissolveLook(key: nil, plain: true) { EmptyView() }.key(at: 2) == nil)
+    }
+
     @Test func aLookWithoutItsPictureHasNone() throws {
         let taken = TakenPictures(), image = try #require(Bitmap(width: 4, height: 4)?.image())
         #expect(taken.pictures("a") == nil)

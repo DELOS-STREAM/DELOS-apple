@@ -11,7 +11,6 @@ AmbientMetal.swift | shader | 1 | light: one pass over one opaque layer; the ani
 BackdropPicture.swift | clock | 2 | light: the link stands still once the picture is drawn (AmbientMetalBackground.still, no tilt by stillHero) and runs for the cross-fade to another game alone; one of the two is the Mac's
 Backdrop.swift | clock | 1 | bounded: only behind the welcome film (BackdropInEffect), and paused there by Backdrop.still
 Backdrop.swift | shader | 2 | bounded: only behind the welcome film (BackdropInEffect), and still there
-Backdrop.swift | mask | 1 | bounded: a placeholder background only, drawn once into a texture (HeroPlaceholder)
 Backdrop.swift | offscreen layer | 1 | bounded: only behind the welcome film (BackdropInEffect), and still there
 HeroLoop.swift | endless animation | 2 | off: no animated game background is loaded (stillHero)
 PlayStationBackground.swift | clock | 2 | off: LightLook.loops, the link stands still once the still picture is drawn, without its dust; one of the two runs but while the theme cross-fades, which the light look changes at once

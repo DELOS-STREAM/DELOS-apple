@@ -197,6 +197,8 @@ struct GameSettingsScreen: View {
         .task(id: model.form.gpuSize) { await gpuFit.measure(model.form.gpuSize) }
         // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; GameSettingsScreen.kt:211-212)
         .onChange(of: model.form.gpuVerdict, initial: true) { _, verdict in if let verdict { model.turnOffWhatDoesNotFit(verdict) } }
+        // The mark on the game's cover
+        .onChange(of: model.overrides.isEmpty) { actions.customized.changed() }
         .wavesStill(under: popup != nil)
         .screenModal(popup?.focus)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

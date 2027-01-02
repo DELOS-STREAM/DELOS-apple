@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwiftUI
 import Testing
 @testable import DelosUI
 
@@ -51,6 +52,14 @@ import Testing
         #expect(first != nil && first === again && first === SmallPictures.cached(source, sizes[0]))
         for size in sizes.dropFirst() { _ = await SmallPictures.of(source, size) }
         #expect(SmallPictures.cached(source, sizes[0]) == nil && SmallPictures.cached(source, sizes[3]) != nil)
+    }
+
+    /// A picture taken of a view that has just appeared has the halved one too, once that is made for it.
+    @MainActor @Test func aPreparedPictureIsSmoothInItsFirstFrame() async throws {
+        let source = try lines(), box = CGSize(width: 55, height: 81)
+        await SmallPicture.prepare(source, box: box, displayScale: 1)
+        let drawn = try #require(ImageRenderer(content: SmallPicture(source, box: box).frame(width: 55, height: 81)).cgImage)
+        #expect(try spread(drawn) <= 12)
     }
 
     @Test func aCoverTooSmallForItsTitleHasNone() {

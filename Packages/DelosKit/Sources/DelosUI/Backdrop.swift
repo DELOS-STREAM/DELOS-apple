@@ -1,3 +1,4 @@
+import CoreText
 import DelosData
 import SwiftUI
 
@@ -425,7 +426,6 @@ struct HeroArt: View {
     let scene: HeroScene
     @Environment(HomeArt.self) private var homeArt
     @Environment(\.stage) private var stage
-    @Environment(\.duo) private var duo
     @Environment(\.displayScale) private var displayScale
     @State private var dwelled = false
     /// The animation is decoded and drawn.
@@ -512,31 +512,91 @@ struct HeroArt: View {
     private func placeholder(_ area: HeroArea) async -> HeroPicture? {
         let size = CGSize(width: stage.px(stage.width), height: stage.px(stage.height))
         return await HeroTextures.shared.picture(named: "\(art.hue)/\(art.hue2)/\(art.icon)/\(size.width)x\(size.height)/\(stage.scale)@\(displayScale)") {
-            let renderer = ImageRenderer(content: HeroPlaceholder(art: art, area: area).frame(width: size.width, height: size.height)
-                .environment(\.stage, stage).environment(\.duo, duo))
-            renderer.scale = displayScale
-            return renderer.cgImage
+            await HeroPlaceholder(hue: art.hue, hue2: art.hue2, icon: art.icon, size: size,
+                                  area: CGSize(width: stage.px(area.width), height: stage.px(area.height)), unit: stage.scale).image(scale: displayScale)
         }
     }
 }
 
-/// A placeholder background, the size of the screen.
-struct HeroPlaceholder: View {
-    let art: GameArt
-    let area: HeroArea
-    @Environment(\.stage) private var stage
+/// A placeholder background, the size of the screen: ``PlaceholderArt`` over the hero area, fading out diagonally. Drawn by Core Graphics, off the main
+/// thread: as a picture of a SwiftUI view it took the main thread a whole screen each time the focus came to a game without artwork.
+struct HeroPlaceholder: Sendable {
+    /// The icon's size and its distance from the right edge (stage pixels), its top as a share of the height.
+    static let glyph = (size: 1050.0, right: 84.0, top: -0.14, alpha: 0.14)
+    /// Soft gradients and a faint icon lose nothing at this width, pixels; a 4K screen's picture would take 33 MB.
+    static let most = 1920.0
 
-    var body: some View {
-        Color.clear
-            .overlay {
-                PlaceholderArt(hue: art.hue, hue2: art.hue2, icon: art.icon, glyphSize: 1050, glyphRight: 84, glyphTop: -0.14, glyphAlpha: 0.14)
-                    .frame(width: stage.px(area.width), height: stage.px(area.height))
-            }
-            .mask {
-                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.3), .init(color: .clear, location: 0.95)],
-                               startPoint: .topTrailing, endPoint: .bottomLeading)
-            }
-            .clipped()
+    let hue: Double
+    let hue2: Double
+    let icon: String
+    /// The screen and the hero area, points; [unit]: points per stage pixel.
+    let size: CGSize
+    let area: CGSize
+    let unit: Double
+
+    @concurrent nonisolated func image(scale: Double) async -> CGImage? {
+        let scale = min(scale, Self.most / max(size.width, size.height, 1)), space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
+        guard !Task.isCancelled, width > 0, height > 0,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return nil }
+        func color(_ c: RGBA) -> CGColor { CGColor(colorSpace: space, components: [c.red, c.green, c.blue, c.alpha])! }
+        func gradient(_ stops: [(RGBA, Double)]) -> CGGradient {
+            CGGradient(colorsSpace: space, colors: stops.map { color($0.0) } as CFArray, locations: stops.map { CGFloat($0.1) })!
+        }
+        let all: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        // From the top left corner, in points
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: CGFloat(width) / size.width, y: -CGFloat(height) / size.height)
+        let box = CGRect(x: (size.width - area.width) / 2, y: (size.height - area.height) / 2, width: area.width, height: area.height)
+        let black = RGBA(red: 0, green: 0, blue: 0)
+        let fade = gradient([(black, 0), (black, 0.3), (RGBA(red: 0, green: 0, blue: 0, alpha: 0), 0.95)])
+        // Each part fades out towards the lower leading corner by itself, as SwiftUI masks the parts of a stack: where two overlap, more is left
+        func part(_ draw: () -> Void) {
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            context.saveGState()
+            context.clip(to: box)
+            context.translateBy(x: box.minX, y: box.minY)
+            draw()
+            context.restoreGState()
+            context.setBlendMode(.destinationIn)
+            context.drawLinearGradient(fade, start: CGPoint(x: size.width, y: 0), end: CGPoint(x: 0, y: size.height), options: all)
+            context.endTransparencyLayer()
+        }
+        let font = CTFontCreateWithName("Phosphor-Fill" as CFString, Self.glyph.size * unit, nil)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: icon, attributes: [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): color(RGBA(red: 1, green: 1, blue: 1, alpha: Self.glyph.alpha))]))
+        var (ascent, descent, leading) = (CGFloat.zero, CGFloat.zero, CGFloat.zero)
+        let advance = CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
+        // The stack grows with an icon taller than itself, and its gradients, worked out for the area, stretch with it
+        let stretch = max((ascent + descent + leading) / area.height, 1)
+        // linear-gradient(165deg, …) as CSS lays it, then the two lights (``PlaceholderArt``)
+        let angle = 165 * Double.pi / 180, way = CGVector(dx: sin(angle), dy: -cos(angle))
+        let half = (abs(area.width * way.dx) + abs(area.height * way.dy)) / 2, middle = CGPoint(x: area.width / 2, y: area.height / 2)
+        // SwiftUI goes from one color to another in a perceptual space, Core Graphics in code values
+        let (from, to) = (hsl(hue, 58, 24).color, hsl(hue2, 50, 10).color)
+        let ground = (0...32).map { step in
+            let share = Double(step) / 32, mixed = from.mix(with: to, by: share, in: .perceptual).resolve(in: EnvironmentValues())
+            return (RGBA(red: Double(mixed.red), green: Double(mixed.green), blue: Double(mixed.blue)), share)
+        }
+        part {
+            context.drawLinearGradient(gradient(ground), start: CGPoint(x: middle.x - way.dx * half, y: (middle.y - way.dy * half) * stretch),
+                                       end: CGPoint(x: middle.x + way.dx * half, y: (middle.y + way.dy * half) * stretch), options: all)
+        }
+        func light(_ x: Double, _ y: Double, _ from: RGBA, _ to: RGBA, _ end: Double) {
+            let center = CGPoint(x: x * area.width, y: y * area.height * stretch)
+            let reach = hypot(max(x, 1 - x) * area.width, max(y, 1 - y) * area.height)
+            part { context.drawRadialGradient(gradient([(from, 0), (to, end)]), startCenter: center, startRadius: 0, endCenter: center, endRadius: reach, options: all) }
+        }
+        light(0.18, 0.92, hsl(hue, 85, 48, 0.9), hsl(hue, 85, 48, 0), 0.58)
+        light(0.74, 0.22, hsl(hue2, 90, 66, 0.95), hsl(hue2, 90, 66, 0), 0.42)
+        part {
+            context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+            context.textPosition = CGPoint(x: area.width - advance - Self.glyph.right * unit, y: area.height * Self.glyph.top + ascent)
+            CTLineDraw(line, context)
+        }
+        return context.makeImage()
     }
 }
 

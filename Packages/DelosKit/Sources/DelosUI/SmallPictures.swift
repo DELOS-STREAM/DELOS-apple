@@ -97,7 +97,7 @@ struct SmallPicture: View {
 
     /// Pixels per point as the screen shows a picture. A 4K Apple TV draws the interface's texts and shapes at 1× (``TVInterfaceScale``), its pictures
     /// in all their pixels.
-    private var scale: Double {
+    private static func pixels(_ displayScale: Double) -> Double {
         #if os(tvOS)
         AppScene.screen.map { Double($0.nativeScale) } ?? displayScale
         #else
@@ -105,11 +105,19 @@ struct SmallPicture: View {
         #endif
     }
 
-    private var target: SmallPictures.Size? {
-        guard let size = box ?? laid else { return nil }
+    private var target: SmallPictures.Size? { (box ?? laid).flatMap { Self.target(image, $0, fit: fit, displayScale: displayScale) } }
+
+    private static func target(_ image: CGImage, _ size: CGSize, fit: Bool, displayScale: Double) -> SmallPictures.Size? {
+        let scale = pixels(displayScale)
         // A rounding of the layout is no larger picture
         let pixels = SmallPictures.Size(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()))
         return SmallPictures.target(width: image.width, height: image.height, box: pixels, fit: fit)
+    }
+
+    /// Makes what [image] is drawn from in [box]: it is smooth from the first frame then, also in a picture taken of it.
+    static func prepare(_ image: CGImage, box: CGSize, displayScale: Double) async {
+        guard let target = target(image, box, fit: false, displayScale: displayScale) else { return }
+        _ = await SmallPictures.of(image, target)
     }
 
     var body: some View {
