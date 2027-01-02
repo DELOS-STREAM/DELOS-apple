@@ -80,7 +80,10 @@ struct HarnessRoot: View {
         let entry = navigator.stack[navigator.stack.count - 1]
         fx.environment(
             ZStack {
-                ForEach(navigator.mounted, id: \.id) { screen($0) }
+                ForEach(navigator.mounted, id: \.id) { mounted in
+                    screen(mounted).modifier(KeptScreenMotion(
+                        covered: mounted.screen.isKept ? mounted.id != ObjectIdentifier(navigator.focus) : nil, reduced: true))
+                }
                 if case .stream = entry.screen {} else {
                     TopBar(
                         brand: entry.screen != .start,

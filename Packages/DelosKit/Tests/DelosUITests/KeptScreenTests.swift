@@ -221,6 +221,22 @@ extension CountedDrawing {
         #expect(shell.focused == game)
     }
 
+    /// The Mac's wheel looks for the scroll view under the pointer by itself and finds only what is seen (``WheelScrollView``).
+    @Test func theWheelOverTheCoversDoesNotFindSettingsThatRest() async throws {
+        let shell = await library()
+        await openSettings(shell)
+        shell.press(.back)
+        await fade(shell)
+        #expect(shell.navigator.resting != nil)
+        let content = shell.host.content
+        for app in covers.prefix(3) {
+            let frame = try #require(shell.navigator.focus.frameNow(AnyHashable(GameLibrary.id(app))))
+            let point = content.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil)
+            let found = try #require(WheelScrollView.target(at: point, in: content, sideways: false))
+            #expect(!found.vertical && found.scroll.frame.width >= shell.host.size.width / 2, "the row, not a hidden list: \(found.scroll.frame)")
+        }
+    }
+
     /// A change of the surroundings reaches a covered screen once, as it comes back.
     @Test func theSurroundingsAreHeldUntilTheReturn() async {
         let world = KeptWorld()

@@ -52,6 +52,9 @@ final class ScreenHost {
         return image
     }
 
+    /// What the window shows, for what looks for views in it by itself.
+    var content: NSView { hosting }
+
     /// The page's vertical scroll view: the highest one that scrolls down.
     var page: NSScrollView? {
         func all(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all) }
