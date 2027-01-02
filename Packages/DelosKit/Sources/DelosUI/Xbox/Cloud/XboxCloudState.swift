@@ -22,9 +22,20 @@ final class XboxCloudState {
     let library: any XboxLibrary
     @ObservationIgnored let locale: Locale
     @ObservationIgnored private let kept: XboxCloudColumns
-    private(set) var catalog: CloudCatalog
+    private(set) var catalog: CloudCatalog { didSet { counted = nil } }
     private(set) var filter = CloudFilter()
     private(set) var page: XboxCloudPage
+    @ObservationIgnored private var counted: (filter: CloudFilter, answers: (counts: CloudCatalog.Counts, genres: [(name: String, count: Int)]))?
+
+    /// How many games the answers of the filter as it is would leave, and its genres; counted once for a filter: the tabs show them, and the filter's sheet
+    /// asks in each frame in which it grows.
+    var answers: (counts: CloudCatalog.Counts, genres: [(name: String, count: Int)]) {
+        let filter = filter, catalog = catalog
+        if let counted, counted.filter == filter { return counted.answers }
+        let answers = (counts: catalog.counts(filter), genres: catalog.genres(filter))
+        counted = (filter, answers)
+        return answers
+    }
 
     /// Where the focus is; nil before the page showed first.
     var zone: CloudZone?

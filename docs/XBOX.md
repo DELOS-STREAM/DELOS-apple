@@ -88,6 +88,10 @@ bar says what came or goes, and it settles when the page is at its top and no ga
 focus engine looks inside the scroll view of the focus first, the tabs are in it too. An active fold of iPhone Duo has the covers on one half, the
 player and the games played last on the other. Their pictures in sight are asked for first.
 
+The filter counts what each of its answers would leave in one pass over the catalogue, once for a filter (`XboxCloudState.answers`), and makes its
+chips a few a frame (`CloudFilterQuestions`). Counted for each chip anew and made in one frame, they held an iPhone 14 Pro Max for up to 117 ms as the
+filter opened; now no frame takes longer than 50 ms.
+
 The covers in sight and two rows on each side are made, one cover a frame (`CloudBuild`); a whole row in one frame held an iPhone 14 Pro Max for up
 to 83 ms. While the page moves its edges only fade; the covers blur there again once it has stood for 200 ms (`XboxCloudScroll.moving`,
 `EdgeFadeMask.blur`). Measured on that iPhone with a real library of 69 games, the time frames were late in a scroll: 82 to 96 ms a second before,

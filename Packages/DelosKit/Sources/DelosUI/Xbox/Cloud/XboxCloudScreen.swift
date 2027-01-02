@@ -670,12 +670,12 @@ private struct CloudTabs: View {
     var body: some View {
         let state = model.state, layout = model.layout, filter = state.filter, catalog = state.catalog
         let tabs = catalog.shelves(everything: filter.everything).filter(\.tab), scope = L(layout.narrow ? "xbox_cloud_only_mine_short" : "xbox_cloud_only_mine")
-        let padding = layout.narrow ? 16.0 : 24, count = groupedNumber(catalog.count(filter))
+        let padding = layout.narrow ? 16.0 : 24, counts = state.answers.counts.shelves, count = groupedNumber(counts[filter.shelf]!)
         let counted = !layout.compact
         // The tabs are never cut: where they need the room the badges go, then the switch's words, then they scroll
         let row = tabs.reduce(0.0) { sum, shelf in
             sum + width(shelf.label) + 2 * padding + (shelf == (filter.shelf.tab ? filter.shelf : .all) ? 10 + width(count)
-                : counted ? 10 + width(groupedNumber(catalog.count(filter.with { $0.shelf = shelf }))) : 0) + tabGap
+                : counted ? 10 + width(groupedNumber(counts[shelf]!)) : 0) + tabGap
         }
         let rest = 24 + (railed ? 0.0 : 2 * (FocusSpacing.air + 60)), words = 48 + 42 + width(scope), shoulders = 130.0
         let badges = badges && tabs.count > 1 && row + shoulders + rest + words <= layout.width
@@ -683,8 +683,8 @@ private struct CloudTabs: View {
         let room = layout.width - rest - (worded ? words : 60)
         HStack(spacing: 0) {
             Group {
-                if row > room { ScrollView(.horizontal, showsIndicators: false) { pills(tabs, padding, count, badges) }.scrollEdgeFade(.horizontal, .tabs, growth: .row) }
-                else { pills(tabs, padding, count, badges) }
+                if row > room { ScrollView(.horizontal, showsIndicators: false) { pills(tabs, padding, counts, badges) }.scrollEdgeFade(.horizontal, .tabs, growth: .row) }
+                else { pills(tabs, padding, counts, badges) }
             }
             // The badge's border stands on the content's edge, on Apple TV the first tab's pill, inside the room its focus keeps
             .offset(x: -stage.px(badges ? ShoulderLabel.outset : tabGap / 2))
@@ -704,14 +704,14 @@ private struct CloudTabs: View {
         .padding(.leading, stage.px(layout.left))
     }
 
-    private func pills(_ tabs: [CloudShelf], _ padding: Double, _ count: String, _ badges: Bool) -> some View {
+    private func pills(_ tabs: [CloudShelf], _ padding: Double, _ counts: [CloudShelf: Int], _ badges: Bool) -> some View {
         let state = model.state, filter = state.filter, selected = filter.shelf.tab ? filter.shelf : .all
         return SelectionPillHost(selected: AnyHashable(selected)) {
             HStack(spacing: 0) {
                 if badges { ShoulderLabel(role: .leftShoulder) }
                 ForEach(tabs, id: \.self) { shelf in
                     let on = shelf == selected
-                    let note: String? = on ? count : model.layout.compact ? nil : groupedNumber(state.catalog.count(filter.with { $0.shelf = shelf }))
+                    let note: String? = on ? groupedNumber(counts[filter.shelf]!) : model.layout.compact ? nil : groupedNumber(counts[shelf]!)
                     #if os(tvOS)
                     FocusItem(id: XboxCloudIDs.tab(shelf), model: model.focus, clickCue: .tab, action: { model.pick(shelf) }) { focused in
                         pill(shelf, on, note, padding).focusLook(focused, scale: 1.04, ring: 4, glowBlur: 0, glowY: 0, gap: 3)

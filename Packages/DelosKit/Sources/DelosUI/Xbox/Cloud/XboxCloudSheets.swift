@@ -108,11 +108,8 @@ struct CloudFilterSheet: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
-    /// From a chip to the row under it and to its heading: the focus air beside the focused one.
-    private static let gap = (FocusSpacing.air + GlideLook.chip.reach(width: 60)).rounded(.up)
-
     var body: some View {
-        let filter = state.filter, catalog = state.catalog, count = state.page.games.count
+        let filter = state.filter, count = state.page.games.count
         let top = (stage.compact ? 24.0 : 40) + stage.safe.top, foot = stage.duo == nil || ControllerGlyphs.shared.kind != .touch ? ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom) : stage.safe.bottom
         let width = min(layout.flat ? 760 : 690, XboxCloudLayout(stage, hasRecent: false).width)
         VStack(alignment: .leading, spacing: stage.px(14)) {
@@ -130,54 +127,7 @@ struct CloudFilterSheet: View {
             }
             FocusScroll(axis: .vertical, fades: FadeEdges(46), outset: 60, dissolves: .items) {
                 ChipGlideHost {
-                    VStack(alignment: .leading, spacing: stage.px(36)) {
-                        group(Symbols.cloud, "xbox_cloud_filter_scope") {
-                            chip(XboxCloudSheetIDs.scope(false), L("xbox_cloud_scope_mine"), !filter.everything, count: filter.with { $0.everything = false }) { $0.everything = false }
-                            chip(XboxCloudSheetIDs.scope(true), L("xbox_cloud_scope_all"), filter.everything, count: filter.with { $0.everything = true }) { $0.everything = true }
-                        }
-                        let shelves = catalog.shelves(everything: filter.everything)
-                        if shelves.count > 1 {
-                            group(Symbols.sparkle, "xbox_cloud_filter_shelf") {
-                                ForEach(shelves, id: \.self) { shelf in
-                                    chip("cloud-filter-shelf-\(shelf)", shelf.label, shelf == filter.shelf, count: filter.with { $0.shelf = shelf }) {
-                                        $0.shelf = $0.shelf == shelf ? .all : shelf
-                                    }
-                                }
-                            }
-                        }
-                        let genres = catalog.genres(filter)
-                        if !genres.isEmpty {
-                            group(Symbols.genreUnknown, "xbox_cloud_filter_genre") {
-                                ForEach(genres, id: \.name) { genre in
-                                    chip("cloud-filter-genre-\(genre.name)", genre.name, filter.genres.contains(genre.name), count: filter.with { $0.genres = [genre.name] }) {
-                                        $0.genres.formSymmetricDifference([genre.name])
-                                    }
-                                }
-                            }
-                        }
-                        group(Symbols.switchAccount, "xbox_cloud_filter_players") {
-                            ForEach(CloudPlayers.allCases, id: \.self) { players in
-                                chip("cloud-filter-players-\(players)", players.label, filter.players.contains(players), count: filter.with { $0.players = [players] }) {
-                                    $0.players.formSymmetricDifference([players])
-                                }
-                            }
-                        }
-                        group(Symbols.touchApp, "xbox_cloud_filter_controls") {
-                            chip("cloud-filter-touch", L("xbox_cloud_touch"), filter.touch, count: filter.with { $0.touch = true }) { $0.touch.toggle() }
-                        }
-                        group(Symbols.sort, "xbox_cloud_filter_sort") {
-                            ForEach(CloudSort.allCases, id: \.self) { sort in chip("cloud-filter-sort-\(sort)", sort.label, sort == filter.sort, count: nil) { $0.sort = sort } }
-                        }
-                        if layout.choices.count > 1 {
-                            group(Symbols.gridView, "xbox_cloud_filter_columns") {
-                                ForEach(Array(layout.choices), id: \.self) { n in
-                                    FocusItem(id: "cloud-filter-columns-\(n)", model: sheet.focus, action: { onColumns(n) }) { focused in
-                                        LibraryFilterChip(label: "\(n)", selected: n == layout.columns, focused: focused)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    CloudFilterQuestions(state: state, sheet: sheet, layout: layout, onColumns: onColumns)
                     .padding(stage.px(12))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -220,21 +170,118 @@ struct CloudFilterSheet: View {
     private func clear(focused: Bool) -> some View {
         PillButton(label: L("xbox_cloud_clear"), icon: Symbols.refresh, focused: focused, glyph: ControllerGlyphs.shared.kind == .controller ? .west : nil, compact: true)
     }
+}
 
-    private func group(_ icon: String, _ title: String, @ViewBuilder chips: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: stage.px(Self.gap)) {
-            HStack(spacing: stage.px(12)) {
-                SymbolView(symbol: icon, size: 27, color: colors.accent2Text)
-                Text(L(title)).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(colors.text2.color)
+/// The filter's questions with their chips, a view of its own: while the chips are made (``make(_:)``), the sheet around them is not drawn again.
+private struct CloudFilterQuestions: View {
+    let state: XboxCloudState
+    let sheet: XboxCloudSheet
+    let layout: XboxCloudLayout
+    let onColumns: @MainActor (Int) -> Void
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+    /// How many chips are made (``make(_:)``): with the sheet come those of the first question, one of which has the focus.
+    @State private var made = Self.atOnce
+    private static let batch = 3
+    private static let atOnce: Int = {
+        #if os(macOS)
+        .max
+        #else
+        2
+        #endif
+    }()
+
+    /// From a chip to the row under it and to its heading: the focus air beside the focused one.
+    private static let gap = (FocusSpacing.air + GlideLook.chip.reach(width: 60)).rounded(.up)
+
+    var body: some View {
+        let questions = questions, starts = questions.reduce(into: [0]) { $0.append($0.last! + $1.answers.count) }
+        VStack(alignment: .leading, spacing: stage.px(36)) {
+            ForEach(Array(zip(questions, starts)), id: \.0.title) { question, start in
+                if start < made { group(question, answers: question.answers.prefix(made - start)) }
             }
-            .edgeDissolveItem()
-            WrapLayout(spacing: stage.px(GlideLook.chipGap), lineSpacing: stage.px(Self.gap)) { chips() }
         }
+        .task { await make(starts.last!) }
     }
 
-    private func chip(_ id: String, _ label: String, _ on: Bool, count: CloudFilter?, _ change: @escaping (inout CloudFilter) -> Void) -> some View {
-        FocusItem(id: id, model: sheet.focus, action: { state.filter(change) }) { focused in
-            LibraryFilterChip(label: label, selected: on, focused: focused, count: count.map(state.catalog.count)).fixedSize()
+    /// A question and its answers; `count`: the games an answer would leave.
+    private struct Question {
+        let icon: String, title: String
+        let answers: [Answer]
+    }
+
+    private struct Answer: Identifiable {
+        let id: String, label: String
+        let on: Bool
+        var count: Int?
+        let choose: @MainActor () -> Void
+    }
+
+    private var questions: [Question] {
+        let filter = state.filter, (counts, genres) = state.answers
+        func answer(_ id: String, _ label: String, _ on: Bool, count: Int?, _ change: @escaping (inout CloudFilter) -> Void) -> Answer {
+            Answer(id: id, label: label, on: on, count: count) { state.filter(change) }
+        }
+        var all = [Question(icon: Symbols.cloud, title: "xbox_cloud_filter_scope", answers: [
+            answer(XboxCloudSheetIDs.scope(false), L("xbox_cloud_scope_mine"), !filter.everything, count: counts.mine) { $0.everything = false },
+            answer(XboxCloudSheetIDs.scope(true), L("xbox_cloud_scope_all"), filter.everything, count: counts.everything) { $0.everything = true },
+        ])]
+        let shelves = state.catalog.shelves(everything: filter.everything)
+        if shelves.count > 1 {
+            all.append(Question(icon: Symbols.sparkle, title: "xbox_cloud_filter_shelf", answers: shelves.map { shelf in
+                answer("cloud-filter-shelf-\(shelf)", shelf.label, shelf == filter.shelf, count: counts.shelves[shelf]) { $0.shelf = $0.shelf == shelf ? .all : shelf }
+            }))
+        }
+        if !genres.isEmpty {
+            all.append(Question(icon: Symbols.genreUnknown, title: "xbox_cloud_filter_genre", answers: genres.map { genre in
+                answer("cloud-filter-genre-\(genre.name)", genre.name, filter.genres.contains(genre.name), count: genre.count) { $0.genres.formSymmetricDifference([genre.name]) }
+            }))
+        }
+        all.append(Question(icon: Symbols.switchAccount, title: "xbox_cloud_filter_players", answers: CloudPlayers.allCases.map { players in
+            answer("cloud-filter-players-\(players)", players.label, filter.players.contains(players), count: counts.players[players]) { $0.players.formSymmetricDifference([players]) }
+        }))
+        all.append(Question(icon: Symbols.touchApp, title: "xbox_cloud_filter_controls", answers: [
+            answer("cloud-filter-touch", L("xbox_cloud_touch"), filter.touch, count: counts.touch) { $0.touch.toggle() },
+        ]))
+        all.append(Question(icon: Symbols.sort, title: "xbox_cloud_filter_sort", answers: CloudSort.allCases.map { sort in
+            answer("cloud-filter-sort-\(sort)", sort.label, sort == filter.sort, count: nil) { $0.sort = sort }
+        }))
+        if layout.choices.count > 1 {
+            all.append(Question(icon: Symbols.gridView, title: "xbox_cloud_filter_columns", answers: layout.choices.map { n in
+                Answer(id: "cloud-filter-columns-\(n)", label: "\(n)", on: n == layout.columns) { onColumns(n) }
+            }))
+        }
+        return all
+    }
+
+    /// Makes the chips of the questions further down, a few in each frame: all of them in the one the sheet appears in held a phone's screen for it.
+    private func make(_ total: Int) async {
+        if made < total {
+            let display = DisplayFrames()
+            defer { display.stop() }
+            var frames = display.frames()?.makeAsyncIterator()
+            while made < total, frames != nil {
+                guard await frames?.next() != nil, !Task.isCancelled else { return }
+                made += Self.batch
+            }
+        }
+        made = .max
+    }
+
+    private func group(_ question: Question, answers: ArraySlice<Answer>) -> some View {
+        VStack(alignment: .leading, spacing: stage.px(Self.gap)) {
+            HStack(spacing: stage.px(12)) {
+                SymbolView(symbol: question.icon, size: 27, color: colors.accent2Text)
+                Text(L(question.title)).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(colors.text2.color)
+            }
+            .edgeDissolveItem()
+            WrapLayout(spacing: stage.px(GlideLook.chipGap), lineSpacing: stage.px(Self.gap)) {
+                ForEach(answers) { answer in
+                    FocusItem(id: answer.id, model: sheet.focus, action: answer.choose) { focused in
+                        LibraryFilterChip(label: answer.label, selected: answer.on, focused: focused, count: answer.count).fixedSize()
+                    }
+                }
+            }
         }
     }
 }

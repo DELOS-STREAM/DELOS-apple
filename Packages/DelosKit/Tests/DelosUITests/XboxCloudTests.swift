@@ -67,6 +67,20 @@ private extension CloudLibrary {
         }
     }
 
+    @Test func theAnswersCountsAreThoseOfEachAlone() {
+        let answers = [CloudFilter(), CloudFilter(genres: ["Akce"]), CloudFilter(players: [.online]), CloudFilter(touch: true),
+                       CloudFilter(shelf: .popular, genres: ["Rolové"]), CloudFilter(shelf: .recent, players: [.solo])]
+        for filter in answers + answers.map({ $0.with { $0.everything = true } }) {
+            let counts = catalog.counts(filter)
+            #expect(counts.mine == catalog.count(filter.with { $0.everything = false }), "\(filter)")
+            #expect(counts.everything == catalog.count(filter.with { $0.everything = true }), "\(filter)")
+            for shelf in CloudShelf.allCases { #expect(counts.shelves[shelf] == catalog.count(filter.with { $0.shelf = shelf }), "\(filter), \(shelf)") }
+            for players in CloudPlayers.allCases { #expect(counts.players[players] == catalog.count(filter.with { $0.players = [players] }), "\(filter), \(players)") }
+            #expect(counts.touch == catalog.count(filter.with { $0.touch = true }), "\(filter)")
+            for genre in catalog.genres(filter) { #expect(genre.count == catalog.count(filter.with { $0.genres = [genre.name] }), "\(filter), \(genre.name)") }
+        }
+    }
+
     @Test func anEmptyShelfIsNotOffered() {
         let shelves = catalog.shelves(everything: false)
         #expect(!shelves.contains(.leaving))
@@ -338,6 +352,16 @@ struct XboxCloudTintTests {
         #expect(shown(state) == "abcd")
         #expect(!state.changes.any)
         #expect(state.page.number != before, "another list is another page")
+    }
+
+    @Test func theAnswersFollowTheFilterAndTheLibrary() async {
+        let state = state()
+        #expect(state.answers.counts.mine == 3 && state.answers.counts.shelves[.new] == 1)
+        state.filter { $0.shelf = .new }
+        #expect(state.answers.counts.mine == 1)
+        // The same filter over another library
+        await state.take(Self.first.with { $0.games.append(game("d")); $0.new = ["b", "d"] }) { true }
+        #expect(state.answers.counts.mine == 2)
     }
 
     @Test func atTheTopItComesAtOnceAndTheSameGamesNeverTurnThePage() async {

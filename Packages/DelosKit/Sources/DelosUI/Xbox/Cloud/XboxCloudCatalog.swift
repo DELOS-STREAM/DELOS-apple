@@ -140,6 +140,34 @@ struct CloudCatalog: Sendable {
 
     func count(_ filter: CloudFilter) -> Int { library.games.count { matches($0, filter) } }
 
+    /// How many games each answer of the filter would leave if it stood alone in its group, the other groups as they are; in one pass.
+    struct Counts: Equatable {
+        var mine = 0, everything = 0, touch = 0
+        var shelves: [CloudShelf: Int] = [:]
+        var players: [CloudPlayers: Int] = [:]
+    }
+
+    func counts(_ filter: CloudFilter) -> Counts {
+        var counts = Counts()
+        for shelf in CloudShelf.allCases { counts.shelves[shelf] = 0 }
+        for players in CloudPlayers.allCases { counts.players[players] = 0 }
+        for game in library.games {
+            if !filter.genres.isEmpty, !game.categories.contains(where: filter.genres.contains) { continue }
+            let shelf = on(game, filter.shelf), touches = !filter.touch || game.touch
+            let players = filter.players.isEmpty || game.players.map { !$0.isDisjoint(with: filter.players) } == true
+            if shelf, players, touches {
+                counts.everything += 1
+                if game.playable { counts.mine += 1 }
+            }
+            guard filter.everything || game.playable else { continue }
+            if players, touches { for one in CloudShelf.allCases where on(game, one) { counts.shelves[one]! += 1 } }
+            guard shelf else { continue }
+            if touches { for one in game.players ?? [] { counts.players[one]! += 1 } }
+            if players, game.touch { counts.touch += 1 }
+        }
+        return counts
+    }
+
     /// The genres with a game under `filter` without its own, the largest first; a chosen one stays even without a game.
     func genres(_ filter: CloudFilter) -> [(name: String, count: Int)] {
         let open = filter.with { $0.genres = [] }
