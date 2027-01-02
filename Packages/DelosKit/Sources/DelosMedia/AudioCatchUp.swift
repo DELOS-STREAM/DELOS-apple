@@ -18,6 +18,9 @@ struct AudioCatchUp {
 
     /// The backlog that stays, in milliseconds.
     var keepMs: Float
+    /// Less than this waiting behind the output is too little: one block of it and a little more, so that a packet which comes just after the
+    /// output asked is still there in time.
+    var scarceMs: Float = 6
     private let rate: Int
     private let channels: Int
     private var windowMs = Self.firstWindowMs
@@ -28,6 +31,8 @@ struct AudioCatchUp {
     private var cutSinceDry = false
     private var removedMs: Float = 0
     private var finishedMs: Float = 0
+    private var lastAddedMs = Int.min / 2
+    private var addedMs: Float = 0
 
     init(keepMs: Float, rate: Int, channels: Int) {
         self.keepMs = keepMs
@@ -79,6 +84,27 @@ struct AudioCatchUp {
         return cut.apply(to: samples, channels: channels)
     }
 
+    /// The other way round: the sound runs dry a little again and again, because this device's clock runs faster than the PC's (an iPhone
+    /// by 0.2 %, 2027-01-02: up to forty gaps a second of half a millisecond each) or the packets come a little unevenly. The packet in
+    /// front of `buffer`, `frames` long, is made 2 to 5 ms longer with the same crossfade, at most one every ``cutGapMs``, until
+    /// ``scarceMs`` wait again. `buffer` needs room for 5 ms more. Returns the packet's frames.
+    mutating func refill(_ buffer: UnsafeMutableBufferPointer<Float>, frames: Int, backlogMs: Float?, nowMs: Int) -> Int {
+        guard let backlogMs, backlogMs < scarceMs, nowMs - lastAddedMs >= Self.cutGapMs else { return frames }
+        let packet = UnsafeMutableBufferPointer(rebasing: buffer.prefix(frames * channels))
+        guard let place = AudioCut.find(in: packet, rate: rate, channels: channels, mostMs: 5),
+              place.likeness >= Self.alike || nowMs - lastAddedMs >= 2 * Self.cutGapMs,
+              (frames + place.frames) * channels <= buffer.count else { return frames }
+        lastAddedMs = nowMs
+        addedMs += Float(place.frames) * 1000 / Float(rate)
+        return place.add(to: buffer, frames: frames, channels: channels)
+    }
+
+    /// For the log: the milliseconds ``refill(_:frames:backlogMs:nowMs:)`` added since the last call.
+    mutating func takeAddedMs() -> Float {
+        defer { addedMs = 0 }
+        return addedMs
+    }
+
     private mutating func settle() {
         highSinceMs = nil
         toRemoveMs = 0
@@ -124,6 +150,19 @@ struct AudioCut {
             if likeness > bestLikeness { best = lag; bestLikeness = likeness }
         }
         return AudioCut(frames: best, fade: fade, likeness: bestLikeness)
+    }
+
+    /// Plays the packet's first `frames` twice: after them it fades back to its start, and its length grows by them. Returns its frames.
+    func add(to buffer: UnsafeMutableBufferPointer<Float>, frames count: Int, channels: Int) -> Int {
+        let more = frames * channels, fadeEnd = fade * channels
+        // Descending: every target lies behind its source
+        for i in stride(from: count * channels - 1, through: 0, by: -1) {
+            let again = buffer[i]
+            guard i < fadeEnd else { buffer[i + more] = again; continue }
+            let into = (Float(i / channels) + 0.5) / Float(fade)
+            buffer[i + more] = buffer[i + more] * (1 - into) + again * into
+        }
+        return count + frames
     }
 
     /// Moves the shortened packet to the front of `samples` and returns its frames.

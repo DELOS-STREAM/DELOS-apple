@@ -470,9 +470,9 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                         at: DispatchTime.now().uptimeNanoseconds, channels: ring.channels, sampleRate: self.sampleRate,
                         activity: activity, health: ring.health, queuedFrames: ring.queuedFrames) {
                         #if os(macOS)
-                        DiagLog.i("Audio", line)
+                        DiagLog.i("Audio", line + String(format: " silence-ms=%.1f", Double(ring.takeSilentFrames()) * 1000 / Double(self.sampleRate)))
                         #else
-                        DiagLog.i("Audio", line + String(format: " io-buffer-ms=%.1f", session.ioBufferDuration * 1000))
+                        DiagLog.i("Audio", line + String(format: " silence-ms=%.1f io-buffer-ms=%.1f", Double(ring.takeSilentFrames()) * 1000 / Double(self.sampleRate), session.ioBufferDuration * 1000))
                         #endif
                     }
                     restarter.handle(.probe(samples: activity.submitted, callbacks: activity.callbacks))
@@ -659,11 +659,13 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         let lowest = ring.takeLowestFrames()
         // One block of the output and 5 ms of the network's jitter stay, or what the source asked for
         catchUp?.keepMs = Float(max(5 + ioBuffer.load(ordering: .relaxed).rawValue, keptSoundMs, stalls.reserveMs))
+        catchUp?.scarceMs = Float(ioBuffer.load(ordering: .relaxed).rawValue + 1)
         decoding.pcm.withUnsafeMutableBufferPointer {
             let samples = UnsafeMutableBufferPointer(rebasing: $0.prefix(frames * ring.channels))
-            let played = catchUp?.play(samples, backlogMs: lowest.map { Float($0) * 1000 / Float(sampleRate) }, ranDry: lowest == 0,
-                                       nowMs: Int(DispatchTime.now().uptimeNanoseconds / 1_000_000)) ?? frames
-            ring.write(UnsafeBufferPointer(rebasing: samples.prefix(played * ring.channels)))
+            let backlogMs = lowest.map { Float($0) * 1000 / Float(sampleRate) }, now = Int(DispatchTime.now().uptimeNanoseconds / 1_000_000)
+            var played = catchUp?.play(samples, backlogMs: backlogMs, ranDry: lowest == 0, nowMs: now) ?? frames
+            played = catchUp?.refill($0, frames: played, backlogMs: backlogMs, nowMs: now) ?? played
+            ring.write(UnsafeBufferPointer(rebasing: $0.prefix(played * ring.channels)))
         }
         if let caughtUp = catchUp?.takeFinishedMs(), caughtUp > 0 {
             DiagLog.i("Audio", "Caught up \(caughtUp) ms that a stall had left waiting")

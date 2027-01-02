@@ -33,6 +33,7 @@ public final class AudioRing: @unchecked Sendable {
     private let asked = Atomic<Int>(0)
     private let units = Atomic<Int>(0)
     private let underruns = Atomic<Int>(0)
+    private let silence = Atomic<Int>(0)
     private let staleFrames = Atomic<Int>(0)
     private let overflowFrames = Atomic<Int>(0)
     /// The least frames a read left waiting since ``takeLowestFrames()``; `Int.max` when nothing was read.
@@ -79,6 +80,9 @@ public final class AudioRing: @unchecked Sendable {
         let written = self.written.load(ordering: .acquiring)
         return min(written - read, maxFrames * channels) / channels
     }
+
+    /// Frames of silence the underruns played since the last call: how much of a gap they were.
+    func takeSilentFrames() -> Int { silence.exchange(0, ordering: .relaxed) }
 
     /// The least sound that waited behind the output since the last call, in frames (0: it ran dry); nil when nothing was read.
     /// Called by the writer.
@@ -140,7 +144,11 @@ public final class AudioRing: @unchecked Sendable {
             read += stale
         }
         let count = min(output.count - output.count % channels, written - read)
-        if written > begin && count < output.count - output.count % channels { underruns.wrappingAdd(1, ordering: .relaxed) }
+        let missing = output.count - output.count % channels - count
+        if written > begin && missing > 0 {
+            underruns.wrappingAdd(1, ordering: .relaxed)
+            silence.wrappingAdd(missing / channels, ordering: .relaxed)
+        }
         let start = read % capacity
         let first = min(count, capacity - start)
         destination.update(from: storage.baseAddress! + start, count: first)
