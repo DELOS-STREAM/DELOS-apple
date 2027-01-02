@@ -1315,7 +1315,8 @@ struct GameLibrary: View, Equatable {
                     row: row, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad),
                     focusedIndex: current, spots: spots, picture: metrics.duo?.boxes != nil && metadata.details(for: shown).map { !OverviewContent.media($0).isEmpty } ?? false)
                     .steady()
-                    .modifier(FadeToSpots(fade: spots.fade))
+                    // The covers have the row's fade from their spots
+                    .environment(\.scrollDissolve, nil)
                     // Another pose of iPhone Duo: the covers have their new places at once, and the row as a whole glides there from its old size
                     .transaction(value: covers) { if duo != nil { $0.animation = nil } }
                     .modifier(DuoRowGlide(shift: rowGlide, anchor: CGPoint(x: stage.px(start + covers.itemStart(current) + row.shift(current, at: row.restPlace(current))), y: stage.px(metrics.rowPad))))
@@ -1392,7 +1393,7 @@ struct GameLibrary: View, Equatable {
             // mask reaches far above and below the row for the focused cover's glow and ring
             .scrollEdgeFade(.horizontal, FadeEdges(
                 start: FadeEdge(solid: metrics.fadeStart, clear: metrics.fadeStartClear), end: FadeEdge(solid: metrics.fadeSolid, clear: metrics.fadeClear)),
-                growth: .row, outset: 1000, dissolve: true, shift: follow.glide.shift)
+                growth: .row, outset: 1000, dissolve: true, shift: follow.glide.shift, items: spots.fade)
             .padding(.trailing, stage.px(metrics.rowInset))
             .padding(.top, stage.px(metrics.coverTop - metrics.rowPad))
             .opacity(rowAlpha)
@@ -1812,18 +1813,6 @@ private struct CoverSlot<Content: View>: View {
         ZStack { if now { content() } }
             .frame(width: size.width, height: size.height)
             .onChange(of: now, initial: true) { _, now in if now { spot.build() } }
-    }
-}
-
-/// Takes the row's fade from the covers' surroundings to their spots (``SpotFade``).
-private struct FadeToSpots: ViewModifier {
-    let fade: SpotFade
-    @Environment(\.scrollDissolve) private var dissolve
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.scrollDissolve, nil)
-            .onChange(of: dissolve, initial: true) { _, now in fade.dissolve = now }
     }
 }
 
