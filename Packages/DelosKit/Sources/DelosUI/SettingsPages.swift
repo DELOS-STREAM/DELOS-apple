@@ -136,9 +136,11 @@ struct SettingsSpot<Tab: Hashable>: Hashable {
     static func depth(_ spot: Self) -> Int { spot.page == nil ? 0 : 1 }
 }
 
+extension SettingsSpot: Sendable where Tab: Sendable {}
+
 /// What a settings screen lists of a tab's rows: all of them for a tab without subpages; else the entries of the pages with a row, or the rows of the open
 /// page, its advanced ones apart under their switch (`PagedRows` of SettingsPages.kt).
-struct PagedRows: Equatable {
+struct PagedRows: Equatable, Sendable {
     /// The list's rows with the switch.
     var list: [SettingRow]
     /// The rows under the switch, whether they show or not.

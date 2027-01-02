@@ -99,7 +99,7 @@ private struct MarqueeTrack<Key: Equatable, Content: View>: View {
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
-    @Environment(\.covered) private var covered
+    @Unseen private var covered
     @State private var naturalWidth = 0.0
     @State private var started = Date.now
 
@@ -175,7 +175,7 @@ struct AutoScrollingHelp<Content: View>: View {
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
-    @Environment(\.covered) private var covered
+    @Unseen private var covered
     @State private var position = ScrollPosition(y: 0)
     @State private var extent = Extent()
     @State private var place = Place()
@@ -310,6 +310,22 @@ extension EnvironmentValues {
     /// The content here stays while it is not seen: Settings under their search, a screen under another one (``KeptScreen``). Nothing of it
     /// moves by itself; a help rests at its start and is read from there once it shows again.
     @Entry var covered = false
+    /// The page the content is in, one of several that lie on each other (``SettingsTabPages``). The same object for the page's life: another value
+    /// here would have every text in it worked out again.
+    @Entry var pageSight: PageSight?
+}
+
+/// Whether anybody sees a page that stays while another one is shown.
+@MainActor @Observable final class PageSight {
+    var seen: Bool
+    init(seen: Bool) { self.seen = seen }
+}
+
+/// Whether what moves by itself stands still: the screen is ``EnvironmentValues/covered`` or its page is not the one shown (``PageSight``).
+@MainActor @propertyWrapper struct Unseen: DynamicProperty {
+    @Environment(\.covered) private var covered
+    @Environment(\.pageSight) private var page
+    var wrappedValue: Bool { covered || page?.seen == false }
 }
 
 /// The tallest of [count] help areas at the width it is given, laid out hidden (``fixedSize`` vertically) and reported to [height]: the

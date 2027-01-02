@@ -36,8 +36,14 @@ extension CountedDrawing {
         await turns(shell)
     }
 
-    private func openSettings(_ shell: ShellHarness) async {
+    /// As a press does it: the tabs beside the one shown wait for the next rest (``SettingsKeptTabs``).
+    private func open(_ shell: ShellHarness) {
+        PlayerRest.disturbed()
         shell.navigator.openFromNavigation(.settings, focus: SettingsScreen.initialFocus)
+    }
+
+    private func openSettings(_ shell: ShellHarness) async {
+        open(shell)
         await shell.host.until { shell.focused == SettingsScreen.firstRow(.stream) && shell.navigator.focus.registeredFrames.count > 8 }
         shell.letGatesPass()
     }
@@ -117,7 +123,7 @@ extension CountedDrawing {
         #expect(shell.navigator.resting?.focus === settings)
         // The second opening makes no row: nothing of them is drawn for the first time
         let rows = await drawn(shell, of: settings) {
-            shell.navigator.openFromNavigation(.settings, focus: SettingsScreen.initialFocus)
+            open(shell)
             await turns(shell)
         }
         #expect(shell.navigator.focus === settings && shell.navigator.resting == nil)
@@ -144,7 +150,7 @@ extension CountedDrawing {
         await turns(shell)
         #expect(shell.focused == game && shell.navigator.screenHints.filterLabel != nil, "the library has the focus, the commands and the hints")
         let drawn = await drawn(shell, of: settings) {
-            shell.navigator.openFromNavigation(.settings, focus: SettingsScreen.initialFocus)
+            open(shell)
             await turns(shell)
         }
         #expect(!drawn.keys.contains { $0.hasPrefix("row ") }, "\(drawn)")

@@ -421,10 +421,20 @@ then made again as they come back. The pages between keep no views.
 - **Built ahead** (`SettingsAhead`, `BuiltAhead.swift`): the first opening of Settings finds them built too. Once the library is shown with nothing
   over it, its covers are complete, no artwork is on its way and the player has done nothing for 1.5 s (`PlayerRest`), Settings rest
   (`Navigator.restSettings`) and their parts are made one after the other, 60 ms apart (`AheadPart`: the header, the list with four rows, the
-  help), then a row a frame (`PacedRows`). Any press, touch or scroll stops it where it is until he rests again; opened meanwhile, the rest is
+  help), then a row in each step (`PacedRows`). Any press, touch or scroll stops it where it is until he rests again; opened meanwhile, the rest is
   made as in a new screen. Not in the light look, and not again after a memory warning.
 
-`KeptScreenTests` count what is drawn meanwhile. A new screen that relies on `onAppear`, a repeating animation or the shell's state in its body has to be
+- **The tabs of Settings** (`SettingsTabPages`, `SettingsKeptTabs`) stay the same way, each with its list and its help: the one shown, its two
+  neighbours (L1, R1) and the one shown before, four at most; on a subpage its own tab first. So a tab change draws the two rows that lose and gain
+  the focus, and the turn. They are made while the player rests, one row in a step, the help last, and a page that was left goes back to its top and
+  its first row's help then. Nobody sees, touches or hears them, and no move reaches their rows (`FocusModel.setUnreachable`). Whether a page is
+  seen is read by leaves only (`PagePlace`, `PageTurns`, and by `Unseen` what moves by itself), and nothing is written to its environment: that would have every text in it worked out
+  again. They go once Settings are closed or under another screen (every frame that moves there walks the whole graph), with another profile, appearance, language or stage, and for good after a memory warning. They lie far beside the screen, painted: transparent, all their layers would be made in the frame of the flip. A page is moved as a finished picture
+  (`TabMotion`): an `offset` would place all of its rows anew in each frame. None in the light look (so not on
+  Apple TV) and on iPhone Duo, whose elements travel between its layouts. As in screens that stay, the rows of a kept page do not enter one by
+  one: they come with the turn's own fade and slide.
+
+`KeptScreenTests` and `SettingsKeptTabsTests` count what is drawn meanwhile. A new screen that relies on `onAppear`, a repeating animation or the shell's state in its body has to be
 made ready for this before `Screen.isKept` names it.
 
 ### Typing and commands
@@ -3088,8 +3098,8 @@ between tabs. Rows are Android's: icon, name, value, the cost chips (GPU, latenc
 (`SettingImpact`, and their legend in the panel), a switch whose knob springs over 420 ms, a slider that fills in 160 ms and
 whose knob grows by 18 % inside a halo, one plate behind the focused row whose glow is clipped outside it (`PlateGlow`: blur
 50, offset 20, spread -24), and an entrance staggered per tab. On iPhone, iPad and Apple TV a tab's list is made over a few
-frames (`PacedRows`: four rows in the frame it appears in, one more in each frame after it, the focused row always), so a tab
-switch never makes and lays out a whole list in one frame (the Controls tab took 140 to 155 ms on an iPad Pro); its rows keep
+frames (`PacedRows`: the rows through the focused one in the frame it appears in, in each frame after it as many as it makes in 4 ms, at least
+one, until the screen is full, the rest once the turn is over), unless it was kept (`SettingsTabPages`), so a tab switch never makes and lays out a whole list in one frame (the Controls tab took 140 to 155 ms on an iPad Pro); its rows keep
 their entrance times however late they are made (`entranceScope(anchored:)`), and a row (`SettingsListRow`) is drawn again
 only when it changes, not at every drawing of the screen. Y, or the Search button (a glass circle on a compact stage),
 opens the search (`SettingsSearchView`): a letter picker and a field share one query, and every row of every tab that

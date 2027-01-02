@@ -196,6 +196,8 @@ enum SettingsRowsRoom {
 struct SettingsRows<Content: View>: View {
     let rows: [SettingRow]
     let focus: FocusModel
+    /// Whether anybody sees the list (``SettingsTabPages``): unseen, the plate is on its row at once.
+    var seen: @MainActor () -> Bool = { true }
     @ViewBuilder let content: Content
     @Environment(\.rowCarriesHelp) private var rowCarriesHelp
     @Environment(\.stage) private var stage
@@ -210,7 +212,7 @@ struct SettingsRows<Content: View>: View {
         } else {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap(stage))) { content }
                 .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
-                    GeometryReader { proxy in GlidingPlate(focus: focus, anchors: anchors, proxy: proxy) }
+                    GeometryReader { proxy in GlidingPlate(focus: focus, seen: seen, anchors: anchors, proxy: proxy) }
                 }
         }
     }
@@ -218,10 +220,11 @@ struct SettingsRows<Content: View>: View {
     /// Only this follows the focus, not the rows.
     private struct GlidingPlate: View {
         let focus: FocusModel
+        let seen: @MainActor () -> Bool
         let anchors: [String: SettingsRowAnchor]
         let proxy: GeometryProxy
 
-        var body: some View { SettingsFocusPlate(focus.focused as? String, anchors, in: proxy) }
+        var body: some View { SettingsFocusPlate(focus.focused as? String, anchors, in: proxy, glides: seen()) }
     }
 }
 
@@ -232,6 +235,8 @@ struct SettingsFocusPlate: View {
     let entrance: EntrancePresentation?
     let pressed: Bool
     let tint: RGBA?
+    /// False: it is on its row at once.
+    let glides: Bool
     @State private var previous: CGRect?
     /// The entrances of its rows that have ended (``EntrancePresentation/whenFinished(_:)``).
     @State private var ended = 0
@@ -246,8 +251,9 @@ struct SettingsFocusPlate: View {
     @Environment(\.reducedMotion) private var reduced
 
     /// The plate on the focused row [id] of [anchors] (nil: no row has the focus), in the scrolling content's [proxy].
-    init(_ id: String?, _ anchors: [String: SettingsRowAnchor], in proxy: GeometryProxy) {
+    init(_ id: String?, _ anchors: [String: SettingsRowAnchor], in proxy: GeometryProxy, glides: Bool = true) {
         let anchor = id.flatMap { anchors[$0] }
+        self.glides = glides
         row = id
         target = anchor.map { SettingsPlateGeometry.target(proxy[$0.bounds]) }
         entrance = anchor?.entrance
@@ -265,9 +271,9 @@ struct SettingsFocusPlate: View {
                     .animation(.focusScale(pressed: pressed, reduced: reduced), value: pressed)
                     .position(x: frame.midX, y: frame.midY)
                     // RowGlide.kt and Motion.kt: ROW_FOCUS / Glide, not the per-item focus spring.
-                    .animation(reduced || follows || entrance?.active == true ? nil : .timingCurve(0.3, 1.22, 0.42, 1, duration: SettingsPlateGeometry.duration), value: target)
+                    .animation(!glides || reduced || follows || entrance?.active == true ? nil : .timingCurve(0.3, 1.22, 0.42, 1, duration: SettingsPlateGeometry.duration), value: target)
                     .opacity(target == nil ? 0 : 1)
-                    .animation(SettingsPlateGeometry.fade(in: target != nil), value: target != nil)
+                    .animation(glides ? SettingsPlateGeometry.fade(in: target != nil) : nil, value: target != nil)
             }
         }
         .modifier(SettingsPlateEntrance(entrance: entrance))
@@ -279,14 +285,14 @@ struct SettingsFocusPlate: View {
         .onChange(of: entrance.map(ObjectIdentifier.init), initial: true) { entrance?.whenFinished { ended += 1 } }
         .onChange(of: target, initial: true) { _, frame in
             guard let frame else { return }
-            if previous != nil { glides() }
+            if previous != nil, glides { glide() }
             previous = frame
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private func glides() {
+    private func glide() {
         guard LightLook.on, !reduced else { return }
         if !gliding { gliding = true }
         arrival?.cancel()

@@ -51,8 +51,8 @@ struct SettingsScreen: View {
     @State private var turn: TabTurn<SettingsSpot<SettingsTab>>
     /// Where the player stands inside the tab: a tab with subpages lists their entries, or the rows of the open one (``SettingsPages``).
     @State private var place: SettingsPlace
-    /// The drawn tab's list is built over a few frames (``PacedRows``).
-    @State private var paced = PacedRows()
+    /// The tabs whose pages stay while another one is shown.
+    @State private var keptTabs = SettingsKeptTabs()
     @State private var gpuFit = GpuFitAsk()
     /// What the rows do, behind one reference (``SettingsRowActions``).
     @State private var rowActions = SettingsRowActions()
@@ -345,9 +345,9 @@ struct SettingsScreen: View {
     private func content(_ now: PagedRows, listed: Bool) -> some View {
         let rows = now.shown
         let compact = stage.compact
-        // The rows of the content that is drawn (``TabTurn/shown``); its focused row's help leaves with the old tab's content
-        let drawn = turn.shown == spot ? now : paged(turn.shown), shownRows = drawn.whole
+        // The rows whose help iPhone Duo's panel says: none while the tab before leaves
         let helped = turn.shown == spot ? rows : []
+        let _ = hands(rows)
         // Down from the header's circle, kept with the rows (``focusMoved()`` with the focus)
         let _ = focus.link(Self.searchID, .down, to: downFromHeader(rows))
         let (left, right) = SettingsHeaderLayout.edges(stage)
@@ -355,9 +355,23 @@ struct SettingsScreen: View {
         let listTop = SettingsLayout.listTop(stage), tall = duo?.pose == .tall
         // Where the dock leaves fewer than three whole rows the help stands beside a narrow list (SettingsFit)
         let beside = compact && duo?.listAlone != true && SettingsFit.variant(stage, rowsTop: listTop + 14 + SettingsLayout.sectionHeading) == .beside
-        let narrow = beside ? SettingsFit.rowWidth(stage) : nil
-        // On its own: the list grows by a row in each frame after it appears (``PacedRows``), the header and the help do not follow
-        let list = AheadPart(order: AheadOrder.list) { OwnReads { if listed { list(drawn, reachable: rows, narrow: narrow) } else { Color.clear } } }
+        let arrangement: SettingsArrangement = duo?.listAlone == true ? .alone
+            : beside ? .beside(rows: SettingsFit.rowWidth(stage), panel: SettingsFit.panelWidth(stage))
+            : compact ? .dock(
+                height: tall ? nil : HelpDockLayout.height(stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading, bottom: bottom,
+                                                           rowHeight: SettingsLayout.tallRow(stage)),
+                cap: tall ? DuoSettings.tallDock(area: stage.height - listTop - bottom, list: listHeight) : nil, upright: tall)
+            : .wide(panel: SettingsFit.widePanel(stage))
+        // The list and its help, and those of the tabs beside (``SettingsTabPages``). On its own: what changes there draws neither the header nor the screen
+        let pages = AheadPart(order: AheadOrder.list) { OwnReads {
+            if listed {
+                SettingsTabPages(turn: turn, selected: spot, side: side, profile: profileID, focus: focus, actions: rowActions, tabs: keptTabs) {
+                    page($0, $0 == spot ? now : paged($0), arrangement)
+                }
+            } else {
+                Color.clear
+            }
+        } }
         return ZStack(alignment: .topLeading) {
             // The header row (``SettingsHeader``): the title, the tabs and the search circle; the tabs give way while the circle has the focus
             AheadPart(order: AheadOrder.header) { SettingsHeader(
@@ -379,11 +393,11 @@ struct SettingsScreen: View {
             if duo?.listAlone == true {
                 // iPhone Duo (and its tent, too low for a panel or a dock): the list alone, its focused row carries its controls and, closed, its help
                 // (``SettingRowView``); the row's room for its plate lies in the margins. Unfolded, the help stands in the panel (``SettingsDuoSide``)
-                list
+                pages
                     .environment(\.rowCarriesHelp, true)
                     .padding(.leading, stage.px(left - DuoSettings.listReach(stage)))
                     .padding(.trailing, stage.px(right - DuoSettings.listReach(stage)))
-                    .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, onStep: swipeTab)
+                    .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, pages: true, onStep: swipeTab)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
                     .background { helpSource(helped) }
@@ -392,59 +406,26 @@ struct SettingsScreen: View {
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together;
                 // or the help stands beside the list, the value rows stacked while any of them does not fit its name and its value on one
                 // line (SettingsFit, RowStack)
-                if beside {
-                    HStack(alignment: .top, spacing: stage.px(SettingsFit.panelGap)) {
-                        list
-                        FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = shownForm.settings.ambientSettings, note = console?.kind.note] row in
-                            DescriptionPanel(tab: tab, row: row, appearance: appearance, ambient: ambient, note: note, scope: row.flatMap(scopeLine))
-                        }
-                        .frame(width: stage.px(SettingsFit.panelWidth(stage)))
-                    }
+                pages
                     .padding(.leading, stage.px(left))
                     .padding(.trailing, stage.px(right))
                     .tvFocusSection()
-                    .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, onStep: swipeTab)
+                    .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, pages: true, onStep: swipeTab)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
-                } else {
-                VStack(spacing: stage.px(tall ? DuoSettings.dockGap : HelpDockLayout.listGap)) {
-                    list.padding(.horizontal, tall ? -stage.px(DuoSettings.listReach(stage)) : 0)
-                    FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = shownForm.settings.ambientSettings, note = console?.kind.note] row in
-                        CompactHelpDock(tab: tab, row: tall ? row.map(DuoHelp.unnamed) : row, appearance: appearance, ambient: ambient, note: note, scope: row.flatMap(scopeLine), scopes: scopeLine,
-                                        rows: shownRows.map { tall ? DuoHelp.unnamed($0) : $0 } + [nil],
-                                        cap: tall ? DuoSettings.tallDock(area: stage.height - listTop - bottom, list: listHeight) : nil)
-                            .transition(duo == nil ? .opacity : .opacity.animation(.easeOut(duration: 0.2)))
-                    }
-                    .frame(maxHeight: tall ? nil : stage.px(HelpDockLayout.height(
-                        stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
-                        bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
-                }
-                .padding(.leading, stage.px(left))
-                .padding(.trailing, stage.px(right))
-                .tvFocusSection()
-                .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, onStep: swipeTab)
-                .padding(.top, stage.px(listTop))
-                .padding(.bottom, stage.px(bottom))
-                .background { if tall { helpSource(helped) } }
-                .duoSwap()
-                }
+                    .background { if tall { helpSource(helped) } }
+                    .duoSwap()
             } else {
-                HStack(alignment: .top, spacing: stage.px(56)) {
-                    list
-                    FocusedRow(rows: helped, focus: focus) { [tab = turn.shown.tab, appearance, ambient = shownForm.settings.ambientSettings, note = console?.kind.note] row in
-                        DescriptionPanel(tab: tab, row: row, appearance: appearance, ambient: ambient, note: note, scope: row.flatMap(scopeLine))
-                    }
-                    .frame(width: stage.px(SettingsFit.widePanel(stage)))
-                }
-                .padding(.leading, stage.px(left))
-                .padding(.trailing, stage.px(right))
-                // tvOS: the list and its help span the stage as one focus section, so Down from any tab, also one above the
-                // help, lands on the list's nearest row, as on an Android TV
-                .tvFocusSection()
-                // The content under the header turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``)
-                .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, onStep: swipeTab)
-                .padding(.top, stage.px(listTop))
-                .padding(.bottom, stage.px(bottom))
+                pages
+                    .padding(.leading, stage.px(left))
+                    .padding(.trailing, stage.px(right))
+                    // tvOS: the list and its help span the stage as one focus section, so Down from any tab, also one above the
+                    // help, lands on the list's nearest row, as on an Android TV
+                    .tvFocusSection()
+                    // The content under the header turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``)
+                    .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, pages: true, onStep: swipeTab)
+                    .padding(.top, stage.px(listTop))
+                    .padding(.bottom, stage.px(bottom))
             }
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
@@ -488,59 +469,24 @@ struct SettingsScreen: View {
     nonisolated static let space = "settings"
 
 
-    /// The list as it is built (``PacedRows``): each arrangement of iPhone Duo's is another one.
-    private var listKey: AnyHashable { AnyHashable([AnyHashable(turn.shown), AnyHashable(duo?.listAlone)]) }
+    /// The page of the tab or subpage [spot] (``SettingsTabPages``) as the stage has room for it.
+    private func page(_ spot: SettingsSpot<SettingsTab>, _ paged: PagedRows, _ arrangement: SettingsArrangement) -> SettingsPageInput {
+        SettingsPageInput(spot: spot, paged: paged, arrangement: arrangement, side: side, appearance: appearance, ambient: shownForm.settings.ambientSettings,
+                          note: console?.kind.note, closings: closings, popup: turn.shown == spot ? popup?.id : nil, reveal: turn.shown == spot ? reveal : nil)
+    }
 
-    /// The list of [rows] (the drawn tab's, ``TabTurn/shown``); the controller reaches only [reachable], the selected tab's rows:
-    /// the leaving tab's are drawn, never reached (``TabTurn``). [narrow]: how wide the rows of a narrow list are (``RowStack``).
-    private func list(_ paged: PagedRows, reachable: [SettingRow], narrow: Double?) -> some View {
-        let rows = paged.shown
-        // The rows call this drawing's handlers
+    /// The pages call this drawing's handlers; the controller reaches only [rows], the selected tab's.
+    private func hands(_ rows: [SettingRow]) {
         rowActions.activate = activate
         rowActions.tap = tapped
         rowActions.slide = slide
         rowActions.step = steppedByTouch
-        return ScrollView(.vertical, showsIndicators: false) {
-            SettingsRows(rows: rows, focus: focus) {
-                // The first rows now, the rest over the next frames (``PacedRows``). On their own: a row that is added draws nothing around
-                // the rows, whose surroundings every text in them would be worked out for again
-                OwnReads {
-                    SettingsPagedRows(rows: paged, focus: focus, built: paced.built(listKey, total: rows.count) { rows.firstIndex { focus.focused == AnyHashable($0.id) } }) { index, row in
-                        SettingsListRow(row: row, index: index, focus: focus, actions: rowActions)
-                            .steady()
-                            .id(row.id)
-                            .rowPlace(row, stage)
-                    }
-                }
-            }
-            // Room for the focused row's scale and glow, which the scroll view would cut
-            .padding(.horizontal, stage.px(SettingsRowsRoom.side))
-            .padding(.top, stage.px(SettingsRowsRoom.top))
-            .onGeometryChange(for: Double.self) { [k = stage.scale] in $0.size.height / k } action: { if duo?.pose == .tall { listHeight = $0 } }
-            .padding(.bottom, stage.px(SettingsRowsRoom.bottom))
-            .focusDrivenScroll()
-            .background(alignment: .topLeading) {
-                if let popup { FollowedRow(id: popup.id, space: Self.space, stands: screenPlace.frame(popup.id, focus)) { frame in DuoMotion.glide { popupFrame = frame } } }
-            }
-            .settingsListContent()
-            // A tab that is switched starts a new entrance (`rememberEntranceStagger(tab)`), its rows at their places' times
-            // however many frames they are built after the list (``PacedRows``)
-            .entranceScope(anchored: true)
-            // Inside the tab's identity: the rows of the tab before never hear how the new ones stand
-            .rowStack(paged.whole, width: narrow)
-            .id(turn.shown)
-        }
-        .settingsListScroll(
-            focus: focus, contains: { id in reachable.contains { $0.id == id } }, headed: paged.headed, resetKey: AnyHashable([AnyHashable(turn.shown), AnyHashable(closings)]),
-            fade: SettingsLayout.listFade(stage.compact),
-            compact: stage.compact, reveal: $reveal)
-        .task(id: listKey) {
-            InterfaceTestSignals.note(.list, value: Double(rows.count), extra: Double(tabPlace(turn.shown)))
-            await paced.grow(listKey, total: rows.count) { !shown && PlayerRest.left() != nil }
-        }
-        .onAppear { paced.enter() }
-        .onDisappear { paced.leave() }
-        .frame(maxWidth: .infinity)
+        rowActions.selected = spot
+        rowActions.reaches = { id in rows.contains { AnyHashable($0.id) == id } }
+        rowActions.measured = { if duo?.pose == .tall { listHeight = $0 } }
+        rowActions.stands = { screenPlace.frame($0, focus) }
+        rowActions.popupMoved = { frame in DuoMotion.glide { popupFrame = frame } }
+        rowActions.revealed = { reveal = nil }
     }
 
     // MARK: Input
@@ -1079,6 +1025,16 @@ final class SettingsRowActions {
     var tap: (SettingRow, _ wasFocused: Bool) -> Void = { _, _ in }
     var slide: (_ id: String, _ value: Int) -> Void = { _, _ in }
     var step: (SettingRow, _ direction: Int) -> Void = { _, _ in }
+    /// The tab the player chose, whose page the turn shows next, and whether an item is one of its rows.
+    var selected: SettingsSpot<SettingsTab>?
+    var reaches: (AnyHashable) -> Bool = { _ in false }
+    /// The height of the rows, stage pixels.
+    var measured: (Double) -> Void = { _ in }
+    /// Where a row stands in the screen, and where a popover's row went.
+    var stands: (_ id: String) -> CGRect? = { _ in nil }
+    var popupMoved: (CGRect) -> Void = { _ in }
+    /// The row to reveal is in view.
+    var revealed: () -> Void = {}
 }
 
 /// The focused row of [rows] for what shows it (the help): the one part of the screen a step of the focus draws again besides the two

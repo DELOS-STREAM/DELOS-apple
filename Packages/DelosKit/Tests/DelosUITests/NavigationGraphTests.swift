@@ -39,7 +39,8 @@ import Testing
         let model = build(fx)
         let host = ScreenHost(size: d.size, safeArea: d.safe, sizing: d.sizing) { fx.environment(ZStack { content(fx, model) }) }
         if let waitFor { await host.until { model.registeredFrames[waitFor] != nil } }
-        let frames = await host.settle(model, atLeast: c.minItems)
+        // Without the rows of the settings' tabs that are kept unseen (``SettingsKeptTabs``)
+        let frames = await host.settle(model, atLeast: c.minItems).filter { model.reachableFrames[$0.key] != nil }
         let graph = FocusGraph(model: model, frames: frames)
         if c.nothingToFocus { return frames.isEmpty ? [] : ["\(c.name) on \(d.name): \(frames.keys) should not be focusable"] }
         if ProcessInfo.processInfo.environment["DELOS_DUMP"] == c.name { print("DUMP \(c.name) on \(d.name)\n\(graph.dump)") }

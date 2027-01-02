@@ -21,7 +21,7 @@ struct AmbientPreview: View {
     @Environment(HomeArt.self) private var homeArt
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
-    @Environment(\.covered) private var covered
+    @Unseen private var covered
     @State private var glow: AmbientPreviewGlow?
 
     var body: some View {

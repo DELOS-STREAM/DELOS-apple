@@ -117,8 +117,7 @@ extension CountedDrawing {
         #expect(await shell.waitFor(AnyHashable(AppearanceForm.theme)))
         #expect(shell.focused == AppearanceForm.theme)
         let old = AnyHashable(SettingsScreen.firstRow(.stream))
-        await shell.host.until { shell.navigator.focus.registeredFrames[old] == nil }
-        #expect(shell.navigator.focus.registeredFrames[old] == nil)
+        #expect(shell.navigator.focus.reachableFrames[old] == nil, "the tab before may stay, out of reach")
         shell.press(.down)
         #expect(shell.focused != AppearanceForm.theme, "the new rows take the moves")
     }

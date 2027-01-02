@@ -419,7 +419,7 @@ enum DemoHarness {
         guard let focused = focus.focused else { return true }
         var target = focused
         if let direction = directions[name] {
-            var frames = focus.registeredFrames
+            var frames = focus.reachableFrames
             guard let current = frames.removeValue(forKey: focused),
                   let beside = FocusGeometry.nearest(from: current, direction: direction, candidates: frames) else { return true }
             target = beside

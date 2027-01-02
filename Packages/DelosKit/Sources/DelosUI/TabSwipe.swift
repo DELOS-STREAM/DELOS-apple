@@ -96,6 +96,8 @@ enum TabSwipe {
     var drag = 0.0
     var slide = 0.0
     var fade = 1.0
+    /// The content's width (points), which the finger's offset fades it by.
+    fileprivate(set) var width = 1.0
     /// A turn is under way: its content slides (``EnvironmentValues/gliding``).
     private(set) var turning = false
     /// The way the swipe let go turns (±1, ``TabSwipe/travel(from:to:count:wraps:hint:)``); 0 for L1 / R1 and a tap.
@@ -118,7 +120,9 @@ enum TabSwipe {
     /// The content is [tab]'s at once, without a turn: a result of the search opened it, and the content was not there to turn.
     func show(_ tab: Tab) {
         generation += 1
-        (shown, drag, slide, fade, turning) = (tab, 0, 0, 1, false)
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { (shown, drag, slide, fade, turning) = (tab, 0, 0, 1, false) }
     }
 
     /// The selected tab is [tab] now: the content turns to it, the way from [travel] (``TabSwipe/travel``), [distance] points.
@@ -174,12 +178,48 @@ extension View {
     /// area only (under the header), so the tabs themselves stay tappable and scrollable, and around its scroll view: inside of one the
     /// drag takes every touch from the scroll. [starts]: whether a finger put down there (global points) may swipe; a row that scrolls
     /// sideways keeps its own. [depth]: how far inside its tab a view is, for a tab with subpages: deeper comes in from the right.
+    /// [pages]: the content is several pages, each of which moves by itself (``TabMotion``).
     func tabSwipe<Tab: Hashable>(
         turn: TabTurn<Tab>, selected: Tab, place: @escaping (Tab) -> Int, count: Int, wraps: Bool = true, depth: @escaping (Tab) -> Int = { _ in 0 },
-        canStep: @escaping (Int) -> Bool = { _ in true }, starts: @escaping (CGPoint) -> Bool = { _ in true }, onStep: @escaping (Int) -> Void
+        canStep: @escaping (Int) -> Bool = { _ in true }, starts: @escaping (CGPoint) -> Bool = { _ in true }, pages: Bool = false, onStep: @escaping (Int) -> Void
     ) -> some View {
-        modifier(TabSwipeModifier(turn: turn, selected: selected, place: place, count: count, wraps: wraps, depth: depth, canStep: canStep, starts: starts, onStep: onStep))
+        modifier(TabSwipeModifier(turn: turn, selected: selected, place: place, count: count, wraps: wraps, depth: depth, canStep: canStep, starts: starts, pages: pages, onStep: onStep))
     }
+}
+
+/// The turn's slide and fade on the content, or on the [page] of it that is shown: the other pages lie far beside the screen and do not hear of it.
+struct TabMotion<Tab: Hashable>: ViewModifier {
+    let turn: TabTurn<Tab>
+    /// Nil: the content is whatever tab is shown.
+    let page: Tab?
+    var moves = true
+    /// Beyond every display, points.
+    private static var away: Double { 20_000 }
+
+    func body(content: Content) -> some View {
+        let seen = page == nil || turn.shown == page, offset = !moves ? 0 : seen ? turn.drag + turn.slide : Self.away
+        moved(content, offset)
+            .opacity(moves && seen ? TabSwipe.alpha(offset: offset, width: turn.width) * turn.fade : 1)
+    }
+
+    @ViewBuilder private func moved(_ content: Content, _ offset: Double) -> some View {
+        if page == nil { content.offset(x: offset) } else { content.modifier(Shift(x: offset)) }
+    }
+
+    /// An offset of the finished picture. `offset` moves every view in the content: a list is placed anew for it, row by row, in each frame.
+    private struct Shift: GeometryEffect {
+        var x: Double
+        var animatableData: Double { get { x } set { x = newValue } }
+        func effectValue(size: CGSize) -> ProjectionTransform { ProjectionTransform(CGAffineTransform(translationX: x, y: 0)) }
+    }
+}
+
+/// ``EnvironmentValues/gliding``, only where a surface asks for it (``GlidingGlass``): written in every look, it had all texts of the content worked
+/// out again as a turn begins and as it ends.
+private struct Glides: ViewModifier {
+    let on: Bool
+
+    @ViewBuilder func body(content: Content) -> some View { if LightLook.on { content.environment(\.gliding, on) } else { content } }
 }
 
 private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
@@ -191,11 +231,11 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
     let depth: (Tab) -> Int
     let canStep: (Int) -> Bool
     let starts: (CGPoint) -> Bool
+    let pages: Bool
     let onStep: (Int) -> Void
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.stage) private var stage
     @State private var axis = TabSwipe.Axis.undecided
-    @State private var width = 1.0
 
     func body(content: Content) -> some View {
         content
@@ -209,7 +249,7 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
             }
             #if os(iOS)
             .contentShape(Rectangle())
-            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = max($0, 1) }
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { turn.width = max($0, 1) }
             // Alongside the list's scroll (simultaneous): a vertical drag is the scroll's, a clearly sideways one the swipe's
             .sureDrag(minimumDistance: 0, coordinateSpace: .global, simultaneous: true, onChanged: { value in
                     let dx = value.translation.width
@@ -217,11 +257,11 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
                         axis = TabSwipe.controlHolds || !starts(value.startLocation) ? .other : TabSwipe.axis(dx: dx, dy: value.translation.height)
                     }
                     guard axis == .horizontal else { return }
-                    turn.drag = TabSwipe.offset(travel: dx, width: width, canStep: canStep)
+                    turn.drag = TabSwipe.offset(travel: dx, width: turn.width, canStep: canStep)
                 }, onEnded: { value in
                     defer { axis = .undecided }
                     guard axis == .horizontal else { return }
-                    let dir = TabSwipe.step(travel: value.translation.width, velocity: value.velocity.width, width: width, canStep: canStep)
+                    let dir = TabSwipe.step(travel: value.translation.width, velocity: value.velocity.width, width: turn.width, canStep: canStep)
                     if dir != 0 {
                         // The turn takes the content on from where the finger let it go, the way the finger went
                         turn.hint = dir
@@ -244,9 +284,8 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
             #endif
             // The leaving content is drawn only: no tap or click reaches its rows (their focus: the list's reach, ``SettingsListScroll``)
             .allowsHitTesting(turn.shown == selected)
-            .environment(\.gliding, turn.turning)
-            .offset(x: turn.drag + turn.slide)
-            .opacity(TabSwipe.alpha(offset: turn.drag + turn.slide, width: width) * turn.fade)
+            .modifier(Glides(on: turn.turning))
+            .modifier(TabMotion(turn: turn, page: nil, moves: !pages))
     }
 
     private func springBack() {

@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 
 /// A settings list's scroll and the frames of its rows in its content. Not observed, and nothing here runs at every frame of a player's scroll:
@@ -15,6 +16,14 @@ final class SettingsRowFrames: FocusSpace {
         fileprivate(set) var id: String?
         fileprivate(set) var frame: CGRect?
     }
+
+    /// Brings a row into view at once, and the list to its top (``SettingsListScroll``).
+    fileprivate(set) var bring: (String) -> Void = { _ in }
+    fileprivate(set) var toTop: () -> Void = {}
+    /// The player scrolls the list, or has.
+    fileprivate(set) var scrolled = false
+    /// The rows there are reach past the list's end.
+    var full: Bool { height > 0 && frames.values.contains { $0.maxY > height } }
 
     /// How far from the viewport's ends a row may dissolve (``fade``), points.
     private var fade = 0.0
@@ -154,80 +163,79 @@ private struct SettingsListContent: ViewModifier {
 
 /// A settings list built over a few frames, first rows first (iPhone, iPad, Apple TV): the frame a tab's list appeared in made and
 /// laid out every row of it at once, a frame of 50 to 150 ms on an iPad Pro (the Controls tab the longest), so the tab switch's
-/// fade-through stuttered. The list shows ``first`` rows in the frame it appears in and ``perFrame`` more in each frame the display
-/// shows after it. Its rows are still hidden then (their staggered entrance starts ``Motion/rowDelay`` after the list appears, at
-/// their places' times however late they are made: ``View/entranceScope(lateAfterMs:anchored:)``), so the player sees the same
-/// entrance; the focused row is always built. A Mac makes the whole list at once, as before.
+/// fade-through stuttered. The list shows its first row in the frame it appears in and, in each frame the display shows after it, as many more as
+/// ``budget`` lets it make, until the screen is full; the rest waits until the turn of the tabs is over. Its rows are still hidden then (their
+/// staggered entrance starts ``Motion/rowDelay`` after the list appears, at their places' times however late they are made:
+/// ``View/entranceScope(lateAfterMs:anchored:closed:)``), so the player sees the same entrance; the focused row is always built. A Mac makes the
+/// whole list at once. One built [ahead] gets a row in each step the player rests (``PlayerRest``).
 @MainActor @Observable
 final class PacedRows {
-    /// The rows made in the frame a list appears in: the first rows on screen, which enter first.
-    static let first = 4
-    /// The rows added in each frame after it: about 3.5 ms each to make and lay out on an iPad Pro, one keeps a 120 Hz frame.
-    static let perFrame = 1
+    /// How long one frame may make rows, milliseconds: what is left of a 120 Hz frame beside the turn itself.
+    nonisolated static let budget = 4.0
     /// The rows after the focused one that iPhone Duo's display has room for.
     static let seen = 8
 
-    /// The list being built and how many of its rows are; ``Int/max`` once all are (rows that come later, a switch turned on
-    /// that shows more rows, are made at once).
-    private var key: AnyHashable?
-    private var count = 0
-    @ObservationIgnored private let display = DisplayFrames()
-    /// Which ``grow(_:total:)`` is the last one: a cancelled one ends after the next has begun.
-    @ObservationIgnored private var turn = 0
-    /// How many rows the list that is drawn now began with.
-    @ObservationIgnored private var start = PacedRows.first
+    /// How many rows are made; ``Int/max`` once all are (rows that come later, a switch turned on that shows more rows, are made at once).
+    private var count: Int
+    @ObservationIgnored let ahead: Bool
+    /// iPhone Duo's other arrangement of a list: as many as may be seen of it come with the ones they were.
+    @ObservationIgnored private let turned = DuoMotion.rebuilds
+    /// What a row took last, milliseconds.
+    @ObservationIgnored private var cost: Double?
 
-    /// How many of the [total] rows of the list [key] are built now: at least the first ``first`` and the rows through the
-    /// focused one at [through], asked for only while rows are missing: the finished list does not follow the focus.
-    func built(_ key: AnyHashable, total: Int, through: () -> Int?) -> Int {
+    init(ahead: Bool = false) {
+        self.ahead = ahead
         #if os(macOS)
-        return total
+        count = ahead ? 0 : .max
         #else
-        if self.key == key, count >= total { return total }
-        // iPhone Duo's other arrangement of a list: as many as may be seen of it come with the ones they were
-        let turns = self.key != key && DuoMotion.rebuilds
-        let now = min(total, max(self.key == key ? count : Self.first, (through() ?? -1) + 1 + (turns ? Self.seen : 0)))
-        start = turns ? now : Self.first
-        return now
+        count = ahead ? 0 : 1
         #endif
     }
 
-    /// Builds the list [key] of [total] rows, ``perFrame`` more in each frame the display shows, none while it [waits] (one built ahead of its
-    /// opening, ``PlayerRest``).
-    func grow(_ key: AnyHashable, total: Int, waits: () -> Bool = { false }) async {
-        #if !os(macOS)
-        self.key = key
-        count = start
-        turn += 1
-        let mine = turn
-        guard total > count, let frames = display.frames() else {
-            count = .max
-            return
-        }
-        for await _ in frames {
-            while waits(), !Task.isCancelled { try? await Task.sleep(for: PlayerRest.step) }
-            guard !Task.isCancelled, mine == turn else { break }
-            if count + Self.perFrame >= total {
-                count = .max
-                break
+    var whole: Bool { count == .max }
+
+    /// How many of [total] rows are made now: also those through the focused one at [through], asked for only while rows are missing: the finished
+    /// list does not follow the focus.
+    func built(total: Int, through: () -> Int?) -> Int {
+        if count >= total { return total }
+        return min(total, max(count, through().map { $0 + 1 + (turned ? Self.seen : 0) } ?? 0))
+    }
+
+    /// The rows the next frame makes if one took [cost] milliseconds last.
+    nonisolated static func batch(cost: Double?) -> Int { cost.map { min(max(Int(budget / max($0, 0.1)), 1), 8) } ?? 1 }
+
+    /// Makes the missing rows of [total]. [full]: those there are fill the screen; the others wait while the screen [holds] them back. [rests]: nobody
+    /// sees the list, which grows only while the player rests; whoever shows it cancels this and grows it anew.
+    func grow(total: Int, rests: Bool, full: () -> Bool, holds: () -> Bool) async {
+        if rests {
+            while count < total {
+                guard (try? await Task.sleep(for: PlayerRest.step)) != nil, await PlayerRest.wait() else { return }
+                count += 1
             }
-            count += Self.perFrame
+        } else if count < total {
+            let display = DisplayFrames()
+            defer { display.stop() }
+            var frames = display.frames()?.makeAsyncIterator()
+            while count < total, frames != nil {
+                guard await frames?.next() != nil, !Task.isCancelled else { return }
+                if full(), holds() { continue }
+                let rows = min(Self.batch(cost: cost), total - count), began = CACurrentMediaTime()
+                count += rows
+                // What the turn of the run loop took that made them
+                MainTurn.ends { [weak self] in self?.cost = (CACurrentMediaTime() - began) * 1000 / Double(rows) }
+            }
         }
-        // Another list builds on this clock already (iPhone Duo in another pose): its frames go on
-        if mine == turn { display.stop() }
-        #endif
+        count = .max
     }
+}
 
-    /// The lists on screen: iPhone Duo turned or half folded shows another list for a moment beside the one that leaves.
-    @ObservationIgnored private var lists = 0
-
-    func enter() { lists += 1 }
-
-    /// The list left the screen (the search opened over it): drawn again, it is built anew, over a few frames. Not while another list took its
-    /// place: that one is being built already.
-    func leave() {
-        lists = max(lists - 1, 0)
-        if lists == 0, !DuoMotion.rebuilds { key = nil }
+/// The end of this turn of the main run loop: SwiftUI's update and the commit are part of it.
+@MainActor enum MainTurn {
+    static func ends(_ then: @escaping @MainActor () -> Void) {
+        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.exit.rawValue, false, .max) { _, _ in
+            MainActor.assumeIsolated { then() }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
     }
 }
 
@@ -241,12 +249,13 @@ extension View {
     /// `ScrollView` that holds them, its content marked with ``settingsListContent()``: the focused row is kept clear of the faded edges and only scrolls when it would leave
     /// them, on a critically damped spring (``SettingsScrollMotion``); the top and bottom edges fade alike ([fade],
     /// ``SettingsLayout/listFade(_:)``) only while rows continue behind them. [contains] says whether an id is one of the list's rows, [resetKey] scrolls it back to the top when it changes
-    /// (another tab), [reveal] brings a row into view once its list is laid out (a result of the search).
+    /// (another tab), [reveal] brings a row into view once its list is laid out (a result of the search). [frames], [seen]: of one of several lists
+    /// that lie on each other, whose screen says which rows the controller reaches (``SettingsTabPages``).
     func settingsListScroll(
         focus: FocusModel, contains: @escaping (String) -> Bool, headed: Set<String> = [], resetKey: AnyHashable, fade: Double,
-        compact: Bool, reveal: Binding<String?> = .constant(nil)
+        compact: Bool, reveal: Binding<String?> = .constant(nil), frames: SettingsRowFrames? = nil, seen: (@MainActor () -> Bool)? = nil
     ) -> some View {
-        modifier(SettingsListScroll(focus: focus, contains: contains, headed: headed, resetKey: resetKey, fade: fade, compact: compact, reveal: reveal))
+        modifier(SettingsListScroll(focus: focus, contains: contains, headed: headed, resetKey: resetKey, fade: fade, compact: compact, reveal: reveal, given: frames, seen: seen))
     }
 }
 
@@ -276,9 +285,12 @@ struct SettingsListScroll: ViewModifier {
     let fade: Double
     let compact: Bool
     @Binding var reveal: String?
+    let given: SettingsRowFrames?
+    /// Nil: always.
+    let seen: (@MainActor () -> Bool)?
     @State private var position = ScrollPosition(y: 0)
     @State private var state = ScrollState()
-    @State private var frames = SettingsRowFrames()
+    @State private var own = SettingsRowFrames()
     @State private var travel = SettingsListTravel()
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
@@ -286,6 +298,7 @@ struct SettingsListScroll: ViewModifier {
     @Environment(\.duo) private var duo
     @Environment(\.edgeBlur) private var edgeBlur
 
+    private var frames: SettingsRowFrames { given ?? own }
     private var glide: ScrollGlide { frames.glide }
     /// How far from the list's ends a row may dissolve: the fade, the blur's reach inwards and the room a row's layer has.
     private var dissolves: Double { edgeBlur > 0 ? stage.px(fade + EdgeDissolve.focusRoom + EdgeDissolve.reach * edgeBlur) : 0 }
@@ -313,9 +326,15 @@ struct SettingsListScroll: ViewModifier {
     func body(content: Content) -> some View {
         // A row this list drew but no longer shows (another tab's, fading out or never reporting its leaving) is out of the
         // controller's reach: Down from the last row must not land on the tab before
-        let _ = focus.setUnreachable { [frames, contains] id in
+        let _ = given == nil ? focus.setUnreachable { [frames, contains] id in
             guard let row = id as? String else { return false }
             return frames.frames[row] != nil && !contains(row)
+        } : ()
+        let _ = frames.bring = { bringIntoView($0, jumps: true) }
+        let _ = frames.toTop = {
+            state.goal = nil
+            frames.scrolled = false
+            if abs(glide.geometry.offset) > 0.5 { glide.jump(to: 0) }
         }
         let _ = frames.moved = duo == nil ? nil : { [state, focus] id in
             if state.follows, focus.focused == AnyHashable(id) { bringIntoView(id) }
@@ -352,7 +371,7 @@ struct SettingsListScroll: ViewModifier {
             // A row whose dissolve is switched on is not drawn for two or three frames: here rows move into the faded edge at every step
             .environment(\.dissolveStays, rowCarriesHelp && !DuoTravel.shared.travelling)
             .onDisappear {
-                focus.setUnreachable(nil)
+                if given == nil { focus.setUnreachable(nil) }
                 GpuFitRunner.shared.playerScrolls = false
             }
             // A list that opens on a row further down goes to it once the row stands open
@@ -367,15 +386,15 @@ struct SettingsListScroll: ViewModifier {
                 guard let id = now as? String, contains(id), !focus.pointerMoved else { return state.follows = false }
                 state.follows = true
                 state.moved = true
-                bringIntoView(id)
+                bringIntoView(id, jumps: seen?() == false)
             }
             // The rows' layout moved the scroll view: SwiftUI's position learns it, else a later jump to the one it last had would do nothing
             .onChange(of: travel.distance) { position.scrollTo(y: travel.offset) }
             // The player scrolls (a finger, the trackpad, a wheel): a later focus is judged from where the list is then
-            .onScrollPhaseChange { [state] _, phase in
+            .onScrollPhaseChange { [state, frames] _, phase in
                 let players = ScrollGlide.isPlayers(phase)
                 GpuFitRunner.shared.playerScrolls = players
-                if players { state.goal = nil; state.follows = false; travel.playerScrolls() }
+                if players { frames.scrolled = true; state.goal = nil; state.follows = false; travel.playerScrolls() }
             }
             .onChange(of: resetKey) { _, _ in
                 state.goal = nil

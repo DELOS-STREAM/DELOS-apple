@@ -94,9 +94,9 @@ extension EnvironmentValues {
 private struct EntranceScope: ViewModifier {
     @State private var window: EntranceWindow
 
-    init(lateAfterMs: Double, anchored: Bool) {
+    init(lateAfterMs: Double, anchored: Bool, closed: Bool) {
         // Built anew for iPhone Duo's other pose it is the same screen: closed from the start
-        _window = State(initialValue: EntranceWindow(lateAfterMs: DuoMotion.rebuilds ? -1 : lateAfterMs, anchored: anchored))
+        _window = State(initialValue: EntranceWindow(lateAfterMs: closed || DuoMotion.rebuilds ? -1 : lateAfterMs, anchored: anchored))
     }
 
     func body(content: Content) -> some View {
@@ -178,8 +178,9 @@ extension View {
     /// later than [lateAfterMs] after this was made (a PC found by the discovery, a row revealed by a switch) just appears.
     /// [anchored]: the elements enter at their places' times from when this was made, however late within the window they
     /// appear (a list built over a few frames, ``PacedRows``).
-    func entranceScope(lateAfterMs: Double = Motion.staggerWindow, anchored: Bool = false) -> some View {
-        modifier(EntranceScope(lateAfterMs: lateAfterMs, anchored: anchored))
+    /// [closed]: nothing enters (a page that is made before it is seen).
+    func entranceScope(lateAfterMs: Double = Motion.staggerWindow, anchored: Bool = false, closed: Bool = false) -> some View {
+        modifier(EntranceScope(lateAfterMs: lateAfterMs, anchored: anchored, closed: closed))
     }
 
     /// The entrance of one element of a staggered list: it rises ``Motion/rise`` stage pixels and fades in over

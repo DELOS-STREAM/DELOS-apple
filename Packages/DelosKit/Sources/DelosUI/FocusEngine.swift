@@ -1106,7 +1106,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             // The demo harness's `hover-<direction>`: the focused item hands the focus on as the pointer would
             .onReceive(NotificationCenter.default.publisher(for: DemoHarness.hoverNotification)) { note in
                 guard model.focused == AnyHashable(id), let direction = note.userInfo?["direction"] as? FocusDirection else { return }
-                var frames = model.registeredFrames
+                var frames = model.reachableFrames
                 guard let current = frames.removeValue(forKey: AnyHashable(id)),
                       let beside = FocusGeometry.nearest(from: current, direction: direction, candidates: frames) else { return }
                 model.point(to: beside)
