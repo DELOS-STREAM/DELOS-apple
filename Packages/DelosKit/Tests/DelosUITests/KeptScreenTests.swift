@@ -12,14 +12,14 @@ extension CountedDrawing {
 @MainActor @Suite(.serialized) struct KeptScreenTests {
     private let covers = ShellFixture.library
 
-    private func library() async -> ShellHarness {
-        let shell = ShellHarness()
+    private func library(_ games: [HostApp] = ShellFixture.library) async -> ShellHarness {
+        let shell = ShellHarness(apps: games)
         shell.fx.seedMetadata()
         await shell.host.until { shell.navigator.commandCapture != nil }
         shell.navigator.openHome(hostID: ShellFixture.hostID)
-        await shell.host.until { shell.focused == GameLibrary.id(covers[0]) && shell.navigator.focus.registeredFrames.count > covers.count }
+        await shell.host.until { shell.focused == GameLibrary.id(games[0]) && shell.navigator.focus.registeredFrames.count > min(games.count, CoverBuild.near) }
         // The covers outside the first ones follow
-        try? await Task.sleep(for: .milliseconds(CoverBuild.settle + 200))
+        try? await Task.sleep(for: .milliseconds(CoverBuild.complete(count: games.count) + 200))
         shell.letGatesPass()
         await turns(shell)
         return shell
@@ -88,6 +88,23 @@ extension CountedDrawing {
         let shell = await library()
         let counts = await drawn(shell, of: shell.navigator.focus) { shell.press(.right) }
         #expect(counts["home"] == nil && counts["covers"] == nil && (counts["item"] ?? 0) <= 2, "\(counts)")
+    }
+
+    /// A run of quick presses begins and ends without drawing the covers the focus is not on.
+    @Test func aRunOfQuickStepsLeavesTheOtherCoversAlone() async {
+        let games = (0..<40).map { HostApp(id: $0 + 10, title: "Game \($0)") }
+        let shell = await library(games)
+        BodyCount.start()
+        defer { BodyCount.stop() }
+        for _ in 0..<4 {
+            shell.press(.right)
+            await turns(shell, 2)
+        }
+        try? await Task.sleep(for: .milliseconds(Motion.infoHoldSettle + 100))
+        await turns(shell)
+        let drawn = BodyCount.take()["cover"] ?? 0
+        // The ones each step leaves and comes to, and those that come into view or leave it
+        #expect(drawn < games.count / 2, "\(drawn)")
     }
 
     /// Opened from the top navigation the focus was on its button: it returns to the game, as when the library is made again.
@@ -221,6 +238,134 @@ extension CountedDrawing {
         #expect(shell.focused == game)
     }
 
+    /// The Mac's wheel looks for the scroll view under the pointer by itself and finds only what is seen (``WheelScrollView``).
+    @Test func theWheelOverTheCoversDoesNotFindSettingsThatRest() async throws {
+        let shell = await library()
+        await openSettings(shell)
+        shell.press(.back)
+        await fade(shell)
+        #expect(shell.navigator.resting != nil)
+        let content = shell.host.content
+        for app in covers.prefix(3) {
+            let frame = try #require(shell.navigator.focus.frameNow(AnyHashable(GameLibrary.id(app))))
+            let point = content.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil)
+            let found = try #require(WheelScrollView.target(at: point, in: content, sideways: false))
+            #expect(!found.vertical && found.scroll.frame.width >= shell.host.size.width / 2, "the row, not a hidden list: \(found.scroll.frame)")
+        }
+    }
+
+    private static let red = CGColor(srgbRed: 0.9, green: 0.1, blue: 0.1, alpha: 1), blue = CGColor(srgbRed: 0.1, green: 0.2, blue: 0.9, alpha: 1)
+    private static func picture(_ color: CGColor) -> CGImage {
+        let context = CGContext(data: nil, width: 60, height: 90, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(color)
+        context.fill(CGRect(x: 0, y: 0, width: 60, height: 90))
+        return context.makeImage()!
+    }
+
+    /// SteamGridDB switched off and on again in Settings: the covers of the library that stayed follow, as those of one that is made again.
+    @Test func theCoversFollowSteamGridDBOffAndOn() async throws {
+        let png = try #require(NSBitmapImageRep(cgImage: Self.picture(Self.red)).representation(using: .png, properties: [:]))
+        let shell = ShellHarness(key: "key", picture: png)
+        let art = shell.fx.homeArt, game = covers[1], key = GameArt.key(ShellFixture.hostID, game.id)
+        art.keep(boxArt: Self.picture(Self.blue), hostID: ShellFixture.hostID, appID: game.id)
+        try await art.artwork.fetch(hostID: ShellFixture.hostID, appID: game.id, name: game.title)
+        shell.navigator.openHome(hostID: ShellFixture.hostID)
+        func hue() -> Double? { art.coverColors[key].flatMap { $0 }?.hues.first }
+        #expect(await shell.host.until { hue().map { $0 < 20 || $0 > 340 } ?? false }, "the stored cover: \(String(describing: hue()))")
+        shell.letGatesPass()
+        await openSettings(shell)
+        try art.artwork.setAPIKey("")
+        shell.press(.back)
+        #expect(await shell.host.until { hue().map { $0 > 200 && $0 < 260 } ?? false }, "the PC's box art: \(String(describing: hue()))")
+        shell.letGatesPass()
+        await openSettings(shell)
+        try art.artwork.setAPIKey("key")
+        shell.press(.back)
+        #expect(await shell.host.until { hue().map { $0 < 20 || $0 > 340 } ?? false }, "the stored cover again: \(String(describing: hue()))")
+    }
+
+    /// The PC did not answer as the library opened: the cover is asked for again on the next return.
+    @Test func aCoverWithoutItsPictureIsAskedForOnTheReturn() async {
+        let shell = await library()
+        let art = shell.fx.homeArt, game = covers[1], key = GameArt.key(ShellFixture.hostID, game.id)
+        #expect(art.coverColors[key] == nil)
+        await openSettings(shell)
+        art.keep(boxArt: Self.picture(Self.blue), hostID: ShellFixture.hostID, appID: game.id)
+        shell.press(.back)
+        #expect(await shell.host.until { art.coverColors[key] != nil })
+    }
+
+    /// A game's menu opens App settings: the menu is gone for the library too, which comes back as it was before the menu, not dimmed.
+    @Test func theLibraryComesBackFromAMenusPageWithoutTheMenu() async {
+        let shell = await library()
+        shell.press(.right)
+        await turns(shell)
+        let home = shell.navigator.focus
+        shell.press(.options)
+        await shell.host.until { shell.layers.focus.registeredFrames.count > 2 }
+        await turns(shell)
+        let left = await drawn(shell, of: home) {
+            shell.layers.close()
+            shell.navigator.push(.appSettings(hostID: ShellFixture.hostID, appID: covers[1].id), focus: GameSettingsScreen.firstFocus())
+            await fade(shell)
+        }
+        #expect(left["covers"] == 1, "the covers are bright again while they leave: \(left)")
+        // A setting of its own puts the mark on the cover
+        var own = GameSettingsOverride()
+        own.hdr = true
+        let actions = shell.fx.actions, profile = shell.fx.profiles.current!.id
+        actions.gameSettings.save(own, profile: profile, hostID: ShellFixture.hostID, appID: covers[1].id)
+        defer { actions.gameSettings.save(GameSettingsOverride(), profile: profile, hostID: ShellFixture.hostID, appID: covers[1].id) }
+        shell.letGatesPass()
+        BodyCount.start()
+        defer { BodyCount.stop() }
+        shell.press(.back)
+        await turns(shell)
+        let back = BodyCount.take()
+        #expect(back["covers"] == nil, "\(back)")
+        #expect((back["cover"] ?? 0) >= 1, "the cover has its mark: \(back)")
+    }
+
+    /// The answer of Check now goes with the settings that were closed.
+    @Test func theAnswerOfCheckNowIsGoneAtTheNextOpening() async {
+        let shell = await library()
+        await openSettings(shell)
+        let settings = shell.navigator.focus
+        while shell.fx.settingsSession.tab != .about { shell.press(.nextTab); await turns(shell) }
+        #expect(await shell.waitFor(AnyHashable(UpdateSetting.nowID)))
+        let first = settings.focused
+        settings.focus(AnyHashable(UpdateSetting.nowID))
+        await turns(shell)
+        shell.letGatesPass()
+        shell.press(.accept)
+        await turns(shell)
+        if let first { settings.focus(first) }
+        await turns(shell)
+        let closed = await drawn(shell, of: settings) {
+            shell.press(.back)
+            await fade(shell)
+        }
+        #expect(closed["row \(UpdateSetting.nowID)"] == 1, "the row says Check now again: \(closed)")
+    }
+
+    /// A page opens over the full-screen trailer by itself (a report's code): it does not go on playing under it.
+    @Test func aTrailerStopsUnderAnotherPage() async {
+        let session = OverviewSession(hostID: "h", app: HostApp(id: 1, title: "G"), coverID: AnyHashable("app-1"), source: .zero, details: nil)
+        let media = [OverviewContent.Media(kind: .video, id: "v", name: nil)]
+        session.viewerMedia = media
+        session.viewer = 0
+        let world = KeptWorld(), fx = ShellFixture()
+        let host = ScreenHost(size: CGSize(width: 1280, height: 720)) {
+            fx.environment(KeptUnder(world: world) { OverviewViewer(session: session, media: media, index: 0) }).environment(\.scenePhase, .active)
+        }
+        #expect(await host.until { session.video.videoID == "v" })
+        session.video.report(state: 1, time: 1, duration: 90, muted: false, loaded: 0, volume: 100)
+        #expect(session.video.playing)
+        world.covered = true
+        #expect(await host.until { !session.video.playing })
+    }
+
     /// A change of the surroundings reaches a covered screen once, as it comes back.
     @Test func theSurroundingsAreHeldUntilTheReturn() async {
         let world = KeptWorld()
@@ -246,6 +391,11 @@ extension CountedDrawing {
 @MainActor @Observable private final class KeptWorld {
     var covered = false
     var colors = DelosColors(palette: .delos, dark: true)
+}
+private struct KeptUnder<Content: View>: View {
+    let world: KeptWorld
+    @ViewBuilder let content: () -> Content
+    var body: some View { KeptScreen(covered: world.covered, content: content).steady() }
 }
 private struct KeptProbe: View {
     @Environment(\.delosColors) private var colors

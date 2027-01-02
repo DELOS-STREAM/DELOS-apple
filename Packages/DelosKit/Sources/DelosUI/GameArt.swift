@@ -194,6 +194,9 @@ final class HomeArt {
         "sgdb/\(hostID)/\(appID)/\(kind.rawValue)#\(artwork.revision(hostID: hostID, appID: appID))"
     }
 
+    /// Keeps [boxArt] as the PC's picture of an app (tests, whose PC never answers).
+    func keep(boxArt: CGImage, hostID: String, appID: Int) { images["box/\(hostID)/\(appID)"] = boxArt }
+
     func cachedBoxArt(hostID: String, appID: Int) -> CGImage? { images["box/\(hostID)/\(appID)"] }
 
     /// What a cover of the library shows, from memory (``Cover``): the SteamGridDB cover (the wide one for the [wide]
