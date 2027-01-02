@@ -72,3 +72,13 @@ import Testing
         #expect(form.settings.resolution == nil)
     }
 }
+
+@MainActor struct StreamRoomTests {
+    @Test func besideACutoutTheStreamAsksForTheRoomItHas() {
+        // The automatic resolution took the whole panel's shape although the picture kept beside the cutout
+        let whole = DisplayInfo(pixelWidth: 2796, pixelHeight: 1290, maxFramesPerSecond: 120)
+        let beside = whole.beside(StreamResolution(width: 2440, height: 1288))
+        #expect(beside.pixelWidth == 2440 && beside.pixelHeight == 1288 && beside.maxFramesPerSecond == 120)
+        #expect(whole.beside(nil) == whole)
+    }
+}

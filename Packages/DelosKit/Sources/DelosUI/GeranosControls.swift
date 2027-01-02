@@ -495,7 +495,7 @@ struct GeranosCanvas: View {
             }
             #endif
         }
-        .ignoresSafeArea(edges: apart ? [] : besideCutout ? .vertical : .all)
+        .streamRoom(besideCutout: besideCutout, divided: apart)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

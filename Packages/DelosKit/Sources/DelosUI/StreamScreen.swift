@@ -652,7 +652,8 @@ struct StreamContent: View {
                         .preference(key: VideoCoversBackdrop.self, value: showsBlack)
                     VideoSurface(
                         renderer: renderer,
-                        onDisplay: { info in
+                        onDisplay: { whole in
+                            let info = controller.besideCutout && duo == nil ? whole.beside(StreamDevice.current.cutoutFree) : whole
                             display = info
                             let size = settings.resolution(displayWidth: info.pixelWidth, displayHeight: info.pixelHeight, large: info.largeScreen)
                             controller.touchPicture = TouchPicture(
@@ -683,8 +684,8 @@ struct StreamContent: View {
                         // Ambient mode draws around the picture: it needs the whole view
                         picture: controller.ambient.enabled ? nil : duo.flatMap { duo in duo.picture?.offsetBy(dx: -duo.surface.minX, dy: -duo.surface.minY) }
                     )
-                    // Beside a camera cutout the picture keeps out of the safe area at the sides (#166); the black lies under it
-                    .ignoresSafeArea(edges: duo != nil ? [] : controller.besideCutout ? .vertical : .all)
+                    // Beside a camera cutout the picture keeps out of its band at the sides (#166); the black lies under it
+                    .streamRoom(besideCutout: controller.besideCutout, divided: duo != nil)
                     .modifier(StreamSurfacePlace(duo: duo, grows: !controller.ambient.enabled))
                     .erased()
                     .opacity(pictureOpacity(cover))
@@ -783,7 +784,7 @@ struct StreamContent: View {
                             ScreenshotEffect(controller: controller)
                             ScreenshotEffect(controller: controller, burst: true)
                         }
-                        .ignoresSafeArea(edges: duo != nil ? [] : controller.besideCutout ? .vertical : .all)
+                        .streamRoom(besideCutout: controller.besideCutout, divided: duo != nil)
                         .streamPart(duo?.surface, of: duo)
                     }
                     if let notice = controller.connectionNotice {
@@ -1443,5 +1444,25 @@ enum IdleTimer {
             }
             #endif
         }
+    }
+}
+
+extension View {
+    /// The stream's room: the whole window, or [besideCutout] the window without the band of the camera cutout at its sides (#166). The
+    /// band is taken off here and not left to the system's safe area: a container around the stream may have ignored that already, and the
+    /// picture then lay under the cutout. [divided]: a part of iPhone Duo's window, which has its own place.
+    func streamRoom(besideCutout: Bool, divided: Bool) -> some View { modifier(StreamRoom(beside: besideCutout && !divided, divided: divided)) }
+}
+
+private struct StreamRoom: ViewModifier {
+    let beside: Bool
+    let divided: Bool
+    @Environment(\.stage) private var stage
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.leading, beside ? stage.px(stage.safe.leading) : 0)
+            .padding(.trailing, beside ? stage.px(stage.safe.trailing) : 0)
+            .ignoresSafeArea(edges: divided ? [] : .all)
     }
 }

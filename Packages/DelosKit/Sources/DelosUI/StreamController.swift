@@ -18,6 +18,15 @@ struct DisplayInfo: Equatable, Sendable {
     var maxFramesPerSecond: Int
     /// An iPad, Apple TV or Mac (``DeviceHardware/largeScreen``): the default resolution is its shape at 1080 lines.
     var largeScreen = false
+
+    /// The display without a camera cutout's band ([free], ``StreamDevice/cutoutFree``): the picture's room beside the cutout, whose shape
+    /// the default resolution takes.
+    func beside(_ free: StreamResolution?) -> DisplayInfo {
+        guard let free else { return self }
+        var info = self
+        (info.pixelWidth, info.pixelHeight) = (free.width, free.height)
+        return info
+    }
 }
 
 /// The steps of one stream that talk to the PC and the streaming core. ``LiveStream`` is the real one; tests drive
