@@ -61,13 +61,20 @@ struct ScreenGraph<Content: View>: View {
         content()
         #else
         if duo == nil {
-            OwnGraph(fills: true, asleep: asleep) { content().modifier(LiftsOut(lifts: lifts)) }
+            OwnGraph(fills: true, asleep: asleep) { content().modifier(LiftsOut(lifts: lifts)).modifier(CoveredGraph()) }
                 .background { LiftsIn(lifts: lifts) }
         } else {
             content()
         }
         #endif
     }
+}
+
+/// A covered screen takes no pointer and no touch in its own graph either: what the shell says of its hosting view does not reach into it.
+private struct CoveredGraph: ViewModifier {
+    @Environment(\.screenCovered) private var covered
+
+    func body(content: Content) -> some View { content.allowsHitTesting(!covered) }
 }
 
 /// The elements a first-use hint lifts (``HintLiftKey``), carried out of a graph: an anchor is known only in its own, so the shell's side lays an
@@ -148,10 +155,8 @@ struct GraphRoot<Content: View>: View {
 
 #if os(macOS)
 typealias GraphController = NSHostingController
-typealias GraphView = NSView
 #else
 typealias GraphController = UIHostingController
-typealias GraphView = UIView
 #endif
 
 @MainActor
@@ -195,16 +200,19 @@ private struct GraphHost<Content: View> {
 #if os(macOS)
 extension GraphHost: NSViewRepresentable {
     func makeCoordinator() -> Holder { Holder() }
-    func makeNSView(context: Context) -> GraphView { context.coordinator.make(self) }
-    func updateNSView(_ view: GraphView, context: Context) { context.coordinator.take(self, context.transaction) }
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: GraphView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
+    func makeNSView(context: Context) -> NSView { context.coordinator.make(self).view }
+    func updateNSView(_ view: NSView, context: Context) { context.coordinator.take(self, context.transaction) }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
 }
 #else
-extension GraphHost: UIViewRepresentable {
+/// As a controller, so that the shell's is its parent: what a screen presents (Settings' file importer) UIKit refuses from one without.
+extension GraphHost: UIViewControllerRepresentable {
     func makeCoordinator() -> Holder { Holder() }
-    func makeUIView(context: Context) -> GraphView { context.coordinator.make(self) }
-    func updateUIView(_ view: GraphView, context: Context) { context.coordinator.take(self, context.transaction) }
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: GraphView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
+    func makeUIViewController(context: Context) -> GraphController<GraphRoot<Content>> { context.coordinator.make(self) }
+    func updateUIViewController(_ controller: GraphController<GraphRoot<Content>>, context: Context) { context.coordinator.take(self, context.transaction) }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiViewController: GraphController<GraphRoot<Content>>, context: Context) -> CGSize? {
+        context.coordinator.holder.flatMap { size(proposal, $0) }
+    }
 }
 #endif
 
@@ -212,10 +220,10 @@ extension GraphHost {
     @MainActor final class Holder {
         private(set) var holder: GraphHolder<Content>?
 
-        func make(_ host: GraphHost) -> GraphView {
+        func make(_ host: GraphHost) -> GraphController<GraphRoot<Content>> {
             let holder = GraphHolder(host.content, host.environment, fills: host.fills)
             self.holder = holder
-            return holder.controller.view
+            return holder.controller
         }
 
         func take(_ host: GraphHost, _ transaction: Transaction) {
