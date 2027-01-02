@@ -20,7 +20,7 @@ extension CountedDrawing {
             ScrollView {
                 SettingsRows(rows: rows, focus: focus) {
                     SettingsPagedRows(rows: PagedRows(rows), focus: focus, built: growing.built) { index, row in
-                        SettingsListRow(row: row, index: index, focus: focus, actions: actions).equatable().id(row.id).rowPlace(row, stage)
+                        SettingsListRow(row: row, index: index, focus: focus, actions: actions).steady().id(row.id).rowPlace(row, stage)
                     }
                 }
                 .settingsListContent()

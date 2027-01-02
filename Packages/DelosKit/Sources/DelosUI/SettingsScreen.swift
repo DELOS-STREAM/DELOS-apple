@@ -528,7 +528,7 @@ struct SettingsScreen: View {
                 OwnReads {
                     SettingsPagedRows(rows: paged, focus: focus, built: paced.built(listKey, total: rows.count) { rows.firstIndex { focus.focused == AnyHashable($0.id) } }) { index, row in
                         SettingsListRow(row: row, index: index, focus: focus, actions: rowActions)
-                            .equatable()
+                            .steady()
                             .id(row.id)
                             .rowPlace(row, stage)
                     }
@@ -1126,7 +1126,7 @@ struct SettingsListRow: View, Equatable {
             clickCue: row.value.pressCue, action: { [actions, row] in actions.activate(row) },
             tap: { [actions, row] wasFocused in actions.tap(row, wasFocused) }
         ) { [row, index, focus, actions] focused in
-            SettingsRowContent(row: row, focused: focused, index: index, focus: focus, actions: actions).equatable()
+            SettingsRowContent(row: row, focused: focused, index: index, focus: focus, actions: actions).steady()
         }
         .accessibilityStepper(row.adjustable) { [actions, row] direction in actions.step(row, direction) }
     }
