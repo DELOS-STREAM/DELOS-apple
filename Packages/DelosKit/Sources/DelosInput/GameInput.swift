@@ -212,6 +212,8 @@ public final class GameInput {
         /// The touchpad's fingers (−1…1, nil when lifted) and whether it is the mouse.
         var touches: [CGPoint?] = [nil, nil]
         var touchpadAsMouse: Bool
+        /// The fingers the host has down, at their last place there: ``touches`` goes on in the stream menu, this does not.
+        var sentTouches: [Int: CGPoint] = [:]
         var battery: BatteryReport?
         var batteryTimer: Task<Void, Never>?
 
@@ -686,6 +688,7 @@ public final class GameInput {
         pad.forgetGestures()
         pad.emulationTimer?.cancel()
         releaseEmulatedMouseButtons(pad)
+        releaseTouches(pad)
         pad.batteryTimer?.cancel()
         pad.haptics.stop()
         if pad.number == 0, pads(0).isEmpty {
@@ -713,13 +716,14 @@ public final class GameInput {
             element.preferredSystemGestureState = .enabled
         }
         if options.multiController { slots.remove(id) }
-        if pads.values.contains(where: { $0.number == pad.number }) || (pad.number == 0 && onScreen != nil) {
-            // Another controller is still this player (multiple controllers off): its state alone, and its motion
-            sendState(of: pad.number)
-            applyMotion(pad.number)
-        } else {
+        if paused {
+            // The host hears who left; what the others hold is the stream menu's
             sendState(ControllerState(), of: pad.number)
+        } else {
+            sendState(of: pad.number)
         }
+        // Another controller may still be this player (multiple controllers off)
+        applyMotion(pad.number)
         updateMotionLog()
     }
 
@@ -861,11 +865,10 @@ public final class GameInput {
     }
 
     /// The state of controller `number`: its controllers' states fused (more than one only with multiple controllers
-    /// off), without the ones that are the mouse now.
+    /// off), without the ones that are the mouse now; neutral where none is left.
     private func sendState(of number: UInt8) {
         var states = pads(UInt16(number)).filter { $0.emulation == nil }.map(\.state)
         if number == 0, let onScreen { states.append(onScreen) }
-        guard !states.isEmpty else { return }
         sendState(GamepadMapping.fuse(states), of: number)
     }
 
@@ -976,17 +979,13 @@ public final class GameInput {
         }
     }
 
-    /// The controller is the mouse: its buttons click and scroll, the PC's controller gets a neutral state.
+    /// The controller is the mouse: its buttons click and scroll, the PC's controller gets what the rest of its player holds.
     private func emulateMouse(_ pad: Pad) {
         guard var emulation = pad.emulation else { return }
         let actions = emulation.buttons(pad.state.buttons)
         pad.emulation = emulation
         actions.forEach(perform)
-        if pad.number == 0, onScreen != nil {
-            sendState(of: 0)
-        } else {
-            sendState(ControllerState(), of: pad.number)
-        }
+        sendState(of: pad.number)
     }
 
     // MARK: On-screen controls
@@ -998,12 +997,7 @@ public final class GameInput {
         onScreen = state
         onScreen?.buttons = onScreenCombos.apply(state?.buttons ?? [], now: clock())
         guard running, !paused, state != nil || wasOn else { return }
-        if state != nil || pads(0).contains(where: { $0.emulation == nil }) {
-            sendState(of: 0)
-        } else {
-            // Off with no controller 0 left
-            sendState(ControllerState(), of: 0)
-        }
+        sendState(of: 0)
     }
 
     /// A finger on the touch controls' touchpad button, from 0 to 1 over a console's touchpad.
@@ -1064,12 +1058,26 @@ public final class GameInput {
         // SDL's mapping of GameController's touchpad axes to 0…1 from the top left
         guard let at = point ?? previous else { return }
         do {
-            try sink.sendControllerTouch(
-                number: pad.number, type, pointerID: UInt32(index),
-                x: Float((1 + at.x) / 2), y: Float(1 - (1 + at.y) / 2), pressure: 0)
+            try sendTouch(type, index, at: at, number: pad.number)
+            pad.sentTouches[index] = point
         } catch .unsupportedByHost {
             pad.touchpadAsMouse = true
         } catch {}
+    }
+
+    private func sendTouch(_ type: TouchEventType, _ index: Int, at: CGPoint, number: UInt8) throws(InputError) {
+        try sink.sendControllerTouch(
+            number: number, type, pointerID: UInt32(index),
+            x: Float((1 + at.x) / 2), y: Float(1 - (1 + at.y) / 2), pressure: 0)
+    }
+
+    /// Lifts the fingers of a pad that went, which will never come up by themselves. One that another pad of the same player holds too stays that
+    /// pad's, and the touch controls' (``touchpadFinger``) theirs.
+    private func releaseTouches(_ pad: Pad) {
+        let others = pads(UInt16(pad.number))
+        for (index, at) in pad.sentTouches.sorted(by: { $0.key < $1.key }) where !others.contains(where: { $0.sentTouches[index] != nil }) {
+            try? sendTouch(.up, index, at: at, number: pad.number)
+        }
     }
 
     /// Paddles 1 to 4 by their names. Where a pad has no paddle 2 or 4, its extra button beside the right or left shoulder is that one (R4 and L4 of
@@ -1437,6 +1445,7 @@ public final class GameInput {
         cancelEscapeHold()
         for number in Set(pads.values.map(\.number) + (onScreen == nil ? [] : [0])) { sendState(ControllerState(), of: number) }
         for pad in pads.values {
+            pad.sentTouches.removeAll()
             for (index, touch) in pad.touches.enumerated() where touch != nil {
                 pad.touches[index] = nil
                 if !pad.touchpadAsMouse {

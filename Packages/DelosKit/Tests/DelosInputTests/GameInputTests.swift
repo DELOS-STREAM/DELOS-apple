@@ -747,6 +747,167 @@ private final class Record {
         #expect(sink.sent.count == 1, "from the refusal on the touchpad moves the mouse")
         if case let .mouseMove(dx, dy) = sink.sent.first { #expect(dx > 0 && dy == 0) } else { Issue.record("no mouse move") }
     }
+
+    /// A running stream without this Mac's own controllers, which would take its first numbers; nil where there are some.
+    private func running(multiController: Bool = true) -> (input: GameInput, sink: EventSink, record: Record)? {
+        let sink = EventSink(), record = Record()
+        var options = ControllerOptions()
+        options.motionSensors = false
+        options.multiController = multiController
+        let input = GameInput(sink: sink, options: options) {}
+        input.clock = { record.now }
+        input.start()
+        guard sink.sent.isEmpty else { input.stop(); return nil }
+        return (input, sink, record)
+    }
+
+    private func disconnect(_ pad: GCController) { NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: pad) }
+
+    private func touches(_ sink: EventSink) -> [EventSink.Sent] { sink.sent.filter { if case .touch = $0 { true } else { false } } }
+
+    /// Both fingers of the pad that goes come up, while the PC still has its controller; the touch controls' finger stays.
+    @Test(arguments: [false, true]) func aControllerThatGoesLiftsItsFingers(multiController: Bool) {
+        guard let (input, sink, _) = running(multiController: multiController) else { return }
+        defer { input.stop() }
+        let first = GCController.withExtendedGamepad(), second = GCController.withExtendedGamepad()
+        input.attach(first)
+        input.attach(second)
+        input.touchpadContact(.down, x: 0.5, y: 0.5)
+        for finger in [0, 1] { input.touch(finger, x: 0.2, y: 0.2, from: ObjectIdentifier(second)) }
+        sink.clear()
+        disconnect(second)
+        let number: UInt8 = multiController ? 1 : 0
+        #expect(touches(sink) == [.touch(number: number, .up, pointer: 0), .touch(number: number, .up, pointer: 1)])
+        #expect(sink.sent.last == .state(number: number, mask: 1, ControllerState()))
+    }
+
+    /// The fingers of a player's other pad stay, also where both pads hold the same one.
+    @Test func aControllerThatGoesLeavesTheFingersOfThePlayersOtherPad() {
+        guard let (input, sink, _) = running(multiController: false) else { return }
+        defer { input.stop() }
+        let first = GCController.withExtendedGamepad(), second = GCController.withExtendedGamepad()
+        input.attach(first)
+        input.attach(second)
+        input.touch(0, x: 0.2, y: 0.2, from: ObjectIdentifier(first))
+        for finger in [0, 1] { input.touch(finger, x: 0.4, y: 0.4, from: ObjectIdentifier(second)) }
+        sink.clear()
+        disconnect(second)
+        #expect(touches(sink) == [.touch(number: 0, .up, pointer: 1)])
+        sink.clear()
+        disconnect(first)
+        #expect(touches(sink) == [.touch(number: 0, .up, pointer: 0)])
+    }
+
+    /// Nothing to lift: the finger came up, the menu let it go, it came down in the menu, or it is the mouse.
+    @Test func aControllerThatGoesLiftsNoFingerThePCDoesNotHave() {
+        guard let (input, sink, _) = running() else { return }
+        defer { input.stop() }
+        for way in ["lifted", "menu", "in the menu", "mouse"] {
+            let pad = GCController.withExtendedGamepad(), id = ObjectIdentifier(pad)
+            input.attach(pad)
+            sink.refusesTouch = way == "mouse"
+            if way == "in the menu" { input.paused = true }
+            input.touch(0, x: 0.2, y: 0.2, from: id)
+            if way == "lifted" { input.touch(0, x: 0, y: 0, from: id) }
+            if way == "menu" { input.paused = true }
+            sink.refusesTouch = false
+            sink.clear()
+            disconnect(pad)
+            #expect(touches(sink).isEmpty, "\(way)")
+            input.paused = false
+        }
+    }
+
+    /// What the other controllers hold in the open menu is the menu's, whoever leaves meanwhile.
+    @Test(arguments: [false, true]) func aControllerThatGoesInTheMenuSendsNothingOfTheOthers(multiController: Bool) {
+        guard let (input, sink, _) = running(multiController: multiController) else { return }
+        defer { input.stop() }
+        let first = GCController.withExtendedGamepad(), second = GCController.withExtendedGamepad()
+        input.attach(first)
+        input.attach(second)
+        input.setOnScreenControls(ControllerState())
+        input.paused = true
+        input.setOnScreenControls(ControllerState(buttons: [.b]))
+        input.send(snapshot { $0.up = true }, from: ObjectIdentifier(first))
+        sink.clear()
+        disconnect(second)
+        #expect(sink.sent == [.state(number: multiController ? 1 : 0, mask: 1, ControllerState())])
+        input.send(GamepadSnapshot(), from: ObjectIdentifier(first))
+        input.paused = false
+        #expect(sink.states.allSatisfy { $0 == ControllerState() })
+    }
+
+    /// With the keyboard up the on-screen controls play on (`setInputSuspended`), the other controllers do not.
+    @Test func aControllerThatGoesUnderTheKeyboardSendsOnlyTheOnScreenControls() {
+        guard let (input, sink, _) = running(multiController: false) else { return }
+        defer { input.stop() }
+        let pads = (0..<3).map { _ in GCController.withExtendedGamepad() }
+        pads.forEach(input.attach)
+        input.padCapture = { _, _ in }
+        input.send(snapshot { $0.up = true }, from: ObjectIdentifier(pads[0]))
+        sink.clear()
+        disconnect(pads[1])
+        #expect(sink.sent == [.state(number: 0, mask: 1, ControllerState())])
+        input.setOnScreenControls(ControllerState(buttons: [.b]))
+        disconnect(pads[2])
+        #expect(sink.states.last == ControllerState(buttons: [.b]))
+    }
+
+    /// In the game the player's other pad plays on with what it holds.
+    @Test func aControllerThatGoesInTheGameLeavesWhatTheOtherHolds() {
+        guard let (input, sink, _) = running(multiController: false) else { return }
+        defer { input.stop() }
+        let first = GCController.withExtendedGamepad(), second = GCController.withExtendedGamepad()
+        input.attach(first)
+        input.attach(second)
+        input.send(snapshot { $0.up = true }, from: ObjectIdentifier(first))
+        input.send(snapshot { $0.a = true }, from: ObjectIdentifier(second))
+        disconnect(second)
+        #expect(sink.sent.last == .state(number: 0, mask: 1, ControllerState(buttons: [.up])))
+    }
+
+    /// One pad of player 1 is the mouse: what the other one or the on-screen controls hold stays held through all it does.
+    @Test(arguments: [false, true]) func theMouseEmulationLeavesWhatTheRestOfThePlayerHolds(onScreen: Bool) {
+        guard let (input, sink, record) = running(multiController: false) else { return }
+        defer { input.stop() }
+        let first = GCController.withExtendedGamepad(), second = GCController.withExtendedGamepad()
+        input.attach(first)
+        input.attach(second)
+        if onScreen {
+            input.setOnScreenControls(ControllerState(buttons: [.left]))
+        } else {
+            input.send(snapshot { $0.left = true }, from: ObjectIdentifier(first))
+        }
+        input.send(snapshot { $0.menu = true }, from: ObjectIdentifier(second))
+        sink.clear()
+        record.now = 800
+        input.send(GamepadSnapshot(), from: ObjectIdentifier(second))
+        input.send(snapshot { $0.a = true }, from: ObjectIdentifier(second))
+        input.send(GamepadSnapshot(), from: ObjectIdentifier(second))
+        #expect(sink.sent.contains(.mouseButton(.left, true)) && sink.sent.contains(.mouseButton(.left, false)))
+        #expect(sink.states.count == 3 && sink.states.allSatisfy { $0 == ControllerState(buttons: [.left]) })
+        // Only the mouse is left: nothing stays held
+        if onScreen { input.setOnScreenControls(nil) }
+        disconnect(first)
+        #expect(sink.states.last == ControllerState())
+    }
+
+    /// Each a player of his own, the mouse's controller is at rest and the other one untouched.
+    @Test func theMouseEmulationOfAnotherPlayerIsHisAlone() {
+        guard let (input, sink, record) = running() else { return }
+        defer { input.stop() }
+        let first = GCController.withExtendedGamepad(), second = GCController.withExtendedGamepad()
+        input.attach(first)
+        input.attach(second)
+        input.send(snapshot { $0.left = true }, from: ObjectIdentifier(first))
+        input.send(snapshot { $0.menu = true }, from: ObjectIdentifier(second))
+        sink.clear()
+        record.now = 800
+        input.send(GamepadSnapshot(), from: ObjectIdentifier(second))
+        input.send(snapshot { $0.a = true }, from: ObjectIdentifier(second))
+        let rest = EventSink.Sent.state(number: 1, mask: 0b11, ControllerState())
+        #expect(sink.sent == [rest, .mouseButton(.left, true), rest])
+    }
 }
 
 /// The Delos full keyboard's keys (``GameInput/sendVirtualKey(_:pressed:)``) and its hold on the controllers.

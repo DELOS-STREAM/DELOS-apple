@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import DelosInput
 
@@ -11,8 +12,8 @@ private final class FakeDriver {
 /// When the iPad tells that a Razer Kishi vibrates only with DELOS's driver turned on.
 @MainActor
 @Suite struct KishiDriverHintTests {
-    private func hint(_ driver: FakeDriver, settle: Duration = .zero) -> KishiDriverHint {
-        KishiDriverHint(settle: settle, isRunning: { driver.running }) { driver.shown += 1 }
+    private func hint(_ driver: FakeDriver, settle: Duration = .zero, embedded: Bool = true) -> KishiDriverHint {
+        KishiDriverHint(settle: settle, embedded: embedded, isRunning: { driver.running }) { driver.shown += 1 }
     }
 
     @Test func aKishiWithoutItsDriverShowsTheNoticeOncePerLaunch() async {
@@ -36,6 +37,25 @@ private final class FakeDriver {
         driver.running = false
         await hint.kishiConnected()
         #expect(driver.shown == 1)
+    }
+
+    /// A store build without the driver never sends the player to a switch that is not there.
+    @Test func aBuildWithoutTheDriverShowsNoNotice() async {
+        let driver = FakeDriver()
+        let hint = hint(driver, embedded: false)
+        await hint.kishiConnected()
+        #expect(driver.shown == 0 && !hint.shownThisLaunch)
+    }
+
+    @Test func onlyADriverInTheAppCounts() throws {
+        let app = FileManager.default.temporaryDirectory.appending(path: "kishi-\(UUID().uuidString).app", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: app) }
+        let drivers = app.appending(path: "SystemExtensions", directoryHint: .isDirectory)
+        #expect(!KishiDriverHint.isEmbedded(in: app))
+        try FileManager.default.createDirectory(at: drivers, withIntermediateDirectories: true)
+        #expect(!KishiDriverHint.isEmbedded(in: app))
+        try FileManager.default.createDirectory(at: drivers.appending(path: "delos.kishidriver.dext"), withIntermediateDirectories: true)
+        #expect(KishiDriverHint.isEmbedded(in: app))
     }
 
     @Test func theDriverIsCheckedAfterTheSettleTime() async {

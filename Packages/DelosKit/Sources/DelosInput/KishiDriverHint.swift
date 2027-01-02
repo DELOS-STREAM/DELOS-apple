@@ -14,6 +14,7 @@ public final class KishiDriverHint {
     public static let settle: Duration = .seconds(3)
 
     private let settle: Duration
+    private let embedded: Bool
     private let isRunning: @MainActor () -> Bool
     private let onShow: @MainActor () -> Void
     /// The notice was asked for in this launch: never again until DELOS starts anew.
@@ -22,17 +23,25 @@ public final class KishiDriverHint {
     private var waiting = false
     private var observer: NSObjectProtocol?
 
+    /// [embedded]: whether this build carries the driver (``isEmbedded(in:)``); without it there is nothing to turn on, and no notice.
     /// [isRunning]: whether the driver runs (``KishiDriverLink/isRunning`` on an iPad).
-    public init(settle: Duration = KishiDriverHint.settle, isRunning: @escaping @MainActor () -> Bool,
-                onShow: @escaping @MainActor () -> Void) {
+    public init(settle: Duration = KishiDriverHint.settle, embedded: Bool = KishiDriverHint.isEmbedded(in: Bundle.main.bundleURL),
+                isRunning: @escaping @MainActor () -> Bool, onShow: @escaping @MainActor () -> Void) {
         self.settle = settle
+        self.embedded = embedded
         self.isRunning = isRunning
         self.onShow = onShow
     }
 
+    /// Whether the [app] carries a driver: a build made with DELOS_EMBED_KISHI_DRIVER=NO (Shared.xcconfig) has none.
+    nonisolated public static func isEmbedded(in app: URL) -> Bool {
+        let drivers = try? FileManager.default.contentsOfDirectory(atPath: app.appending(path: "SystemExtensions").path)
+        return drivers?.contains { $0.hasSuffix(".dext") } ?? false
+    }
+
     /// Watches the controllers that connect from now on and the ones already connected.
     public func start() {
-        guard observer == nil else { return }
+        guard embedded, observer == nil else { return }
         observer = NotificationCenter.default.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak self] note in
             let kishi = (note.object as? GCController).map { RazerHaptics.isKishi($0) } ?? false
             MainActor.assumeIsolated {
@@ -52,7 +61,7 @@ public final class KishiDriverHint {
 
     /// A Kishi connected: after the settle time, the notice when the driver does not run, once per launch.
     func kishiConnected() async {
-        guard !shownThisLaunch, !waiting else { return }
+        guard embedded, !shownThisLaunch, !waiting else { return }
         waiting = true
         try? await Task.sleep(for: settle)
         waiting = false
