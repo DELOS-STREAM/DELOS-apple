@@ -250,6 +250,8 @@ struct AnimatedArtLayer: View {
     /// Drawn by a layer of its own (``AnimatedFramesLayer``), not a SwiftUI timeline: for a view that is never inside a layer
     /// effect, cropped to fill and centred.
     var layered = false
+    /// Stands on the frame it shows (the row it lies in moves).
+    var held = false
     /// True once the animation has faded in over the still, false as soon as it is released: the caller hides the still
     /// meanwhile, so a transparent animation does not show the first frame through it.
     var covering: Binding<Bool>?
@@ -257,7 +259,7 @@ struct AnimatedArtLayer: View {
     /// Most pictures have no animation: nothing is made for them.
     var body: some View {
         if let source {
-            PlayedArt(source: source, playing: playing, width: width, height: height, fit: fit, alignment: alignment, layered: layered, covering: covering)
+            PlayedArt(source: source, playing: playing, width: width, height: height, fit: fit, alignment: alignment, layered: layered, held: held, covering: covering)
                 .transition(.identity)
         }
     }
@@ -271,6 +273,7 @@ private struct PlayedArt: View {
     let fit: Bool
     let alignment: Alignment
     let layered: Bool
+    let held: Bool
     let covering: Binding<Bool>?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.focusRun) private var focusRun
@@ -291,7 +294,7 @@ private struct PlayedArt: View {
         let foreground = scenePhase == .active, playing = playing && !asleep
         ZStack {
             if let player, layered, !fit, alignment == .center {
-                AnimatedFramesLayer(player: player, key: source.key, paused: AnimatedPlayback.held(foreground: foreground, focusRun: focusRun))
+                AnimatedFramesLayer(player: player, key: source.key, paused: held || AnimatedPlayback.held(foreground: foreground, focusRun: focusRun))
                     .opacity(shown ? 1 : 0)
             } else if let player {
                 TimelineView(.ambient(paused: !foreground)) { context in

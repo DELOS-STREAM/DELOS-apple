@@ -98,6 +98,9 @@ final class AmbientRenderer: NSObject {
     /// details a smaller drawing would lose, which only gives way to a GPU that could not keep the frame rate.
     private var soft = AmbientResolution(), sharp = AmbientResolution()
     private var isSharp = false
+    /// How many times smaller than the screen everything is drawn while the animated background, drawn that small anyway
+    /// (``AmbientMetalBackground/canvasShare``), has no game background under it: the vignette loses nothing there either.
+    private var canvas = 1.0
     private var queued = AmbientQueue()
     /// Until when a drawing reaches the screen with the rest of the interface (``draw(together:)``).
     private var inStep = 0.0
@@ -191,7 +194,7 @@ final class AmbientRenderer: NSObject {
     }
 
     /// The share of the screen's resolution the backdrop is drawn at.
-    private var drawShare: Double { isSharp ? sharp.scale : soft.scale }
+    private var drawShare: Double { min(isSharp ? sharp.scale : soft.scale, 1 / canvas) }
     /// Drawable pixels per point: the screen's, times the backdrop's share.
     private var drawScale: Double { Double(layer.contentsScale) * drawShare }
 
@@ -217,36 +220,38 @@ final class AmbientRenderer: NSObject {
     }
 
     @objc func tick(_ link: CADisplayLink) {
-        // A change of the interface drew this frame already
-        guard CACurrentMediaTime() - drawnAt > 0.005 else { return }
-        draw()
+        // A change of the interface drew in this frame already
+        guard drawnAt < link.timestamp else { return }
+        draw(for: link.targetTimestamp)
     }
 
-    /// [together]: the drawing reaches the screen with the interface's own commit.
-    private func draw(together: Bool = false) {
+    /// [together]: the drawing reaches the screen with the interface's own commit. [time]: when a picture of the link's is due on it.
+    private func draw(together: Bool = false, for time: Double? = nil) {
         // A theme that changes in the background is drawn on the way back (``Returning/shows(_:in:covered:)``)
         guard !AppBackground.now else { return redraw() }
         guard let inputs, size.width > 0, size.height > 0, let queue else { return }
         // A GPU that is behind has no drawable free: asking for one would hold the main thread until it has
         let now = CACurrentMediaTime(), date = Date.now
         guard queued.mayDraw(at: now) else { return }
-        let sharp = scene.sharp(at: date)
-        if sharp != isSharp {
-            let before = drawShare
-            isSharp = sharp
-            if drawShare != before { applyResolution() }
-        }
+        let sharp = scene.sharp(at: date), before = drawShare
+        isSharp = sharp
+        canvas = inputs.hero == nil && !scene.shows(at: date) ? inputs.ambient?.canvasShare ?? 1 : 1
+        if drawShare != before { applyResolution() }
         guard let drawable = layer.nextDrawable(), let buffer = queue.makeCommandBuffer(),
-              encode(inputs, size: size, scale: drawScale, into: drawable.texture, buffer, at: date) else { return }
+              encode(inputs, size: size, scale: drawScale, canvas: canvas, into: drawable.texture, buffer, at: date) else { return }
         queued.drew(at: now)
         drawnAt = now
         // A drawable overtakes the interface's own commit. When the theme changes that showed one frame of the new background under the old
         // interface, a bright flash: the system holds that commit back until it covers the screen for its own change of mode
         let together = together || now < inStep
         if layer.presentsWithTransaction != together { layer.presentsWithTransaction = together }
-        if !together { buffer.present(drawable) }
+        // Shown as soon as the GPU is done with it, a picture takes one frame of a 120 Hz display or two, as the GPU happens to be fast: 60 a second
+        // then came 8, 16 and 24 ms apart on an iPad. Each has its time, which the GPU has until then to meet
+        if !together {
+            if let time { buffer.present(drawable, atTime: time) } else { buffer.present(drawable) }
+        }
         // The GPU time of each frame steers the backdrop's resolution (``AmbientResolution``)
-        let budget = AmbientResolution.budget(refresh: AmbientSchedule.displayRefresh) * (sharp ? 2 : 1), share = drawShare
+        let budget = AmbientResolution.budget(refresh: AmbientSchedule.displayRefresh) * (sharp ? 2 : 1), share = drawShare, whole = canvas == 1
         buffer.addCompletedHandler { [weak self] done in
             let ms = (done.gpuEndTime - done.gpuStartTime) * 1000
             Task { @MainActor in
@@ -254,8 +259,8 @@ final class AmbientRenderer: NSObject {
                 self.queued.finished()
                 guard ms > 0 else { return }
                 InterfaceTestSignals.note(.background, value: ms, extra: share)
-                // A picture drawn once has no frame rate to keep
-                guard self.inputs?.ambient?.still != true, sharp == self.isSharp else { return }
+                // A picture drawn once has no frame rate to keep, and one drawn small already is no measure of the whole size
+                guard whole, self.inputs?.ambient?.still != true, sharp == self.isSharp else { return }
                 guard sharp ? self.sharp.record(gpuMs: ms, budgetMs: budget) : self.soft.record(gpuMs: ms, budgetMs: budget) else { return }
                 self.applyResolution()
             }
@@ -272,11 +277,11 @@ final class AmbientRenderer: NSObject {
     /// How a drawing of the pass lies over those before it; the target stays opaque.
     enum Blend { case none, over, screen }
 
-    /// Draws all of [inputs] at [date] into [target], a picture of [size] points at [scale] pixels each.
-    func encode(_ inputs: BackdropPicture, size: CGSize, scale: Double, into target: any MTLTexture, _ buffer: any MTLCommandBuffer, at date: Date) -> Bool {
+    /// Draws all of [inputs] at [date] into [target], a picture of [size] points at [scale] pixels each, [canvas] times fewer than the screen has.
+    func encode(_ inputs: BackdropPicture, size: CGSize, scale: Double, canvas: Double = 1, into target: any MTLTexture, _ buffer: any MTLCommandBuffer, at date: Date) -> Bool {
         guard let library else { return false }
         scene.advance(to: date)
-        let ambient = inputs.ambient.flatMap { ambientDrawing($0, size: size, scale: scale, library: library, buffer: buffer, at: date) }
+        let ambient = inputs.ambient.flatMap { ambientDrawing($0, size: size, scale: scale, canvas: canvas, library: library, buffer: buffer, at: date) }
         if inputs.ambient != nil, ambient == nil { return false }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = target
@@ -339,9 +344,10 @@ final class AmbientRenderer: NSObject {
     }()
 
     /// What the pass draws the animated background with: its own function, or the picture of it drawn smaller before (into [buffer]).
-    private func ambientDrawing(_ ambient: AmbientMetalBackground, size: CGSize, scale: Double, library: MTLLibrary, buffer: any MTLCommandBuffer, at date: Date)
+    private func ambientDrawing(_ ambient: AmbientMetalBackground, size: CGSize, scale: Double, canvas: Double, library: MTLLibrary,
+                                buffer: any MTLCommandBuffer, at date: Date)
         -> (name: String, values: [Float], textures: [any MTLTexture])? {
-        let clock = ambient.paused ? ambientDate ?? date : date, share = ambient.canvasShare
+        let clock = ambient.paused ? ambientDate ?? date : date, share = ambient.canvasShare / canvas
         ambientDate = clock
         func drawing(_ scale: Double) -> (name: String, values: [Float], textures: [any MTLTexture]) {
             var (name, values) = Self.uniforms(ambient, size: size, scale: scale, date: clock)

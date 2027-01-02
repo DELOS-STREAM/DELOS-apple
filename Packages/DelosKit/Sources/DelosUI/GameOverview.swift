@@ -2505,7 +2505,7 @@ struct CoverDescent: ViewModifier {
 
     func body(content: Content) -> some View {
         // Only the covers in view follow it, as nobody sees the others leave
-        let descent = spot.visible || spot.near ? sight.descent : OverviewDescent(), distance = abs(index - descent.place)
+        let descent = spot.close ? sight.descent : OverviewDescent(), distance = abs(index - descent.place)
         let mine = descent.appID == app.id
         let lift = descent.active && !mine && !reduced
         let follow = launcher?.follow(app.id) ?? (offset: 0, share: 0, ready: 0)
