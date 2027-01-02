@@ -68,6 +68,18 @@ import Testing
     }
 
     /// What a PC's row does over a console's settings is kept in them, and nothing else changes there.
+    /// The codec's row showed "neverh265" and "forceh265" (2027-01-02).
+    @Test func everyChoiceOfAConsoleHasAName() {
+        let fixture = ShellFixture(), console = ConsoleSettings.playStation(ps5: true, settings: fixture.playStationSettings, actions: fixture.actions)
+        let rows = console.rows(console.form(device: Self.device), status: StatusInks())
+        for key in ConsoleRows.keys.sorted() {
+            let values = ConsoleRows.choices(key), names = rows.names(key)
+            #expect(names.count == values.count, "\(key)")
+            for (value, name) in zip(values, names) { #expect(name != value && !name.isEmpty, "\(key): \(name)") }
+        }
+        #expect(rows.names("video_format") == ["H.264", "HEVC (H.265)"])
+    }
+
     @Test func aChangedRowIsKeptByTheConsole() throws {
         let fixture = ShellFixture(), console = ConsoleSettings.playStation(ps5: true, settings: fixture.playStationSettings, actions: fixture.actions)
         func change(_ id: String, _ direction: Int = 1) throws {
