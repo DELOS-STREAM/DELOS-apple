@@ -27,6 +27,10 @@ submission, audio decoding or haptics callbacks. Sends use the same socket/sourc
 wake the reader; the reader owns the final close and queued packets are discarded. A receive error (an ICMP "unreachable" of an
 earlier datagram, a network that went away) is logged and reading goes on: only the silence below decides about the session.
 
+An unacknowledged message is sent again every 200 ms for 15 s (`PSStream.maxResends`; chiaki-ng: 5 s), longer than the silence that
+opens a new session: the console delivers in order, so a message given up in a shorter outage holds back every later one, keyframe
+requests too.
+
 Waiting datagrams form two lanes (`PSUDPSocket`): control and audio (Takion types 0 and 3: acks, messages, sound,
 haptics) go ahead of video (type 2), each lane in arrival order, and every handoff block takes the most urgent one. The
 protocol queue still runs one datagram per block, between its timers and controller input. The sound then leaves the

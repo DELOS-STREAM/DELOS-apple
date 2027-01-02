@@ -397,10 +397,16 @@ public final class PSStream: @unchecked Sendable {
         }
     }
 
+    /// How often an unacknowledged message goes out again, every 200 ms: 15 s (PsStream.MAX_RESENDS of DELOS for Android). The
+    /// console delivers messages in their order, so one that was given up holds back all after it, keyframe requests too.
+    /// chiaki-ng gives up after 25; this lasts longer than the silence after which a new session opens
+    /// (``PSReconnect/silenceMs``), and still ends for a console that acknowledges nothing.
+    static let maxResends = 75
+
     private func resend() {
         for (tsn, entry) in unacked {
             roundTrip.resent(tsn)
-            if entry.tries >= 25 { unacked[tsn] = nil; continue }
+            if entry.tries >= Self.maxResends { unacked[tsn] = nil; continue }
             unacked[tsn] = (entry.datagram, entry.tries + 1)
             send(entry.datagram)
         }

@@ -178,6 +178,21 @@ private extension PSSession {
         }
         await fake.stream.close()
     }
+
+    /// The console delivers in order: a message given up before the silence of 10 s opens a new session would hold back every later one.
+    @Test func anOutageShorterThanTheReconnectLeavesNoHoleInTheMessages() async throws {
+        try await played { console, _ in
+            let sequence = FakeConsole.word(try console.data(FakeConsole.isHeartbeat).payload)
+            let until = Date().addingTimeInterval(7)
+            while Date() < until { _ = try console.control() }
+            // What came before it is there; then the datagrams that still wait are skipped
+            try console.acknowledge(sequence &- 1)
+            console.peer.timeoutMs = 50
+            while (try? console.peer.receive()) != nil {}
+            console.peer.timeoutMs = 3_000
+            _ = try console.data { FakeConsole.word($0.payload) == sequence }
+        }
+    }
 }
 
 private extension PSStream {
