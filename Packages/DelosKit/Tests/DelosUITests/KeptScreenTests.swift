@@ -170,6 +170,8 @@ extension CountedDrawing {
         await openSettings(shell)
         let settings = shell.navigator.focus
         shell.pressAll(.nextTab, .down, .down)
+        // The new tab is made over some frames
+        try? await Task.sleep(for: .milliseconds(1500))
         await turns(shell)
         let tab = shell.fx.settingsSession.tab
         #expect(tab != .stream)

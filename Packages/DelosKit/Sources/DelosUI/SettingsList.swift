@@ -100,11 +100,11 @@ final class SettingsRowFrames: FocusSpace {
     }
 }
 
-/// Where the row a popover stands at is, in the coordinate space [space] of its screen, while it stands there: the one row whose place is read
+/// Where the row a popover stands at is, in its screen ([screen]), while it stands there: the one row whose place is read
 /// while the list scrolls. In the list's content, at its start.
 struct FollowedRow: View {
     let id: String
-    let space: String
+    let screen: ScreenPlace
     /// Where it stood when the popover opened: [moved] hears of it once it is elsewhere.
     let stands: CGRect?
     let moved: (CGRect) -> Void
@@ -114,7 +114,8 @@ struct FollowedRow: View {
     var body: some View {
         let frame = frames?.followed.frame ?? .zero
         Color.clear
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { now in
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { seen in
+                let now = seen.offsetBy(dx: -screen.origin.x, dy: -screen.origin.y)
                 guard frames?.followed.id == id, now.height > 0 else { return }
                 if !left, let stands, abs(now.minY - stands.minY) < 0.5, abs(now.minX - stands.minX) < 0.5, abs(now.height - stands.height) < 0.5 { return }
                 left = true
@@ -181,7 +182,7 @@ final class PacedRows {
     /// iPhone Duo's other arrangement of a list: as many as may be seen of it come with the ones they were.
     @ObservationIgnored private let turned = DuoMotion.rebuilds
     /// What a row took last, milliseconds.
-    @ObservationIgnored private var cost: Double?
+    private static var cost: Double?
 
     init(ahead: Bool = false) {
         self.ahead = ahead
@@ -198,8 +199,13 @@ final class PacedRows {
     /// list does not follow the focus.
     func built(total: Int, through: () -> Int?) -> Int {
         if count >= total { return total }
+        // Nothing of it is asked for yet
+        if count == 0 { return 0 }
         return min(total, max(count, through().map { $0 + 1 + (turned ? Self.seen : 0) } ?? 0))
     }
+
+    /// The list is seen: its focused row is there from now on.
+    func shows() { if count == 0 { count = 1 } }
 
     /// The rows the next frame makes if one took [cost] milliseconds last.
     nonisolated static func batch(cost: Double?) -> Int { cost.map { min(max(Int(budget / max($0, 0.1)), 1), 8) } ?? 1 }
@@ -219,10 +225,10 @@ final class PacedRows {
             while count < total, frames != nil {
                 guard await frames?.next() != nil, !Task.isCancelled else { return }
                 if full(), holds() { continue }
-                let rows = min(Self.batch(cost: cost), total - count), began = CACurrentMediaTime()
+                let rows = min(Self.batch(cost: Self.cost), total - count), began = CACurrentMediaTime()
                 count += rows
                 // What the turn of the run loop took that made them
-                MainTurn.ends { [weak self] in self?.cost = (CACurrentMediaTime() - began) * 1000 / Double(rows) }
+                MainTurn.ends { Self.cost = (CACurrentMediaTime() - began) * 1000 / Double(rows) }
             }
         }
         count = .max

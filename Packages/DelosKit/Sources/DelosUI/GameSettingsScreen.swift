@@ -41,7 +41,6 @@ struct GameSettingsScreen: View {
     @State private var dockShown: CGFloat = 0
 
     static let resetAllID = "game-reset-all"
-    nonisolated static let space = "game-settings"
 
     static func firstFocus() -> String { StreamSettingsForm.aspectRatio }
 
@@ -193,7 +192,6 @@ struct GameSettingsScreen: View {
             .duoTravels(.shell)
         }
         .erased()
-        .coordinateSpace(.named(Self.space))
         .tells(screenPlace)
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of the app's settings are measured in the background
         .task(id: model.form.gpuSize) { await gpuFit.measure(model.form.gpuSize) }
@@ -327,7 +325,7 @@ struct GameSettingsScreen: View {
             .padding(.bottom, stage.px(SettingsRowsRoom.bottom))
             .focusDrivenScroll()
             .background(alignment: .topLeading) {
-                if let popup { FollowedRow(id: popup.id, space: Self.space, stands: screenPlace.frame(popup.id, focus)) { frame in DuoMotion.glide { popupFrame = frame } } }
+                if let popup { FollowedRow(id: popup.id, screen: screenPlace, stands: screenPlace.frame(popup.id, focus)) { frame in DuoMotion.glide { popupFrame = frame } } }
             }
             .settingsListContent()
             // A tab that is switched starts a new entrance

@@ -242,7 +242,6 @@ struct SettingsScreen: View {
             .modifier(SettingsWithSearch(search: search, key: .init(source: .settings(source), sizes: SettingsSearchView.sizes(stage)), navigator: navigator,
                                          popup: { popup?.focus }, onShown: searchShown))
             .erased()
-        .coordinateSpace(.named(Self.space))
         .tells(screenPlace)
         // The rows cannot take the system focus (tvOS) while the list of values or the search is open
         .modifier(LevelWaves { popup != nil })
@@ -368,10 +367,12 @@ struct SettingsScreen: View {
                 cap: tall ? DuoSettings.tallDock(area: stage.height - listTop - bottom, list: listHeight) : nil, upright: tall)
             : .wide(panel: SettingsFit.widePanel(stage))
         // The list and its help, and those of the tabs beside (``SettingsTabPages``). On its own: what changes there draws neither the header nor the screen
+        let reach = duo?.listAlone == true ? DuoSettings.listReach(stage) : 0
+        let margins = SettingsPageInput.Margins(left: left - reach, right: right - reach)
         let pages = AheadPart(order: AheadOrder.list) { OwnReads {
             if listed {
-                SettingsTabPages(turn: turn, selected: spot, side: side, profile: profileID, focus: focus, actions: rowActions, popups: popups, player: navigator.playerRest, tabs: keptTabs) {
-                    page($0, $0 == spot ? now : paged($0), arrangement)
+                SettingsTabPages(turn: turn, selected: spot, side: side, profile: profileID, closings: closings, focus: focus, actions: rowActions, popups: popups, player: navigator.playerRest, tabs: keptTabs) {
+                    page($0, $0 == spot ? now : paged($0), arrangement, margins)
                 }
             } else {
                 Color.clear
@@ -400,8 +401,6 @@ struct SettingsScreen: View {
                 // (``SettingRowView``); the row's room for its plate lies in the margins. Unfolded, the help stands in the panel (``SettingsDuoSide``)
                 pages
                     .environment(\.rowCarriesHelp, true)
-                    .padding(.leading, stage.px(left - DuoSettings.listReach(stage)))
-                    .padding(.trailing, stage.px(right - DuoSettings.listReach(stage)))
                     .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, pages: true, onStep: swipeTab)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
@@ -412,8 +411,6 @@ struct SettingsScreen: View {
                 // or the help stands beside the list, the value rows stacked while any of them does not fit its name and its value on one
                 // line (SettingsFit, RowStack)
                 pages
-                    .padding(.leading, stage.px(left))
-                    .padding(.trailing, stage.px(right))
                     .tvFocusSection()
                     .tabSwipe(turn: turn, selected: spot, place: tabPlace, count: SettingsTab.on(side).count, depth: SettingsSpot.depth, pages: true, onStep: swipeTab)
                     .padding(.top, stage.px(listTop))
@@ -422,8 +419,6 @@ struct SettingsScreen: View {
                     .duoSwap()
             } else {
                 pages
-                    .padding(.leading, stage.px(left))
-                    .padding(.trailing, stage.px(right))
                     // tvOS: the list and its help span the stage as one focus section, so Down from any tab, also one above the
                     // help, lands on the list's nearest row, as on an Android TV
                     .tvFocusSection()
@@ -474,13 +469,12 @@ struct SettingsScreen: View {
     /// A tab swipe's step (``TabSwipe``): the same as L1 / R1.
     private func swipeTab(_ dir: Int) { select(tab.step(dir, on: side), sound: .tab) }
 
-    nonisolated static let space = "settings"
 
 
     /// The page of the tab or subpage [spot] (``SettingsTabPages``) as the stage has room for it.
-    private func page(_ spot: SettingsSpot<SettingsTab>, _ paged: PagedRows, _ arrangement: SettingsArrangement) -> SettingsPageInput {
+    private func page(_ spot: SettingsSpot<SettingsTab>, _ paged: PagedRows, _ arrangement: SettingsArrangement, _ margins: SettingsPageInput.Margins) -> SettingsPageInput {
         SettingsPageInput(spot: spot, paged: paged, arrangement: arrangement, side: side, appearance: appearance, ambient: shownForm.settings.ambientSettings,
-                          note: console?.kind.note, closings: closings, reveal: turn.shown == spot ? reveal : nil)
+                          note: console?.kind.note, margins: margins, reveal: turn.shown == spot ? reveal : nil)
     }
 
     /// The pages call this drawing's handlers; the controller reaches only [rows], the selected tab's.
@@ -490,9 +484,10 @@ struct SettingsScreen: View {
         rowActions.slide = slide
         rowActions.step = steppedByTouch
         rowActions.selected = spot
-        rowActions.reaches = { id in rows.contains { AnyHashable($0.id) == id } }
+        rowActions.swipe = swipeTab
+        rowActions.reaches = { [ids = Set(rows.map { AnyHashable($0.id) })] id in ids.contains(id) }
         rowActions.measured = { if duo?.pose == .tall { listHeight = $0 } }
-        rowActions.stands = { screenPlace.frame($0, focus) }
+        rowActions.place = screenPlace
         rowActions.revealed = { reveal = nil }
     }
 
@@ -1042,8 +1037,10 @@ final class SettingsRowActions {
     var reaches: (AnyHashable) -> Bool = { _ in false }
     /// The height of the rows, stage pixels.
     var measured: (Double) -> Void = { _ in }
-    /// Where a row stands in the screen.
-    var stands: (_ id: String) -> CGRect? = { _ in nil }
+    /// A tab swipe's step.
+    var swipe: (_ direction: Int) -> Void = { _ in }
+    /// Where the screen stands.
+    var place = ScreenPlace()
     /// The row to reveal is in view.
     var revealed: () -> Void = {}
 }

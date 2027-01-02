@@ -222,6 +222,67 @@ private struct Glides: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View { if LightLook.on { content.environment(\.gliding, on) } else { content } }
 }
 
+/// The finger's part of ``SwiftUICore/View/tabSwipe(turn:selected:place:count:wraps:depth:canStep:starts:pages:onStep:)``. Pages in graphs of their own
+/// each have it inside: a drag begins at what is under the finger, and there the list's scroll and a slider's track are beside it.
+struct TabSwipeTouch<Tab: Hashable>: ViewModifier {
+    let turn: TabTurn<Tab>
+    var on = true
+    var canStep: (Int) -> Bool = { _ in true }
+    var starts: (CGPoint) -> Bool = { _ in true }
+    let onStep: (Int) -> Void
+    @Environment(\.reducedMotion) private var reduceMotion
+    @State private var axis = TabSwipe.Axis.undecided
+
+    @ViewBuilder func body(content: Content) -> some View {
+        #if os(iOS)
+        if on {
+            content
+                .contentShape(Rectangle())
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { turn.width = max($0, 1) }
+                // Alongside the list's scroll (simultaneous): a vertical drag is the scroll's, a clearly sideways one the swipe's
+                .sureDrag(minimumDistance: 0, coordinateSpace: .global, simultaneous: true, onChanged: { value in
+                        let dx = value.translation.width
+                        if axis == .undecided {
+                            axis = TabSwipe.controlHolds || !starts(value.startLocation) ? .other : TabSwipe.axis(dx: dx, dy: value.translation.height)
+                        }
+                        guard axis == .horizontal else { return }
+                        turn.drag = TabSwipe.offset(travel: dx, width: turn.width, canStep: canStep)
+                    }, onEnded: { value in
+                        defer { axis = .undecided }
+                        guard axis == .horizontal else { return }
+                        let dir = TabSwipe.step(travel: value.translation.width, velocity: value.velocity.width, width: turn.width, canStep: canStep)
+                        if dir != 0 {
+                            // The turn takes the content on from where the finger let it go, the way the finger went
+                            turn.hint = dir
+                            onStep(dir)
+                            // The screen did not turn (nothing to go to after all; a turn takes the hint): back in place
+                            DispatchQueue.main.async {
+                                DispatchQueue.main.async {
+                                    guard turn.hint != 0 else { return }
+                                    turn.hint = 0
+                                    springBack()
+                                }
+                            }
+                        } else {
+                            springBack()
+                        }
+                    }, onCancelled: { onScreen in
+                        if axis == .horizontal { if onScreen { springBack() } else { turn.drag = 0 } }
+                        axis = .undecided
+                    })
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+
+    private func springBack() {
+        withAnimation(reduceMotion ? .easeOut(duration: 0.1) : .spring(response: 0.35, dampingFraction: 0.85)) { turn.drag = 0 }
+    }
+}
+
 private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
     let turn: TabTurn<Tab>
     let selected: Tab
@@ -235,7 +296,6 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
     let onStep: (Int) -> Void
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.stage) private var stage
-    @State private var axis = TabSwipe.Axis.undecided
 
     func body(content: Content) -> some View {
         content
@@ -247,48 +307,10 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
                 turn.hint = 0
                 turn.select(next, travel: travel, look: TabSwipe.look(reducedMotion: reduceMotion), distance: stage.px(Motion.infoSlide))
             }
-            #if os(iOS)
-            .contentShape(Rectangle())
-            .onGeometryChange(for: Double.self) { $0.size.width } action: { turn.width = max($0, 1) }
-            // Alongside the list's scroll (simultaneous): a vertical drag is the scroll's, a clearly sideways one the swipe's
-            .sureDrag(minimumDistance: 0, coordinateSpace: .global, simultaneous: true, onChanged: { value in
-                    let dx = value.translation.width
-                    if axis == .undecided {
-                        axis = TabSwipe.controlHolds || !starts(value.startLocation) ? .other : TabSwipe.axis(dx: dx, dy: value.translation.height)
-                    }
-                    guard axis == .horizontal else { return }
-                    turn.drag = TabSwipe.offset(travel: dx, width: turn.width, canStep: canStep)
-                }, onEnded: { value in
-                    defer { axis = .undecided }
-                    guard axis == .horizontal else { return }
-                    let dir = TabSwipe.step(travel: value.translation.width, velocity: value.velocity.width, width: turn.width, canStep: canStep)
-                    if dir != 0 {
-                        // The turn takes the content on from where the finger let it go, the way the finger went
-                        turn.hint = dir
-                        onStep(dir)
-                        // The screen did not turn (nothing to go to after all; a turn takes the hint): back in place
-                        DispatchQueue.main.async {
-                            DispatchQueue.main.async {
-                                guard turn.hint != 0 else { return }
-                                turn.hint = 0
-                                springBack()
-                            }
-                        }
-                    } else {
-                        springBack()
-                    }
-                }, onCancelled: { onScreen in
-                    if axis == .horizontal { if onScreen { springBack() } else { turn.drag = 0 } }
-                    axis = .undecided
-                })
-            #endif
+            .modifier(TabSwipeTouch(turn: turn, on: !pages, canStep: canStep, starts: starts, onStep: onStep))
             // The leaving content is drawn only: no tap or click reaches its rows (their focus: the list's reach, ``SettingsListScroll``)
             .allowsHitTesting(turn.shown == selected)
             .modifier(Glides(on: turn.turning))
             .modifier(TabMotion(turn: turn, page: nil, moves: !pages))
-    }
-
-    private func springBack() {
-        withAnimation(reduceMotion ? .easeOut(duration: 0.1) : .spring(response: 0.35, dampingFraction: 0.85)) { turn.drag = 0 }
     }
 }

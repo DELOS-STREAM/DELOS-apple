@@ -2,6 +2,7 @@
 import DelosData
 import DelosInput
 import Foundation
+import SwiftUI
 import Testing
 @testable import DelosUI
 
@@ -28,15 +29,16 @@ extension CountedDrawing {
         shell.navigator.focus.registeredFrames[AnyHashable(SettingsScreen.firstRow(tab))] != nil
     }
 
-    /// Rests until the tabs beside [tab] are made to the last row.
-    private func rest(_ shell: ShellHarness, beside tab: SettingsTab) async {
+    /// Rests until every tab is made to its last row.
+    private func rest(_ shell: ShellHarness, _ focus: FocusModel? = nil) async {
+        let focus = focus ?? shell.navigator.focus
         shell.navigator.playerRest.disturbed()
         try? await Task.sleep(for: PlayerRest.needed)
         var count = -1
-        for _ in 0..<40 {
-            try? await Task.sleep(for: .milliseconds(400))
-            let now = shell.navigator.focus.registeredFrames.count
-            if now == count, isMade(tab.step(1), shell), isMade(tab.step(-1), shell) { break }
+        for _ in 0..<80 {
+            try? await Task.sleep(for: .milliseconds(500))
+            let now = focus.registeredFrames.count
+            if now == count, tabs.allSatisfy({ focus.registeredFrames[AnyHashable(SettingsScreen.firstRow($0))] != nil }) { break }
             count = now
         }
     }
@@ -51,15 +53,13 @@ extension CountedDrawing {
         return BodyCount.take()
     }
 
-    @Test func theTabsWorthKeeping() {
-        let first = tabs[0], second = tabs[1], last = tabs[tabs.count - 1], far = tabs[3]
-        #expect(SettingsKeptTabs.wanted(Spot(first), before: nil, on: .pc) == [Spot(first), Spot(second), Spot(last)])
-        #expect(SettingsKeptTabs.wanted(Spot(first), before: Spot(far), on: .pc) == [Spot(first), Spot(second), Spot(last), Spot(far)])
-        #expect(SettingsKeptTabs.wanted(Spot(first), before: Spot(second), on: .pc) == [Spot(first), Spot(second), Spot(last)])
+    @Test func allTabsAreKeptTheNearestFirst() {
+        let first = tabs[0], last = tabs[tabs.count - 1]
+        let wanted = SettingsKeptTabs.wanted(Spot(first), on: .pc)
+        #expect(Array(wanted.prefix(3)) == [Spot(first), Spot(tabs[1]), Spot(last)] && Set(wanted) == Set(tabs.map { Spot($0) }) && wanted.count == tabs.count)
         var sub = Spot(first)
         sub.page = "page"
-        let page = SettingsKeptTabs.wanted(sub, before: Spot(far), on: .pc)
-        #expect(page == [sub, Spot(first), Spot(second), Spot(last)], "B from a subpage leads to its tab")
+        #expect(Array(SettingsKeptTabs.wanted(sub, on: .pc).prefix(2)) == [sub, Spot(first)], "B from a subpage leads to its tab")
     }
 
     @Test func aFrameMakesAsManyRowsAsItHasTimeFor() {
@@ -72,8 +72,8 @@ extension CountedDrawing {
     @Test func aTabChangeAfterARestIsTheTurnAlone() async {
         let shell = await settings()
         #expect(!isMade(tabs[1], shell), "nothing ahead while the player has just pressed something")
-        await rest(shell, beside: .stream)
-        #expect(isMade(tabs[1], shell) && isMade(tabs[tabs.count - 1], shell))
+        await rest(shell)
+        #expect(tabs.allSatisfy { isMade($0, shell) })
         #expect(shell.focused == SettingsScreen.firstRow(.stream))
         BodyCount.start(of: shell.navigator.focus)
         await turns(shell)
@@ -104,7 +104,7 @@ extension CountedDrawing {
     /// The tabs kept are never the target of a move, and the tab before is back on its first row.
     @Test func onlyTheTabShownIsReached() async {
         let shell = await settings()
-        await rest(shell, beside: .stream)
+        await rest(shell)
         shell.letGatesPass()
         shell.pressAll(.down, .down)
         await turns(shell)
@@ -121,23 +121,49 @@ extension CountedDrawing {
         #expect(shell.focused != second && shell.focused != SettingsScreen.firstRow(.stream))
     }
 
-    @Test func aFarTabIsMadeAsItIsOpenedAndFourStayAtMost() async {
+    /// Without a rest each tab is made as it is opened, and it stays.
+    @Test func aTabThatIsNotMadeYetIsMadeAsItIsOpened() async {
         let shell = await settings()
-        await rest(shell, beside: .stream)
         for tab in tabs.dropFirst() {
             _ = await change(shell, .nextTab)
             #expect(shell.focused == SettingsScreen.firstRow(tab) && isMade(tab, shell))
-            // The turn's last appearance, then what is too much goes
-            try? await Task.sleep(for: .milliseconds(Int(Motion.titleIn) + 300))
-            await turns(shell)
-            #expect(tabs.filter { isMade($0, shell) }.count <= SettingsKeptTabs.most, "\(tab)")
+            shell.press(.down)
+            await turns(shell, 8)
+            #expect(shell.focused != SettingsScreen.firstRow(tab), "\(tab): its rows take the moves")
         }
+        #expect(tabs.allSatisfy { isMade($0, shell) })
+    }
+
+    /// Made while Settings rest under the library, all tabs are there for the first opening, and stay as Settings close.
+    @Test func theTabsAreMadeUnderTheLibraryAndStay() async throws {
+        let shell = ShellHarness()
+        await shell.host.until { shell.navigator.commandCapture != nil }
+        shell.navigator.openHome(hostID: ShellFixture.hostID)
+        await shell.host.until { shell.navigator.focus.registeredFrames.count > 4 }
+        shell.navigator.restSettings()
+        let focus = try #require(shell.navigator.resting?.focus)
+        await rest(shell, focus)
+        func made() -> Int { tabs.count { focus.registeredFrames[AnyHashable(SettingsScreen.firstRow($0))] != nil } }
+        #expect(made() == tabs.count)
+        shell.navigator.playerRest.disturbed()
+        shell.navigator.openFromNavigation(.settings, focus: SettingsScreen.initialFocus)
+        #expect(await shell.host.until { shell.navigator.focus === focus && shell.focused == SettingsScreen.firstRow(.stream) })
+        let counts = await change(shell, .nextTab)
+        #expect(counts.keys.count { $0.hasPrefix("row ") } <= 2 && counts["page"] == nil && counts["help"] == nil, "\(counts)")
+        #expect(shell.focused == SettingsScreen.firstRow(tabs[1]))
+        shell.press(.down)
+        await turns(shell, 8)
+        #expect(shell.focused != SettingsScreen.firstRow(tabs[1]), "its rows take the moves, though they were made under the library")
+        shell.letGatesPass()
+        shell.press(.back)
+        await turns(shell)
+        #expect(shell.navigator.resting?.focus === focus && made() == tabs.count)
     }
 
     /// A popover draws its row and itself, not the screen, its page or a kept one.
     @Test func aPopoverDrawsNoPage() async throws {
         let shell = await settings()
-        await rest(shell, beside: .stream)
+        await rest(shell)
         let counts = await change(shell, .options)
         #expect(shell.navigator.screenHints.rowPopup != nil, "it is open")
         #expect(counts["screen"] == nil && counts["page"] == nil && counts["help"] == nil, "\(counts)")
@@ -147,34 +173,38 @@ extension CountedDrawing {
         #expect(closed["screen"] == nil && closed["page"] == nil, "\(closed)")
     }
 
-    /// Under another screen the painted lists are only memory: the tabs beside the one shown go, and are back at a later rest.
-    @Test func theTabsGoWhileSettingsAreCovered() async {
-        let shell = await settings(), focus = shell.navigator.focus
-        func made(_ tab: SettingsTab) -> Bool { focus.registeredFrames[AnyHashable(SettingsScreen.firstRow(tab))] != nil }
-        await rest(shell, beside: .stream)
-        #expect(made(tabs[1]))
-        shell.navigator.push(.profile)
-        shell.navigator.playerRest.disturbed()
-        try? await Task.sleep(for: PlayerRest.needed)
-        for _ in 0..<1000 where tabs.contains(where: { $0 != .stream && made($0) }) { try? await Task.sleep(for: .milliseconds(10)) }
-        #expect(tabs.filter(made) == [.stream])
-        shell.letGatesPass()
-        shell.press(.back)
-        await shell.host.until { shell.navigator.focus === focus }
-        await rest(shell, beside: .stream)
-        #expect(made(tabs[1]))
+    private struct Probe: View {
+        @Environment(\.covered) private var covered
+        var body: some View {
+            let _ = BodyCount.note("asleep \(covered)")
+            Color.red
+        }
     }
 
-    /// What moves by itself stands still in a page that nobody sees.
-    @Test func nothingMovesInAPageThatIsNotShown() {
-        let page = SettingsPageState(ahead: true)
-        #expect(!page.sight.seen && page.fresh && !page.complete)
-        #expect(SettingsPageState(ahead: false).sight.seen)
+    @Observable final class World { var covered = false }
+
+    private struct Root: View {
+        let world: World
+        let asleep: Bool
+        var body: some View { OwnGraph(fills: true, asleep: { asleep }) { Probe() }.environment(\.covered, world.covered) }
+    }
+
+    /// What changes around a page that nobody sees does not reach it: Settings open and close without a cost for each tab.
+    @Test(arguments: [false, true]) func whatNobodySeesIsLeftAlone(asleep: Bool) async {
+        let world = World()
+        let host = ScreenHost(size: CGSize(width: 100, height: 100)) { Root(world: world, asleep: asleep) }
+        func settle() async { var n = 0; await host.until { n += 1; return n > 20 } }
+        await settle()
+        BodyCount.start()
+        defer { BodyCount.stop() }
+        world.covered = true
+        await settle()
+        #expect((BodyCount.take()["asleep true"] != nil) == !asleep)
     }
 
     @Test func aMemoryWarningLeavesTheTabShown() async {
         let shell = await settings()
-        await rest(shell, beside: .stream)
+        await rest(shell)
         NotificationCenter.default.post(name: MemoryWarning.name, object: nil)
         await turns(shell)
         #expect(tabs.filter { isMade($0, shell) } == [.stream])

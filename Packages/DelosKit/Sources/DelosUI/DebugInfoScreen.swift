@@ -42,7 +42,6 @@ struct DebugInfoScreen: View {
     /// Where the renderer's row went while its popover is open; nil: nowhere yet.
     @State private var rendererRowFrame: CGRect?
     @State private var screenPlace = ScreenPlace()
-    private static let rendererSpace = "debug-info-renderer"
 
     init(profileID: String, focus: FocusModel, navigator: Navigator, feedback: Feedback?, actions: ShellActions,
          trial: HapticsTrial? = nil) {
@@ -77,7 +76,6 @@ struct DebugInfoScreen: View {
                                anchor: rendererRowFrame ?? screenPlace.frame(RendererChoice.rowID, focus) ?? .zero, slider: popup.slider, onPick: pickRenderer, onClose: closeRendererPopup)
                 }
             }
-            .coordinateSpace(.named(Self.rendererSpace))
             .tells(screenPlace)
             .wavesStill(under: rendererPopup != nil)
             .screenModal(rendererPopup?.focus)
@@ -435,7 +433,7 @@ struct DebugInfoScreen: View {
             .padding(.bottom, stage.px(140))
             .focusDrivenScroll()
             .background(alignment: .topLeading) {
-                if rendererPopup != nil { FollowedRow(id: RendererChoice.rowID, space: Self.rendererSpace, stands: screenPlace.frame(RendererChoice.rowID, focus)) { rendererRowFrame = $0 } }
+                if rendererPopup != nil { FollowedRow(id: RendererChoice.rowID, screen: screenPlace, stands: screenPlace.frame(RendererChoice.rowID, focus)) { rendererRowFrame = $0 } }
             }
             .settingsListContent()
             .duoRoom(SettingsListScroll.room)

@@ -13,10 +13,12 @@ import SwiftUI
 struct OwnGraph<Content: View>: View {
     /// Takes the room it is given instead of asking the content for its size.
     var fills = false
+    /// While it says so the content is left as it is: nobody sees it, and whoever shows it again answers for what changed meanwhile.
+    var asleep: (@MainActor () -> Bool)?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        GraphSurrounded(fills: fills, content: content())
+        GraphSurrounded(fills: fills, asleep: asleep, content: content())
             .transformEnvironment(\.self) { $0.surroundings = Surroundings($0) }
     }
 }
@@ -36,10 +38,11 @@ extension EnvironmentValues {
 
 private struct GraphSurrounded<Content: View>: View {
     let fills: Bool
+    let asleep: (@MainActor () -> Bool)?
     let content: Content
     @Environment(\.surroundings) private var surroundings
 
-    var body: some View { GraphHost(fills: fills, content: content, environment: surroundings?.values ?? EnvironmentValues()) }
+    var body: some View { GraphHost(fills: fills, asleep: asleep, content: content, environment: surroundings?.values ?? EnvironmentValues()) }
 }
 
 /// A whole screen in a graph of its own. What the shell needs of its preferences is carried across (``GraphLifts``).
@@ -47,6 +50,8 @@ private struct GraphSurrounded<Content: View>: View {
 /// iPhone Duo's screens travel between the poses together with the shell, and Apple TV's focus engine moves through one view tree: theirs stay
 /// in the shell's graph.
 struct ScreenGraph<Content: View>: View {
+    /// ``OwnGraph/asleep``
+    var asleep: (@MainActor () -> Bool)?
     @ViewBuilder let content: () -> Content
     @State private var lifts = GraphLifts()
     @Environment(\.duo) private var duo
@@ -56,7 +61,7 @@ struct ScreenGraph<Content: View>: View {
         content()
         #else
         if duo == nil {
-            OwnGraph(fills: true) { content().modifier(LiftsOut(lifts: lifts)) }
+            OwnGraph(fills: true, asleep: asleep) { content().modifier(LiftsOut(lifts: lifts)) }
                 .background { LiftsIn(lifts: lifts) }
         } else {
             content()
@@ -180,6 +185,7 @@ final class GraphHolder<Content: View> {
 
 private struct GraphHost<Content: View> {
     let fills: Bool
+    let asleep: (@MainActor () -> Bool)?
     let content: Content
     let environment: EnvironmentValues
 
@@ -190,14 +196,14 @@ private struct GraphHost<Content: View> {
 extension GraphHost: NSViewRepresentable {
     func makeCoordinator() -> Holder { Holder() }
     func makeNSView(context: Context) -> GraphView { context.coordinator.make(self) }
-    func updateNSView(_ view: GraphView, context: Context) { context.coordinator.holder?.take(content, environment, context.transaction) }
+    func updateNSView(_ view: GraphView, context: Context) { context.coordinator.take(self, context.transaction) }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: GraphView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
 }
 #else
 extension GraphHost: UIViewRepresentable {
     func makeCoordinator() -> Holder { Holder() }
     func makeUIView(context: Context) -> GraphView { context.coordinator.make(self) }
-    func updateUIView(_ view: GraphView, context: Context) { context.coordinator.holder?.take(content, environment, context.transaction) }
+    func updateUIView(_ view: GraphView, context: Context) { context.coordinator.take(self, context.transaction) }
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: GraphView, context: Context) -> CGSize? { context.coordinator.holder.flatMap { size(proposal, $0) } }
 }
 #endif
@@ -210,6 +216,10 @@ extension GraphHost {
             let holder = GraphHolder(host.content, host.environment, fills: host.fills)
             self.holder = holder
             return holder.controller.view
+        }
+
+        func take(_ host: GraphHost, _ transaction: Transaction) {
+            if host.asleep?() != true { holder?.take(host.content, host.environment, transaction) }
         }
     }
 }
