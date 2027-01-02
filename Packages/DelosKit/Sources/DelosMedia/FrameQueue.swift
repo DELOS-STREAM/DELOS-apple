@@ -315,9 +315,16 @@ public struct FrameQueue<Frame> {
                 let decision = release!.target(now: arrival, grid: grid, deadline: latch, period: period,
                                                frameInterval: frameInterval, arrived: ns(entries[index].due))
                 if decision.replaces, index > 0 {
-                    entries.remove(at: index - 1)
-                    counters.dropped += 1
-                    index -= 1
+                    // A display faster than the stream has a refresh free before the one both want: the frame that waited
+                    // is shown there. It is dropped only where that refresh went by or shows another frame.
+                    let earlier = decision.time - period
+                    if earlier >= grid - period / 2, index < 2 || entries[index - 2].target ?? .min < earlier - period / 2 {
+                        entries[index - 1].target = earlier
+                    } else {
+                        entries.remove(at: index - 1)
+                        counters.dropped += 1
+                        index -= 1
+                    }
                 }
                 entries[index].target = decision.time
             }

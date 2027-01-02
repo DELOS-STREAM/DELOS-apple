@@ -18,7 +18,8 @@ import Foundation
 ///
 /// - ``Policy/newest`` (Balanced): keep the stream cadence with one frame of slack (Android `RefreshRelease.java:97`,
 ///   DELOS-android #324). Early frames wait for their own refresh; only a burst more than one stream frame ahead
-///   takes the waiting frame's refresh.
+///   takes the waiting frame's refresh, and the waiting frame the free refresh before it, if the display has one
+///   (``FrameQueue``; on Android it is dropped, the compositor already has it).
 /// - ``Policy/inOrder`` (Smoothest video, Balanced with FPS limit): every frame is shown in turn, one per refresh, never
 ///   dropped (Android: timestamp 0). A backlog that persisted for ``backlogTrim`` (every frame shown had another waiting
 ///   behind it) is cut by one frame (Moonlight Qt's pacer drops a queue that never fell back the same way).

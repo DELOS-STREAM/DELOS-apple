@@ -738,6 +738,10 @@ that lasted half a second by one frame. `RefreshRelease` (DelosMedia) is that ru
 refresh is drawn is due for it at once). The presentation before #173 (Balanced's one-frame and Smoothest's two-frame
 jitter buffer, `FramePacer` above) stays reachable in debug builds for the A/B (`-ab_pacing legacy`).
 
+When a burst brings a frame that wants the refresh another frame already waits for, Balanced shows the waiting one at the refresh
+before it, if that one is still to come and free (a 60 fps stream on a 120 Hz display has one between every two pictures). It drops
+the waiting frame only without such a refresh. Nothing is delayed by it (`aBurstLosesNoFrameWhileTheDisplayHasAFreeRefresh`).
+
 Late latch: Android's compositor takes the newest frame just before the refresh, but `CAMetalDisplayLink` calls back
 two refreshes before the picture appears. Choosing at the callback made a frame that came a few milliseconds after it
 miss its refresh and land next to the following frame: one skipped, one repeated. In Apple's iPad jitter model

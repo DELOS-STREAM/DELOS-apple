@@ -46,6 +46,32 @@ import Testing
         #expect(restarts <= 2)
     }
 
+    /// 60 fps whose third frame is held up by the network until the fifth comes. `display`: refreshes a second.
+    private static func burst(display: Double) -> (shown: [Int], dropped: Int, refreshes: [Int]) {
+        var queue = FrameQueue<Int>(pacing: .balanced, fps: 60)
+        let refresh = 1 / display
+        var arrivals: [Double] = (0..<12).map { Double($0) / 60 }
+        arrivals[2] = arrivals[4] - 0.002
+        arrivals[3] = arrivals[2]
+        var shown: [Int] = [], at: [Int] = [], next = 0
+        for n in 0..<Int(display / 4) {
+            let latest = Double(n) * refresh + 0.003
+            while next < arrivals.count, arrivals[next] <= latest { queue.push(next, arrival: arrivals[next]); next += 1 }
+            if let taken = queue.take(at: latest + refresh, refresh: refresh, latest: latest) { shown.append(taken.frame); at.append(n) }
+        }
+        return (shown, queue.counters.dropped, at)
+    }
+
+    @Test func aBurstLosesNoFrameWhileTheDisplayHasAFreeRefresh() {
+        let fast = Self.burst(display: 120)
+        #expect(fast.shown == Array(0..<12) && fast.dropped == 0)
+        // And the picture is back in its own cadence: the last frames two refreshes apart, as soon as without the frame between
+        let steps: [Int] = zip(fast.refreshes, fast.refreshes.dropFirst()).map { $1 - $0 }
+        #expect(steps.suffix(5) == [2, 2, 2, 2, 2], "\(fast.refreshes)")
+        // The stream's own rate leaves no refresh free
+        #expect(Self.burst(display: 60).dropped > 0)
+    }
+
     @Test func theInOrderModesShowEveryFrameInTurn() {
         for pacing in [FramePacing.smoothness, .capFPS] {
             var queue = FrameQueue<Int>(pacing: pacing, fps: 120, capacity: 6)
