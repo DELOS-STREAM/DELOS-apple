@@ -1399,7 +1399,8 @@ shader: a requested upscaler is unavailable there. `VideoRenderer.setUpscaler`, 
 Upscaler page uses.
 
 The GPU fit (Android `GpuFit.java`, docs/FRAME_GENERATION.md "GPU fit" in DELOS for Android; owner, 2026-12-13, under full
-load and three levels 2026-12-14): when the settings shown rest for 600 ms at sizes nothing was measured for, `GpuFitRunner`
+load and three levels 2026-12-14): when the settings shown rest at sizes nothing was measured for (`GpuFitAsk`: 600 ms after the
+player chose them, 4 s after the screen opened, and never while a finger scrolls the list), `GpuFitRunner`
 runs `GpuBenchmark` in the background: Pearl flat out for 3 s (warm-up), then Pearl's picture from the stream to its
 internal size with every step on, Tide's first frame of a pair (new picture, motion estimation and frame) and a further
 step at the panel's size, each back to back for 1 s, and one copy to the panel for 0.5 s. At most two command buffers are
@@ -3100,6 +3101,7 @@ each twice, and folded and measured every text on the main thread, again at ever
     worked out when a step of the focus, a menu or a popover asks (`FocusModel.frameNow`): from the scroll view's own offset (`ScrollGlide.asks`).
   - A popover follows its row through one reader that exists while it is open (`FollowedRow`).
   - Every 30 points the list looks which rows are in or beside a faded edge (`DissolveSight`); only their dissolve reads its place. The others are idle.
+    A row's layer reaches only as far as the row draws (`SettingsRowsRoom.layer`): its plate, ring and glow are the list's.
   - Where iPhone Duo's focused row opens (`DuoRows`), the rows' layout moves the scroll and still hears of each frame.
   - A glide moves the platform scroll view (`ScrollGlide.native`), which takes a third off the main thread's work in a held scroll. Not on tvOS: the
     system's focus engine scrolls that view too, and the list could come to rest with the focused row out of view.

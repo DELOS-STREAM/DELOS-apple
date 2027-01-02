@@ -53,6 +53,7 @@ struct SettingsScreen: View {
     @State private var place: SettingsPlace
     /// The drawn tab's list is built over a few frames (``PacedRows``).
     @State private var paced = PacedRows()
+    @State private var gpuFit = GpuFitAsk()
     /// What the rows do, behind one reference (``SettingsRowActions``).
     @State private var rowActions = SettingsRowActions()
     /// The popover that is open on a row (its options, or its slider), and the focus inside the options.
@@ -270,7 +271,7 @@ struct SettingsScreen: View {
         // The Undo of a value that was copied to the others may come from another platform's settings
         .onChange(of: actions.toasts.actionPresses) { followConsole() }
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of these settings are measured in the background
-        .screenTask(id: shownForm.gpuSize) { if !actions.interfaceTest.running { await GpuFitRunner.shared.measure(shownForm.gpuSize) } }
+        .screenTask(id: shownForm.gpuSize) { if !actions.interfaceTest.running { await gpuFit.measure(shownForm.gpuSize) } }
         // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; SettingsScreen.kt:216-217); the
         // interface test, which only looks, changes nothing
         .onChange(of: gpuVerdict, initial: true) { _, verdict in if let verdict, shown, !actions.interfaceTest.running { turnOffWhatDoesNotFit(verdict) } }
