@@ -1484,6 +1484,9 @@ public struct DelosRoot: View {
                             #endif
                         }
                     }
+                    LayersAhead(router: router) { focus in
+                        SideMenu(header: sideHeader, focus: focus, appearance: appearance, onStep: { _, _ in }, hidden: actions.hiddenRow(pcName: connectedPC?.name), own: nil)
+                    }
                     LayerHost(layers: layers, navigator: navigator)
                     TextKeyboardLayer(entry: textEntry)
                         .zIndex(2)

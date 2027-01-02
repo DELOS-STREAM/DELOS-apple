@@ -3189,6 +3189,8 @@ each twice, and folded and measured every text on the main thread, again at ever
   nor after a memory warning. A step of its focus draws two tiles (`DockCell`), an open page none (`DockDims`), and a page's card comes first, its rows
   one in a frame behind their fade (`PopoverPace`). The ring's glows breathe between still pictures (`DockRingGlow`): a blur of another radius at every
   step took more than half of the main thread all the time the menu was open.
+- **The side menu and a context menu are made once while the library rests** (`LayersAhead`, iPhone and iPad), out of sight and in parts, and let go: what
+  only a first opening loads made it three to seven times as long as the next one.
 - **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured,
   before its views and again after a change. A letter then only looks for bytes.
 - **Only the results around the view exist** (`RowWindow`): those in view and three more on each side, up to six that just left, and three
