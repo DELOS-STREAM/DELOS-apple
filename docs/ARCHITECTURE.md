@@ -3161,6 +3161,8 @@ each twice, and folded and measured every text on the main thread, again at ever
   artwork that may play read it there, and the root reads only the parts of `ScreenChrome` it needs. The page's sections come one in a frame after
   the landing (`OverviewPart`; iPhone Duo and the Mac: at once). In the same simulator the longest turn of the opening went from 102 ms to 32 to 38,
   of the landing from 125 to 20, of the closing from 98 to about 40.
+- **A row's popover draws only itself** (`RowPopupHost`): the settings read whether one is open in views of their own. Longest turn in the same
+  simulator: opening 257 ms before, now 25 to 31; closing 72 to 81, now 20 to 24.
 - **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured,
   before its views and again after a change. A letter then only looks for bytes.
 - **Only the results around the view exist** (`RowWindow`): those in view and three more on each side, up to six that just left, and three

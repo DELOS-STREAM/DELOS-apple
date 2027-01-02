@@ -613,6 +613,15 @@ private struct SliderTrackView: View {
 
 private func tr(_ key: String) -> String { L(key) }
 
+/// The popover open over a settings list, for what follows it to read by itself: as the screen's own state it drew the whole screen again as it
+/// opened and closed.
+@MainActor @Observable
+final class RowPopupHost {
+    var popup: RowPopupState?
+    /// Where the popover's row went since it opened (the list may still glide); nil: where it was.
+    var frame: CGRect?
+}
+
 /// The popover that is open on a settings screen: its row, its kind, the options list's focus and the slider's state.
 @MainActor
 struct RowPopupState {

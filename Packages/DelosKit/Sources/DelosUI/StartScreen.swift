@@ -1445,7 +1445,7 @@ public struct DelosRoot: View {
                     // its progress
                     .modifier(ShellLevelBlur(router: router, layers: layers))
                     // The focus border moves only on the level on top: under a layer, the launch or a card it stands still as it is
-                    .modifier(ShellLevelWaves {
+                    .modifier(LevelWaves {
                         sideMenu != nil || layers.isOpen || actions.connection.portal != nil || offerShown || router.updateCard() != nil || actions.hints.hint != nil
                     })
                     #if os(iOS)
@@ -1461,7 +1461,7 @@ public struct DelosRoot: View {
                                 header: sideHeader, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
                                 hidden: actions.hiddenRow(pcName: connectedPC?.name), own: ownSideMenu, progress: sideProgress)
                                 .duoLayer(\.menu)
-                                .modifier(ShellLevelWaves { layers.isOpen })
+                                .modifier(LevelWaves { layers.isOpen })
                         }
                         #if os(iOS)
                         // Touch: a drag to the left on the open menu closes it, the panel following the finger
@@ -2308,7 +2308,7 @@ public struct DelosRoot: View {
     }
 }
 
-/// The screen under the side menu or a dialog blurs (``LayerBackdropBlur``). This and the next two read what is open in the root's place: read in its
+/// The screen under the side menu or a dialog blurs (``LayerBackdropBlur``). This, ``LevelWaves`` and the next read what is open in the root's place: read in its
 /// body, every menu drew the whole interface again as it opened and closed.
 private struct ShellLevelBlur: ViewModifier {
     let router: ShellRouter
@@ -2317,12 +2317,6 @@ private struct ShellLevelBlur: ViewModifier {
     func body(content: Content) -> some View {
         content.modifier(LayerBackdropBlur(active: router.sideMenu != nil || layers.blursScreen, progress: router.sideDrag.engaged ? router.sideDrag.progress : nil))
     }
-}
-
-private struct ShellLevelWaves: ViewModifier {
-    let covered: () -> Bool
-
-    func body(content: Content) -> some View { content.wavesStill(under: covered()) }
 }
 
 private struct HiddenUnderLevel: ViewModifier {
