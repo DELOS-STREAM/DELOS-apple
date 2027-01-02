@@ -1130,6 +1130,7 @@ enum CoverTone {
 /// filters of the covers in view, not every cover.
 private struct CoverDim: ViewModifier {
     let focused: Bool
+    /// Nil: no menu dims it, as in the picture that stands for the cover once the menu has closed.
     let spot: ScrollSpot?
 
     func body(content: Content) -> some View {
@@ -2944,7 +2945,7 @@ private struct Cover: View, Equatable {
                             }
                         }
                         // The idle and menu filters (`IdleCoverFilter`, `menuDimCoverFilter`); the placeholder art has none
-                        .modifier(CoverDim(focused: focused, spot: spot))
+                        .modifier(CoverDim(focused: focused, spot: part == .art ? nil : spot))
                         .transition(.opacity)
                 } else {
                     PlaceholderArt(cover: app, hostID: hostID, wide: wide, scale: geometry.scale,
