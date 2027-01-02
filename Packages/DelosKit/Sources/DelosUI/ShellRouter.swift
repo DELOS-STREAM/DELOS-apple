@@ -389,3 +389,42 @@ private struct ScreenModal: ViewModifier {
             .onDisappear { if navigator.screenModal === focus { navigator.screenModal = nil } }
     }
 }
+
+/// Tells every item which focus holds the others back (``ShellRouter/modalFocus``). On its own: with the read in the root's body a popover or
+/// Settings' search drew the whole interface again as it opened and closed.
+struct ModalFocus: ViewModifier {
+    let router: ShellRouter
+    #if os(tvOS)
+    let scope: Namespace.ID
+    @Environment(\.resetFocus) private var resetFocus
+    #endif
+
+    /// A change of it is looked at by every element of the interface (30 ms of the 45 that were left of opening the search in the iPhone
+    /// simulator), so what fills the screen tells only the system's focus engine.
+    private var modal: FocusModel? {
+        let modal = router.modalFocus
+        #if os(tvOS)
+        return modal
+        #else
+        return modal?.fillsScreen == true ? nil : modal
+        #endif
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.modalFocus, modal)
+            #if os(tvOS)
+            // The focus engine keeps its focus on an item that can no longer take it until the next press: when the focus
+            // owner changes (a layer opens or closes, another screen shows), it is asked to look for the preferred item,
+            // once the items of the new owner exist. An item that is there asks for the focus itself, a second time after 150 ms
+            // (``FocusItem``): the engine is asked only when that did not do
+            .task(id: ObjectIdentifier(router.modalFocus ?? router.navigator.focus)) {
+                let focus = router.modalFocus ?? router.navigator.focus
+                try? await Task.sleep(for: .milliseconds(150))
+                if focus.needsSystemFocus, let item = focus.focused, focus.frameNow(item) != nil { try? await Task.sleep(for: .milliseconds(150)) }
+                guard !Task.isCancelled, focus.needsSystemFocus else { return }
+                resetFocus(in: scope)
+            }
+            #endif
+    }
+}

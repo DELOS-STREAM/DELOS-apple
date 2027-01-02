@@ -104,7 +104,7 @@ struct HarnessRoot: View {
                     PortalOverlay(portal: portal, burst: fx.actions.connection.burst, focus: router.portalFocus, onCancel: { fx.actions.connection.cancel() })
                 }
             }
-            .environment(\.modalFocus, router.modalFocus))
+            .modifier(ModalFocus(router: router)))
     }
 
     @ViewBuilder private func screen(_ entry: Navigator.Entry) -> some View {
