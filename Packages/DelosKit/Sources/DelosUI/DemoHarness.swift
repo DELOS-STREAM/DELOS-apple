@@ -10,6 +10,9 @@ import DelosXbox
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// DEBUG only (compiled out of Release): the demo harness, `-DelosDemo YES`. A fake paired PC with games (one of them running),
 /// generated artwork and fake SteamGridDB answers, fake game metadata and a command script that drives the real command
@@ -43,6 +46,8 @@ import UniformTypeIdentifiers
 ///                                       the focused one that way and focuses it; nothing scrolls)
 ///                                       hold-up, hold-down (the direction held 2 s, repeating at ``MenuInput``'s pace; on iOS the
 ///                                       frame times of the hold and its settling are logged under the category `OverviewMotion`)
+///                                       fling-left, fling-right, fling-up, fling-down (iOS: the longest scroll view on the screen that way is
+///                                       scrolled as by a finger's fling, and its frame times are logged the same way)
 ///                                       frames-start, frames-stop (on iOS the frame times of the commands between them, logged
 ///                                       the same way as `frames`)
 ///                                       interface-test (Debug info's Interface test starts, as its row does)
@@ -463,6 +468,35 @@ enum DemoHarness {
         pace.release()
         try? await Task.sleep(for: .seconds(1))
         #if canImport(UIKit)
+        OverviewFrameLog.shared.stop()
+        #endif
+        return true
+    }
+
+    /// `fling-<direction>`: the longest scroll view that is seen scrolls on by 2000 points in two seconds, slowing down as after a finger's fling: the
+    /// simulator has no scripted touch. What follows the scroll hears of it as it does of a finger's. True when [name] was one.
+    @MainActor static func fling(_ name: String) async -> Bool {
+        guard name.hasPrefix("fling-") else { return false }
+        #if os(iOS)
+        let way = name.dropFirst(6), horizontal = way == "left" || way == "right", sign = way == "right" || way == "down" ? 1.0 : -1.0
+        func all(_ view: UIView) -> [UIScrollView] {
+            view.isHidden || view.alpha == 0 ? [] : ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all)
+        }
+        func room(_ view: UIScrollView) -> Double { Double(horizontal ? view.contentSize.width - view.bounds.width : view.contentSize.height - view.bounds.height) }
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        guard let scroll = windows.flatMap(all).max(by: { room($0) < room($1) }), room(scroll) > 0 else { return true }
+        let start = Double(horizontal ? scroll.contentOffset.x : scroll.contentOffset.y), began = CACurrentMediaTime()
+        let display = DisplayFrames()
+        guard let frames = display.frames() else { return true }
+        PlayerRest.disturbed()
+        OverviewFrameLog.shared.start(name)
+        for await _ in frames {
+            let time = CACurrentMediaTime() - began
+            let offset = min(max(start + sign * 2000 * (1 - exp(-time / 0.4)), 0), room(scroll))
+            scroll.contentOffset = horizontal ? CGPoint(x: offset, y: scroll.contentOffset.y) : CGPoint(x: scroll.contentOffset.x, y: offset)
+            if time >= 2 { break }
+        }
+        display.stop()
         OverviewFrameLog.shared.stop()
         #endif
         return true

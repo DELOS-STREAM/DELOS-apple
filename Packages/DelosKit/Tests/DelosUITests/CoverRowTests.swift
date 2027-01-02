@@ -144,7 +144,7 @@ import Testing
     @MainActor @Test func theSpotsFollowTheRow() throws {
         let book = try #require(Self.books(16).first { $0.name.contains("100 %") }), row = book.row, spots = RowSpots(), scale = 0.5
         let places = CoverPlaces(start: row.covers.start * scale, pad: 0, covers: row.covers, scale: scale)
-        spots.configure(RowSpots.Layout(places: places, row: row, reach: 40))
+        spots.configure(RowSpots.Layout(places: places, row: row, start: 40, end: 40, room: 0))
         spots.show(offset: 0, viewport: row.room * scale)
         #expect(spots.spot(0).shift == 0 && spots.spot(1).shift == row.shift(1, at: 0) * scale && spots.spot(1).shift > 0)
         // A step to cover 1: its menu opens where it will rest, before the fold
@@ -161,7 +161,7 @@ import Testing
         #expect(spots.spot(1).shift == 0)
         var flat = row.covers
         flat.fold = nil
-        spots.configure(RowSpots.Layout(places: CoverPlaces(start: 0, pad: 0, covers: flat, scale: scale), row: CoverRow(covers: flat, count: 16, room: row.room), reach: 40))
+        spots.configure(RowSpots.Layout(places: CoverPlaces(start: 0, pad: 0, covers: flat, scale: scale), row: CoverRow(covers: flat, count: 16, room: row.room), start: 40, end: 40, room: 0))
         #expect((0..<16).allSatisfy { spots.spot($0).shift == 0 && spots.spot($0).restShift == 0 })
     }
 }

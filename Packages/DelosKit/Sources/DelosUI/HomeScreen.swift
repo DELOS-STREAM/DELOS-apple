@@ -1193,6 +1193,7 @@ struct GameLibrary: View, Equatable {
         let last = actions.lastPlayed(hostID: hostID)
         let start = metrics.rowStart(safeLeading: stage.safe.leading)
         let end = duo == nil ? metrics.rowEnd : row.trailing
+        let _ = spots.list(ids, around: current)
         let _ = focus.carry = { carry($0, $1) }
         let _ = focus.nextRow = { [weak focus, apps] item, direction in
             CoverBuild.next(from: item, direction, in: apps.map { AnyHashable(Self.id($0)) }) { focus?.registeredFrames[$0] != nil }
@@ -1233,6 +1234,7 @@ struct GameLibrary: View, Equatable {
                     row: row, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad), descent: descent,
                     focusedIndex: current, spots: spots, picture: metrics.duo?.boxes != nil && metadata.details(for: shown).map { !OverviewContent.media($0).isEmpty } ?? false)
                     .steady()
+                    .modifier(FadeToSpots(fade: spots.fade))
                     // Another pose of iPhone Duo: the covers have their new places at once, and the row as a whole glides there from its old size
                     .transaction(value: covers) { if duo != nil { $0.animation = nil } }
                     .modifier(DuoRowGlide(shift: rowGlide, anchor: CGPoint(x: stage.px(start + covers.itemStart(current) + row.shift(current, at: row.restPlace(current))), y: stage.px(metrics.rowPad))))
@@ -1268,8 +1270,7 @@ struct GameLibrary: View, Equatable {
             // The row's places and the reach of its edges for the spots, and where it shows its content when SwiftUI scrolls it
             .onChange(of: RowSpots.Layout(
                 places: CoverPlaces(start: stage.px(start), pad: stage.px(metrics.rowPad), covers: covers, scale: stage.scale),
-                row: row,
-                reach: stage.px(max(metrics.fadeStart, metrics.fadeSolid) + EdgeDissolve.focusRoom + RowSpots.slack)), initial: true) { _, now in
+                row: row, start: stage.px(metrics.fadeStart), end: stage.px(metrics.fadeSolid), room: stage.px(EdgeDissolve.focusRoom)), initial: true) { _, now in
                 spots.configure(now)
             }
             // iPhone Duo turned or half folded has covers of another size or gap: the focused one stays where the row holds it
@@ -1355,6 +1356,7 @@ struct GameLibrary: View, Equatable {
             // on the top navigation, a change of the list (the running game sorted first, artwork arriving) must not pull it
             // back to a cover (a press of A then started the game instead of opening Settings)
             .onChange(of: ids) { _, now in
+                spots.listed()
                 guard focusedIndex == nil, !apps.isEmpty, let gone = focus.focused as? String, gone.hasPrefix("app-") else { return }
                 focus.focus(Self.id(apps[LibraryFocus.afterRemoval(count: now.count, lastIndex: lastIndex)]))
             }
@@ -1383,6 +1385,7 @@ struct GameLibrary: View, Equatable {
             cancelWrap()
             infoRelease?.cancel()
         }
+        .screenTask(id: ids) { await spots.buildTheRest() }
         // The information of the game the focus rests on is looked up (the store decides from its cache whether it is due), not that of
         // the games a held direction passes (#102)
         .screenTask(id: rested.id) {
@@ -1564,7 +1567,7 @@ private struct LibraryCovers: View, Equatable {
     /// The overview below: the other covers lift away, the one in the overview is hidden while its card flies.
     let descent: OverviewDescent
     let focusedIndex: Int
-    /// Where the row shows its content, per cover (``RowSpots``).
+    /// Where the row shows its content, per cover, and which are built (``RowSpots``).
     let spots: RowSpots
     /// The focused game has a picture in iPhone Duo's boxes over the row.
     let picture: Bool
@@ -1596,8 +1599,7 @@ private struct LibraryCovers: View, Equatable {
         let up = duo?.rail == nil || duo?.unfolded == false ? nil : AnyHashable(picture ? HomeDuoPicture.id(0) : "nav-devices")
         HStack(spacing: stage.px(covers.gap)) {
             ForEach(Array(apps.enumerated()), id: \.element.id) { index, app in
-                CoverSlot(distance: abs(index - focusedIndex), size: place(index).size, item: AnyHashable(GameLibrary.id(app)), focus: focus,
-                          spot: spots.spot(index)) {
+                CoverSlot(size: place(index).size, item: AnyHashable(GameLibrary.id(app)), focus: focus, spot: spots.spot(index)) {
                     let badge = coverBadge(app, index: index)
                     FocusItem(
                         id: GameLibrary.id(app), model: focus, moves: LibraryWrap.moves(index: index, ids: keys, up: up),
@@ -1663,13 +1665,31 @@ enum CoverBuild {
     static let near = 8
     /// The others wait for the screen's transition and the covers' entrance to end, ms.
     static let settle = 1000
-    /// Then one after another, the nearest first, ms apart.
+    /// Then one after another, the nearest to those in view first, ms apart.
     static let step = 24
+    /// While the row and the player's hands have been still for this long.
+    static let rest = Duration.milliseconds(300)
 
-    /// The wait of the cover [distance] places from the focused one, ms; nil: it is there at once.
-    static func delay(distance: Int) -> Int? {
-        distance <= near ? nil : settle + (distance - near - 1) * step
+    /// When a library of [count] games has all its covers, if nobody disturbs it, ms after it is shown.
+    static func complete(count: Int) -> Int { settle + max(count - near - 1, 0) * step }
+
+    /// What is built in a frame of a scroll towards [direction] (1: to the later covers, -1: to the earlier, 0: none) that shows the covers
+    /// [shown] of [count]: those in view, and the next one ahead, as far ahead as there are covers in view. One in a frame: a fling finds them made,
+    /// and no frame makes two.
+    static func wanted(shown: Range<Int>, direction: Int, count: Int, built: (Int) -> Bool) -> [Int] {
+        var wanted = shown.filter { !built($0) }
+        guard wanted.isEmpty, direction != 0, !shown.isEmpty else { return wanted }
+        let ahead = (1...shown.count).lazy.map { direction > 0 ? shown.upperBound - 1 + $0 : shown.lowerBound - $0 }
+        if let next = ahead.first(where: { (0..<count).contains($0) && !built($0) }) { wanted.append(next) }
+        return wanted
     }
+
+    /// The cover that is built next at rest: the one nearest to those in view; nil: all are there.
+    static func nearest(to shown: Range<Int>, count: Int, built: (Int) -> Bool) -> Int? {
+        (0..<count).filter { !built($0) }.min { distance($0, shown) < distance($1, shown) }
+    }
+
+    private static func distance(_ index: Int, _ shown: Range<Int>) -> Int { max(shown.lowerBound - index, index - shown.upperBound + 1, 0) }
 
     /// The cover beside [item] among [items] when it is not there yet ([built]), for the step to it; nil: the step finds its own way.
     static func next(from item: AnyHashable, _ direction: FocusDirection, in items: [AnyHashable], built: (AnyHashable) -> Bool) -> AnyHashable? {
@@ -1679,42 +1699,34 @@ enum CoverBuild {
     }
 }
 
-/// The place of a cover in Home's row, with the cover and its focus item in it once ``CoverBuild`` says so, or as soon as it has the focus or
-/// is in view. Its size never changes, so the row's layout is whole from the start; a step to a cover that is not there yet finds it
+/// The place of a cover in Home's row, with the cover and its focus item in it once the row has built it (``RowSpots``), or as soon as it has the
+/// focus. Its size never changes, so the row's layout is whole from the start; a step to a cover that is not there yet finds it
 /// (``GameLibrary``'s ``FocusModel/nextRow``).
 private struct CoverSlot<Content: View>: View {
-    let distance: Int
     let size: CGSize
     let item: AnyHashable
     let focus: FocusModel
     let spot: ScrollSpot
     @ViewBuilder let content: () -> Content
-    @State private var built: Bool
-
-    init(distance: Int, size: CGSize, item: AnyHashable, focus: FocusModel, spot: ScrollSpot, @ViewBuilder content: @escaping () -> Content) {
-        self.distance = distance
-        self.size = size
-        self.item = item
-        self.focus = focus
-        self.spot = spot
-        self.content = content
-        _built = State(initialValue: CoverBuild.delay(distance: distance) == nil)
-    }
 
     var body: some View {
-        // One structure before and after, or the cover shown early would be made a second time. Focus and spot are read only until then
-        let now = built || focus.isFocused(item) || spot.visible
-        ZStack {
-            if now { content() } else {
-                // A page over the library holds the wait up (``KeptScreen``)
-                Color.clear.screenTask(id: 0) {
-                    try? await Task.sleep(for: .milliseconds(CoverBuild.delay(distance: distance) ?? 0))
-                    if !Task.isCancelled { built = true }
-                }
-            }
-        }
-        .frame(width: size.width, height: size.height)
-        .onChange(of: now, initial: true) { _, now in if now { built = true } }
+        // The focus is read only until then
+        let now = spot.built || focus.isFocused(item)
+        ZStack { if now { content() } }
+            .frame(width: size.width, height: size.height)
+            .onChange(of: now, initial: true) { _, now in if now { spot.build() } }
+    }
+}
+
+/// Takes the row's fade from the covers' surroundings to their spots (``SpotFade``).
+private struct FadeToSpots: ViewModifier {
+    let fade: SpotFade
+    @Environment(\.scrollDissolve) private var dissolve
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.scrollDissolve, nil)
+            .onChange(of: dissolve, initial: true) { _, now in fade.dissolve = now }
     }
 }
 
@@ -1903,16 +1915,24 @@ struct CoverPlaces: Equatable {
 
 /// The ``ScrollSpot`` of each cover of Home's row. On every frame the row moves (SwiftUI's own scroll, or a layered glide of the
 /// focus steps that SwiftUI does not see: ``ScrollGlide/layered``) it writes the spot of each cover near an edge, where its
-/// dissolve and whether it is in view change, and the one frame after it leaves that band; the others keep theirs, so a glide
-/// updates a few covers, not 64 (#102).
+/// dissolve changes, and the one frame after it leaves that strip; the others hear only that they come into view or leave it, so a frame of a
+/// scroll, the player's finger's too, updates the covers in the strips alone (#102). It also says which covers are built (``CoverBuild``).
 @MainActor
 final class RowSpots {
-    /// The row's places, the row and how far from each edge a cover counts as near it (points).
+    /// The row's places, the row, how long the faded strips at its edges are and how far a cover's focus look reaches beyond it (points).
     struct Layout: Equatable {
         let places: CoverPlaces
         let row: CoverRow
+        let start: Double
+        let end: Double
+        let room: Double
         var count: Int { row.count }
-        let reach: Double
+        var reach: Double { max(start, end) + room }
+
+        /// Whether a cover from [from] to [to] in the viewport lies in a strip, its focus look counted.
+        func inStrip(from: Double, to: Double, viewport: Double) -> Bool {
+            to + room > 0 && from - room < start || to + room > viewport - end && from - room < viewport
+        }
     }
 
     struct Geometry: Equatable {
@@ -1923,12 +1943,15 @@ final class RowSpots {
         let end: Double
     }
 
-    /// Stage pixels added to the faded strips and the focus room for a cover to count as near an edge.
-    static let slack = 40.0
-
+    /// What the row's edges dissolve by.
+    let fade = SpotFade()
     private var spots: [ScrollSpot] = []
+    /// The games the spots are of.
+    private var ids: [Int] = []
+    /// The covers in view, and when the row last moved.
+    private var shown = 0..<0
+    private var moved = ContinuousClock.now
     private var layout: Layout?
-    private var near: Set<Int> = []
     private var offset = 0.0
     private var viewport = 0.0
     /// The row glides to another of iPhone Duo's poses (``DuoRowGlide``), where no cover is where its place and the offset say: only the row's own
@@ -1964,9 +1987,34 @@ final class RowSpots {
     /// Whether the row shows its content from [place] now.
     func shows(from place: Double) -> Bool { viewport > 0 && abs(offset - place) < 0.5 }
 
+    /// The row is of the games [ids] now: each keeps its spot, a new one is built with this drawing if it is within ``CoverBuild/near`` places of
+    /// cover [focused].
+    func list(_ ids: [Int], around focused: Int) {
+        guard ids != self.ids else { return }
+        let known = Dictionary(zip(self.ids, spots)) { first, _ in first }
+        spots = ids.enumerated().map { known[$1] ?? ScrollSpot(fade: fade, built: abs($0 - focused) <= CoverBuild.near) }
+        self.ids = ids
+    }
+
+    /// The covers of ``list(_:around:)`` are laid out: each learns where it is now.
+    func listed() { showAll() }
+
+    /// Builds the covers nobody has scrolled to, one by one, while the library rests.
+    func buildTheRest() async {
+        try? await Task.sleep(for: .milliseconds(CoverBuild.settle))
+        while let next = CoverBuild.nearest(to: shown, count: spots.count, built: { spots[$0].built }) {
+            while PlayerRest.left(of: CoverBuild.rest) != nil || ContinuousClock.now - moved < CoverBuild.rest, !Task.isCancelled {
+                try? await Task.sleep(for: PlayerRest.step)
+            }
+            guard !Task.isCancelled else { return }
+            if spots.indices.contains(next) { spots[next].build() }
+            try? await Task.sleep(for: .milliseconds(CoverBuild.step))
+        }
+    }
+
     /// Cover [index]'s spot.
     func spot(_ index: Int) -> ScrollSpot {
-        while spots.count <= index { spots.append(ScrollSpot()) }
+        while spots.count <= index { spots.append(ScrollSpot(fade: fade)) }
         return spots[index]
     }
 
@@ -1978,27 +2026,31 @@ final class RowSpots {
 
     /// The row shows its content from [offset] in a viewport [viewport] long (points); nil keeps the viewport.
     func show(offset: Double, viewport: Double? = nil) {
-        let resized = viewport.map { $0 != self.viewport } ?? false
+        let resized = viewport.map { $0 != self.viewport } ?? false, way = offset - self.offset
         self.offset = offset
         if let viewport { self.viewport = viewport }
-        if resized { return showAll() }
-        guard let layout else { return }
-        shift(layout)
-        var now = Set<Int>()
-        for index in 0..<min(layout.count, spots.count) where isNear(index, layout) { now.insert(index) }
-        for index in now.union(near) { write(index, layout, near: now.contains(index)) }
-        near = now
+        if way != 0 { moved = .now }
+        show(all: resized, direction: way > 0 ? 1 : way < 0 ? -1 : 0)
     }
 
-    private func showAll() {
+    private func showAll() { show(all: true, direction: 0) }
+
+    /// Tells the covers where they are: those in a strip, or that were in one, and those that came into view or left it; or [all].
+    private func show(all: Bool, direction: Int) {
         guard let layout else { return }
         shift(layout)
-        near = []
+        var first: Int?, last = 0
         for index in 0..<min(layout.count, spots.count) {
-            let isNear = isNear(index, layout)
-            write(index, layout, near: isNear)
-            if isNear { near.insert(index) }
+            let spot = spots[index], place = shown(index, layout)
+            let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
+            // In view: 1 % of it, `onScrollVisibilityChange`'s threshold
+            let visible = viewport > 0 && min(to, viewport) - max(from, 0) >= 0.01 * Double(place.width)
+            let near = !resting && layout.inStrip(from: from, to: to, viewport: viewport)
+            if visible { (first, last) = (first ?? index, index) }
+            if all || near || spot.near || spot.visible != visible { spot.show(offset: offset, viewport: viewport, near: near, visible: visible) }
         }
+        shown = first.map { $0..<(last + 1) } ?? 0..<0
+        for index in CoverBuild.wanted(shown: shown, direction: direction, count: spots.count, built: { spots[$0].built }) { spots[index].build() }
     }
 
     /// Tells every cover how far the fold moves it on. One out of view has its place at the next rest at once, so only those in view follow the row
@@ -2018,21 +2070,6 @@ final class RowSpots {
 
     /// Cover [index] in the content as the row shows it.
     private func shown(_ index: Int, _ layout: Layout) -> CGRect { layout.places.place(index).offsetBy(dx: spots[index].shift, dy: 0) }
-
-    private func write(_ index: Int, _ layout: Layout, near: Bool) {
-        let place = shown(index, layout)
-        let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
-        // In view: 1 % of it, `onScrollVisibilityChange`'s threshold
-        let visible = viewport > 0 && min(to, viewport) - max(from, 0) >= 0.01 * Double(place.width)
-        spots[index].show(offset: offset, viewport: viewport, near: near, visible: visible)
-    }
-
-    private func isNear(_ index: Int, _ layout: Layout) -> Bool {
-        guard !resting else { return false }
-        let place = shown(index, layout)
-        let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
-        return (to > -layout.reach && from < layout.reach) || (to > viewport - layout.reach && from < viewport + layout.reach)
-    }
 }
 
 /// The focused game's logo or title and the info row under it (`GameInfo` of DELOS for Android).

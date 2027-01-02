@@ -87,7 +87,7 @@ import Testing
     @Test func noCoverDissolvesWhileTheRowGlides() {
         let (stage, l) = home(Self.duos[0]), spots = RowSpots()
         spots.configure(RowSpots.Layout(places: CoverPlaces(start: stage.px(l.covers.start), pad: 0, covers: l.covers, scale: stage.scale),
-                                         row: CoverRow(covers: l.covers, count: 16, room: stage.width - l.rowInset), reach: stage.px(60)))
+                                         row: CoverRow(covers: l.covers, count: 16, room: stage.width - l.rowInset), start: stage.px(60), end: stage.px(60), room: 0))
         spots.show(offset: 0, viewport: stage.px(stage.width - l.rowInset))
         #expect(spots.spot(0).near)
         let first = spots.rest(), second = spots.rest()
