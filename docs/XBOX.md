@@ -11,16 +11,16 @@ group of companies.
 | `DELOS_XBOX` | The part is built in every configuration | Not even its targets are in the package | In Debug builds only |
 | `DELOS_XBOX_CLOUD` | With `DELOS_XBOX`: the cloud too | The console alone: no cloud code, text or address | In Debug builds only |
 
-The App Store build (`tools/release-testflight.sh`) has both; `DELOS_XBOX_CLOUD=0 sh tools/release-testflight.sh` leaves the cloud out,
-should App Review refuse it (guideline 5.2.2 may ask for Microsoft's permission).
+Every release has both: the App Store build (`tools/release-testflight.sh`) and the disk image for the Mac (`tools/release-mac.sh`).
+`DELOS_XBOX_CLOUD=0 sh tools/release-testflight.sh` leaves the cloud out, should App Review refuse it (guideline 5.2.2 may ask for Microsoft's permission).
 
 They are read from the environment when SwiftPM loads `Packages/DelosKit/Package.swift` (`DELOS_XBOX=1 xcodebuild …`; Xcode itself must
 be started from a shell that has them), and reach the code as `#if DELOS_XBOX` and `#if DELOS_XBOX_CLOUD`.
 
 In a Release build without the variable the C targets are still compiled, since SwiftPM cannot leave out a target by configuration.
 Nothing calls them, and the package has the linker drop them (`-dead_strip`); what stays is a handful of libdatachannel's constants and their
-initializers, no address, and of DELOS the module's name alone. A build for anybody else therefore sets `DELOS_XBOX=0`, as the release scripts and the
-release job of the CI do, and `tools/xbox/check_absent.py` reads every file of the product: a release that holds the module, one of the
+initializers, no address, and of DELOS the module's name alone. A build without XBOX play therefore sets `DELOS_XBOX=0`, and
+`tools/xbox/check_absent.py` reads every file of the product: a release that holds the module, one of the
 libraries, an address of the service or a text key that starts with `xbox_` fails. `--present` checks the other way round that a Debug build
 has all of them, so the list cannot go out of date unnoticed.
 
@@ -143,6 +143,12 @@ threads under its lock: they are handed on to a queue and never wait for a threa
 
 The core's times are C++'s `steady_clock`, which is `CLOCK_MONOTONIC_RAW` here and runs on while the device sleeps; the renderers use the
 uptime clock, which does not. `XboxVideoOutput` converts by the picture's age.
+
+## A picture that stands still
+
+`XboxStandstill` looks once a second at a stream whose pictures arrive while none comes out of the decoder. Ten seconds in which the
+decoder got pictures are the decoder's failure; 15 in which the core held them back for a whole keyframe are the connection's. A game that
+shows one picture for long sends nothing and is neither.
 
 ## The core and its tests
 

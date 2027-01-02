@@ -30,7 +30,7 @@ extension CountedDrawing {
 
     /// Rests until the tabs beside [tab] are made to the last row.
     private func rest(_ shell: ShellHarness, beside tab: SettingsTab) async {
-        PlayerRest.disturbed()
+        shell.navigator.playerRest.disturbed()
         try? await Task.sleep(for: PlayerRest.needed)
         var count = -1
         for _ in 0..<40 {
@@ -91,7 +91,7 @@ extension CountedDrawing {
     /// A tab opened while it is still being made ahead: the rest follows at once, not at the player's next rest.
     @Test func aTabOpenedHalfMadeIsFinishedAtOnce() async {
         let shell = await settings()
-        PlayerRest.disturbed()
+        shell.navigator.playerRest.disturbed()
         try? await Task.sleep(for: PlayerRest.needed)
         for _ in 0..<1000 where !isMade(tabs[1], shell) { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(isMade(tabs[1], shell))
@@ -134,14 +134,27 @@ extension CountedDrawing {
         }
     }
 
-    /// Under another screen every view there is costs in each frame that moves there: the tabs beside the one shown go, and are back at a later rest.
+    /// A popover draws its row and itself, not the screen, its page or a kept one.
+    @Test func aPopoverDrawsNoPage() async throws {
+        let shell = await settings()
+        await rest(shell, beside: .stream)
+        let counts = await change(shell, .options)
+        #expect(shell.navigator.screenHints.rowPopup != nil, "it is open")
+        #expect(counts["screen"] == nil && counts["page"] == nil && counts["help"] == nil, "\(counts)")
+        #expect(counts.keys.count { $0.hasPrefix("row ") } <= 1, "\(counts)")
+        let closed = await change(shell, .back)
+        #expect(shell.navigator.screenHints.rowPopup == nil)
+        #expect(closed["screen"] == nil && closed["page"] == nil, "\(closed)")
+    }
+
+    /// Under another screen the painted lists are only memory: the tabs beside the one shown go, and are back at a later rest.
     @Test func theTabsGoWhileSettingsAreCovered() async {
         let shell = await settings(), focus = shell.navigator.focus
         func made(_ tab: SettingsTab) -> Bool { focus.registeredFrames[AnyHashable(SettingsScreen.firstRow(tab))] != nil }
         await rest(shell, beside: .stream)
         #expect(made(tabs[1]))
         shell.navigator.push(.profile)
-        PlayerRest.disturbed()
+        shell.navigator.playerRest.disturbed()
         try? await Task.sleep(for: PlayerRest.needed)
         for _ in 0..<1000 where tabs.contains(where: { $0 != .stream && made($0) }) { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(tabs.filter(made) == [.stream])

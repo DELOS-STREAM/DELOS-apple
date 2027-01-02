@@ -9,6 +9,21 @@ import GameController
 import SwiftUI
 import Synchronization
 
+/// Whether the covers on the start screen's card play (`rememberArtworkMotion`), read on their own.
+private struct StartArtMotion: ViewModifier {
+    let side: ShellSide
+    @Environment(Layers.self) private var layers
+    @Environment(\.shellArtCover) private var shellArtCover
+    @Environment(\.reducedMotion) private var reducedMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    func body(content: Content) -> some View {
+        content.environment(\.artMotion, AnimatedPlayback.shouldPlay(
+            visible: side.preview == .pc && shellArtCover?.covers != true && !AnimatedPlayback.layerStopsLibraryArt(layers.layer),
+            foreground: true, streaming: false, reducedMotion: reducedMotion, systemReduceMotion: systemReduceMotion))
+    }
+}
+
 /// The start screen (`StartScreen` in DELOS for Android's DeviceScreens.kt): the greeting, the current profile's chip at
 /// the top, every paired PC in a circle with its status (the default one marked), and the circle that pairs a new PC.
 /// Showing it starts looking for PCs and asks the paired ones again. The chip opens the profiles menu; a PC's context
@@ -35,7 +50,6 @@ struct StartScreen: View {
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(Layers.self) private var layers
-    @Environment(\.shellCoversArt) private var shellCoversArt
     /// The touch drag on the start screen is a vertical one (not a swipe between the worlds) until the finger lifts.
     @State private var swipeRefused = false
     /// The swipe the finger has begun (``ShellSide/beginSwipe()``).
@@ -383,9 +397,7 @@ struct StartScreen: View {
                         actions: actions)
                 // Its covers play their animated artwork as on Home (Android `rememberArtworkMotion`): only while the PC side shows
                 // and nothing covers it, never with reduced motion
-                .environment(\.artMotion, AnimatedPlayback.shouldPlay(
-                    visible: side.preview == .pc && !shellCoversArt && !AnimatedPlayback.layerStopsLibraryArt(layers.layer),
-                    foreground: true, streaming: false, reducedMotion: reducedMotion, systemReduceMotion: systemReduceMotion))
+                .modifier(StartArtMotion(side: side))
             }
         }
     }
@@ -1169,6 +1181,7 @@ public struct DelosRoot: View {
     @State private var videoCoversBackdrop = false
     /// Who the controller's and keyboard's commands belong to, and the side menu they may open.
     @State private var router: ShellRouter
+    @State private var artCover = ShellArtCover()
     @State private var textEntry = TextEntry()
     /// The battery and the network for the status bar.
     @State private var device = DeviceStatus()
@@ -1409,7 +1422,7 @@ public struct DelosRoot: View {
                             OwnReads {
                                 // Settings' search is a screen of its own on Android (`Screen.SettingsSearch`): no navigation, no PC, and
                                 // the back arrow closes the search the way B does
-                                let search = navigator.settingsSearch
+                                let search = navigator.chrome.settingsSearch
                                 let bar = TopBar(
                                     brand: true, navigation: search || navigator.current.isXboxCloud && navigator.chrome.overview ? nil : navigation(entry),
                                     // Settings are the profile's, global for every PC (#179): no PC there, a badge names the settings instead
@@ -1419,7 +1432,7 @@ public struct DelosRoot: View {
                                     // The network warning sits under the bar on the start screen only (its PC and PlayStation tabs), as on
                                     // Android (Shell.kt:936, owner 2026-11-27)
                                     cellularName: device.cellularName, networkProblem: navigator.current == .start && duo?.unfolded != true ? device.networkProblem : nil,
-                                    onBack: navigator.current.showsTopBarBack(canGoBack: navigator.canGoBack, capturingBack: navigator.capturesBack) ? { router.arrowBack() } : nil,
+                                    onBack: navigator.current.showsTopBarBack(canGoBack: navigator.canGoBack, capturingBack: navigator.chrome.capturesBack) ? { router.arrowBack() } : nil,
                                     backMotion: navigator.current.animatesTopBarBack)
                                 Group {
                                     if duo?.rail != nil {
@@ -1443,49 +1456,55 @@ public struct DelosRoot: View {
                     .modifier(PortalBackdropBlur(active: actions.connection.portal.map { !$0.arriving } ?? false))
                     // The scrim of the side menu or a dialog blurs the screen under it; while a touch drag moves the side menu, by
                     // its progress
-                    .modifier(LayerBackdropBlur(active: sideMenu != nil || layers.blursScreen, progress: sideProgress))
+                    .modifier(ShellLevelBlur(router: router, layers: layers))
                     // The focus border moves only on the level on top: under a layer, the launch or a card it stands still as it is
-                    .wavesStill(under: sideMenu != nil || layers.isOpen || actions.connection.portal != nil || offerShown || router.updateCard() != nil
-                        || actions.hints.hint != nil)
+                    .modifier(LevelWaves {
+                        sideMenu != nil || layers.isOpen || actions.connection.portal != nil || offerShown || router.updateCard() != nil || actions.hints.hint != nil
+                    })
                     #if os(iOS)
                     // Touch: a drag in from the left edge opens the side menu (the controller's left menu button) and the panel
                     // follows the finger
                     OwnReads { if router.sideSwipeOpens { SideMenuEdgeStrip(router: router) } }
                     #endif
-                    if let sideMenu {
-                        // A group, not a stack: the scrim and the panel keep their own transitions
-                        Group {
-                            LayerScrim(progress: sideProgress, onTap: { router.closeSideMenu(sound: .back) })
-                            SideMenu(
-                                header: sideHeader, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
-                                hidden: actions.hiddenRow(pcName: connectedPC?.name), own: ownSideMenu, progress: sideProgress)
-                                .duoLayer(\.menu)
-                                .wavesStill(under: layers.isOpen)
+                    // On its own: the root is not drawn as it opens and closes, nor for each step of a drag
+                    OwnReads {
+                        if let sideMenu {
+                            // A group, not a stack: the scrim and the panel keep their own transitions
+                            Group {
+                                LayerScrim(progress: sideProgress, onTap: { router.closeSideMenu(sound: .back) })
+                                SideMenu(
+                                    header: sideHeader, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
+                                    hidden: actions.hiddenRow(pcName: connectedPC?.name), own: ownSideMenu, progress: sideProgress)
+                                    .duoLayer(\.menu)
+                                    .modifier(LevelWaves { layers.isOpen })
+                            }
+                            #if os(iOS)
+                            // Touch: a drag to the left on the open menu closes it, the panel following the finger
+                            .modifier(SideMenuSwipeGesture(opening: false, router: router))
+                            #endif
                         }
-                        #if os(iOS)
-                        // Touch: a drag to the left on the open menu closes it, the panel following the finger
-                        .modifier(SideMenuSwipeGesture(opening: false, router: router))
-                        #endif
                     }
                     LayerHost(layers: layers, navigator: navigator)
                     TextKeyboardLayer(entry: textEntry)
                         .zIndex(2)
                     // A problem of the last run or a failed stream: the offer to report it, on the start and home screens
-                    ProblemOfferCard(
-                        offers: ProblemOffers.shared, shown: offerShown,
-                        onReport: { mode in
-                            ProblemOffers.shared.report(
-                                mode, export: DiagnosticsExport(hosts: hosts, profiles: profiles, artwork: homeArt.artwork), toasts: toasts,
-                                feedback: feedback,
-                                onCode: { code in
-                                    // A stream that started during the upload keeps the screen; the code follows it
-                                    while navigator.current.isStream { try? await Task.sleep(for: .seconds(1)) }
-                                    layers.close()
-                                    router.closeSideMenu(sound: nil)
-                                    go { navigator.push(.reportCode(code)) }
-                                })
-                        },
-                        onDismiss: { ProblemOffers.shared.dismiss() })
+                    OwnReads {
+                        ProblemOfferCard(
+                            offers: ProblemOffers.shared, shown: offerShown,
+                            onReport: { mode in
+                                ProblemOffers.shared.report(
+                                    mode, export: DiagnosticsExport(hosts: hosts, profiles: profiles, artwork: homeArt.artwork), toasts: toasts,
+                                    feedback: feedback,
+                                    onCode: { code in
+                                        // A stream that started during the upload keeps the screen; the code follows it
+                                        while navigator.current.isStream { try? await Task.sleep(for: .seconds(1)) }
+                                        layers.close()
+                                        router.closeSideMenu(sound: nil)
+                                        go { navigator.push(.reportCode(code)) }
+                                    })
+                            },
+                            onDismiss: { ProblemOffers.shared.dismiss() })
+                    }
                     #if os(macOS)
                     // A newer DELOS for Mac: the update card after the problem card, its checks and its commands (MacUpdates.swift)
                     MacUpdateHost(router: router)
@@ -1494,8 +1513,7 @@ public struct DelosRoot: View {
                     LibraryProgress(artwork: actions.artwork, metadata: metadata) { ShellProgressPill(shown: navigator.current.isXboxCloud ? nil : $0) }
                         // iPhone Duo: over the hints, in the clamshell too; what is open there has its place
                         .duoLayer { $0.lower ?? $0.layer }
-                        .opacity(duo != nil && (librarySheetOpen || sideMenu != nil || layers.isOpen) ? 0 : 1)
-                        .animation(.easeOut(duration: Motion.fade / 1000), value: librarySheetOpen || sideMenu != nil || layers.isOpen)
+                        .modifier(HiddenUnderLevel { duo != nil && (librarySheetOpen || sideMenu != nil || layers.isOpen) })
                     // The hint bar is above the scrim and the layers, crisp (Android's `HintBar` follows `Scrim` in `Shell`)
                     // Over a stream only the result of a failed one has hints (`hints` while `shell.result` is up); the controls' preview has none
                     if navigator.current == .boot || navigator.current.isTutorial {} else if case .stream = navigator.current, !navigator.chrome.streamResult {} else if navigator.current == .oscPreview || navigator.current == .streamMenuPreview {} else {
@@ -1637,7 +1655,15 @@ public struct DelosRoot: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
-        .environment(\.shellCoversArt, sideMenu != nil || actions.connection.portal != nil || actions.interfaceTest.off == .artwork)
+        .environment(\.shellArtCover, artCover)
+        .background {
+            OwnReads {
+                Color.clear.onChange(of: sideMenu != nil || actions.connection.portal != nil || actions.interfaceTest.off == .artwork, initial: true) { _, now in
+                    artCover.covers = now
+                }
+            }
+            .accessibilityHidden(true)
+        }
         // Material You colors leave the game's colors out, as on Android
         .environment(\.matchGameColors, appearance.matchGameColors && !colors.materialYou)
         .environment(\.heroLook, HeroLook(appearance))
@@ -2303,6 +2329,25 @@ public struct DelosRoot: View {
             fields: [DialogField(icon: Symbols.mapPin, placeholder: "192.168.1.20", maxLength: 64, address: true)],
             confirm: L("devices_address_action")
         ) { [actions] in actions.addAndPair($0[0]) })
+    }
+}
+
+/// The screen under the side menu or a dialog blurs (``LayerBackdropBlur``). This, ``LevelWaves`` and the next read what is open in the root's place: read in its
+/// body, every menu drew the whole interface again as it opened and closed.
+private struct ShellLevelBlur: ViewModifier {
+    let router: ShellRouter
+    let layers: Layers
+
+    func body(content: Content) -> some View {
+        content.modifier(LayerBackdropBlur(active: router.sideMenu != nil || layers.blursScreen, progress: router.sideDrag.engaged ? router.sideDrag.progress : nil))
+    }
+}
+
+private struct HiddenUnderLevel: ViewModifier {
+    let hidden: () -> Bool
+
+    func body(content: Content) -> some View {
+        content.opacity(hidden() ? 0 : 1).animation(.easeOut(duration: Motion.fade / 1000), value: hidden())
     }
 }
 

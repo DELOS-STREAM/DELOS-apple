@@ -57,9 +57,11 @@ struct SettingsScreen: View {
     /// What the rows do, behind one reference (``SettingsRowActions``).
     @State private var rowActions = SettingsRowActions()
     /// The popover that is open on a row (its options, or its slider), and the focus inside the options.
-    @State private var popup: RowPopupState?
-    /// Where the popover's row went since it opened (the list may still glide); nil: where it was.
-    @State private var popupFrame: CGRect?
+    @State private var popups = RowPopupHost()
+    private var popup: RowPopupState? {
+        get { popups.popup }
+        nonmutating set { popups.popup = newValue }
+    }
     @State private var screenPlace = ScreenPlace()
     /// A row of the search to bring into view once its tab is laid out.
     @State private var reveal: String?
@@ -238,12 +240,12 @@ struct SettingsScreen: View {
         // Of iPhone Duo's list and results only one is there (``SettingsSearchModel/keepsViews(_:)``)
         content(paged(spot, of: source), listed: SettingsSearchModel.keepsViews(stage) || !search.shown)
             .modifier(SettingsWithSearch(search: search, key: .init(source: .settings(source), sizes: SettingsSearchView.sizes(stage)), navigator: navigator,
-                                         popup: popup?.focus, onShown: searchShown))
+                                         popup: { popup?.focus }, onShown: searchShown))
             .erased()
         .coordinateSpace(.named(Self.space))
         .tells(screenPlace)
         // The rows cannot take the system focus (tvOS) while the list of values or the search is open
-        .wavesStill(under: popup != nil)
+        .modifier(LevelWaves { popup != nil })
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: form.settings) { _, now in store.save(now, profile: profileID) }
         // The Undo of a value that was copied to the others may come from another platform's settings
@@ -287,7 +289,7 @@ struct SettingsScreen: View {
         .onChange(of: tab) { _, next in session.tab = next }
         .onChange(of: place, initial: true) { _, now in session.place = now }
         .onFocusChange(focus) { _ in focusMoved() }
-        .onChange(of: popup?.kind) { sendHints() }
+        .background { OwnReads { Color.clear.onChange(of: popup?.kind) { sendHints() }.accessibilityHidden(true) } }
         // Its row follows the picture as iPhone Duo unfolds or closes; turned or bent, the list is another one
         .onChange(of: duo?.rail == nil) { if popup != nil { closePopup() } }
     }
@@ -302,6 +304,9 @@ struct SettingsScreen: View {
         popup = nil
         search.close()
         hintsReset = false
+        #if os(macOS)
+        updateStatus = nil
+        #endif
         tab = session.opening(on: side)
         place.leave()
         turn.show(spot)
@@ -365,7 +370,7 @@ struct SettingsScreen: View {
         // The list and its help, and those of the tabs beside (``SettingsTabPages``). On its own: what changes there draws neither the header nor the screen
         let pages = AheadPart(order: AheadOrder.list) { OwnReads {
             if listed {
-                SettingsTabPages(turn: turn, selected: spot, side: side, profile: profileID, focus: focus, actions: rowActions, tabs: keptTabs) {
+                SettingsTabPages(turn: turn, selected: spot, side: side, profile: profileID, focus: focus, actions: rowActions, popups: popups, player: navigator.playerRest, tabs: keptTabs) {
                     page($0, $0 == spot ? now : paged($0), arrangement)
                 }
             } else {
@@ -427,10 +432,13 @@ struct SettingsScreen: View {
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
             }
-            if let popup, let row = rows.first(where: { $0.id == popup.id }) {
-                RowPopover(
-                    row: row, kind: popup.kind, focus: popup.focus, anchor: popupFrame ?? screenPlace.frame(row.id, focus) ?? .zero, slider: popup.slider, list: popup.list,
-                    onPick: { index in pick(row.id, index) }, onClose: closePopup)
+            // On its own, as everything that follows the popover: the screen is not drawn for it
+            OwnReads {
+                if let popup, let row = rows.first(where: { $0.id == popup.id }) {
+                    RowPopover(
+                        row: row, kind: popup.kind, focus: popup.focus, anchor: popups.frame ?? screenPlace.frame(row.id, focus) ?? .zero, slider: popup.slider, list: popup.list,
+                        onPick: { index in pick(row.id, index) }, onClose: closePopup)
+                }
             }
         }
         .duoTravels(.shell)
@@ -472,7 +480,7 @@ struct SettingsScreen: View {
     /// The page of the tab or subpage [spot] (``SettingsTabPages``) as the stage has room for it.
     private func page(_ spot: SettingsSpot<SettingsTab>, _ paged: PagedRows, _ arrangement: SettingsArrangement) -> SettingsPageInput {
         SettingsPageInput(spot: spot, paged: paged, arrangement: arrangement, side: side, appearance: appearance, ambient: shownForm.settings.ambientSettings,
-                          note: console?.kind.note, closings: closings, popup: turn.shown == spot ? popup?.id : nil, reveal: turn.shown == spot ? reveal : nil)
+                          note: console?.kind.note, closings: closings, reveal: turn.shown == spot ? reveal : nil)
     }
 
     /// The pages call this drawing's handlers; the controller reaches only [rows], the selected tab's.
@@ -485,7 +493,6 @@ struct SettingsScreen: View {
         rowActions.reaches = { id in rows.contains { AnyHashable($0.id) == id } }
         rowActions.measured = { if duo?.pose == .tall { listHeight = $0 } }
         rowActions.stands = { screenPlace.frame($0, focus) }
-        rowActions.popupMoved = { frame in DuoMotion.glide { popupFrame = frame } }
         rowActions.revealed = { reveal = nil }
     }
 
@@ -581,7 +588,12 @@ struct SettingsScreen: View {
         #if os(macOS)
         case UpdateSetting.nowID:
             updateStatus = L("settings_native_update_checking")
-            Task { updateStatus = UpdateSetting.resultText(await MacUpdates.shared.checkNow()) }
+            let asked = closings
+            Task {
+                let answer = UpdateSetting.resultText(await MacUpdates.shared.checkNow())
+                // Not for the next opening
+                if closings == asked { updateStatus = answer }
+            }
         #endif
         case DeviceBenchmarkSetting.id: actions.openDeviceBenchmark()
         case DebugInfoSetting.id: go { navigator.push(.debugInfo) }
@@ -841,7 +853,7 @@ struct SettingsScreen: View {
     }
 
     private func openPopup(_ row: SettingRow) {
-        popupFrame = nil
+        popups.frame = nil
         popup = RowPopupState.open(row, list: console?.kind.list(row)) { value in slide(row.id, to: value) }
     }
 
@@ -1030,9 +1042,8 @@ final class SettingsRowActions {
     var reaches: (AnyHashable) -> Bool = { _ in false }
     /// The height of the rows, stage pixels.
     var measured: (Double) -> Void = { _ in }
-    /// Where a row stands in the screen, and where a popover's row went.
+    /// Where a row stands in the screen.
     var stands: (_ id: String) -> CGRect? = { _ in nil }
-    var popupMoved: (CGRect) -> Void = { _ in }
     /// The row to reveal is in view.
     var revealed: () -> Void = {}
 }

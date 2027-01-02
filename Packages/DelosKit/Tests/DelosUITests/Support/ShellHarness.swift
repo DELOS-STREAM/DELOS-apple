@@ -15,19 +15,21 @@ final class ShellHarness {
     let host: ScreenHost
     /// The start screen's side, which outlives its screen as the app's does.
     let side = ShellSide()
+    /// A point of the shell that moves and nothing else, for what one frame of any movement costs (``ShellTick``).
+    let tick = ShellTick()
 
     init(device: TestDevice = TestDevice.all[0], root: Screen = .start, pcs: [(id: String, name: String, online: Bool)]? = nil,
-         apps: [HostApp] = ShellFixture.library, key: String? = nil, metadataOn: Bool = true) {
-        let fixture = pcs.map { ShellFixture(pcs: $0, apps: apps, key: key, metadataOn: metadataOn) }
-            ?? ShellFixture(apps: apps, key: key, metadataOn: metadataOn)
+         apps: [HostApp] = ShellFixture.library, key: String? = nil, metadataOn: Bool = true, picture: Data = Data("png".utf8), animated: Data? = nil) {
+        let fixture = pcs.map { ShellFixture(pcs: $0, apps: apps, key: key, metadataOn: metadataOn, picture: picture, animated: animated) }
+            ?? ShellFixture(apps: apps, key: key, metadataOn: metadataOn, picture: picture, animated: animated)
         fx = fixture
         router = ShellRouter(navigator: fixture.navigator, layers: fixture.layers, toasts: fixture.toasts, actions: fixture.actions)
         router.transition = { $0() }
         router.animate = { _, change in change() }
         fixture.navigator.reset(to: root, focus: fixture.actions.startFocus())
-        let (router, side) = (router, side)
+        let (router, side, tick) = (router, side, tick)
         host = ScreenHost(size: device.size, safeArea: device.safe, sizing: device.sizing) {
-            HarnessRoot(fx: fixture, router: router, side: side)
+            HarnessRoot(fx: fixture, router: router, side: side).overlay { ShellTickView(tick: tick) }
         }
     }
 
@@ -68,6 +70,16 @@ final class ShellHarness {
     }
 }
 
+@MainActor @Observable
+final class ShellTick {
+    var count = 0
+}
+
+struct ShellTickView: View {
+    let tick: ShellTick
+    var body: some View { Color.clear.frame(width: 1, height: 1).offset(x: Double(tick.count % 2)).allowsHitTesting(false).accessibilityHidden(true) }
+}
+
 /// What the root view of the app shows, without its state: the current screen, the top bar, the side menu and the layers.
 struct HarnessRoot: View {
     let fx: ShellFixture
@@ -80,7 +92,10 @@ struct HarnessRoot: View {
         let entry = navigator.stack[navigator.stack.count - 1]
         fx.environment(
             ZStack {
-                ForEach(navigator.mounted, id: \.id) { screen($0) }
+                ForEach(navigator.mounted, id: \.id) { mounted in
+                    screen(mounted).modifier(KeptScreenMotion(
+                        covered: mounted.screen.isKept ? mounted.id != ObjectIdentifier(navigator.focus) : nil, reduced: true))
+                }
                 if case .stream = entry.screen {} else {
                     TopBar(
                         brand: entry.screen != .start,

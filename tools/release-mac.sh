@@ -51,11 +51,11 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out"
 
-# No release holds anything of XBOX play (docs/XBOX.md)
-export DELOS_XBOX=0
+# XBOX play, consoles and cloud, is in from 1.8.0 (docs/XBOX.md, "The switches")
+export DELOS_XBOX=1 DELOS_XBOX_CLOUD=1
 xcodebuild -quiet archive -project DELOS.xcodeproj -scheme DELOS -configuration Release \
     -destination 'generic/platform=macOS' -archivePath "$work/DELOS.xcarchive" -allowProvisioningUpdates
-python3 tools/xbox/check_absent.py "$work/DELOS.xcarchive/Products"
+python3 tools/xbox/check_absent.py --present "$work/DELOS.xcarchive/Products"
 
 cat > "$work/export.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

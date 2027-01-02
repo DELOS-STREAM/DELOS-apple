@@ -139,8 +139,23 @@ struct NativeHDRChip: View {
 /// from each side. When they do not fit in the room they scroll back and forth in it, the edge with badges behind it
 /// fading (the fade glides with them). The bounce is a function of the ambient clock (``BadgeBounce``), not an endless
 /// SwiftUI animation: that one moved the strip's layout at the display's full rate and remade every badge, its text and
-/// its glass on every refresh (a 144 Hz TV: ~12,000 text updates a second at rest; DELOS-apple#102).
+/// its glass on every refresh (a 144 Hz TV: ~12,000 text updates a second at rest; DELOS-apple#102). It bounces in a graph of its own
+/// (``OwnGraph``), but for iPhone Duo's, whose badges travel between the poses.
 struct BadgeStrip<Facts: View, Tags: View>: View {
+    let hasFacts: Bool
+    let hasTags: Bool
+    @ViewBuilder let facts: () -> Facts
+    @ViewBuilder let tags: () -> Tags
+    @Environment(\.duo) private var duo
+
+    var body: some View {
+        if duo == nil { OwnGraph { strip } } else { strip }
+    }
+
+    private var strip: some View { BouncingBadges(hasFacts: hasFacts, hasTags: hasTags, facts: facts, tags: tags) }
+}
+
+private struct BouncingBadges<Facts: View, Tags: View>: View {
     let hasFacts: Bool
     let hasTags: Bool
     @ViewBuilder let facts: () -> Facts

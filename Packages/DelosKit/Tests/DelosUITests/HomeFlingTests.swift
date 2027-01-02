@@ -1,0 +1,74 @@
+#if os(macOS)
+import AppKit
+import DelosData
+import DelosHost
+import ImageIO
+import SwiftUI
+import Testing
+import UniformTypeIdentifiers
+@testable import DelosUI
+
+/// What a fling over Home's row draws: nothing. The covers in its faded edges are pictures that Core Animation moves (``DissolveSlices``).
+extension CountedDrawing {
+@MainActor @Suite(.serialized) struct HomeFlingTests {
+    private static let games = (1...64).map { HostApp(id: $0, title: "Game \($0)") }
+
+    private static func picture(frames: Int) throws -> Data {
+        let data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, frames, nil))
+        for frame in 0..<frames {
+            var bitmap = try #require(Bitmap(width: 60, height: 90))
+            for i in stride(from: 0, to: bitmap.pixels.count, by: 4) { (bitmap.pixels[i], bitmap.pixels[i + 1 + frame % 2], bitmap.pixels[i + 3]) = (90, 200, 255) }
+            CGImageDestinationAddImage(destination, try #require(bitmap.image()),
+                                       [kCGImagePropertyPNGDictionary: [kCGImagePropertyAPNGDelayTime: 0.1]] as CFDictionary)
+        }
+        #expect(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
+    private func row(_ view: NSView) -> NSScrollView? {
+        func all(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all) }
+        return all(view).max { ($0.documentView?.frame.width ?? 0) < ($1.documentView?.frame.width ?? 0) }
+    }
+
+    @Test func aFlingOver64CoversDrawsNone() async throws {
+        let shell = ShellHarness(apps: Self.games, key: "key", picture: try Self.picture(frames: 1), animated: try Self.picture(frames: 4))
+        await shell.host.until { shell.navigator.commandCapture != nil }
+        shell.navigator.openHome(hostID: ShellFixture.hostID)
+        for _ in 0..<8 where await !shell.host.until({ shell.navigator.focus.registeredFrames.count >= Self.games.count }) {}
+        shell.letGatesPass()
+        await shell.fx.actions.downloadArtwork(hostID: ShellFixture.hostID, refresh: false, quiet: true)
+        // The covers' art, and the pictures that stand for all but those with the focus or with art that plays in view
+        func pictures(_ view: NSView) -> Int { (String(describing: type(of: view)).contains("SlicesView") ? 1 : 0) + view.subviews.reduce(0) { $0 + pictures($1) } }
+        for _ in 0..<60 where pictures(shell.host.content) < Self.games.count - 8 {
+            try await Task.sleep(for: .milliseconds(500))
+            await DissolveStudio.shared.finish()
+        }
+        #expect(pictures(shell.host.content) >= Self.games.count - 8, "\(pictures(shell.host.content)) covers have pictures")
+        let art = Self.games.count { shell.fx.homeArt.cachedCard(hostID: ShellFixture.hostID, app: $0, wide: false) != nil }
+        #expect(art > 50, "\(art) covers have their art")
+        let row = try #require(row(shell.host.content)), end = (row.documentView?.frame.width ?? 0) - row.contentView.bounds.width
+        #expect(end > 5000)
+        func frame(_ x: CGFloat) async {
+            row.contentView.scroll(to: CGPoint(x: x, y: 0))
+            row.reflectScrolledClipView(row.contentView)
+            var turns = 0
+            await shell.host.until { turns += 1; return turns > 1 }
+        }
+        BodyCount.start(of: shell.navigator.focus)
+        defer { BodyCount.stop() }
+        for x in stride(from: 60.0, through: 300, by: 60) { await frame(x) }
+        let began = BodyCount.take()
+        for x in stride(from: 360.0, through: end, by: 90) { await frame(x) }
+        let flying = BodyCount.take()
+        #expect(began["strip-shader"] == nil && flying["strip-shader"] == nil, "\(flying)")
+        #expect(flying["strip"] == nil && flying["blurs"] == nil && flying["cover"] == nil && flying["cover-copy"] == nil, "\(flying)")
+        // Where the row rests, the covers whose art plays show themselves again
+        try await Task.sleep(for: RowSpots.stand + .milliseconds(200))
+        var turns = 0
+        await shell.host.until { turns += 1; return turns > 10 }
+        #expect(BodyCount.take()["strip", default: 0] > 0)
+    }
+}
+}
+#endif

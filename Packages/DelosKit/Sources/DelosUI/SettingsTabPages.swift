@@ -27,8 +27,6 @@ struct SettingsPageInput: Equatable, Sendable {
     let note: String?
     /// How often Settings were closed: each opening's list stands at its top.
     let closings: Int
-    /// The row a popover stands at.
-    let popup: String?
     /// A row to bring into view once the list is laid out.
     let reveal: String?
 }
@@ -149,6 +147,9 @@ struct SettingsTabPages: View {
     let profile: String
     let focus: FocusModel
     let actions: SettingsRowActions
+    let popups: RowPopupHost
+    /// When the player rests, and pages may be made.
+    let player: PlayerRest
     let tabs: SettingsKeptTabs
     let input: (Spot) -> SettingsPageInput
     @Environment(\.screenCovered) private var covered
@@ -171,7 +172,7 @@ struct SettingsTabPages: View {
         ZStack(alignment: .topLeading) {
             ForEach(tabs.mounted(shown, place: place), id: \.self) { spot in
                 let live = spot == shown || spot == selected
-                SettingsTabPage(input: tabs.input(spot, live: live) { $0 == shown ? now : input($0) }, ahead: !live, turn: turn, focus: focus, actions: actions, tabs: tabs)
+                SettingsTabPage(input: tabs.input(spot, live: live) { $0 == shown ? now : input($0) }, ahead: !live, turn: turn, focus: focus, actions: actions, popups: popups, player: player, tabs: tabs)
                     .steady()
                     .modifier(PagePlace(turn: turn, spot: spot))
             }
@@ -186,10 +187,10 @@ struct SettingsTabPages: View {
         }
     }
 
-    /// Settings are closed or under another screen: what moves there is paid for by every view there is, seen or not, so the pages go until the next rest.
+    /// Settings are closed or under another screen: the painted lists that nobody sees are memory for what is shown, so they go until the next rest.
     private func shed(_ shown: Spot) async {
         for spot in tabs.kept where spot != shown {
-            guard await PlayerRest.wait() else { return }
+            guard await player.wait() else { return }
             tabs.drop(spot)
             try? await Task.sleep(for: PlayerRest.step)
         }
@@ -203,9 +204,9 @@ struct SettingsTabPages: View {
         for spot in tabs.kept.filter({ !wanted.contains($0) }).prefix(max(tabs.kept.count - SettingsKeptTabs.most, 0)) { tabs.drop(spot) }
         func step() async -> Bool {
             try? await Task.sleep(for: PlayerRest.step)
-            return await PlayerRest.wait()
+            return await player.wait()
         }
-        guard await PlayerRest.wait() else { return }
+        guard await player.wait() else { return }
         for spot in tabs.kept where !wanted.contains(spot) {
             tabs.drop(spot)
             guard await step() else { return }
@@ -244,14 +245,17 @@ private struct SettingsTabPage: View, Equatable {
     let turn: TabTurn<SettingsPageInput.Spot>
     let focus: FocusModel
     let actions: SettingsRowActions
+    let popups: RowPopupHost
+    let player: PlayerRest
     let tabs: SettingsKeptTabs
     /// Made while another tab is shown: no entrance of its rows.
     private let ahead: Bool
     @State private var page: SettingsPageState
     @Environment(\.stage) private var stage
 
-    init(input: SettingsPageInput, ahead: Bool, turn: TabTurn<SettingsPageInput.Spot>, focus: FocusModel, actions: SettingsRowActions, tabs: SettingsKeptTabs) {
-        (self.input, self.ahead, self.turn, self.focus, self.actions, self.tabs) = (input, ahead, turn, focus, actions, tabs)
+    init(input: SettingsPageInput, ahead: Bool, turn: TabTurn<SettingsPageInput.Spot>, focus: FocusModel, actions: SettingsRowActions, popups: RowPopupHost,
+         player: PlayerRest, tabs: SettingsKeptTabs) {
+        (self.input, self.ahead, self.turn, self.focus, self.actions, self.popups, self.player, self.tabs) = (input, ahead, turn, focus, actions, popups, player, tabs)
         _page = State(initialValue: SettingsPageState(ahead: ahead))
     }
 
@@ -271,8 +275,8 @@ private struct SettingsTabPage: View, Equatable {
 
     /// Makes what is missing of the page: [seen] in the display's frames, else while the player rests, the help last.
     private func grow(_ seen: Bool) async {
-        await page.paced.grow(total: input.paged.shown.count, rests: !seen, full: { page.frames.full }, holds: { turn.turning && !page.frames.scrolled })
-        if !page.helps, await PlayerRest.wait() { page.helps = true }
+        await page.paced.grow(total: input.paged.shown.count, ahead: seen ? nil : player, full: { page.frames.full }, holds: { turn.turning && !page.frames.scrolled })
+        if !page.helps, await player.wait() { page.helps = true }
     }
 
     @ViewBuilder private var arranged: some View {
@@ -322,7 +326,12 @@ private struct SettingsTabPage: View, Equatable {
             .padding(.bottom, stage.px(SettingsRowsRoom.bottom))
             .focusDrivenScroll()
             .background(alignment: .topLeading) {
-                if let popup = input.popup { FollowedRow(id: popup, space: SettingsScreen.space, stands: actions.stands(popup)) { [actions] in actions.popupMoved($0) } }
+                // On its own: the page is not drawn for a popover
+                OwnReads {
+                    if turn.shown == spot, let popup = popups.popup {
+                        FollowedRow(id: popup.id, space: SettingsScreen.space, stands: actions.stands(popup.id)) { [popups] frame in DuoMotion.glide { popups.frame = frame } }
+                    }
+                }
             }
             .settingsListContent()
             // A tab that is made as it is opened starts an entrance (`rememberEntranceStagger(tab)`), its rows at their places' times

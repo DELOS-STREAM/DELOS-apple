@@ -153,6 +153,22 @@ struct FadeDissolve: Equatable {
         return (startSigma > 0 ? both.start : nil, endSigma > 0 ? both.end : nil, reachSigma)
     }
 
+    /// Where one edge's blur grows: from [from] to [to] (points from the element's start), by [slope] points of σ a point, starting at the inner end.
+    struct Ramp: Equatable {
+        let from: Double
+        let to: Double
+        let slope: Double
+    }
+
+    /// Both edges' ramps in an element [length] long, as the shader draws them; nil: that edge does not blur.
+    func ramps(length: Double) -> (start: Ramp?, end: Ramp?) {
+        guard let (start, end, _) = strips(length: length) else { return (nil, nil) }
+        func ramp(_ strip: DissolveStrip?, _ sigma: Double) -> Ramp? {
+            strip.map { Ramp(from: $0.drawFrom, to: $0.drawTo, slope: sigma / max(abs($0.outer - $0.inner), 0.001)) }
+        }
+        return (ramp(start, startSigma), ramp(end, endSigma))
+    }
+
     private var startSigma: Double { sigma * min(max(strengthStart, 0), 1) }
     private var endSigma: Double { sigma * min(max(strengthEnd, 0), 1) }
 
@@ -173,16 +189,29 @@ struct FadeDissolve: Equatable {
     }
 }
 
-/// A row's fade as its items' spots give it to them (``ScrollSpot/fade``). It changes with every frame near the row's ends: from the surroundings
-/// every item would be drawn again, from here only what of an item lies in a strip.
+/// A scroll view's fade for its items (``EnvironmentValues/scrollDissolve``, ``ScrollSpot/fade``): always the same object, whose [dissolve] changes
+/// with every frame near the ends. As a value in the surroundings it drew every item again, from here it does what reads it: the items in or beside
+/// a strip. Nil [dissolve]: nothing dissolves. Equatable: SwiftUI takes an object that is not for a changed one each time it is handed on.
 @MainActor @Observable
-final class SpotFade {
-    var dissolve: FadeDissolve?
+final class SpotFade: Equatable {
+    /// The axis the scroll view fades along.
+    @ObservationIgnored let axis: Axis
+    var dissolve: FadeDissolve? { didSet { if dissolve != oldValue { changed() } } }
+    /// Tells the row, whose items in the strips follow outside SwiftUI (``RowSpots``).
+    @ObservationIgnored var changed: () -> Void = {}
+    /// The screen's focus, by which the tests tell its drawings from another's (``BodyCount``).
+    @ObservationIgnored weak var focus: FocusModel?
+
+    init(_ axis: Axis = .horizontal) { self.axis = axis }
+
+    nonisolated static func == (a: SpotFade, b: SpotFade) -> Bool { a === b }
 }
 
-/// Where a row shows its content, for its items that work out their place in the viewport themselves (``MirroredDissolveItem``)
-/// instead of reading it from SwiftUI's scroll geometry on every frame: each item has its own, and the row writes it only while
-/// the item is near an edge (Home's row, ``RowSpots``), so a scroll updates the few items in the faded strips.
+/// Where a row shows an item, for its items that work out their place in the viewport themselves (``MirroredDissolveItem``) instead of reading
+/// it from SwiftUI's scroll geometry on every frame: each has its own (Home's row, ``RowSpots``).
+///
+/// While the row moves nothing SwiftUI reads here changes but what stops as it begins (``live``, ``mirrored``): an item in a strip is moved by
+/// ``move``, and what came into view or a strip is told once the row rests.
 @MainActor @Observable
 final class ScrollSpot {
     /// The row's fade.
@@ -190,19 +219,37 @@ final class ScrollSpot {
     /// The item is made (``CoverBuild``).
     private(set) var built: Bool
     /// The content offset the item was last shown at (points along the axis) and the viewport's length.
-    private(set) var offset = 0.0
-    private(set) var viewport = 0.0
+    @ObservationIgnored private(set) var offset = 0.0
+    @ObservationIgnored private(set) var viewport = 0.0
     /// The item lies in an edge's faded strip, its focus look counted: only then does it follow the offset.
-    private(set) var near = false
+    @ObservationIgnored private(set) var near = false
     /// Some of the item is in view.
-    private(set) var visible = false
+    @ObservationIgnored private(set) var visible = false
+    /// ``visible`` where the row rested last, and whether the item was in view or in a strip there.
+    private(set) var seen = false
+    private(set) var close = false
+    /// The row rests with the item in view: what moves by itself in it may.
+    private(set) var live = false
+    /// The row rests with the item in a strip: one that no picture stands for dissolves there by the shader (``SpottedMirror``).
+    private(set) var mirrored = false
     /// How much further on than its place in the content the item is shown (points), and how much where the row comes to rest (``CoverRow``).
     private(set) var shift = 0.0
     private(set) var restShift = 0.0
+    /// How many places the item is from the first or the last one in view, whichever is nearer.
+    @ObservationIgnored var away = Int.max
+    /// The item comes within ``ahead`` places of them, so it may be in a strip soon, or leaves. Not in a fast scroll.
+    @ObservationIgnored var nears: ((Bool) -> Void)?
+    /// Moves what Core Animation shows of the item to where it is now.
+    @ObservationIgnored var move: (() -> Void)?
+    /// The row begins to move: takes what of the item moves by itself as it is now, and calls back once that can show.
+    @ObservationIgnored var freeze: ((@escaping () -> Void) -> Void)?
+    static let ahead = 2
 
     init(fade: SpotFade = SpotFade(), built: Bool = false) { (self.fade, self.built) = (fade, built) }
 
     func build() { if !built { built = true } }
+
+    var isAhead: Bool { away <= Self.ahead }
 
     func show(shift: Double, restShift: Double) {
         if self.shift != shift { self.shift = shift }
@@ -210,10 +257,28 @@ final class ScrollSpot {
     }
 
     func show(offset: Double, viewport: Double, near: Bool, visible: Bool) {
-        if self.offset != offset { self.offset = offset }
-        if self.viewport != viewport { self.viewport = viewport }
-        if self.near != near { self.near = near }
-        if self.visible != visible { self.visible = visible }
+        (self.offset, self.viewport, self.near, self.visible) = (offset, viewport, near, visible)
+        move?()
+    }
+
+    /// The row begins to move.
+    func stir() {
+        if mirrored { mirrored = false }
+        guard live else { return }
+        guard let freeze else { return live = false }
+        freeze { [weak self] in if self?.stirred == true { self?.live = false } }
+    }
+
+    /// The row moves: what ``stir()`` began late is not wanted any more once it rests again, and no picture is taken.
+    @ObservationIgnored var stirred = false
+
+    /// The row rests with the item where it is now; [strip]: it overlaps one.
+    func settle(strip: Bool) {
+        let close = visible || near
+        if seen != visible { seen = visible }
+        if self.close != close { self.close = close }
+        if live != visible { live = visible }
+        if mirrored != strip { mirrored = strip }
     }
 }
 
@@ -224,7 +289,7 @@ extension EnvironmentValues {
     /// which each item applies to itself (``View/edgeDissolveItem(room:)``): a layer effect cannot draw a scroll view itself
     /// (AppKit and UIKit draw it) nor its whole content (a long row exceeds a GPU texture). Nil outside such a scroll view and
     /// inside an item that dissolves already.
-    @Entry var scrollDissolve: FadeDissolve?
+    @Entry var scrollDissolve: SpotFade?
     /// The item dissolves through a static mirror of its own (``View/edgeDissolveMirrored(room:mirror:)``) or part by part
     /// (``DissolveScope/parts``): the ``FocusItem`` around it leaves it alone.
     @Entry var dissolveMirrored = false
@@ -289,10 +354,8 @@ private struct EdgeDissolveItem: ViewModifier {
     let whole: Bool
     /// Nil: it always follows the scroll.
     let sight: DissolveSight?
-    @Environment(\.scrollDissolve) private var dissolve
+    @Environment(\.scrollDissolve) private var fade
     @Environment(\.dissolveMirrored) private var mirrored
-    @Environment(\.dissolveStays) private var stays
-    @Environment(\.displayScale) private var displayScale
     @Environment(\.stage) private var stage
 
     @ViewBuilder
@@ -301,19 +364,52 @@ private struct EdgeDissolveItem: ViewModifier {
         // own, and Liquid Glass inside it sees no backdrop and draws a flat grey plate (every focusable glass card and chip,
         // owner 2026-12-15). Turning the setting on or off makes the items anew (their state goes), a rare change. An item that
         // dissolves through its own mirror is left alone.
-        if whole, !mirrored, let dissolve { content.dissolvedItem(dissolve, room: stage.px(room), displayScale: displayScale, stays: stays, near: sight?.near ?? true) } else { content }
+        if whole, !mirrored, let fade { content.modifier(DissolvingItem(fade: fade, room: stage.px(room), sight: sight)) } else { content }
     }
 }
 
-/// An item of a dissolving scroll view whose live content is never inside an effect layer (``View/edgeDissolveMirrored(room:mirror:)``):
-/// while it overlaps a faded strip, a second instance of it drawn from the same values ([mirror]) dissolves in its place and the live
-/// one is hidden; elsewhere the mirror does not exist. A view under a layer effect is drawn into one texture in the app's process
-/// again on every frame anything in it moves (the focus look's scale, ring, glow and sweep), enabled or not: the stutter of the Home
-/// row on the iPad (55–90 hitches per 2 s of a held D-pad; Fable's analysis, 2026-12-19). The switch is seamless: the dissolve is
-/// zero where a strip begins, so the mirror looks exactly like the live item when it appears.
-private struct MirroredDissolveItem<Mirror: View>: ViewModifier {
+/// An item's dissolve itself: the one part of it that reads the scroll view's fade, and only while it is near a strip.
+private struct DissolvingItem: ViewModifier {
+    let fade: SpotFade
+    /// Points of layer around the item.
     let room: Double
-    let mirror: Mirror
+    var sight: DissolveSight?
+    @Environment(\.dissolveStays) private var stays
+    @Environment(\.displayScale) private var displayScale
+
+    func body(content: Content) -> some View {
+        content.dissolvedItem(stays || sight?.near ?? true ? fade.dissolve : nil, room: room, displayScale: displayScale, stays: stays)
+    }
+}
+
+/// What an item of a row looks like while nothing of it moves, for the picture that stands for it (``DissolvePictures``).
+struct DissolveLook<Picture: View> {
+    /// All that its picture is drawn from; nil: there is no picture of it now (it loads).
+    let key: AnyHashable?
+    /// The item looks like that now: it has no focus and nothing dims it.
+    let plain: Bool
+    /// Something of it moves by itself, or is glass: where the row rests the item itself shows.
+    let alive: Bool
+    /// The frame its art shows, when that plays, and the tone it is shown in.
+    var frame: (() -> CGImage?)?
+    var tone = (saturation: 1.0, brightness: 1.0)
+    let picture: () -> Picture
+}
+
+/// An item of a dissolving scroll view whose live content is never inside an effect layer (``View/edgeDissolveMirrored(room:look:mirror:)``).
+///
+/// In a row with spots a picture of the item stands for it (``DissolveSlices``), which Core Animation moves and blurs in the strips: coming to a
+/// strip and leaving it changes nothing in SwiftUI. Only what no picture can show is the item itself: one with the focus, and where the row rests
+/// one whose art plays or that has glass. Resting in a strip that dissolves by the shader: a second instance of it drawn from the same values
+/// ([mirror]) in its place. While the row moves no item uses the shader: one without a picture passes the strip sharp, under the fade alone.
+///
+/// A view under a layer effect is drawn into one texture in the app's process again on every frame anything in it moves (the focus look's scale,
+/// ring, glow and sweep), enabled or not: the stutter of the Home row on the iPad (55–90 hitches per 2 s of a held D-pad; Fable's analysis,
+/// 2026-12-19).
+private struct MirroredDissolveItem<Mirror: View, Picture: View>: ViewModifier {
+    let room: Double
+    let look: DissolveLook<Picture>?
+    let mirror: () -> Mirror
     /// Where the row shows its content, and where the item lies in it: the item works out its place in the viewport itself.
     @Environment(\.scrollSpot) private var spot
     @Environment(\.focusPlace) private var place
@@ -321,59 +417,234 @@ private struct MirroredDissolveItem<Mirror: View>: ViewModifier {
     /// The moving border lies over both the live item and its mirror: the live one's, drawn outside its own hiding.
     func body(content: Content) -> some View {
         let live = content.environment(\.liftsBorders, true)
-        let mirror = mirror.environment(\.liftsBorders, true).transformPreference(LiftedBorders.self) { $0 = [] }
+        let mirror = { mirror().environment(\.liftsBorders, true).transformPreference(LiftedBorders.self) { $0 = [] } }
         Group {
             if let spot, let place {
-                live.modifier(SpottedDissolveItem(room: room, spot: spot, place: place, mirror: mirror))
+                live.modifier(SpottedDissolveItem(room: room, look: look, spot: spot, place: place, mirror: mirror))
             } else {
-                live.modifier(MeasuredDissolveItem(room: room, mirror: mirror))
+                live.modifier(MeasuredDissolveItem(room: room, mirror: mirror()))
             }
         }
         .modifier(LiftsBorders())
     }
 }
 
-/// From the row's spot (``ScrollSpot``): no geometry read, and a layered glide's frames are followed. Only an item in a strip has its mirror;
-/// what changes on every frame (where it lies in the strip, the row's fade) is read by the two leaf modifiers alone, so a frame of a scroll never
-/// rebuilds the item or its mirror.
-private struct SpottedDissolveItem<Mirror: View>: ViewModifier {
+/// From the row's spot (``ScrollSpot``): no geometry read, and a layered glide's frames are followed.
+private struct SpottedDissolveItem<Mirror: View, Picture: View>: ViewModifier {
     let room: Double
+    let look: DissolveLook<Picture>?
     let spot: ScrollSpot
     let place: CGRect
-    let mirror: Mirror
+    let mirror: () -> Mirror
     @Environment(\.displayScale) private var displayScale
     @Environment(\.stage) private var stage
-    @State private var inStrip = false
+    @State private var taken = TakenPictures()
+    /// The pictures in use.
+    @State private var used: DissolvePictures?
+    /// The pictures a mirror fades in over, and how far it has.
+    @State private var leaving: DissolvePictures?
+    @State private var mirrorShare = 1.0
+
+    private struct Use: Equatable {
+        let pictures: ObjectIdentifier?
+        let plain: Bool
+    }
 
     func body(content: Content) -> some View {
-        let spotted = SpottedDissolve(spot: spot, place: place, room: stage.px(room), pixel: 1 / max(displayScale, 1))
+        let _ = BodyCount.note("strip", of: spot.fade.focus)
+        let pictures = taken.pictures(look?.key), plain = look?.plain == true && pictures != nil
+        let ready = plain && pictures === used
+        // What of the spot is not asked for here does not draw the item again
+        let pictured = ready && !(look?.alive == true && spot.live), mirrored = !pictured && spot.mirrored
         content
             .environment(\.dissolveMirrored, false)
-            .modifier(SpottedLive(dissolve: spotted, inStrip: $inStrip))
+            .opacity(pictured || mirrored ? 0 : 1)
             .overlay {
-                if inStrip {
-                    mirror.environment(\.dissolveMirrored, false)
-                        .environment(\.scrollDissolve, nil)
-                        .modifier(SpottedMirror(dissolve: spotted))
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                Group {
+                    if let pictures = pictured ? pictures : leaving { DissolveSlicesView(pictures: pictures, taken: taken, spot: spot, place: place) }
+                    if mirrored {
+                        mirror().environment(\.dissolveMirrored, false).environment(\.scrollDissolve, nil)
+                            .modifier(SpottedMirror(dissolve: SpottedDissolve(spot: spot, place: place, room: stage.px(room), pixel: 1 / max(displayScale, 1))))
+                            .opacity(mirrorShare)
+                    }
                 }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .background { if let look { DissolveCamera(look: look, spot: spot, taken: taken, size: place.size) } }
+            .onChange(of: ready) { _, ready in
+                if ready { taken.last = pictures }
+                // Something of the item changes in a strip: its mirror fades in over what was there
+                guard !ready, spot.mirrored, let last = taken.last else { return }
+                leaving = last
+                mirrorShare = 0
+                withAnimation(Motion.fadeIn) { mirrorShare = 1 } completion: { leaving = nil }
+            }
+            .task(id: Use(pictures: pictures.map(ObjectIdentifier.init), plain: plain)) {
+                // The focus' look or a menu's shade leaves first
+                if plain, taken.last != nil {
+                    try? await Task.sleep(for: .milliseconds(Motion.focus))
+                    guard !Task.isCancelled else { return }
+                }
+                used = plain ? pictures : nil
             }
     }
 }
+
+/// Has the picture of an item taken (``DissolveStudio``), and its blurs made. Draws nothing.
+private struct DissolveCamera<Picture: View>: View {
+    let look: DissolveLook<Picture>
+    let spot: ScrollSpot
+    let taken: TakenPictures
+    let size: CGSize
+    /// What the item is drawn with, its models too: a picture is made outside the interface.
+    @Environment(\.self) private var surroundings
+    @Environment(Navigator.self) private var navigator: Navigator?
+
+    private struct Key: Equatable {
+        let look: AnyHashable?
+        /// σ at the strips' outer ends, pixels; 0: the edges do not blur.
+        let sigma: Double
+        let scale: Double
+        /// The screen is out of sight (``KeptScreen``): nothing is made for it until it is back.
+        let covered: Bool
+    }
+
+    var body: some View {
+        let scale = Double(surroundings.displayScale), sigma = surroundings.stage.px(surroundings.edgeBlur) * scale
+        Color.clear
+            .onChange(of: Key(look: look.key, sigma: sigma, scale: scale, covered: surroundings.covered), initial: true) { old, now in
+                DissolveStudio.shared.withdraw(taken)
+                spot.nears = now.sigma > 0 && !now.covered ? { near in
+                    if taken.show(near: near, upTo: now.sigma) { BodyCount.note("blurs", of: spot.fade.focus) }
+                } : nil
+                spot.freeze = look.frame.map { frame in
+                    { done in
+                        guard let frame = frame() else { return done() }
+                        Task {
+                            await taken.freeze(frame, tone: look.tone)
+                            done()
+                        }
+                    }
+                }
+                guard let key = now.look, now.sigma > 0, !now.covered else { return }
+                if taken.pictures(key) != nil, old.scale == now.scale { return spot.nears?(spot.isAhead) ?? () }
+                DissolveStudio.shared.request(taken, rest: navigator?.playerRest, away: { spot.stirred ? nil : spot.away }) {
+                    // Glass in a picture has no backdrop: the plate it is elsewhere without one
+                    let renderer = ImageRenderer(content: look.picture().frame(width: size.width, height: size.height)
+                        .environment(\.dissolveMirrored, false).environment(\.glassFlat, true).environment(\.self, surroundings))
+                    renderer.scale = scale
+                    taken.take(key, renderer.cgImage)
+                    await taken.make(upTo: now.sigma)
+                    spot.nears?(spot.isAhead)
+                }
+            }
+            .onDisappear {
+                DissolveStudio.shared.withdraw(taken)
+                spot.nears?(false)
+                (spot.nears, spot.freeze) = (nil, nil)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The pictures that stand for an item (``DissolveSlices``), moved with the row outside SwiftUI.
+private struct DissolveSlicesView {
+    let pictures: DissolvePictures
+    let taken: TakenPictures
+    let spot: ScrollSpot
+    let place: CGRect
+    @Environment(\.displayScale) private var displayScale
+
+    @MainActor final class Coordinator { var end: () -> Void = {} }
+    @MainActor func makeCoordinator() -> Coordinator { Coordinator() }
+
+    @MainActor private func update(_ slices: DissolveSlices, _ coordinator: Coordinator) {
+        let pixel = 1 / max(Double(displayScale), 1), width = Double(place.width), start = Double(place.minX)
+        slices.frame = taken.frame
+        if slices.pictures !== pictures { slices.pictures = pictures }
+        let move = { [weak slices, unowned spot] in
+            guard let slices else { return }
+            // Clear of the strips it is its picture, wherever the row shows it
+            guard spot.near, let fade = spot.fade.dissolve else { return slices.show(.init(fade: nil, from: 0, length: width, width: width, pixel: pixel)) }
+            slices.show(.init(fade: fade, from: start + spot.shift - spot.offset, length: spot.viewport, width: width, pixel: pixel))
+        }
+        spot.move = move
+        taken.framed = { [weak slices, unowned taken] in slices?.frame = taken.frame }
+        move()
+        coordinator.end = { [weak spot, weak taken] in
+            spot?.move = nil
+            taken?.framed = {}
+        }
+    }
+}
+
+#if os(macOS)
+extension DissolveSlicesView: NSViewRepresentable {
+    final class SlicesView: NSView {
+        let slices = DissolveSlices()
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            layer?.addSublayer(slices.layer)
+            layer?.masksToBounds = false
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func layout() {
+            super.layout()
+            // The bands' y points down, as the view's
+            let down = layer?.contentsAreFlipped() ?? false
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            slices.layer.frame = bounds
+            slices.layer.isGeometryFlipped = !down
+            CATransaction.commit()
+        }
+    }
+
+    func makeNSView(context: Context) -> SlicesView { SlicesView() }
+    func updateNSView(_ view: SlicesView, context: Context) { update(view.slices, context.coordinator) }
+    static func dismantleNSView(_ view: SlicesView, coordinator: Coordinator) { coordinator.end() }
+}
+#else
+extension DissolveSlicesView: UIViewRepresentable {
+    final class SlicesView: UIView {
+        let slices = DissolveSlices()
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            layer.addSublayer(slices.layer)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+    }
+
+    func makeUIView(context: Context) -> SlicesView { SlicesView() }
+    func updateUIView(_ view: SlicesView, context: Context) { update(view.slices, context.coordinator) }
+    static func dismantleUIView(_ view: SlicesView, coordinator: Coordinator) { coordinator.end() }
+}
+#endif
 
 /// An item whose row has no spots: where it lies is read while it scrolls.
 private struct MeasuredDissolveItem<Mirror: View>: ViewModifier {
     let room: Double
     let mirror: Mirror
-    @Environment(\.scrollDissolve) private var dissolve
+    @Environment(\.scrollDissolve) private var fade
     @Environment(\.displayScale) private var displayScale
     @Environment(\.stage) private var stage
     @State private var inStrip = false
 
     @ViewBuilder func body(content: Content) -> some View {
-        if let dissolve {
-            let room = stage.px(room)
+        if let fade {
+            let dissolve = fade.dissolve, room = stage.px(room)
             content
                 .environment(\.dissolveMirrored, false)
                 .opacity(inStrip ? 0 : 1)
@@ -387,6 +658,7 @@ private struct MeasuredDissolveItem<Mirror: View>: ViewModifier {
                 }
                 // Read while it scrolls, no layout: true only while the item with its room overlaps a strip
                 .onGeometryChange(for: Bool.self) { proxy in
+                    guard let dissolve else { return false }
                     let horizontal = dissolve.axis == .horizontal
                     let frame = proxy.frame(in: .scrollView(axis: dissolve.axis)).insetBy(dx: -room, dy: -room)
                     let viewport = proxy.bounds(of: .scrollView(axis: dissolve.axis))?.size ?? .zero
@@ -417,27 +689,10 @@ private struct SpottedDissolve {
         return (dissolve, Double(horizontal ? place.minX : place.minY) - room - offset, Double(horizontal ? place.maxX : place.maxY) + room - offset)
     }
 
-    @MainActor var inStrip: Bool { now.map { $0.dissolve.dissolves(length: spot.viewport, from: $0.from, to: $0.to) } ?? false }
-
     /// The dissolve's passes where the item lies now (``ScrollSpot/offset``), nil outside the strips.
     @MainActor var passes: (across: Shader, along: Shader, reach: Double)? {
         guard let (dissolve, from, to) = now else { return nil }
         return dissolve.passes(length: spot.viewport, origin: -from, pixel: pixel) { strip in to > strip.drawFrom && from < strip.drawTo }
-    }
-}
-
-/// The live item, hidden while its mirror dissolves in its place; it tells the item when it enters or leaves a strip, so the item's
-/// own body runs only then.
-private struct SpottedLive: ViewModifier {
-    let dissolve: SpottedDissolve
-    @Binding var inStrip: Bool
-
-    func body(content: Content) -> some View {
-        let _ = BodyCount.note("strip")
-        // Hidden and mirrored on the same state, so the switch is one frame for both (the dissolve is zero where a strip begins)
-        content
-            .opacity(inStrip ? 0 : 1)
-            .onChange(of: dissolve.inStrip, initial: true) { _, now in inStrip = now }
     }
 }
 
@@ -446,6 +701,7 @@ private struct SpottedMirror: ViewModifier {
     let dissolve: SpottedDissolve
 
     func body(content: Content) -> some View {
+        let _ = BodyCount.note("strip-shader", of: dissolve.spot.fade.focus)
         let passes = dissolve.passes
         content
             .padding(dissolve.room)
@@ -457,27 +713,25 @@ private struct SpottedMirror: ViewModifier {
 /// The content of a scroll view nested across a dissolving one (a row of chips in a list): it dissolves by the outer scroll view's
 /// [fade] as an item of it would (``EdgeDissolveItem``), the nested scroll view's own fade applied apart. Nothing without [fade].
 private struct NestedDissolveItem: ViewModifier {
-    let fade: FadeDissolve?
+    let fade: SpotFade?
     let room: Double
-    @Environment(\.displayScale) private var displayScale
     @Environment(\.stage) private var stage
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if let fade { content.dissolvedItem(fade, room: stage.px(room), displayScale: displayScale) } else { content }
+        if let fade { content.modifier(DissolvingItem(fade: fade, room: stage.px(room))) } else { content }
     }
 }
 
 private extension View {
     /// This item blurred where it lies in the faded strips of the nearest scroll view along [dissolve]'s axis, with [room] points
-    /// of layer around it; the items inside it do not dissolve again.
-    func dissolvedItem(_ dissolve: FadeDissolve, room: Double, displayScale: Double, stays: Bool = false, near: Bool = true) -> some View {
+    /// of layer around it; the items inside it do not dissolve again. Nil: it does not, and its place is not read.
+    func dissolvedItem(_ dissolve: FadeDissolve?, room: Double, displayScale: Double, stays: Bool = false) -> some View {
         environment(\.scrollDissolve, nil)
             .environment(\.inDissolveLayer, true)
             .padding(room)
             .visualEffect { [dissolve, displayScale] effect, proxy in
-                // Its place is not read: a scroll works nothing out for it
-                guard near || stays else { return effect.dissolved(nil) }
+                guard let dissolve else { return effect.dissolved(nil) }
                 let axis = dissolve.axis, horizontal = axis == .horizontal
                 let frame = proxy.frame(in: .scrollView(axis: axis))
                 let viewport = proxy.bounds(of: .scrollView(axis: axis))?.size ?? .zero
@@ -493,7 +747,7 @@ private extension View {
     }
 }
 
-private extension VisualEffect {
+extension VisualEffect {
     /// The two passes of the dissolve, or nothing ([passes] nil: no layer; [stays]: one that draws the view as it is).
     func dissolved(_ passes: (across: Shader, along: Shader, reach: Double)?, stays: Bool = false) -> some VisualEffect {
         let reach = passes?.reach ?? 0, offset = CGSize(width: reach, height: reach)
@@ -525,11 +779,11 @@ extension View {
         edgeDissolveItem(room: EdgeDissolve.focusRoom).environment(\.dissolveMirrored, false)
     }
 
-    /// This item of a dissolving scroll view dissolves through [mirror], a second instance of it made from its own values (no state
-    /// that loads by itself), while it overlaps a faded strip (``MirroredDissolveItem``), with [room] stage pixels of layer around it.
+    /// This item of a dissolving scroll view dissolves in the faded strips as its picture ([look]) or through [mirror], a second instance of it made
+    /// from its own values, no state that loads by itself (``MirroredDissolveItem``), with [room] stage pixels of layer around it.
     /// The ``FocusItem`` around it must carry `.environment(\.dissolveMirrored, true)` so it does not dissolve the item itself.
-    func edgeDissolveMirrored<Mirror: View>(room: Double, @ViewBuilder mirror: () -> Mirror) -> some View {
-        modifier(MirroredDissolveItem(room: room, mirror: mirror()))
+    func edgeDissolveMirrored<Mirror: View, Picture: View>(room: Double, look: DissolveLook<Picture>, @ViewBuilder mirror: @escaping () -> Mirror) -> some View {
+        modifier(MirroredDissolveItem(room: room, look: look, mirror: mirror))
     }
 
     /// The content of a scroll view nested in a dissolving one along the other axis blurs in the outer scroll view's faded strips
@@ -537,7 +791,7 @@ extension View {
     /// draws no scroll view (UIKit and AppKit draw it, the layer shows nothing there: the filter's chips were gone on the iPhone,
     /// 2026-12-18), so an item of the outer scroll view that holds a nested one must not dissolve as a whole; its nested content
     /// does it here (``FocusScroll`` for its rows).
-    func edgeDissolveItem(across outer: FadeDissolve?, room: Double) -> some View {
+    func edgeDissolveItem(across outer: SpotFade?, room: Double) -> some View {
         modifier(NestedDissolveItem(fade: outer, room: room))
     }
 }

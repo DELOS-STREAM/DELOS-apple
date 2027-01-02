@@ -331,11 +331,11 @@ extension CountedDrawing {
     @Test func theRowsHintsDoNotReachTheShellAround() {
         final class Seen: @unchecked Sendable { var changed = false }
         let navigator = Navigator(root: .settings), owner = FocusModel(), seen = Seen()
-        withObservationTracking { _ = (navigator.chrome, navigator.settingsSearch) } onChange: { seen.changed = true }
+        withObservationTracking { _ = (navigator.chrome.settingsSearch, navigator.chrome.capturesBack, navigator.chrome.sheetOpen) } onChange: { seen.changed = true }
         navigator.setHints(ScreenHints(adjustable: true, rowOptions: true), from: owner)
         #expect(!seen.changed && navigator.screenHints.adjustable)
         navigator.setHints(ScreenHints(settingsSearch: true), from: owner)
-        #expect(seen.changed && navigator.settingsSearch)
+        #expect(seen.changed && navigator.chrome.settingsSearch)
     }
 
     @Test func aLinkLeadsBeforeTheItemsOwnMovesWhileItsTargetIsThere() {

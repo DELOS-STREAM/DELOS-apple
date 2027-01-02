@@ -25,18 +25,24 @@ struct FixtureProviders: MetadataProviders {
     func steamTags(_ steamAppIDs: [Int64]) async throws -> [String] { [] }
 }
 
-/// A SteamGridDB with one game and three covers.
-func fixtureSteamGridDB() -> SteamGridDB.Transport {
+/// A SteamGridDB with one game and three covers; every image is [picture], or [animated] for every third of the games with a number at the end.
+func fixtureSteamGridDB(picture: Data = Data("png".utf8), animated: Data? = nil) -> SteamGridDB.Transport {
     { request in
         let url = request.url!
         func reply(_ body: String) -> (Data, HTTPURLResponse) {
             (Data(body.utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         }
-        if url.host() == "cdn.example" { return reply("png") }
+        if url.host() == "cdn.example" {
+            let plays = url.path().split(separator: "/").first.flatMap { Int($0) }.map { $0 % 3 == 0 } ?? false
+            return (plays ? animated ?? picture : picture, HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        if animated != nil, url.path().contains("search/autocomplete") {
+            return reply(#"{"data":[{"id":\#(1000 + (Int(url.lastPathComponent.split(separator: " ").last ?? "") ?? 1)),"name":"Game"}]}"#)
+        }
         if url.path().contains("search/autocomplete") { return reply(#"{"data":[{"id":7,"name":"Hades"}]}"#) }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let empty = items.contains { $0.name == "styles" } || items.contains { $0.name == "types" && $0.value == "animated" }
-        let entries = empty ? "" : (1...6).map { #"{"id":\#($0),"url":"https://cdn.example/\#($0).png","width":600,"height":900}"# }.joined(separator: ",")
+        let entries = empty ? "" : (1...6).map { #"{"id":\#($0),"url":"https://cdn.example/\#(url.lastPathComponent)/\#($0).png","width":600,"height":900}"# }.joined(separator: ",")
         return reply(#"{"success":true,"data":[\#(entries)]}"#)
     }
 }
@@ -67,7 +73,7 @@ final class ShellFixture {
     static let hostID = "PC-A"
 
     init(pcs: [(id: String, name: String, online: Bool)] = [(ShellFixture.hostID, "Meiton-PC", true)], apps: [HostApp] = ShellFixture.library,
-         key: String? = "key", metadataOn: Bool = true, profile: Bool = true, recentGames: RecentGamesStore? = nil) {
+         key: String? = "key", metadataOn: Bool = true, profile: Bool = true, recentGames: RecentGamesStore? = nil, picture: Data = Data("png".utf8), animated: Data? = nil) {
         let defaults = UserDefaults(suiteName: suite)!
         profiles = ProfileStore(suiteName: suite)
         if profile { profiles.create(name: "Player", avatar: 3) }
@@ -89,7 +95,7 @@ final class ShellFixture {
         let directory = FileManager.default.temporaryDirectory.appending(path: "delos-nav-\(UUID().uuidString)", directoryHint: .isDirectory)
         artwork = ArtworkStore(
             secrets: FixtureKey(key: key), defaults: defaults, matches: directory,
-            cache: DiskCache(directory: directory.appending(path: "cache"), budget: 1 << 20, maxEntryBytes: 1 << 16), transport: fixtureSteamGridDB())
+            cache: DiskCache(directory: directory.appending(path: "cache"), budget: 1 << 20, maxEntryBytes: 1 << 16), transport: fixtureSteamGridDB(picture: picture, animated: animated))
         homeArt = HomeArt(artwork: artwork)
         let store = MetadataStore(
             providers: FixtureProviders(available: metadataOn),

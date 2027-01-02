@@ -93,7 +93,13 @@ final class OverviewSession {
     var ratingsOn = false
     /// The sections below the header are composed: from the flight's landing on (nothing below the fold is laid out
     /// while the cover flies), then for the rest of the session.
-    var belowFold = false
+    var belowFold = false {
+        didSet { if belowFold, !oldValue, paced { parts = 0 } }
+    }
+    /// How many of its parts are there (``OverviewPart``): all, or one more in each frame after the landing.
+    var parts = Int.max
+    /// The sections come one in a frame: all in the frame the flight lands in held it for 70 to 190 ms.
+    @ObservationIgnored var paced = false
     /// The details' lookup has finished (the page says "not available" instead of "loading" when none came).
     var detailsSettled = false
     /// The viewer's last step: 1 to the next item, -1 to the previous one (the side the new picture comes from).
@@ -114,7 +120,8 @@ final class OverviewSession {
     var buttonsVisible = false
     /// The owned Similar target is focused only after the current reverse flight finishes.
     var jumpTarget: HostApp?
-    var visibleCoverDistance = 0
+    /// The card's place in the library's row.
+    @ObservationIgnored var place = 0
     /// The screenshots and videos as they were when the viewer opened: its indices stay put while it is open, even when
     /// the carousel leaves out a video that turned out not to play.
     var viewerMedia: [OverviewContent.Media] = []
@@ -155,12 +162,26 @@ final class OverviewSession {
         self.source = source
         self.details = details
     }
+
+    @ObservationIgnored private let display = DisplayFrames()
+    /// More turns than a page has parts.
+    private static let turns = 12
+
+    /// The parts come, one in each frame the display shows.
+    func grow() async {
+        guard belowFold, parts < .max else { return }
+        if let frames = display.frames() {
+            for await _ in frames {
+                guard !Task.isCancelled, parts < Self.turns else { break }
+                parts += 1
+            }
+            display.stop()
+        }
+        if !Task.isCancelled { parts = .max }
+    }
 }
 
 extension EnvironmentValues {
-    /// The overview's descent as the dashboard sees it: whether it is open (the other covers lift away, the info rises) and
-    /// which game's card is flying (hidden in the row meanwhile).
-    @Entry var overviewDescent = OverviewDescent()
     /// Opens the overview from the dashboard (the hint, a swipe of the cover).
     @Entry var overviewLauncher: OverviewLauncher?
     /// The overview's header layout (Android `LocalOverviewLayout`): its sides, the cover's size and the compact sections.
@@ -179,11 +200,13 @@ final class OverviewHeaderMemo {
     var fit = OverviewHeaderFit.today
 }
 
+/// The overview's descent as the dashboard sees it (``HomeSight/descent``): whether it is open (the other covers lift away, the info rises) and which
+/// game's card is flying (hidden in the row meanwhile), from which place in the row.
 struct OverviewDescent: Equatable {
     var active = false
     /// The app whose card is in the overview.
     var appID: Int?
-    var visibleCoverDistance = 0
+    var place = 0
 }
 
 /// How a finger let go of a swiped cover past the open threshold: how far it had lifted it (points, negative: up), its
@@ -397,6 +420,7 @@ struct GameOverview: View {
             guard !Task.isCancelled else { return }
             session.buttonsVisible = true
         }
+        .task(id: session.belowFold) { await session.grow() }
         .task(id: session.app.id) {
             // Load the cached details or fetch them now; media images load where they are displayed.
             if session.details == nil, let details = await metadata.loadDetails(session.app) {
@@ -416,34 +440,41 @@ struct GameOverview: View {
                 if duo { duoFirstPage(content).erased() } else { header(content) }
                 // A compact header's ratings and stats open the page (the glance strip)
                 if layout.compact, !duo, session.belowFold {
-                    glance(content)
-                        .padding(.top, stage.px(70))
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
-                            session.sectionFrames[OverviewContent.Section.glance.rawValue] = $0
-                        }
-                        .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
-                        .modifier(PageLeave(shown: session.shown))
+                    OverviewPart(order: 1, session: session) {
+                        glance(content)
+                            .padding(.top, stage.px(70))
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
+                                session.sectionFrames[OverviewContent.Section.glance.rawValue] = $0
+                            }
+                            .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
+                            .modifier(PageLeave(shown: session.shown))
+                    }
                 }
                 if let content, session.belowFold {
                     if duo, side?.facts == nil, !session.duoMemo.factsFirst { duoFacts(content) }
                     // A tablet shows About and the launch trailer in its band under the header (OverviewBand): the page lists every
                     // other section, Screenshots and videos included (owner, 2026-12-19)
-                    ForEach(duo ? duoSections(content, side: side) : OverviewContent.pageSections(content.sections, banded: layout.band != nil), id: \.self) { section in
-                        sectionView(section, content: content)
-                            .erased()
-                            .padding(.top, stage.px(OverviewDuoSize.section(layout.duo)))
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
-                                session.sectionFrames[section.rawValue] = $0
-                            }
-                            // On iPhone Duo's panel it is no part of the page: back from there it is where the page lays it out then
-                            .onDisappear { if duo { session.sectionFrames[section.rawValue] = nil } }
-                            // GameOverview.kt:326–333: sections fade only after the flight lands.
-                            .transition(duo ? .duoEnters(Motion.fastOutSlowIn(Motion.fade)) : .opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
+                    let sections = duo ? duoSections(content, side: side) : OverviewContent.pageSections(content.sections, banded: layout.band != nil)
+                    ForEach(Array(sections.enumerated()), id: \.element) { index, section in
+                        OverviewPart(order: index + 2, session: session) {
+                            sectionView(section, content: content)
+                                .erased()
+                                .padding(.top, stage.px(OverviewDuoSize.section(layout.duo)))
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
+                                    session.sectionFrames[section.rawValue] = $0
+                                }
+                                // On iPhone Duo's panel it is no part of the page: back from there it is where the page lays it out then
+                                .onDisappear { if duo { session.sectionFrames[section.rawValue] = nil } }
+                                // GameOverview.kt:326–333: sections fade only after the flight lands.
+                                .transition(duo ? .duoEnters(Motion.fastOutSlowIn(Motion.fade)) : .opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
+                                .modifier(PageLeave(shown: session.shown))
+                        }
+                    }
+                    OverviewPart(order: sections.count + 2, session: session) {
+                        credit.duoTravel("credit").padding(.top, stage.px(80))
+                            .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
                             .modifier(PageLeave(shown: session.shown))
                     }
-                    credit.duoTravel("credit").padding(.top, stage.px(80))
-                        .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
-                        .modifier(PageLeave(shown: session.shown))
                 }
             }
             .erased()
@@ -635,21 +666,23 @@ struct GameOverview: View {
                 .frame(maxWidth: fit.compact ? nil : .infinity, alignment: .leading)
             }
             if let band = fit.band, let content, session.belowFold {
-                // The band composes with the sections, once the opening has landed, and fades in with them
-                HStack(alignment: .top, spacing: stage.px(OverviewSize.bandColumnsGap)) {
-                    Group {
-                        if content.sections.contains(.about) { sectionFrame(.about) { sectionView(.about, content: content) } }
+                OverviewPart(order: 1, session: session) {
+                    // The band composes with the sections, once the opening has landed, and fades in with them
+                    HStack(alignment: .top, spacing: stage.px(OverviewSize.bandColumnsGap)) {
+                        Group {
+                            if content.sections.contains(.about) { sectionFrame(.about) { sectionView(.about, content: content) } }
+                        }
+                        .frame(width: stage.px(band.about), alignment: .topLeading)
+                        if let trailer = OverviewContent.launchTrailer(content.media) {
+                            BandTrailer(session: session, media: content.media, index: trailer, band: band)
+                        }
                     }
-                    .frame(width: stage.px(band.about), alignment: .topLeading)
-                    if let trailer = OverviewContent.launchTrailer(content.media) {
-                        BandTrailer(session: session, media: content.media, index: trailer, band: band)
-                    }
+                    .erased()
+                    .padding(.top, stage.px(OverviewSize.bandGap))
+                    .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
+                    // It stands on the first page: it fades out as the page sinks, never left whole until the overview goes
+                    .modifier(PageLeave(shown: session.shown))
                 }
-                .erased()
-                .padding(.top, stage.px(OverviewSize.bandGap))
-                .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
-                // It stands on the first page: it fades out as the page sinks, never left whole until the overview goes
-                .modifier(PageLeave(shown: session.shown))
             }
           }
           .erased()
@@ -1313,7 +1346,7 @@ struct OverviewButton: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.shellCoversArt) private var covered
+    @Environment(\.shellArtCover) private var artCover
     @Environment(\.covered) private var asleep
 
     var body: some View {
@@ -1344,7 +1377,7 @@ struct OverviewButton: View {
                         .padding(-stage.px(OverviewSpacing.buttonRingOut))
                             .matchedGeometryEffect(id: "overview-button-ring", in: ringNamespace)
                             .animation(.timingCurve(0.3, 1.22, 0.42, 1, duration: 0.56), value: focused)
-                        if primary && scenePhase == .active && !covered && !asleep && !reduced && ControllerGlyphs.shared.kind != .touch { PlayPerimeterSweep() }
+                        if primary && scenePhase == .active && artCover?.covers != true && !asleep && !reduced && ControllerGlyphs.shared.kind != .touch { PlayPerimeterSweep() }
                     }
                 }
                 .animation(.easeOut(duration: 0.24), value: active)
@@ -1412,6 +1445,15 @@ private struct PlayPerimeterSweep: View {
         .allowsHitTesting(false)
         .onAppear { withAnimation(.linear(duration: 5.8).repeatForever(autoreverses: false).atEffectPace()) { turned = true } }
     }
+}
+
+/// A part of the page below its first screen, there from its turn on (``OverviewSession/parts``). Only this follows the turns, not the page.
+struct OverviewPart<Content: View>: View {
+    let order: Int
+    let session: OverviewSession
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { if order <= session.parts { content() } }
 }
 
 /// The staggered entrance (`.st`): 18 px up and in with the settle spring (``OverviewMotion/settle``),
@@ -1572,7 +1614,7 @@ struct CardArt: View {
         }
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         .onGeometryChange(for: Bool.self) { [scale = stage.scale] in CoverTitle.shown($0.size.width / scale) } action: { titled = $0 }
-        .task(id: LoadKey(art: "\(hostID)#\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))", titled: BundledArtwork.kind(app) == nil ? true : titled)) {
+        .task(id: LoadKey(art: "\(hostID)#\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))#\(art.artwork.enabled)", titled: BundledArtwork.kind(app) == nil ? true : titled)) {
             // DELOS's own entries have their own cover, like in the library (``Cover``)
             if BundledArtwork.kind(app) != nil {
                 guard let titled else { return }
@@ -1707,8 +1749,8 @@ struct OverviewTitle: View {
             }
         }
         .modifier(TitleCrossfade(shown: session.shown, here: true))
-        .task(id: session.app.id) {
-            if logo == nil { logo = await art.logo(hostID: session.hostID, app: session.app) }
+        .task(id: "\(session.app.id)#\(art.artwork.enabled)") {
+            if logo == nil || !art.artwork.enabled { logo = await art.logo(hostID: session.hostID, app: session.app) }
             if logo != nil { animation = await art.animation(hostID: session.hostID, app: session.app, kind: .logo) }
         }
     }
@@ -2454,13 +2496,16 @@ private struct FlightFill: GeometryEffect {
 /// (``FocusModel/frameNow(_:)``), never on a lifted frame.
 struct CoverDescent: ViewModifier {
     let app: HostApp
-    let distance: Int
-    let descent: OverviewDescent
+    let index: Int
+    let sight: HomeSight
+    let spot: ScrollSpot
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.overviewLauncher) private var launcher
 
     func body(content: Content) -> some View {
+        // Only the covers in view follow it, as nobody sees the others leave
+        let descent = spot.close ? sight.descent : OverviewDescent(), distance = abs(index - descent.place)
         let mine = descent.appID == app.id
         let lift = descent.active && !mine && !reduced
         let follow = launcher?.follow(app.id) ?? (offset: 0, share: 0, ready: 0)

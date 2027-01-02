@@ -90,6 +90,73 @@ struct DockTileEntrance: Equatable {
     }
 }
 
+/// How long the dock has been coming in and leaving, ms. Only the small modifiers that move and fade its parts read it: with the time passed down,
+/// every tile was drawn again at every frame of both.
+@MainActor @Observable
+final class DockClock {
+    private(set) var t: Double
+    private(set) var exitT = 0.0
+    private(set) var leaves = false
+    @ObservationIgnored private var openedAt = Date()
+    @ObservationIgnored private var closedAt: Date?
+
+    /// A dock that stands.
+    static let still = DockClock(t: 10_000)
+
+    init(t: Double = 0) { self.t = t }
+
+    func open() { (openedAt, closedAt, t, exitT, leaves) = (Date(), nil, 0, 0, false) }
+    func close() { (closedAt, exitT, leaves) = (Date(), 0, true) }
+
+    func show(_ now: Date) {
+        t = now.timeIntervalSince(openedAt) * 1000
+        if let closedAt { exitT = now.timeIntervalSince(closedAt) * 1000 }
+    }
+
+    func entrance(_ index: Int, of count: Int, reduced: Bool) -> DockTileEntrance {
+        DockTileEntrance(t: t, exitT: exitT, index: index, count: count, reduced: reduced)
+    }
+
+    /// How much of a part that comes in [delay] ms after the menu is there, and how far it has come.
+    func part(delay: Double) -> (share: Double, came: Double) {
+        let p = Motion.progress(t, delay: delay, duration: StreamDockLayout.enter, Motion.easeOut)
+        return (min(max(p, 0), 1) * staying, p)
+    }
+
+    /// 1 until the menu leaves.
+    var staying: Double { 1 - Motion.progress(exitT, delay: 0, duration: StreamDockLayout.leave, Motion.ease) }
+
+    var backdrop: Double {
+        leaves ? 1 - Motion.progress(exitT, delay: 0, duration: StreamDockLayout.gradientOut, Motion.ease)
+            : Motion.progress(t, delay: 0, duration: StreamDockLayout.gradientIn, Motion.ease)
+    }
+}
+
+/// The dock's shades come and go with it.
+private struct DockBackdropFade: ViewModifier {
+    let clock: DockClock
+    func body(content: Content) -> some View { content.opacity(clock.backdrop) }
+}
+
+/// A part of the dock beside its tiles rises [rise] stage pixels from [delay] ms on and fades out with the exit; [hidden]: something lies over it.
+private struct DockPartMotion: ViewModifier {
+    let clock: DockClock
+    let delay: Double
+    let rise: Double
+    var hidden = false
+    var fade: Animation?
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reducedMotion
+
+    func body(content: Content) -> some View {
+        let (share, came) = clock.part(delay: delay)
+        content
+            .opacity(share * (hidden ? 0 : 1))
+            .animation(fade, value: hidden)
+            .offset(y: reducedMotion ? 0 : stage.px(rise * (1 - came)))
+    }
+}
+
 /// The stream menu (`StreamMenuRoot` of DELOS for Android): the dock of glass tiles with the game's name and the button hints
 /// above them and the help of the focused tile under them, one gold ring that glides between the tiles and breathes, on a
 /// dark ramp over the blurred stream, and the popover with the pages of the tiles that have one. The tiles rise in one
@@ -112,8 +179,7 @@ struct StreamMenu: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(Layers.self) private var layers: Layers?
-    @State private var openedAt = Date()
-    @State private var closedAt: Date?
+    @State private var clock = DockClock()
     @State private var animating = true
     /// The horizontal center of each tile in the menu's space, stage pixels: the caret of the popover points at it.
     @State private var tileCenters: [BarItem: Double] = [:]
@@ -224,27 +290,29 @@ struct StreamMenu: View {
         let count = tiles.count
         let cameraShows = cameraShows
         ZStack(alignment: .topLeading) {
+            // The time alone follows the display's frames; what moves reads it (``DockClock``)
             TimelineView(.animation(paused: !animating)) { timeline in
-                let now = timeline.date
-                let t = now.timeIntervalSince(openedAt) * 1000
-                let exitT = closedAt.map { now.timeIntervalSince($0) * 1000 } ?? 0
-                ZStack(alignment: .topLeading) {
-                    // Over a picture that stays sharp (the clamshell) only the flash is needed
-                    if !clamshell, !controller.screenshot.overStream { ScreenshotEffect(controller: controller).streamWindow(duo?.shot, of: duo) }
-                    backdrop(t: t, exitT: exitT).streamWindow(duo?.dims, of: duo)
-                    // Of the whole window in every pose, so a change of the pose shows no edge of it
-                    scrim(t: t, exitT: exitT).streamWindow(duo?.duo.window, of: duo)
-                    // The clamshell's page stands over the tiles, which make way for it
-                    dock(t: t, exitT: exitT, cameraShows: cameraShows)
-                        .opacity(clamshell && popOpen ? 0 : 1)
-                        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: popOpen)
-                        .allowsHitTesting(!(clamshell && popOpen))
-                    #if os(iOS) || os(macOS)
-                    camera(t: t, exitT: exitT, shows: cameraShows)
-                    #endif
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                Color.clear.onChange(of: timeline.date, initial: true) { _, now in if animating { clock.show(now) } }
             }
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            ZStack(alignment: .topLeading) {
+                // Over a picture that stays sharp (the clamshell) only the flash is needed
+                if !clamshell, !controller.screenshot.overStream { ScreenshotEffect(controller: controller).streamWindow(duo?.shot, of: duo) }
+                backdrop.streamWindow(duo?.dims, of: duo)
+                // Of the whole window in every pose, so a change of the pose shows no edge of it
+                scrim.streamWindow(duo?.duo.window, of: duo)
+                // The clamshell's page stands over the tiles, which make way for it
+                dock(cameraShows: cameraShows)
+                    .opacity(clamshell && popOpen ? 0 : 1)
+                    .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: popOpen)
+                    .allowsHitTesting(!(clamshell && popOpen))
+                #if os(iOS) || os(macOS)
+                camera(shows: cameraShows)
+                #endif
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .disabled(!open)
             StreamPopoverHost(
                 controller: controller, anchorX: anchorX, bottom: stage.height - M.popoverBottom - M.caretHeight - lift,
@@ -310,16 +378,17 @@ struct StreamMenu: View {
             guard open else { return }
             try? await Task.sleep(for: .milliseconds(Int(D.enterTotal(count: count)) + 50))
             guard !Task.isCancelled else { return }
+            // Whole, also when the last frame came early
+            clock.show(.now)
             animating = false
         }
         .onChange(of: open) { _, now in
             if now {
-                closedAt = nil
-                openedAt = Date()
+                clock.open()
                 animating = true
                 enter()
             } else {
-                closedAt = Date()
+                clock.close()
                 animating = true
             }
         }
@@ -356,9 +425,7 @@ struct StreamMenu: View {
     /// The Screenshot button (Android `StreamCamera`, owner 2026-12-05): just above the tile row, its right edge on the last
     /// tile's, sinking with the dock; it pops in and out on the popover's spring around its bottom-right corner as it shows
     /// and hides ([shows]), and enters and leaves with the dock's head.
-    private func camera(t: Double, exitT: Double, shows: Bool) -> some View {
-        let p = min(1, max(0, Motion.progress(t, delay: 60, duration: D.enter, Motion.easeOut)))
-        let leaving = Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)
+    private func camera(shows: Bool) -> some View {
         let rest = cameraRest
         let sink = popOpen && !clamshell ? M.dockShift : 0
         return StreamCamera(focus: focus, screenshot: controller.screenshot, returnID: cameraReturnID, live: live, round: clamshell,
@@ -368,9 +435,9 @@ struct StreamMenu: View {
         .opacity(shows ? 1 : 0)
         .animation(reducedMotion ? nil : shows ? Motion.spring(Motion.popIn) : Motion.out(Motion.exit), value: shows)
         .frame(width: stage.px(rest.right), alignment: .trailing)
-        .offset(y: stage.px(rest.top + sink + (reducedMotion ? 0 : 24 * (1 - p))))
+        .offset(y: stage.px(rest.top + sink))
         .animation(reducedMotion ? nil : Motion.out(M.dockSink), value: popOpen)
-        .opacity(p * (1 - leaving))
+        .modifier(DockPartMotion(clock: clock, delay: 60, rise: 24))
         .allowsHitTesting(open && shows)
         .accessibilityHidden(!shows)
     }
@@ -390,9 +457,9 @@ struct StreamMenu: View {
 
     // MARK: Backdrop
 
-    /// `#grad`: the soft ramp under the dock; with the extra scrim while a popover is open (`#scrim`, ``scrim(t:exitT:)``) nothing else dims the
+    /// `#grad`: the soft ramp under the dock; with the extra scrim while a popover is open (`#scrim`, ``scrim``) nothing else dims the
     /// stream; a tap beside the tiles closes the popover and never resumes.
-    private func backdrop(t: Double, exitT: Double) -> some View {
+    private var backdrop: some View {
         let rise = M.gradientRise(stageHeight: stage.height, tilesTop: top)
         return ZStack {
             Color.clear
@@ -406,7 +473,7 @@ struct StreamMenu: View {
             }
         }
         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: D.gradientIn / 1000), value: bright)
-        .opacity(backdropAlpha(t: t, exitT: exitT))
+        .modifier(DockBackdropFade(clock: clock))
         .ignoresSafeArea()
         .contentShape(Rectangle())
         .onTapGesture {
@@ -431,20 +498,14 @@ struct StreamMenu: View {
 
     private static let ink = RGBA(red: 4 / 255, green: 6 / 255, blue: 14 / 255)
 
-    private func backdropAlpha(t: Double, exitT: Double) -> Double {
-        open || closedAt == nil
-            ? Motion.progress(t, delay: 0, duration: D.gradientIn, Motion.ease)
-            : 1 - Motion.progress(exitT, delay: 0, duration: D.gradientOut, Motion.ease)
-    }
-
     /// The extra scrim under an open page; none in the clamshell, whose page has a dark ground of its own, nor on a page that changes the picture.
-    private func scrim(t: Double, exitT: Double) -> some View {
+    private var scrim: some View {
         let shows = popOpen && !clamshell && !bright
         return Self.ink.opacity(M.scrimPopover).color
             .padding(-turnReach)
             .opacity(shows ? 1 : 0)
             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: shows)
-            .opacity(backdropAlpha(t: t, exitT: exitT))
+            .modifier(DockBackdropFade(clock: clock))
             .ignoresSafeArea()
             .allowsHitTesting(false)
     }
@@ -490,17 +551,17 @@ struct StreamMenu: View {
         #endif
     }
 
-    private func dock(t: Double, exitT: Double, cameraShows: Bool) -> some View {
+    private func dock(cameraShows: Bool) -> some View {
         let geometry = geometry
         let sink = popOpen && !clamshell ? M.dockShift : 0
         let captionWidth = duo == nil ? M.captionWidth : min(M.captionWidth, stage.width - 2 * Compact.margin)
         return ZStack(alignment: .topLeading) {
-            tilesRow(t: t, exitT: exitT, geometry: geometry, cameraShows: cameraShows)
-            DockHead(title: controller.appName, hours: hours, t: t, exitT: exitT, hidden: headHidden(geometry) || strip?.grid != nil, hintsHidden: !live,
+            tilesRow(geometry: geometry, cameraShows: cameraShows)
+            DockHead(title: controller.appName, hours: hours, clock: clock, hidden: headHidden(geometry) || strip?.grid != nil, hintsHidden: !live,
                      onWidth: { headWidth = $0 }, onHintsWidth: { hintsWidth = $0 })
                 .modifier(DuoReturns(to: clamshell))
                 .offset(x: stage.px(geometry.tilesLeft))
-            DockCaption(text: caption, popOpen: popOpen || !live || focus.focused == AnyHashable(StreamScreenshot.focusID), t: t, exitT: exitT)
+            DockCaption(text: caption, popOpen: popOpen || !live || focus.focused == AnyHashable(StreamScreenshot.focusID), clock: clock)
                 .frame(width: stage.px(captionWidth), height: stage.px(M.captionHeight(captionLines)), alignment: .top)
                 // With another width its lines break anew
                 // The clamshell's rises closer to the tiles: on the way it would cross their names
@@ -530,23 +591,23 @@ struct StreamMenu: View {
         return StreamMenuText.caption(BarItem(id: focus.focused) ?? tiles.first ?? .resume, upscaler: controller.upscaler, capabilities: controller.capabilities)
     }
 
-    private func tilesRow(t: Double, exitT: Double, geometry: DockGeometry, cameraShows: Bool) -> some View {
+    private func tilesRow(geometry: DockGeometry, cameraShows: Bool) -> some View {
         let focusedIndex = tiles.firstIndex { focus.focused == AnyHashable($0.id) }
         let row = ZStack(alignment: .topLeading) {
-            DockRing(index: focusedIndex ?? 0, t: t, exitT: exitT, count: tiles.count)
+            DockRing(index: focusedIndex ?? 0, clock: clock, count: tiles.count)
                 .opacity(focus.focused == AnyHashable(StreamScreenshot.focusID) || !live ? 0 : 1)
                 .animation(.easeOut(duration: Motion.fade / 1000), value: live)
             // One line where the neighbours' labels leave room; else two, at the width the row's fit gave it (DockLabels)
             let fits = DockLabels.fits(tiles.map { spec($0).label }, stage: stage)
             ZStack(alignment: .topLeading) {
                 ForEach(Array(tiles.enumerated()), id: \.element) { index, item in
-                    tile(item, index: index, t: t, exitT: exitT, cameraShows: cameraShows, labelFit: fits[index])
+                    tile(item, index: index, cameraShows: cameraShows, labelFit: fits[index])
                         .offset(x: stage.px(D.tileLeft(index)))
                 }
             }
             .backgroundPreferenceValue(DockTileStates.self, alignment: .topLeading) { states in
                 if GlassDetail.grouped {
-                    DockPlates(states: states, count: tiles.count, t: t, exitT: exitT, dims: popOpen)
+                    DockPlates(states: states, count: tiles.count, clock: clock, dims: popOpen)
                 }
             }
         }
@@ -569,7 +630,7 @@ struct StreamMenu: View {
         return AnyView(row.offset(x: stage.px(geometry.tilesLeft)))
     }
 
-    private func tile(_ item: BarItem, index: Int, t: Double, exitT: Double, cameraShows: Bool, labelFit: DockLabelFit) -> some View {
+    private func tile(_ item: BarItem, index: Int, cameraShows: Bool, labelFit: DockLabelFit) -> some View {
         let last = tiles.count - 1
         var moves: [FocusDirection: AnyHashable] = [:]
         // The dock wraps: Right on the last tile goes to the first, Left on the first to the last
@@ -588,7 +649,7 @@ struct StreamMenu: View {
             // The tour lifts the tile it explains (Android StreamMenuBar.kt · TileCell).
             HintLift(.streamMenu, enabled: open && controller.firstUse.tourStep?.item == item, id: item.id) {
                 DockTile(
-                    spec: spec(item), labelFit: labelFit, focused: focused && live, index: index, count: tiles.count, t: t, exitT: exitT,
+                    spec: spec(item), labelFit: labelFit, focused: focused && live, index: index, count: tiles.count, clock: clock,
                     dimmed: popOpen && !focused, labelsHidden: popOpen && stage.compact && stage.height < 800, platesBehind: GlassDetail.grouped)
             }
         }
@@ -704,8 +765,7 @@ struct ButtonGlyph: View {
 private struct DockHead<Hours: View>: View {
     let title: String
     let hours: Hours
-    let t: Double
-    let exitT: Double
+    let clock: DockClock
     /// The popover lies over it (a compact stage): it fades out.
     var hidden = false
     /// The buttons are the game's (iPhone Duo's menu that stays): the name stands alone.
@@ -721,8 +781,6 @@ private struct DockHead<Hours: View>: View {
     private typealias M = StreamMenuLayout
 
     var body: some View {
-        let p = Motion.progress(t, delay: 60, duration: D.enter, Motion.easeOut)
-        let leaving = Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)
         // A low compact stage has no room for the two hints one above the other: side by side there
         let inRow = stage.compact && stage.height < 800
         let hints = Group {
@@ -760,9 +818,8 @@ private struct DockHead<Hours: View>: View {
                     .background { HeadShade() }
                     .frame(width: room, alignment: .leading).fixedSize().offset(y: -stage.px(M.headBottom))
             }
-            .opacity(min(max(p, 0), 1) * (1 - leaving) * (hidden ? 0 : 1))
-            .animation(DuoMotion.cuts ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: hidden)
-            .offset(y: reducedMotion ? 0 : stage.px(24 * (1 - p)))
+            .modifier(DockPartMotion(clock: clock, delay: 60, rise: 24, hidden: hidden,
+                                     fade: DuoMotion.cuts ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)))
     }
 }
 
@@ -826,8 +883,7 @@ struct DockCaption: View {
 
     let text: String
     let popOpen: Bool
-    let t: Double
-    let exitT: Double
+    let clock: DockClock
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
@@ -836,8 +892,6 @@ struct DockCaption: View {
     private typealias M = StreamMenuLayout
 
     var body: some View {
-        let p = Motion.progress(t, delay: 520, duration: D.enter, Motion.easeOut)
-        let leaving = Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)
         ZStack {
             Text(Self.unitsKept(text))
                 .font(DelosFonts.figtree(stage.tpx(M.captionSize), .medium))
@@ -853,9 +907,7 @@ struct DockCaption: View {
                     removal: .identity))
         }
         .animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.42), value: text)
-        .opacity(min(max(p, 0), 1) * (1 - leaving) * (popOpen ? 0 : 1))
-        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: popOpen)
-        .offset(y: reducedMotion ? 0 : stage.px(20 * (1 - p)))
+        .modifier(DockPartMotion(clock: clock, delay: 520, rise: 20, hidden: popOpen, fade: .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)))
     }
 }
 
@@ -901,8 +953,7 @@ struct DockTile: View {
     let focused: Bool
     let index: Int
     let count: Int
-    let t: Double
-    let exitT: Double
+    let clock: DockClock
     /// A popover is open and this is not its tile.
     let dimmed: Bool
     /// A low compact stage's sunk dock has no room for the labels: they fade out while a popover is open.
@@ -920,8 +971,6 @@ struct DockTile: View {
 
     var body: some View {
         let on = spec.on == true
-        let entrance = DockTileEntrance(t: t, exitT: exitT, index: index, count: count, reduced: reducedMotion)
-        let label = Motion.progress(t, delay: D.labelDelay(index), duration: D.labelDuration, Motion.ease)
         let shape = RoundedRectangle(cornerRadius: stage.px(D.tileRadius), style: .continuous)
         ZStack {
             lights(shape: shape, on: on)
@@ -945,8 +994,8 @@ struct DockTile: View {
                         GlassShape(shape, tint: colors.surface2)
                     }
                 }
-                .modifier(DockTileMotion(state: DockTileState(focused: focused, pressed: pressed), entrance: entrance))
-                .modifier(DockTileFade(opacity: entrance.opacity, dimmed: dimmed))
+                .modifier(DockTileMotion(state: DockTileState(focused: focused, pressed: pressed), clock: clock, index: index, count: count))
+                .modifier(DockTileFade(clock: clock, index: index, count: count, dimmed: dimmed))
                 .preference(key: DockTileStates.self, value: [index: DockTileState(focused: focused, pressed: pressed)])
             // A label narrower than its longest word is laid out with a hyphen at a hyphenation point (DockLabels.hyphenated)
             let words = labelFit.broken ? brokenLabel : spec.label
@@ -969,8 +1018,7 @@ struct DockTile: View {
                 // Slides clear of the focused tile's ring on its growth's timing, ease-out (Android StreamMenuBar.kt `TileCell`)
                 .labelSlide(focused, distance: D.labelFocusShift)
                 .animation(.easeOut(duration: Motion.fade / 1000), value: focused)
-                .opacity(label * (1 - Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)) * (labelsHidden ? 0 : dimmed ? M.labelDimmed : 1))
-                .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: dimmed)
+                .modifier(DockLabelFade(clock: clock, index: index, hidden: labelsHidden, dimmed: dimmed))
         }
         .frame(width: stage.px(D.tile), height: stage.px(D.tile))
         // The label also when a low stage fades it out; a toggle's state as its value
@@ -1045,11 +1093,14 @@ private struct DockTileStates: PreferenceKey {
 /// Where a tile stands: its focus, its press and the dock's entrance and exit. The tile and its plate (``DockPlates``) take the same.
 private struct DockTileMotion: ViewModifier {
     let state: DockTileState
-    let entrance: DockTileEntrance
+    let clock: DockClock
+    let index: Int
+    let count: Int
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
 
     func body(content: Content) -> some View {
+        let entrance = clock.entrance(index, of: count, reduced: reducedMotion)
         content
             .scaleEffect(focusScale(focused: state.focused, pressed: state.pressed, focus: StreamDockLayout.focusScale))
             .animation(.focusScale(pressed: state.pressed, reduced: reducedMotion), value: state)
@@ -1061,12 +1112,29 @@ private struct DockTileMotion: ViewModifier {
 
 /// How much of a tile shows: the entrance and exit, and less of it while another tile's page is open.
 private struct DockTileFade: ViewModifier {
-    let opacity: Double
+    let clock: DockClock
+    let index: Int
+    let count: Int
     let dimmed: Bool
 
     func body(content: Content) -> some View {
         content
-            .opacity(opacity * (dimmed ? StreamMenuLayout.tileDimmed : 1))
+            .opacity(clock.entrance(index, of: count, reduced: false).opacity * (dimmed ? StreamMenuLayout.tileDimmed : 1))
+            .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: dimmed)
+    }
+}
+
+/// A tile's label comes after it and leaves with the dock.
+private struct DockLabelFade: ViewModifier {
+    let clock: DockClock
+    let index: Int
+    let hidden: Bool
+    let dimmed: Bool
+
+    func body(content: Content) -> some View {
+        let came = Motion.progress(clock.t, delay: StreamDockLayout.labelDelay(index), duration: StreamDockLayout.labelDuration, Motion.ease)
+        content
+            .opacity(came * clock.staying * (hidden ? 0 : dimmed ? StreamMenuLayout.labelDimmed : 1))
             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: dimmed)
     }
 }
@@ -1103,8 +1171,7 @@ private struct DockPlateBase: View {
 private struct DockPlates: View {
     let states: [Int: DockTileState]
     let count: Int
-    let t: Double
-    let exitT: Double
+    let clock: DockClock
     /// A page is open: every tile but the focused one is dimmed.
     let dims: Bool
     @Environment(\.delosColors) private var colors
@@ -1141,12 +1208,8 @@ private struct DockPlates: View {
             }
     }
 
-    private func entrance(_ index: Int) -> DockTileEntrance {
-        DockTileEntrance(t: t, exitT: exitT, index: index, count: count, reduced: reducedMotion)
-    }
-
     private func fade(_ index: Int, _ state: DockTileState) -> DockTileFade {
-        DockTileFade(opacity: entrance(index).opacity, dimmed: dims && !state.focused)
+        DockTileFade(clock: clock, index: index, count: count, dimmed: dims && !state.focused)
     }
 
     private func plates<Plate: View>(@ViewBuilder _ plate: @escaping (Int, DockTileState) -> Plate) -> some View {
@@ -1155,11 +1218,29 @@ private struct DockPlates: View {
                 let state = states[index] ?? DockTileState()
                 plate(index, state)
                     .frame(width: stage.px(D.tile), height: stage.px(D.tile))
-                    .modifier(DockTileMotion(state: state, entrance: entrance(index)))
+                    .modifier(DockTileMotion(state: state, clock: clock, index: index, count: count))
                     .pressLook(state.pressed)
                     .offset(x: stage.px(D.tileLeft(index)))
             }
         }
+    }
+}
+
+/// The ring shares its tile's entrance: its scale and fade about itself, or, once it is in its place, its rise.
+private struct DockRingEntrance: ViewModifier {
+    let clock: DockClock
+    let index: Int
+    let count: Int
+    var rises = false
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reducedMotion
+
+    func body(content: Content) -> some View {
+        let entrance = clock.entrance(index, of: count, reduced: reducedMotion)
+        content
+            .scaleEffect(rises ? 1 : entrance.scale)
+            .opacity(rises ? 1 : entrance.opacity)
+            .offset(y: rises ? stage.px(entrance.rise) : 0)
     }
 }
 
@@ -1168,8 +1249,7 @@ private struct DockPlates: View {
 /// It shares the focused tile's entrance, including its delay, opacity, scale and rise.
 private struct DockRing: View {
     let index: Int
-    let t: Double
-    let exitT: Double
+    let clock: DockClock
     let count: Int
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -1179,20 +1259,18 @@ private struct DockRing: View {
     private static let breathing = CubicBezier(0.42, 0, 0.58, 1)
 
     var body: some View {
-        let entrance = DockTileEntrance(t: t, exitT: exitT, index: index, count: count, reduced: reducedMotion)
         let breathes = LightLook.loops(reduced: reducedMotion)
         TimelineView(.ambient(paused: !breathes)) { timeline in
             let phase = (timeline.date.timeIntervalSinceReferenceDate * 1000).truncatingRemainder(dividingBy: D.breathe) / D.breathe
             let b = breathes ? Self.breathing(phase < 0.5 ? phase * 2 : 2 - phase * 2) : 0
             ring(breath: b)
         }
-        .scaleEffect(entrance.scale)
-        .opacity(entrance.opacity)
+        .modifier(DockRingEntrance(clock: clock, index: index, count: count))
         .frame(width: stage.px(D.ring), height: stage.px(D.ring))
         .animation(reducedMotion ? nil : .timingCurve(0.3, 1.22, 0.42, 1, duration: D.ringGlide / 1000)) { content in
             content.offset(x: stage.px(D.ringLeft(index)), y: stage.px((D.tile - D.ring) / 2))
         }
-        .offset(y: stage.px(entrance.rise))
+        .modifier(DockRingEntrance(clock: clock, index: index, count: count, rises: true))
         .allowsHitTesting(false)
     }
 

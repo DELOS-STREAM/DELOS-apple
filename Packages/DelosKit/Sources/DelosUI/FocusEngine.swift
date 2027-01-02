@@ -194,8 +194,6 @@ public final class FocusModel {
             }
         }
     }
-    /// A sheet's focus whose sheet hides all of its screen: no item is left that a pointer could reach (``ModalFocus``).
-    @ObservationIgnored var fillsScreen = false
     /// Where the focused item was when it left while the screen was parked (``unregister(_:)``).
     @ObservationIgnored private var departed: CGRect?
     /// The item with the system focus (tvOS), nil: none of this model's.
@@ -857,7 +855,15 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
 
     /// A layer or the side menu is open and it is not this item's: the item cannot take the focus (tvOS: the system
     /// focus; elsewhere the pointer's hover).
-    private var blocked: Bool { modalFocus != nil && modalFocus !== model }
+    private var blocked: Bool {
+        #if os(tvOS)
+        let modal = modalFocus
+        #else
+        // Only the pointer asks, as it gets here (``ModalFocus``)
+        let modal = modalFocus ?? layers?.modalFocus?()
+        #endif
+        return modal != nil && modal !== model
+    }
 
     /// The content the item's frame is registered in; nil: global points.
     private var space: (any FocusSpace)? { anchoredRow ?? list }
@@ -1039,7 +1045,9 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             // The model moves the focus too (to the next step of a form, or the first item of a screen)
             .onChange(of: focused) { _, now in
                 guard now else { return }
-                systemFocused = true
+                // Given the focus while the system's is still on its way to a screen that came back (from the top navigation to the game),
+                // it asks until it has it
+                if model.awaitsSystemFocus() { requestFocus() } else { systemFocused = true }
                 revealed(AnyHashable(id))
             }
             // When the layer closes, the item that had the focus gets it back

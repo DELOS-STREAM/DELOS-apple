@@ -266,7 +266,7 @@ struct HomeScreen: View, Equatable {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @Environment(\.shellCoversArt) private var shellCoversArt
+    @Environment(\.shellArtCover) private var shellArtCover
     /// iPhone Duo's layout; nil on every other device.
     @Environment(\.duo) private var duo
     private let duoLink = HomeDuoLink.shared
@@ -281,7 +281,10 @@ struct HomeScreen: View, Equatable {
     /// The library has games and information about them to filter by: Y and the button are there.
     @State private var offered = false
     /// The game overview below the dashboard (Down on a cover), nil while the dashboard shows.
-    @State private var overview: OverviewSession?
+    private var overview: OverviewSession? {
+        get { sight.overview }
+        nonmutating set { sight.overview = newValue }
+    }
     @State private var launcher = OverviewLauncher()
     /// After an overview closed for a Similar game: the wait before that game's overview opens from its card.
     @State private var jumping: Task<Void, Never>?
@@ -330,15 +333,10 @@ struct HomeScreen: View, Equatable {
                         FilteredLibraryEmpty(focus: focus, onReset: resetFilters)
                     } else {
                         // Animated artwork (covers, the wide cover, the logo) plays only while nothing covers or stops it
-                        // (`rememberArtworkMotion`); each cover adds whether it is on screen. The overview hides the library: its
-                        // animations are released meanwhile
+                        // (`rememberArtworkMotion`, ``HomeSight/artMotion``); each cover adds whether it is on screen. The overview
+                        // hides the library: its animations are released meanwhile
                         GameLibrary(hostID: hostID, apps: visible, focus: focus, actions: actions, sight: sight)
                             .steady()
-                            .environment(\.artMotion, artMotion(visible: !sheetOpen && overview == nil))
-                            // The card hides while it flies, and shows again under the flying cover once that has landed
-                            .environment(\.overviewDescent, OverviewDescent(active: overview?.shown ?? false,
-                                                                         appID: overview.flatMap { $0.handedBack ? nil : $0.app.id },
-                                                                         visibleCoverDistance: overview?.visibleCoverDistance ?? 0))
                             .environment(\.overviewLauncher, launcher)
                     }
                 }
@@ -364,7 +362,8 @@ struct HomeScreen: View, Equatable {
             // wider child made the whole screen wider and moved the flight beside its card (iPhone Duo)
             ZStack(alignment: .topLeading) {
                 Color.clear.allowsHitTesting(false)
-                overviewLayer(listed: listed)
+                // On its own: the flight's steps draw nothing of the screen
+                OwnReads { overviewLayer(listed: listed) }
             }
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
             .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { homeOrigin = $0 }
@@ -373,6 +372,7 @@ struct HomeScreen: View, Equatable {
                              sheetOpen: sheetOpen, navigator: navigator, focus: focus)
         }
         .erased()
+        .background { OwnReads { Color.clear.onChange(of: artMotion(visible: !sheetOpen), initial: true) { _, now in sight.plays = now }.accessibilityHidden(true) } }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .wavesStill(under: sheetOpen)
         .screenModal(sheetOpen ? sheetFocus : overview?.focus ?? duoLink.pictures?.focus)
@@ -450,6 +450,7 @@ struct HomeScreen: View, Equatable {
 
     private func leave() {
         navigator.releaseInput(focus)
+        HoldPace.shared.unfollow(sight)
         jumping?.cancel()
         jumping = nil
     }
@@ -475,6 +476,9 @@ struct HomeScreen: View, Equatable {
             session.targets.rest = rest
         }
         navigator.takeInput(focus) { command in capture(command) }
+        HoldPace.shared.follow(sight) { [weak sight] now in
+            if let sight, sight.holding != now { sight.holding = now }
+        }
     }
 
     // MARK: Game overview
@@ -507,7 +511,7 @@ struct HomeScreen: View, Equatable {
     /// of the shell covering it or stopping it.
     private func artMotion(visible: Bool) -> Bool {
         AnimatedPlayback.shouldPlay(
-            visible: visible && !shellCoversArt && !sight.layerStopsArt,
+            visible: visible && shellArtCover?.covers != true && !sight.layerStopsArt,
             foreground: true, streaming: false, reducedMotion: reducedMotion, systemReduceMotion: systemReduceMotion)
     }
 
@@ -551,12 +555,7 @@ struct HomeScreen: View, Equatable {
             OverviewMotion.openVelocity(velocityY: $0.velocityY, from: source, to: session.headerSlot ?? OverviewMotion.headerSlot(stage, .today), lift: stage.px(OverviewMotion.arc))
         } ?? 0
         let apps = LibraryFilter.apply(filters, to: listed) { metadata.data(for: $0) }
-        let selectedIndex = apps.firstIndex(where: { $0.id == app.id }) ?? 0
-        let viewport = CGRect(origin: homeOrigin, size: CGSize(width: stage.px(stage.width), height: stage.px(stage.height)))
-        session.visibleCoverDistance = apps.indices.compactMap { index -> Int? in
-            guard let frame = focus.registeredFrames[AnyHashable(GameLibrary.id(apps[index]))], frame.intersects(viewport) else { return nil }
-            return abs(index - selectedIndex)
-        }.max() ?? 0
+        session.place = apps.firstIndex { $0.id == app.id } ?? 0
         // The pictures come from memory: nothing loads or restarts while the card flies. A header cover that is not in
         // memory yet (the first opening of a game whose card is its wide art) flies as the card's own picture instead of
         // crossfading into the placeholder art, and loads meanwhile for the header it lands in
@@ -571,6 +570,10 @@ struct HomeScreen: View, Equatable {
                 if session.coverStill == nil { session.coverStill = still }
             }
         }
+        #if !os(macOS)
+        // On iPhone Duo a part that is missing would be missing on its way to another pose too
+        session.paced = !instant && duo == nil
+        #endif
         overview = session
         actions.overviewGame = (hostID, app.id)
         if instant {
@@ -944,6 +947,20 @@ final class HomeSight {
     fileprivate(set) var layerOpen = false
     fileprivate(set) var menuOpen = false
     fileprivate(set) var layerStopsArt = false
+    /// A direction is held (``HoldPace/holding``) while the library has the commands.
+    fileprivate(set) var holding = false
+    /// The game overview over the library. Kept here, for what of the library follows it (the covers in view, the info block) reads it by itself:
+    /// passed down to them it drew every cover as the overview opened, landed and closed.
+    fileprivate(set) var overview: OverviewSession?
+    /// Animated artwork may play on the screen (`rememberArtworkMotion`).
+    fileprivate(set) var plays = false
+    /// And in the library: the overview hides it.
+    var artMotion: Bool { plays && overview == nil }
+    /// The card hides while it flies, and shows again under the flying cover once that has landed.
+    var descent: OverviewDescent {
+        guard let overview else { return OverviewDescent() }
+        return OverviewDescent(active: overview.shown, appID: overview.handedBack ? nil : overview.app.id, place: overview.place)
+    }
 }
 
 private struct HomeSightObserver: View {
@@ -958,8 +975,9 @@ private struct HomeSightObserver: View {
         let layerStopsArt: Bool
     }
 
-    private var seen: Seen? {
-        guard !covered else { return nil }
+    /// Covered, it stays as it was without a layer: the menu that opened the page over it closed in the same turn.
+    private var seen: Seen {
+        guard !covered else { return Seen(input: sight.input, layerOpen: false, menuOpen: false, layerStopsArt: false) }
         let menu = if case .context = layers.layer { true } else { false }
         return Seen(input: ControllerGlyphs.shared.kind, layerOpen: layers.isOpen, menuOpen: menu,
                     layerStopsArt: AnimatedPlayback.layerStopsLibraryArt(layers.layer))
@@ -970,7 +988,6 @@ private struct HomeSightObserver: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onChange(of: seen, initial: true) { _, now in
-                guard let now else { return }
                 if sight.input != now.input { sight.input = now.input }
                 if sight.layerOpen != now.layerOpen { sight.layerOpen = now.layerOpen }
                 if sight.menuOpen != now.menuOpen { sight.menuOpen = now.menuOpen }
@@ -1109,6 +1126,74 @@ enum CoverTone {
     static func info(menuOpen: Bool) -> Double { menuOpen ? 0.4 : 1 }
 }
 
+/// The cover's picture in its tone (``CoverTone``). On its own, and only where the cover is seen: a menu that opens over a long library draws the
+/// filters of the covers in view, not every cover.
+private struct CoverDim: ViewModifier {
+    let focused: Bool
+    let visible: Bool
+    let sight: HomeSight
+
+    func body(content: Content) -> some View {
+        let dims = !focused && visible && sight.menuOpen, tone = CoverTone.of(focused: focused, menuOpen: dims)
+        content
+            .saturation(tone.saturation)
+            .colorMultiply(Color(white: tone.brightness))
+            .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: dims)
+    }
+}
+
+/// The info block behind an open context menu (``CoverTone/info(menuOpen:)``).
+private struct InfoDim: ViewModifier {
+    let sight: HomeSight
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(CoverTone.info(menuOpen: sight.menuOpen))
+            .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: sight.menuOpen)
+    }
+}
+
+/// The info block under the overview: the info row rises out with the settle spring and the title leaves at once (it flies into the header); it
+/// comes back with the closing flight's spring. [rises]: not iPhone Duo's boxes, which only fade.
+private struct InfoLift: ViewModifier {
+    let sight: HomeSight
+    var rises = true
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reduced
+
+    func body(content: Content) -> some View {
+        let away = sight.descent.active
+        content
+            .offset(y: away && rises && !reduced ? stage.px(OverviewMotion.infoLift) : 0)
+            .opacity(away ? 0 : 1)
+            .animation(reduced ? OverviewMotion.reducedFade : away ? OverviewMotion.settle : OverviewMotion.flightCloseSpring, value: away)
+    }
+}
+
+/// The title under the overview: it fades out here as the overview's fades in (``TitleCrossfade``), and back.
+struct TitleAway: ViewModifier {
+    let sight: HomeSight
+
+    func body(content: Content) -> some View { content.modifier(TitleCrossfade(shown: sight.descent.active, here: false)) }
+}
+
+/// Home's first-use hint, away under whatever opens over the library; [covered] runs as the overview or a game's menu does.
+private struct LibraryCoveredHint: ViewModifier {
+    let state: FirstUseHintState
+    let actions: ShellActions
+    let sight: HomeSight
+    let ready: Bool
+    let covered: () -> Void
+
+    func body(content: Content) -> some View {
+        let away = sight.descent.active
+        content
+            .firstUseHint(state, host: actions.hints, ready: ready, content: FirstUseHintTexts.home(),
+                          place: away || sight.layerOpen || actions.connection.isActive ? nil : .aboveEnd)
+            .onChange(of: away || sight.menuOpen) { _, now in if now { covered() } }
+    }
+}
+
 /// The row's edge fades (`fadeMask` of DELOS for Android), stage pixels: the fade at the left edge, and at the right edge the
 /// fade with the clear strip at its end, each thinning out with the scroll left to that end (``FadeGrowth/row``; Android
 /// `anchorRowFade`: `edgeShows`).
@@ -1132,7 +1217,6 @@ struct GameLibrary: View, Equatable {
     @Environment(GameMetadataModel.self) private var metadata
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
-    @Environment(\.overviewDescent) private var descent
     @Environment(\.overviewLauncher) private var launcher
     /// iPhone Duo's layout; nil on every other device.
     @Environment(\.duo) private var duo
@@ -1168,8 +1252,6 @@ struct GameLibrary: View, Equatable {
         a.hostID == b.hostID && a.apps == b.apps && a.focus === b.focus && a.actions === b.actions && a.sight === b.sight
     }
 
-    private var menuOpen: Bool { sight.menuOpen }
-
     private var metrics: HomeMetrics {
         HomeMetrics(stage: stage, duo: duo, rich: duo == nil || apps.contains { HomeDuoParts.of($0, metadata).ratings })
     }
@@ -1182,7 +1264,7 @@ struct GameLibrary: View, Equatable {
         let current = focusedIndex ?? LibraryFocus.initial(apps: ids, focused: nil, remembered: actions.homeGame(hostID: hostID))
         let focused = apps[current]
         let _ = settled
-        let _ = follower.update(focused: focused.id, index: current, ids: ids, holding: HoldPace.shared.holding, slides: !reduceMotion)
+        let _ = follower.update(focused: focused.id, index: current, ids: ids, holding: sight.holding, slides: !reduceMotion)
         // The game the info block shows, and the one the focus rests on (HomeScreen.kt:285 `rested`)
         let shown = apps.first { $0.id == follower.shown } ?? focused
         let rested = apps.first { $0.id == follower.rested } ?? focused
@@ -1193,7 +1275,13 @@ struct GameLibrary: View, Equatable {
         let last = actions.lastPlayed(hostID: hostID)
         let start = metrics.rowStart(safeLeading: stage.safe.leading)
         let end = duo == nil ? metrics.rowEnd : row.trailing
-        let _ = spots.list(ids, around: current)
+        #if os(macOS)
+        // A Mac makes what it opens at once (``PacedRows``)
+        let entering = false
+        #else
+        let entering = duo == nil
+        #endif
+        let _ = spots.list(ids, around: current, entering: entering, of: focus)
         let _ = focus.carry = { carry($0, $1) }
         let _ = focus.nextRow = { [weak focus, apps] item, direction in
             CoverBuild.next(from: item, direction, in: apps.map { AnyHashable(Self.id($0)) }) { focus?.registeredFrames[$0] != nil }
@@ -1202,20 +1290,14 @@ struct GameLibrary: View, Equatable {
             GameInfo(hostID: hostID, app: shown, pcName: host?.name ?? "", running: running == shown.id,
                      virtualDisplay: VirtualDisplayChip.shows(app: shown, support: host?.virtualDisplay),
                      playtime: actions.playtime(hostID: hostID, appID: shown.id), metrics: metrics, focus: focus,
-                     titleAway: descent.active, travel: follower.travel, passing: follower.passing)
+                     sight: sight, travel: follower.travel, passing: follower.passing)
                 // The info block's own entrance window, in step with the covers' (HomeScreen.kt `infoIntro`)
                 .entranceScope()
                 .padding(.leading, stage.px(metrics.infoStart))
                 .padding(.top, stage.px(metrics.titleTop))
                 // Behind an open context menu the info block dims to 40 %
-                .opacity(CoverTone.info(menuOpen: menuOpen))
-                .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: menuOpen)
-                // The overview opens: the info row rises out with the settle spring and the title leaves at once (it
-                // flies into the header); it comes back with the closing flight's spring
-                .offset(y: descent.active && !reduceMotion ? stage.px(OverviewMotion.infoLift) : 0)
-                .opacity(descent.active ? 0 : 1)
-                .animation(reduceMotion ? OverviewMotion.reducedFade : descent.active ? OverviewMotion.settle : OverviewMotion.flightCloseSpring,
-                           value: descent.active)
+                .modifier(InfoDim(sight: sight))
+                .modifier(InfoLift(sight: sight))
             if let boxes = metrics.duo?.boxes, let duo = metrics.duo {
                 // From the trailing edge, which stays: the boxes do not ride in with the words
                 HomeDuoBoxes(hostID: hostID, app: shown, playtime: actions.playtime(hostID: hostID, appID: shown.id), width: boxes.width,
@@ -1223,18 +1305,18 @@ struct GameLibrary: View, Equatable {
                     .padding(.top, stage.px(duo.top))
                     .padding(.trailing, stage.px(stage.width - boxes.x - boxes.width))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .opacity(descent.active ? 0 : CoverTone.info(menuOpen: menuOpen))
-                    .animation(reduceMotion ? OverviewMotion.reducedFade : descent.active ? OverviewMotion.settle : OverviewMotion.flightCloseSpring, value: descent.active)
-                    .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: menuOpen)
+                    .modifier(InfoLift(sight: sight, rises: false))
+                    .modifier(InfoDim(sight: sight))
                     .transition(.duoFade(in: DuoMotion.side, out: .easeOut(duration: Motion.exit / 1000)))
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 LibraryCovers(
-                    hostID: hostID, apps: apps, focus: focus, actions: actions, sight: sight, running: running, last: last, menuOpen: menuOpen,
-                    row: row, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad), descent: descent,
+                    hostID: hostID, apps: apps, focus: focus, actions: actions, sight: sight, running: running, last: last,
+                    row: row, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad),
                     focusedIndex: current, spots: spots, picture: metrics.duo?.boxes != nil && metadata.details(for: shown).map { !OverviewContent.media($0).isEmpty } ?? false)
                     .steady()
-                    .modifier(FadeToSpots(fade: spots.fade))
+                    // The covers have the row's fade from their spots
+                    .environment(\.scrollDissolve, nil)
                     // Another pose of iPhone Duo: the covers have their new places at once, and the row as a whole glides there from its old size
                     .transaction(value: covers) { if duo != nil { $0.animation = nil } }
                     .modifier(DuoRowGlide(shift: rowGlide, anchor: CGPoint(x: stage.px(start + covers.itemStart(current) + row.shift(current, at: row.restPlace(current))), y: stage.px(metrics.rowPad))))
@@ -1245,7 +1327,8 @@ struct GameLibrary: View, Equatable {
             // The row then has its new height on the stage at once too, which its glide makes up for
             .transaction(value: covers) { if duo != nil { $0.animation = nil } }
             .environment(\.focusRun, follower.running)
-            .entranceScope()
+            // At their places' times, whichever frame each is built in (``RowSpots/enter()``)
+            .entranceScope(anchored: true)
             .scrollClipDisabled()
             // The row is moved by the focus alone: without this a hardware keyboard's arrow keys also scroll the
             // scroll view by themselves, on top of the focus (owner's iPad with a Magic Keyboard: a crawl, then the
@@ -1310,7 +1393,7 @@ struct GameLibrary: View, Equatable {
             // mask reaches far above and below the row for the focused cover's glow and ring
             .scrollEdgeFade(.horizontal, FadeEdges(
                 start: FadeEdge(solid: metrics.fadeStart, clear: metrics.fadeStartClear), end: FadeEdge(solid: metrics.fadeSolid, clear: metrics.fadeClear)),
-                growth: .row, outset: 1000, dissolve: true, shift: follow.glide.shift)
+                growth: .row, outset: 1000, dissolve: true, shift: follow.glide.shift, items: spots.fade)
             .padding(.trailing, stage.px(metrics.rowInset))
             .padding(.top, stage.px(metrics.coverTop - metrics.rowPad))
             .opacity(rowAlpha)
@@ -1362,16 +1445,19 @@ struct GameLibrary: View, Equatable {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .firstUseHint(firstUse, host: actions.hints, ready: !apps.isEmpty, content: FirstUseHintTexts.home(),
-                      place: descent.active || sight.layerOpen || actions.connection.isActive ? nil : .aboveEnd)
-        .onChange(of: descent.active || menuOpen) { _, now in
-            guard now else { return }
+        .modifier(LibraryCoveredHint(state: firstUse, actions: actions, sight: sight, ready: !apps.isEmpty) {
             firstUse.finish()
             if wrapTarget != nil { endWrap(at: lastIndex) }
-        }
+        })
         .onAppear { takeFocus() }
         .onScreenCovered { covered in
-            guard covered else { return takeFocus() }
+            guard covered else {
+                takeFocus()
+                #if os(tvOS)
+                keepPlace(of: lastIndex)
+                #endif
+                return
+            }
             cancelWrap()
             infoRelease?.cancel()
             // The block shows the focused game, not what a run of steps left it at
@@ -1385,7 +1471,10 @@ struct GameLibrary: View, Equatable {
             cancelWrap()
             infoRelease?.cancel()
         }
-        .screenTask(id: ids) { await spots.buildTheRest() }
+        .screenTask(id: ids) {
+            await spots.enter()
+            await spots.buildTheRest(actions.navigator.playerRest)
+        }
         // The information of the game the focus rests on is looked up (the store decides from its cache whether it is due), not that of
         // the games a held direction passes (#102)
         .screenTask(id: rested.id) {
@@ -1445,6 +1534,20 @@ struct GameLibrary: View, Equatable {
     }
 
     private func row(_ metrics: HomeMetrics) -> CoverRow { CoverRow(covers: metrics.covers, count: apps.count, room: stage.width - metrics.rowInset) }
+
+    #if os(tvOS)
+    /// On its way back to the game the system's focus passes a neighbour, and its engine scrolls the row there: the row keeps cover [index] at
+    /// its start until the focus has arrived, or the player moves it.
+    private func keepPlace(of index: Int) {
+        Task {
+            let end = ContinuousClock.now + FocusModel.arrival
+            while ContinuousClock.now < end, lastIndex == index, apps.indices.contains(index), focus.focused == AnyHashable(Self.id(apps[index])) {
+                if !spots.shows(from: place(index)) { scroll(to: index) }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
+    }
+    #endif
 
     /// Puts cover [index] at the row's start at once; a glide stops.
     private func scroll(to index: Int) {
@@ -1557,15 +1660,12 @@ private struct LibraryCovers: View, Equatable {
     /// The running game and the last one played.
     let running: Int?
     let last: Int?
-    let menuOpen: Bool
     let row: CoverRow
     private var covers: CoverGeometry { row.covers }
     /// The room before the first cover, after the last one and above and below them, points.
     let start: CGFloat
     let end: CGFloat
     let pad: CGFloat
-    /// The overview below: the other covers lift away, the one in the overview is hidden while its card flies.
-    let descent: OverviewDescent
     let focusedIndex: Int
     /// Where the row shows its content, per cover, and which are built (``RowSpots``).
     let spots: RowSpots
@@ -1577,11 +1677,10 @@ private struct LibraryCovers: View, Equatable {
 
     nonisolated static func == (a: LibraryCovers, b: LibraryCovers) -> Bool {
         a.hostID == b.hostID && a.apps == b.apps && a.focus === b.focus && a.actions === b.actions && a.sight === b.sight && a.running == b.running
-            && a.last == b.last && a.menuOpen == b.menuOpen && a.row == b.row && a.start == b.start && a.end == b.end
-            && a.pad == b.pad && a.descent == b.descent
-            // The focused index matters only to the covers' lift while an overview is there: each cover's focus follows its
-            // own item, and the focused cover is drawn by its own focus (``slot``), so a focus step does not run this body
-            && (a.descent.appID == nil && b.descent.appID == nil || a.focusedIndex == b.focusedIndex)
+            && a.last == b.last && a.row == b.row && a.start == b.start && a.end == b.end
+            // Nor the focused index: each cover's focus follows its own item, and the focused cover is drawn by its own focus
+            // (``slot``), so a focus step does not run this body
+            && a.pad == b.pad
             && a.spots === b.spots && a.picture == b.picture
     }
 
@@ -1623,7 +1722,7 @@ private struct LibraryCovers: View, Equatable {
                     // Left to right, as Android's lazy row composes them
                     .staggerEntrance(index: min(index, Motion.staggerCap))
                     .modifier(DuoGapGlide(index: index, focused: focusedIndex, row: row, spot: spots.spot(index)))
-                    .modifier(CoverDescent(app: app, distance: abs(index - focusedIndex), descent: descent))
+                    .modifier(CoverDescent(app: app, index: index, sight: sight, spot: spots.spot(index)))
                 }
             }
         }
@@ -1640,9 +1739,8 @@ private struct LibraryCovers: View, Equatable {
 
     /// Cover [index] ([app]). Equatable: a run of the row's body redraws only the covers whose values changed (#102).
     private func slot(_ app: HostApp, index: Int, badge: CoverBadge?, focused: Bool) -> some View {
-        Cover(hostID: hostID, app: app, wide: index == 0, focused: focused, menuOpen: menuOpen, badge: badge,
-              marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers, sight: sight)
-            .equatable()
+        CoverInRun(cover: Cover(hostID: hostID, app: app, wide: index == 0, focused: focused, badge: badge,
+                                marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers, sight: sight))
             .onAppear { BodyCount.note("cover-made", of: focus) }
     }
 
@@ -1715,18 +1813,6 @@ private struct CoverSlot<Content: View>: View {
         ZStack { if now { content() } }
             .frame(width: size.width, height: size.height)
             .onChange(of: now, initial: true) { _, now in if now { spot.build() } }
-    }
-}
-
-/// Takes the row's fade from the covers' surroundings to their spots (``SpotFade``).
-private struct FadeToSpots: ViewModifier {
-    let fade: SpotFade
-    @Environment(\.scrollDissolve) private var dissolve
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.scrollDissolve, nil)
-            .onChange(of: dissolve, initial: true) { _, now in fade.dissolve = now }
     }
 }
 
@@ -1914,9 +2000,9 @@ struct CoverPlaces: Equatable {
 }
 
 /// The ``ScrollSpot`` of each cover of Home's row. On every frame the row moves (SwiftUI's own scroll, or a layered glide of the
-/// focus steps that SwiftUI does not see: ``ScrollGlide/layered``) it writes the spot of each cover near an edge, where its
-/// dissolve changes, and the one frame after it leaves that strip; the others hear only that they come into view or leave it, so a frame of a
-/// scroll, the player's finger's too, updates the covers in the strips alone (#102). It also says which covers are built (``CoverBuild``).
+/// focus steps that SwiftUI does not see: ``ScrollGlide/layered``) it tells each cover near an edge where it is, and the one
+/// frame after it leaves that strip; the others hear only that they come into view or leave it. SwiftUI hears of it once the row rests, so a frame
+/// of a scroll, the player's finger's too, draws nothing (#102, #88). It also says which covers are built (``CoverBuild``).
 @MainActor
 final class RowSpots {
     /// The row's places, the row, how long the faded strips at its edges are and how far a cover's focus look reaches beyond it (points).
@@ -1952,8 +2038,18 @@ final class RowSpots {
     private var shown = 0..<0
     private var moved = ContinuousClock.now
     private var layout: Layout?
+    /// Where the covers lie in the content.
+    private var places: [CGRect] = []
     private var offset = 0.0
     private var viewport = 0.0
+    /// The row moves, until it has stood for ``stand``.
+    private(set) var moving = false
+    private var standing: Task<Void, Never>?
+    static let stand = Duration.milliseconds(200)
+    /// Faster than this, in viewports a second, no cover has its blurs made on the way: nobody sees them, and the scroll needs the time.
+    static let fast = 1.0
+    /// The covers told that they are near an end (``ScrollSpot/nears``).
+    private var told: Set<Int> = []
     /// The row glides to another of iPhone Duo's poses (``DuoRowGlide``), where no cover is where its place and the offset say: only the row's own
     /// fade shows at its edges.
     private var resting = false
@@ -1989,21 +2085,52 @@ final class RowSpots {
 
     /// The row is of the games [ids] now: each keeps its spot, a new one is built with this drawing if it is within ``CoverBuild/near`` places of
     /// cover [focused].
-    func list(_ ids: [Int], around focused: Int) {
+    /// [entering]: the first row it is given comes in with its screen, and is built by ``enter()``.
+    func list(_ ids: [Int], around focused: Int, entering: Bool = false, of focus: FocusModel? = nil) {
+        fade.focus = focus
         guard ids != self.ids else { return }
+        if self.ids.isEmpty, entering { self.entering = focused }
+        let near = self.entering == nil ? CoverBuild.near : 0
         let known = Dictionary(zip(self.ids, spots)) { first, _ in first }
-        spots = ids.enumerated().map { known[$1] ?? ScrollSpot(fade: fade, built: abs($0 - focused) <= CoverBuild.near) }
+        spots = ids.enumerated().map { known[$1] ?? ScrollSpot(fade: fade, built: abs($0 - focused) <= near) }
         self.ids = ids
+    }
+
+    /// The cover the row comes in around; nil once the covers beside it are there.
+    private var entering: Int?
+    private let display = DisplayFrames()
+
+    /// Builds the covers of a row that comes in, the nearest first, one in each frame the display shows. The first enters 120 ms after its screen
+    /// and each next one 46 ms later (``Motion/staggerDelay(_:base:step:)``), so each is there before its turn. All in the frame the library opens in
+    /// held an iPhone 14 Pro Max for 100 ms.
+    func enter() async {
+        guard let focused = entering else { return }
+        func next() -> ScrollSpot? {
+            CoverBuild.nearest(to: focused..<(focused + 1), count: spots.count, built: { spots[$0].built })
+                .flatMap { abs($0 - focused) <= CoverBuild.near ? spots[$0] : nil }
+        }
+        if let frames = display.frames() {
+            for await _ in frames {
+                guard !Task.isCancelled, entering != nil, let next = next() else { break }
+                next.build()
+            }
+            display.stop()
+        }
+        guard !Task.isCancelled else { return }
+        // No display tells its frames
+        while let next = next() { next.build() }
+        entering = nil
+        showAll()
     }
 
     /// The covers of ``list(_:around:)`` are laid out: each learns where it is now.
     func listed() { showAll() }
 
-    /// Builds the covers nobody has scrolled to, one by one, while the library rests.
-    func buildTheRest() async {
+    /// Builds the covers nobody has scrolled to, one by one, while the library and [player] rest.
+    func buildTheRest(_ player: PlayerRest) async {
         try? await Task.sleep(for: .milliseconds(CoverBuild.settle))
         while let next = CoverBuild.nearest(to: shown, count: spots.count, built: { spots[$0].built }) {
-            while PlayerRest.left(of: CoverBuild.rest) != nil || ContinuousClock.now - moved < CoverBuild.rest, !Task.isCancelled {
+            while player.left(of: CoverBuild.rest) != nil || ContinuousClock.now - moved < CoverBuild.rest, !Task.isCancelled {
                 try? await Task.sleep(for: PlayerRest.step)
             }
             guard !Task.isCancelled else { return }
@@ -2018,8 +2145,11 @@ final class RowSpots {
         return spots[index]
     }
 
+    init() { fade.changed = { [weak self] in self?.follow() } }
+
     func configure(_ layout: Layout) {
         self.layout = layout
+        places = (0..<layout.count).map(layout.places.place)
         _ = spot(max(layout.count - 1, 0))
         showAll()
     }
@@ -2029,19 +2159,69 @@ final class RowSpots {
         let resized = viewport.map { $0 != self.viewport } ?? false, way = offset - self.offset
         self.offset = offset
         if let viewport { self.viewport = viewport }
-        if way != 0 { moved = .now }
-        show(all: resized, direction: way > 0 ? 1 : way < 0 ? -1 : 0)
+        var speed = 0.0
+        if way != 0 {
+            let now = ContinuousClock.now
+            speed = abs(way) / max((now - moved) / .seconds(1), 0.001)
+            moved = now
+            move()
+        }
+        show(all: resized, direction: way > 0 ? 1 : way < 0 ? -1 : 0, slow: speed < Self.fast * self.viewport)
     }
 
     private func showAll() { show(all: true, direction: 0) }
 
+    /// The row moves: what moves by itself in the covers stops, until it has stood for a moment.
+    private func move() {
+        if !moving {
+            moving = true
+            for spot in spots {
+                spot.stirred = true
+                spot.stir()
+            }
+        }
+        guard standing == nil else { return }
+        standing = Task { [weak self] in
+            while let left = self.map({ Self.stand - (.now - $0.moved) }), left > .zero { try? await Task.sleep(for: left) }
+            guard let self else { return }
+            (standing, moving) = (nil, false)
+            settle()
+        }
+    }
+
+    /// The row rests here.
+    private func settle() {
+        guard let layout else { return }
+        for index in 0..<min(places.count, spots.count) {
+            let spot = spots[index], place = shown(index)
+            let from = Double(place.minX) - offset - layout.room, to = Double(place.maxX) - offset + layout.room
+            spot.stirred = false
+            spot.settle(strip: spot.near && fade.dissolve?.dissolves(length: viewport, from: from, to: to) == true)
+        }
+        nears()
+    }
+
+    /// The row's fade changed.
+    private func follow() {
+        for spot in spots where spot.near { spot.move?() }
+        if !moving { settle() }
+    }
+
+    /// Tells the covers that came near an end of the row, or left it.
+    private func nears() {
+        let now = Set(spots.indices.filter { spots[$0].isAhead })
+        for index in told.subtracting(now) where spots.indices.contains(index) { spots[index].nears?(false) }
+        for index in moving ? now.subtracting(told) : now { spots[index].nears?(true) }
+        told = now
+    }
+
     /// Tells the covers where they are: those in a strip, or that were in one, and those that came into view or left it; or [all].
-    private func show(all: Bool, direction: Int) {
+    private func show(all: Bool, direction: Int, slow: Bool = true) {
         guard let layout else { return }
         shift(layout)
         var first: Int?, last = 0
-        for index in 0..<min(layout.count, spots.count) {
-            let spot = spots[index], place = shown(index, layout)
+        for index in 0..<min(places.count, spots.count) {
+            let spot = spots[index], place = shown(index)
             let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
             // In view: 1 % of it, `onScrollVisibilityChange`'s threshold
             let visible = viewport > 0 && min(to, viewport) - max(from, 0) >= 0.01 * Double(place.width)
@@ -2049,7 +2229,16 @@ final class RowSpots {
             if visible { (first, last) = (first ?? index, index) }
             if all || near || spot.near || spot.visible != visible { spot.show(offset: offset, viewport: viewport, near: near, visible: visible) }
         }
-        shown = first.map { $0..<(last + 1) } ?? 0..<0
+        let shown = first.map { $0..<(last + 1) } ?? 0..<0
+        if shown != self.shown {
+            self.shown = shown
+            for index in spots.indices { spots[index].away = shown.isEmpty ? .max : min(abs(index - shown.lowerBound), abs(index - shown.upperBound + 1)) }
+            if slow, moving { nears() }
+        }
+        if !moving { settle() }
+        // The player scrolls it already
+        if direction != 0 { entering = nil }
+        guard entering == nil else { return }
         for index in CoverBuild.wanted(shown: shown, direction: direction, count: spots.count, built: { spots[$0].built }) { spots[index].build() }
     }
 
@@ -2060,8 +2249,8 @@ final class RowSpots {
         shifted = layout.places.covers.fold != nil
         let scale = layout.places.scale, rest = heading ?? layout.row.settled(offset / scale) * scale
         let now = layout.row.shifts(at: (resting ? rest : offset) / scale), then = layout.row.shifts(at: rest / scale)
-        for index in 0..<min(layout.count, spots.count) {
-            let place = layout.places.place(index), shift = now(index) * scale, last = then(index) * scale
+        for index in 0..<min(places.count, spots.count) {
+            let place = places[index], shift = now(index) * scale, last = then(index) * scale
             let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
             let away = !resting && (to + max(shift, last) < -layout.reach || from + min(shift, last) > viewport + layout.reach)
             spots[index].show(shift: away ? last : shift, restShift: last)
@@ -2069,7 +2258,7 @@ final class RowSpots {
     }
 
     /// Cover [index] in the content as the row shows it.
-    private func shown(_ index: Int, _ layout: Layout) -> CGRect { layout.places.place(index).offsetBy(dx: spots[index].shift, dy: 0) }
+    private func shown(_ index: Int) -> CGRect { places[index].offsetBy(dx: spots[index].shift, dy: 0) }
 }
 
 /// The focused game's logo or title and the info row under it (`GameInfo` of DELOS for Android).
@@ -2083,8 +2272,7 @@ private struct GameInfo: View {
     let playtime: Playtime
     let metrics: HomeMetrics
     let focus: FocusModel
-    /// The overview is open: the title fades out here and the overview's fades in (``TitleCrossfade``), and back.
-    let titleAway: Bool
+    let sight: HomeSight
     /// Which way the title and the info row slide as the game changes (``Motion/infoTravel(from:to:slides:)``).
     var travel = 0
     /// The focus runs past the games: quiet bars stand in place of the block's content (``HeldInfo``).
@@ -2110,7 +2298,7 @@ private struct GameInfo: View {
             gameColors: matchGameColors ? art.gameColors(GameArt.key(hostID, app.id)) : nil)
         if let duo = metrics.duo {
             HomeDuoInfo(hostID: hostID, app: app, playtime: playtime, badges: badges, metrics: metrics, layout: duo, focus: focus,
-                        titleAway: titleAway, travel: travel, passing: passing)
+                        sight: sight, travel: travel, passing: passing)
                 .environment(\.delosColors, duoColors)
         } else {
             standard(badges, known: data != nil)
@@ -2128,13 +2316,13 @@ private struct GameInfo: View {
         // Another game (M1; HomeScreen.kt `title`): the old title leaves like the info row's old content, over the new one's place and
         // taking no room (``AnyTransition/titleLeave(travel:distance:)``); the new one enters by itself
         let title = ZStack(alignment: .leading) {
-            GameTitle(hostID: hostID, app: app, metrics: metrics, width: metrics.infoWidth, travel: travel)
+            GameTitle(hostID: hostID, app: app, metrics: metrics, sight: sight, width: metrics.infoWidth, travel: travel)
                 .opacity(passing ? 0 : 1)
                 .id(GameArt.key(hostID, app.id))
                 .transition(.titleLeave(travel: travel, distance: stage.px(Motion.infoSlide)))
         }
         .animation(InfoFade.animation, value: GameArt.key(hostID, app.id))
-        .modifier(TitleCrossfade(shown: titleAway, here: false))
+        .modifier(TitleAway(sight: sight))
         // The name's or logo's own width does not cut the bar (HomeScreen.kt:1153)
         .frame(minWidth: stage.px(min(HeldInfo.titleWidth, metrics.logoWidth(stageWidth: stage.width))), alignment: .leading)
         .heldBlocks(passing, HeldInfo.title)
@@ -2381,6 +2569,7 @@ struct GameTitle: View {
     let hostID: String
     let app: HostApp
     let metrics: HomeMetrics
+    let sight: HomeSight
     let width: Double
     /// The title box's height on iPhone Duo, which fits the name to it (``HomeDuoTitle``); nil elsewhere.
     var box: Double?
@@ -2390,7 +2579,6 @@ struct GameTitle: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
-    @Environment(\.artMotion) private var artMotion
     @State private var logo: CGImage?
     @State private var resolved = false
     /// The logo's animation when it is one.
@@ -2410,7 +2598,7 @@ struct GameTitle: View {
                                  height: stage.px(self.box ?? metrics.titleBox - 2 * metrics.logoPad))
                 // The chosen animated logo plays while anything may play: the focused game's logo is always on screen
                 let fitted = self.box == nil ? box : HomeDuoTitle.fit(logo, box: box)
-                LogoArt(logo: logo, animation: animation, box: fitted, playing: artMotion)
+                LogoArt(logo: logo, animation: animation, box: fitted, playing: animation != nil && sight.artMotion)
                     .modifier(HomeDuoNameGlide(size: self.box == nil ? nil : Double(fitted.height)))
                     .accessibilityElement()
                     .accessibilityLabel(app.title)
@@ -2451,7 +2639,7 @@ struct GameTitle: View {
         // while the new one makes its entrance, a crossfade
         .animation(InfoFade.animation, value: TitleFace(logo: logo != nil, resolved: resolved))
         .frame(height: stage.px(box ?? metrics.titleBox), alignment: .leading)
-        .task(id: "\(key)#\(art.artwork.revision(hostID: hostID, appID: app.id))") {
+        .task(id: "\(key)#\(art.artwork.revision(hostID: hostID, appID: app.id))#\(art.artwork.enabled)") {
             // DELOS's own entries keep their name as the logo; without SteamGridDB the name shows at once
             let lookup = BundledArtwork.kind(app) == nil && art.artwork.enabled
             let cached = art.cachedLogo(hostID: hostID, app: app)
@@ -2564,6 +2752,19 @@ extension PlaceholderArt {
     }
 }
 
+/// A cover of the row, told of a run of fast focus steps (``HomeFollow``) only while it has the focus: read by every cover, the start and the end
+/// of each run drew all of them again.
+private struct CoverInRun: View {
+    let cover: Cover
+    @Environment(\.focusRun) private var focusRun
+
+    var body: some View {
+        var cover = cover
+        cover.running = cover.focused && focusRun
+        return cover.steady()
+    }
+}
+
 /// A cover: the SteamGridDB cover (the wide cover for the first one), else, while a SteamGridDB lookup is still
 /// expected, the placeholder art (so the PC's box art is not shown only to be replaced), else the PC's box art, else
 /// the placeholder art with the title (`GameTile`, `tileArtSource`).
@@ -2572,8 +2773,6 @@ private struct Cover: View, Equatable {
     let app: HostApp
     let wide: Bool
     let focused: Bool
-    /// A context menu is open: the covers beside the focused one dim.
-    let menuOpen: Bool
     let badge: CoverBadge?
     /// The icon-only pills of the top-right corner (hidden, custom settings).
     var marks: [CoverMark] = []
@@ -2586,11 +2785,14 @@ private struct Cover: View, Equatable {
     @Environment(\.overviewLauncher) private var launcher
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
-    @Environment(\.artMotion) private var artMotion
     @Environment(\.displayScale) private var displayScale
-    /// A run of fast focus steps is going on: the Game info hint waits for the cover the focus stops on (``HomeFollow``).
-    @Environment(\.focusRun) private var focusRun
+    /// The focus is on it in a run of fast steps: the Game info hint waits for the cover the focus stops on (``CoverInRun``).
+    var running = false
+    @Environment(\.scrollSpot) private var spot
     @State private var shown: CGImage?
+    /// No picture came, and how often it was asked for again since.
+    @State private var missing = false
+    @State private var tries = 0
     /// The animation of the SteamGridDB cover shown, when it is one.
     @State private var animation: AnimatedSource?
     /// The animation has faded in over the cover: the still under it is hidden.
@@ -2609,12 +2811,12 @@ private struct Cover: View, Equatable {
 
     /// What the row gives the cover; its art, state and environment redraw it by themselves.
     nonisolated static func == (a: Cover, b: Cover) -> Bool {
-        a.hostID == b.hostID && a.app == b.app && a.wide == b.wide && a.focused == b.focused && a.menuOpen == b.menuOpen
-            && a.badge == b.badge && a.marks == b.marks && a.geometry == b.geometry && a.sight === b.sight
+        a.hostID == b.hostID && a.app == b.app && a.wide == b.wide && a.focused == b.focused
+            && a.badge == b.badge && a.marks == b.marks && a.geometry == b.geometry && a.sight === b.sight && a.running == b.running
     }
 
     private var touchCueActive: Bool {
-        focused && visible && artMotion && scenePhase == .active && sight.input == .touch && metadata.hasOverview(app)
+        focused && visible && sight.input == .touch && scenePhase == .active && metadata.hasOverview(app) && sight.artMotion
     }
 
     /// A lookup that never finishes (offline, failed) stops being waited for after this long.
@@ -2623,7 +2825,7 @@ private struct Cover: View, Equatable {
     static let chipBottom = 22.0
 
     /// The Game info hint inside the focused cover, at its bottom (not on a compact stage, whose covers are small).
-    private var hint: Bool { focused && !focusRun && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app) }
+    private var hint: Bool { focused && !running && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app) }
 
     var body: some View {
         // Home's first-use hint lifts the focused cover above its scrim (HomeScreen.kt `hintLift`): the copy is made from this cover's
@@ -2635,14 +2837,18 @@ private struct Cover: View, Equatable {
         }
         // In the row's faded edges a mirror made from this cover's own values dissolves in its place (``View/edgeDissolveMirrored(room:mirror:)``):
         // the live cover, whose focus look animates, is never drawn inside the dissolve's effect layer
-        .edgeDissolveMirrored(room: EdgeDissolve.focusRoom) { face(focused: focused, copy: true) }
+        .edgeDissolveMirrored(room: EdgeDissolve.focusRoom, look: look) { face(focused: focused, copy: true) }
         .onChange(of: DuoCovers(covers: geometry, duo: duo)) { old, now in
             guard let motion = now.motion(from: old) else { return }
             turn.start(from: now.covers.height / old.covers.height)
             withAnimation(motion) { turn.settle() }
         }
         .modifier(SpotVisibility(visible: $visible))
-        .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
+        .background {
+            // The PC did not answer: asked again as the library comes back (``KeptScreen``)
+            if missing { Color.clear.onScreenCovered { if !$0 { tries += 1 } } }
+        }
+        .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))#\(art.artwork.enabled)#\(tries)") { await load() }
         // The overview's flight starts from the picture this cover shows and lands on it (``OverviewLauncher/pictures``)
         .onChange(of: shown.map(ObjectIdentifier.init), initial: true) { _, _ in launcher?.pictures[app.id] = shown }
         .onDisappear { launcher?.pictures[app.id] = nil }
@@ -2661,15 +2867,36 @@ private struct Cover: View, Equatable {
         .accessibilityActions { if hint { Button(L("overview_game_info"), action: openInfo) } }
     }
 
+    /// The cover without the focus, whose picture stands for it in the row (``DissolveLook``).
+    private var look: DissolveLook<some View> {
+        let busy = art.artwork.isBusy(hostID: hostID, appID: app.id), tone = CoverTone.of(focused: false, menuOpen: false)
+        let key = Look(title: app.title, wide: wide, picture: shown.map(ObjectIdentifier.init), badge: badge, marks: marks, scale: geometry.scale,
+                       stage: stage.scale, plate: colors.surface2)
+        // A badge lies over the art of an animated cover: its picture keeps the still
+        let plays = animation.flatMap { source in badge == nil && marks.isEmpty ? { AnimatedFrames.last(source.key) } : nil }
+        return DissolveLook(key: busy ? nil : key, plain: !focused && !busy && !(visible && sight.menuOpen), alive: animation != nil || badge != nil || !marks.isEmpty,
+                            frame: plays, tone: tone) { face(focused: false, copy: true) }
+    }
+
+    private struct Look: Hashable {
+        let title: String
+        let wide: Bool
+        let picture: ObjectIdentifier?
+        let badge: CoverBadge?
+        let marks: [CoverMark]
+        let scale: Double
+        let stage: Double
+        let plate: RGBA
+    }
+
     /// The cover as drawn, its focus look included; [copy]: the lifted copy over the hint's scrim, which shows the still under its own
     /// player of the animation and writes nothing back.
     private func face(focused: Bool, copy: Bool) -> some View {
         let _ = BodyCount.note(copy ? "cover-copy" : "cover")
         let width = wide ? geometry.wide : geometry.tile
         let size = CGSize(width: stage.px(width), height: stage.px(geometry.height))
-        let tone = CoverTone.of(focused: focused, menuOpen: menuOpen)
         let shape = RoundedRectangle(cornerRadius: stage.px(geometry.corner))
-        let hint = focused && !focusRun && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app)
+        let hint = focused && !running && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app)
         return ZStack(alignment: .topLeading) {
             shape.fill(colors.surface2.color)
             ZStack {
@@ -2683,14 +2910,15 @@ private struct Cover: View, Equatable {
                         .overlay {
                             let pixels = displayScale * CoverGeometry.focusScale
                             // The live cover's by a layer of its own; a copy lies inside a layer effect, which cannot draw one
-                            AnimatedArtLayer(source: animation, playing: artMotion && visible,
-                                             width: Int((stage.px(width) * pixels).rounded()), height: Int((stage.px(geometry.height) * pixels).rounded()),
-                                             layered: !copy, covering: copy ? .constant(false) : $animating)
+                            // On its own: the cover is not drawn again as the artwork stops and plays
+                            OwnReads {
+                                AnimatedArtLayer(source: animation, playing: animation != nil && visible && sight.artMotion,
+                                                 width: Int((stage.px(width) * pixels).rounded()), height: Int((stage.px(geometry.height) * pixels).rounded()),
+                                                 layered: !copy, held: animation != nil && spot?.live == false, covering: copy ? .constant(false) : $animating)
+                            }
                         }
                         // The idle and menu filters (`IdleCoverFilter`, `menuDimCoverFilter`); the placeholder art has none
-                        .saturation(tone.saturation)
-                        .colorMultiply(Color(white: tone.brightness))
-                        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: menuOpen)
+                        .modifier(CoverDim(focused: focused, visible: visible, sight: sight))
                         .transition(.opacity)
                 } else {
                     PlaceholderArt(cover: app, hostID: hostID, wide: wide, scale: geometry.scale,
@@ -2749,7 +2977,7 @@ private struct Cover: View, Equatable {
                         .transition(.opacity)
                     let chip = geometry.roomy ? HomeDuoChips.hint(sight.input, width: width, stage: stage) : (kind: sight.input, words: true)
                     DuoChipFade(words: chip.words, alignment: .bottom) { words in
-                        GameInfoHint(kind: chip.kind, onOpen: openInfo, active: visible && artMotion, layered: !copy, appID: app.id, words: words)
+                        OwnReads { GameInfoHint(kind: chip.kind, onOpen: openInfo, active: visible && sight.artMotion, layered: !copy, appID: app.id, words: words) }
                             .onGeometryChange(for: CGSize.self) { $0.size } action: { chipSize = $0 }
                     }
                     .modifier(ChipSize(turn: turn, anchor: .bottom))
@@ -2791,8 +3019,10 @@ private struct Cover: View, Equatable {
         if artwork.enabled {
             cover = await art.image(hostID: hostID, appID: app.id, kind: .cover)
             let tile = wide ? await art.image(hostID: hostID, appID: app.id, kind: .wide) : cover
+            guard !Task.isCancelled else { return }
             if let tile {
                 shown = tile
+                missing = false
                 // The game's colors come from its cover, worked out as soon as it is decoded
                 art.analyzeCover(key, cover ?? tile)
                 animation = await art.animation(hostID: hostID, app: app, kind: wide ? .wide : .cover)
@@ -2804,14 +3034,20 @@ private struct Cover: View, Equatable {
                 guard !Task.isCancelled else { return }
             }
         }
-        guard let box = await art.boxArt(hostID: hostID, appID: app.id, hosts: hosts) else { return }
-        animation = nil
-        shown = box
+        let box = await art.boxArt(hostID: hostID, appID: app.id, hosts: hosts)
+        guard !Task.isCancelled else { return }
+        // Without SteamGridDB its cover goes, also where the PC has none
+        if box != nil || !artwork.enabled {
+            animation = nil
+            shown = box
+        }
+        missing = shown == nil
+        guard let box else { return }
         art.analyzeCover(key, cover ?? box)
     }
 }
 
-/// Whether some of a cover is in view, from its row's spot (``ScrollSpot/visible``): no visibility reader per cover, and a layered
+/// Whether some of a cover is in view, from its row's spot (``ScrollSpot/seen``): no visibility reader per cover, and a layered
 /// glide is followed.
 private struct SpotVisibility: ViewModifier {
     @Binding var visible: Bool
@@ -2820,7 +3056,7 @@ private struct SpotVisibility: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if let spot {
-            content.onChange(of: spot.visible, initial: true) { _, now in visible = now }
+            content.onChange(of: spot.seen, initial: true) { _, now in visible = now }
         } else {
             content.onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         }

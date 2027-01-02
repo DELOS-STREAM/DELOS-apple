@@ -52,6 +52,7 @@ final class ShellRouter {
         self.layers = layers
         self.toasts = toasts
         self.actions = actions
+        layers.modalFocus = { [weak self] in self?.modalFocus }
     }
 
     /// The focus that holds every other item back from the system focus (tvOS): the portal, else the side menu, else an open
@@ -207,7 +208,7 @@ final class ShellRouter {
 
     /// A controller, keyboard or remote command, to whoever owns it. [fromRemote]: the Siri Remote's Menu or Play/Pause.
     func route(_ command: MenuCommand, repeatCount: Int, fromRemote: Bool = false, fromX: Bool = false) {
-        PlayerRest.disturbed()
+        navigator.playerRest.disturbed()
         if let textEntry, textEntry.isOpen {
             // The overlay handles hardware keys as text, not as the shell's menu commands.
             if ControllerGlyphs.shared.kind == .keyboard { return }
@@ -391,30 +392,17 @@ private struct ScreenModal: ViewModifier {
     }
 }
 
-/// Tells every item which focus holds the others back (``ShellRouter/modalFocus``). On its own: with the read in the root's body a popover or
-/// Settings' search drew the whole interface again as it opened and closed.
+/// Which focus holds every other item back (``ShellRouter/modalFocus``). Only the system's focus engine has to be told at once. Elsewhere an
+/// item asks as the pointer gets to it (``Layers/modalFocus``): told of it, every item of the interface was drawn again as a menu opened and closed.
 struct ModalFocus: ViewModifier {
     let router: ShellRouter
     #if os(tvOS)
     let scope: Namespace.ID
     @Environment(\.resetFocus) private var resetFocus
-    #endif
-
-    /// A change of it is looked at by every element of the interface (30 ms of the 45 that were left of opening the search in the iPhone
-    /// simulator), so what fills the screen tells only the system's focus engine.
-    private var modal: FocusModel? {
-        let modal = router.modalFocus
-        #if os(tvOS)
-        return modal
-        #else
-        return modal?.fillsScreen == true ? nil : modal
-        #endif
-    }
 
     func body(content: Content) -> some View {
         content
-            .environment(\.modalFocus, modal)
-            #if os(tvOS)
+            .environment(\.modalFocus, router.modalFocus)
             // The focus engine keeps its focus on an item that can no longer take it until the next press: when the focus
             // owner changes (a layer opens or closes, another screen shows), it is asked to look for the preferred item,
             // once the items of the new owner exist. An item that is there asks for the focus itself, a second time after 150 ms
@@ -426,6 +414,8 @@ struct ModalFocus: ViewModifier {
                 guard !Task.isCancelled, focus.needsSystemFocus else { return }
                 resetFocus(in: scope)
             }
-            #endif
     }
+    #else
+    func body(content: Content) -> some View { content }
+    #endif
 }

@@ -103,7 +103,7 @@ private struct WheelScrollMonitor: NSViewRepresentable {
 
 /// Takes the wheel's notches (not a trackpad's precise scrolling) over a scroll view of its window and moves that scroll view
 /// on a ``WheelSpring``; anything else that moves it meanwhile (a trackpad, the focus's own glide) takes over at once.
-private final class WheelScrollView: NSView {
+final class WheelScrollView: NSView {
     var reduced = false
     private var monitor: Any?
     private weak var scrollView: NSScrollView?
@@ -140,7 +140,7 @@ private final class WheelScrollView: NSView {
     }
 
     /// What the monitor reads of a scroll event.
-    private struct Wheel: Sendable {
+    fileprivate struct Wheel: Sendable {
         let window: Int
         let location: NSPoint
         let dx: Double, dy: Double
@@ -194,7 +194,7 @@ private final class WheelScrollView: NSView {
 
     /// The scroll view a notch at [location] (window coordinates) moves and whether along its vertical axis: one the content
     /// scrolls along, nearest the pointer first.
-    private static func target(at location: NSPoint, in content: NSView, sideways: Bool) -> (scroll: NSScrollView, vertical: Bool)? {
+    static func target(at location: NSPoint, in content: NSView, sideways: Bool) -> (scroll: NSScrollView, vertical: Bool)? {
         // The scroll views under the pointer, nearest first, by where they are, not by hit testing alone: SwiftUI's hosting view
         // takes the hit over a scroll view whose content draws outside its clip (the home screen's cover row: none found there),
         // a row whose clip is off is hit far above and below it (Game info's carousel, owner 2026-12-16: the wheel scrolled it
@@ -203,9 +203,12 @@ private final class WheelScrollView: NSView {
         // of them whose frame holds the pointer; with none hit, those of the window whose frame holds it. A row scrolls only
         // over its items, anywhere else the page.
         var hit: [NSScrollView] = []
-        var view = content.hitTest(content.convert(location, from: nil))
+        // hitTest takes a point of the superview: the content's own coordinates run down, so there the point was mirrored
+        var view = content.hitTest(content.superview?.convert(location, from: nil) ?? location)
         while let current = view {
             if let scroll = current as? NSScrollView, scroll.convert(scroll.bounds, to: nil).contains(location) { hit.append(scroll) }
+            // A screen that stays under another one (``KeptScreen``) is found too: nothing of it is seen
+            if current.alphaValue == 0 { hit = [] }
             view = current.superview
         }
         let nested = hit.first?.documentView.map { scrollViews(under: location, in: $0) } ?? []
@@ -226,7 +229,7 @@ private final class WheelScrollView: NSView {
     private static func scrollViews(under location: NSPoint, in root: NSView) -> [NSScrollView] {
         var found: [NSScrollView] = []
         func visit(_ view: NSView) {
-            if view.isHiddenOrHasHiddenAncestor { return }
+            if view.isHidden || view.alphaValue == 0 { return }
             if let scroll = view as? NSScrollView, scroll.convert(scroll.bounds, to: nil).contains(location) { found.append(scroll) }
             view.subviews.forEach(visit)
         }

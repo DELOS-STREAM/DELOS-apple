@@ -25,7 +25,8 @@ public protocol PSStreamListener: AnyObject, Sendable {
     func psStreamTriggerEffects(leftMode: Int, rightMode: Int, left: [UInt8], right: [UInt8])
     func psStreamPadInfo(red: Int, green: Int, blue: Int, motionReset: Bool)
     func psStreamRtt(ms: Int, varianceMs: Int)
-    func psStreamEnded(reason: String)
+    /// The stream is over. [byConsole]: the console ended a running stream itself (rest mode, another device took over).
+    func psStreamEnded(reason: String, byConsole: Bool)
     func psStreamConnectionStatus(poor: Bool)
     /// Console-reported quality; RTT units are unspecified, unlike psStreamRtt's measured milliseconds.
     func psStreamConnectionQuality(rtt: Double, targetKbps: Int)
@@ -37,7 +38,7 @@ public protocol PSStreamListener: AnyObject, Sendable {
 public extension PSStreamListener {
     func psStreamConnectionStatus(poor: Bool) {}
     func psStreamConnectionQuality(rtt: Double, targetKbps: Int) {}
-    func psStreamSilent() { psStreamEnded(reason: "No packets from the console for \(PSReconnect.silenceMs / 1000) seconds") }
+    func psStreamSilent() { psStreamEnded(reason: "No packets from the console for \(PSReconnect.silenceMs / 1000) seconds", byConsole: false) }
     func psStreamHapticsRumble(left: Int, right: Int) { psStreamRumble(left: left, right: right) }
     func psStreamHapticsWaveform(_ pcm: [UInt8]) {}
     func psStreamAudioRepeat(opus: [UInt8], frameIndex: Int) {}
@@ -261,8 +262,6 @@ public final class PSStream: @unchecked Sendable {
                     self.receiveClock.withLock { self.lastReceiveNs = now }
                 }, receive: { [weak self] datagram, arrivedNs in
                     self?.receive(&datagram, arrivedNs: arrivedNs)
-                }, failed: { [weak self] error in
-                    self?.endOnQueue(reason: "UDP receive failed: \(error)")
                 })
                 self.addTimer(every: .seconds(10)) { $0.logReceiveStatistics() }
                 self.connectWaiter.finish(.success(()))
@@ -398,10 +397,16 @@ public final class PSStream: @unchecked Sendable {
         }
     }
 
+    /// How often an unacknowledged message goes out again, every 200 ms: 15 s (PsStream.MAX_RESENDS of DELOS for Android). The
+    /// console delivers messages in their order, so one that was given up holds back all after it, keyframe requests too.
+    /// chiaki-ng gives up after 25; this lasts longer than the silence after which a new session opens
+    /// (``PSReconnect/silenceMs``), and still ends for a console that acknowledges nothing.
+    static let maxResends = 75
+
     private func resend() {
         for (tsn, entry) in unacked {
             roundTrip.resent(tsn)
-            if entry.tries >= 25 { unacked[tsn] = nil; continue }
+            if entry.tries >= Self.maxResends { unacked[tsn] = nil; continue }
             unacked[tsn] = (entry.datagram, entry.tries + 1)
             send(entry.datagram)
         }
@@ -536,7 +541,8 @@ public final class PSStream: @unchecked Sendable {
             if gkReceive == nil { pendingStreamInfo = info } else { onStreamInfo(info) }
         case PSMsg.disconnect:
             let reason = (try? m.message(10))?.string(1) ?? "disconnected"
-            endOnQueue(reason: reason)
+            // Before the console described the stream there was none to end: the start failed
+            endOnQueue(reason: reason, byConsole: !profiles.isEmpty)
         case PSMsg.connectionQuality:
             if let quality = try? m.message(17) {
                 listener?.psStreamConnectionQuality(rtt: quality.double(5) ?? -1, targetKbps: Int(clamping: quality.uint(1) ?? 0))
@@ -570,7 +576,7 @@ public final class PSStream: @unchecked Sendable {
         guard gkReceive != nil else { return }
         receivePosition = max(receivePosition, position)
         if packet.video {
-            if packet.adaptiveIndex != profile { switchProfile(packet.adaptiveIndex) }
+            if packet.adaptiveIndex != profile, !assembler.isOlder(packet.frameIndex) { switchProfile(packet.adaptiveIndex) }
             let unit = PSVideoAssembler.Unit(frameIndex: packet.frameIndex, unitIndex: packet.unitIndex, unitsInFrame: packet.unitsInFrame,
                                              fecUnits: packet.fecOrAudioDesc, adaptiveIndex: packet.adaptiveIndex, payload: packet.payload)
             for result in assembler.add(unit) {
@@ -591,7 +597,7 @@ public final class PSStream: @unchecked Sendable {
             }
             // Whole frames missing: CORRUPTFRAME tells the console not to reference them; with keyframe-on-loss it starts over
             if let (a, b) = assembler.takeLoss() {
-                lostTotal += ((b - a) & 0xFFFF) + 1
+                lostTotal += assembler.neverCame
                 if options.keyframeOnLoss {
                     recovery.lost()
                     DiagLog.w("PlayStation", "video loss \(a)..\(b), \(recovery.isBridging ? "bridging" : "waiting")")
@@ -698,14 +704,14 @@ public final class PSStream: @unchecked Sendable {
         if decision == .silent { silentOnQueue() }
     }
 
-    /// Ends on ctrl failure as well as UDP failure; notification precedes listener teardown.
+    /// Ends the stream for a reason of ctrl's; notification precedes listener teardown.
     public func terminate(reason: String) {
-        queue.async { self.endOnQueue(reason: reason) }
+        queue.async { self.endOnQueue(reason: reason, byConsole: false) }
     }
 
-    private func endOnQueue(reason: String) {
+    private func endOnQueue(reason: String, byConsole: Bool) {
         guard running else { return }
-        listener?.psStreamEnded(reason: reason)
+        listener?.psStreamEnded(reason: reason, byConsole: byConsole)
         closeOnQueue(sayGoodbye: false)
     }
 

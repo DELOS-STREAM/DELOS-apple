@@ -459,6 +459,7 @@ private struct CloudFades: ViewModifier {
     let scroll: XboxCloudScroll
     let layout: XboxCloudLayout
     let end: Double
+    @State private var items = SpotFade(.vertical)
     @Environment(\.stage) private var stage
 
     func body(content: Content) -> some View {
@@ -472,7 +473,7 @@ private struct CloudFades: ViewModifier {
         }
         #else
         content.modifier(EdgeFadeMask(hiddenStart: scroll.head * start.solid, hiddenEnd: scroll.more * foot.solid, axis: .vertical, start: start, end: foot,
-                                      outset: stage.px(400), items: true))
+                                      outset: stage.px(400), items: items))
         #endif
     }
 }

@@ -204,12 +204,12 @@ final class PacedRows {
     /// The rows the next frame makes if one took [cost] milliseconds last.
     nonisolated static func batch(cost: Double?) -> Int { cost.map { min(max(Int(budget / max($0, 0.1)), 1), 8) } ?? 1 }
 
-    /// Makes the missing rows of [total]. [full]: those there are fill the screen; the others wait while the screen [holds] them back. [rests]: nobody
-    /// sees the list, which grows only while the player rests; whoever shows it cancels this and grows it anew.
-    func grow(total: Int, rests: Bool, full: () -> Bool, holds: () -> Bool) async {
-        if rests {
+    /// Makes the missing rows of [total]. [full]: those there are fill the screen; the others wait while the screen [holds] them back. [player]: nobody
+    /// sees the list, which grows only while he rests; whoever shows it cancels this and grows it anew.
+    func grow(total: Int, ahead player: PlayerRest?, full: () -> Bool, holds: () -> Bool) async {
+        if let player {
             while count < total {
-                guard (try? await Task.sleep(for: PlayerRest.step)) != nil, await PlayerRest.wait() else { return }
+                guard (try? await Task.sleep(for: PlayerRest.step)) != nil, await player.wait() else { return }
                 count += 1
             }
         } else if count < total {

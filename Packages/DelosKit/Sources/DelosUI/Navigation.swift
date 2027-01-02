@@ -199,6 +199,8 @@ public final class Navigator {
     }
     /// Settings that were closed: they wait, with their focus, for the next opening (``KeptScreen``).
     private(set) var resting: Entry?
+    /// How long the player has done nothing.
+    @ObservationIgnored let playerRest = PlayerRest()
 
     /// Settings that left the stack rest while the screen shown lets them (``Screen/restsSettings``). On iPhone Duo they would take part in the
     /// other pages' ways between its poses (``DuoTravelScene/shell``).
@@ -256,18 +258,10 @@ public final class Navigator {
 
     /// What the screen shown says about its buttons for the hint bar (adjust, reset), and who said it.
     var screenHints = ScreenHints() {
-        didSet {
-            let next = ScreenChrome(screenHints)
-            if next != chrome { chrome = next }
-            if settingsSearch != screenHints.settingsSearch { settingsSearch = screenHints.settingsSearch }
-        }
+        didSet { chrome.take(screenHints) }
     }
-    /// Settings' search is open. Apart from ``chrome``: only the top bar follows it, not the whole root.
-    private(set) var settingsSearch = false
-    /// Something open inside the screen takes Back, so the arrow is there though the screen itself may have nowhere to go back to.
-    var capturesBack: Bool { settingsSearch || chrome.overview || chrome.playStationPairing }
     /// What of ``screenHints`` the shell around the screen depends on: the root reads this, not the hints, which change with the focus.
-    private(set) var chrome = ScreenChrome(ScreenHints())
+    let chrome = ScreenChrome()
     @ObservationIgnored private weak var hintsOwner: AnyObject?
 
     /// The screen [owner] says what its buttons do now.

@@ -407,12 +407,13 @@ then made again as they come back. The pages between keep no views.
 
 - **Covered** (`EnvironmentValues.screenCovered`, from the change of the screen on): no touch, no focus (`disabled` on tvOS), no commands and hints,
   hidden from VoiceOver; what it tells the shell by preferences is cut. Its environment is held as it was, so another theme, palette or size
-  reaches it once, as it comes back. What the library reads of the shell's state it reads from `HomeSight`, which stands still meanwhile; only
-  a change of its own data (a game hidden, a PC's answer) still draws it.
-- **Unseen** (`EnvironmentValues.covered`, once it has faded out): its focus border, animated pictures, marquees and bobbing hints stand still, and
-  closed Settings go back to how they open: the tab shown last, its first row, the top of the list.
+  reaches it once, as it comes back. What the library reads of the shell's state it reads from `HomeSight`, which stands still meanwhile, without the menu
+  that opened the page; only a change of its own data (a game hidden, a PC's answer) still draws it.
+- **Unseen** (`EnvironmentValues.covered`, once it has faded out): its focus border, animated pictures, marquees and bobbing hints stand still (a trailer in Game info's viewer pauses at once), and
+  closed Settings go back to how they open: the tab shown last, its first row, the top of the list, without the answer of Check now.
 - **Coming back** (`onScreenCovered`, `screenTask`): the library takes the commands, says its hints, gives the focus to the game it left and asks
-  the PC again; an overview left open is still there, unless its game has gone. Settings read the stored values again. The transition is
+  the PC again; an overview left open is still there, unless its game has gone. Its covers and the logo follow
+  SteamGridDB switched off or on meanwhile, and a cover whose picture never came is asked for again. Settings read the stored values again. The transition is
   `ScreenMotion`'s, as for a screen that is made (`KeptScreenMotion`); the entrance of the covers and the rows belongs to a new screen and does
   not play again.
 - On tvOS the system's focus may land on any item first as the screen comes back: for up to a second the model keeps its own
@@ -429,7 +430,7 @@ then made again as they come back. The pages between keep no views.
   the focus, and the turn. They are made while the player rests, one row in a step, the help last, and a page that was left goes back to its top and
   its first row's help then. Nobody sees, touches or hears them, and no move reaches their rows (`FocusModel.setUnreachable`). Whether a page is
   seen is read by leaves only (`PagePlace`, `PageTurns`, and by `Unseen` what moves by itself), and nothing is written to its environment: that would have every text in it worked out
-  again. They go once Settings are closed or under another screen (every frame that moves there walks the whole graph), with another profile, appearance, language or stage, and for good after a memory warning. They lie far beside the screen, painted: transparent, all their layers would be made in the frame of the flip. A page is moved as a finished picture
+  again. They go once Settings are closed or under another screen (painted lists are memory), with another profile, appearance, language or stage, and for good after a memory warning. They lie far beside the screen, painted: transparent, all their layers would be made in the frame of the flip. A page is moved as a finished picture
   (`TabMotion`): an `offset` would place all of its rows anew in each frame. None in the light look (so not on
   Apple TV) and on iPhone Duo, whose elements travel between its layouts. As in screens that stay, the rows of a kept page do not enter one by
   one: they come with the turn's own fade and slide.
@@ -2493,7 +2494,7 @@ Mac parts are behind `#if os(macOS)` in `App/` and in the package.
 | Quitting | `MacAppDelegate` answers Command-Q, the menu's Quit and the window's close with `.terminateLater`, has `StreamShutdown` leave every registered stream (Disconnect: the game keeps running on the PC; `StreamController.leave` joins a leaving that is already running), waits for streams that still stop behind the library (`StreamStops`) and quits when they are closed or after 5 s |
 | Video | `VideoSurface`'s AppKit host (`NSViewRepresentable`) holds the renderer's layer on black, placed by the scale mode. The renderer's drawable and the screen size it reports are the panel's own pixel density, not a HiDPI backing store denser than the panel (`PanelScale`, owner 2026-12-14): the backing scale capped at the native mode's pixel width over the screen's width in points, never below 1 pixel a point. A 4K TV in "looks like 3200 × 1800" has a 6400 × 3600 backing store; the stream, DELOS Pearl, DELOS Tide and the presentation draw at 3840 × 2160 (scale 1.2), and a Retina panel in a native 2x mode keeps 2x. It reports that size and the planned refresh rate, a display link (`NSView.displayLink`) asks the screen for the plan's frame rate, as on iPhone and iPad, and a display mode switch the plan asks for is made for this app only |
 | Display and Settings | `StreamDevice.current` reads `NSScreen.main` the same way (`PanelScale.pixels`), so the resolution choices, the stream plan and the device benchmark see the size the stream is drawn at. The audio session code is iOS-only (`AVAudioSession` does not exist on the Mac) |
-| Wheel scrolling | A mouse wheel's notches (not a trackpad's precise scrolling or its momentum, which stay the system's) move the scroll view under the pointer smoothly, in every scroll view of the window (`WheelScroll.swift`, `smoothWheelScrolling` at the root): each notch adds `Motion.wheelLine` (40) points to a target the content follows on a spring (`Motion.wheelStiffness` 56, `wheelDamping` 12, mass 1; the DELOS website's inertial wheel), so fast notches add up and run further. The scroll view is the one whose own frame holds the pointer (hit testing alone misses or over-reaches rows whose clip is off), nested ones first; a plain wheel over a sideways row at least half the window wide scrolls it sideways, and Game info's rows keep their focus room outside their scroll views, so they take the wheel only over their items and anywhere else the page scrolls. A spin stays on the scroll view it began on while its notches follow within `Motion.wheelBoostReset`, so a row the page brings under the pointer does not take it. Anything else that moves the content meanwhile takes over; off with reduced motion |
+| Wheel scrolling | A mouse wheel's notches (not a trackpad's precise scrolling or its momentum, which stay the system's) move the scroll view under the pointer smoothly, in every scroll view of the window (`WheelScroll.swift`, `smoothWheelScrolling` at the root): each notch adds `Motion.wheelLine` (40) points to a target the content follows on a spring (`Motion.wheelStiffness` 56, `wheelDamping` 12, mass 1; the DELOS website's inertial wheel), so fast notches add up and run further. The scroll view is the one whose own frame holds the pointer (hit testing alone misses or over-reaches rows whose clip is off), nested ones first, and never one of a screen that stays unseen (`KeptScreen`: its opacity is 0, which AppKit does not count as hidden); a plain wheel over a sideways row at least half the window wide scrolls it sideways, and Game info's rows keep their focus room outside their scroll views, so they take the wheel only over their items and anywhere else the page scrolls. A spin stays on the scroll view it began on while its notches follow within `Motion.wheelBoostReset`, so a row the page brings under the pointer does not take it. Anything else that moves the content meanwhile takes over; off with reduced motion |
 | Keyboard and mouse | `GameInput` (`GCKeyboard`, `GCMouse`) as on iPad; `GCMouse` gives relative motion without the system pointer. The Mac has no touch input |
 | Pointer lock | While the stream runs and neither its menu, the loader nor the result overlay is shown, `PointerLock` (DelosInput) asks the AppKit backend to warp the pointer to the middle of the video, detach it from the mouse (`CGAssociateMouseAndMouseCursorPosition`) and hide it. It lets go when the menu, the loader or the result overlay shows, the stream ends, the app is no longer the active app, the window is no longer key, or the window closes |
 | Stream menu | A tap of a controller's Home or the recorded buttons as everywhere; with a keyboard Control + Shift + M, Option allowed, never with Command (the M is kept from the PC and the pause lets go of the modifiers) or Escape held for one second (a quick Escape goes to the PC; the pause lets go of the held one). Both free the pointer by opening the menu |
@@ -2975,6 +2976,9 @@ hitches a second, with the game background and the blur of the list's edges off 
 | 4 | The animated background: its own fragment function, or for one that is drawn smaller (Nebula, Bokeh, Aurora in the light look) a texture of it, drawn 30 times a second under a game background | "screen" dark, source-over light |
 | 5 | The vignette (`delosVignette`) | source-over |
 
+- Each picture of the link is shown at the link's `targetTimestamp`, not as soon as the GPU is done with it: on a 120 Hz display 60 pictures a second
+  then came 8, 16 or 24 ms apart.
+- Without a game background Nebula and Bokeh are drawn with everything else at half the width and height.
 - Colors are blended gamma encoded, as Core Animation does (`bgra8Unorm`), and the target stays opaque.
 - `HeroArt` and `HeroLive` are SwiftUI views that draw nothing: they decide what shows (the render, the dwell, the hold, the release) and tell the
   `HeroScene`. It holds the fades, added up like SwiftUI's own (`BackdropFade`). The cross-fade to another game starts once that game's texture
@@ -3161,8 +3165,24 @@ each twice, and folded and measured every text on the main thread, again at ever
   Space, Delete and Clear, then a result at a time, never while the focus or a finger moves. Opened before it is ready, it shows as soon as
   everything in view is there, whole, and the presses that came meanwhile follow (a Mac makes the rest at once). 0.7 s after it closed it goes
   back to its start, without a query. Another window size drops the unseen views.
-- **The root does not read the search either**: the top bar (`Navigator.settingsSearch`), the side menu's edge and `ModalFocus` read it in views
-  of their own. Off Apple TV the search's focus is not told to the items around it: nothing there can be reached (`FocusModel.fillsScreen`).
+- **The root does not read the search either**: the top bar (`ScreenChrome.settingsSearch`), the side menu's edge and `ModalFocus` read it in views
+  of their own.
+- **A layer draws nothing under it.** What the root does under an open menu (the blur, the still focus border, the progress pill) reads it in
+  `ShellLevelBlur` and its neighbours. Only tvOS tells the items whose focus is modal, for its focus engine; elsewhere an item asks
+  (`Layers.modalFocus`) as the pointer gets to it. The covers beside a game's menu dim in `CoverDim`, those in view alone. Before, a menu over 64
+  games drew every cover twice as it opened and as it closed (iPhone simulator, debug build: 115 to 135 ms each, now 42 to 53 and 25).
+- **Game info draws no cover either.** The open overview lives in `HomeSight`; the covers in view (`CoverDescent`), the info block (`InfoLift`) and the
+  artwork that may play read it there, and the root reads only the parts of `ScreenChrome` it needs. The page's sections come one in a frame after
+  the landing (`OverviewPart`; iPhone Duo and the Mac: at once). In the same simulator the longest turn of the opening went from 102 ms to 32 to 38,
+  of the landing from 125 to 20, of the closing from 98 to about 40.
+- **A row's popover draws only itself** (`RowPopupHost`): the settings read whether one is open in views of their own. Longest turn in the same
+  simulator: opening 257 ms before, now 25 to 31; closing 72 to 81, now 20 to 24.
+- **The library comes in with one cover** (`RowSpots.enter()`): the focused one is built with the screen, the eight on each side one in a frame, the
+  nearest first, each before its turn in the entrance (the row's `entranceScope` is anchored). iPhone Duo and the Mac build them at once.
+- **The side menu stands in a view of its own**, and whether the shell covers the artwork is an object (`ShellArtCover`) that the players of
+  artwork read: neither the root nor the library is drawn as it opens, closes or follows a finger.
+- **The stream menu's entrance draws no tile** (`DockClock`): only the modifiers that move and fade the dock's parts read the time. With the time
+  passed down, all eleven tiles were drawn at every frame of the entrance and the exit (iPhone simulator, debug build: about 17 ms a frame, now 7).
 - **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured,
   before its views and again after a change. A letter then only looks for bytes.
 - **Only the results around the view exist** (`RowWindow`): those in view and three more on each side, up to six that just left, and three
@@ -4066,7 +4086,8 @@ from the other end, and a run that reaches an end stops there until a new press,
 catch up at once though the button is still down. On Apple TV the focus engine makes the steps inside the row by itself, so there a press
 back on the way still ends the trip, and the row follows the focus. The filter sheet's sections keep their SwiftUI animations. A focus step redraws only the two items whose focus changed (`FocusModel.isFocused`, one observable flag per
 item; a view that reads `focused` itself is redrawn at every step), the covers are a view of their own that compares by what it shows
-(`LibraryCovers`, `View.steady()`: `equatable()` alone was redrawn all the same in some runs of the app on iOS), so the library's redraws at each step do not rebuild them, and the root reads the game background in
+(`LibraryCovers`, `View.steady()`: `equatable()` alone was redrawn all the same in some runs of the app on iOS), so the library's redraws at each step do not rebuild them, only the focused
+cover hears of a run of fast steps (`CoverInRun`; read by each cover, the run's start and end drew them all), and the root reads the game background in
 `ShellBackdrop`, so a new focused game's background redraws the backdrop alone.
 
 Home stays under Settings and the other pages ([Screens that stay](#screens-that-stay)) and is made again after a stream. Only the covers within
@@ -4118,8 +4139,9 @@ stats ticker and the benchmark pager dissolve; the centred content column (`Cent
 overview's page and pictures fading into the page (the per-game banner) keep the plain fade (`dissolve: false`).
 
 A layer effect cannot draw a scroll view (AppKit and UIKit draw it) nor a long scroll content (more than a GPU texture), so
-`scrollEdgeFade` hands the fade to its content (`EnvironmentValues.scrollDissolve`) and each item dissolves itself where it
-lies in a strip: every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`; a settings row only while its
+`scrollEdgeFade` hands its content an object that stays the same (`EnvironmentValues.scrollDissolve`, `SpotFade`), and each item dissolves itself
+where it lies in a strip by the fade it reads there (`DissolvingItem`; a growing fade changes at every frame, and as a value in the surroundings it
+drew every item again): every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`; a settings row only while its
 list says that it is near one, `DissolveSight`), and content that is
 not focusable by `edgeDissolveItem` (section headings, help text, the PIN step, benchmark rows); a `FocusScroll` dissolves its
 short content as one (the artwork grid, which may be long, per tile), and a `TabRow` its tabs with the selected tab's pill (touch
@@ -4132,6 +4154,28 @@ edges: the start screen's circles did, all of them, with six consoles or PCs on 
 edge, while the glass, its shadow and its glow stay live and only fade with the mask. So do the rows of circles (`CircleRow`, `LogoRow`), the
 stream menu's dock and the search's scrolling keys. Check a row of glass with so many items that it scrolls, not only with the two it has in
 a demo (`-DelosPSHosts 6`, `-DelosDemoPCs 6`). `DissolvingGlassTests` counts the glass drawn in a layer (`GlassProbe`).
+
+**Home's covers dissolve without an effect.** Two passes of the blur for every cover in a strip, at every frame of a scroll, were
+work of the app's own on the GPU that has to end within the frame: with Strong an iPhone 14 Pro Max missed 120 ms of every second of a fling, with
+Edge blur off 3. And a cover that came to a strip or left it was an update of SwiftUI. Now a picture stands for every cover without the focus,
+anywhere in the row, and Core Animation moves it:
+
+- While the player has rested for a second, `DissolveStudio` takes one picture of each cover as it looks without the focus (`DissolveLook`,
+  `DissolveCamera`; the covers nearest to those in view first) and makes its strong blurs, which are small. The weak ones, as large as the cover, are
+  made for the covers within two places of an end of the row, never in a fast scroll (`RowSpots.fast`). σ grows by a quarter from one blur to the
+  next (`DissolveLevels`). All of it off the main thread, at utility priority.
+- In a strip a cover is a row of bands that stand still in the viewport (`DissolveSlices`), each with the picture of its σ, clipped to a
+  rectangle; between the strips it is the sharp picture. Every frame of a scroll only moves layers (`ScrollSpot.move`).
+- While the row moves, SwiftUI hears nothing of it and the shader never runs. What came into view is told once the row has stood for 200 ms
+  (`ScrollSpot.seen`, `RowSpots.stand`).
+- The cover itself shows with the focus, with a context menu open, while its artwork loads and until its picture is taken; where the row rests also
+  one whose art plays, or that has a badge or marks (glass). As the row begins to move, playing art stands on its frame, which goes into the picture.
+  Resting in a strip, such a cover has the shader's mirror; moving through one it only fades.
+- All blurs together stay under 128 MB: the weak ones away from the ends go first. A memory warning drops them all.
+
+`DissolveSlicesTests` lets Core Animation composite the bands and compares them with the shader in the strips, both strengths at 2x and 3x: under 0.3 levels
+of 255 apart on average, 99.9 % of the values by less than 6. `HomeFlingTests` flings over 64 covers, every third animated: no cover is drawn, the
+shader does not run, no blur is made.
 
 Every pass of `delosEdgeDissolve` is built by `EdgeDissolve.shader`, so no call disagrees with the Metal function's
 arguments. An item outside the strips gets no layer, and a layer
@@ -4347,7 +4391,7 @@ thing off, through overrides in memory (`InterfaceTest.off`), each to a look the
 |---|---|
 | `ambient` | The animated background stands still (`AmbientMetalBackground.paused`) |
 | `glass` | Every glass surface is its flat plate (`glassFlat`), nothing under a layer or the stream menu blurs, the lists' edges fade without blur (`edgeBlur` 0) |
-| `artwork` | Covers, logos and game backgrounds are still, the game background does not tilt (`shellCoversArt`, reduced motion's hero) |
+| `artwork` | Covers, logos and game backgrounds are still, the game background does not tilt (`ShellArtCover`, reduced motion's hero) |
 | `scale` | The interface is drawn at 1x (`displayScale`); iPhone and iPad only: Apple TV draws at 1x already (`TVInterfaceScale`), the Mac's scale is the system's |
 
 In the light look `ambient` and `glass` are not compared: neither is there to be switched off.
