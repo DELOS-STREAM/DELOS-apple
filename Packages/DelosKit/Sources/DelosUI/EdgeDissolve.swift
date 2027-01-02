@@ -137,45 +137,72 @@ struct FadeDissolve: Equatable {
                   endSolid: (bleed + end.solid) * strengthEnd - bleed, endClear: (bleed + end.clear) * strengthEnd - bleed)
     }
 
+    /// Whether something from [from] to [to] (points of a viewport [length] long) lies in a strip: what ``passes(length:origin:pixel:overlaps:)``
+    /// would draw, without making its shaders.
+    func dissolves(length: Double, from: Double, to: Double) -> Bool {
+        guard let (start, end, _) = strips(length: length) else { return false }
+        return [start, end].contains { $0.map { to > $0.drawFrom && from < $0.drawTo } ?? false }
+    }
+
+    /// Each edge's blur scales with its strength, as its zones do (`EdgeFadeNode.draw`, EdgeDissolve.kt): the dissolve leaves and returns with the
+    /// fade, animated, never with a jump. [sigma]: the larger one; nil: neither blurs.
+    private func strips(length: Double) -> (start: DissolveStrip?, end: DissolveStrip?, sigma: Double)? {
+        let reachSigma = max(startSigma, endSigma)
+        guard reachSigma > 0 else { return nil }
+        let both = EdgeDissolve.strips(zones, length: length, sigma: reachSigma)
+        return (startSigma > 0 ? both.start : nil, endSigma > 0 ? both.end : nil, reachSigma)
+    }
+
+    private var startSigma: Double { sigma * min(max(strengthStart, 0), 1) }
+    private var endSigma: Double { sigma * min(max(strengthEnd, 0), 1) }
+
     /// The two passes over a layer that starts [origin] points before the element along the axis, an element [length] long, at
     /// [pixel] points per device pixel; nil when neither edge has a strip (``EdgeDissolve/strips(_:length:sigma:)``) or
     /// [overlaps] says the layer lies outside both.
     func passes(length: Double, origin: Double, pixel: Double, overlaps: (DissolveStrip) -> Bool = { _ in true })
         -> (across: Shader, along: Shader, reach: Double)?
     {
-        // Each edge's blur scales with its strength, as its zones do (`EdgeFadeNode.draw`, EdgeDissolve.kt): the dissolve leaves
-        // and returns with the fade, animated, never with a jump
-        let startSigma = sigma * min(max(strengthStart, 0), 1), endSigma = sigma * min(max(strengthEnd, 0), 1)
-        let reachSigma = max(startSigma, endSigma)
-        guard reachSigma > 0 else { return nil }
-        let both = EdgeDissolve.strips(zones, length: length, sigma: reachSigma)
-        let strips = (start: startSigma > 0 ? both.start : nil, end: endSigma > 0 ? both.end : nil)
-        guard strips.start.map(overlaps) == true || strips.end.map(overlaps) == true else { return nil }
+        guard let strips = strips(length: length), strips.start.map(overlaps) == true || strips.end.map(overlaps) == true else { return nil }
         let horizontal = axis == .horizontal
         func pass(_ dir: CGPoint) -> Shader {
             EdgeDissolve.shader(dir: dir, horizontal: horizontal, origin: origin, start: strips.start?.shaderValue ?? DissolveStrip.none,
                                 end: strips.end?.shaderValue ?? DissolveStrip.none, startSigma: startSigma, endSigma: endSigma, pixel: pixel)
         }
         return (pass(horizontal ? CGPoint(x: 0, y: 1) : CGPoint(x: 1, y: 0)), pass(horizontal ? CGPoint(x: 1, y: 0) : CGPoint(x: 0, y: 1)),
-                (EdgeDissolve.reach * reachSigma).rounded(.up))
+                (EdgeDissolve.reach * strips.sigma).rounded(.up))
     }
+}
+
+/// A row's fade as its items' spots give it to them (``ScrollSpot/fade``). It changes with every frame near the row's ends: from the surroundings
+/// every item would be drawn again, from here only what of an item lies in a strip.
+@MainActor @Observable
+final class SpotFade {
+    var dissolve: FadeDissolve?
 }
 
 /// Where a row shows its content, for its items that work out their place in the viewport themselves (``MirroredDissolveItem``)
 /// instead of reading it from SwiftUI's scroll geometry on every frame: each item has its own, and the row writes it only while
-/// the item is near an edge (Home's row, ``RowSpots``), so a glide updates the few items in or beside the faded strips.
+/// the item is near an edge (Home's row, ``RowSpots``), so a scroll updates the few items in the faded strips.
 @MainActor @Observable
 final class ScrollSpot {
+    /// The row's fade.
+    @ObservationIgnored let fade: SpotFade
+    /// The item is made (``CoverBuild``).
+    private(set) var built: Bool
     /// The content offset the item was last shown at (points along the axis) and the viewport's length.
     private(set) var offset = 0.0
     private(set) var viewport = 0.0
-    /// The item is near an edge (its faded strip and room): only then does it follow the offset.
+    /// The item lies in an edge's faded strip, its focus look counted: only then does it follow the offset.
     private(set) var near = false
     /// Some of the item is in view.
     private(set) var visible = false
     /// How much further on than its place in the content the item is shown (points), and how much where the row comes to rest (``CoverRow``).
     private(set) var shift = 0.0
     private(set) var restShift = 0.0
+
+    init(fade: SpotFade = SpotFade(), built: Bool = false) { (self.fade, self.built) = (fade, built) }
+
+    func build() { if !built { built = true } }
 
     func show(shift: Double, restShift: Double) {
         if self.shift != shift { self.shift = shift }
@@ -287,39 +314,65 @@ private struct EdgeDissolveItem: ViewModifier {
 private struct MirroredDissolveItem<Mirror: View>: ViewModifier {
     let room: Double
     let mirror: Mirror
-    @Environment(\.scrollDissolve) private var dissolve
-    @Environment(\.displayScale) private var displayScale
-    @Environment(\.stage) private var stage
     /// Where the row shows its content, and where the item lies in it: the item works out its place in the viewport itself.
     @Environment(\.scrollSpot) private var spot
     @Environment(\.focusPlace) private var place
-    @State private var inStrip = false
 
     /// The moving border lies over both the live item and its mirror: the live one's, drawn outside its own hiding.
     func body(content: Content) -> some View {
-        dissolved(content.environment(\.liftsBorders, true), mirror.environment(\.liftsBorders, true).transformPreference(LiftedBorders.self) { $0 = [] })
-            .modifier(LiftsBorders())
+        let live = content.environment(\.liftsBorders, true)
+        let mirror = mirror.environment(\.liftsBorders, true).transformPreference(LiftedBorders.self) { $0 = [] }
+        Group {
+            if let spot, let place {
+                live.modifier(SpottedDissolveItem(room: room, spot: spot, place: place, mirror: mirror))
+            } else {
+                live.modifier(MeasuredDissolveItem(room: room, mirror: mirror))
+            }
+        }
+        .modifier(LiftsBorders())
     }
+}
 
-    @ViewBuilder private func dissolved(_ content: some View, _ mirror: some View) -> some View {
-        if let dissolve, let spot, let place {
-            // From the row's spot (``ScrollSpot``): no geometry read, and a layered glide's frames are followed. Only an item near an
-            // edge has its mirror; what changes on every frame (where it lies in the strips) is read by the two leaf modifiers
-            // alone, so a frame of a glide never rebuilds the item or its mirror
-            let spotted = SpottedDissolve(dissolve: dissolve, spot: spot, place: place, room: stage.px(room), pixel: 1 / max(displayScale, 1))
-            content
-                .environment(\.dissolveMirrored, false)
-                .modifier(SpottedLive(dissolve: spotted, inStrip: $inStrip))
-                .overlay {
-                    if inStrip {
-                        mirror.environment(\.dissolveMirrored, false)
-                            .environment(\.scrollDissolve, nil)
-                                            .modifier(SpottedMirror(dissolve: spotted))
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
+/// From the row's spot (``ScrollSpot``): no geometry read, and a layered glide's frames are followed. Only an item in a strip has its mirror;
+/// what changes on every frame (where it lies in the strip, the row's fade) is read by the two leaf modifiers alone, so a frame of a scroll never
+/// rebuilds the item or its mirror.
+private struct SpottedDissolveItem<Mirror: View>: ViewModifier {
+    let room: Double
+    let spot: ScrollSpot
+    let place: CGRect
+    let mirror: Mirror
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.stage) private var stage
+    @State private var inStrip = false
+
+    func body(content: Content) -> some View {
+        let spotted = SpottedDissolve(spot: spot, place: place, room: stage.px(room), pixel: 1 / max(displayScale, 1))
+        content
+            .environment(\.dissolveMirrored, false)
+            .modifier(SpottedLive(dissolve: spotted, inStrip: $inStrip))
+            .overlay {
+                if inStrip {
+                    mirror.environment(\.dissolveMirrored, false)
+                        .environment(\.scrollDissolve, nil)
+                        .modifier(SpottedMirror(dissolve: spotted))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
-        } else if let dissolve {
+            }
+    }
+}
+
+/// An item whose row has no spots: where it lies is read while it scrolls.
+private struct MeasuredDissolveItem<Mirror: View>: ViewModifier {
+    let room: Double
+    let mirror: Mirror
+    @Environment(\.scrollDissolve) private var dissolve
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.stage) private var stage
+    @State private var inStrip = false
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let dissolve {
             let room = stage.px(room)
             content
                 .environment(\.dissolveMirrored, false)
@@ -350,20 +403,25 @@ private struct MirroredDissolveItem<Mirror: View>: ViewModifier {
 
 /// An item's dissolve from its row's spot (``ScrollSpot``): its place in the row's content and where the row shows it.
 private struct SpottedDissolve {
-    let dissolve: FadeDissolve
     let spot: ScrollSpot
     let place: CGRect
     /// Points of layer around the item, and points per device pixel.
     let room: Double
     let pixel: Double
 
-    /// The dissolve's passes where the item lies now (``ScrollSpot/offset``), nil outside the strips.
-    @MainActor var passes: (across: Shader, along: Shader, reach: Double)? {
-        guard spot.near else { return nil }
+    /// The row's fade and where the item, its layer's room counted, lies in the viewport now; nil outside the strips.
+    @MainActor private var now: (dissolve: FadeDissolve, from: Double, to: Double)? {
+        guard spot.near, let dissolve = spot.fade.dissolve else { return nil }
         let horizontal = dissolve.axis == .horizontal
         let offset = spot.offset - spot.shift
-        let from = Double(horizontal ? place.minX : place.minY) - room - offset
-        let to = Double(horizontal ? place.maxX : place.maxY) + room - offset
+        return (dissolve, Double(horizontal ? place.minX : place.minY) - room - offset, Double(horizontal ? place.maxX : place.maxY) + room - offset)
+    }
+
+    @MainActor var inStrip: Bool { now.map { $0.dissolve.dissolves(length: spot.viewport, from: $0.from, to: $0.to) } ?? false }
+
+    /// The dissolve's passes where the item lies now (``ScrollSpot/offset``), nil outside the strips.
+    @MainActor var passes: (across: Shader, along: Shader, reach: Double)? {
+        guard let (dissolve, from, to) = now else { return nil }
         return dissolve.passes(length: spot.viewport, origin: -from, pixel: pixel) { strip in to > strip.drawFrom && from < strip.drawTo }
     }
 }
@@ -375,10 +433,11 @@ private struct SpottedLive: ViewModifier {
     @Binding var inStrip: Bool
 
     func body(content: Content) -> some View {
+        let _ = BodyCount.note("strip")
         // Hidden and mirrored on the same state, so the switch is one frame for both (the dissolve is zero where a strip begins)
         content
             .opacity(inStrip ? 0 : 1)
-            .onChange(of: dissolve.passes != nil, initial: true) { _, now in inStrip = now }
+            .onChange(of: dissolve.inStrip, initial: true) { _, now in inStrip = now }
     }
 }
 

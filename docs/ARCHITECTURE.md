@@ -4019,9 +4019,13 @@ item; a view that reads `focused` itself is redrawn at every step), the covers a
 `ShellBackdrop`, so a new focused game's background redraws the backdrop alone.
 
 Home stays under Settings and the other pages ([Screens that stay](#screens-that-stay)) and is made again after a stream. Only the covers within
-`CoverBuild.near` places of the focused one are built with the screen;
-the others follow after its transition, one every 24 ms, the nearest first, or at once when they get the focus or come into view
-(`CoverSlot`). Each keeps its place from the start, and a step to a cover that is not there yet waits for it (`FocusModel.nextRow`).
+`CoverBuild.near` places of the focused one are built with the screen. The row builds the others (`RowSpots`): what a scroll shows at once, in every frame
+of it one more in its direction, as far ahead as there are covers in view, and all that are left one by one, the nearest first, while the row and the
+player's hands rest. Each keeps its place from the start, and a step to a cover that is not there yet waits for it (`FocusModel.nextRow`).
+
+A finger's scroll is heard of in every frame, unlike the focus's own glides. Then only the covers that lie in a faded strip, their focus look counted,
+are told where the row is (`ScrollSpot`); the others hear that they come into view or leave it. The row's fade, which changes with every frame
+near its ends, reaches them the same way (`SpotFade`) and not by the environment, at whose every change all of them would be drawn.
 
 While a direction is held (`HoldPace.holding`) nothing is looked up, decoded, blurred or laid out for the games passed: `HomeFollow`
 keeps the info block and the game background at the game the hold left, and quiet rounded bars stand in the places of the logo, the info

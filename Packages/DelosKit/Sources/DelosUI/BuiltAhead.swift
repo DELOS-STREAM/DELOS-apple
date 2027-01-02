@@ -12,8 +12,12 @@ enum PlayerRest {
 
     static func disturbed(at now: ContinuousClock.Instant = .now) { last = now }
 
-    /// How long he has to rest still; nil: he does.
-    static func left(now: ContinuousClock.Instant = .now) -> Duration? {
+    /// How long he has to rest still, [needed] in all; nil: he does.
+    static func left(of needed: Duration = needed, now: ContinuousClock.Instant = .now) -> Duration? {
+        #if os(iOS)
+        // A finger still scrolls
+        if RunLoop.main.currentMode == .tracking { disturbed(at: now) }
+        #endif
         let left = needed - (now - last)
         return left > .zero ? left : nil
     }
@@ -21,10 +25,6 @@ enum PlayerRest {
     /// Returns once he rests and a step may be made; false: the task has ended.
     static func wait() async -> Bool {
         while !Task.isCancelled {
-            #if os(iOS)
-            // A finger still scrolls
-            if RunLoop.main.currentMode == .tracking { disturbed() }
-            #endif
             guard let left = left() else { return true }
             try? await Task.sleep(for: left)
         }
@@ -76,7 +76,7 @@ struct SettingsAhead: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .task(id: covers) {
-                guard let covers, (try? await Task.sleep(for: .milliseconds(CoverBuild.delay(distance: covers) ?? CoverBuild.settle))) != nil,
+                guard let covers, (try? await Task.sleep(for: .milliseconds(CoverBuild.complete(count: covers)))) != nil,
                       await PlayerRest.wait() else { return }
                 router.navigator.restSettings()
             }
