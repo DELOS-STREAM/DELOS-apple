@@ -56,8 +56,9 @@ final class GeranosControls {
     private(set) var origin = CGPoint.zero
     /// The middle of their row at the top, points of the view: what else stands in that row shares it.
     private(set) var top: CGFloat = 0
-    /// Counts what changed the picture: the canvas draws again.
+    /// Counts what changed the picture: the canvas draws again. A finger that rests changes nothing (``redraw(anew:)``).
     private(set) var frame = 0
+    @ObservationIgnored private var drawn = Held()
     @ObservationIgnored var output: GeranosOutput
     @ObservationIgnored let playStation: Bool
     @ObservationIgnored private let console: Bool
@@ -151,7 +152,7 @@ final class GeranosControls {
         presence = next
         guard visible != was else { return }
         if still { entered = visible ? 1 : 0 }
-        frame &+= 1
+        redraw(anew: true)
         moved()
         wake()
     }
@@ -206,7 +207,7 @@ final class GeranosControls {
         shown = layout.controls.map { next.shown($0) ? 1 : 0 }
         placed = 0
         findPlaces()
-        frame &+= 1
+        redraw(anew: true)
         if entered != (visible ? 1 : 0) { wake() }
     }
 
@@ -232,7 +233,7 @@ final class GeranosControls {
         glided = glide && visible ? 0 : 1
         placed = 0
         findPlaces()
-        frame &+= 1
+        redraw(anew: true)
         wake()
     }
 
@@ -268,6 +269,34 @@ final class GeranosControls {
             + [box(layout.stickX, layout.stickY, stick)] + (layout.look ? [] : [box(layout.rightX, layout.rightY, stick)])
     }
 
+    // MARK: Drawing
+
+    /// What the fingers change of the picture: the controls that are down and those that stay down by themselves, a bit each, and the sticks.
+    private struct Held: Equatable {
+        var on = 0, latched = 0
+        var left: GeranosStick?, right: GeranosStick?
+    }
+
+    /// Whether [control] is drawn as pressed.
+    static func isOn(_ control: GeranosControl, _ touch: GeranosTouch) -> Bool {
+        touch.isDown(control.button) || (control.button == .more && touch.open) || (control.button == .touchpad && touch.padHeld)
+    }
+
+    /// Has the canvas draw again if a finger changed the picture, or [anew]: the controls moved, appear or go.
+    private func redraw(anew: Bool = false) {
+        var now = Held()
+        if let touch {
+            for (i, control) in touch.layout.controls.enumerated() {
+                if Self.isOn(control, touch) { now.on |= 1 << i }
+                if touch.isLatched(control.button) { now.latched |= 1 << i }
+            }
+            (now.left, now.right) = (touch.left, touch.right)
+        }
+        guard anew || now != drawn else { return }
+        drawn = now
+        frame &+= 1
+    }
+
     // MARK: Touches
 
     enum Phase: Sendable { case began, moved, ended, cancelled }
@@ -293,7 +322,7 @@ final class GeranosControls {
         // A press goes out with its touch, not with the next frame
         send()
         findPlaces()
-        frame &+= 1
+        redraw()
         wake()
         return true
     }
@@ -313,7 +342,7 @@ final class GeranosControls {
         touch?.reset()
         send()
         findPlaces()
-        frame &+= 1
+        redraw()
     }
 
     /// The stream or the preview is over.
@@ -364,7 +393,7 @@ final class GeranosControls {
             shown[i] += (goal - shown[i]) * min(seconds * Self.reveal, 1)
             if abs(goal - shown[i]) < 0.01 { shown[i] = goal }
         }
-        frame &+= 1
+        redraw(anew: moving)
         return touch.busy || moving
     }
 
@@ -535,7 +564,7 @@ struct GeranosCanvas: View {
         for (i, control) in touch.layout.controls.enumerated() {
             let shown = CGFloat(controls.shown[i]) * controls.entered
             guard shown > 0 else { continue }
-            let on = touch.isDown(control.button) || (control.button == .more && touch.open) || (control.button == .touchpad && touch.padHeld)
+            let on = GeranosControls.isOn(control, touch)
             let radius = CGFloat(spots[i].radius) * mm * (0.7 + 0.3 * shown) * (on ? 0.94 : 1)
             let center = CGPoint(x: CGFloat(spots[i].x) * mm, y: CGFloat(spots[i].y) * mm)
             var layer = g

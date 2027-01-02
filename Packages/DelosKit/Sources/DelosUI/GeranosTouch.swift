@@ -94,7 +94,7 @@ struct OwedTurn {
 
 /// An on-screen stick, lengths in mm (`GeranosStick`): [floating] ones appear under the thumb and follow it lazily, fixed ones
 /// stay at their home.
-struct GeranosStick {
+struct GeranosStick: Equatable {
     private var homeX: Float
     private var homeY: Float
     private let floating: Bool
