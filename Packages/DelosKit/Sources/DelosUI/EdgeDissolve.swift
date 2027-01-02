@@ -439,6 +439,7 @@ private struct DissolveCamera<Mirror: View>: View {
     let mirror: Mirror
     /// What the item is drawn with, its models too: a picture is made outside the interface.
     @Environment(\.self) private var surroundings
+    @Environment(Navigator.self) private var navigator: Navigator?
 
     private struct Key: Equatable {
         let look: AnyHashable?
@@ -452,17 +453,17 @@ private struct DissolveCamera<Mirror: View>: View {
             .onChange(of: Key(look: look, on: sigma > 0, scale: scale), initial: true) { old, now in
                 DissolveStudio.shared.withdraw(taken)
                 guard let look, now.on, taken.pictures(look) == nil || old.scale != now.scale else { return }
-                DissolveStudio.shared.request(taken, away: { [weak spot] in spot?.away ?? .max }) { [weak taken] in
+                DissolveStudio.shared.request(taken, rest: navigator?.playerRest, away: { spot.away }) {
                     // Glass in a picture has no backdrop: the plate it is elsewhere without one
                     let renderer = ImageRenderer(content: mirror.frame(width: size.width, height: size.height)
                         .environment(\.glassFlat, true).environment(\.self, surroundings))
                     renderer.scale = scale
-                    taken?.take(look, renderer.cgImage)
+                    taken.take(look, renderer.cgImage)
                     if spot.away <= ScrollSpot.ahead { spot.nears?() }
                 }
             }
             .onChange(of: sigma, initial: true) { _, sigma in
-                spot.nears = sigma > 0 ? { [weak taken] in taken?.make(upTo: sigma) } : nil
+                spot.nears = sigma > 0 ? { taken.make(upTo: sigma) } : nil
             }
             .onDisappear {
                 DissolveStudio.shared.withdraw(taken)

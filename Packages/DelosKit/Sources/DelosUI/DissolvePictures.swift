@@ -220,6 +220,8 @@ struct DissolvePicture: @unchecked Sendable {
     static let step = 48
 
     private struct Request {
+        /// When its player did something last; nil: nobody plays (a preview).
+        let rest: PlayerRest?
         /// How many covers it is from those in view.
         let away: () -> Int
         let take: () -> Void
@@ -239,16 +241,16 @@ struct DissolvePicture: @unchecked Sendable {
     }
 
     /// Has [owner]'s picture taken when it is the nearest's turn; a second request replaces the first.
-    func request(_ owner: AnyObject, away: @escaping () -> Int, take: @escaping () -> Void) {
-        requests[ObjectIdentifier(owner)] = Request(away: away, take: take)
+    func request(_ owner: AnyObject, rest: PlayerRest?, away: @escaping () -> Int, take: @escaping () -> Void) {
+        requests[ObjectIdentifier(owner)] = Request(rest: rest, away: away, take: take)
         guard worker == nil else { return }
         worker = Task {
             while !requests.isEmpty {
-                if let left = PlayerRest.left(of: Self.rest) {
+                guard let next = requests.min(by: { $0.value.away() < $1.value.away() }) else { break }
+                if let left = next.value.rest?.left(of: Self.rest) {
                     try? await Task.sleep(for: left)
                     continue
                 }
-                guard let next = requests.min(by: { $0.value.away() < $1.value.away() }) else { break }
                 requests[next.key] = nil
                 next.value.take()
                 try? await Task.sleep(for: .milliseconds(Self.step))

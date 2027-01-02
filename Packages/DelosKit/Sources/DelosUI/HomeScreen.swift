@@ -2777,7 +2777,7 @@ private struct Cover: View, Equatable {
     /// All that the cover is drawn from while nothing of it moves by itself: a picture of it then stands for it in the row's faded edges. Nil with
     /// the focus and until its look has left, with a context menu open, while its artwork loads or plays.
     private var look: AnyHashable? {
-        guard !focused, unfocused, !menuOpen, animation == nil, !art.artwork.isBusy(hostID: hostID, appID: app.id) else { return nil }
+        guard !focused, unfocused, !(visible && sight.menuOpen), animation == nil, !art.artwork.isBusy(hostID: hostID, appID: app.id) else { return nil }
         return Look(title: app.title, wide: wide, picture: shown.map(ObjectIdentifier.init), badge: badge, marks: marks, scale: geometry.scale,
                     stage: stage.scale, plate: colors.surface2)
     }
