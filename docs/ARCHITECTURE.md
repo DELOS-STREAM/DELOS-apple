@@ -3167,6 +3167,8 @@ each twice, and folded and measured every text on the main thread, again at ever
   nearest first, each before its turn in the entrance (the row's `entranceScope` is anchored). iPhone Duo and the Mac build them at once.
 - **The side menu stands in a view of its own**, and whether the shell covers the artwork is an object (`ShellArtCover`) that the players of
   artwork read: neither the root nor the library is drawn as it opens, closes or follows a finger.
+- **The stream menu's entrance draws no tile** (`DockClock`): only the modifiers that move and fade the dock's parts read the time. With the time
+  passed down, all eleven tiles were drawn at every frame of the entrance and the exit (iPhone simulator, debug build: about 17 ms a frame, now 7).
 - **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured,
   before its views and again after a change. A letter then only looks for bytes.
 - **Only the results around the view exist** (`RowWindow`): those in view and three more on each side, up to six that just left, and three
