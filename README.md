@@ -21,7 +21,7 @@
 
 </div>
 
-DELOS for Apple is a controller-first game streaming client for iPhone, iPad, Apple TV and Mac. It streams from a PC, built and tested with [Vibepollo](https://github.com/Nonary/Vibepollo) ([Apollo](https://github.com/ClassicOldSong/Apollo) and [Sunshine](https://github.com/LizardByte/Sunshine) use the same protocol and are expected to work; they are not tested yet), from a PlayStation 5 through Remote Play on the home network or, not yet tested on a console, over the internet, and from an XBOX console or the Game Pass cloud. DELOS has one version number on every system it runs on.
+DELOS for Apple is a controller-first game streaming client for iPhone, iPad, Apple TV and Mac. It streams from a PC, built and tested with [Vibepollo](https://github.com/Nonary/Vibepollo) ([Apollo](https://github.com/ClassicOldSong/Apollo) and [Sunshine](https://github.com/LizardByte/Sunshine) use the same protocol and are expected to work), from a PlayStation 5 through Remote Play, at home or over the internet, and from an XBOX console or the Game Pass cloud. DELOS has one version number on every system it runs on.
 
 > DELOS for Apple is made by the small DELOS team and tested on a few devices, mostly an iPad Pro and a Mac with Vibepollo on Windows and one PS5. Reports from other devices are welcome.
 
@@ -33,8 +33,8 @@ DELOS streams games from your PC, your PlayStation 5 or your XBOX to your iPhone
 
 | | Area | Details |
 |---|---|---|
-| 🖥️ | **Hosts** | [Vibepollo](https://github.com/Nonary/Vibepollo) (recommended, and the host DELOS is tested with, on Windows). [Apollo](https://github.com/ClassicOldSong/Apollo), [Sunshine](https://github.com/LizardByte/Sunshine) use the same protocol and are expected to work, but are not tested yet. |
-| 🎮 | **PlayStation** | A PlayStation 5 through Remote Play on the home network, with the DualSense's motion, touchpad, rumble, adaptive triggers and light bar, voice chat and gyro aiming. A PS4 and play over the internet are not tested on a console yet. |
+| 🖥️ | **Hosts** | [Vibepollo](https://github.com/Nonary/Vibepollo) (recommended, and the host DELOS is tested with, on Windows). [Apollo](https://github.com/ClassicOldSong/Apollo), [Sunshine](https://github.com/LizardByte/Sunshine) use the same protocol and are expected to work. |
+| 🎮 | **PlayStation** | A PlayStation 5 through Remote Play on the home network, with the DualSense's motion, touchpad, rumble, adaptive triggers and light bar, voice chat and gyro aiming. |
 | 🎮 | **XBOX** | An XBOX console of your Microsoft account, and games from the cloud with a Game Pass subscription. New in 1.8.0: played from a console and from the cloud on an iPad. |
 | 📱 | **Devices** | iPhone and iPad with iOS / iPadOS 18 or newer, Apple TV with tvOS 18 or newer, Mac with macOS 15 or newer. |
 | 🤖 | **Other systems** | [DELOS for Android](https://github.com/DELOS-STREAM/DELOS-android) (Android handhelds, phones, tablets and TVs) and [DELOS for Linux](https://github.com/DELOS-STREAM/DELOS-linux) (Steam Deck and Linux desktops) share the version number and most features. |
@@ -43,7 +43,7 @@ DELOS streams games from your PC, your PlayStation 5 or your XBOX to your iPhone
 
 | | Area | What you get |
 |---|---|---|
-| 🎮 | **PlayStation Remote Play** | Your PS5 next to your PCs: pair once with the console's PIN, then play in the same stream screen with the DualSense's motion, touchpad, rumble, adaptive triggers and light bar, voice chat and gyro aiming. Play over the internet through PSN, with a lower bitrate on mobile data, is not verified on a console yet. |
+| 🎮 | **PlayStation Remote Play** | Your PS5 next to your PCs: pair once with the console's PIN, then play in the same stream screen with the DualSense's motion, touchpad, rumble, adaptive triggers and light bar, voice chat and gyro aiming. Play over the internet through PSN, with a lower bitrate on mobile data. |
 | 🎮 | **XBOX and Game Pass** | Sign in with a code on Microsoft's page, then play from your console or, with a Game Pass subscription, straight from the cloud, in the same stream screen with the stream menu. The library shows the games you can play, what you played last and the hours your plan has left. XBOX sends H.264 video without HDR and stereo sound. |
 | 📚 | **Library** | A console-like shelf of your games with covers, backgrounds, logos and animated artwork from SteamGridDB, game info with trailers and screenshots, filters by genre, theme, HDR and length. Every screen works with a controller, the Siri Remote, touch, keyboard and mouse. On a 4:3 iPad the row of games stays at the bottom and the background fills the screen. |
 | 🔍 | **DELOS Pearl** | Our own upscaler, guided by Nacre 1.2, a small neural network trained by the DELOS team: it keeps edges, text and fine detail sharp while calming compression blocks and noise. Sharpen only and supersampling are there too. |
