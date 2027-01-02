@@ -50,6 +50,8 @@ extension Navigator {
 /// by itself (``SwiftUI/EnvironmentValues/covered``). What it did by being made again it does in ``SwiftUI/View/onScreenCovered(_:)`` and
 /// ``SwiftUI/View/screenTask(id:_:)``.
 ///
+/// It is in a graph of its own (``ScreenGraph``): unseen it costs the updates of the others nothing, and shown it is not charged for theirs.
+///
 /// Unseen, its views go after a memory warning, with another pose of iPhone Duo and while the library is [filling] (every picture that arrives
 /// would be drawn in covers nobody sees); it is then made again as it comes back. A screen that was never shown has views only if it is built
 /// [ahead], one ``AheadPart`` after the other while the player rests (``PlayerRest``).
@@ -77,7 +79,7 @@ struct KeptScreen<Content: View>: View, Equatable {
         let unseen = covered && (faded || !built)
         ZStack {
             if !covered || (built || ahead) && !(unseen && dropped) {
-                content()
+                ScreenGraph(content: content)
                     .environment(\.screenCovered, covered)
                     .environment(\.covered, unseen)
                     .environment(\.aheadParts, covered && !built ? parts : .max)
