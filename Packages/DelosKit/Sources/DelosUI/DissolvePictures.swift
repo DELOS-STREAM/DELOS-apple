@@ -418,7 +418,8 @@ struct DissolvePicture: @unchecked Sendable {
 
     /// The bands of a viewport under [place]'s fade that show some of the cover, from the leading edge on, each on whole pixels.
     static func slices(_ place: Place, levels: [DissolveLevels.Level], margin: Double) -> [Slice] {
-        let ramps = place.fade?.ramps(length: place.length) ?? (start: nil, end: nil)
+        // Without its blurs it passes the strips as its picture, under the row's fade alone
+        let ramps = levels.isEmpty ? (start: nil, end: nil) : place.fade?.ramps(length: place.length) ?? (start: nil, end: nil)
         func edge(_ x: Double) -> Double { (x / place.pixel).rounded() * place.pixel }
         var slices: [Slice] = []
         func add(_ from: Double, _ to: Double, _ level: Int?) {
@@ -483,7 +484,6 @@ struct DissolvePicture: @unchecked Sendable {
 
     private func draw(_ place: Place) {
         guard let pictures else { return }
-        // Without a blur yet the whole cover is as sharp as its picture: only a row that flies past gets there first
         let levels = pictures.blurred.isEmpty ? [] : pictures.levels, margin = (pictures.blurred.values.map(\.margin).max() ?? 0) * place.pixel
         let slices = Self.slices(place, levels: levels, margin: margin)
         CATransaction.begin()
