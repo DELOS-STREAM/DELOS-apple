@@ -49,6 +49,8 @@ extension EnvironmentValues {
 /// that keeps its proportions and grows along the axis with more room. In the dark theme the animated background is
 /// blended with "screen", so it lights the game background up instead of covering it; over a game background its base
 /// gradient fades to 12 %, and with "Match the app's colors" it takes on the game's three colors.
+///
+/// All of it is one picture (``BackdropPicture``), which ``AmbientRenderer`` draws in one pass into one opaque layer.
 struct Backdrop: View {
     let appearance: Appearance
     /// The game background to show (the library's focused game), nil elsewhere.
@@ -60,104 +62,152 @@ struct Backdrop: View {
     /// The light look (``LightLook``): the DELOS background is one still picture, drawn once and recoloured when what it shows changes
     /// (``AmbientMetalBackground/still``).
     var still = false
-    /// The backdrop lies in a layer effect, which cannot draw a view of its own (it shows SwiftUI's yellow placeholder for it): every
-    /// background is then drawn in SwiftUI, as the Metal one would be.
+    /// The backdrop lies in a layer effect, which cannot draw a view of its own (it shows SwiftUI's yellow placeholder for it): it is then
+    /// drawn in SwiftUI, without a game background, as Metal would draw it (``BackdropInEffect``).
     var inEffect = false
     /// The animated background is there; without it something else lies over the game background (the XBOX side's wave).
     var ambient = true
     @Environment(\.delosColors) private var colors
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.stage) private var stage
     @Environment(HomeArt.self) private var art
     @State private var start = Date.now
     @State private var tints = BackdropTintClock()
+    @State private var scene = HeroScene()
 
     var body: some View {
-        let heroOn = appearance.heroBackground && hero != nil && appearance.heroOpacity > 0
-        let matching = heroOn && appearance.matchGameColors && !colors.materialYou
-        let gameColors = matching ? hero.flatMap { art.gameColors($0.id) } : nil
-        // A game whose colors are not worked out yet keeps the previous game's, so nothing flashes in between
-        let pending = matching && !(hero.map { art.colorsKnown($0.id) } ?? true)
-        // The game background is larger than the screen (the tilt swings its margin into view): overlays, so it never
-        // makes the backdrop, and the screens over it, larger than the window. The game overview zooms and drifts all of
-        // it with its scroll (``OverviewDepth``)
+        let hero = appearance.heroBackground && appearance.heroOpacity > 0 && !inEffect ? hero : nil
         let reduced = appearance.reducedMotion || systemReduceMotion
+        // The theme color is under the layer until its first picture is there, and where the game overview has moved it away (``BackdropDepth``)
         colors.bg.color
             .overlay {
-                HeroLayer(art: heroOn ? hero : nil, blur: appearance.heroBlur, reduced: reduced || stillHero,
-                          animate: animate && heroOn)
-                    .opacity(heroOn ? Double(appearance.heroOpacity) / 100 : 0)
-                    .animation(Motion.fastOutSlowIn(800), value: heroOn)
-                    .modifier(OverviewDepth(reduced: reduced))
+                if inEffect {
+                    BackdropInEffect(kind: appearance.background, slow: systemReduceMotion, still: still, start: start, ambient: ambient)
+                } else {
+                    let background = ambient ? background(hero) : nil
+                    RestedBackground(background: background, rests: still && background?.patternShare == nil) { background in
+                        BackdropDepth(picture: picture(hero, background, tilts: !reduced && !stillHero), scene: scene, still: reduced)
+                    }
+                }
             }
             .overlay {
-                HeroFade(bg: colors.bg)
-                    .opacity(heroOn ? 1 : 0)
-                    .animation(Motion.fastOutSlowIn(800), value: heroOn)
-                    .modifier(OverviewDepth(reduced: reduced))
+                if let hero {
+                    HeroArt(art: hero, blur: appearance.heroBlur, reduced: reduced || stillHero, animate: animate, scene: scene)
+                        .id(HeroArt.key(hero))
+                        .transition(.identity)
+                }
             }
-            .overlay { if ambient { animated(gameColors: gameColors, pending: pending, heroActive: heroOn).modifier(OverviewDepth(reduced: reduced)) } }
-            .overlay { Vignette(scrim: colors.scrim.color) }
             .clipped()
             .ignoresSafeArea()
     }
 
-    private func animated(gameColors: GameColors?, pending: Bool, heroActive: Bool) -> some View {
-        let kind = appearance.background
-        if !inEffect, AmbientMetalBackground.draws(BackgroundStyle(kind)) {
-            let background = AmbientMetalBackground(colors: colors, style: BackgroundStyle(kind), gameColors: gameColors, pending: pending,
-                                                    heroActive: heroActive, slow: systemReduceMotion, start: start, tints: tints,
-                                                    paused: stillAmbient, still: still)
-            return AnyView(
-                Group {
-                    if still, background.patternShare == nil { RestedBackground(background: background) } else { background }
-                }
-                .blendMode(colors.dark ? .screen : .normal)
-                .allowsHitTesting(false))
+    private func background(_ hero: GameArt?) -> AmbientMetalBackground {
+        let matching = hero != nil && appearance.matchGameColors && !colors.materialYou
+        // A game whose colors are not worked out yet keeps the previous game's, so nothing flashes in between
+        let pending = matching && !(hero.map { art.colorsKnown($0.id) } ?? true)
+        return AmbientMetalBackground(colors: colors, style: BackgroundStyle(appearance.background),
+                                      gameColors: matching ? hero.flatMap { art.gameColors($0.id) } : nil, pending: pending, heroActive: hero != nil,
+                                      slow: systemReduceMotion, start: start, tints: tints, paused: stillAmbient, still: still)
+    }
+
+    private func picture(_ hero: GameArt?, _ background: AmbientMetalBackground?, tilts: Bool) -> BackdropPicture {
+        // The game background is larger than the screen: the tilt swings its margin into view
+        let area = HeroArea.of(stageWidth: stage.width, stageHeight: stage.height)
+        return BackdropPicture(bg: colors.bg, scrim: colors.scrim, ambient: background, hero: hero.map(HeroArt.key), heroOpacity: Double(appearance.heroOpacity) / 100,
+                               heroSize: CGSize(width: stage.px(area.width), height: stage.px(area.height)), tilts: tilts, duo: stage.duo != nil)
+    }
+}
+
+/// The game overview's depth on the background behind it (`BackdropDepth` of DELOS for Android): as the page scrolls, the
+/// whole background zooms by ``OverviewMotion/heroZoom(_:)`` and drifts up by ``OverviewMotion/heroDrift(_:)``; the
+/// overview's deeper render of the hero fades in over it with the same motion. Still with reduced motion.
+private struct BackdropDepth: View {
+    let picture: BackdropPicture
+    let scene: HeroScene
+    let still: Bool
+    @Environment(HomeArt.self) private var art
+
+    var body: some View { Moved(picture: picture, scene: scene, scroll: still ? 0 : art.overviewScroll) }
+
+    /// The picture is told of every step on the way back to 0 too, which SwiftUI animates.
+    private struct Moved: View, Animatable {
+        let picture: BackdropPicture
+        let scene: HeroScene
+        nonisolated var scroll: Double
+        @Environment(\.stage) private var stage
+
+        nonisolated var animatableData: Double {
+            get { scroll }
+            set { scroll = newValue }
         }
-        // Under a game background the animated one is a faint light: it repaints at 30 Hz at most
-        return AnyView(TimelineView(.ambient(fps: heroActive ? 30 : AmbientSchedule.rate, paused: stillAmbient || still || kind == .still && !heroActive)) { context in
+
+        var body: some View {
+            let zoom = OverviewMotion.heroZoom(scroll), drift = stage.px(OverviewMotion.heroDrift(scroll))
+            var picture = picture
+            (picture.zoom, picture.drift) = (zoom, drift)
+            return BackdropLayer(picture: picture, scene: scene)
+                .scaleEffect(zoom)
+                .offset(y: drift)
+                // Far down the page the drift uncovers a strip at the bottom
+                .background { if scroll > 0 { Vignette(scrim: picture.scrim.color) } }
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+/// The backdrop without a game background, all drawn by SwiftUI, for a layer effect over it (the welcome film): what Metal draws elsewhere.
+private struct BackdropInEffect: View {
+    let kind: BackgroundKind
+    let slow: Bool
+    let still: Bool
+    let start: Date
+    let ambient: Bool
+    @Environment(\.delosColors) private var colors
+
+    var body: some View {
+        ZStack {
+            if ambient { animated }
+            Vignette(scrim: colors.scrim.color)
+        }
+    }
+
+    private var animated: some View {
+        TimelineView(.ambient(paused: still || kind == .still)) { context in
             let _ = BodyCount.note("backdrop")
             // The prototype advances its clock by 0.016 per 60 Hz frame (0.96 per second); reduced motion slows it down
-            let t = still ? AmbientMetalBackground.stillTime : context.date.timeIntervalSince(start) * 0.96 * (systemReduceMotion ? 0.15 : 1)
-            let state = still ? tints.settle(target: gameColors, baseTarget: heroActive ? 0.12 : 1)
-                : tints.advance(to: context.date, target: gameColors, baseTarget: heroActive ? 0.12 : 1)
+            let t = still ? AmbientMetalBackground.stillTime : context.date.timeIntervalSince(start) * 0.96 * (slow ? 0.15 : 1)
             GeometryReader { proxy in
                 let (unit, canvas) = BackgroundParams.canvas(for: proxy.size)
-                let game = (gameColors != nil || pending) ? state.game : nil
-                let p = game.map { BackgroundParams(colors: colors, canvas: canvas, t: t, game: $0) }
-                    ?? BackgroundParams(colors: colors, canvas: canvas, t: t)
-                // Shell.kt:1124: a paused still background has no future tick to restore its opacity.
-                layer(p, kind: kind, unit: unit, size: proxy.size, baseAlpha: kind == .still && !heroActive ? 1 : state.baseAlpha)
+                layer(BackgroundParams(colors: colors, canvas: canvas, t: t), unit: unit, size: proxy.size)
                     .compositingGroup()
                     .blendMode(colors.dark ? .screen : .normal)
             }
-        })
+        }
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder
-    private func layer(_ p: BackgroundParams, kind: BackgroundKind, unit: Double, size: CGSize, baseAlpha: Double) -> some View {
+    private func layer(_ p: BackgroundParams, unit: Double, size: CGSize) -> some View {
         switch BackgroundStyle(kind) {
         case .still:
-            base(p).opacity(baseAlpha).animation(ThemeFade.runs ? Motion.fastOutSlowIn(Motion.theme) : nil, value: p.dark)
+            base(p)
         case .canvas:
             Canvas { context, _ in
                 context.scaleBy(x: unit, y: unit)
-                context.opacity = baseAlpha
                 context.fill(Path(CGRect(x: 0, y: 0, width: p.w, height: p.h)), with: .linearGradient(
                     Gradient(colors: baseColors(p)), startPoint: .zero, endPoint: CGPoint(x: 0, y: p.h)
                 ))
-                context.opacity = 1
                 CanvasBackgrounds.draw(kind, in: &context, p)
             }
         case .contour:
             ZStack {
-                base(p).opacity(baseAlpha)
+                base(p)
                 contour(p, unit: unit, size: size)
             }
         case let .shader(name):
             let (c1, c2, c3) = p.lights
             ZStack {
-                base(p).opacity(baseAlpha)
+                base(p)
                 Rectangle()
                     .colorEffect(
                         ShaderLibrary.bundle(.module)[dynamicMember: name](
@@ -208,31 +258,38 @@ struct Backdrop: View {
 
 /// The light look's still background whose colours do not come apart into three lights (``AmbientPattern/share(_:dark:)``): it is drawn
 /// again for a game, only once the focus has rested on the game (`Backdrop.kt · TvCanvasBackground`).
-private struct RestedBackground: View {
-    let background: AmbientMetalBackground
+private struct RestedBackground<Content: View>: View {
+    let background: AmbientMetalBackground?
+    /// It is such a background; any other is shown as it is.
+    let rests: Bool
+    let content: (AmbientMetalBackground?) -> Content
     @State private var shown: GameColors?
 
     private struct Key: Equatable {
         let colors: GameColors?
         let pending: Bool
+        let rests: Bool
     }
 
-    init(background: AmbientMetalBackground) {
-        self.background = background
-        _shown = State(initialValue: background.gameColors)
+    init(background: AmbientMetalBackground?, rests: Bool, @ViewBuilder content: @escaping (AmbientMetalBackground?) -> Content) {
+        (self.background, self.rests, self.content) = (background, rests, content)
+        _shown = State(initialValue: background?.gameColors)
     }
 
     var body: some View {
         var rested = background
-        rested.gameColors = shown
-        rested.pending = false
-        return rested.task(id: Key(colors: background.gameColors, pending: background.pending)) {
-            guard !background.pending, shown != background.gameColors else { return }
+        if rests {
+            rested?.gameColors = shown
+            rested?.pending = false
+        }
+        let pending = background?.pending == true, colors = background?.gameColors
+        return content(rested).task(id: Key(colors: colors, pending: pending, rests: rests)) {
+            guard rests, !pending, shown != colors else { return }
             if shown != nil {
                 try? await Task.sleep(for: .milliseconds(AmbientPattern.recolourAfter))
                 guard !Task.isCancelled else { return }
             }
-            shown = background.gameColors
+            shown = colors
         }
     }
 }
@@ -300,26 +357,14 @@ final class BackdropTintClock {
         tints.settle(target: target, baseTarget: baseTarget)
         return (tints.game, baseTarget)
     }
-}
 
-/// The game overview's depth on the background behind it (`BackdropDepth` of DELOS for Android): as the page scrolls, the
-/// whole background zooms by ``OverviewMotion/heroZoom(_:)`` and drifts up by ``OverviewMotion/heroDrift(_:)``; the
-/// overview's deeper render of the hero fades in over it with the same motion. Still with reduced motion.
-private struct OverviewDepth: ViewModifier {
-    let reduced: Bool
-    @Environment(HomeArt.self) private var art
-    @Environment(\.stage) private var stage
-
-    func body(content: Content) -> some View {
-        let scroll = reduced ? 0 : art.overviewScroll
-        content
-            .scaleEffect(OverviewMotion.heroZoom(scroll))
-            .offset(y: stage.px(OverviewMotion.heroDrift(scroll)))
-    }
+    /// The base gradient's opacity has arrived at [baseTarget].
+    func settled(baseTarget: Double) -> Bool { tints.baseAlpha.map { abs($0 - baseTarget) < 0.002 } ?? true }
 }
 
 /// The vignette over every background: radial-gradient(120% 90% at 50% 40%, transparent 55%, scrim 100%).
 /// Port of Android `ui/Backdrop.kt:286 · drawVignette` (same centre, radii and stops), drawn last as on Android (`Backdrop.kt:175`).
+/// The backdrop's pass draws it itself (`delosVignette`).
 struct Vignette: View {
     let scrim: Color
 
@@ -342,17 +387,19 @@ struct Vignette: View {
 
 /// The game background fades into the theme color at the bottom (from 42 % of the height) and on the left (to 38 % of
 /// the width), at 90 %, behind the texts.
-struct HeroFade: View {
-    let bg: RGBA
-    @Environment(\.stage) private var stage
-
+enum HeroFade {
+    /// Where the lower fade starts, and how much of the theme color both lay over at most.
+    static let lower = 0.42, strength = 0.9
     private static let leading = [(at: 0.0, share: 1.0), (at: 0.38, share: 0.0)]
     /// iPhone Duo's canvas (``Duo/backdrop``) has texts at the leading edge of both halves, the second one's past the middle.
     private static let duoLeading = [(at: 0.0, share: 0.9), (at: 0.3, share: 0.6), (at: 0.51, share: 0.42), (at: 0.85, share: 0.0)]
 
+    /// The fade at the leading edge: how much of the theme color at which place.
+    static func stops(duo: Bool) -> [(at: Double, share: Double)] { duo ? duoLeading : leading }
+
     /// How much of the theme color it lays over the point [x], [y] of the background (0 to 1).
     static func share(_ x: Double, _ y: Double, duo: Bool) -> Double {
-        0.9 * (1 - (1 - min(max((y - 0.42) / 0.58, 0), 1)) * (1 - gradient(duo ? duoLeading : leading, x)))
+        strength * (1 - (1 - min(max((y - lower) / (1 - lower), 0), 1)) * (1 - gradient(stops(duo: duo), x)))
     }
 
     /// The share of [stops] at [x].
@@ -362,105 +409,58 @@ struct HeroFade: View {
         let from = stops[next - 1], to = stops[next]
         return from.share + (to.share - from.share) * (x - from.at) / (to.at - from.at)
     }
-
-    var body: some View {
-        ZStack {
-            LinearGradient(stops: [.init(color: bg.opacity(0).color, location: 0.42), .init(color: bg.color, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-            LinearGradient(stops: (stage.duo == nil ? Self.leading : Self.duoLeading).map { .init(color: bg.opacity($0.share).color, location: $0.at) },
-                           startPoint: .leading, endPoint: .trailing)
-        }
-        .compositingGroup()
-        .bakedInLightLook()
-        .opacity(0.9)
-        .allowsHitTesting(false)
-    }
 }
 
-/// The game background with Android's 900 ms cross-fade from one game to the next.
-private struct HeroLayer: View {
-    let art: GameArt?
-    let blur: Int
-    let reduced: Bool
-    let animate: Bool
-
-    var body: some View {
-        ZStack {
-            if let art {
-                HeroArt(art: art, blur: blur, reduced: reduced, animate: animate)
-                    .id(art.id + (art.image.map { "\(ObjectIdentifier($0).hashValue)" } ?? "-") + (art.animation?.key ?? ""))
-                    .transition(.opacity)
-            }
-        }
-        // Always the size of the screen: a ZStack whose last child is leaving collapses to a point at the centre, and the
-        // fading hero was then drawn from there (a hard-edged block in the lower right while Settings opened)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(Motion.fastOutSlowIn(900), value: art)
-    }
-}
-
-/// One game's background (`HeroArt`): the rendered picture over the hero area, centred on the screen and tilted by the
-/// slow orbit; a game without an image shows its placeholder art, unblurred and still. An animated hero plays over its
+/// One game's background (`HeroArt`): what of it shows is decided here, and drawn by the backdrop's pass ([scene]). The rendered picture lies
+/// over the hero area, centred on the screen and tilted by the slow orbit; a game without an image shows its placeholder art, unblurred and
+/// still. An animated hero plays over its
 /// still first frame (``HeroLive``) once the game has stayed focused for ``AnimatedPlayback/heroDwell``, while [animate]
 /// allows it and motion is not reduced. When it stops while the hero stays (a portal opens, motion is reduced) it is held,
 /// paused on the frame it showed, and released after ``AnimatedPlayback/heroHold`` (the still first frame shows again).
-private struct HeroArt: View {
+struct HeroArt: View {
     let art: GameArt
     let blur: Int
     let reduced: Bool
     let animate: Bool
+    let scene: HeroScene
     @Environment(HomeArt.self) private var homeArt
     @Environment(\.stage) private var stage
-    @State private var rendered: CGImage?
+    @Environment(\.duo) private var duo
+    @Environment(\.displayScale) private var displayScale
     @State private var dwelled = false
     /// The animation is decoded and drawn.
     @State private var live = false
     @State private var released = false
-    /// The still under a shown animation fades out, and then leaves.
-    @State private var stillAlpha = 1.0
-    @State private var stillGone = false
+
+    /// One game with one picture; another picture of the same game cross-fades too.
+    static func key(_ art: GameArt) -> String {
+        art.id + (art.image.map { "\(ObjectIdentifier($0).hashValue)" } ?? "-") + (art.animation?.key ?? "")
+    }
 
     var body: some View {
-        let area = HeroArea.of(stageWidth: stage.width, stageHeight: stage.height)
+        let area = HeroArea.of(stageWidth: stage.width, stageHeight: stage.height), key = Self.key(art)
         let playing = art.image != nil && art.animation != nil && !reduced
             && AnimatedPlayback.heroMayPlay(animate: animate, dwelledMillis: dwelled ? AnimatedPlayback.heroDwell : 0)
         let held = live && !playing && !released && (!animate || reduced)
         // Decided in the update that adds or removes the animation, so the hero is never without both
         let liveOn = playing || held
-        let liveShown = live && liveOn
         Color.clear
             .overlay {
-                if art.image != nil {
-                    if !(liveShown && stillGone), let image = rendered ?? homeArt.cachedBackground(art, blur: blur, area: area) {
-                        Group {
-                            if reduced {
-                                Image(decorative: image, scale: 1)
-                                    .resizable()
-                                    .interpolation(.medium)
-                                    .frame(width: stage.px(area.width), height: stage.px(area.height))
-                                    .modifier(HeroTilt(reduced: reduced))
-                            } else {
-                                // The tilt played by Core Animation, off the main thread (``HeroTiltLayer``)
-                                HeroTiltLayer(image: image)
-                                    .frame(width: stage.px(area.width), height: stage.px(area.height))
-                            }
-                        }
-                        .opacity(liveShown ? stillAlpha : 1)
-                    }
-                    if liveOn, let image = art.image, let animation = art.animation {
-                        HeroLive(still: image, animation: animation, blur: blur, area: area, reduced: reduced, play: playing) { live = $0 }
-                    }
-                } else {
-                    PlaceholderArt(hue: art.hue, hue2: art.hue2, icon: art.icon, glyphSize: 1050, glyphRight: 84, glyphTop: -0.14, glyphAlpha: 0.14)
-                        .frame(width: stage.px(area.width), height: stage.px(area.height))
+                if liveOn, let image = art.image, let animation = art.animation {
+                    HeroLive(still: image, animation: animation, blur: blur, area: area, play: playing, key: key, scene: scene) { live = $0 }
                 }
             }
-            // The placeholder fades out diagonally over the screen (the rendered picture has the fade in it)
-            .modifier(PlaceholderFade(on: art.image == nil))
-            .clipped()
-            .task(id: "\(blur)/\(area.width)x\(area.height)") {
-                let picture = await homeArt.background(art, blur: blur, area: area, behindTexts: true)
-                if !Task.isCancelled { rendered = picture }
+            .allowsHitTesting(false)
+            .task(id: PictureKey(blur: art.image == nil ? 0 : blur, area: area, scale: art.image == nil ? stage.scale * displayScale : 0)) {
+                let picture: HeroPicture?
+                if art.image == nil {
+                    picture = await placeholder(area)
+                } else if let image = await homeArt.background(art, blur: blur, area: area, behindTexts: true) {
+                    picture = await HeroTextures.shared.picture(image)
+                } else {
+                    picture = nil
+                }
+                if !Task.isCancelled { scene.show(key, picture) }
             }
             // The animation starts only after the game has stayed in focus for a moment, so holding or tapping the D-pad does not
             // create and drop a decoder per step; losing the focus ends it at once
@@ -480,44 +480,68 @@ private struct HeroArt: View {
                     released = true
                 }
             }
-            // The still hero leaves once the animation has faded in over it (its soft diagonal edge must not show the first frame)
-            .task(id: liveShown) {
-                stillGone = false
-                guard liveShown else {
-                    stillAlpha = 1
-                    return
+            .onChange(of: liveOn) { _, now in
+                // Together, so the hero is never without both
+                if !now {
+                    scene.still(key, shows: true)
+                    scene.stop(key)
                 }
+            }
+            // The still hero leaves once the animation has faded in over it (its soft diagonal edge must not show the first frame)
+            .task(id: live && liveOn) {
+                guard live && liveOn else { return scene.still(key, shows: true) }
                 try? await Task.sleep(for: .milliseconds(Motion.fade))
                 guard !Task.isCancelled else { return }
-                withAnimation(Motion.fastOutSlowIn(Motion.fade)) { stillAlpha = 0 } completion: { stillGone = stillAlpha == 0 }
+                scene.still(key, shows: false)
             }
+    }
+
+    private struct PictureKey: Equatable {
+        let blur: Int
+        let area: HeroArea
+        /// Pixels per stage pixel of a placeholder; a rendered picture has a size of its own.
+        let scale: Double
     }
 
     private struct HoldKey: Equatable {
         let playing: Bool
         let live: Bool
     }
-}
 
-/// The diagonal fade of a placeholder background. A picture gets no mask at all: one that hides nothing is still a pass over the whole
-/// screen at every frame.
-private struct PlaceholderFade: ViewModifier {
-    let on: Bool
-
-    func body(content: Content) -> some View {
-        if on {
-            content.mask {
-                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.3), .init(color: .clear, location: 0.95)],
-                               startPoint: .topTrailing, endPoint: .bottomLeading)
-            }
-        } else {
-            content
+    /// The placeholder art as it lies on the screen, fading out diagonally over it (the rendered picture has the fade in it).
+    private func placeholder(_ area: HeroArea) async -> HeroPicture? {
+        let size = CGSize(width: stage.px(stage.width), height: stage.px(stage.height))
+        return await HeroTextures.shared.picture(named: "\(art.hue)/\(art.hue2)/\(art.icon)/\(size.width)x\(size.height)/\(stage.scale)@\(displayScale)") {
+            let renderer = ImageRenderer(content: HeroPlaceholder(art: art, area: area).frame(width: size.width, height: size.height)
+                .environment(\.stage, stage).environment(\.duo, duo))
+            renderer.scale = displayScale
+            return renderer.cgImage
         }
     }
 }
 
+/// A placeholder background, the size of the screen.
+struct HeroPlaceholder: View {
+    let art: GameArt
+    let area: HeroArea
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                PlaceholderArt(hue: art.hue, hue2: art.hue2, icon: art.icon, glyphSize: 1050, glyphRight: 84, glyphTop: -0.14, glyphAlpha: 0.14)
+                    .frame(width: stage.px(area.width), height: stage.px(area.height))
+            }
+            .mask {
+                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.3), .init(color: .clear, location: 0.95)],
+                               startPoint: .topTrailing, endPoint: .bottomLeading)
+            }
+            .clipped()
+    }
+}
+
 /// The playing animated game background (`HeroLive`): each frame is decoded and rendered exactly like the still one
-/// (``HeroFrameRender``), then drawn over the hero area with the same tilt. It loops without a jump (``LoopedAnimation``),
+/// (``HeroFrameRender``), then drawn over the hero area with the same tilt ([scene]). It loops without a jump (``LoopedAnimation``),
 /// fades in over the still once decoded, and exists while composed; [play] false pauses it on the frame it shows (the
 /// caller removes it to release it), and it plays its newest pass from the start when [play] or the app's foreground
 /// comes back.
@@ -526,94 +550,34 @@ private struct HeroLive: View {
     let animation: AnimatedSource
     let blur: Int
     let area: HeroArea
-    let reduced: Bool
     let play: Bool
+    let key: String
+    let scene: HeroScene
     let onLive: (Bool) -> Void
-    @Environment(\.stage) private var stage
     @Environment(\.scenePhase) private var scenePhase
     @State private var looped: LoopedAnimation?
-    @State private var shown = false
 
     var body: some View {
         let running = play && scenePhase == .active
-        ZStack {
-            if let looped, !reduced {
-                // Frames and tilt played outside SwiftUI (``HeroTiltLayer``)
-                HeroTiltLayer(looped: looped, paused: !running)
-                    .frame(width: stage.px(area.width), height: stage.px(area.height))
-                    .opacity(shown ? 1 : 0)
-            } else if let looped {
-                TimelineView(.ambient(paused: !running)) { context in
-                    let frame = looped.frame(at: context.date)
-                    ZStack {
-                        Image(decorative: frame.bottom, scale: 1).resizable().interpolation(.medium)
-                        if let top = frame.top {
-                            Image(decorative: top, scale: 1).resizable().interpolation(.medium).opacity(frame.mix)
-                        }
-                    }
-                    .frame(width: stage.px(area.width), height: stage.px(area.height))
-                    .modifier(HeroTilt(reduced: reduced))
-                }
-                .opacity(shown ? 1 : 0)
+        Color.clear
+            .task(id: "\(animation.key)/\(blur)/\(area.width)x\(area.height)") {
+                looped = nil
+                scene.stop(key)
+                onLive(false)
+                let (still, blur, area) = (still, blur, area)
+                let prepare = Task.detached(priority: .userInitiated) { HeroFrameRender(still: still, blur: blur, area: area) }
+                guard let render = await prepare.value, !Task.isCancelled,
+                      let loaded = await LoopedAnimation.load(animation.data, label: animation.key, maxWidth: render.decodeWidth,
+                                                              render: render.frame),
+                      !Task.isCancelled else { return }
+                looped = loaded
+                scene.play(key, loaded)
+                onLive(true)
             }
-        }
-        .task(id: "\(animation.key)/\(blur)/\(area.width)x\(area.height)") {
-            shown = false
-            looped = nil
-            onLive(false)
-            let (still, blur, area) = (still, blur, area)
-            let prepare = Task.detached(priority: .userInitiated) { HeroFrameRender(still: still, blur: blur, area: area) }
-            guard let render = await prepare.value, !Task.isCancelled,
-                  let loaded = await LoopedAnimation.load(animation.data, label: animation.key, maxWidth: render.decodeWidth,
-                                                          render: render.frame),
-                  !Task.isCancelled else { return }
-            looped = loaded
-            onLive(true)
-            withAnimation(Motion.fadeIn) { shown = true }
-        }
-        .onChange(of: running) { _, now in if now { looped?.restart() } }
-        .onDisappear { onLive(false) }
-    }
-}
-
-/// The very slow tilt of the game background (`heroTilt`): the plane's normal orbits 15° around the centre once in
-/// 25 s, seen through a camera 2.2 times the plane's longer side away, scaled by ``HeroMotion/overscan`` so the area
-/// covers the screen at every phase. The phase is a function of the clock, so a new game's background is in the same
-/// pose. Off with reduced motion.
-private struct HeroTilt: ViewModifier {
-    let reduced: Bool
-
-    func body(content: Content) -> some View {
-        if reduced {
-            content
-        } else {
-            TimelineView(.ambient()) { context in
-                content.modifier(HeroTiltEffect(turn: HeroMotion.turn(at: context.date.timeIntervalSinceReferenceDate)))
+            .onChange(of: running, initial: true) { _, now in
+                if now { looped?.restart() }
+                scene.hold(key, !now)
             }
-        }
-    }
-}
-
-private struct HeroTiltEffect: GeometryEffect {
-    var turn: Double
-
-    var animatableData: Double {
-        get { turn }
-        set { turn = newValue }
-    }
-
-    func effectValue(size: CGSize) -> ProjectionTransform {
-        let pitch = HeroMotion.pitch(turn, reduced: false) * .pi / 180
-        let yaw = HeroMotion.yaw(turn, reduced: false) * .pi / 180
-        let camera = max(size.width, size.height) * HeroMotion.cameraDistanceFactor
-        var perspective = CATransform3DIdentity
-        perspective.m34 = -1 / camera
-        var t = CATransform3DMakeTranslation(-size.width / 2, -size.height / 2, 0)
-        t = CATransform3DConcat(t, CATransform3DMakeScale(HeroMotion.overscan, HeroMotion.overscan, 1))
-        t = CATransform3DConcat(t, CATransform3DMakeRotation(yaw, 0, 1, 0))
-        t = CATransform3DConcat(t, CATransform3DMakeRotation(pitch, 1, 0, 0))
-        t = CATransform3DConcat(t, perspective)
-        t = CATransform3DConcat(t, CATransform3DMakeTranslation(size.width / 2, size.height / 2, 0))
-        return ProjectionTransform(t)
+            .onDisappear { onLive(false) }
     }
 }

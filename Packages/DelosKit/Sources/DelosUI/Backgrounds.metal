@@ -225,5 +225,5 @@ fragment half4 delosAmbientLights(AmbientLightsIn in [[stage_in]], constant floa
         case 4: lights = delosBokeh(point, half4(0.0), unit, res, t, c1, c2, c3, glow); break;
         default: lights = delosOrbit(point, half4(0.0), unit, res, t, c1, c2, c3, glow); break;
     }
-    return half4(lightsBlend(float4(lights), lightsBase(u, point), u[7] > 0.5));
+    return half4(lightsBlend(float4(lights), lightsBase(u, point), u[7] > 0.5) * u[15]);
 }
