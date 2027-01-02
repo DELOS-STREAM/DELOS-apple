@@ -24,7 +24,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
     private let perf: StreamPerf?
     /// The stream test's records of the frames; nil for every other stream.
     private let probe: StreamTestProbe?
-    /// A console's 16-bit frame index unwrapped for StreamPerf's gap count: the last index and the wraps so far.
+    /// A console's 16-bit frame index unwrapped for the gaps in the count: the last index and the wraps so far.
     private var consoleIndex: (last: Int, wraps: Int)?
     /// The bitrate the stream was configured with (kilobits per second): DELOS Pearl's bit-rate input until the first frame.
     private let configuredBitrateKbps = Atomic(0)
@@ -248,15 +248,13 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
             threadRaised = true
         }
         let started = perf == nil ? 0 : DispatchTime.now().uptimeNanoseconds
-        if let perf {
-            let index = frameNumber & 0xFFFF
-            var wraps = consoleIndex?.wraps ?? 0
-            if let last = consoleIndex?.last, index < last, last - index > 0x8000 { wraps += 1 }
-            consoleIndex = (index, wraps)
-            perf.received(frameNumber: wraps << 16 | index, bytes: frame.count, firstPacketUs: receiveTimeUs,
-                          completeUs: started / 1000, hostTimeUs: hostTimeUs)
-        }
-        statistics.record(frameNumber: UInt32(truncatingIfNeeded: frameNumber), bytes: frame.count, hostLatencyTenths: 0, hdr: hdr,
+        let index = frameNumber & 0xFFFF
+        var wraps = consoleIndex?.wraps ?? 0
+        if let last = consoleIndex?.last, index < last, last - index > 0x8000 { wraps += 1 }
+        consoleIndex = (index, wraps)
+        let number = wraps << 16 | index
+        perf?.received(frameNumber: number, bytes: frame.count, firstPacketUs: receiveTimeUs, completeUs: started / 1000, hostTimeUs: hostTimeUs)
+        statistics.record(frameNumber: UInt32(truncatingIfNeeded: number), bytes: frame.count, hostLatencyTenths: 0, hdr: hdr,
                           completeUs: DispatchTime.now().uptimeNanoseconds / 1000)
         pearlQuality?.add(frameNumber: frameNumber, bytes: frame.count)
         readQp(frame, ptsUs: hostTimeUs)
