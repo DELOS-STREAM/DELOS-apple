@@ -35,7 +35,7 @@ DELOS streams games from your PC, your PlayStation 5 or your XBOX to your iPhone
 |---|---|---|
 | 🖥️ | **Hosts** | [Vibepollo](https://github.com/Nonary/Vibepollo) (recommended, and the host DELOS is tested with, on Windows). [Apollo](https://github.com/ClassicOldSong/Apollo), [Sunshine](https://github.com/LizardByte/Sunshine) use the same protocol and are expected to work, but are not tested yet. |
 | 🎮 | **PlayStation** | A PlayStation 5 through Remote Play on the home network, with the DualSense's motion, touchpad, rumble, adaptive triggers and light bar, voice chat and gyro aiming. A PS4 and play over the internet are not tested on a console yet. |
-| 🎮 | **XBOX** | An XBOX console of your Microsoft account, and games from the cloud with a Game Pass subscription. New in 1.8.0: a cloud game was played on an iPad; a stream from a console is not tested on an Apple device yet. |
+| 🎮 | **XBOX** | An XBOX console of your Microsoft account, and games from the cloud with a Game Pass subscription. New in 1.8.0: played from a console and from the cloud on an iPad. |
 | 📱 | **Devices** | iPhone and iPad with iOS / iPadOS 18 or newer, Apple TV with tvOS 18 or newer, Mac with macOS 15 or newer. |
 | 🤖 | **Other systems** | [DELOS for Android](https://github.com/DELOS-STREAM/DELOS-android) (Android handhelds, phones, tablets and TVs) and [DELOS for Linux](https://github.com/DELOS-STREAM/DELOS-linux) (Steam Deck and Linux desktops) share the version number and most features. |
 
