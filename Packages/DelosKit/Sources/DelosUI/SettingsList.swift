@@ -351,7 +351,10 @@ struct SettingsListScroll: ViewModifier {
             .environment(\.settingsListTravel, rowCarriesHelp ? travel : nil)
             // A row whose dissolve is switched on is not drawn for two or three frames: here rows move into the faded edge at every step
             .environment(\.dissolveStays, rowCarriesHelp && !DuoTravel.shared.travelling)
-            .onDisappear { focus.setUnreachable(nil) }
+            .onDisappear {
+                focus.setUnreachable(nil)
+                GpuFitRunner.shared.playerScrolls = false
+            }
             // A list that opens on a row further down goes to it once the row stands open
             .onAppear {
                 guard duo != nil else { return }
@@ -369,7 +372,11 @@ struct SettingsListScroll: ViewModifier {
             // The rows' layout moved the scroll view: SwiftUI's position learns it, else a later jump to the one it last had would do nothing
             .onChange(of: travel.distance) { position.scrollTo(y: travel.offset) }
             // The player scrolls (a finger, the trackpad, a wheel): a later focus is judged from where the list is then
-            .onScrollPhaseChange { [state] _, phase in if ScrollGlide.isPlayers(phase) { state.goal = nil; state.follows = false; travel.playerScrolls() } }
+            .onScrollPhaseChange { [state] _, phase in
+                let players = ScrollGlide.isPlayers(phase)
+                GpuFitRunner.shared.playerScrolls = players
+                if players { state.goal = nil; state.follows = false; travel.playerScrolls() }
+            }
             .onChange(of: resetKey) { _, _ in
                 state.goal = nil
                 if rowCarriesHelp {

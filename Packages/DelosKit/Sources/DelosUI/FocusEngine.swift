@@ -1069,7 +1069,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             // Every item's press, the same squeeze whatever its own focus look (docs/ARCHITECTURE.md, "Press and hover")
             .pressLook(pressed)
             // In a scroll view's faded edge the item dissolves (``EdgeDissolve``)
-            .edgeDissolveItem(room: EdgeDissolve.focusRoom, sight: list?.sight(AnyHashable(id)))
+            .edgeDissolveItem(room: list == nil ? EdgeDissolve.focusRoom : SettingsRowsRoom.layer, sight: list?.sight(AnyHashable(id)))
             // In an anchored row the frame is the row content's (``RowAnchor/content()``): it does not move while the row glides.
             // A global frame here made every cover of the dashboard report on every frame of a glide, and SwiftUI's graph took
             // the whole main thread (#102: the row stuttered on the Mac only while it scrolled)

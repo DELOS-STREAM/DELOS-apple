@@ -31,6 +31,7 @@ struct GameSettingsScreen: View {
     @Environment(HostStore.self) private var hosts
     @State private var model: GameSettingsModel
     @State private var popup: RowPopupState?
+    @State private var gpuFit = GpuFitAsk()
     /// Where the popover's row went while it is open; nil: nowhere yet.
     @State private var popupFrame: CGRect?
     @State private var screenPlace = ScreenPlace()
@@ -195,7 +196,7 @@ struct GameSettingsScreen: View {
         .coordinateSpace(.named(Self.space))
         .tells(screenPlace)
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of the app's settings are measured in the background
-        .task(id: model.form.gpuSize) { await GpuFitRunner.shared.measure(model.form.gpuSize) }
+        .task(id: model.form.gpuSize) { await gpuFit.measure(model.form.gpuSize) }
         // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; GameSettingsScreen.kt:211-212)
         .onChange(of: model.form.gpuVerdict, initial: true) { _, verdict in if let verdict { model.turnOffWhatDoesNotFit(verdict) } }
         .wavesStill(under: popup != nil)
