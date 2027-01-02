@@ -129,9 +129,7 @@ package final class XboxConnection: @unchecked Sendable {
     private var toldMinutes: Int64 = -1
     private var poor = false
     private var quiet = 0
-    /// Seconds in which whole pictures came and the decoder gave none back.
-    private var stuck = 0
-    private var decodedBefore = 0
+    private var still = XboxStandstill()
 
     /// `mode`: the picture this device may get, which may be less than the player's setting. `metered`: the network costs by the byte
     /// (``DelosCore/NetworkPath``).
@@ -314,9 +312,9 @@ package final class XboxConnection: @unchecked Sendable {
     }
 
     private func everySecond(_ second: XboxSecond) throws(XboxException) {
-        let (before, started, run) = state.withLock { state in
+        let (before, started, run, video) = state.withLock { state in
             defer { state.last = second }
-            return (state.last.map { $0.packetsTotal + $0.audioPacketsTotal }, state.started, state.run)
+            return (state.last.map { $0.packetsTotal + $0.audioPacketsTotal }, state.started, state.run, state.video)
         }
         quiet = before == second.packetsTotal + second.audioPacketsTotal ? quiet + 1 : 0
         let counters = parts.counters()
@@ -329,9 +327,10 @@ package final class XboxConnection: @unchecked Sendable {
             let waited = state.withLock { $0.waited += 1; return $0.waited }
             if waited >= Self.firstPictureSeconds { throw XboxException(.timedOut, "first picture") }
         } else if let counters {
-            stuck = counters.decoded > decodedBefore ? 0 : second.frames > 0 ? stuck + 1 : stuck
-            decodedBefore = counters.decoded
-            if stuck >= Self.stuckSeconds { throw XboxException(.decoder, XboxVideo.stage, nil, "stands_still") }
+            let (given, busy) = video?.progress ?? (0, false)
+            if let failure = still.second(frames: second.frames, given: given, busy: busy, decoded: counters.decoded) {
+                throw XboxException(failure, XboxVideo.stage, nil, "stands_still")
+            }
         }
         if started, (quiet >= Self.poorSeconds) != poor {
             poor.toggle()
@@ -434,8 +433,6 @@ package final class XboxConnection: @unchecked Sendable {
     private static let poorSeconds = 3
     /// Protocol, 10.
     private static let firstPictureSeconds = 15
-    /// Longer than any keyframe was waited for on a connection that still plays.
-    private static let stuckSeconds = 10
 
     /// The page of the XBOX side that explains `e`; nil: the general one of a stream that failed.
     static func problem(of e: XboxException, started: Bool, cloud: Bool) -> XboxProblem? {
