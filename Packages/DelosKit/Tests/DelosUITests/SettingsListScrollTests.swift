@@ -101,6 +101,7 @@ import Testing
             let was = shell.focused
             shell.press(.down)
             try #require(shell.focused != was)
+            await layout(shell)
         }
         await layout(shell)
         shell.press(.down)

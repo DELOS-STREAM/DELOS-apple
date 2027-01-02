@@ -195,13 +195,13 @@ final class PacedRows {
 
     var whole: Bool { count == .max }
 
-    /// How many of [total] rows are made now: also those through the focused one at [through], asked for only while rows are missing: the finished
+    /// How many of [total] rows are made now: also those through the one after the focused row at [through], asked for only while rows are missing: the finished
     /// list does not follow the focus.
     func built(total: Int, through: () -> Int?) -> Int {
         if count >= total { return total }
         // Nothing of it is asked for yet
         if count == 0 { return 0 }
-        return min(total, max(count, through().map { $0 + 1 + (turned ? Self.seen : 0) } ?? 0))
+        return min(total, max(count, through().map { $0 + 2 + (turned ? Self.seen : 0) } ?? 0))
     }
 
     /// The list is seen: its focused row is there from now on.

@@ -325,7 +325,10 @@ private struct PageContent: View {
             guard (try? await Task.sleep(for: .milliseconds(8))) != nil else { return }
             page.helps = true
         }
-        await page.paced.grow(total: input.paged.shown.count, ahead: seen ? nil : player, full: { page.frames.full }, holds: { turn.turning && !page.frames.scrolled })
+        await page.paced.grow(total: input.paged.shown.count, ahead: seen ? nil : player, full: { page.frames.full }, holds: {
+            // Until the player goes on from where the tab opened
+            turn.turning && !page.frames.scrolled && focus.focused == input.paged.shown.first.map { AnyHashable($0.id) }
+        })
         if !page.helps, await player.wait() { page.helps = true }
     }
 
