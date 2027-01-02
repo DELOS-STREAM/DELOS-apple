@@ -127,9 +127,9 @@ struct DissolvePicture: @unchecked Sendable {
         }
     }
 
-    /// [picture] in all of [levels]. Call off the main thread.
-    @concurrent static func blurred(_ picture: CGImage, levels: [DissolveLevels.Level]) async -> [DissolvePicture] {
-        guard let last = levels.last else { return [] }
+    /// [picture] in those of [levels] at [places], by place. Call off the main thread.
+    @concurrent static func blurred(_ picture: CGImage, levels: [DissolveLevels.Level], places: Set<Int>) async -> [Int: DissolvePicture] {
+        guard let last = levels.last else { return [:] }
         // Room for the widest kernel, whole in every smaller size
         func whole(_ value: Double) -> Int { Int((value / 8).rounded(.up)) * 8 }
         let margin = whole(EdgeDissolve.reach * last.sigma + 1)
@@ -143,9 +143,9 @@ struct DissolvePicture: @unchecked Sendable {
         vDSP_vfltu8(bytes, 1, &base.values, 1, vDSP_Length(bytes.count))
         // What [base] is blurred by already, and how much smaller than the screen it is
         var done = 0.0, factor = 1
-        var pictures: [DissolvePicture] = []
-        for level in levels {
-            guard !Task.isCancelled else { return [] }
+        var pictures: [Int: DissolvePicture] = [:]
+        for (place, level) in levels.enumerated() where places.contains(place) {
+            guard !Task.isCancelled else { return [:] }
             while factor < level.factor {
                 // Enough blur that the smaller size loses nothing, then the mean of four, a little blur of its own
                 let before = Double(factor) * 2
@@ -157,10 +157,31 @@ struct DissolvePicture: @unchecked Sendable {
             let more = (level.sigma * level.sigma - done * done).squareRoot() / Double(factor)
             // Each keeps the room its own blur needs
             let room = min(Int((EdgeDissolve.reach * level.sigma / Double(factor)).rounded(.up)) + 1, margin / factor)
-            guard let image = base.blurred(more).image(cut: margin / factor - room) else { return [] }
-            pictures.append(DissolvePicture(image: image, size: CGSize(width: image.width * factor, height: image.height * factor), margin: Double(room * factor)))
+            guard let image = base.blurred(more).image(cut: margin / factor - room) else { return [:] }
+            pictures[place] = DissolvePicture(image: image, size: CGSize(width: image.width * factor, height: image.height * factor), margin: Double(room * factor))
         }
         return pictures
+    }
+
+    /// [frame] of a cover's animation as the cover shows it without the focus: cropped to fill it, in its [tone], in the shape of [picture].
+    @concurrent static func still(_ frame: CGImage, like picture: CGImage, tone: (saturation: Double, brightness: Double)) async -> CGImage? {
+        let (width, height) = (picture.width, picture.height)
+        guard var bitmap = Bitmap(width: width, height: height) else { return nil }
+        let scale = max(Double(width) / Double(frame.width), Double(height) / Double(frame.height))
+        let w = Double(frame.width) * scale, h = Double(frame.height) * scale
+        bitmap.draw(frame, in: CGRect(x: (Double(width) - w) / 2, y: (Double(height) - h) / 2, width: w, height: h))
+        bitmap.saturate(tone.saturation)
+        guard let toned = bitmap.image(), let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                                                                  bitmapInfo: order) else { return nil }
+        let all = CGRect(x: 0, y: 0, width: width, height: height)
+        context.draw(toned, in: all)
+        context.setBlendMode(.multiply)
+        context.setFillColor(CGColor(gray: tone.brightness, alpha: 1))
+        context.fill(all)
+        // Opaque where the picture is, its corners cut
+        context.setBlendMode(.destinationIn)
+        context.draw(picture, in: all)
+        return context.makeImage()
     }
 
     /// The picture as it is.
@@ -173,57 +194,75 @@ struct DissolvePicture: @unchecked Sendable {
 @MainActor final class DissolvePictures {
     let sharp: DissolvePicture
     private(set) var levels: [DissolveLevels.Level] = []
-    /// One for each of ``levels`` once they are made.
-    private(set) var blurred: [DissolvePicture] = []
+    /// By the place in ``levels``, once they are made.
+    private(set) var blurred: [Int: DissolvePicture] = [:]
     /// What draws them, told when there are more.
     var changed: () -> Void = {}
     private var making: Task<Void, Never>?
+    private var wanted: Set<Int> = []
     /// The cover is near an end of the row: its blurs stay.
-    private(set) var near = false
+    fileprivate(set) var near = false
     /// What ``blurred`` takes, bytes.
-    private(set) var bytes = 0
+    fileprivate(set) var bytes = 0
 
     init(_ image: CGImage) { sharp = DissolvePicture(sharp: image) }
 
-    /// The cover comes near an end of the row, where its blurs go up to σ [most] pixels, or leaves it. They are made if they are not there.
-    func show(near: Bool, upTo most: Double) {
-        self.near = near
-        guard near else { return }
-        let wanted = DissolveLevels.upTo(most)
-        if wanted != levels {
+    /// The small pictures of the strong blurs, which every cover keeps, and the large ones of the weak blurs, which only those near an end have.
+    private func places(fine: Bool) -> Set<Int> { Set(levels.indices.filter { fine || levels[$0].factor > 1 }) }
+
+    /// Makes the blurs up to σ [most] pixels that are not there or on their way, the weak ones only if [fine]. Returns whether any begins.
+    func make(fine: Bool, upTo most: Double) -> Bool {
+        let now = DissolveLevels.upTo(most)
+        if now != levels {
             drop()
-            levels = wanted
+            levels = now
         }
-        make()
+        wanted.formUnion(places(fine: fine))
+        return work()
     }
 
-    /// Makes the blurs unless they are there or on their way: after a memory warning what is in sight asks again.
-    func make() {
-        guard making == nil, !levels.isEmpty else { return }
-        guard blurred.isEmpty else { return DissolveStudio.shared.used(self) }
+    private func work() -> Bool {
+        let missing = wanted.subtracting(blurred.keys)
+        guard making == nil, !missing.isEmpty else { return false }
         let picture = sharp.image, levels = levels
         making = Task { [weak self] in
-            let made = await Task.detached(priority: .userInitiated) { await DissolvePicture.blurred(picture, levels: levels) }.value
+            let made = await Task.detached(priority: .utility) { await DissolvePicture.blurred(picture, levels: levels, places: missing) }.value
             guard let self, !Task.isCancelled else { return }
             making = nil
-            blurred = made
-            bytes = made.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
+            // One that cannot be made is not asked for again
+            wanted.subtract(missing)
+            blurred.merge(made) { $1 }
+            bytes += made.values.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
             DissolveStudio.shared.used(self)
             changed()
+            _ = work()
         }
+        return true
     }
 
-    func drop() {
+    /// The blurs on their way are there.
+    func finish() async { while let making { await making.value } }
+
+    /// What stands for the blur at [place]: itself, or the one nearest to it, or the picture as it is.
+    func picture(_ place: Int) -> DissolvePicture {
+        if let there = blurred[place] { return there }
+        guard let near = blurred.keys.min(by: { abs($0 - place) < abs($1 - place) }), abs(near - place) <= place + 1 else { return sharp }
+        return blurred[near] ?? sharp
+    }
+
+    fileprivate func drop(fineOnly: Bool = false) {
         making?.cancel()
-        (making, blurred, bytes) = (nil, [], 0)
+        (making, wanted) = (nil, [])
+        blurred = fineOnly ? blurred.filter { levels[$0.key].factor > 1 } : [:]
+        bytes = blurred.values.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
     }
 }
 
-/// Takes the covers' pictures one by one while the player rests, and keeps the blurs of the last ones used.
+/// Takes the covers' pictures one by one while the player rests, and keeps their blurs.
 @MainActor final class DissolveStudio {
     static let shared = DissolveStudio()
-    /// The blurs of all covers together, bytes: more than the covers near both ends of an iPhone's or an iPad's row have.
-    static let limit = 96 * 1024 * 1024
+    /// The blurs of all covers together, bytes.
+    static let limit = 128 * 1024 * 1024
     /// How long the player has to rest: the glide of his last step has ended.
     static let rest = Duration.milliseconds(1000)
     /// Between two covers, ms: several frames in which the display has the main thread for itself.
@@ -234,12 +273,12 @@ struct DissolvePicture: @unchecked Sendable {
         let rest: PlayerRest?
         /// How many covers it is from those in view.
         let away: () -> Int
-        let take: () -> Void
+        let take: () async -> Void
     }
 
     private var requests: [ObjectIdentifier: Request] = [:]
     private var worker: Task<Void, Never>?
-    /// The blurs, the one used last at the end.
+    /// The covers with blurs, the one that came near an end last at the end.
     private var recent: [DissolvePictures] = []
     private var warning: MemoryWarning?
 
@@ -251,7 +290,7 @@ struct DissolvePicture: @unchecked Sendable {
     }
 
     /// Has [owner]'s picture taken when it is the nearest's turn; a second request replaces the first.
-    func request(_ owner: AnyObject, rest: PlayerRest?, away: @escaping () -> Int, take: @escaping () -> Void) {
+    func request(_ owner: AnyObject, rest: PlayerRest?, away: @escaping () -> Int, take: @escaping () async -> Void) {
         requests[ObjectIdentifier(owner)] = Request(rest: rest, away: away, take: take)
         guard worker == nil else { return }
         worker = Task {
@@ -262,7 +301,7 @@ struct DissolvePicture: @unchecked Sendable {
                     continue
                 }
                 requests[next.key] = nil
-                next.value.take()
+                await next.value.take()
                 try? await Task.sleep(for: .milliseconds(Self.step))
             }
             worker = nil
@@ -271,18 +310,23 @@ struct DissolvePicture: @unchecked Sendable {
 
     func withdraw(_ owner: AnyObject) { requests[ObjectIdentifier(owner)] = nil }
 
-    /// [pictures] are in use: of all the others the ones unused for longest go when there are too many, never one near an end of the row.
-    /// Called when a cover comes there and when its blurs are made, never for a frame of a scroll.
+    /// All requested pictures are taken.
+    func finish() async { while let worker { await worker.value } }
+
+    /// [pictures] are in use. When all blurs together are too many, the weak ones of the covers away from the ends go first, those unused for
+    /// longest before the others, then the strong ones.
     func used(_ pictures: DissolvePictures) {
         recent.removeAll { $0 === pictures }
         recent.append(pictures)
         var bytes = recent.reduce(0) { $0 + $1.bytes }
-        recent.removeAll { old in
-            guard bytes > Self.limit, !old.near else { return false }
-            bytes -= old.bytes
-            old.drop()
-            return true
+        for fineOnly in [true, false] {
+            for old in recent where bytes > Self.limit && !old.near {
+                bytes -= old.bytes
+                old.drop(fineOnly: fineOnly)
+                bytes += old.bytes
+            }
         }
+        recent.removeAll { $0.bytes == 0 && $0 !== pictures }
     }
 
     /// [pictures] are of a look that is gone.
@@ -297,20 +341,41 @@ struct DissolvePicture: @unchecked Sendable {
     private var taken: (look: AnyHashable, pictures: DissolvePictures)?
     /// What was shown last, to fade from.
     @ObservationIgnored var last: DissolvePictures?
+    /// What a cover whose art plays showed as the row began to move (``DissolvePicture/still(_:like:tone:)``).
+    @ObservationIgnored var frame: CGImage? { didSet { if frame !== oldValue { framed() } } }
+    @ObservationIgnored var framed: () -> Void = {}
 
-    /// The pictures of [look]; nil: it has none yet, or is one that is drawn live.
+    /// The pictures of [look]; nil: it has none yet.
     func pictures(_ look: AnyHashable?) -> DissolvePictures? { taken.flatMap { $0.look == look ? $0.pictures : nil } }
 
     func take(_ look: AnyHashable, _ image: CGImage?) {
         if let old = taken?.pictures { DissolveStudio.shared.forget(old) }
         taken = image.map { (look, DissolvePictures($0)) }
+        frame = nil
     }
 
-    /// The cover is near an end of the row, or not (``DissolvePictures/show(near:upTo:)``).
-    func show(near: Bool, upTo most: Double) { taken?.pictures.show(near: near, upTo: most) }
+    /// Makes the strong blurs of what is there, and returns once they are made.
+    func make(upTo most: Double) async {
+        _ = taken?.pictures.make(fine: false, upTo: most)
+        await taken?.pictures.finish()
+    }
+
+    /// The cover is near an end of the row, where it needs all its blurs, or not. Returns whether some are made now.
+    func show(near: Bool, upTo most: Double) -> Bool {
+        guard let pictures = taken?.pictures else { return false }
+        pictures.near = near
+        return near && pictures.make(fine: true, upTo: most)
+    }
+
+    /// Takes [frame], what the cover shows now, in its place.
+    func freeze(_ frame: CGImage, tone: (saturation: Double, brightness: Double)) async {
+        guard let picture = taken?.pictures.sharp.image else { return }
+        let still = await DissolvePicture.still(frame, like: picture, tone: tone)
+        if taken?.pictures.sharp.image === picture { self.frame = still }
+    }
 }
 
-/// A cover in the faded strips of its row, drawn by Core Animation alone: the strips are bands that stand still in the viewport, each showing the
+/// A cover as its picture, drawn by Core Animation alone. In the faded strips of its row it is bands that stand still in the viewport, each showing the
 /// cover's picture in one blur (``DissolvePictures``), and between them the picture as it is. A frame of a scroll moves the pictures; nothing is
 /// drawn, and no band is a pass of its own (each is clipped to a rectangle).
 ///
@@ -326,6 +391,8 @@ struct DissolvePicture: @unchecked Sendable {
         }
     }
     private var last: Place?
+    /// Shown instead of the sharp picture (``TakenPictures/frame``).
+    var frame: CGImage? { didSet { if frame !== oldValue { again() } } }
 
     /// Where the cover is: its [from] in a viewport [length] long (points), and the row's fade; [pixel]: points per device pixel.
     struct Place: Equatable {
@@ -359,7 +426,6 @@ struct DissolvePicture: @unchecked Sendable {
         func edge(_ x: Double) -> Double { (x / place.pixel).rounded() * place.pixel }
         var slices: [Slice] = []
         func add(_ from: Double, _ to: Double, _ level: Int?) {
-            let (from, to) = (edge(from), edge(to))
             // The room round the picture holds its blur; the picture as it is has none
             let room = level == nil ? 0 : margin
             guard to > from, to > place.from - room, from < place.from + place.width + room else { return }
@@ -376,13 +442,13 @@ struct DissolvePicture: @unchecked Sendable {
         var middle = (from: -Double.infinity, to: Double.infinity)
         if let ramp = ramps.start {
             let bands = strip(ramp)
-            for band in bands.reversed() { add(ramp.to - band.to, ramp.to - band.from, band.level) }
-            middle.from = ramp.to - (bands.first?.from ?? 0)
+            for band in bands.reversed() { add(edge(ramp.to - band.to), edge(ramp.to - band.from), band.level) }
+            middle.from = edge(ramp.to - (bands.first?.from ?? 0))
         }
         let end = ramps.end.map { ramp in (ramp, strip(ramp)) }
-        if let (ramp, bands) = end { middle.to = ramp.from + (bands.first?.from ?? 0) }
+        if let (ramp, bands) = end { middle.to = edge(ramp.from + (bands.first?.from ?? 0)) }
         add(max(middle.from, place.from), min(middle.to, place.from + place.width), nil)
-        if let (ramp, bands) = end { for band in bands { add(ramp.from + band.from, ramp.from + band.to, band.level) } }
+        if let (ramp, bands) = end { for band in bands { add(edge(ramp.from + band.from), edge(ramp.from + band.to), band.level) } }
         return slices
     }
 
@@ -397,11 +463,9 @@ struct DissolvePicture: @unchecked Sendable {
 
     private func draw(_ place: Place) {
         guard let pictures else { return }
-        let blurred = pictures.blurred
-        if blurred.isEmpty { pictures.make() }
-        // Until its blurs are made the whole cover is as sharp as its picture: only a row that flies past gets there first
-        let margin = (blurred.last?.margin ?? 0) * place.pixel
-        let slices = Self.slices(place, levels: blurred.isEmpty ? [] : pictures.levels, margin: margin)
+        // Without a blur yet the whole cover is as sharp as its picture: only a row that flies past gets there first
+        let levels = pictures.blurred.isEmpty ? [] : pictures.levels, margin = (pictures.blurred.values.map(\.margin).max() ?? 0) * place.pixel
+        let slices = Self.slices(place, levels: levels, margin: margin)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         while bands.count < slices.count {
@@ -415,9 +479,10 @@ struct DissolvePicture: @unchecked Sendable {
                 if !band.clip.isHidden { band.clip.isHidden = true }
                 continue
             }
-            let slice = slices[index], picture = slice.level.map { blurred[$0] } ?? pictures.sharp, room = picture.margin * place.pixel
+            let slice = slices[index], picture = slice.level.map(pictures.picture) ?? pictures.sharp, room = picture.margin * place.pixel
             if band.clip.isHidden { band.clip.isHidden = false }
-            if (band.picture.contents as AnyObject?) !== picture.image { band.picture.contents = picture.image }
+            let image = slice.level == nil ? frame ?? picture.image : picture.image
+            if (band.picture.contents as AnyObject?) !== image { band.picture.contents = image }
             band.clip.frame = CGRect(x: slice.from - place.from, y: -margin, width: slice.to - slice.from, height: height + 2 * margin)
             band.picture.frame = CGRect(x: place.from - slice.from - room, y: margin - room,
                                         width: picture.size.width * place.pixel, height: picture.size.height * place.pixel)

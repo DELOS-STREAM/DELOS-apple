@@ -1275,7 +1275,7 @@ struct GameLibrary: View, Equatable {
         let last = actions.lastPlayed(hostID: hostID)
         let start = metrics.rowStart(safeLeading: stage.safe.leading)
         let end = duo == nil ? metrics.rowEnd : row.trailing
-        let _ = spots.list(ids, around: current)
+        let _ = spots.list(ids, around: current, of: focus)
         let _ = focus.carry = { carry($0, $1) }
         let _ = focus.nextRow = { [weak focus, apps] item, direction in
             CoverBuild.next(from: item, direction, in: apps.map { AnyHashable(Self.id($0)) }) { focus?.registeredFrames[$0] != nil }
@@ -2001,9 +2001,9 @@ struct CoverPlaces: Equatable {
 }
 
 /// The ``ScrollSpot`` of each cover of Home's row. On every frame the row moves (SwiftUI's own scroll, or a layered glide of the
-/// focus steps that SwiftUI does not see: ``ScrollGlide/layered``) it writes the spot of each cover near an edge, where its
-/// dissolve changes, and the one frame after it leaves that strip; the others hear only that they come into view or leave it, so a frame of a
-/// scroll, the player's finger's too, updates the covers in the strips alone (#102). It also says which covers are built (``CoverBuild``).
+/// focus steps that SwiftUI does not see: ``ScrollGlide/layered``) it tells each cover near an edge where it is, and the one
+/// frame after it leaves that strip; the others hear only that they come into view or leave it. SwiftUI hears of it once the row rests, so a frame
+/// of a scroll, the player's finger's too, draws nothing (#102, #88). It also says which covers are built (``CoverBuild``).
 @MainActor
 final class RowSpots {
     /// The row's places, the row, how long the faded strips at its edges are and how far a cover's focus look reaches beyond it (points).
@@ -2039,8 +2039,18 @@ final class RowSpots {
     private var shown = 0..<0
     private var moved = ContinuousClock.now
     private var layout: Layout?
+    /// Where the covers lie in the content.
+    private var places: [CGRect] = []
     private var offset = 0.0
     private var viewport = 0.0
+    /// The row moves, until it has stood for ``stand``.
+    private(set) var moving = false
+    private var standing: Task<Void, Never>?
+    static let stand = Duration.milliseconds(200)
+    /// Faster than this, in viewports a second, no cover has its blurs made on the way: nobody sees them, and the scroll needs the time.
+    static let fast = 1.0
+    /// The covers told that they are near an end (``ScrollSpot/nears``).
+    private var told: Set<Int> = []
     /// The row glides to another of iPhone Duo's poses (``DuoRowGlide``), where no cover is where its place and the offset say: only the row's own
     /// fade shows at its edges.
     private var resting = false
@@ -2076,7 +2086,8 @@ final class RowSpots {
 
     /// The row is of the games [ids] now: each keeps its spot, a new one is built with this drawing if it is within ``CoverBuild/near`` places of
     /// cover [focused].
-    func list(_ ids: [Int], around focused: Int) {
+    func list(_ ids: [Int], around focused: Int, of focus: FocusModel? = nil) {
+        fade.focus = focus
         guard ids != self.ids else { return }
         let known = Dictionary(zip(self.ids, spots)) { first, _ in first }
         spots = ids.enumerated().map { known[$1] ?? ScrollSpot(fade: fade, built: abs($0 - focused) <= CoverBuild.near) }
@@ -2105,8 +2116,11 @@ final class RowSpots {
         return spots[index]
     }
 
+    init() { fade.changed = { [weak self] in self?.follow() } }
+
     func configure(_ layout: Layout) {
         self.layout = layout
+        places = (0..<layout.count).map(layout.places.place)
         _ = spot(max(layout.count - 1, 0))
         showAll()
     }
@@ -2116,19 +2130,69 @@ final class RowSpots {
         let resized = viewport.map { $0 != self.viewport } ?? false, way = offset - self.offset
         self.offset = offset
         if let viewport { self.viewport = viewport }
-        if way != 0 { moved = .now }
-        show(all: resized, direction: way > 0 ? 1 : way < 0 ? -1 : 0)
+        var speed = 0.0
+        if way != 0 {
+            let now = ContinuousClock.now
+            speed = abs(way) / max((now - moved) / .seconds(1), 0.001)
+            moved = now
+            move()
+        }
+        show(all: resized, direction: way > 0 ? 1 : way < 0 ? -1 : 0, slow: speed < Self.fast * self.viewport)
     }
 
     private func showAll() { show(all: true, direction: 0) }
 
+    /// The row moves: what moves by itself in the covers stops, until it has stood for a moment.
+    private func move() {
+        if !moving {
+            moving = true
+            for spot in spots {
+                spot.stirred = true
+                spot.stir()
+            }
+        }
+        guard standing == nil else { return }
+        standing = Task { [weak self] in
+            while let left = self.map({ Self.stand - (.now - $0.moved) }), left > .zero { try? await Task.sleep(for: left) }
+            guard let self else { return }
+            (standing, moving) = (nil, false)
+            settle()
+        }
+    }
+
+    /// The row rests here.
+    private func settle() {
+        guard let layout else { return }
+        for index in 0..<min(places.count, spots.count) {
+            let spot = spots[index], place = shown(index)
+            let from = Double(place.minX) - offset - layout.room, to = Double(place.maxX) - offset + layout.room
+            spot.stirred = false
+            spot.settle(strip: spot.near && fade.dissolve?.dissolves(length: viewport, from: from, to: to) == true)
+        }
+        nears()
+    }
+
+    /// The row's fade changed.
+    private func follow() {
+        for spot in spots where spot.near { spot.move?() }
+        if !moving { settle() }
+    }
+
+    /// Tells the covers that came near an end of the row, or left it.
+    private func nears() {
+        let now = Set(spots.indices.filter { spots[$0].isAhead })
+        for index in told.subtracting(now) where spots.indices.contains(index) { spots[index].nears?(false) }
+        for index in moving ? now.subtracting(told) : now { spots[index].nears?(true) }
+        told = now
+    }
+
     /// Tells the covers where they are: those in a strip, or that were in one, and those that came into view or left it; or [all].
-    private func show(all: Bool, direction: Int) {
+    private func show(all: Bool, direction: Int, slow: Bool = true) {
         guard let layout else { return }
         shift(layout)
         var first: Int?, last = 0
-        for index in 0..<min(layout.count, spots.count) {
-            let spot = spots[index], place = shown(index, layout)
+        for index in 0..<min(places.count, spots.count) {
+            let spot = spots[index], place = shown(index)
             let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
             // In view: 1 % of it, `onScrollVisibilityChange`'s threshold
             let visible = viewport > 0 && min(to, viewport) - max(from, 0) >= 0.01 * Double(place.width)
@@ -2136,11 +2200,13 @@ final class RowSpots {
             if visible { (first, last) = (first ?? index, index) }
             if all || near || spot.near || spot.visible != visible { spot.show(offset: offset, viewport: viewport, near: near, visible: visible) }
         }
-        shown = first.map { $0..<(last + 1) } ?? 0..<0
-        for index in 0..<min(layout.count, spots.count) where !shown.isEmpty {
-            spots[index].show(away: min(abs(index - shown.lowerBound), abs(index - shown.upperBound + 1)))
+        let shown = first.map { $0..<(last + 1) } ?? 0..<0
+        if shown != self.shown {
+            self.shown = shown
+            for index in spots.indices { spots[index].away = shown.isEmpty ? .max : min(abs(index - shown.lowerBound), abs(index - shown.upperBound + 1)) }
+            if slow, moving { nears() }
         }
-        fade.moved()
+        if !moving { settle() }
         for index in CoverBuild.wanted(shown: shown, direction: direction, count: spots.count, built: { spots[$0].built }) { spots[index].build() }
     }
 
@@ -2151,8 +2217,8 @@ final class RowSpots {
         shifted = layout.places.covers.fold != nil
         let scale = layout.places.scale, rest = heading ?? layout.row.settled(offset / scale) * scale
         let now = layout.row.shifts(at: (resting ? rest : offset) / scale), then = layout.row.shifts(at: rest / scale)
-        for index in 0..<min(layout.count, spots.count) {
-            let place = layout.places.place(index), shift = now(index) * scale, last = then(index) * scale
+        for index in 0..<min(places.count, spots.count) {
+            let place = places[index], shift = now(index) * scale, last = then(index) * scale
             let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
             let away = !resting && (to + max(shift, last) < -layout.reach || from + min(shift, last) > viewport + layout.reach)
             spots[index].show(shift: away ? last : shift, restShift: last)
@@ -2160,7 +2226,7 @@ final class RowSpots {
     }
 
     /// Cover [index] in the content as the row shows it.
-    private func shown(_ index: Int, _ layout: Layout) -> CGRect { layout.places.place(index).offsetBy(dx: spots[index].shift, dy: 0) }
+    private func shown(_ index: Int) -> CGRect { places[index].offsetBy(dx: spots[index].shift, dy: 0) }
 }
 
 /// The focused game's logo or title and the info row under it (`GameInfo` of DELOS for Android).
@@ -2690,6 +2756,7 @@ private struct Cover: View, Equatable {
     @Environment(\.displayScale) private var displayScale
     /// The focus is on it in a run of fast steps: the Game info hint waits for the cover the focus stops on (``CoverInRun``).
     var running = false
+    @Environment(\.scrollSpot) private var spot
     @State private var shown: CGImage?
     /// No picture came, and how often it was asked for again since.
     @State private var missing = false
@@ -2706,8 +2773,6 @@ private struct Cover: View, Equatable {
     @State private var cueLift = 0.0
     /// The focused cover's Game info chip as laid out (points), which its placeholder title clears (``CoverChipClear``).
     @State private var chipSize = CGSize.zero
-    /// The focus has left and its look with it.
-    @State private var unfocused = true
     /// The row is scaled as a whole while iPhone Duo unfolds (``DuoRowGlide``); the badges, the hint and the ring keep their own size in it.
     @State private var turn = CoverTurn()
     @Environment(\.duo) private var duo
@@ -2741,10 +2806,6 @@ private struct Cover: View, Equatable {
         // In the row's faded edges a mirror made from this cover's own values dissolves in its place (``View/edgeDissolveMirrored(room:mirror:)``):
         // the live cover, whose focus look animates, is never drawn inside the dissolve's effect layer
         .edgeDissolveMirrored(room: EdgeDissolve.focusRoom, look: look) { face(focused: focused, copy: true) }
-        .task(id: focused) {
-            if !focused { try? await Task.sleep(for: .milliseconds(Motion.ring)) }
-            if !Task.isCancelled { unfocused = !focused }
-        }
         .onChange(of: DuoCovers(covers: geometry, duo: duo)) { old, now in
             guard let motion = now.motion(from: old) else { return }
             turn.start(from: now.covers.height / old.covers.height)
@@ -2774,12 +2835,15 @@ private struct Cover: View, Equatable {
         .accessibilityActions { if hint { Button(L("overview_game_info"), action: openInfo) } }
     }
 
-    /// All that the cover is drawn from while nothing of it moves by itself: a picture of it then stands for it in the row's faded edges. Nil with
-    /// the focus and until its look has left, with a context menu open, while its artwork loads or plays.
-    private var look: AnyHashable? {
-        guard !focused, unfocused, !(visible && sight.menuOpen), animation == nil, !art.artwork.isBusy(hostID: hostID, appID: app.id) else { return nil }
-        return Look(title: app.title, wide: wide, picture: shown.map(ObjectIdentifier.init), badge: badge, marks: marks, scale: geometry.scale,
-                    stage: stage.scale, plate: colors.surface2)
+    /// The cover without the focus, whose picture stands for it in the row (``DissolveLook``).
+    private var look: DissolveLook<some View> {
+        let busy = art.artwork.isBusy(hostID: hostID, appID: app.id), tone = CoverTone.of(focused: false, menuOpen: false)
+        let key = Look(title: app.title, wide: wide, picture: shown.map(ObjectIdentifier.init), badge: badge, marks: marks, scale: geometry.scale,
+                       stage: stage.scale, plate: colors.surface2)
+        // A badge lies over the art of an animated cover: its picture keeps the still
+        let plays = animation.flatMap { source in badge == nil && marks.isEmpty ? { AnimatedFrames.last(source.key) } : nil }
+        return DissolveLook(key: busy ? nil : key, plain: !focused && !busy && !(visible && sight.menuOpen), alive: animation != nil || badge != nil || !marks.isEmpty,
+                            frame: plays, tone: tone) { face(focused: false, copy: true) }
     }
 
     private struct Look: Hashable {
@@ -2816,7 +2880,7 @@ private struct Cover: View, Equatable {
                             // The live cover's by a layer of its own; a copy lies inside a layer effect, which cannot draw one
                             AnimatedArtLayer(source: animation, playing: animation != nil && visible && sight.artMotion,
                                              width: Int((stage.px(width) * pixels).rounded()), height: Int((stage.px(geometry.height) * pixels).rounded()),
-                                             layered: !copy, covering: copy ? .constant(false) : $animating)
+                                             layered: !copy, held: animation != nil && spot?.live == false, covering: copy ? .constant(false) : $animating)
                         }
                         // The idle and menu filters (`IdleCoverFilter`, `menuDimCoverFilter`); the placeholder art has none
                         .modifier(CoverDim(focused: focused, visible: visible, sight: sight))
@@ -2948,7 +3012,7 @@ private struct Cover: View, Equatable {
     }
 }
 
-/// Whether some of a cover is in view, from its row's spot (``ScrollSpot/visible``): no visibility reader per cover, and a layered
+/// Whether some of a cover is in view, from its row's spot (``ScrollSpot/seen``): no visibility reader per cover, and a layered
 /// glide is followed.
 private struct SpotVisibility: ViewModifier {
     @Binding var visible: Bool
@@ -2957,7 +3021,7 @@ private struct SpotVisibility: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if let spot {
-            content.onChange(of: spot.visible, initial: true) { _, now in visible = now }
+            content.onChange(of: spot.seen, initial: true) { _, now in visible = now }
         } else {
             content.onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         }

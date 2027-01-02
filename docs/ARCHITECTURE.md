@@ -4136,21 +4136,27 @@ edge, while the glass, its shadow and its glow stay live and only fade with the 
 stream menu's dock and the search's scrolling keys. Check a row of glass with so many items that it scrolls, not only with the two it has in
 a demo (`-DelosPSHosts 6`, `-DelosDemoPCs 6`). `DissolvingGlassTests` counts the glass drawn in a layer (`GlassProbe`).
 
-**Home's covers dissolve without an effect** (iPhone and iPad). Two passes of the blur for every cover in a strip, at every frame of a scroll, were
+**Home's covers dissolve without an effect.** Two passes of the blur for every cover in a strip, at every frame of a scroll, were
 work of the app's own on the GPU that has to end within the frame: with Strong an iPhone 14 Pro Max missed 120 ms of every second of a fling, with
-Edge blur off 3. Now Core Animation moves pictures made before:
+Edge blur off 3. And a cover that came to a strip or left it was an update of SwiftUI. Now a picture stands for every cover without the focus,
+anywhere in the row, and Core Animation moves it:
 
-- While the player has rested for a second, `DissolveStudio` takes one picture of each cover as it looks without the focus (`DissolveCamera`,
-  the covers nearest to those in view first). `DissolvePicture.blurred` makes its blurs off the main thread once the cover is within two places
-  of an end of the row: σ grows by a quarter from one to the next (`DissolveLevels`), and the stronger the blur, the smaller the bitmap.
+- While the player has rested for a second, `DissolveStudio` takes one picture of each cover as it looks without the focus (`DissolveLook`,
+  `DissolveCamera`; the covers nearest to those in view first) and makes its strong blurs, which are small. The weak ones, as large as the cover, are
+  made for the covers within two places of an end of the row, never in a fast scroll (`RowSpots.fast`). σ grows by a quarter from one blur to the
+  next (`DissolveLevels`). All of it off the main thread, at utility priority.
 - In a strip a cover is a row of bands that stand still in the viewport (`DissolveSlices`), each with the picture of its σ, clipped to a
-  rectangle; between the strips it is the sharp picture. Every frame only moves layers (`SpotFade.follow`), outside SwiftUI.
-- The shader's mirror stays for what a picture cannot stand for: a cover with the focus (until its ring and glow have left), one whose art plays or
-  loads, an open context menu, and a look whose picture is not taken yet. At rest the mirror fades in over the bands.
-- The badges' and marks' glass is its flat plate in the picture. The blurs of the covers away from the ends go once all together pass 96 MB, and a memory warning drops all.
+  rectangle; between the strips it is the sharp picture. Every frame of a scroll only moves layers (`ScrollSpot.move`).
+- While the row moves, SwiftUI hears nothing of it and the shader never runs. What came into view is told once the row has stood for 200 ms
+  (`ScrollSpot.seen`, `RowSpots.stand`).
+- The cover itself shows with the focus, with a context menu open, while its artwork loads and until its picture is taken; where the row rests also
+  one whose art plays, or that has a badge or marks (glass). As the row begins to move, playing art stands on its frame, which goes into the picture.
+  Resting in a strip, such a cover has the shader's mirror; moving through one it only fades.
+- All blurs together stay under 128 MB: the weak ones away from the ends go first. A memory warning drops them all.
 
 `DissolveSlicesTests` lets Core Animation composite the bands and compares them with the shader in the strips, both strengths at 2x and 3x: under 0.3 levels
-of 255 apart on average, 99.9 % of the values by less than 6.
+of 255 apart on average, 99.9 % of the values by less than 6. `HomeFlingTests` flings over 64 covers, every third animated: no cover is drawn, the
+shader does not run, no blur is made.
 
 Every pass of `delosEdgeDissolve` is built by `EdgeDissolve.shader`, so no call disagrees with the Metal function's
 arguments. An item outside the strips gets no layer, and a layer
