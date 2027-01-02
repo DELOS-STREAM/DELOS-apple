@@ -71,7 +71,8 @@ extension CountedDrawing {
         return status == 0 ? info.ri_instructions : 0
     }
 
-    /// The median of [count] such frames, in thousands of instructions.
+    /// What such a frame costs, in thousands of instructions, of [count] the tenth cheapest in a hundred: the process' other suites run on the same
+    /// main loop and only add to it.
     private func tick(_ shell: ShellHarness, _ count: Int = 200) -> Int {
         let each = (0..<count).map { _ in
             let before = Self.instructions()
@@ -80,7 +81,7 @@ extension CountedDrawing {
             RunLoop.main.run(mode: .default, before: .now)
             return Int((Self.instructions() - before) / 1000)
         }
-        return each.sorted()[count / 2]
+        return each.sorted()[count / 10]
     }
 
     private func library(_ count: Int) async -> ShellHarness {

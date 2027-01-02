@@ -419,6 +419,16 @@ then made again as they come back. The pages between keep no views.
 - On tvOS the system's focus may land on any item first as the screen comes back: for up to a second the model keeps its own
   (`FocusModel.awaitsSystemFocus`) and the item asks for it.
 
+- **In a graph of their own** (`ScreenGraph`, `OwnGraph.swift`): a SwiftUI update goes through the whole graph of its hosting view, also for a
+  clock or a border that changes one layer. So each of the two is a hosting view in the shell's, and what moves without end in the shell
+  (the charging battery, the strip of badges) has a small one (`OwnGraph`): a tick of the shell costs the same with 12 games as with 64. Not on
+  Apple TV, whose focus engine needs one tree, nor on iPhone Duo, whose elements travel between layouts. What such a screen has to know:
+  - Its surroundings reach it as values (`Surroundings`), an update later than the shell's own views. Its `onAppear` may therefore run after the one of
+    a page opened over it in the same turn: it takes the commands only if it is the screen shown.
+  - On iOS the hosting controller is the child of the shell's, without which UIKit presents nothing from it (the file importer).
+  - On the Mac every hosting view under the pointer hears its moves, also one that is transparent: items of a screen that is not shown do not listen.
+  - What a first-use hint lifts goes out as a preference of its own (`GraphLifts`). A layer effect (`inDissolveLayer`) cannot draw a hosting view.
+
 - **Built ahead** (`SettingsAhead`, `BuiltAhead.swift`): the first opening of Settings finds them built too. Once the library is shown with nothing
   over it, its covers are complete, no artwork is on its way and the player has done nothing for 1.5 s (`PlayerRest`), Settings rest
   (`Navigator.restSettings`) and their parts are made one after the other, 60 ms apart (`AheadPart`: the header, the list with four rows, the
