@@ -36,16 +36,15 @@ import Testing
         #expect(still.game?.hues == games[1].hues)
     }
 
-    @MainActor @Test func theStillBackgroundIsTheSamePictureAtEveryTime() throws {
-        func values(_ background: AmbientMetalBackground, _ seconds: Double) throws -> [Float] {
-            try #require(AmbientRenderer.uniforms(background, size: CGSize(width: 1920, height: 1080), scale: 1,
-                                                  date: background.start.addingTimeInterval(seconds))).values
+    @MainActor @Test func theStillBackgroundIsTheSamePictureAtEveryTime() {
+        func values(_ background: AmbientMetalBackground, _ seconds: Double) -> [Float] {
+            AmbientRenderer.uniforms(background, size: CGSize(width: 1920, height: 1080), scale: 1, date: background.start.addingTimeInterval(seconds)).values
         }
         for kind in BackgroundKind.allCases where kind != .still {
             var background = background(kind)
-            #expect(try values(background, 3) == values(background, 500))
+            #expect(values(background, 3) == values(background, 500))
             background.still = false
-            #expect(try values(background, 3) != values(background, 500))
+            #expect(values(background, 3) != values(background, 500))
         }
     }
 
@@ -70,11 +69,11 @@ import Testing
     /// The renderer asks for frames until the picture is there, then stops, and draws once more for a change of size.
     @MainActor @Test func theRendererRestsOnceTheStillPictureIsDrawn() {
         let renderer = AmbientRenderer()
-        renderer.inputs = background(.contour)
+        renderer.inputs = picture(background(.contour))
         #expect(!renderer.idle)
         renderer.resize(CGSize(width: 64, height: 36))
         #expect(renderer.idle)
-        renderer.redrawStill()
+        renderer.redraw()
         #expect(!renderer.idle)
     }
 
@@ -83,12 +82,12 @@ import Testing
         let renderer = AmbientRenderer()
         renderer.resize(CGSize(width: 64, height: 36))
         var shown = background(.contour)
-        renderer.inputs = shown
+        renderer.inputs = picture(shown)
         #expect(renderer.patternsDrawn == 1)
         shown.gameColors = GameColors(hues: [10, 200, 300], saturations: [0.5, 0.8, 1.1])
-        renderer.inputs = shown
+        renderer.inputs = picture(shown)
         shown.colors = DelosColors(palette: .ember, dark: true)
-        renderer.inputs = shown
+        renderer.inputs = picture(shown)
         #expect(renderer.patternsDrawn == 1)
     }
 
@@ -108,6 +107,10 @@ import Testing
             #expect(AppearanceForm.backgroundHelp(kind, still: true) == L("settings_native_background_description_still"))
             #expect(AppearanceForm.backgroundHelp(kind, still: false).contains(AppearanceForm.help(kind)))
         }
+    }
+
+    private func picture(_ background: AmbientMetalBackground) -> BackdropPicture {
+        BackdropPicture(bg: background.colors.bg, scrim: background.colors.scrim, ambient: background)
     }
 
     @MainActor private func background(_ kind: BackgroundKind) -> AmbientMetalBackground {

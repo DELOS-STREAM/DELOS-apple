@@ -42,8 +42,8 @@ vertex AmbientVertexOut delosAmbientVertex(uint id [[vertex_id]]) {
 }
 
 // The uniforms (AmbientRenderer.uniforms): 0-1 the view's size in points, 2 pixels per point, 3 unit, 4-5 res, 6 t, 7 dark,
-// 8 the base gradient's opacity, 9 per kind, 10 per kind, 12-15 and 16-19 the base gradient's top and bottom colors
-// (straight), then four colors per kind.
+// 8 the base gradient's opacity, 9 per kind, 10 per kind, 12-14 and 16-18 the base gradient's top and bottom colors
+// (straight), 15 the whole background's opacity (the theme's change fades it in), then four colors per kind.
 static float4 ambientColor(constant float *u, int i) { return float4(u[i], u[i + 1], u[i + 2], u[i + 3]); }
 
 // The base gradient (a LinearGradient top to bottom) at its opacity, premultiplied; [point] in points.
@@ -67,7 +67,7 @@ fragment half4 delosAmbientContour(AmbientVertexOut in [[stage_in]], constant fl
     float4 glow = mix(float4(inner.rgb * inner.a, inner.a), float4(outer.rgb * outer.a, outer.a), r);
     d = delosAmbientBlend(glow, d, dark);
     half4 lines = delosContour(point, half4(0.0), u[3], float2(u[4], u[5]), u[6], half4(ambientColor(u, 20)), half4(ambientColor(u, 24)), u[7]);
-    return half4(delosAmbientBlend(float4(lines), d, dark));
+    return half4(delosAmbientBlend(float4(lines), d, dark) * u[15]);
 }
 
 // The light look's still background: its pattern in code colours (AmbientPattern.swift), [first] and for Silk [second], given the
@@ -92,5 +92,5 @@ fragment half4 delosAmbientRecolour(AmbientVertexOut in [[stage_in]], constant f
     }
     if (u[10] > 0.5) d = delosAmbientBlend(recoloured(first, uv, u, 20), d, plus);
     if (u[10] > 1.5) d = delosAmbientBlend(recoloured(second, uv, u, 32), d, plus);
-    return half4(d);
+    return half4(d * u[15]);
 }

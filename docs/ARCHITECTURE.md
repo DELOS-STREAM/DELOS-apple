@@ -2889,7 +2889,7 @@ and popovers have the palette's surface colour already.
 
 `Backdrop(kind:)` draws every background of DELOS for Android (`BackgroundKind`), ported from `AnimatedBackground` in
 `shell/ui/Backdrop.kt` and the AGSL sources in `shell/ui/BackgroundShaders.kt`. As there, the theme color lies at the
-bottom; over it a layer with the base gradient (`hsl(base, 40, 8)` → `hsl(base, 38, 5)` dark, `hsl(base, 45, 96)` →
+bottom; over it a picture with the base gradient (`hsl(base, 40, 8)` → `hsl(base, 38, 5)` dark, `hsl(base, 45, 96)` →
 `hsl(base, 38, 90)` light) and the background, blended with "screen" in the dark theme. Everything is drawn on the
 prototype's 960 × 540 canvas, scaled uniformly and extended along the longer axis (`BackgroundParams.canvas(for:)`).
 The clock runs at 0.96 per second, 0.15 of that with the system's Reduce Motion (the profile's Animations setting
@@ -2921,27 +2921,55 @@ therefore runs outside SwiftUI, looking exactly as before:
 
 | Motion | Drawn by | How it stays identical |
 |---|---|---|
-| Contour and the shader backgrounds | `AmbientMetalBackground`: its own `CAMetalLayer` and display link at the ambient clock's rate | The fragment functions `delosAmbientContour` and `delosAmbientLights` call the same `[[stitchable]]` functions (linked into the pipeline) with the same uniforms and composite as the SwiftUI layers did (base gradient at its opacity, then the glow and the lines or the lights plus-lighter dark / source-over light); the view is blended with "screen" in the dark theme as before. Measured against the SwiftUI path at a fixed clock: 0.03 % of the pixels differ by more than 2 levels (the glow's gradient rounding) |
-| Aurora, Tide and Silk | `AmbientMetalBackground` too | `delosAmbientAurora`, `delosAmbientTide` and `delosAmbientSilk` (AmbientCanvas.metal) draw the shapes `CanvasBackgrounds` works out, waves and ribbons sampled as its paths are. `CanvasBackgroundMetalTests` renders both at one instant: under 0.04 % of the values differ by more than 4 levels, 9 at most (the edges' antialiasing) |
+| Contour and the shader backgrounds | The backdrop's pass ([One pass](#one-pass)), from `AmbientMetalBackground` | The fragment functions `delosAmbientContour` and `delosAmbientLights` call the same `[[stitchable]]` functions (linked into the pipeline) with the same uniforms and composite as the SwiftUI layers did (base gradient at its opacity, then the glow and the lines or the lights plus-lighter dark / source-over light); the pass blends the result with "screen" in the dark theme as before. Measured against the SwiftUI path at a fixed clock: 0.03 % of the pixels differ by more than 2 levels (the glow's gradient rounding) |
+| Aurora, Tide and Silk | The same | `delosAmbientAurora`, `delosAmbientTide` and `delosAmbientSilk` (AmbientCanvas.metal) draw the shapes `CanvasBackgrounds` works out, waves and ribbons sampled as its paths are. `CanvasBackgroundMetalTests` renders both at one instant: under 0.04 % of the values differ by more than 4 levels, 9 at most (the edges' antialiasing) |
 | The PlayStation side's background | `PlayStationBackground`: its own `CAMetalLayer` and display link for each theme, 30 pictures a second | `PlayStationProgram` draws the navy or the veil as one full-screen function, then the large lights and the dust as quads. The dust's population is made once for a size off the main thread and kept in Metal buffers (`PlayStationDust`); a compute pass places every mote and decides which ones show, and a part that does not show has no area. The clock's phases are reduced in double precision before they become floats. `PlayStationPictureTests` compares it with the CPU's picture at one instant, on two screens in both themes: under 0.8 levels of 255 apart on average, 0.007 % of the values by more than 16 (the small points' antialiasing). For an iPhone 14 Pro Max's screen a picture takes 0.1 ms of the main thread on an M6, 4.0 ms as a `Canvas`, and 0.7 ms of the GPU dark, 1.1 ms light |
-| The game background's tilt (still hero) | `HeroTiltLayer`: a layer with the render and a Core Animation keyframe animation of `HeroTiltEffect`'s matrix, 40 samples a second, in phase with the shared clock | Same matrix (`HeroTiltLayer.transform`); compared at the same phase: no visible difference |
+| The game background, its tilt, cross-fades and frames | The same pass, from `HeroScene` | The tilt is the matrix SwiftUI's `HeroTiltEffect` had (`HeroTilt.transform`), worked out for every picture in phase with the shared clock. `BackdropPassTests` |
 | The online pulse (start screen's PC) | `PulseOutline`: a shape layer with keyframes of the same SwiftUI shape at 160 phases per 2.4 s, in phase with the shared clock | Same shapes, easing and opacity |
 
-Every background is drawn at the screen's full pixel size, less only where its GPU time passes a quarter of a frame (`AmbientResolution`,
-down to half). Nebula and Bokeh are always drawn at half the width and height and scaled up linearly (`AmbientMetalBackground.canvasShare`,
+The backdrop is drawn at the screen's full pixel size, less only where its GPU time passes a quarter of a frame (`AmbientResolution`,
+down to half), half a frame while a picture with details shows (an unblurred game background, a placeholder). Nebula and Bokeh are always drawn at half the width and height and scaled up linearly (`AmbientMetalBackground.canvasShare`,
 Android `SMALL_CANVAS`): their shaders cost about three times the others', and at half the size nobody can tell them apart
 (`CanvasBackgroundMetalTests.halfTheSizeLooksTheSame`).
 
 The background never waits for the GPU: `CAMetalLayer.nextDrawable()` holds the main thread while all three drawables are on their
 way, so a tick with two drawings under way is left out (`AmbientQueue`).
 
-The animated game background (`HeroLive`, whose frames tick anyway), reduced
-motion and a copy drawn inside a layer effect (the edge dissolve's mirror, the hint's lifted copy; a layer effect cannot
-draw a platform view and shows SwiftUI's yellow placeholder instead) keep their `TimelineView`. The welcome's shockwave is a layer effect
-over the whole backdrop, so it asks for `ShellBackdrop(inEffect: true)`, which draws the animated backgrounds in SwiftUI
+A copy drawn inside a layer effect (the edge dissolve's mirror, the hint's lifted copy; a layer effect cannot
+draw a platform view and shows SwiftUI's yellow placeholder instead) keeps its `TimelineView`. The welcome's shockwave is a layer effect
+over the whole backdrop, so it asks for `ShellBackdrop(inEffect: true)`, which draws it in SwiftUI (`BackdropInEffect`), without a game background
 (1.7.2 did not: its welcome was the placeholder). With Contour and the shaders, the tilt and the pulse moved, the main thread in the
 library at rest went from 0 % to 76 % idle on that Mac. Aurora followed after a tester's Apple TV 4K (2nd generation) was 77 % busy
 in the library at rest (DELOS-apple#93); in the Apple TV simulator that went from 11 % to 2 %.
+
+### One pass
+
+The whole backdrop is one picture (`BackdropPicture`) that `AmbientRenderer` draws in one render pass into one opaque `CAMetalLayer`. Until
+2027-01 it was five layers: the theme color, the game background as a tilted layer in a group with an opacity, its fade, the animated
+background blended with "screen", and the vignette. The render server drew the groups, the tilt and the blend offscreen over the whole screen at
+every frame, and each glass surface read the result again. On an iPhone 14 Pro Max the library scrolled with 536 to 578 ms of
+hitches a second, with the game background and the blur of the list's edges off with 30.
+
+| Order | What | How it is blended |
+|---|---|---|
+| 1 | The theme color | The pass is cleared to it |
+| 2 | The game background: a quad with `HeroTilt.transform` in the vertex function; `delosHero` lays up to four games over each other (`HeroScene.most`), the one shown and those that fade out, as one group at the App background opacity | source-over |
+| 3 | `HeroFade`, with iPhone Duo's stops there (`delosHeroFade`) | source-over |
+| 4 | The animated background: its own fragment function, or for one that is drawn smaller (Nebula, Bokeh, Aurora in the light look) a texture of it, drawn 30 times a second under a game background | "screen" dark, source-over light |
+| 5 | The vignette (`delosVignette`) | source-over |
+
+- Colors are blended gamma encoded, as Core Animation does (`bgra8Unorm`), and the target stays opaque.
+- `HeroArt` and `HeroLive` are SwiftUI views that draw nothing: they decide what shows (the render, the dwell, the hold, the release) and tell the
+  `HeroScene`. It holds the fades, added up like SwiftUI's own (`BackdropFade`). The cross-fade to another game starts once that game's texture
+  is there; the last game stays until then.
+- `HeroTextures` uploads each picture once, off the main thread, and keeps the last ones (48 MB, none after a memory warning). A frame of an
+  animated game background is uploaded when it changes. A placeholder is drawn once for its hues, icon and size (`HeroPlaceholder`).
+- The link runs at the effects' rate while the tilt, a fade or an animation moves, at 30 while only the animated background does under a game
+  background, and stands still when nothing moves: with the light look the backdrop draws nothing at rest.
+- The game overview's zoom and drift are a transform of the one layer (`BackdropDepth`); `delosVignette` is told of them, so the vignette stays in place.
+
+`BackdropPassTests` composites the same pictures with the old SwiftUI layers and compares, in both themes, at three phases of the tilt, in a
+cross-fade, unblurred, with a placeholder, an animated background and the Duo's fade: under half a level of 255 apart on average, 4 at most.
 
 ### The effects' frame rate
 
@@ -2952,8 +2980,8 @@ because it missed frames at 144 Hz (DELOS-apple#102). A display of 60 Hz, Apple 
 
 | Driver | Limit | Effects |
 |---|---|---|
-| Core Animation, in the render server | `preferredFrameRateRange = .effect()` on the animation and on its group | The game background's tilt (`HeroTiltLayer`), the online pulse (`PulseOutline`), the Game info hint's bob (`LayerBob`) |
-| `CADisplayLink` | the same range on the link | Animated backgrounds (`AmbientMetal`, 30 under a game background), the PlayStation background in either theme (30), the liquid focus border (`MercuryRenderer`), animated covers and game backgrounds, the welcome film |
+| Core Animation, in the render server | `preferredFrameRateRange = .effect()` on the animation and on its group | The online pulse (`PulseOutline`), the Game info hint's bob (`LayerBob`) |
+| `CADisplayLink` | the same range on the link | The backdrop (`AmbientRenderer`, 30 when only the animated background moves, under a game background), the PlayStation background in either theme (30), the liquid focus border (`MercuryRenderer`), animated covers, the welcome film |
 | `TimelineView` | `.ambient()` | The battery, spinners, the stream menu's breathing ring, badges that do not fit |
 | `TimelineView` with a clock of its own | `.animation(minimumInterval: AmbientSchedule.interval)` | The tutorial's breathing card, glyph and ghost finger, the running device benchmark, the Ambient mode preview, the portal's rings and the launch tunnel; these two go to the display's rate for their burst and opening |
 | A SwiftUI animation that repeats for ever | `.atEffectPace()` | The highlight round Play, the held bars' breathing, the PC's dot in the side menu, the dot of a running check |

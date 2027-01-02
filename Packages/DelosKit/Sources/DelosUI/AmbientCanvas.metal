@@ -3,8 +3,8 @@
 // in step. Coordinates are pixels of the 960 x 540 background canvas.
 //
 // The uniforms (AmbientRenderer.uniforms): 0-1 the view's size in points, 2 pixels per point, 3 unit (points per canvas pixel), 4-5 the
-// canvas size, 7 dark, 8 the base gradient's opacity, 12-15 and 16-19 the base gradient's top and bottom colors (straight), then the
-// shapes from 20 on, each `stride` floats: listed at its function and filled in AmbientCanvas (AmbientMetal.swift).
+// canvas size, 7 dark, 8 the base gradient's opacity, 12-14 and 16-18 the base gradient's top and bottom colors (straight), 15 the whole
+// background's opacity, then the shapes from 20 on, each `stride` floats: listed at its function and filled in AmbientCanvas (AmbientMetal.swift).
 #include <metal_stdlib>
 using namespace metal;
 
@@ -44,7 +44,7 @@ fragment half4 delosAmbientAurora(CanvasIn in [[stage_in]], constant float *u [[
         float r = clamp(length(p - float2(s[0], s[1])) / s[2], 0.0, 1.0);
         d = paint(at(s, 4), 1.0 - r, d, dark);
     }
-    return half4(d);
+    return half4(d * u[15]);
 }
 
 // Six waves, each filled down to the bottom, sampled every 12 canvas pixels like the Canvas path. A shape: 0 the mean height, 1 and 2
@@ -63,7 +63,7 @@ fragment half4 delosAmbientTide(CanvasIn in [[stage_in]], constant float *u [[bu
         float slope = x1 > x0 ? (y1 - y0) / (x1 - x0) : 0.0;
         d = paint(at(s, 8), side((p.y - mix(y0, y1, along)) / sqrt(1.0 + slope * slope), scale), d, false);
     }
-    return half4(d);
+    return half4(d * u[15]);
 }
 
 // Four ribbons on a canvas turned by -0.21 about its middle, sampled every 16 canvas pixels from -80. A shape: 0 the mean height,
@@ -84,7 +84,7 @@ fragment half4 delosAmbientSilk(CanvasIn in [[stage_in]], constant float *u [[bu
     float2 q = p - size / 2.0;
     q = float2(q.x * cos(0.21) - q.y * sin(0.21), q.x * sin(0.21) + q.y * cos(0.21)) + size / 2.0;
     float last = -80.0 + floor((size.x + 160.0) / 16.0) * 16.0;
-    if (q.x < -80.0 || q.x > last) return half4(d);
+    if (q.x < -80.0 || q.x > last) return half4(d * u[15]);
     float x0 = min(-80.0 + floor((q.x + 80.0) / 16.0) * 16.0, last - 16.0);
     float along = (q.x - x0) / 16.0, g = clamp(q.x / size.x, 0.0, 1.0);
     for (int i = 0; i < 4; i++) {
@@ -100,5 +100,5 @@ fragment half4 delosAmbientSilk(CanvasIn in [[stage_in]], constant float *u [[bu
         // The sheen along the first edge, 1.2 wide
         d = paint(at(s, 16), max(side(0.6 - away.x, scale) + side(0.6 + away.x, scale) - 1.0, 0.0), d, dark);
     }
-    return half4(d);
+    return half4(d * u[15]);
 }

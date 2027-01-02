@@ -7,14 +7,14 @@ import DelosData
 import Metal
 import QuartzCore
 import SwiftUI
+import simd
 
-/// The animated background drawn into its own `CAMetalLayer` on its own display link, outside
-/// SwiftUI (DELOS-apple#102). As a `TimelineView` with `colorEffect` every tick re-ran SwiftUI's graph and rendered the
-/// shader on the main thread inside the window's commit: about 10 ms a tick, more than a 144 Hz refresh, so every tick was
-/// late and the covers' glide dropped frames. Here a tick is one draw call: the same Metal functions
-/// (`delosContour`, `delosNebula`, …) with the same inputs, composited exactly as the SwiftUI layers did (the base gradient at
+/// The animated background as the backdrop's pass draws it (``BackdropPicture``), outside SwiftUI (DELOS-apple#102). As a `TimelineView` with
+/// `colorEffect` every tick re-ran SwiftUI's graph and rendered the shader on the main thread inside the window's commit: about 10 ms a tick,
+/// more than a 144 Hz refresh, so every tick was late and the covers' glide dropped frames. Here a tick is a few draw calls: the same Metal
+/// functions (`delosContour`, `delosNebula`, …) with the same inputs, composited exactly as the SwiftUI layers did (the base gradient at
 /// its opacity, the glow and the lines or lights over it with plus-lighter in the dark theme, source-over in the light one);
-/// the result is premultiplied and blended over the game background by the caller (`.screen` in the dark theme). Aurora, Tide and
+/// the result is premultiplied and blended over the game background ("screen" in the dark theme). Aurora, Tide and
 /// Silk, a SwiftUI `Canvas` before, have fragment functions of their own that draw the same shapes (AmbientCanvas.metal): their
 /// `TimelineView` kept an Apple TV 4K (2nd generation) busy for 77 % of the time with the library at rest (DELOS-apple#93).
 struct AmbientMetalBackground {
@@ -33,6 +33,9 @@ struct AmbientMetalBackground {
     var still = false
     /// The still picture's place on the background's clock (`Backdrop.kt · STILL_BACKGROUND_T`).
     static let stillTime = 14.0
+
+    /// The base gradient's opacity, faint over a game background.
+    var baseTarget: Double { heroActive ? 0.12 : 1 }
 
     /// Whether a still picture of [other] is this one's.
     func looksLike(_ other: AmbientMetalBackground) -> Bool {
@@ -58,117 +61,29 @@ struct AmbientMetalBackground {
         default: 1
         }
     }
-
-    /// Whether this style is drawn here (the still one stays in SwiftUI).
-    static func draws(_ style: BackgroundStyle) -> Bool { style != .still }
 }
 
-#if os(macOS)
-extension AmbientMetalBackground: NSViewRepresentable {
-    func makeNSView(context: Context) -> AmbientMetalView { AmbientMetalView() }
-    func updateNSView(_ view: AmbientMetalView, context: Context) { view.renderer.inputs = self }
-    static func dismantleNSView(_ view: AmbientMetalView, coordinator: ()) { view.renderer.stop() }
-}
-
-final class AmbientMetalView: NSView {
-    let renderer = AmbientRenderer()
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-    }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-
-    override func makeBackingLayer() -> CALayer { renderer.layer }
-    override var isFlipped: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        renderer.layer.contentsScale = window?.backingScaleFactor ?? 1
-        if window != nil { renderer.start(link: displayLink(target: renderer, selector: #selector(AmbientRenderer.tick(_:)))) } else { renderer.stop() }
-    }
-
-    override func viewDidChangeBackingProperties() {
-        super.viewDidChangeBackingProperties()
-        renderer.rescale(window?.backingScaleFactor ?? 1)
-    }
-
-    override func layout() {
-        super.layout()
-        renderer.resize(bounds.size)
-    }
-
-    override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(newSize)
-        renderer.resize(newSize)
-    }
-}
-#else
-extension AmbientMetalBackground: UIViewRepresentable {
-    func makeUIView(context: Context) -> AmbientMetalView { AmbientMetalView() }
-    func updateUIView(_ view: AmbientMetalView, context: Context) { view.renderer.inputs = self }
-    static func dismantleUIView(_ view: AmbientMetalView, coordinator: ()) { view.renderer.stop() }
-}
-
-final class AmbientMetalView: UIView {
-    let renderer = AmbientRenderer()
-    private var foreground: (any NSObjectProtocol)?
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isUserInteractionEnabled = false
-        layer.addSublayer(renderer.layer)
-    }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        renderer.layer.contentsScale = window?.interfaceDisplayScale ?? 1
-        if window != nil { renderer.start(link: CADisplayLink(target: renderer, selector: #selector(AmbientRenderer.tick(_:)))) } else { renderer.stop() }
-        if let foreground { NotificationCenter.default.removeObserver(foreground) }
-        // Nothing may be drawn in the background: a still picture that changed there is drawn on the way back
-        foreground = window == nil ? nil : NotificationCenter.default.addObserver(
-            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak renderer] _ in
-                MainActor.assumeIsolated { renderer?.redrawStill() }
-            }
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        renderer.layer.frame = bounds
-        CATransaction.commit()
-        renderer.resize(bounds.size)
-    }
-}
-#endif
-
-/// Draws ``AmbientMetalBackground`` on its display link at the ambient clock's rate (``AmbientSchedule/period(fps:refresh:)``).
+/// Draws the backdrop (``BackdropPicture``) on its display link: at the effects' rate while something of it moves (``AmbientSchedule/period(fps:refresh:)``),
+/// 30 times a second when that is only the faint animated background over a game background, and not at all at rest.
 @MainActor
 final class AmbientRenderer: NSObject {
     let layer = CAMetalLayer()
-    var inputs: AmbientMetalBackground? {
+    let scene: HeroScene
+    var inputs: BackdropPicture? {
         didSet {
             guard let inputs else { return }
-            let fps = inputs.heroActive ? 30 : AmbientSchedule.rate
-            if fps != self.fps { self.fps = fps; applyRate() }
-            let changed = oldValue.map { !inputs.looksLike($0) } ?? true
-            if changed { stillDrawn = false }
-            if inputs.canvasShare != oldValue?.canvasShare { applyResolution() }
-            link?.isPaused = idle
-            let recolored = oldValue.map { !inputs.sameColors($0) } ?? true
-            if let oldValue, recolored {
-                inStep = CACurrentMediaTime() + Motion.theme / 1000
-                if ThemeFade.runs, inputs.colors.dark != oldValue.colors.dark { fadeIn() }
-            }
-            // A theme that changes there is drawn on the way back (``Returning/shows(_:in:covered:)``)
-            if recolored, AppBackground.now { return redrawStill() }
+            let now = Date.now
+            if !(oldValue?.looksLike(inputs) ?? false) { stale = true }
+            scene.want(inputs.hero, at: now)
+            let ambient = inputs.ambient, before = oldValue?.ambient
+            if let ambient, !(before?.looksLike(ambient) ?? false) { smallDrawn = nil }
+            let recolored = ambient.map { !(before?.sameColors($0) ?? false) } ?? false
+            if let ambient, let before, ThemeFade.runs, ambient.colors.dark != before.colors.dark { fadeIn(ambient, at: now) }
+            let tinted = oldValue.map { $0.bg != inputs.bg || $0.scrim != inputs.scrim } ?? false
+            if oldValue != nil, recolored || tinted { inStep = CACurrentMediaTime() + (recolored ? Motion.theme / 1000 : 0.1) }
+            rest(at: now)
             // A change (another game, the theme) shows at once, not at the next tick
-            if recolored || inputs.style != oldValue?.style || (inputs.still && changed) { draw() }
+            if recolored || tinted || ambient?.style != before?.style || (ambient?.still == true && stale) { draw() }
         }
     }
 
@@ -179,45 +94,60 @@ final class AmbientRenderer: NSObject {
     private var link: CADisplayLink?
     private var fps = AmbientSchedule.rate
     private var size = CGSize.zero
-    /// The share of the screen's resolution the background is drawn at (``AmbientResolution``).
-    private var resolution = AmbientResolution()
+    /// The share of the screen's resolution the backdrop is drawn at (``AmbientResolution``): with soft pictures alone, and with one whose
+    /// details a smaller drawing would lose, which only gives way to a GPU that could not keep the frame rate.
+    private var soft = AmbientResolution(), sharp = AmbientResolution()
+    private var isSharp = false
     private var queued = AmbientQueue()
-    /// Until when a drawing reaches the screen with the rest of the interface (``draw()``).
+    /// Until when a drawing reaches the screen with the rest of the interface (``draw(together:)``).
     private var inStep = 0.0
+    /// When the last drawing was made.
+    private var drawnAt = 0.0
     /// The still background's pattern in code colours, a texture for each part, kept until its kind, theme or size changes.
     private var pattern: (key: AmbientPattern.Key, textures: [MTLTexture])?
     /// How often a pattern was drawn: a change of colours draws none.
     private(set) var patternsDrawn = 0
-    /// The layer shows the inputs' still picture; until it does (the GPU was busy, no size yet) the link asks again.
-    private var stillDrawn = false
-    var idle: Bool { inputs.map { $0.paused || ($0.still && stillDrawn) } ?? false }
+    /// A background drawn smaller than the screen (``AmbientMetalBackground/canvasShare``), and when.
+    private var small: MTLTexture?
+    private var smallDrawn: Date?
+    /// The place on the clock where a paused background stands.
+    private var ambientDate: Date?
+    /// The animated background of a new theme fades in over the theme color.
+    private var ambientIn = BackdropFade(1)
+    /// The base gradient's colors before the theme changed, for the background that is nothing else: it glides from them.
+    private var ambientBase: [Float]?, ambientFrom: [Float]?
+    /// Something changed that is not on the layer yet; until it is (the GPU was busy, no size yet) the link asks again.
+    private var stale = true
+    var idle: Bool { inputs.map { !stale && !moves($0, at: .now) } ?? false }
 
-    /// Light or dark, the picture is another one from the first frame: it fades in over the backdrop's own color, which is on its way with the
-    /// tokens (``ThemeFade``), instead of turning the whole screen bright under texts that are still the dark theme's.
-    private func fadeIn() {
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = 0
-        fade.duration = Motion.theme / 1000
-        fade.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1)
-        layer.add(fade, forKey: "theme")
+    /// Light or dark, the animated background is another one from the first frame: it fades in over the backdrop's own color, which is on its
+    /// way with the tokens (``ThemeFade``), instead of turning the whole screen bright under texts that are still the dark theme's.
+    private func fadeIn(_ ambient: AmbientMetalBackground, at date: Date) {
+        ambientFrom = ambient.style == .still ? ambientBase : nil
+        ambientIn = BackdropFade(0)
+        ambientIn.go(to: 1, at: date, Motion.theme)
     }
 
-    override init() {
+    init(scene: HeroScene? = nil) {
+        self.scene = scene ?? HeroScene()
         super.init()
         layer.device = device
         layer.pixelFormat = .bgra8Unorm
         layer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
-        layer.isOpaque = false
+        layer.isOpaque = true
         layer.framebufferOnly = true
         layer.maximumDrawableCount = 3
         layer.magnificationFilter = .linear
+        self.scene.changed = { [weak self] in self?.redraw() }
     }
 
     func start(link: CADisplayLink) {
         stop()
         self.link = link
-        applyRate()
-        stillDrawn = false
+        // The window's screen may have another scale than the layer was made for
+        applyResolution()
+        stale = true
+        link.preferredFrameRateRange = .effect(fps: fps)
         link.isPaused = idle
         link.add(to: .main, forMode: .common)
     }
@@ -230,81 +160,103 @@ final class AmbientRenderer: NSObject {
     func resize(_ size: CGSize) {
         guard size != self.size else { return }
         self.size = size
-        applyResolution()
-        redrawStill()
-        draw()
+        resized()
     }
 
     /// The window is on another screen.
     func rescale(_ scale: CGFloat) {
         guard scale != layer.contentsScale else { return }
         layer.contentsScale = scale
-        applyResolution()
-        redrawStill()
-        draw()
+        resized()
     }
 
-    /// The still picture is drawn again at the next tick.
-    func redrawStill() {
-        stillDrawn = false
+    private func resized() {
+        applyResolution()
+        redraw()
+        // With the layer's new size, never stretched to it for a frame
+        draw(together: true)
+    }
+
+    /// Everything is drawn again at the next tick.
+    func redraw() {
+        stale = true
         link?.isPaused = idle
     }
 
-    /// The drawable at the background's resolution; Core Animation scales it up to the layer, so the background keeps its place.
+    /// The drawable at the backdrop's resolution; Core Animation scales it up to the layer, so everything keeps its place.
     private func applyResolution() {
         let scale = drawScale
         layer.drawableSize = CGSize(width: max(1, (size.width * scale).rounded()), height: max(1, (size.height * scale).rounded()))
+        smallDrawn = nil
     }
 
-    /// The share of the screen's resolution the background is drawn at: its kind's, or a smaller one that keeps the frame rate.
-    private var drawShare: Double { min(resolution.scale, 1 / (inputs?.canvasShare ?? 1)) }
-    /// Drawable pixels per point: the screen's, times the background's share.
+    /// The share of the screen's resolution the backdrop is drawn at.
+    private var drawShare: Double { isSharp ? sharp.scale : soft.scale }
+    /// Drawable pixels per point: the screen's, times the backdrop's share.
     private var drawScale: Double { Double(layer.contentsScale) * drawShare }
 
-    private func applyRate() {
-        link?.preferredFrameRateRange = .effect(fps: fps)
+    /// Whether the picture is another one a moment after [date].
+    private func moves(_ inputs: BackdropPicture, at date: Date) -> Bool {
+        quick(inputs, at: date) || (inputs.ambient.map { !$0.paused && !$0.still && ($0.style != .still || !$0.tints.settled(baseTarget: $0.baseTarget)) } ?? false)
     }
 
-    @objc func tick(_ link: CADisplayLink) { draw() }
+    /// Whether something moves that needs the effects' whole rate: a fade, the tilt, an animated game background.
+    private func quick(_ inputs: BackdropPicture, at date: Date) -> Bool {
+        scene.moves(at: date) || (inputs.tilts && scene.tilts(at: date)) || ambientIn.moves(at: date)
+    }
 
-    private func draw() {
-        guard let inputs, size.width > 0, size.height > 0, let queue, let library,
-              let (name, uniforms) = Self.uniforms(inputs, size: size, scale: drawScale, date: .now),
-              let pipeline = pipeline(name, format: layer.pixelFormat, library: library) else { return }
+    /// The link's rate for what moves now; it stands while nothing does.
+    private func rest(at date: Date) {
+        guard let inputs else { return }
+        let fps = inputs.ambient?.heroActive == true && !quick(inputs, at: date) ? 30 : AmbientSchedule.rate
+        if fps != self.fps {
+            self.fps = fps
+            link?.preferredFrameRateRange = .effect(fps: fps)
+        }
+        link?.isPaused = idle
+    }
+
+    @objc func tick(_ link: CADisplayLink) {
+        // A change of the interface drew this frame already
+        guard CACurrentMediaTime() - drawnAt > 0.005 else { return }
+        draw()
+    }
+
+    /// [together]: the drawing reaches the screen with the interface's own commit.
+    private func draw(together: Bool = false) {
+        // A theme that changes in the background is drawn on the way back (``Returning/shows(_:in:covered:)``)
+        guard !AppBackground.now else { return redraw() }
+        guard let inputs, size.width > 0, size.height > 0, let queue else { return }
         // A GPU that is behind has no drawable free: asking for one would hold the main thread until it has
-        let now = CACurrentMediaTime()
-        guard queued.mayDraw(at: now), let drawable = layer.nextDrawable(), let buffer = queue.makeCommandBuffer() else { return }
+        let now = CACurrentMediaTime(), date = Date.now
+        guard queued.mayDraw(at: now) else { return }
+        let sharp = scene.sharp(at: date)
+        if sharp != isSharp {
+            let before = drawShare
+            isSharp = sharp
+            if drawShare != before { applyResolution() }
+        }
+        guard let drawable = layer.nextDrawable(), let buffer = queue.makeCommandBuffer(),
+              encode(inputs, size: size, scale: drawScale, into: drawable.texture, buffer, at: date) else { return }
         queued.drew(at: now)
-        let textures = inputs.patternShare.map { patternTextures(inputs, share: $0, library: library, buffer: buffer) } ?? []
-        let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = drawable.texture
-        pass.colorAttachments[0].loadAction = .dontCare
-        pass.colorAttachments[0].storeAction = .store
-        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
-        encoder.setRenderPipelineState(pipeline)
-        var values = uniforms
-        encoder.setFragmentBytes(&values, length: MemoryLayout<Float>.stride * values.count, index: 0)
-        // A pattern of one part is bound in both places: the function names two
-        if let first = textures.first { encoder.setFragmentTextures([first, textures.last], range: 0..<2) }
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        encoder.endEncoding()
+        drawnAt = now
         // A drawable overtakes the interface's own commit. When the theme changes that showed one frame of the new background under the old
         // interface, a bright flash: the system holds that commit back until it covers the screen for its own change of mode
-        let together = now < inStep
+        let together = together || now < inStep
         if layer.presentsWithTransaction != together { layer.presentsWithTransaction = together }
         if !together { buffer.present(drawable) }
-        // The GPU time of each frame steers the background's resolution (``AmbientResolution``)
-        let budget = AmbientResolution.budget(refresh: AmbientSchedule.displayRefresh)
+        // The GPU time of each frame steers the backdrop's resolution (``AmbientResolution``)
+        let budget = AmbientResolution.budget(refresh: AmbientSchedule.displayRefresh) * (sharp ? 2 : 1), share = drawShare
         buffer.addCompletedHandler { [weak self] done in
             let ms = (done.gpuEndTime - done.gpuStartTime) * 1000
             Task { @MainActor in
                 guard let self else { return }
                 self.queued.finished()
                 guard ms > 0 else { return }
-                InterfaceTestSignals.note(.background, value: ms, extra: self.drawShare)
-                // A picture drawn once has no frame rate to keep, and one drawn small already is no measure of the whole size
-                guard let inputs = self.inputs, !inputs.still, inputs.canvasShare == 1 else { return }
-                guard self.resolution.record(gpuMs: ms, budgetMs: budget) else { return }
+                InterfaceTestSignals.note(.background, value: ms, extra: share)
+                // A picture drawn once has no frame rate to keep
+                guard self.inputs?.ambient?.still != true, sharp == self.isSharp else { return }
+                guard sharp ? self.sharp.record(gpuMs: ms, budgetMs: budget) : self.soft.record(gpuMs: ms, budgetMs: budget) else { return }
                 self.applyResolution()
             }
         }
@@ -313,32 +265,144 @@ final class AmbientRenderer: NSObject {
             buffer.waitUntilScheduled()
             drawable.present()
         }
-        stillDrawn = true
-        link?.isPaused = idle
+        stale = false
+        rest(at: date)
+    }
+
+    /// How a drawing of the pass lies over those before it; the target stays opaque.
+    enum Blend { case none, over, screen }
+
+    /// Draws all of [inputs] at [date] into [target], a picture of [size] points at [scale] pixels each.
+    func encode(_ inputs: BackdropPicture, size: CGSize, scale: Double, into target: any MTLTexture, _ buffer: any MTLCommandBuffer, at date: Date) -> Bool {
+        guard let library else { return false }
+        scene.advance(to: date)
+        let ambient = inputs.ambient.flatMap { ambientDrawing($0, size: size, scale: scale, library: library, buffer: buffer, at: date) }
+        if inputs.ambient != nil, ambient == nil { return false }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: inputs.bg.red, green: inputs.bg.green, blue: inputs.bg.blue, alpha: 1)
+        pass.colorAttachments[0].storeAction = .store
+        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
+        defer { encoder.endEncoding() }
+        let pixels = CGSize(width: size.width * scale, height: size.height * scale), vector = MemoryLayout<SIMD4<Float>>.stride
+        func cover(_ name: String, _ blend: Blend, bytes: UnsafeRawPointer, length: Int, textures: [any MTLTexture] = []) {
+            guard let pipeline = pipeline(name, format: target.pixelFormat, blend: blend, library: library) else { return }
+            encoder.setRenderPipelineState(pipeline)
+            encoder.setFragmentBytes(bytes, length: length, index: 0)
+            // A pattern of one part is bound in both places: the function names two
+            if let first = textures.first { encoder.setFragmentTextures([first, textures.last], range: 0..<2) }
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
+        let shown = scene.presence.value(at: date)
+        if shown > 0 {
+            heroes(inputs, opacity: inputs.heroOpacity * shown, size: size, pixels: pixels, format: target.pixelFormat, library: library, encoder: encoder, at: date)
+            let fade = BackdropUniforms.fade(inputs, shown: shown, pixels: pixels)
+            cover("delosHeroFade", .over, bytes: fade, length: vector * fade.count)
+        }
+        if let ambient {
+            cover(ambient.name, inputs.ambient?.colors.dark == true ? .screen : .over, bytes: ambient.values,
+                  length: MemoryLayout<Float>.stride * ambient.values.count, textures: ambient.textures)
+        }
+        if inputs.scrim.alpha > 0 {
+            let vignette = BackdropUniforms.vignette(inputs, height: size.height, pixels: pixels)
+            cover("delosVignette", .over, bytes: vignette, length: vector * vignette.count)
+        }
+        return true
+    }
+
+    private func heroes(_ inputs: BackdropPicture, opacity: Double, size: CGSize, pixels: CGSize, format: MTLPixelFormat, library: MTLLibrary,
+                        encoder: any MTLRenderCommandEncoder, at date: Date) {
+        let games = scene.games
+        guard !games.isEmpty, opacity > 0, let blank,
+              let pipeline = pipeline("delosHero", vertex: "delosHeroVertex", format: format, blend: .over, library: library) else { return }
+        let values = BackdropUniforms.hero(games, opacity: opacity, pixels: pixels, at: date)
+        var pose = BackdropUniforms.pose(inputs, at: date)
+        var sizes = SIMD4(Float(inputs.heroSize.width), Float(inputs.heroSize.height), Float(size.width), Float(size.height))
+        var pictures: [(any MTLTexture)?] = games.flatMap { [$0.still?.texture ?? blank, $0.loop?.drawn?.bottom.texture ?? blank, $0.loop?.drawn?.top?.texture ?? blank] }
+        while pictures.count < HeroScene.most * 3 { pictures.append(blank) }
+        encoder.setRenderPipelineState(pipeline)
+        encoder.setVertexBytes(&sizes, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
+        encoder.setVertexBytes(&pose, length: MemoryLayout<float4x4>.stride, index: 1)
+        encoder.setFragmentBytes(values, length: MemoryLayout<SIMD4<Float>>.stride * values.count, index: 0)
+        encoder.setFragmentTextures(pictures, range: 0..<pictures.count)
+        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+    }
+
+    /// Stands where a game has no such picture: the function names a texture for each.
+    private lazy var blank: (any MTLTexture)? = {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
+        descriptor.usage = .shaderRead
+        let texture = device?.makeTexture(descriptor: descriptor)
+        texture?.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [UInt8](repeating: 0, count: 4), bytesPerRow: 4)
+        return texture
+    }()
+
+    /// What the pass draws the animated background with: its own function, or the picture of it drawn smaller before (into [buffer]).
+    private func ambientDrawing(_ ambient: AmbientMetalBackground, size: CGSize, scale: Double, library: MTLLibrary, buffer: any MTLCommandBuffer, at date: Date)
+        -> (name: String, values: [Float], textures: [any MTLTexture])? {
+        let clock = ambient.paused ? ambientDate ?? date : date, share = ambient.canvasShare
+        ambientDate = clock
+        func drawing(_ scale: Double) -> (name: String, values: [Float], textures: [any MTLTexture]) {
+            var (name, values) = Self.uniforms(ambient, size: size, scale: scale, date: clock)
+            let shown = ambientIn.value(at: date)
+            if ambient.style == .still {
+                let base = Array(values[12..<20])
+                if let from = ambientFrom, shown < 1 { for i in 0..<8 { values[12 + i] = from[i] + (base[i] - from[i]) * Float(shown) } }
+                ambientBase = Array(values[12..<20])
+            } else {
+                values[15] = Float(shown)
+            }
+            return (name, values, ambient.patternShare.map { patternTextures(ambient, size: size, scale: scale / $0, library: library, buffer: buffer) } ?? [])
+        }
+        guard share > 1 else { return drawing(scale) }
+        let width = max(1, Int((size.width * scale / share).rounded())), height = max(1, Int((size.height * scale / share).rounded()))
+        if small?.width != width || small?.height != height {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+            descriptor.usage = [.renderTarget, .shaderRead]
+            descriptor.storageMode = .private
+            small = device?.makeTexture(descriptor: descriptor)
+            smallDrawn = nil
+        }
+        guard let small else { return nil }
+        // Under a game background the animated one is a faint light: 30 pictures a second are enough
+        let due = smallDrawn.map { ambientIn.moves(at: date) || (!ambient.paused && !ambient.still && date.timeIntervalSince($0) > (ambient.heroActive ? 0.03 : 0)) } ?? true
+        if due {
+            let drawing = drawing(scale / share)
+            guard render(drawing.name, drawing.values, into: small, library: library, buffer: buffer) else { return nil }
+            smallDrawn = date
+        }
+        return ("delosAmbientPicture", [Float(size.width * scale), Float(size.height * scale), 0, 0], [small])
+    }
+
+    /// One background function alone, over all of [texture].
+    private func render(_ name: String, _ uniforms: [Float], into texture: any MTLTexture, library: MTLLibrary, buffer: any MTLCommandBuffer) -> Bool {
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = texture
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        guard let pipeline = pipeline(name, format: texture.pixelFormat, blend: .none, library: library),
+              let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
+        encoder.setRenderPipelineState(pipeline)
+        encoder.setFragmentBytes(uniforms, length: MemoryLayout<Float>.stride * uniforms.count, index: 0)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        encoder.endEncoding()
+        return true
     }
 
     /// The textures of the still background's pattern (``AmbientPattern``), drawn into [buffer] when there are none for its kind, theme and
-    /// size yet; [share]: how many times smaller than the screen.
-    private func patternTextures(_ inputs: AmbientMetalBackground, share: Double, library: MTLLibrary, buffer: MTLCommandBuffer) -> [MTLTexture] {
-        let key = AmbientPattern.Key(style: inputs.style, dark: inputs.colors.dark, size: size, scale: drawScale / share)
+    /// size yet.
+    private func patternTextures(_ inputs: AmbientMetalBackground, size: CGSize, scale: Double, library: MTLLibrary, buffer: any MTLCommandBuffer) -> [any MTLTexture] {
+        let key = AmbientPattern.Key(style: inputs.style, dark: inputs.colors.dark, size: size, scale: scale)
         if let pattern, pattern.key == key { return pattern.textures }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: Self.patternFormat, width: max(1, Int((size.width * key.scale).rounded())), height: max(1, Int((size.height * key.scale).rounded())),
             mipmapped: false)
         descriptor.usage = [.renderTarget, .shaderRead]
         descriptor.storageMode = .private
-        var textures: [MTLTexture] = []
+        var textures: [any MTLTexture] = []
         for (name, uniforms) in AmbientPattern.parts(key) {
-            guard let pipeline = pipeline(name, format: Self.patternFormat, library: library), let texture = device?.makeTexture(descriptor: descriptor) else { return [] }
-            let pass = MTLRenderPassDescriptor()
-            pass.colorAttachments[0].texture = texture
-            pass.colorAttachments[0].loadAction = .dontCare
-            pass.colorAttachments[0].storeAction = .store
-            guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return [] }
-            encoder.setRenderPipelineState(pipeline)
-            encoder.setFragmentBytes(uniforms, length: MemoryLayout<Float>.stride * uniforms.count, index: 0)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            encoder.endEncoding()
+            guard let texture = device?.makeTexture(descriptor: descriptor), render(name, uniforms, into: texture, library: library, buffer: buffer) else { return [] }
             textures.append(texture)
         }
         pattern = (key, textures)
@@ -348,13 +412,19 @@ final class AmbientRenderer: NSObject {
 
     static let patternFormat = MTLPixelFormat.rgba8Unorm
 
-    private func pipeline(_ name: String, format: MTLPixelFormat, library: MTLLibrary) -> MTLRenderPipelineState? {
-        let key = "\(name)/\(format.rawValue)"
+    private func pipeline(_ name: String, vertex: String = "delosAmbientVertex", format: MTLPixelFormat, blend: Blend, library: MTLLibrary) -> MTLRenderPipelineState? {
+        let key = "\(name)/\(format.rawValue)/\(blend)"
         if let pipeline = pipelines[key] { return pipeline }
         let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.vertexFunction = library.makeFunction(name: "delosAmbientVertex")
+        descriptor.vertexFunction = library.makeFunction(name: vertex)
         descriptor.fragmentFunction = library.makeFunction(name: name)
-        descriptor.colorAttachments[0].pixelFormat = format
+        let target = descriptor.colorAttachments[0]!
+        target.pixelFormat = format
+        target.isBlendingEnabled = blend != .none
+        target.sourceRGBBlendFactor = .one
+        target.destinationRGBBlendFactor = blend == .screen ? .oneMinusSourceColor : .oneMinusSourceAlpha
+        target.sourceAlphaBlendFactor = .zero
+        target.destinationAlphaBlendFactor = .one
         // The SwiftUI shaders are `[[stitchable]]` (visible) functions: the fragment calls them, so they are linked in
         let shaders = switch name {
         case "delosAmbientContour": ["delosContour"]
@@ -374,15 +444,14 @@ final class AmbientRenderer: NSObject {
     /// The shader kinds' index in `delosAmbientLights` (Backgrounds.metal).
     static let shaderIndex = ["delosNebula": 0, "delosPlasma": 1, "delosLava": 2, "delosCaustics": 3, "delosBokeh": 4, "delosOrbit": 5]
 
-    /// The fragment function and its uniforms (the layout `AmbientUniforms` in Contour.metal reads) for [inputs] at [date]:
-    /// the same values the SwiftUI layers took (`Backdrop.animated`).
-    static func uniforms(_ inputs: AmbientMetalBackground, size: CGSize, scale: Double, date: Date)
-        -> (name: String, values: [Float])? {
+    /// The fragment function and its uniforms (their layout is in Contour.metal) for [inputs] at [date]:
+    /// the same values the SwiftUI layers take (``BackdropInEffect``).
+    static func uniforms(_ inputs: AmbientMetalBackground, size: CGSize, scale: Double, date: Date) -> (name: String, values: [Float]) {
         let colors = inputs.colors
         // The prototype advances its clock by 0.016 per 60 Hz frame (0.96 per second); reduced motion slows it down
         let t = inputs.still ? AmbientMetalBackground.stillTime : date.timeIntervalSince(inputs.start) * 0.96 * (inputs.slow ? 0.15 : 1)
-        let state = inputs.still ? inputs.tints.settle(target: inputs.gameColors, baseTarget: inputs.heroActive ? 0.12 : 1)
-            : inputs.tints.advance(to: date, target: inputs.gameColors, baseTarget: inputs.heroActive ? 0.12 : 1)
+        let state = inputs.still ? inputs.tints.settle(target: inputs.gameColors, baseTarget: inputs.baseTarget)
+            : inputs.tints.advance(to: date, target: inputs.gameColors, baseTarget: inputs.baseTarget)
         let (unit, canvas) = BackgroundParams.canvas(for: size)
         let game = (inputs.gameColors != nil || inputs.pending) ? state.game : nil
         let p = game.map { BackgroundParams(colors: colors, canvas: canvas, t: t, game: $0) }
@@ -401,7 +470,7 @@ final class AmbientRenderer: NSObject {
             for c in [c1, c2] + contourGlow(p) { head += rgba(c) }
             return ("delosAmbientContour", head)
         case let .shader(name):
-            guard let index = shaderIndex[name] else { return nil }
+            let index = shaderIndex[name] ?? 0
             let (c1, c2, c3) = p.lights
             head[9] = Float(p.glow)
             head[10] = Float(index)
@@ -411,7 +480,7 @@ final class AmbientRenderer: NSObject {
             let (name, shapes) = AmbientCanvas.shapes(kind, p)
             return (name, head + shapes)
         case .still:
-            return nil
+            return ("delosAmbientStill", head)
         }
     }
 
@@ -488,7 +557,7 @@ enum AmbientCanvas {
     }
 }
 
-/// The animated background's dynamic resolution (owner, 2026-12-21, DELOS-apple#102): it is drawn at a share of the screen's
+/// The backdrop's dynamic resolution (owner, 2026-12-21, DELOS-apple#102): it is drawn at a share of the screen's
 /// resolution that keeps its GPU time per frame within its part of the interface's frame budget (``budget(refresh:)``), and Core
 /// Animation scales it up to the screen. A soft background loses little below full resolution, and a slower GPU (Apple TV, a 4K
 /// TV) keeps the interface's frame rate. The share falls fast when a frame costs too much and climbs back slowly when there is
