@@ -24,7 +24,13 @@ The stream uses a connected BSD UDP socket on port 9296 with Android's `0x19000 
 interactive video (`SO_NET_SERVICE_TYPE` `NET_SERVICE_TYPE_VI`, as moonlight-common-c marks the PC stream's video socket).
 A dedicated user-interactive reader drains datagrams into the serial protocol queue without waiting for FEC, video
 submission, audio decoding or haptics callbacks. Sends use the same socket/source port. Stopping shuts down the socket to
-wake the reader; the reader owns the final close and queued packets are discarded.
+wake the reader; the reader owns the final close and queued packets are discarded. A receive error (an ICMP "unreachable" of an
+earlier datagram, a network that went away) is logged and reading goes on: only the silence below decides about the session.
+
+An unacknowledged message is sent again every 200 ms for 15 s (`PSStream.maxResends`; chiaki-ng: 5 s), longer than the silence that
+opens a new session: the console delivers in order, so a message given up in a shorter outage holds back every later one, keyframe
+requests too. A video unit of a frame behind the newest one (16-bit distance) is dropped and counted as late: it is no loss, and it
+does not change the profile. A frame that came in part counts as lost once.
 
 Waiting datagrams form two lanes (`PSUDPSocket`): control and audio (Takion types 0 and 3: acks, messages, sound,
 haptics) go ahead of video (type 2), each lane in arrival order, and every handoff block takes the most urgent one. The
@@ -76,6 +82,12 @@ shows the poor-connection notice after 2.5 s without a packet and, after 10 s, c
 audio; the microphone is connected again and the console told whether it is muted. A reconnect that brings no video or audio
 packet counts as quiet: the fourth quiet reconnect in a row ends the stream (`PSReconnect`). The resolution stays the player's
 choice (owner, 2026-12-12). The constants are Android's `POOR_MS`, `SILENCE_MS`, `RECONNECT_MS` and `MAX_QUIET_RECONNECTS`.
+The silence stops the controller's motors: a motor command holds until the next one, which a new session does not send.
+
+A ctrl connection that ends fails a start, but not a stream that runs (`PSSession.read`): a broken network shows as silence, and
+the console says on the stream when it ends it. That end (DISCONNECT after STREAMINFO) is a normal one
+(`psStreamEnded(reason:byConsole:)`): the stream closes with the notice that the host closed it. A login PIN the console asks for
+and a DISCONNECT before STREAMINFO are failures.
 
 ## Stop
 
@@ -101,7 +113,9 @@ until the system ended the app (owner's iPad, 2026-12-12).
 | Frame generation | Not part of this port | Its own work item |
 | Microphone on Apple TV | Not offered | No microphone input for apps |
 
-Nothing here has been verified with a real console yet.
+Nothing here has been verified with a real console yet. For the reconnect that includes which errors the system reports when the
+Wi-Fi goes, a connection that breaks for 5 to 10 s, and the console put into rest mode during a stream; the tests use a scripted
+console (`StreamLoopbackTests`, `UDPSocketTests`).
 
 ## Controller vibration
 

@@ -1,4 +1,5 @@
 import Darwin
+import DelosCore
 import Foundation
 
 /// Android's connected Takion socket and 400 KiB receive buffer. The reader never runs protocol or listener work.
@@ -116,10 +117,11 @@ final class PSUDPSocket: @unchecked Sendable {
 
     /// [receive] gets the only reference to each datagram, so the stream decrypts it in place without copying it again, and
     /// the time the reader took it from the socket (`DispatchTime` nanoseconds), before any wait in [queue]. Control and
-    /// audio datagrams reach it ahead of video that is still waiting.
+    /// audio datagrams reach it ahead of video that is still waiting. An error does not end the reader, as Android's
+    /// `PsStream.receiveLoop`: a connected socket reports an ICMP "unreachable" that an earlier datagram got, and a network that
+    /// went away, here. Whether the console is still there is for the silence to tell (``PSStreamWatchdog``).
     func start(on queue: DispatchQueue, receivedAt: @escaping @Sendable (UInt64) -> Void,
-               receive: @escaping @Sendable (inout [UInt8], UInt64) -> Void,
-               failed: @escaping @Sendable (Int32) -> Void) {
+               receive: @escaping @Sendable (inout [UInt8], UInt64) -> Void) {
         let descriptor: Int32? = lock.withLock {
             guard !started, !stopped else { return nil }
             started = true
@@ -135,15 +137,20 @@ final class PSUDPSocket: @unchecked Sendable {
                 }
             }
             var buffer = [UInt8](repeating: 0, count: 65_535)
+            var toldError: Int32 = 0
             while !lock.withLock({ stopped }) {
                 let count = buffer.withUnsafeMutableBytes { Darwin.recv(descriptor, $0.baseAddress, $0.count, 0) }
                 let error = errno
                 if lock.withLock({ stopped }) { break }
                 if count < 0 {
                     if error == EINTR { continue }
-                    queue.async { failed(error) }
-                    break
+                    if error != toldError { DiagLog.w("PlayStation", "UDP receive: error \(error)") }
+                    toldError = error
+                    // One that stays must not keep a core busy until the silence is noticed
+                    usleep(10_000)
+                    continue
                 }
+                toldError = 0
                 // Zero-length UDP datagrams are legal but contain no Takion packet.
                 guard count > 0 else { continue }
                 let now = DispatchTime.now().uptimeNanoseconds

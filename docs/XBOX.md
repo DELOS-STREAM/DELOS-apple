@@ -144,6 +144,12 @@ threads under its lock: they are handed on to a queue and never wait for a threa
 The core's times are C++'s `steady_clock`, which is `CLOCK_MONOTONIC_RAW` here and runs on while the device sleeps; the renderers use the
 uptime clock, which does not. `XboxVideoOutput` converts by the picture's age.
 
+## A picture that stands still
+
+`XboxStandstill` looks once a second at a stream whose pictures arrive while none comes out of the decoder. Ten seconds in which the
+decoder got pictures are the decoder's failure; 15 in which the core held them back for a whole keyframe are the connection's. A game that
+shows one picture for long sends nothing and is neither.
+
 ## The core and its tests
 
 `Sources/CDelosXbox/core` is changed in DELOS for Android and copied: `python3 tools/xbox/check_core.py --android <clone> --update <commit>`

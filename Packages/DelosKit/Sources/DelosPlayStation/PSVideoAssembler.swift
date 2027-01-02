@@ -40,6 +40,8 @@ public struct PSVideoAssembler: Sendable {
     private var beganUs: UInt64 = 0
     private var flushedShort = false
     private var pendingLoss: (Int, Int)?
+    /// How many frames of the range ``takeLoss()`` gives never came at all: the others were a ``Result/lost(from:to:)`` already.
+    private(set) var neverCame = 0
     private var extraBits = 0
     private var parameterSets: [Int: [UInt8]] = [:]
     public private(set) var lastComplete = -1
@@ -71,11 +73,18 @@ public struct PSVideoAssembler: Sendable {
     }
     /// A missing frame-index range, consumed once.
     public mutating func takeLoss() -> (Int, Int)? { defer { pendingLoss = nil }; return pendingLoss }
+    /// Whether a frame is behind the newest one begun or finished, by 16-bit distance.
+    func isOlder(_ index: Int) -> Bool {
+        let newest = frameIndex >= 0 ? frameIndex : flushedIndex
+        return newest >= 0 && (index - newest) & 0xFFFF >= 0x8000
+    }
     public mutating func add(_ p: Unit, receiveTimeUs: UInt64 = DispatchTime.now().uptimeNanoseconds / 1000) -> [Result] {
         guard (0...65535).contains(p.frameIndex), p.unitsInFrame > 0, p.unitsInFrame <= 65536,
               p.fecUnits >= 0, p.fecUnits < p.unitsInFrame, p.unitIndex >= 0, p.unitIndex < p.unitsInFrame else { return [] }
         var out: [Result] = []
         if p.frameIndex == flushedIndex { statReceived += 1; if flushedShort { lateUnits += 1 }; return out }
+        // A unit of an older frame: too late for its picture, and no gap in the count (chiaki-ng drops it too)
+        if isOlder(p.frameIndex) { lateUnits += 1; return out }
         if p.frameIndex != frameIndex {
             if frameIndex >= 0 && received > 0 { flushedShort = received < sources; out.append(flush()) }
             unitsReceived += statReceived; unitsLost += max(0, statTotal - statReceived)
@@ -87,7 +96,9 @@ public struct PSVideoAssembler: Sendable {
             let gap = (frameIndex - lastComplete) & 65535
             if lastComplete >= 0 && gap > 1 {
                 pendingLoss = ((lastComplete + 1) & 65535, (frameIndex - 1) & 65535)
-                visibleLoss += (gap - 1) * p.unitsInFrame; needsKeyframe = true
+                // Each counted with this frame's size; one that came in part was counted as it was given up
+                neverCame = ((frameIndex - flushedIndex) & 65535) - 1
+                visibleLoss += neverCame * p.unitsInFrame; needsKeyframe = true
             }
         }
         guard p.unitIndex < units.count, p.payload.count <= unitSize, units[p.unitIndex] == nil else { return out }

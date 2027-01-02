@@ -1,6 +1,7 @@
 import DelosCore
 import DelosData
 import DelosInput
+import DelosMedia
 import DelosPlayStation
 import Foundation
 import SwiftUI
@@ -80,6 +81,19 @@ private func eventually(_ condition: @MainActor () -> Bool) async {
 private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFramesPerSecond: 120)
 
 @MainActor struct PlayStationLifecycleTests {
+    /// A PS4's motor command holds until the next one, which went to the session that was lost.
+    @Test func aConsoleThatWentSilentLeavesNoMotorRunning() async {
+        let (events, emit) = AsyncStream.makeStream(of: StreamEvent.self)
+        let receiver = Receiver(video: VideoOutput(renderer: DisplayLayerRenderer(), supportedFormats: .h264), audio: AudioOutput(), hdr: false,
+                                hevc: false, fps: 60, buffer: (2, 6), events: emit)
+        receiver.silent = { emit.finish() }
+        receiver.psStreamRumble(left: 200, right: 100)
+        receiver.psStreamSilent()
+        var strengths: [[UInt16]] = []
+        for await event in events { if case .rumble(_, let low, let high) = event { strengths.append([low, high]) } }
+        #expect(strengths == [[0xC8C8, 0x6464], [0, 0]] as [[UInt16]])
+    }
+
     /// A start that failed holds the device's sound and perhaps the console's session: they are given back before the player leaves the message.
     @Test func aConsolesFailedStartIsStopped() async {
         let calls = ConsoleCalls()
