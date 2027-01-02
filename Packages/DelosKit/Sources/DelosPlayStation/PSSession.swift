@@ -60,7 +60,7 @@ public actor PSSession {
     private var control: PSControlSession?
     private var reader: Task<Void, Never>?
     private var ids: PSSessionIDWait?
-    public private(set) var stream: PSStream?
+    public internal(set) var stream: PSStream?
     private var generation: UInt64 = 0
     private var controlFailure: String?
     /// The internet route of the session being opened, for the failure detail and for ``close()``; nil once the stream runs.
@@ -264,8 +264,10 @@ public actor PSSession {
     }
 
     /// Reads ctrl in the background for the whole session: the session id and the login go to [ids], every message to the
-    /// internet route (its switch), heartbeats are answered by the session.
-    private func read(_ session: PSControlSession, ids: PSSessionIDWait, remote: PSInternetRoute?, token: UInt64) {
+    /// internet route (its switch), heartbeats are answered by the session. A connection that ends fails a start; a stream
+    /// that runs goes on without it (PsConnection's `ps-ctrl` thread of DELOS for Android): the same break of the network
+    /// reaches the stream as silence, which opens a new session, and a console that is done says so on the stream.
+    func read(_ session: PSControlSession, ids: PSSessionIDWait, remote: PSInternetRoute?, token: UInt64) {
         reader = Task {
             do {
                 while !Task.isCancelled {
@@ -274,14 +276,17 @@ public actor PSSession {
                     remote?.onCtrlMessage(type: message.type, payload: message.payload)
                     ids.onMessage(type: message.type, payload: message.payload)
                     if Self.controlAction(message.type) == .loginPIN {
-                        throw PSStreamError("The console requires a login PIN; unlock the console before connecting")
+                        let reason = "The console requires a login PIN; unlock the console before connecting"
+                        controlFailure = reason
+                        stream?.terminate(reason: reason)
+                        break
                     }
                 }
             } catch {
                 guard token == generation, !Task.isCancelled else { ids.end(); return }
                 let reason = "Console control session ended: \(error)"
                 controlFailure = reason
-                stream?.terminate(reason: reason)
+                if stream != nil { DiagLog.w("PlayStation", reason) }
             }
             ids.end()
         }

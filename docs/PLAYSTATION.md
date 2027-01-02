@@ -24,7 +24,8 @@ The stream uses a connected BSD UDP socket on port 9296 with Android's `0x19000 
 interactive video (`SO_NET_SERVICE_TYPE` `NET_SERVICE_TYPE_VI`, as moonlight-common-c marks the PC stream's video socket).
 A dedicated user-interactive reader drains datagrams into the serial protocol queue without waiting for FEC, video
 submission, audio decoding or haptics callbacks. Sends use the same socket/source port. Stopping shuts down the socket to
-wake the reader; the reader owns the final close and queued packets are discarded.
+wake the reader; the reader owns the final close and queued packets are discarded. A receive error (an ICMP "unreachable" of an
+earlier datagram, a network that went away) is logged and reading goes on: only the silence below decides about the session.
 
 Waiting datagrams form two lanes (`PSUDPSocket`): control and audio (Takion types 0 and 3: acks, messages, sound,
 haptics) go ahead of video (type 2), each lane in arrival order, and every handoff block takes the most urgent one. The
@@ -77,6 +78,11 @@ audio; the microphone is connected again and the console told whether it is mute
 packet counts as quiet: the fourth quiet reconnect in a row ends the stream (`PSReconnect`). The resolution stays the player's
 choice (owner, 2026-12-12). The constants are Android's `POOR_MS`, `SILENCE_MS`, `RECONNECT_MS` and `MAX_QUIET_RECONNECTS`.
 
+A ctrl connection that ends fails a start, but not a stream that runs (`PSSession.read`): a broken network shows as silence, and
+the console says on the stream when it ends it. That end (DISCONNECT after STREAMINFO) is a normal one
+(`psStreamEnded(reason:byConsole:)`): the stream closes with the notice that the host closed it. A login PIN the console asks for
+and a DISCONNECT before STREAMINFO are failures.
+
 ## Stop
 
 As Android's `PsConnection.stop`, which `DelosStreamActivity`'s stop thread runs, `PlayStationLiveStream.stop` keeps its
@@ -101,7 +107,9 @@ until the system ended the app (owner's iPad, 2026-12-12).
 | Frame generation | Not part of this port | Its own work item |
 | Microphone on Apple TV | Not offered | No microphone input for apps |
 
-Nothing here has been verified with a real console yet.
+Nothing here has been verified with a real console yet. For the reconnect that includes which errors the system reports when the
+Wi-Fi goes, a connection that breaks for 5 to 10 s, and the console put into rest mode during a stream; the tests use a scripted
+console (`StreamLoopbackTests`, `UDPSocketTests`).
 
 ## Controller vibration
 

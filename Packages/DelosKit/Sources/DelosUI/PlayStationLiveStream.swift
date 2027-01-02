@@ -655,12 +655,13 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     func psStreamConnectionStatus(poor: Bool) { events.yield(.connectionStatus(poor ? .poor : .okay)) }
 
     func psStreamSilent() {
-        if let silent { silent() } else { psStreamEnded(reason: "No packets from the console for \(PSReconnect.silenceMs / 1000) seconds") }
+        if let silent { silent() } else { psStreamEnded(reason: "No packets from the console for \(PSReconnect.silenceMs / 1000) seconds", byConsole: false) }
     }
 
-    func psStreamEnded(reason: String) {
-        DiagLog.e("PlayStation", reason)
-        events.yield(.terminated(.error(-1)))
+    /// The console's own end is none of the connection's (Android's `onEnded`, `ML_ERROR_GRACEFUL_TERMINATION`).
+    func psStreamEnded(reason: String, byConsole: Bool) {
+        if byConsole { DiagLog.i("PlayStation", "ended by the console: \(reason)") } else { DiagLog.e("PlayStation", reason) }
+        events.yield(.terminated(byConsole ? .graceful : .error(-1)))
     }
 
     /// Off the main thread (``PlayStationLiveStream/stop()``): the audio output's stop waits for a restart of its engine in

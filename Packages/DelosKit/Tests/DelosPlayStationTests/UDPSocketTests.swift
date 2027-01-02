@@ -41,8 +41,7 @@ struct UDPSocketTests {
         defer { gate.signal() }
         let received = DispatchSemaphore(value: 0)
         let packets = Packets()
-        socket.start(on: queue, receivedAt: { _ in received.signal() }, receive: { packets.append($0, arrivedNs: $1) },
-                     failed: { _ in Issue.record("Unexpected socket failure") })
+        socket.start(on: queue, receivedAt: { _ in received.signal() }, receive: { packets.append($0, arrivedNs: $1) })
         // Discover the client's ephemeral source port using the same connected socket used for feedback/acks.
         socket.send([0x42])
         var source = sockaddr_storage()
@@ -141,14 +140,51 @@ struct UDPSocketTests {
         socket.send([0xFF])
     }
 
+    /// A port that answers "unreachable" for a moment (the console's network starting over) does not end the reader.
+    @Test func anUnreachablePeerThatComesBackIsHeardAgain() throws {
+        func peer(port: in_port_t) throws -> (fd: Int32, port: in_port_t) {
+            let fd = Darwin.socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+            var timeout = timeval(tv_sec: 2, tv_usec: 0)
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+            var address = sockaddr_in()
+            address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            address.sin_family = sa_family_t(AF_INET)
+            address.sin_addr.s_addr = inet_addr("127.0.0.1")
+            address.sin_port = port
+            var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+            let named = withUnsafeMutablePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, length) == 0 && getsockname(fd, $0, &length) == 0 }
+            }
+            try #require(named)
+            return (fd, address.sin_port)
+        }
+        let first = try peer(port: 0)
+        let socket = try PSUDPSocket(host: "127.0.0.1", port: UInt16(bigEndian: first.port))
+        defer { socket.stop() }
+        let received = DispatchSemaphore(value: 0)
+        socket.start(on: DispatchQueue(label: "udp-test.unreachable"), receivedAt: { _ in received.signal() }, receive: { _, _ in })
+        Darwin.close(first.fd)
+        for _ in 0..<5 { socket.send([1]); usleep(20_000) }
+        let second = try peer(port: first.port)
+        defer { Darwin.close(second.fd) }
+        socket.send([2])
+        var source = sockaddr_storage(), length = socklen_t(MemoryLayout<sockaddr_storage>.size), byte: UInt8 = 0
+        let answered = withUnsafeMutablePointer(to: &source) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { address in
+                recvfrom(second.fd, &byte, 1, 0, address, &length) == 1 && sendto(second.fd, &byte, 1, 0, address, length) == 1
+            }
+        }
+        #expect(answered)
+        #expect(received.wait(timeout: .now() + 2) == .success)
+    }
+
     @Test func stopBeforeStartIsIdempotent() throws {
         let socket = try PSUDPSocket(host: "127.0.0.1")
         socket.stop()
         socket.stop()
         socket.start(on: DispatchQueue(label: "udp-test.stopped"), receivedAt: { _ in
             Issue.record("Stopped socket received a datagram")
-        }, receive: { _, _ in Issue.record("Stopped socket delivered a datagram") },
-                     failed: { _ in Issue.record("Stopped socket reported a failure") })
+        }, receive: { _, _ in Issue.record("Stopped socket delivered a datagram") })
         #expect(socket.takeStatistics().pending == 0)
     }
 }
