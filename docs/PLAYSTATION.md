@@ -82,6 +82,7 @@ shows the poor-connection notice after 2.5 s without a packet and, after 10 s, c
 audio; the microphone is connected again and the console told whether it is muted. A reconnect that brings no video or audio
 packet counts as quiet: the fourth quiet reconnect in a row ends the stream (`PSReconnect`). The resolution stays the player's
 choice (owner, 2026-12-12). The constants are Android's `POOR_MS`, `SILENCE_MS`, `RECONNECT_MS` and `MAX_QUIET_RECONNECTS`.
+The silence stops the controller's motors: a motor command holds until the next one, which a new session does not send.
 
 A ctrl connection that ends fails a start, but not a stream that runs (`PSSession.read`): a broken network shows as silence, and
 the console says on the stream when it ends it. That end (DISCONNECT after STREAMINFO) is a normal one

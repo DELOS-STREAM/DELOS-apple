@@ -655,6 +655,8 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     func psStreamConnectionStatus(poor: Bool) { events.yield(.connectionStatus(poor ? .poor : .okay)) }
 
     func psStreamSilent() {
+        // A motor holds its strength until the next value, and a new session does not end what the old one let rumble
+        psStreamRumble(left: 0, right: 0)
         if let silent { silent() } else { psStreamEnded(reason: "No packets from the console for \(PSReconnect.silenceMs / 1000) seconds", byConsole: false) }
     }
 
