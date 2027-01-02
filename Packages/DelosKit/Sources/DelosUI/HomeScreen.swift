@@ -958,8 +958,9 @@ private struct HomeSightObserver: View {
         let layerStopsArt: Bool
     }
 
-    private var seen: Seen? {
-        guard !covered else { return nil }
+    /// Covered, it stays as it was without a layer: the menu that opened the page over it closed in the same turn.
+    private var seen: Seen {
+        guard !covered else { return Seen(input: sight.input, layerOpen: false, menuOpen: false, layerStopsArt: false) }
         let menu = if case .context = layers.layer { true } else { false }
         return Seen(input: ControllerGlyphs.shared.kind, layerOpen: layers.isOpen, menuOpen: menu,
                     layerStopsArt: AnimatedPlayback.layerStopsLibraryArt(layers.layer))
@@ -970,7 +971,6 @@ private struct HomeSightObserver: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onChange(of: seen, initial: true) { _, now in
-                guard let now else { return }
                 if sight.input != now.input { sight.input = now.input }
                 if sight.layerOpen != now.layerOpen { sight.layerOpen = now.layerOpen }
                 if sight.menuOpen != now.menuOpen { sight.menuOpen = now.menuOpen }

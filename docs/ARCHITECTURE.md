@@ -407,8 +407,8 @@ then made again as they come back. The pages between keep no views.
 
 - **Covered** (`EnvironmentValues.screenCovered`, from the change of the screen on): no touch, no focus (`disabled` on tvOS), no commands and hints,
   hidden from VoiceOver; what it tells the shell by preferences is cut. Its environment is held as it was, so another theme, palette or size
-  reaches it once, as it comes back. What the library reads of the shell's state it reads from `HomeSight`, which stands still meanwhile; only
-  a change of its own data (a game hidden, a PC's answer) still draws it.
+  reaches it once, as it comes back. What the library reads of the shell's state it reads from `HomeSight`, which stands still meanwhile, without the menu
+  that opened the page; only a change of its own data (a game hidden, a PC's answer) still draws it.
 - **Unseen** (`EnvironmentValues.covered`, once it has faded out): its focus border, animated pictures, marquees and bobbing hints stand still, and
   closed Settings go back to how they open: the tab shown last, its first row, the top of the list.
 - **Coming back** (`onScreenCovered`, `screenTask`): the library takes the commands, says its hints, gives the focus to the game it left and asks

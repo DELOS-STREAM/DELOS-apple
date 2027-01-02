@@ -279,6 +279,37 @@ extension CountedDrawing {
         #expect(await shell.host.until { art.coverColors[key] != nil })
     }
 
+    /// A game's menu opens App settings: the menu is gone for the library too, which comes back as it was before the menu, not dimmed.
+    @Test func theLibraryComesBackFromAMenusPageWithoutTheMenu() async {
+        let shell = await library()
+        shell.press(.right)
+        await turns(shell)
+        let home = shell.navigator.focus
+        shell.press(.options)
+        await shell.host.until { shell.layers.focus.registeredFrames.count > 2 }
+        await turns(shell)
+        let left = await drawn(shell, of: home) {
+            shell.layers.close()
+            shell.navigator.push(.appSettings(hostID: ShellFixture.hostID, appID: covers[1].id), focus: GameSettingsScreen.firstFocus())
+            await fade(shell)
+        }
+        #expect(left["covers"] == 1, "the covers are bright again while they leave: \(left)")
+        // A setting of its own puts the mark on the cover
+        var own = GameSettingsOverride()
+        own.hdr = true
+        let actions = shell.fx.actions, profile = shell.fx.profiles.current!.id
+        actions.gameSettings.save(own, profile: profile, hostID: ShellFixture.hostID, appID: covers[1].id)
+        defer { actions.gameSettings.save(GameSettingsOverride(), profile: profile, hostID: ShellFixture.hostID, appID: covers[1].id) }
+        shell.letGatesPass()
+        BodyCount.start()
+        defer { BodyCount.stop() }
+        shell.press(.back)
+        await turns(shell)
+        let back = BodyCount.take()
+        #expect(back["covers"] == nil, "\(back)")
+        #expect((back["cover"] ?? 0) >= 1, "the cover has its mark: \(back)")
+    }
+
     /// A change of the surroundings reaches a covered screen once, as it comes back.
     @Test func theSurroundingsAreHeldUntilTheReturn() async {
         let world = KeptWorld()
