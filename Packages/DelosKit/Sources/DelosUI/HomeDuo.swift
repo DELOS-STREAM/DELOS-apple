@@ -348,7 +348,7 @@ struct HomeDuoInfo: View {
     let metrics: HomeMetrics
     let layout: HomeDuoLayout
     let focus: FocusModel
-    let titleAway: Bool
+    let sight: HomeSight
     var travel = 0
     var passing = false
     @Environment(GameMetadataModel.self) private var metadata
@@ -367,7 +367,7 @@ struct HomeDuoInfo: View {
         let block = layout.block(parts, aboutLines: layout.aboutLines(text))
         ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
-                GameTitle(hostID: hostID, app: app, metrics: metrics, width: layout.width, box: block.titleBox, travel: travel)
+                GameTitle(hostID: hostID, app: app, metrics: metrics, sight: sight, width: layout.width, box: block.titleBox, travel: travel)
                     .padding(.top, stage.px(block.title - layout.top))
                     .opacity(passing ? 0 : 1)
                     .id(key)
@@ -376,7 +376,7 @@ struct HomeDuoInfo: View {
             .animation(InfoFade.animation, value: key)
             // Another pose moves the name with everything else, or at once
             .animation(reduced ? nil : DuoDevice.shared.settling ? DuoMotion.current : geometrySpring, value: block.titleBox)
-            .modifier(TitleCrossfade(shown: titleAway, here: false))
+            .modifier(TitleAway(sight: sight))
             .frame(minWidth: stage.px(min(HeldInfo.titleWidth, layout.width)), alignment: .leading)
             .heldBlocks(passing, HeldInfo.title.map { HeldBar(x: $0.x, y: block.title - layout.top + block.titleBox / 2, width: $0.width, height: $0.height, radius: $0.radius) },
                         anchor: .top)

@@ -1409,7 +1409,7 @@ public struct DelosRoot: View {
                             OwnReads {
                                 // Settings' search is a screen of its own on Android (`Screen.SettingsSearch`): no navigation, no PC, and
                                 // the back arrow closes the search the way B does
-                                let search = navigator.settingsSearch
+                                let search = navigator.chrome.settingsSearch
                                 let bar = TopBar(
                                     brand: true, navigation: search || navigator.current.isXboxCloud && navigator.chrome.overview ? nil : navigation(entry),
                                     // Settings are the profile's, global for every PC (#179): no PC there, a badge names the settings instead
@@ -1419,7 +1419,7 @@ public struct DelosRoot: View {
                                     // The network warning sits under the bar on the start screen only (its PC and PlayStation tabs), as on
                                     // Android (Shell.kt:936, owner 2026-11-27)
                                     cellularName: device.cellularName, networkProblem: navigator.current == .start && duo?.unfolded != true ? device.networkProblem : nil,
-                                    onBack: navigator.current.showsTopBarBack(canGoBack: navigator.canGoBack, capturingBack: navigator.capturesBack) ? { router.arrowBack() } : nil,
+                                    onBack: navigator.current.showsTopBarBack(canGoBack: navigator.canGoBack, capturingBack: navigator.chrome.capturesBack) ? { router.arrowBack() } : nil,
                                     backMotion: navigator.current.animatesTopBarBack)
                                 Group {
                                     if duo?.rail != nil {

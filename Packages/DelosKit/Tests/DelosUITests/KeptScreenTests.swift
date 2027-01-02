@@ -69,6 +69,23 @@ extension CountedDrawing {
         }
     }
 
+    /// Game info lifts the covers in view away and back; no cover is drawn for it.
+    @Test func gameInfoOverTheLibraryDrawsNoCover() async {
+        let shell = await library()
+        shell.pressAll(.right, .right)
+        try? await Task.sleep(for: .milliseconds(1200))
+        await turns(shell)
+        for open in [true, false] {
+            let counts = await drawn(shell, of: shell.navigator.focus) {
+                shell.press(open ? .down : .back)
+                await shell.host.until { (shell.fx.actions.overviewGame != nil) == open }
+                try? await Task.sleep(for: .milliseconds(1600))
+            }
+            #expect(shell.navigator.chrome.overview == open)
+            #expect(counts["covers"] == nil && counts["item"] == nil && counts["library"] == nil, "open \(open): \(counts)")
+        }
+    }
+
     @Test func nothingOfTheLibraryIsDrawnWhileSettingsAreUsedOrMadeOnTheWayBack() async {
         let shell = await library()
         shell.pressAll(.right, .right, .right)
