@@ -699,10 +699,14 @@ struct BatteryIndicator: View {
     var body: some View {
         ZStack {
             if battery.charging {
-                TimelineView(.ambient()) { context in
-                    let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period) / Self.period
-                    canvas(phase: phase)
+                let size = canvasSize
+                OwnGraph(fills: true) {
+                    TimelineView(.ambient()) { context in
+                        let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period) / Self.period
+                        canvas(phase: phase)
+                    }
                 }
+                .frame(width: size.width, height: size.height)
                 .onAppear { BodyCount.note("battery \(battery.level)") }
                 SymbolView(symbol: Symbols.bolt, size: 20, color: colors.text, filled: true)
                     .offset(x: -stage.px(2))
@@ -713,14 +717,17 @@ struct BatteryIndicator: View {
         .frame(width: stage.px(48), height: stage.px(24))
     }
 
+    /// The ring of the pulse reaches 12 px outside the battery: the canvas has that margin on every side (it is centered in the 48 × 24 box,
+    /// which does not clip), else the ring was cut off at the box's edges.
+    private var margin: Double { 12 * stage.scale }
+    private var canvasSize: CGSize { CGSize(width: stage.px(48) + 2 * margin, height: stage.px(24) + 2 * margin) }
+
     /// [phase] 0...1 of the charging cycle; nil while not charging.
     private func canvas(phase: Double?) -> some View {
         let fill = battery.low ? Self.lowRed : RGBA.onlineGreen
         let pulse = phase.map { 0.55 + 0.45 * Self.easeOut.value(at: $0 < 0.5 ? $0 * 2 : (1 - $0) * 2) } ?? 1
         let wave = phase.map { Self.easeOut.value(at: ($0 + 0.5).truncatingRemainder(dividingBy: 1)) }
-        // The ring of the pulse reaches 12 px outside the battery: the canvas has that margin on every side (it is
-        // centered in the 48 × 24 box, which does not clip), else the ring was cut off at the box's edges
-        let margin = 12 * stage.scale
+        let margin = margin
         return Canvas { context, full in
             context.translateBy(x: margin, y: margin)
             let size = CGSize(width: full.width - 2 * margin, height: full.height - 2 * margin)
@@ -752,7 +759,7 @@ struct BatteryIndicator: View {
                 rounded(CGRect(x: inset, y: inset, width: inner.width * battery.fill, height: inner.height), 4 * k),
                 with: .color(fill.opacity(pulse).color))
         }
-        .frame(width: stage.px(48) + 2 * margin, height: stage.px(24) + 2 * margin)
+        .frame(width: canvasSize.width, height: canvasSize.height)
     }
 }
 
