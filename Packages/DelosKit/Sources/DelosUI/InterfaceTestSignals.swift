@@ -11,7 +11,7 @@ enum InterfaceTestSignals {
         case overviewOpened = "overview_opened", overviewClosed = "overview_closed"
         /// An image was decoded, a game background rendered; [Event/value]: how long it took, ms.
         case decode, render
-        /// A settings list was built; ``Event/value``: its rows.
+        /// A settings tab is shown now, its list built before or not; ``Event/value``: its rows, ``Event/extra``: the tab's place.
         case list
         /// The animated background drew a frame; ``Event/value``: its GPU time, ms, ``Event/extra``: its share of the resolution.
         case background

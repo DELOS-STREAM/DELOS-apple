@@ -440,7 +440,9 @@ struct HomeScreen: View, Equatable {
                 sheetFocus.focus(LibraryFilterIDs.show)
             }
         }
-        .onAppear { takeInput() }
+        // Made under a page that was opened in the same turn (the interface test) it appears after that page, in a graph of its own: the commands
+        // are the page's
+        .onAppear { if navigator.focus === focus { takeInput() } }
         // They measure with the stage of the moment they were made: iPhone Duo's comes after the first layout, and changes with the pose
         // Never from a screen opened meanwhile: a stream takes the whole window, which changes the stage under Home as it leaves
         .onChange(of: stage) { _, _ in if navigator.owns(focus) { takeInput() } }

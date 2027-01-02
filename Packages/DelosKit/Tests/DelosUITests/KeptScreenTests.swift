@@ -300,6 +300,19 @@ extension CountedDrawing {
         }
     }
 
+    /// The library made under Settings in the turn that opens them leaves them the commands.
+    @Test func aLibraryMadeUnderSettingsLeavesThemTheCommands() async {
+        let shell = await library()
+        shell.navigator.reset(to: .start, focus: nil)
+        shell.navigator.openHome(hostID: ShellFixture.hostID)
+        await openSettings(shell)
+        await turns(shell)
+        let tab = shell.fx.settingsSession.tab
+        shell.press(.nextTab)
+        await turns(shell)
+        #expect(shell.navigator.current == .settings && shell.fx.settingsSession.tab != tab)
+    }
+
     /// A click over the covers is theirs, not the Settings' that rest unseen above them.
     @Test func aClickOverTheCoversIsNotForSettingsThatRest() async throws {
         let shell = await library()
