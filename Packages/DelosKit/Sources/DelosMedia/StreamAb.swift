@@ -10,6 +10,9 @@ import Synchronization
 ///   ``FrameQueue``), `off` disarms;
 /// - `ab_frame_pacing` a frame pacing mode as the settings store it (`phase-lock`, `fast-vsync`, `latency`, `balanced`,
 ///   `cap-fps`, `smoothness`, `warp`, `warp2`) for these streams, without touching the stored settings;
+/// - `ab_upscaler` `off` or an upscaler mode (`pearl`, `sharpen`) and `ab_tide` a stored DELOS Tide value (`1` is off), launch
+///   arguments only: what the measured stream draws with;
+/// - `ab_clock` `NO`, a launch argument only: without ``GpuClockKeeper``;
 /// - `ab_seconds` N: the stream ends itself N seconds after it started (it disconnects; the game keeps running).
 ///
 ///     xcrun devicectl device process launch --device <id> --console io.github.meitoncz.delos.debug -ab_pacing legacy -ab_frame_pacing balanced -ab_seconds 60
@@ -30,6 +33,13 @@ public enum StreamAb {
     #else
     public static let launchLink: URL? = nil
     public static let silent = false
+    #endif
+
+    #if DEBUG
+    /// `-ab_clock NO`: DELOS Tide without ``GpuClockKeeper``, for a comparison.
+    static let keepsClock = UserDefaults.standard.string(forKey: "ab_clock") != "NO"
+    #else
+    static let keepsClock = true
     #endif
 
     /// What the switches ask for; `framePacing` nil keeps the stored setting.
@@ -107,6 +117,18 @@ public enum StreamAb {
         }
         state.withLock { $0 = next }
         AbMetrics.log(next.armed ? armedLine(next) : "off")
+        #endif
+    }
+
+    /// The upscaler and DELOS Tide a measured stream starts with: the A/B's choice, else the stored ones.
+    public static func choose(upscaler: inout UpscalerSettings, tide: inout String) {
+        #if DEBUG
+        guard current.armed else { return }
+        if let mode = UserDefaults.standard.string(forKey: "ab_upscaler") {
+            upscaler.enabled = mode != "off"
+            if upscaler.enabled { upscaler.mode = UpscalerMode(value: mode) }
+        }
+        tide = UserDefaults.standard.string(forKey: "ab_tide") ?? tide
         #endif
     }
 

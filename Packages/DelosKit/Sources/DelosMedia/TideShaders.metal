@@ -568,3 +568,10 @@ kernel void tideCameraLadder(texture2d<float, access::write> result [[texture(0)
     if (eg <= best) v = vg;
     result.write(float4(v, 0.0, 1.0), gid);
 }
+
+// Work without a result for GpuClockKeeper: one threadgroup's arithmetic, each step on the one before it
+kernel void tideKeepClock(device float *output [[buffer(0)]], constant uint &iterations [[buffer(1)]], uint id [[thread_position_in_threadgroup]]) {
+    float value = float(id) * 0.01f;
+    for (uint i = 0; i < iterations; i++) value = fma(value, 0.999f, 0.001f);
+    output[id] = value;
+}

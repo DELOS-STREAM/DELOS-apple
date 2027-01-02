@@ -361,6 +361,8 @@ final class MetalPipeline: @unchecked Sendable {
     }
 
     let drawer: MetalFrameDrawer
+    /// Nil without a GPU that could run it.
+    let clockKeeper: GpuClockKeeper?
     private let clock: Clock
     private let state: Mutex<State>
     /// Serialize layer reattachment/flush with the drawer's mutable textures, separately from short counter locks.
@@ -408,6 +410,7 @@ final class MetalPipeline: @unchecked Sendable {
     ) {
         guard let drawer = MetalFrameDrawer(device: device, timed: perf != nil) else { return nil }
         self.drawer = drawer
+        clockKeeper = StreamAb.keepsClock ? GpuClockKeeper(device: drawer.device, cache: drawer.cache) : nil
         self.clock = clock
         self.perf = perf
         self.probe = probe
@@ -715,6 +718,7 @@ final class MetalPipeline: @unchecked Sendable {
     }
 
     func flush() {
+        clockKeeper?.stop()
         submissions.lock()
         defer { submissions.unlock() }
         // Drain callbacks from the old session before clearing its pictures. discardPending alone leaves
@@ -1123,7 +1127,8 @@ final class MetalPipeline: @unchecked Sendable {
             sink.map { (sink: $0, picture: picture, ticket: $0.ticket()) }
         }
         let committing = CACurrentMediaTime()
-        commandBuffer.addCompletedHandler { [weak self, perf] buffer in
+        clockKeeper?.committing(heavy: tick.onOutput && (work.generation != nil || work.upscale != nil))
+        commandBuffer.addCompletedHandler { [weak self, perf, clockKeeper] buffer in
             let succeeded = buffer.status == .completed
             defer {
                 if let handOver = layerHandOver {
@@ -1133,6 +1138,7 @@ final class MetalPipeline: @unchecked Sendable {
                 }
             }
             let late = succeeded && onDisplay && timing.gpuFinishedLate(at: buffer.gpuEndTime)
+            clockKeeper?.completed(late: late)
             let total = buffer.gpuEndTime - buffer.gpuStartTime
             let times = succeeded ? passes.flatMap { timer?.times(of: $0) } : nil
             self?.state.withLock { s in

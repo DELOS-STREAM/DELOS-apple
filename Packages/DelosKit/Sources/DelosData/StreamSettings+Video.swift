@@ -60,11 +60,13 @@ extension StreamSettings {
     ) -> VideoRenderOptions {
         let size = resolution(displayWidth: displayWidth, displayHeight: displayHeight, large: largeScreen)
         let formats = codec.formats(decodable: decodable, hdr: hdr && displaySupportsHDR, chroma444: pyroWaveChroma444)
+        var upscaler = upscalerSettings, tide = text(.frameGeneration)
+        StreamAb.choose(upscaler: &upscaler, tide: &tide)
         return VideoRenderOptions(
-            scaleMode: VideoScaleMode(value: text(.videoScaleMode)), upscaler: upscalerSettings,
+            scaleMode: VideoScaleMode(value: text(.videoScaleMode)), upscaler: upscaler,
             vrr: VariableRefreshRate(value: text(.vrr)), reduceRefreshRate: bool(.reduceRefreshRate),
             enforceDisplayMode: bool(.enforceDisplayMode), streamWidth: size.width, streamHeight: size.height, frameRate: fps,
             hdr: hostSupportsHDR && !formats.isDisjoint(with: .tenBit), topAligned: bool(.enableViewTopCenter), asyncDecode: bool(.asyncDecode),
-            frameGeneration: FrameGenerationSettings(value: text(.frameGeneration)), ambient: ambientSettings)
+            frameGeneration: FrameGenerationSettings(value: tide), ambient: ambientSettings)
     }
 }

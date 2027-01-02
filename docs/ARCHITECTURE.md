@@ -1627,7 +1627,7 @@ before the drawable's presentation, two refreshes after the display link's callb
 Tide 2× and Pearl at supersampling 2, every stream's first 13-20 s after a pause had Pearl's pass at 3.5 ms, and then
 it stayed at 12-15 ms (3.9×, the same jump for every pass, thermal state nominal, Low Power Mode off): the GPU's clock at
 its floor once the load looked light (diagnostic logs of 2026-12-12 and 2026-12-13; macOS does the same, and no API
-keeps the clock up). The picture's work then took about 24 ms against 16.7, every anchor appeared a refresh late while
+keeps the clock up; `GpuClockKeeper` below). The picture's work then took about 24 ms against 16.7, every anchor appeared a refresh late while
 the picture's own step was on time, and the frames were shown for 1, 3, 1, 3 refreshes (`late=30` a second, `tick=90`).
 So when `TideAnchorPacer` says the work will not end in time, the refresh that takes a picture only prepares the pair
 (the picture into the ring, its luma, the pair's motion; nothing is presented, `prep` in the throughput line), the
@@ -1646,6 +1646,20 @@ targets its refresh, Android's scheduled path, where no picture is held. Android
 Apple counterpart: the upscaler request is part of every drawing, so a change applies at once. Not ported: the log's
 vector statistics and Android's repeat-and-update handling of a changed repeat (Apple's queue takes new pictures only,
 31a5e1e9).
+
+`GpuClockKeeper` gets the clock back. Tide and the upscaler miss refreshes at the lowered clock, a step whose refresh has passed is
+left out, the load falls with it and the clock stays down. Once more than a tenth of 60 drawings end late, the time in which no
+drawing is on the GPU is filled with one small threadgroup's arithmetic in pieces of 0.8 ms; the system counts that as a busy GPU. It
+ends with the heavy drawings, 50 ms after the last drawing (the background allows no GPU work), in Low Power Mode and from the thermal
+state serious on. Pictures shown a second at 1920 × 1200, 60 fps, Tide 2×, 150 Mbit/s, from 30 s after the start (iPad Pro M5,
+2027-01-02):
+
+| | Without | With |
+|---|---|---|
+| Tide | 73–79 | 120 |
+| Tide and Pearl | 30–70 | 99–108 |
+
+Filling from the stream's start gave the same 104–110 with Pearl. Its cost in battery is not measured.
 
 The statistics' game rate is Tide's new pictures (`VideoPresentationCounters.pictures`, Android `Tide.pictures`); the
 generated count includes the anchors (`countAnchorPresented`). Render latency and the A/B figures time a picture when it
