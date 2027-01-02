@@ -97,11 +97,19 @@ enum DemoHarness {
         func delete(account: String) throws {}
     }
 
+    /// Each start makes a folder of its own, and the one before left it: 26 GB on one simulator. Once, before this start's is made.
+    @MainActor private static let leftArtworkRemoved: Void = {
+        let files = FileManager.default
+        for old in (try? files.contentsOfDirectory(at: files.temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
+            where old.lastPathComponent.hasPrefix("delos-demo-art-") { try? files.removeItem(at: old) }
+    }()
+
     @MainActor static func artwork() -> ArtworkStore {
         // -DelosDemoKeepArt YES: the pictures stay for the next start, so a measurement does not run beside their download
         let dir = UserDefaults.standard.bool(forKey: "DelosDemoKeepArt")
             ? URL.cachesDirectory.appending(path: "delos-demo-art", directoryHint: .isDirectory)
             : FileManager.default.temporaryDirectory.appending(path: "delos-demo-art-\(UUID().uuidString)", directoryHint: .isDirectory)
+        _ = leftArtworkRemoved
         let defaults = UserDefaults(suiteName: "delos-demo-art-\(UUID().uuidString)")!
         return ArtworkStore(secrets: Secrets(), defaults: defaults, matches: dir,
                             cache: DiskCache(directory: dir.appending(path: "cache"), budget: 256 << 20, maxEntryBytes: 32 << 20),
