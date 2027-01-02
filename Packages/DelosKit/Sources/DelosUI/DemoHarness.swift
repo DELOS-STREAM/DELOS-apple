@@ -9,7 +9,11 @@ import DelosXbox
 #endif
 import Foundation
 import ImageIO
+import QuartzCore
 import UniformTypeIdentifiers
+#if os(iOS)
+import UIKit
+#endif
 
 /// DEBUG only (compiled out of Release): the demo harness, `-DelosDemo YES`. A fake paired PC with games (one of them running),
 /// generated artwork and fake SteamGridDB answers, fake game metadata and a command script that drives the real command
@@ -43,6 +47,8 @@ import UniformTypeIdentifiers
 ///                                       the focused one that way and focuses it; nothing scrolls)
 ///                                       hold-up, hold-down (the direction held 2 s, repeating at ``MenuInput``'s pace; on iOS the
 ///                                       frame times of the hold and its settling are logged under the category `OverviewMotion`)
+///                                       fling-left, fling-right, fling-up, fling-down (on iOS the largest scroll view that scrolls that way
+///                                       runs as after a flick of a finger, which SwiftUI hears at every frame, unlike a move of the focus)
 ///                                       frames-start, frames-stop (on iOS the frame times of the commands between them, logged
 ///                                       the same way as `frames`)
 ///                                       interface-test (Debug info's Interface test starts, as its row does)
@@ -330,6 +336,33 @@ enum DemoHarness {
         default:
             return false
         }
+    }
+
+    /// `fling-<direction>`: where the content goes, as the finger does. True when [name] was one.
+    @MainActor static func fling(_ name: String) async -> Bool {
+        #if os(iOS)
+        guard name.hasPrefix("fling-"), let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return false }
+        let horizontal = name == "fling-left" || name == "fling-right", back = name == "fling-right" || name == "fling-down"
+        func scrollViews(_ view: UIView) -> [UIScrollView] {
+            (view.isHidden || view.alpha == 0 ? [] : (view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews)
+        }
+        func room(_ view: UIScrollView) -> Double { horizontal ? view.contentSize.width - view.bounds.width : view.contentSize.height - view.bounds.height }
+        guard let view = scrollViews(window).filter({ room($0) > 1 && $0.window != nil })
+            .max(by: { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }) else { return true }
+        let from = horizontal ? view.contentOffset.x : view.contentOffset.y
+        let to = min(max(from + (back ? -1 : 1) * 1.6 * (horizontal ? view.bounds.width : view.bounds.height), 0), room(view))
+        let began = CACurrentMediaTime(), frames = DisplayFrames()
+        // The pace of `UIScrollView.DecelerationRate.normal`
+        guard let ticks = frames.frames(rate: AmbientSchedule.displayRefresh) else { return true }
+        for await _ in ticks {
+            let t = CACurrentMediaTime() - began, at = from + (to - from) * (1 - pow(0.998, t * 1000))
+            if horizontal { view.contentOffset.x = at } else { view.contentOffset.y = at }
+            if t > 1.6 { break }
+        }
+        return true
+        #else
+        return false
+        #endif
     }
 
     /// `swipe-open` (a drag in from the edge to 70 % of the panel, released slowly), `swipe-peek` (to 30 %: springs back) and

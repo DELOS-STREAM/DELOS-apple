@@ -333,7 +333,7 @@ struct HomeScreen: View, Equatable {
                         // (`rememberArtworkMotion`); each cover adds whether it is on screen. The overview hides the library: its
                         // animations are released meanwhile
                         GameLibrary(hostID: hostID, apps: visible, focus: focus, actions: actions, sight: sight)
-                            .equatable()
+                            .steady()
                             .environment(\.artMotion, artMotion(visible: !sheetOpen && overview == nil))
                             // The card hides while it flies, and shows again under the flying cover once that has landed
                             .environment(\.overviewDescent, OverviewDescent(active: overview?.shown ?? false,
@@ -1232,7 +1232,7 @@ struct GameLibrary: View, Equatable {
                     hostID: hostID, apps: apps, focus: focus, actions: actions, sight: sight, running: running, last: last, menuOpen: menuOpen,
                     row: row, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad), descent: descent,
                     focusedIndex: current, spots: spots, picture: metrics.duo?.boxes != nil && metadata.details(for: shown).map { !OverviewContent.media($0).isEmpty } ?? false)
-                    .equatable()
+                    .steady()
                     // Another pose of iPhone Duo: the covers have their new places at once, and the row as a whole glides there from its old size
                     .transaction(value: covers) { if duo != nil { $0.animation = nil } }
                     .modifier(DuoRowGlide(shift: rowGlide, anchor: CGPoint(x: stage.px(start + covers.itemStart(current) + row.shift(current, at: row.restPlace(current))), y: stage.px(metrics.rowPad))))

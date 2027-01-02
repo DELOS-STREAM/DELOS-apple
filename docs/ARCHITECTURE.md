@@ -4007,8 +4007,8 @@ row has arrived, as on Android: quick presses never leave the focus on a cover o
 from the other end, and a run that reaches an end stops there until a new press, where `HoldPace.end` lets the game's title and background
 catch up at once though the button is still down. On Apple TV the focus engine makes the steps inside the row by itself, so there a press
 back on the way still ends the trip, and the row follows the focus. The filter sheet's sections keep their SwiftUI animations. A focus step redraws only the two items whose focus changed (`FocusModel.isFocused`, one observable flag per
-item; a view that reads `focused` itself is redrawn at every step), the covers are an equatable view of their own
-(`LibraryCovers`), so the library's redraws at each step do not rebuild them, and the root reads the game background in
+item; a view that reads `focused` itself is redrawn at every step), the covers are a view of their own that compares by what it shows
+(`LibraryCovers`, `View.steady()`: `equatable()` alone was redrawn all the same in some runs of the app on iOS), so the library's redraws at each step do not rebuild them, and the root reads the game background in
 `ShellBackdrop`, so a new focused game's background redraws the backdrop alone.
 
 Home stays under Settings and the other pages ([Screens that stay](#screens-that-stay)) and is made again after a stream. Only the covers within
