@@ -150,7 +150,10 @@ struct TabRow<ID: Hashable>: View {
     /// The anchored row [width] points wide: L1, the tabs scrolling between the badges as an anchored row, R1 (``anchored``).
     private func anchoredRow(width: Double) -> some View {
         HStack(spacing: 0) {
+            // The badges at their own widths, never squeezed: the scroll view takes what they leave, and measured squeezed they left it too much
+            // and were squeezed again, over the button beside the row
             ShoulderLabel(role: buttons.previous)
+                .fixedSize()
                 .onGeometryChange(for: Double.self) { $0.size.width } action: { badges.previous = $0 }
             ScrollView(.horizontal, showsIndicators: false) {
                 SelectionPillHost(selected: AnyHashable(selected)) {
@@ -182,6 +185,7 @@ struct TabRow<ID: Hashable>: View {
             #endif
             .frame(width: max(width - badges.previous - badges.next, 0))
             ShoulderLabel(role: buttons.next)
+                .fixedSize()
                 .onGeometryChange(for: Double.self) { $0.size.width } action: { badges.next = $0 }
         }
         .onChange(of: selected, initial: true) { _, _ in anchorSelected() }
