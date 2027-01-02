@@ -17,7 +17,11 @@ public final class HoldPace {
 
     /// A direction is held and the focus runs: what follows the focus (Home's info block and game background) waits for the release
     /// instead of being looked up and laid out at every step it passes (`HoldPace.holding`).
-    public private(set) var holding = false
+    public private(set) var holding = false {
+        didSet { follower?(holding) }
+    }
+    @ObservationIgnored private weak var owner: AnyObject?
+    @ObservationIgnored private var follower: (@MainActor (Bool) -> Void)?
 
     /// The direction that is down repeats (a press of its own: false). It stays so where ``holding`` has ended (``end()``).
     @ObservationIgnored public private(set) var repeats = false
@@ -28,6 +32,18 @@ public final class HoldPace {
     @ObservationIgnored private let sliders = NSHashTable<SliderHold>.weakObjects()
 
     public init() {}
+
+    /// The screen [owner] hears of ``holding`` with the very command that changes it, and now; one that only reads it would be drawn for it under
+    /// another screen too. Until ``unfollow(_:)``, or until another screen follows.
+    public func follow(_ owner: AnyObject, _ follower: @escaping @MainActor (Bool) -> Void) {
+        self.owner = owner
+        self.follower = follower
+        follower(holding)
+    }
+
+    public func unfollow(_ owner: AnyObject) {
+        if self.owner === owner { (self.owner, follower) = (nil, nil) }
+    }
 
     /// Whether the interface leaves out this step of a direction that is down ([repeatCount]: 0 for the press itself), which happened at
     /// [time] (`HoldPace.drops`). Every other command passes.

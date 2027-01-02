@@ -551,7 +551,7 @@ struct SettingsScreen: View {
             compact: stage.compact, reveal: $reveal)
         .task(id: listKey) {
             InterfaceTestSignals.note(.list, value: Double(rows.count), extra: Double(tabPlace(turn.shown)))
-            await paced.grow(listKey, total: rows.count) { !shown && PlayerRest.left() != nil }
+            await paced.grow(listKey, total: rows.count) { !shown && navigator.playerRest.left() != nil }
         }
         .onAppear { paced.enter() }
         .onDisappear { paced.leave() }

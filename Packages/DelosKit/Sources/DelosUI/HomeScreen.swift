@@ -450,6 +450,7 @@ struct HomeScreen: View, Equatable {
 
     private func leave() {
         navigator.releaseInput(focus)
+        HoldPace.shared.unfollow(sight)
         jumping?.cancel()
         jumping = nil
     }
@@ -475,6 +476,9 @@ struct HomeScreen: View, Equatable {
             session.targets.rest = rest
         }
         navigator.takeInput(focus) { command in capture(command) }
+        HoldPace.shared.follow(sight) { [weak sight] now in
+            if let sight, sight.holding != now { sight.holding = now }
+        }
     }
 
     // MARK: Game overview
@@ -944,6 +948,8 @@ final class HomeSight {
     fileprivate(set) var layerOpen = false
     fileprivate(set) var menuOpen = false
     fileprivate(set) var layerStopsArt = false
+    /// A direction is held (``HoldPace/holding``) while the library has the commands.
+    fileprivate(set) var holding = false
 }
 
 private struct HomeSightObserver: View {
@@ -1182,7 +1188,7 @@ struct GameLibrary: View, Equatable {
         let current = focusedIndex ?? LibraryFocus.initial(apps: ids, focused: nil, remembered: actions.homeGame(hostID: hostID))
         let focused = apps[current]
         let _ = settled
-        let _ = follower.update(focused: focused.id, index: current, ids: ids, holding: HoldPace.shared.holding, slides: !reduceMotion)
+        let _ = follower.update(focused: focused.id, index: current, ids: ids, holding: sight.holding, slides: !reduceMotion)
         // The game the info block shows, and the one the focus rests on (HomeScreen.kt:285 `rested`)
         let shown = apps.first { $0.id == follower.shown } ?? focused
         let rested = apps.first { $0.id == follower.rested } ?? focused
@@ -1385,7 +1391,7 @@ struct GameLibrary: View, Equatable {
             cancelWrap()
             infoRelease?.cancel()
         }
-        .screenTask(id: ids) { await spots.buildTheRest() }
+        .screenTask(id: ids) { await spots.buildTheRest(actions.navigator.playerRest) }
         // The information of the game the focus rests on is looked up (the store decides from its cache whether it is due), not that of
         // the games a held direction passes (#102)
         .screenTask(id: rested.id) {
@@ -1999,11 +2005,11 @@ final class RowSpots {
     /// The covers of ``list(_:around:)`` are laid out: each learns where it is now.
     func listed() { showAll() }
 
-    /// Builds the covers nobody has scrolled to, one by one, while the library rests.
-    func buildTheRest() async {
+    /// Builds the covers nobody has scrolled to, one by one, while the library and [player] rest.
+    func buildTheRest(_ player: PlayerRest) async {
         try? await Task.sleep(for: .milliseconds(CoverBuild.settle))
         while let next = CoverBuild.nearest(to: shown, count: spots.count, built: { spots[$0].built }) {
-            while PlayerRest.left(of: CoverBuild.rest) != nil || ContinuousClock.now - moved < CoverBuild.rest, !Task.isCancelled {
+            while player.left(of: CoverBuild.rest) != nil || ContinuousClock.now - moved < CoverBuild.rest, !Task.isCancelled {
                 try? await Task.sleep(for: PlayerRest.step)
             }
             guard !Task.isCancelled else { return }

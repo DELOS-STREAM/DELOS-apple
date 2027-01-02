@@ -475,7 +475,7 @@ enum DemoHarness {
 
     /// `fling-<direction>`: the longest scroll view that is seen scrolls on by 2000 points in two seconds, slowing down as after a finger's fling: the
     /// simulator has no scripted touch. What follows the scroll hears of it as it does of a finger's. True when [name] was one.
-    @MainActor static func fling(_ name: String) async -> Bool {
+    @MainActor static func fling(_ name: String, rest: PlayerRest) async -> Bool {
         guard name.hasPrefix("fling-") else { return false }
         #if os(iOS)
         let way = name.dropFirst(6), horizontal = way == "left" || way == "right", sign = way == "right" || way == "down" ? 1.0 : -1.0
@@ -488,7 +488,7 @@ enum DemoHarness {
         let start = Double(horizontal ? scroll.contentOffset.x : scroll.contentOffset.y), began = CACurrentMediaTime()
         let display = DisplayFrames()
         guard let frames = display.frames() else { return true }
-        PlayerRest.disturbed()
+        rest.disturbed()
         OverviewFrameLog.shared.start(name)
         for await _ in frames {
             let time = CACurrentMediaTime() - began

@@ -1,19 +1,20 @@
 import DelosData
 import SwiftUI
 
-/// When the player did something last. What is built ahead waits for him to rest, and stops where it is as soon as he does something.
+/// When the player did something last (``Navigator/playerRest``). What is built ahead waits for him to rest, and stops where it is as soon as he does
+/// something.
 @MainActor
-enum PlayerRest {
+final class PlayerRest {
     /// How long nothing was pressed or touched before anything is built ahead.
     static let needed = Duration.milliseconds(1500)
     /// Between two steps of it: several frames in which the display has the main thread for itself.
     static let step = Duration.milliseconds(60)
-    private(set) static var last = ContinuousClock.now
+    private var last = ContinuousClock.now
 
-    static func disturbed(at now: ContinuousClock.Instant = .now) { last = now }
+    func disturbed(at now: ContinuousClock.Instant = .now) { last = now }
 
     /// How long he has to rest still, [needed] in all; nil: he does.
-    static func left(of needed: Duration = needed, now: ContinuousClock.Instant = .now) -> Duration? {
+    func left(of needed: Duration = needed, now: ContinuousClock.Instant = .now) -> Duration? {
         #if os(iOS)
         // A finger still scrolls
         if RunLoop.main.currentMode == .tracking { disturbed(at: now) }
@@ -23,7 +24,7 @@ enum PlayerRest {
     }
 
     /// Returns once he rests and a step may be made; false: the task has ended.
-    static func wait() async -> Bool {
+    func wait() async -> Bool {
         while !Task.isCancelled {
             guard let left = left() else { return true }
             try? await Task.sleep(for: left)
@@ -77,7 +78,7 @@ struct SettingsAhead: View {
             .accessibilityHidden(true)
             .task(id: covers) {
                 guard let covers, (try? await Task.sleep(for: .milliseconds(CoverBuild.complete(count: covers)))) != nil,
-                      await PlayerRest.wait() else { return }
+                      await router.navigator.playerRest.wait() else { return }
                 router.navigator.restSettings()
             }
             .onReceive(NotificationCenter.default.publisher(for: MemoryWarning.name)) { _ in

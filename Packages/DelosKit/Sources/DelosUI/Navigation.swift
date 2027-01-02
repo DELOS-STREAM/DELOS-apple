@@ -199,6 +199,8 @@ public final class Navigator {
     }
     /// Settings that were closed: they wait, with their focus, for the next opening (``KeptScreen``).
     private(set) var resting: Entry?
+    /// How long the player has done nothing.
+    @ObservationIgnored let playerRest = PlayerRest()
 
     /// Settings that left the stack rest while the screen shown lets them (``Screen/restsSettings``). On iPhone Duo they would take part in the
     /// other pages' ways between its poses (``DuoTravelScene/shell``).

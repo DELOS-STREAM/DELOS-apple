@@ -68,6 +68,7 @@ struct KeptScreen<Content: View>: View, Equatable {
     @State private var dropped = false
     @State private var held = HeldEnvironment()
     @Environment(\.duo) private var duo
+    @Environment(Navigator.self) private var navigator: Navigator?
 
     /// What the root gives a covered screen waits until it is shown.
     nonisolated static func == (a: Self, b: Self) -> Bool { a.covered && b.covered && a.filling == b.filling && a.ahead == b.ahead }
@@ -103,8 +104,8 @@ struct KeptScreen<Content: View>: View, Equatable {
             faded = true
         }
         .task(id: ahead && covered && !built) {
-            guard ahead, covered, !built else { return }
-            while parts < AheadOrder.count, await PlayerRest.wait() {
+            guard let navigator, ahead, covered, !built else { return }
+            while parts < AheadOrder.count, await navigator.playerRest.wait() {
                 parts += 1
                 try? await Task.sleep(for: PlayerRest.step)
             }

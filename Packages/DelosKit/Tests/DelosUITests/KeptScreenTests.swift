@@ -19,7 +19,7 @@ extension CountedDrawing {
         shell.navigator.openHome(hostID: ShellFixture.hostID)
         await shell.host.until { shell.focused == GameLibrary.id(covers[0]) && shell.navigator.focus.registeredFrames.count > covers.count }
         // The covers outside the first ones follow
-        try? await Task.sleep(for: .milliseconds(CoverBuild.settle + 200))
+        for _ in 0..<5 where await !shell.host.until({ covers.allSatisfy { shell.navigator.focus.registeredFrames[GameLibrary.id($0)] != nil } }) {}
         shell.letGatesPass()
         await turns(shell)
         return shell
@@ -62,6 +62,9 @@ extension CountedDrawing {
         let used = await drawn(shell, of: home) {
             shell.pressAll(.down, .down, .right, .nextTab, .down, .options)
             await turns(shell)
+            _ = HoldPace.shared.drops(.down, repeatCount: 1)
+            await turns(shell)
+            HoldPace.shared.release()
             shell.press(.back)
             shell.layers.openDialog(DialogSpec(title: "A dialog", note: "", fields: [], confirm: "OK") { _ in true })
             await turns(shell)
@@ -134,7 +137,7 @@ extension CountedDrawing {
     @Test func settingsBuiltAheadOpenWithNothingLeftToMake() async throws {
         let shell = await library()
         let game = shell.focused
-        PlayerRest.disturbed()
+        shell.navigator.playerRest.disturbed()
         shell.navigator.restSettings()
         let settings = try #require(shell.navigator.resting?.focus)
         await turns(shell)
@@ -263,11 +266,11 @@ private struct KeptRoot: View {
 
 @MainActor @Suite struct MountedScreensTests {
     @Test func whatIsBuiltAheadWaitsForThePlayerToRest() {
-        let now = ContinuousClock.now
-        PlayerRest.disturbed(at: now)
-        #expect(PlayerRest.left(now: now) == PlayerRest.needed)
-        #expect(PlayerRest.left(now: now + .milliseconds(500)) == PlayerRest.needed - .milliseconds(500))
-        #expect(PlayerRest.left(now: now + PlayerRest.needed) == nil)
+        let now = ContinuousClock.now, rest = PlayerRest()
+        rest.disturbed(at: now)
+        #expect(rest.left(now: now) == PlayerRest.needed)
+        #expect(rest.left(now: now + .milliseconds(500)) == PlayerRest.needed - .milliseconds(500))
+        #expect(rest.left(now: now + PlayerRest.needed) == nil)
     }
 
     @Test func settingsAreBuiltAheadOnlyWhereTheyRest() {
