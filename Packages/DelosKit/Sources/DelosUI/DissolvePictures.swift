@@ -178,24 +178,36 @@ struct DissolvePicture: @unchecked Sendable {
     /// What draws them, told when there are more.
     var changed: () -> Void = {}
     private var making: Task<Void, Never>?
-    /// When they were needed last.
-    fileprivate(set) var usedAt = ContinuousClock.now
+    /// The cover is near an end of the row: its blurs stay.
+    private(set) var near = false
+    /// What ``blurred`` takes, bytes.
+    private(set) var bytes = 0
 
     init(_ image: CGImage) { sharp = DissolvePicture(sharp: image) }
 
-    /// Makes the blurs up to σ [most] pixels, if they are not there or on their way.
-    func make(upTo most: Double) {
+    /// The cover comes near an end of the row, where its blurs go up to σ [most] pixels, or leaves it. They are made if they are not there.
+    func show(near: Bool, upTo most: Double) {
+        self.near = near
+        guard near else { return }
         let wanted = DissolveLevels.upTo(most)
-        guard wanted != levels || blurred.isEmpty && making == nil else { return DissolveStudio.shared.used(self) }
-        making?.cancel()
-        levels = wanted
-        blurred = []
-        let picture = sharp.image
+        if wanted != levels {
+            drop()
+            levels = wanted
+        }
+        make()
+    }
+
+    /// Makes the blurs unless they are there or on their way: after a memory warning what is in sight asks again.
+    func make() {
+        guard making == nil, !levels.isEmpty else { return }
+        guard blurred.isEmpty else { return DissolveStudio.shared.used(self) }
+        let picture = sharp.image, levels = levels
         making = Task { [weak self] in
-            let made = await Task.detached(priority: .userInitiated) { await DissolvePicture.blurred(picture, levels: wanted) }.value
+            let made = await Task.detached(priority: .userInitiated) { await DissolvePicture.blurred(picture, levels: levels) }.value
             guard let self, !Task.isCancelled else { return }
             making = nil
             blurred = made
+            bytes = made.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
             DissolveStudio.shared.used(self)
             changed()
         }
@@ -203,10 +215,8 @@ struct DissolvePicture: @unchecked Sendable {
 
     func drop() {
         making?.cancel()
-        (making, blurred, levels) = (nil, [], [])
+        (making, blurred, bytes) = (nil, [], 0)
     }
-
-    var bytes: Int { blurred.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height } }
 }
 
 /// Takes the covers' pictures one by one while the player rests, and keeps the blurs of the last ones used.
@@ -261,19 +271,24 @@ struct DissolvePicture: @unchecked Sendable {
 
     func withdraw(_ owner: AnyObject) { requests[ObjectIdentifier(owner)] = nil }
 
-    /// [pictures] are in use: of all the others the ones unused for longest go when there are too many, never one that a scroll is at.
+    /// [pictures] are in use: of all the others the ones unused for longest go when there are too many, never one near an end of the row.
+    /// Called when a cover comes there and when its blurs are made, never for a frame of a scroll.
     func used(_ pictures: DissolvePictures) {
-        pictures.usedAt = .now
-        if recent.last !== pictures {
-            recent.removeAll { $0 === pictures }
-            recent.append(pictures)
-        }
+        recent.removeAll { $0 === pictures }
+        recent.append(pictures)
         var bytes = recent.reduce(0) { $0 + $1.bytes }
-        while bytes > Self.limit, let first = recent.first, .now - first.usedAt > .milliseconds(100) {
-            let oldest = recent.removeFirst()
-            bytes -= oldest.bytes
-            oldest.drop()
+        recent.removeAll { old in
+            guard bytes > Self.limit, !old.near else { return false }
+            bytes -= old.bytes
+            old.drop()
+            return true
         }
+    }
+
+    /// [pictures] are of a look that is gone.
+    func forget(_ pictures: DissolvePictures) {
+        recent.removeAll { $0 === pictures }
+        pictures.drop()
     }
 }
 
@@ -286,10 +301,13 @@ struct DissolvePicture: @unchecked Sendable {
     /// The pictures of [look]; nil: it has none yet, or is one that is drawn live.
     func pictures(_ look: AnyHashable?) -> DissolvePictures? { taken.flatMap { $0.look == look ? $0.pictures : nil } }
 
-    func take(_ look: AnyHashable, _ image: CGImage?) { taken = image.map { (look, DissolvePictures($0)) } }
+    func take(_ look: AnyHashable, _ image: CGImage?) {
+        if let old = taken?.pictures { DissolveStudio.shared.forget(old) }
+        taken = image.map { (look, DissolvePictures($0)) }
+    }
 
-    /// Makes the blurs of what is there, for a cover that comes near an edge.
-    func make(upTo most: Double) { taken?.pictures.make(upTo: most) }
+    /// The cover is near an end of the row, or not (``DissolvePictures/show(near:upTo:)``).
+    func show(near: Bool, upTo most: Double) { taken?.pictures.show(near: near, upTo: most) }
 }
 
 /// A cover in the faded strips of its row, drawn by Core Animation alone: the strips are bands that stand still in the viewport, each showing the
@@ -380,6 +398,7 @@ struct DissolvePicture: @unchecked Sendable {
     private func draw(_ place: Place) {
         guard let pictures else { return }
         let blurred = pictures.blurred
+        if blurred.isEmpty { pictures.make() }
         // Until its blurs are made the whole cover is as sharp as its picture: only a row that flies past gets there first
         let margin = (blurred.last?.margin ?? 0) * place.pixel
         let slices = Self.slices(place, levels: blurred.isEmpty ? [] : pictures.levels, margin: margin)

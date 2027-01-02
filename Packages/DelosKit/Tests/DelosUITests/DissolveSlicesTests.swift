@@ -96,7 +96,7 @@ import Testing
             for (index, from) in places.enumerated() {
                 let picture = try image(Cover(hue: 200 + Double(index) * 90), scale: scale)
                 let pictures = DissolvePictures(picture), slices = DissolveSlices()
-                pictures.make(upTo: fade.sigma * scale)
+                pictures.show(near: true, upTo: fade.sigma * scale)
                 for _ in 0..<1000 where pictures.blurred.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
                 #expect(!pictures.blurred.isEmpty)
                 slices.pictures = pictures

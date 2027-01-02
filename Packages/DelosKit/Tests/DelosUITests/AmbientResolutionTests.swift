@@ -1,3 +1,4 @@
+import Foundation
 import QuartzCore
 import Testing
 @testable import DelosUI
@@ -44,5 +45,20 @@ import Testing
         #expect(renderer.layer.drawableSize == CGSize(width: 300, height: 200))
         renderer.rescale(2)
         #expect(renderer.layer.drawableSize == CGSize(width: 600, height: 400))
+    }
+
+    /// Nebula alone is drawn at half the width and height, and at all of it once a game background is there.
+    @Test @MainActor func aSmallBackgroundAloneIsDrawnSmall() {
+        let colors = DelosColors(palette: .delos, dark: true), renderer = AmbientRenderer()
+        renderer.layer.contentsScale = 2
+        var picture = BackdropPicture(bg: colors.bg, scrim: colors.scrim, ambient: AmbientMetalBackground(
+            colors: colors, style: .shader("delosNebula"), gameColors: nil, pending: false, heroActive: false, slow: false, start: .now, tints: BackdropTintClock()))
+        renderer.inputs = picture
+        renderer.resize(CGSize(width: 300, height: 200))
+        #expect(renderer.layer.drawableSize == CGSize(width: 300, height: 200))
+        picture.hero = "a"
+        renderer.inputs = picture
+        renderer.rescale(1)
+        #expect(renderer.layer.drawableSize == CGSize(width: 300, height: 200))
     }
 }

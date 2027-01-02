@@ -2966,6 +2966,9 @@ hitches a second, with the game background and the blur of the list's edges off 
 | 4 | The animated background: its own fragment function, or for one that is drawn smaller (Nebula, Bokeh, Aurora in the light look) a texture of it, drawn 30 times a second under a game background | "screen" dark, source-over light |
 | 5 | The vignette (`delosVignette`) | source-over |
 
+- Each picture of the link is shown at the link's `targetTimestamp`, not as soon as the GPU is done with it: on a 120 Hz display 60 pictures a second
+  then came 8, 16 or 24 ms apart.
+- Without a game background Nebula and Bokeh are drawn with everything else at half the width and height.
 - Colors are blended gamma encoded, as Core Animation does (`bgra8Unorm`), and the target stays opaque.
 - `HeroArt` and `HeroLive` are SwiftUI views that draw nothing: they decide what shows (the render, the dwell, the hold, the release) and tell the
   `HeroScene`. It holds the fades, added up like SwiftUI's own (`BackdropFade`). The cross-fade to another game starts once that game's texture
@@ -4144,7 +4147,7 @@ Edge blur off 3. Now Core Animation moves pictures made before:
   rectangle; between the strips it is the sharp picture. Every frame only moves layers (`SpotFade.follow`), outside SwiftUI.
 - The shader's mirror stays for what a picture cannot stand for: a cover with the focus (until its ring and glow have left), one whose art plays or
   loads, an open context menu, and a look whose picture is not taken yet. At rest the mirror fades in over the bands.
-- The badges' and marks' glass is its flat plate in the picture. The blurs of all covers together stay under 96 MB, and a memory warning drops them.
+- The badges' and marks' glass is its flat plate in the picture. The blurs of the covers away from the ends go once all together pass 96 MB, and a memory warning drops all.
 
 `DissolveSlicesTests` lets Core Animation composite the bands and compares them with the shader in the strips, both strengths at 2x and 3x: under 0.3 levels
 of 255 apart on average, 99.9 % of the values by less than 6.

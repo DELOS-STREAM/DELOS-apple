@@ -224,8 +224,8 @@ final class ScrollSpot {
     private(set) var restShift = 0.0
     /// How many places the item is from the first or the last one in view, whichever is nearer.
     @ObservationIgnored private(set) var away = Int.max
-    /// Called at every frame of a scroll while the item is within ``ahead`` places of them: it may be in a strip soon.
-    @ObservationIgnored var nears: (() -> Void)?
+    /// Called when the item comes within ``ahead`` places of them, so it may be in a strip soon, and when it leaves.
+    @ObservationIgnored var nears: ((Bool) -> Void)?
     static let ahead = 2
 
     init(fade: SpotFade = SpotFade(), built: Bool = false) { (self.fade, self.built) = (fade, built) }
@@ -237,9 +237,12 @@ final class ScrollSpot {
         if self.restShift != restShift { self.restShift = restShift }
     }
 
+    var isAhead: Bool { away <= Self.ahead }
+
     func show(away: Int) {
+        let was = isAhead
         self.away = away
-        if away <= Self.ahead { nears?() }
+        if isAhead != was { nears?(!was) }
     }
 
     func show(offset: Double, viewport: Double, near: Bool, visible: Bool) {
@@ -459,14 +462,16 @@ private struct DissolveCamera<Mirror: View>: View {
                         .environment(\.glassFlat, true).environment(\.self, surroundings))
                     renderer.scale = scale
                     taken.take(look, renderer.cgImage)
-                    if spot.away <= ScrollSpot.ahead { spot.nears?() }
+                    spot.nears?(spot.isAhead)
                 }
             }
             .onChange(of: sigma, initial: true) { _, sigma in
-                spot.nears = sigma > 0 ? { taken.make(upTo: sigma) } : nil
+                spot.nears = sigma > 0 ? { taken.show(near: $0, upTo: sigma) } : nil
+                spot.nears?(spot.isAhead)
             }
             .onDisappear {
                 DissolveStudio.shared.withdraw(taken)
+                spot.nears?(false)
                 spot.nears = nil
             }
             .allowsHitTesting(false)
