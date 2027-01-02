@@ -1377,7 +1377,13 @@ struct GameLibrary: View, Equatable {
         }
         .onAppear { takeFocus() }
         .onScreenCovered { covered in
-            guard covered else { return takeFocus() }
+            guard covered else {
+                takeFocus()
+                #if os(tvOS)
+                keepPlace(of: lastIndex)
+                #endif
+                return
+            }
             cancelWrap()
             infoRelease?.cancel()
             // The block shows the focused game, not what a run of steps left it at
@@ -1451,6 +1457,20 @@ struct GameLibrary: View, Equatable {
     }
 
     private func row(_ metrics: HomeMetrics) -> CoverRow { CoverRow(covers: metrics.covers, count: apps.count, room: stage.width - metrics.rowInset) }
+
+    #if os(tvOS)
+    /// On its way back to the game the system's focus passes a neighbour, and its engine scrolls the row there: the row keeps cover [index] at
+    /// its start until the focus has arrived, or the player moves it.
+    private func keepPlace(of index: Int) {
+        Task {
+            let end = ContinuousClock.now + FocusModel.arrival
+            while ContinuousClock.now < end, lastIndex == index, apps.indices.contains(index), focus.focused == AnyHashable(Self.id(apps[index])) {
+                if !spots.shows(from: place(index)) { scroll(to: index) }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
+    }
+    #endif
 
     /// Puts cover [index] at the row's start at once; a glide stops.
     private func scroll(to index: Int) {

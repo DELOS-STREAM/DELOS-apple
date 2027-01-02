@@ -1029,7 +1029,9 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             // The model moves the focus too (to the next step of a form, or the first item of a screen)
             .onChange(of: focused) { _, now in
                 guard now else { return }
-                systemFocused = true
+                // Given the focus while the system's is still on its way to a screen that came back (from the top navigation to the game),
+                // it asks until it has it
+                if model.awaitsSystemFocus() { requestFocus() } else { systemFocused = true }
                 revealed(AnyHashable(id))
             }
             // When the layer closes, the item that had the focus gets it back
