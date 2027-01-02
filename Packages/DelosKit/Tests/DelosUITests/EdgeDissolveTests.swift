@@ -176,4 +176,46 @@ import Testing
         #expect(try contrast(.off, at: 380, columns: true) > 0.9)
     }
 }
+
+/// The fade of a list grows with the first points that scroll: its items read it where they need it, and nothing else is drawn for it.
+extension CountedDrawing {
+@MainActor @Suite(.serialized) struct GrowingFadeTests {
+    private final class Seen { var fade: SpotFade? }
+
+    private struct Probe: View {
+        let seen: Seen
+        @Environment(\.scrollDissolve) private var fade
+        var body: some View {
+            let _ = BodyCount.note("fade probe")
+            let _ = seen.fade = fade
+            Color.red.frame(height: 80)
+        }
+    }
+
+    @Test func aGrowingFadeDrawsNothingThatIsHandedIt() async throws {
+        let seen = Seen()
+        let host = ScreenHost(size: CGSize(width: 400, height: 300)) {
+            ScrollView(.vertical) {
+                VStack(spacing: 0) { ForEach(0..<30, id: \.self) { _ in Probe(seen: seen) } }
+            }
+            .scrollEdgeFade(.vertical, FadeEdges(100))
+        }
+        #expect(await host.until { host.page != nil && seen.fade?.dissolve != nil })
+        let page = try #require(host.page), fade = try #require(seen.fade)
+        #expect(fade.axis == .vertical && fade.dissolve?.strengthStart == 0)
+        BodyCount.start()
+        defer { BodyCount.stop() }
+        var strength = 0.0
+        for step in 1...4 {
+            page.contentView.scroll(to: CGPoint(x: 0, y: Double(step) * host.stage.px(30)))
+            page.reflectScrolledClipView(page.contentView)
+            #expect(await host.until { (fade.dissolve?.strengthStart ?? 0) > strength }, "step \(step)")
+            strength = fade.dissolve?.strengthStart ?? 0
+        }
+        // The list tells whole points
+        #expect(strength > 0.99)
+        #expect(BodyCount.take()["fade probe"] == nil)
+    }
+}
+}
 #endif

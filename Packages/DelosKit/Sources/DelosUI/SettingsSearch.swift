@@ -688,7 +688,7 @@ struct SettingsSearchView: View, Equatable {
     private func letterKey(_ letter: String, index: Int, size: Double, hosted: Bool = false) -> some View {
         SearchPlace(width: size, height: size, built: { [build] in build.hasKey(index) }) { [model, focus] in
             LetterKey(letter: letter, index: index, size: size, ring: hosted ? LetterPicker.compactRing : LetterPicker.ring, model: model, focus: focus)
-                .equatable()
+                .steady()
         }
     }
 
@@ -761,7 +761,7 @@ struct SettingsWithSearch: ViewModifier {
     let key: SettingsSearchModel.Key
     let navigator: Navigator
     /// The focus of the settings' own popover.
-    let popup: FocusModel?
+    let popup: () -> FocusModel?
     /// The search shows or hides.
     let onShown: () -> Void
     @Environment(\.stage) private var stage
@@ -789,7 +789,7 @@ struct SettingsWithSearch: ViewModifier {
                 #endif
             if let build = search.build {
                 SettingsSearchView(model: search, build: build, navigator: navigator)
-                    .equatable()
+                    .steady()
                     .id(ObjectIdentifier(build))
                     .transformEnvironment(\.covered) { [covers] in if !covers { $0 = true } }
                     .opacity(shown ? 1 : 0)
@@ -799,16 +799,16 @@ struct SettingsWithSearch: ViewModifier {
                     .disabled(!shown)
                     // The focused item asks for the system's focus as it shows
                     .environment(\.screenCovered, !shown)
-                    #endif
                     // It has the focus from when it is made, not from when the root has heard of it (``ScreenModal``): each item is drawn
                     // once and not twice. A dialog over it goes before
                     .transformEnvironment(\.modalFocus) { [search] modal in if modal == nil || !shown { modal = search.focus } }
+                    #endif
             }
         }
         // Made ahead once the settings rest (the rows and texts off the main thread), at once when it is open
         .screenTask(id: Preparation(key: key, stage: stage, open: search.isOpen)) { await search.keepReady(key, on: stage) }
         // The rows cannot take the system focus (tvOS) while the list of values or the search is open
-        .screenModal(shown ? search.focus : popup)
+        .screenModal(shown ? search.focus : popup())
         .onChange(of: shown) { onShown() }
         .task(id: shown) {
             guard covers != shown else { return }

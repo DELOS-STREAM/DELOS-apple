@@ -206,7 +206,7 @@ struct SettingsSearchResults: View {
                                    estimate: stage.targetPx(Self.rowHeight), text: stage.tpx(28)) {
                         ForEach(rows.map { Result(index: $0, row: found[$0]) }) { result in
                             SettingsResultRow(row: result.row, focus: focus, action: action)
-                                .equatable()
+                                .steady()
                                 .id(SettingsSearchView.resultID(result.id))
                                 .layoutValue(key: WindowedColumn.Row.self, value: result.index)
                         }

@@ -141,8 +141,8 @@ extension CountedDrawing {
         try? await Task.sleep(for: .milliseconds(Motion.infoHoldSettle + 100))
         await turns(shell)
         let drawn = BodyCount.take()["cover"] ?? 0
-        // The ones each step leaves and comes to, and those that come into view or leave it
-        #expect(drawn < games.count / 2, "\(drawn)")
+        // The ones each step leaves and comes to, and those that come into view or leave it: fewer than the library has
+        #expect(drawn < games.count, "\(drawn)")
     }
 
     /// Opened from the top navigation the focus was on its button: it returns to the game, as when the library is made again.

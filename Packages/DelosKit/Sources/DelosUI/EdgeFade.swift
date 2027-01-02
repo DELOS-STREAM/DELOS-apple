@@ -106,8 +106,8 @@ struct EdgeFadeMask: ViewModifier, Animatable {
     var bleed = 0.0
     var outset = 0.0
     var dissolve = true
-    /// The content is a scroll view, whose items dissolve themselves (``View/edgeDissolveItem(room:)``).
-    var items = false
+    /// The content is a scroll view, whose items dissolve themselves (``View/edgeDissolveItem(room:)``) by what this tells them.
+    var items: SpotFade?
     /// The scroll view's name among what travels between iPhone Duo's layouts (``DuoRoom``).
     var room: String?
     @Environment(\.duoScene) private var scene
@@ -131,8 +131,9 @@ struct EdgeFadeMask: ViewModifier, Animatable {
             : nil
         // [items] is fixed for each use, so the view stays the same whatever the fade does
         Group {
-            if items {
-                content.environment(\.scrollDissolve, fade)
+            if let items {
+                content.environment(\.scrollDissolve, fade == nil ? nil : items)
+                    .onChange(of: fade, initial: true) { _, now in items.dissolve = now }
             } else {
                 // The dissolve draws the content into a layer of its own (even while it is off), and Liquid Glass inside a layer sees
                 // no backdrop: a light-theme chip came out a dark grey plate under its dark text (Home's info chips, 2026-12-19).
@@ -202,6 +203,8 @@ private struct ScrollEdgeFade: ViewModifier {
     /// The scroll view jumps with its focus and its content follows (``SettingsListTravel``): so does the fade.
     let travel: SettingsListTravel?
     let room: String?
+    /// What its items dissolve by.
+    @State var items: SpotFade
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     @State private var hidden = Hidden()
@@ -218,7 +221,7 @@ private struct ScrollEdgeFade: ViewModifier {
         if case .always = growth {
             content.modifier(EdgeFadeMask(
                 hiddenStart: whole.start, hiddenEnd: whole.end, axis: axis, start: start, end: end,
-                bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: true, room: room))
+                bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: items, room: room))
         } else {
             // A layered glide's own frame: as the scroll geometry would give it there (the viewport's length cancels out)
             let gliding = shift.flatMap { $0.active ? $0 : nil }
@@ -253,7 +256,7 @@ private struct ScrollEdgeFade: ViewModifier {
                 }
                 .modifier(EdgeFadeMask(
                     hiddenStart: (shown ?? hidden).start, hiddenEnd: (shown ?? hidden).end, axis: axis, start: start, end: end,
-                    bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: true, room: room))
+                    bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: items, room: room))
         }
     }
 
@@ -287,11 +290,11 @@ extension View {
     /// [bleed] is how far the mask reaches beyond the edges along [axis] (a scroll view that does not clip its content shows
     /// a ring or glow there), [outset] how far beyond its sides across it. Its items dissolve where they fade (``EdgeDissolve``,
     /// each by ``View/edgeDissolveItem(room:)``) unless [dissolve] is false: a whole-screen scroll (inside elements yes,
-    /// whole-screen scroll no).
+    /// whole-screen scroll no). [items]: a fade the items know already (Home's row).
     func scrollEdgeFade(_ axis: Axis, _ fades: FadeEdges, growth: FadeGrowth? = nil, bleed: Double = 0, outset: Double = 400,
-                        dissolve: Bool = true, shift: GlideShift? = nil, travel: SettingsListTravel? = nil, room: String? = nil) -> some View
+                        dissolve: Bool = true, shift: GlideShift? = nil, travel: SettingsListTravel? = nil, room: String? = nil, items: SpotFade? = nil) -> some View
     {
         modifier(ScrollEdgeFade(axis: axis, fades: fades, growth: growth ?? .standard(axis), bleed: bleed, outset: outset,
-                                dissolve: dissolve, shift: shift, travel: travel, room: room))
+                                dissolve: dissolve, shift: shift, travel: travel, room: room, items: items ?? SpotFade(axis)))
     }
 }

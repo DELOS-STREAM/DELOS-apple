@@ -370,9 +370,16 @@ extension Motion {
     static var fadeIn: Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: fade / 1000) }
 }
 
+/// Whether something of the shell covers the screen's animated artwork: the side menu or the portal into a PC. An object that whoever plays
+/// artwork reads by itself: as a value of the surroundings it drew the root and the library as the side menu opened.
+@MainActor @Observable
+final class ShellArtCover {
+    var covers = false
+}
+
 extension EnvironmentValues {
-    /// Something of the shell covers the screen's animated artwork: the side menu or the portal into a PC (the root sets it).
-    @Entry var shellCoversArt = false
+    /// What of the shell covers the screen's animated artwork (the root sets it).
+    @Entry var shellArtCover: ShellArtCover?
     /// Animated artwork may play on this screen now (the library's or the Artwork screen's rule); each view adds whether it is
     /// itself on screen.
     @Entry var artMotion = false

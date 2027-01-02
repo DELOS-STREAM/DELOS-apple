@@ -3165,6 +3165,14 @@ each twice, and folded and measured every text on the main thread, again at ever
   artwork that may play read it there, and the root reads only the parts of `ScreenChrome` it needs. The page's sections come one in a frame after
   the landing (`OverviewPart`; iPhone Duo and the Mac: at once). In the same simulator the longest turn of the opening went from 102 ms to 32 to 38,
   of the landing from 125 to 20, of the closing from 98 to about 40.
+- **A row's popover draws only itself** (`RowPopupHost`): the settings read whether one is open in views of their own. Longest turn in the same
+  simulator: opening 257 ms before, now 25 to 31; closing 72 to 81, now 20 to 24.
+- **The library comes in with one cover** (`RowSpots.enter()`): the focused one is built with the screen, the eight on each side one in a frame, the
+  nearest first, each before its turn in the entrance (the row's `entranceScope` is anchored). iPhone Duo and the Mac build them at once.
+- **The side menu stands in a view of its own**, and whether the shell covers the artwork is an object (`ShellArtCover`) that the players of
+  artwork read: neither the root nor the library is drawn as it opens, closes or follows a finger.
+- **The stream menu's entrance draws no tile** (`DockClock`): only the modifiers that move and fade the dock's parts read the time. With the time
+  passed down, all eleven tiles were drawn at every frame of the entrance and the exit (iPhone simulator, debug build: about 17 ms a frame, now 7).
 - **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured,
   before its views and again after a change. A letter then only looks for bytes.
 - **Only the results around the view exist** (`RowWindow`): those in view and three more on each side, up to six that just left, and three
@@ -4121,8 +4129,9 @@ stats ticker and the benchmark pager dissolve; the centred content column (`Cent
 overview's page and pictures fading into the page (the per-game banner) keep the plain fade (`dissolve: false`).
 
 A layer effect cannot draw a scroll view (AppKit and UIKit draw it) nor a long scroll content (more than a GPU texture), so
-`scrollEdgeFade` hands the fade to its content (`EnvironmentValues.scrollDissolve`) and each item dissolves itself where it
-lies in a strip: every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`; a settings row only while its
+`scrollEdgeFade` hands its content an object that stays the same (`EnvironmentValues.scrollDissolve`, `SpotFade`), and each item dissolves itself
+where it lies in a strip by the fade it reads there (`DissolvingItem`; a growing fade changes at every frame, and as a value in the surroundings it
+drew every item again): every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`; a settings row only while its
 list says that it is near one, `DissolveSight`), and content that is
 not focusable by `edgeDissolveItem` (section headings, help text, the PIN step, benchmark rows); a `FocusScroll` dissolves its
 short content as one (the artwork grid, which may be long, per tile), and a `TabRow` its tabs with the selected tab's pill (touch
@@ -4372,7 +4381,7 @@ thing off, through overrides in memory (`InterfaceTest.off`), each to a look the
 |---|---|
 | `ambient` | The animated background stands still (`AmbientMetalBackground.paused`) |
 | `glass` | Every glass surface is its flat plate (`glassFlat`), nothing under a layer or the stream menu blurs, the lists' edges fade without blur (`edgeBlur` 0) |
-| `artwork` | Covers, logos and game backgrounds are still, the game background does not tilt (`shellCoversArt`, reduced motion's hero) |
+| `artwork` | Covers, logos and game backgrounds are still, the game background does not tilt (`ShellArtCover`, reduced motion's hero) |
 | `scale` | The interface is drawn at 1x (`displayScale`); iPhone and iPad only: Apple TV draws at 1x already (`TVInterfaceScale`), the Mac's scale is the system's |
 
 In the light look `ambient` and `glass` are not compared: neither is there to be switched off.

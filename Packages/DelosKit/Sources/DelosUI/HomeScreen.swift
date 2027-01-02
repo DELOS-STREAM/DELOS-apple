@@ -266,7 +266,7 @@ struct HomeScreen: View, Equatable {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @Environment(\.shellCoversArt) private var shellCoversArt
+    @Environment(\.shellArtCover) private var shellArtCover
     /// iPhone Duo's layout; nil on every other device.
     @Environment(\.duo) private var duo
     private let duoLink = HomeDuoLink.shared
@@ -372,7 +372,7 @@ struct HomeScreen: View, Equatable {
                              sheetOpen: sheetOpen, navigator: navigator, focus: focus)
         }
         .erased()
-        .onChange(of: artMotion(visible: !sheetOpen), initial: true) { _, now in sight.plays = now }
+        .background { OwnReads { Color.clear.onChange(of: artMotion(visible: !sheetOpen), initial: true) { _, now in sight.plays = now }.accessibilityHidden(true) } }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .wavesStill(under: sheetOpen)
         .screenModal(sheetOpen ? sheetFocus : overview?.focus ?? duoLink.pictures?.focus)
@@ -511,7 +511,7 @@ struct HomeScreen: View, Equatable {
     /// of the shell covering it or stopping it.
     private func artMotion(visible: Bool) -> Bool {
         AnimatedPlayback.shouldPlay(
-            visible: visible && !shellCoversArt && !sight.layerStopsArt,
+            visible: visible && shellArtCover?.covers != true && !sight.layerStopsArt,
             foreground: true, streaming: false, reducedMotion: reducedMotion, systemReduceMotion: systemReduceMotion)
     }
 
@@ -1275,7 +1275,13 @@ struct GameLibrary: View, Equatable {
         let last = actions.lastPlayed(hostID: hostID)
         let start = metrics.rowStart(safeLeading: stage.safe.leading)
         let end = duo == nil ? metrics.rowEnd : row.trailing
-        let _ = spots.list(ids, around: current, of: focus)
+        #if os(macOS)
+        // A Mac makes what it opens at once (``PacedRows``)
+        let entering = false
+        #else
+        let entering = duo == nil
+        #endif
+        let _ = spots.list(ids, around: current, entering: entering, of: focus)
         let _ = focus.carry = { carry($0, $1) }
         let _ = focus.nextRow = { [weak focus, apps] item, direction in
             CoverBuild.next(from: item, direction, in: apps.map { AnyHashable(Self.id($0)) }) { focus?.registeredFrames[$0] != nil }
@@ -1309,7 +1315,8 @@ struct GameLibrary: View, Equatable {
                     row: row, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad),
                     focusedIndex: current, spots: spots, picture: metrics.duo?.boxes != nil && metadata.details(for: shown).map { !OverviewContent.media($0).isEmpty } ?? false)
                     .steady()
-                    .modifier(FadeToSpots(fade: spots.fade))
+                    // The covers have the row's fade from their spots
+                    .environment(\.scrollDissolve, nil)
                     // Another pose of iPhone Duo: the covers have their new places at once, and the row as a whole glides there from its old size
                     .transaction(value: covers) { if duo != nil { $0.animation = nil } }
                     .modifier(DuoRowGlide(shift: rowGlide, anchor: CGPoint(x: stage.px(start + covers.itemStart(current) + row.shift(current, at: row.restPlace(current))), y: stage.px(metrics.rowPad))))
@@ -1320,7 +1327,8 @@ struct GameLibrary: View, Equatable {
             // The row then has its new height on the stage at once too, which its glide makes up for
             .transaction(value: covers) { if duo != nil { $0.animation = nil } }
             .environment(\.focusRun, follower.running)
-            .entranceScope()
+            // At their places' times, whichever frame each is built in (``RowSpots/enter()``)
+            .entranceScope(anchored: true)
             .scrollClipDisabled()
             // The row is moved by the focus alone: without this a hardware keyboard's arrow keys also scroll the
             // scroll view by themselves, on top of the focus (owner's iPad with a Magic Keyboard: a crawl, then the
@@ -1385,7 +1393,7 @@ struct GameLibrary: View, Equatable {
             // mask reaches far above and below the row for the focused cover's glow and ring
             .scrollEdgeFade(.horizontal, FadeEdges(
                 start: FadeEdge(solid: metrics.fadeStart, clear: metrics.fadeStartClear), end: FadeEdge(solid: metrics.fadeSolid, clear: metrics.fadeClear)),
-                growth: .row, outset: 1000, dissolve: true, shift: follow.glide.shift)
+                growth: .row, outset: 1000, dissolve: true, shift: follow.glide.shift, items: spots.fade)
             .padding(.trailing, stage.px(metrics.rowInset))
             .padding(.top, stage.px(metrics.coverTop - metrics.rowPad))
             .opacity(rowAlpha)
@@ -1463,7 +1471,10 @@ struct GameLibrary: View, Equatable {
             cancelWrap()
             infoRelease?.cancel()
         }
-        .screenTask(id: ids) { await spots.buildTheRest(actions.navigator.playerRest) }
+        .screenTask(id: ids) {
+            await spots.enter()
+            await spots.buildTheRest(actions.navigator.playerRest)
+        }
         // The information of the game the focus rests on is looked up (the store decides from its cache whether it is due), not that of
         // the games a held direction passes (#102)
         .screenTask(id: rested.id) {
@@ -1805,18 +1816,6 @@ private struct CoverSlot<Content: View>: View {
     }
 }
 
-/// Takes the row's fade from the covers' surroundings to their spots (``SpotFade``).
-private struct FadeToSpots: ViewModifier {
-    let fade: SpotFade
-    @Environment(\.scrollDissolve) private var dissolve
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.scrollDissolve, nil)
-            .onChange(of: dissolve, initial: true) { _, now in fade.dissolve = now }
-    }
-}
-
 /// A row of covers on its way to another pose of iPhone Duo: its size against the new one, and how far its start is from the new one (points).
 private struct DuoRowShift: Equatable {
     var scale: Double
@@ -2086,12 +2085,42 @@ final class RowSpots {
 
     /// The row is of the games [ids] now: each keeps its spot, a new one is built with this drawing if it is within ``CoverBuild/near`` places of
     /// cover [focused].
-    func list(_ ids: [Int], around focused: Int, of focus: FocusModel? = nil) {
+    /// [entering]: the first row it is given comes in with its screen, and is built by ``enter()``.
+    func list(_ ids: [Int], around focused: Int, entering: Bool = false, of focus: FocusModel? = nil) {
         fade.focus = focus
         guard ids != self.ids else { return }
+        if self.ids.isEmpty, entering { self.entering = focused }
+        let near = self.entering == nil ? CoverBuild.near : 0
         let known = Dictionary(zip(self.ids, spots)) { first, _ in first }
-        spots = ids.enumerated().map { known[$1] ?? ScrollSpot(fade: fade, built: abs($0 - focused) <= CoverBuild.near) }
+        spots = ids.enumerated().map { known[$1] ?? ScrollSpot(fade: fade, built: abs($0 - focused) <= near) }
         self.ids = ids
+    }
+
+    /// The cover the row comes in around; nil once the covers beside it are there.
+    private var entering: Int?
+    private let display = DisplayFrames()
+
+    /// Builds the covers of a row that comes in, the nearest first, one in each frame the display shows. The first enters 120 ms after its screen
+    /// and each next one 46 ms later (``Motion/staggerDelay(_:base:step:)``), so each is there before its turn. All in the frame the library opens in
+    /// held an iPhone 14 Pro Max for 100 ms.
+    func enter() async {
+        guard let focused = entering else { return }
+        func next() -> ScrollSpot? {
+            CoverBuild.nearest(to: focused..<(focused + 1), count: spots.count, built: { spots[$0].built })
+                .flatMap { abs($0 - focused) <= CoverBuild.near ? spots[$0] : nil }
+        }
+        if let frames = display.frames() {
+            for await _ in frames {
+                guard !Task.isCancelled, entering != nil, let next = next() else { break }
+                next.build()
+            }
+            display.stop()
+        }
+        guard !Task.isCancelled else { return }
+        // No display tells its frames
+        while let next = next() { next.build() }
+        entering = nil
+        showAll()
     }
 
     /// The covers of ``list(_:around:)`` are laid out: each learns where it is now.
@@ -2207,6 +2236,9 @@ final class RowSpots {
             if slow, moving { nears() }
         }
         if !moving { settle() }
+        // The player scrolls it already
+        if direction != 0 { entering = nil }
+        guard entering == nil else { return }
         for index in CoverBuild.wanted(shown: shown, direction: direction, count: spots.count, built: { spots[$0].built }) { spots[index].build() }
     }
 
@@ -2784,7 +2816,7 @@ private struct Cover: View, Equatable {
     }
 
     private var touchCueActive: Bool {
-        focused && visible && sight.artMotion && scenePhase == .active && sight.input == .touch && metadata.hasOverview(app)
+        focused && visible && sight.input == .touch && scenePhase == .active && metadata.hasOverview(app) && sight.artMotion
     }
 
     /// A lookup that never finishes (offline, failed) stops being waited for after this long.
@@ -2878,9 +2910,12 @@ private struct Cover: View, Equatable {
                         .overlay {
                             let pixels = displayScale * CoverGeometry.focusScale
                             // The live cover's by a layer of its own; a copy lies inside a layer effect, which cannot draw one
-                            AnimatedArtLayer(source: animation, playing: animation != nil && visible && sight.artMotion,
-                                             width: Int((stage.px(width) * pixels).rounded()), height: Int((stage.px(geometry.height) * pixels).rounded()),
-                                             layered: !copy, held: animation != nil && spot?.live == false, covering: copy ? .constant(false) : $animating)
+                            // On its own: the cover is not drawn again as the artwork stops and plays
+                            OwnReads {
+                                AnimatedArtLayer(source: animation, playing: animation != nil && visible && sight.artMotion,
+                                                 width: Int((stage.px(width) * pixels).rounded()), height: Int((stage.px(geometry.height) * pixels).rounded()),
+                                                 layered: !copy, held: animation != nil && spot?.live == false, covering: copy ? .constant(false) : $animating)
+                            }
                         }
                         // The idle and menu filters (`IdleCoverFilter`, `menuDimCoverFilter`); the placeholder art has none
                         .modifier(CoverDim(focused: focused, visible: visible, sight: sight))
@@ -2942,7 +2977,7 @@ private struct Cover: View, Equatable {
                         .transition(.opacity)
                     let chip = geometry.roomy ? HomeDuoChips.hint(sight.input, width: width, stage: stage) : (kind: sight.input, words: true)
                     DuoChipFade(words: chip.words, alignment: .bottom) { words in
-                        GameInfoHint(kind: chip.kind, onOpen: openInfo, active: visible && sight.artMotion, layered: !copy, appID: app.id, words: words)
+                        OwnReads { GameInfoHint(kind: chip.kind, onOpen: openInfo, active: visible && sight.artMotion, layered: !copy, appID: app.id, words: words) }
                             .onGeometryChange(for: CGSize.self) { $0.size } action: { chipSize = $0 }
                     }
                     .modifier(ChipSize(turn: turn, anchor: .bottom))
