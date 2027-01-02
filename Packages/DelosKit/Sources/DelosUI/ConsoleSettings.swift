@@ -1,4 +1,3 @@
-import AVFAudio
 import DelosData
 import DelosInput
 import DelosMedia
@@ -67,6 +66,9 @@ final class ConsoleSettings {
     private var psnSignedIn = PSNTokenStore.shared.isSignedIn
     /// One switch at a time: turning on may wait for PSN's refresh.
     @ObservationIgnored private var switching = false
+    @ObservationIgnored private let microphone: MicrophonePermission
+    /// Whether the system lets DELOS record: without it the Microphone row is off, whatever was chosen.
+    private var microphonePermitted: Bool
 
     /// The row a PlayStation's settings open with.
     nonisolated static let firstRow = "list_resolution"
@@ -82,17 +84,27 @@ final class ConsoleSettings {
 
     /// [ps5]: a PlayStation's model. [kind]: made anew for every drawing, since an XBOX's rows follow its account; it gets ``form(device:)``.
     init(_ side: PlatformSide, settings: PlayStationSettings, ps5: Bool? = nil, actions: ShellActions, supportsHDR: Bool = PlayStationStreamTarget.supportsHDR,
-         kind: @escaping (StreamSettingsForm) -> ConsoleSettingsKind) {
+         microphone: MicrophonePermission = .system, kind: @escaping (StreamSettingsForm) -> ConsoleSettingsKind) {
         self.side = side
         self.settings = settings
         self.ps5 = ps5
         self.actions = actions
         self.supportsHDR = supportsHDR
+        self.microphone = microphone
+        microphonePermitted = microphone.isGranted()
         makeKind = kind
     }
 
-    static func playStation(ps5: Bool, settings: PlayStationSettings? = nil, actions: ShellActions, supportsHDR: Bool = PlayStationStreamTarget.supportsHDR) -> ConsoleSettings {
-        ConsoleSettings(.playStation, settings: settings ?? PlayStationSettings(ps5: ps5), ps5: ps5, actions: actions, supportsHDR: supportsHDR) { _ in .playStation(ps5: ps5) }
+    static func playStation(ps5: Bool, settings: PlayStationSettings? = nil, actions: ShellActions, supportsHDR: Bool = PlayStationStreamTarget.supportsHDR,
+                            microphone: MicrophonePermission = .system) -> ConsoleSettings {
+        ConsoleSettings(.playStation, settings: settings ?? PlayStationSettings(ps5: ps5), ps5: ps5, actions: actions, supportsHDR: supportsHDR,
+                        microphone: microphone) { _ in .playStation(ps5: ps5) }
+    }
+
+    /// Reads the permission again: it is given and taken back outside the app (`rememberMicrophonePermitted` of PsPlatform.android.kt).
+    func microphoneChanged() {
+        let permitted = microphone.isGranted()
+        if permitted != microphonePermitted { microphonePermitted = permitted }
     }
 
     /// The PSN sign-in changed elsewhere.
@@ -107,9 +119,11 @@ final class ConsoleSettings {
     /// Everything its rows are made from now. [form]: ``form(device:)`` with what the rows show beside it.
     func rows(_ form: StreamSettingsForm, status: StatusInks) -> ConsoleRows {
         let kind = makeKind(form), lines = settings.height, unlocked = settings.unlockBitrate
+        var values = Dictionary(uniqueKeysWithValues: ConsoleRows.keys.compactMap { key in settings.stored(key).map { (key, $0) } })
+        values["ps_microphone"] = .bool(settings.microphoneOn(permitted: microphonePermitted))
         return ConsoleRows(
             side: kind.side, hidden: kind.hidden, help: kind.help, gyroAimHeld: kind.gyroAimHeld, addLabel: kind.add.label, own: kind.own, form: form,
-            values: Dictionary(uniqueKeysWithValues: ConsoleRows.keys.compactMap { key in settings.stored(key).map { (key, $0) } }),
+            values: values,
             most: kind.bitrate.most(unlocked), locked: kind.bitrate.most(false),
             zones: [SliderZone(limit: kind.bitrate.sure(lines), color: status.online), SliderZone(limit: kind.bitrate.reported(lines), color: status.high),
                     SliderZone(limit: kind.bitrate.most(true), color: status.over)],
@@ -188,7 +202,9 @@ final class ConsoleSettings {
     private func askMicrophone() {
         Task { @MainActor in
             #if !os(tvOS)
-            if await AVAudioApplication.requestRecordPermission() {
+            let granted = await microphone.request()
+            microphonePermitted = granted
+            if granted {
                 settings.microphone = true
                 actions.feedback?.play(.toggle)
             } else { actions.toasts.show(L("ps_microphone_denied"), icon: Symbols.warning, kind: .warning) }
@@ -247,7 +263,7 @@ struct ConsoleRows: Equatable, Sendable {
     let own: [String: SettingRow]
     /// The rows a PC has too, over the console's settings.
     let form: StreamSettingsForm
-    /// The console's own values under their keys (``keys``).
+    /// What counts of the console's own values, under their keys (``keys``).
     let values: [String: StoredSetting]
     /// The bitrate slider's end now and with its lock closed, its zones and what the help says besides them.
     let most: Int, locked: Int
@@ -404,6 +420,7 @@ struct PlayStationSettingsScreen: View {
     /// Where the tab shown last is remembered; nil: with the app's.
     let session: SettingsSession?
     @State private var model: Model
+    @Environment(\.scenePhase) private var scenePhase
 
     init(ps5: Bool, focus: FocusModel, actions: ShellActions, profileID: String, appearance: Binding<Appearance>, settings: PlayStationSettings? = nil,
          supportsHDR: Bool = PlayStationStreamTarget.supportsHDR, session: SettingsSession? = nil) {
@@ -426,6 +443,7 @@ struct PlayStationSettingsScreen: View {
         SettingsScreen(profileID: profileID, appearance: $appearance, focus: focus, navigator: actions.navigator, feedback: actions.feedback, actions: actions, session: session,
                        console: model.console)
             .onReceive(NotificationCenter.default.publisher(for: PSNTokenStore.changed).receive(on: DispatchQueue.main)) { _ in model.console.psnChanged() }
+            .onChange(of: scenePhase) { _, now in if now == .active { model.console.microphoneChanged() } }
     }
 }
 

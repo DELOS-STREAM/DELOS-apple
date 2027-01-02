@@ -48,6 +48,8 @@ struct PlayStationAudioRoutePolicy {
     /// Whether a USB DualSense's output is left for the device (``PlayStationAudioRoutePolicy/action(outputs:soundOnDevice:)``).
     private let soundOnDevice: Bool
     init(soundOnDevice: Bool = true) { self.soundOnDevice = soundOnDevice }
+    /// Told once the session is set up again after a reset of the system's audio services: only then the microphone can record.
+    var renewed: (@MainActor () -> Void)?
     #if !os(macOS)
     private var previous: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)?
     private var observers: [any NSObjectProtocol] = []
@@ -71,10 +73,18 @@ struct PlayStationAudioRoutePolicy {
                 try session.setCategory(.playback, mode: .moviePlayback)
                 #endif
                 try session.setPreferredIOBufferDuration(AudioIOBuffer.initial.seconds)
-                try session.setActive(true)
+                #if os(iOS)
+                observe()
+                #endif
+                do {
+                    try session.setActive(true)
+                } catch {
+                    // A phone call holds the sound: the stream starts without it, keeps its category and is active once the call ends
+                    DiagLog.w("Audio", "The audio session cannot be active yet: \(error)")
+                    return
+                }
                 #if os(iOS)
                 try recoverRoute(reason: "stream start")
-                observe()
                 #endif
             }
         } catch {
@@ -82,7 +92,7 @@ struct PlayStationAudioRoutePolicy {
             await restore()
             throw error
         }
-        DiagLog.i("Audio", "PlayStation audio session active (microphone=\(microphone))")
+        DiagLog.i("Audio", "PlayStation audio session set up (microphone=\(microphone))")
         #endif
     }
 
@@ -153,7 +163,13 @@ struct PlayStationAudioRoutePolicy {
                     guard let self, self.previous != nil else { return }
                     do {
                         try AudioSessionChanges.during {
-                            if reset { try self.configure(); try session.setActive(true) }
+                            if reset {
+                                try self.configure()
+                                try session.setActive(true)
+                                self.renewed?()
+                            } else if interruption {
+                                try session.setActive(true)
+                            }
                             try self.recoverRoute(reason: reason)
                         }
                     } catch { DiagLog.e("Audio", "PlayStation route recovery failed: \(error)") }

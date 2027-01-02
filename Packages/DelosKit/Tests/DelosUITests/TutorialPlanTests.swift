@@ -110,6 +110,15 @@ import Testing
         #expect(TutorialPlan.streamControl(.touch, odin).body == "tutorial_stream_touch_body")
     }
 
+    /// iPhone and iPad have no Back gesture: the lesson names the arrow and the tap beside the menu that really go back.
+    @MainActor @Test func theBackLessonNamesNoGestureTheDeviceLacks() throws {
+        let lesson = TutorialPlan.lesson(.back, .touch, iPad), step = try #require(lesson.steps.first)
+        #expect(step.glyphs == [[.tap]])
+        for text in [L(lesson.body), L(step.action), FirstUseHintTexts.gameInfo(.touch).text] { #expect(!text.localizedCaseInsensitiveContains("gesture"), "\(text)") }
+        // A device with one keeps it
+        #expect(TutorialPlan.lesson(.back, .touch, odin).body == "tutorial_back_body_touch")
+    }
+
     @Test func touchLessonsUseGesturesNeverPadButtons() {
         for id in everywhere {
             for step in TutorialPlan.lesson(id, .touch, odin).steps {

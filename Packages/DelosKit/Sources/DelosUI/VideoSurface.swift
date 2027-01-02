@@ -304,6 +304,7 @@ final class VideoHostView: UIView {
         // Fully External Display Mode moves the window to another scene, which lays the view out again
         applyPictureInPicture()
         #endif
+        if let screen = window?.windowScene?.screen, let planned = plannedScreen, screen !== planned { attachToScreen(applyingCriteria: false) }
         // Not inside the layout pass: the stream measures its touches against the new size
         let area = touchArea
         Task { @MainActor [onLayout] in onLayout(area) }
@@ -361,8 +362,19 @@ final class VideoHostView: UIView {
         #if os(tvOS)
         observeModeSwitches(window != nil)
         #endif
+        limitObservers.forEach(NotificationCenter.default.removeObserver)
+        limitObservers = window == nil ? [] : StreamDisplay.observeLimit { [weak self] in
+            guard let self, self.window != nil else { return }
+            self.attachToScreen(applyingCriteria: false)
+        }
         attachToScreen(applyingCriteria: true)
     }
+
+    /// Tokens of ``StreamDisplay/observeLimit(_:)``: Low Power Mode or heat changes the rate the panel can run during the stream.
+    private var limitObservers: [NSObjectProtocol] = []
+
+    /// The screen the last plan was made for: a window that moves to another scene keeps the view, which only lays itself out again.
+    private weak var plannedScreen: UIScreen?
 
     /// Plans the stream's display for the screen the view is on and reports it: the renderer's plan, a display link at
     /// the plan's rate, the TV's criteria on tvOS when `applyingCriteria`, the layout and ``onDisplay``. The plan is
@@ -371,7 +383,8 @@ final class VideoHostView: UIView {
         // A plan made again replaces the link of the one before
         refreshLink?.invalidate()
         refreshLink = nil
-        guard let screen = window?.windowScene?.screen else {
+        plannedScreen = window?.windowScene?.screen
+        guard let screen = plannedScreen else {
             renderer.detached()
             return
         }
@@ -704,7 +717,7 @@ final class VideoHostView: NSView {
         observers.removeAll()
         refreshLink?.invalidate()
         refreshLink = nil
-        guard let window, let screen = window.screen else {
+        guard let window, window.screen != nil else {
             pointer.setEligible(false)
             renderer.detached()
             StreamDisplay.restoreMode()
@@ -725,26 +738,27 @@ final class VideoHostView: NSView {
         observers.append(center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.pointer.release() }
         })
-        if MacPresentation.asksForDrawables {
-            // Those pictures follow the refreshes of one display, the one the window is on; the Metal display link follows its layer
-            observers.append(center.addObserver(forName: NSWindow.didChangeScreenNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard let self, let screen = self.window?.screen else { return }
-                    _ = self.renderer.attached(to: StreamDisplay.describe(screen))
-                }
-            })
-        }
+        // Another display has its own refresh rate, and Low Power Mode or heat changes this one's: planned again, in the mode it runs
+        observers.append(center.addObserver(forName: NSWindow.didChangeScreenNotification, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.attachToScreen(applyingMode: false) }
+        })
+        observers += StreamDisplay.observeLimit { [weak self] in self?.attachToScreen(applyingMode: false) }
         updateEligibility()
+        attachToScreen(applyingMode: true)
+    }
 
-        // Keeps the screen at the planned refresh rate (``DisplayRefreshPlanner``): a ProMotion display slows down when
-        // nothing asks for more; a mode switch the plan asks for is made for this app only
+    /// Keeps the screen at the planned refresh rate (``DisplayRefreshPlanner``): a ProMotion display slows down when nothing asks for
+    /// more; a mode switch the plan asks for is made for this app only, when the stream's view appears (`applyingMode`).
+    private func attachToScreen(applyingMode: Bool) {
+        guard let screen = window?.screen else { return }
+        refreshLink?.invalidate()
         let display = StreamDisplay.describe(screen)
         let plan = renderer.attached(to: display)
         StreamPerf.standard?.note(plan.perfText(on: display))
         StreamVideoLog.standard.plan(
             plan.perfText(on: display), nativeSize: PanelScale.pixels(screen), nativeScale: CGFloat(PanelScale.of(screen)),
             maximumFramesPerSecond: screen.maximumFramesPerSecond)
-        StreamDisplay.applyMode(plan, on: screen)
+        if applyingMode { StreamDisplay.applyMode(plan, on: screen) }
         let link = displayLink(target: self, selector: #selector(refreshTick))
         link.preferredFrameRateRange = plan.frameRateRange
         link.add(to: .main, forMode: .common)

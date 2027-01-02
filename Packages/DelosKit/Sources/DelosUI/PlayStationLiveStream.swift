@@ -40,9 +40,10 @@ final class PlayStationLiveStream: StreamSteps {
     private let emit: AsyncStream<StreamEvent>.Continuation
 
     /// The microphone for the console's voice chat (the PlayStation setting with the permission granted); nil without one.
-    private var microphone: MicrophoneCapture?
+    var microphone: MicrophoneCapture?
     private let wantsMicrophone: Bool
     private let audioSession: PlayStationAudioSession
+    private let audio: AudioOutput
     /// `checkbox_prevent_packet_loss`: an empty datagram every 20 ms from 1 s after the start (DelosStreamActivity.java:290-295,
     /// 1952-1954); the task that sends them.
     private let preventPacketLoss: Bool
@@ -84,6 +85,7 @@ final class PlayStationLiveStream: StreamSteps {
         video.configure(bitrateKbps: request.bitrateKbps)
         let session = session
         let audio = AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: soundOnDevice)
+        self.audio = audio
         let receiver = Receiver(video: video, audio: audio,
                                 hdr: request.hdr, hevc: request.codec != .h264, fps: request.fps,
                                 buffer: audioBufferFrames, swapChannels: swapChannels, events: continuation)
@@ -99,6 +101,8 @@ final class PlayStationLiveStream: StreamSteps {
         }, audio: { [weak audio] in audio?.playbackState })
         controls = PlayStationInput(ps5: console.target.isPS5, touchscreenTouchpad: touchscreenTouchpad)
     }
+
+    func whenNetworkPauses(_ tell: @escaping @Sendable () -> Void) { audio.whenNetworkPauses(tell) }
 
     /// Nothing to do before the connect: the console is woken and its session opened there (Android's PsConnection starts
     /// with the wake too), so the loader tells the real steps instead of an instant platform step.
@@ -170,9 +174,12 @@ final class PlayStationLiveStream: StreamSteps {
         let metered = await NetworkPath.isMetered()
         // Left meanwhile: nobody would give the audio session back any more
         guard !stopped else { throw .cancelled }
+        audioSession.renewed = { [weak self] in self?.microphone?.sessionRenewed() }
         if metered { emit.yield(.notice(Self.meteredNotice(kbps: plan.meteredBitrateKbps))) }
+        // Without the audio session the stream still starts, as on Android, which asks for none
+        do { try await audioSession.prepare(microphone: wantsMicrophone) } catch { DiagLog.w("Audio", "The stream starts without the audio session: \(error)") }
+        guard !stopped else { throw .cancelled }
         do {
-            try await audioSession.prepare(microphone: wantsMicrophone)
             try await startSession(ctrlTries: 15, internet: true, handover: false, metered: metered, opened: opened, configure: configure)
         } catch PSSession.Failure.noSessionID {
             // A console just waking: one more try with a fresh session (PsConnection's SESSION_ID_TRIES)
@@ -215,13 +222,13 @@ final class PlayStationLiveStream: StreamSteps {
             let current = current
             let capture = MicrophoneCapture { frame in current.stream?.sendMicrophone(frame) }
             do {
-                guard try capture.start() else { throw NSError(domain: "PlayStationMicrophone", code: -1) }
+                try capture.start()
                 microphone = capture
                 await session.connectMicrophone(muted: capture.muted)
             } catch {
+                // The stream goes on without the player's voice, and its menu has no microphone (PsConnection of DELOS for Android)
                 DiagLog.e("PlayStation", "Microphone capture failed: \(error)")
-                await session.close()
-                throw .stageFailed(.audioStreamStart, errorCode: -1)
+                capture.stop()
             }
         }
     }
@@ -331,7 +338,8 @@ final class PlayStationLiveStream: StreamSteps {
     /// A press of Create from the stream menu (a handheld's controls may not have it): down, then up 120 ms later.
     func tapCreate() { controls.tap(.share) }
 
-    var microphoneAvailable: Bool { microphone != nil }
+    /// Not while the system keeps it stopped (a call, a device that went): the console hears nothing then, muted or not.
+    var microphoneAvailable: Bool { microphone?.isRecording == true }
     var microphoneMuted: Bool { microphone?.muted ?? true }
     func setMicrophoneMuted(_ muted: Bool) async {
         guard let microphone else { return }

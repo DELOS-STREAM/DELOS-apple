@@ -33,6 +33,7 @@ final class LiveStream: StreamSteps {
     /// The audio session that moves the sound off a USB DualSense (`checkbox_sound_on_device`); nil when the stream's
     /// sound follows the system's output and ``AudioOutput`` keeps its own session.
     private let audioSession: PlayStationAudioSession?
+    private let audio: AudioOutput
 
     /// - Parameters:
     ///   - settings: the current profile's stream settings (Settings → Stream).
@@ -61,6 +62,7 @@ final class LiveStream: StreamSteps {
         audioSession = soundOnDevice ? PlayStationAudioSession(soundOnDevice: true) : nil
         let audio = soundOnDevice ? AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: true) : AudioOutput()
         self.video = video
+        self.audio = audio
         session = StreamSession(videoSink: inputOnly ? NoPictureSink() : video, audioSink: audio)
         // Debug builds: the throughput line reads the core's FEC and reordering counters of this stream (weakly: the line
         // is global and must not keep a finished stream's renderer alive)
@@ -70,6 +72,8 @@ final class LiveStream: StreamSteps {
                                                   audioHealth: { [weak audio] in audio?.playbackHealth })
         events = session.events
     }
+
+    func whenNetworkPauses(_ tell: @escaping @Sendable () -> Void) { audio.whenNetworkPauses(tell) }
 
     func launch(display: DisplayInfo) async throws(LaunchFailure) {
         // A fresh answer: whether the PC is there, still knows this device, and what it runs
@@ -253,6 +257,15 @@ final class LiveStream: StreamSteps {
         }
     }
 }
+
+/// The device's sound while a stream has it (``PlayStationAudioSession``).
+@MainActor
+protocol StreamAudioSession: AnyObject {
+    func prepare(microphone: Bool) async throws
+    func restore() async
+}
+
+extension PlayStationAudioSession: StreamAudioSession {}
 
 /// What a launch does with what the PC runs. Quitting another app is the player's choice, made in the library's game
 /// menu before the stream opens; a launch, a retry and the return from the background never make it.

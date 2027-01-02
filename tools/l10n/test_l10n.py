@@ -132,6 +132,20 @@ class CheckUsageTest(unittest.TestCase):
             self.assertEqual(check_usage.android_only(catalog, file.name), [])
 
 
+class PermissionTest(unittest.TestCase):
+    def test_the_local_network_prompt_names_the_consoles_and_is_one_text(self):
+        # The build setting is the text without a catalog entry; the two must not drift apart
+        key = "NSLocalNetworkUsageDescription"
+        config = (check_usage.ROOT / "Config/Shared.xcconfig").read_text(encoding="utf-8")
+        built = next(line.split("=", 1)[1].strip() for line in config.splitlines() if line.startswith(f"INFOPLIST_KEY_{key}"))
+        texts = check_usage.json.loads(check_usage.INFO_PLIST.read_text(encoding="utf-8"))["strings"][key]["localizations"]
+        self.assertEqual(texts["en"]["stringUnit"]["value"], built)
+        console = {"en": "console", "cs": "konzol", "de": "Konsole", "es": "consola", "fr": "console", "ja": "ゲーム機", "ko": "콘솔",
+                   "pt-BR": "console", "uk": "консол", "zh-Hans": "主机"}
+        for language, word in console.items():
+            self.assertIn(word, texts[language]["stringUnit"]["value"])
+
+
 class ObsoleteKeyTest(unittest.TestCase):
     def test_a_name_android_no_longer_has_keeps_its_catalog_entry(self):
         import tempfile

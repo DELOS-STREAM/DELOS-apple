@@ -158,7 +158,7 @@ enum SettingsCatalog {
                 label: L("title_custom_refresh_rate"), help: L("help_custom_refresh_rate"), kind: .text),
             CatalogSpec(
                 id: "checkbox_enforce_display_mode", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.displayMode,
-                label: L("title_checkbox_enforce_display_mode"), help: L("summary_checkbox_enforce_display_mode"), kind: .toggle),
+                label: L("title_checkbox_enforce_display_mode"), help: L("help_checkbox_enforce_display_mode_apple"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_enable_hdr", tab: .stream, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.hdrOn,
                 label: L("title_enable_hdr"), help: L("help_checkbox_enable_hdr"), kind: .typed),

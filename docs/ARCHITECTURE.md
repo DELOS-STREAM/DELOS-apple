@@ -846,6 +846,8 @@ same names as query items of an `art://launch` link:
 | `ab_pacing` | `new` (the current presentation), `legacy` (the presentation before #173), `off`; without it a run measures the current one |
 | `ab_frame_pacing` | a stored mode name (`phase-lock`, `fast-vsync`, `latency`, `balanced`, `cap-fps`, `smoothness`, `warp`, `warp2`) for the measured streams; the stored settings are not changed |
 | `ab_seconds` | the stream ends itself after N seconds, as Disconnect does |
+| `ab_link` | launch argument only: an `art://launch` link the shell opens at once, without the security prompt, so nobody has to touch the device |
+| `ab_silent` | launch argument only, `YES`: the sound is decoded, queued and timed, and played as silence |
 
 The metrics are Android's (`receivedFps`, `decodedFps`, `drawnFps`, `onePercentLowFps`, `decodeMs`, `handOffMs`,
 `frameWaitMs`/`P95`, `presentMs`, `toPresentMs`/`P95`, `lossPct`, `rttMs`, `rttVarMs`, `hostMs`, `cpuPct`); a metric

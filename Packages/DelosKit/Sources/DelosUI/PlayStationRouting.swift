@@ -1,3 +1,4 @@
+import DelosCore
 import DelosData
 import DelosMedia
 import DelosPlayStation
@@ -72,6 +73,7 @@ struct PlayStationStreamTarget {
     /// `ps_internet_handover`: a home stream may go on over internet play when Wi-Fi drops.
     let internetHandover: Bool
     let audioBuffer: (start: Int, max: Int)
+    /// The setting, while the system permits it: without it the stream keeps the playback session and opens no microphone.
     let microphone: Bool
     let gyroAim: (mode: String, horizontal: Int, vertical: Int)
     let settings: StreamSettings
@@ -114,6 +116,13 @@ struct PlayStationStreamTarget {
 
     @MainActor static func make(record: PSConsoleRecord, store: PSConsoleStore, settings: PlayStationSettings) -> PlayStationStreamTarget? {
         guard let console = try? store.registration(for: record) else { return nil }
+        return make(record: record, console: console, settings: settings)
+    }
+
+    @MainActor static func make(record: PSConsoleRecord, console: PSRegisteredConsole, settings: PlayStationSettings,
+                                microphone: MicrophonePermission = .system) -> PlayStationStreamTarget {
+        let permitted = microphone.isGranted()
+        if settings.microphone, !permitted { DiagLog.i("PlayStation", "microphone on in the settings but not permitted") }
         let buffer = settings.audioBufferFrames
         let plan = plan(settings: settings, target: console.target, supportsHDR: supportsHDR)
         let request = plan.session(metered: false).request
@@ -125,7 +134,7 @@ struct PlayStationStreamTarget {
         return PlayStationStreamTarget(
             consoleID: record.id, name: record.name, names: [record.name, record.nickname ?? ""].filter { !$0.isEmpty },
             host: record.address, console: console, request: request, plan: plan, internetHandover: settings.internetHandover,
-            audioBuffer: (buffer.initial, buffer.maximum), microphone: settings.microphone,
+            audioBuffer: (buffer.initial, buffer.maximum), microphone: settings.microphoneOn(permitted: permitted),
             gyroAim: (settings.gyroAim, settings.gyroHorizontal, settings.gyroVertical),
             settings: snapshot, swapChannels: settings.bool("ps_swap_channels"),
             touchscreenTouchpad: settings.bool("ps_touchscreen_touchpad"), soundOnDevice: settings.bool("ps_sound_on_device"))

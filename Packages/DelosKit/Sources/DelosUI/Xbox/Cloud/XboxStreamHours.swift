@@ -22,13 +22,14 @@ func streamHoursNote(_ time: CloudTime) -> String? { time.resets == .monthly ? "
 
 /// The plan's hours over the game's name in the menu of a cloud stream (owner, 2026-12-29, variant 3): the ring of the library's head with the time
 /// beside it, down to the minute while the menu is open. Opening the menu asks Microsoft (``DelosXbox/XboxHours/look()``). Hours that are not known and
-/// a plan without a limit show nothing.
+/// a plan without a limit show nothing. The menu stays while it is closed (``StreamMenuKeeper``): nothing is asked or counted then.
 struct StreamHours: View {
     let hours: XboxHours
     @State private var time: CloudTime?
     /// The last one, for the way out.
     @State private var shown: CloudTime?
     @Environment(\.stage) private var stage
+    @Unseen private var closed
 
     init(hours: XboxHours) {
         self.hours = hours
@@ -46,16 +47,24 @@ struct StreamHours: View {
                     .animation(.easeOut(duration: Motion.fade / 1000), value: time == nil)
             }
         }
-        .task {
+        // What was played since it closed is off in its first frame
+        .onChange(of: closed) { _, now in if !now { read() } }
+        .task(id: closed) {
+            guard !closed else { return }
             hours.look()
             while !Task.isCancelled {
                 // An answer comes when it comes
-                try? await Task.sleep(for: .milliseconds(min(hours.untilNextMinute ?? StreamHoursLayout.answerMs, StreamHoursLayout.answerMs)))
-                let now = hours.time?.inMinutes
-                if now != time { time = now }
-                if let now, now != shown { shown = now }
+                guard (try? await Task.sleep(for: .milliseconds(min(hours.untilNextMinute ?? StreamHoursLayout.answerMs, StreamHoursLayout.answerMs)))) != nil
+                else { return }
+                read()
             }
         }
+    }
+
+    private func read() {
+        let now = hours.time?.inMinutes
+        if now != time { time = now }
+        if let now, now != shown { shown = now }
     }
 
     private func row(_ time: CloudTime) -> some View { StreamHoursRow(time: time) }

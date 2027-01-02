@@ -1,7 +1,9 @@
 import DelosCore
 import DelosPlayStation
 import Foundation
+import GameController
 import Testing
+@testable import DelosInput
 @testable import DelosUI
 
 @Suite struct PlayStationSelectTests {
@@ -110,5 +112,19 @@ import Testing
         for finger in [UInt32(0), 1] { try input.sendControllerTouch(number: 0, .down, pointerID: finger, x: 0.5, y: 0.5, pressure: 1) }
         try input.sendControllerTouch(number: 0, .cancelAll, pointerID: 0, x: 0, y: 0, pressure: 0)
         #expect(input.sent.touches.isEmpty)
+    }
+
+    /// A DualSense that goes with a finger on its touchpad leaves the console only the touch controls' finger.
+    @MainActor @Test func aControllerThatGoesLeavesNoFinger() {
+        let console = PlayStationInput(), input = GameInput(sink: console) {}
+        input.start()
+        defer { input.stop() }
+        let pad = GCController.withExtendedGamepad()
+        input.attach(pad)
+        input.touchpadContact(.down, x: 0.5, y: 0.5)
+        input.touch(0, x: 0.2, y: 0.2, from: ObjectIdentifier(pad))
+        #expect(console.sent.touches.map(\.id) == [0, 0x60])
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: pad)
+        #expect(console.sent.touches.map(\.id) == [0x60])
     }
 }

@@ -304,6 +304,40 @@ private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFrames
         #expect(sessions == 1)
     }
 
+    /// The Picture in Picture window may come after the app left: a console waits for it as a PC does, then parks or ends.
+    @Test func aConsoleWaitsForThePictureInPictureWindow() async {
+        for parks in [true, false] {
+            let calls = ConsoleCalls(), grace = FakeGrace(.seconds(30))
+            let controller = StreamController { ConsoleSteps(calls) }
+            controller.menuVariant = .playStation
+            controller.playStationActions = ConsoleActions(calls)
+            if parks { controller.backgroundGrace = grace }
+            controller.pictureInPictureEnabled = true
+            controller.pictureInPictureGrace = .milliseconds(50)
+            controller.start(display: display)
+            await eventually { controller.phase == .streaming }
+            controller.loaderEnded()
+
+            let wait = controller.enteredBackground()
+            controller.pictureInPicture(.starting)
+            await wait?.value
+            #expect(calls.values.isEmpty && controller.pictureInPictureShown && controller.phase == .streaming)
+            controller.returnedToForeground()
+
+            // Without the window the session is parked, with the system's time held, or ends
+            await controller.enteredBackground()?.value
+            #expect(calls.values == [parks ? "park" : "stop"])
+            #expect(controller.consoleParked == parks && grace.running == parks)
+            #expect(controller.phase == (parks ? .streaming : .ended))
+            // The window's late failure changes nothing of it
+            controller.pictureInPicture(.failed)
+            #expect(controller.consoleParked == parks && !controller.suspended)
+            controller.returnedToForeground()
+            #expect(controller.phase == (parks ? .streaming : .ended))
+            await controller.leave(quit: false)
+        }
+    }
+
     /// Nothing stays held in the game while nobody plays, and the player has the controls again on the return, also from an open menu
     /// (`PsConnection.stop`, which parks).
     @Test func aParkLetsGoOfWhatIsHeldAndTheReturnGivesTheControlsBack() async throws {

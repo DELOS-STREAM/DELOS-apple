@@ -1,3 +1,4 @@
+import DelosCore
 import DelosData
 import DelosPlayStation
 import Observation
@@ -14,7 +15,8 @@ import SwiftUI
     var pairedConsole: PSConsoleRecord?
     var busy = false
     var error: String?
-    var broadcastDenied = false
+    /// The local network could not be searched (the system refused it, there is none, or it is too large to ask every address).
+    private(set) var searchFailed = false
     var pin = ""
     var showSignIn = false
     var address = ""
@@ -29,7 +31,15 @@ import SwiftUI
     /// The sign-in of a ticked box ended: whether its tokens were kept (the toast; pairing goes on either way).
     var pairingInternetKept: ((Bool) -> Void)?
     private var work: Task<Void, Never>?
-    init(step: Step = .find) { self.step = step }
+    /// The searches, of one typed address and of the local network; tests put their own in.
+    private let searchAddress: @Sendable (String) async throws -> [PSHost]
+    private let searchNetwork: @Sendable () async throws -> [PSHost]
+    init(step: Step = .find, searchAddress: @escaping @Sendable (String) async throws -> [PSHost] = { try await PSDiscovery().search(target: $0) },
+         searchNetwork: @escaping @Sendable () async throws -> [PSHost] = { try await PSDiscovery().searchLocalNetwork() }) {
+        self.step = step
+        self.searchAddress = searchAddress
+        self.searchNetwork = searchNetwork
+    }
     /// The PIN step's entry (``PinEntry``) over the model's typed PIN, its pairing and its failure: typing a digit clears the failure.
     var pinEntry: PinEntry {
         get { PinEntry(pin: pin, busy: busy, error: error) }
@@ -58,23 +68,25 @@ import SwiftUI
     }
     func search() {
         cancel()
-        busy = true; error = nil; broadcastDenied = false
+        busy = true; error = nil; searchFailed = false
         let typed = address.trimmingCharacters(in: .whitespacesAndNewlines)
         work = Task {
-            let discovery = PSDiscovery()
             var found: [PSHost] = []
             if !typed.isEmpty {
-                do { found = try await discovery.search(target: typed) }
+                do { found = try await searchAddress(typed) }
                 catch is CancellationError { return }
-                catch { self.error = error.localizedDescription }
+                // As an address that does not answer: the page says that no console did
+                catch { DiagLog.w("PlayStation", "search of the typed address failed: \(type(of: error))") }
             }
             do {
                 // The broadcast, or where the system refuses it, a search of every address of this device's network
-                let broadcast = try await discovery.searchLocalNetwork()
-                for host in broadcast where !found.contains(where: { $0.address == host.address }) { found.append(host) }
-            } catch PSDiscoveryError.broadcastDenied { broadcastDenied = true }
-            catch is CancellationError { return }
-            catch { self.error = error.localizedDescription }
+                let network = try await searchNetwork()
+                for host in network where !found.contains(where: { $0.address == host.address }) { found.append(host) }
+            } catch is CancellationError { return }
+            catch {
+                DiagLog.w("PlayStation", "search of the local network failed: \(error)")
+                searchFailed = true
+            }
             guard !Task.isCancelled else { return }
             hosts = found; busy = false
         }
@@ -357,8 +369,8 @@ struct PlayStationPairingScreen: View {
                         })
                 }
             }
-            if model.broadcastDenied {
-                Text(L("ps_broadcast_denied")).font(DelosFonts.figtree(stage.tpx(22)))
+            if model.searchFailed {
+                Text(L("ps_search_failed")).font(DelosFonts.figtree(stage.tpx(22)))
                     .foregroundStyle(colors.text2.color).multilineTextAlignment(.center).duoTravel("denied", wraps: true, anchor: .top).frame(maxWidth: stage.px(1300))
             }
         }

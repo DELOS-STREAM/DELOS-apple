@@ -456,6 +456,25 @@ private func streaming(_ steps: FakeSteps, stops: StreamStops = StreamStops()) a
         }
     }
 
+    /// The PC's own end and a lost connection give the device's sound back as Disconnect does, once, and the next stream waits for it.
+    @Test func aStreamThatEndedByItselfStopsOnceHoweverItIsLeft() async {
+        for termination in [StreamTermination.noVideoTraffic, .graceful] {
+            let steps = FakeSteps(), stops = StreamStops()
+            steps.holdsStop = true
+            let controller = await streaming(steps, stops: stops)
+            steps.continuation.yield(.terminated(termination))
+            await eventually { steps.isStopping }
+            #expect(steps.stops == 1 && stops.busy)
+            steps.finishStop()
+            await eventually { !stops.busy }
+            #expect(!stops.busy)
+            // Back to library, and the screen's own leaving as it goes
+            controller.dismiss()
+            await controller.leave(quit: false)
+            #expect(controller.phase == .ended && steps.stops == 1)
+        }
+    }
+
     @Test func disconnectStopsAndQuitAlsoQuitsTheApp() async {
         for quit in [false, true] {
             let steps = FakeSteps()
@@ -1303,6 +1322,38 @@ extension StreamControllerTests {
         await wait?.value
         try? await Task.sleep(for: .milliseconds(250))
         #expect(!grace.running && controller.phase == .streaming && !controller.suspended && steps.stops == 0)
+        await controller.leave(quit: false)
+    }
+
+    /// An XBOX stream waits as a PC's does and is never parked; after the wait it ends, as Disconnect does.
+    @Test func anXboxStreamWaitsForAShortAbsenceToo() async {
+        for returns in [true, false] {
+            let steps = FakeSteps(), grace = AbsenceGrace(.seconds(30))
+            let controller = await streaming(steps)
+            controller.menuVariant = .xbox
+            controller.backgroundGrace = grace
+            controller.shortAbsence = .milliseconds(returns ? 300 : 20)
+            let wait = controller.enteredBackground()
+            #expect(grace.running && controller.phase == .streaming)
+            if returns { controller.returnedToForeground() }
+            await wait?.value
+            #expect(!grace.running && !controller.consoleParked)
+            #expect(controller.phase == (returns ? .streaming : .ended) && steps.stops == (returns ? 0 : 1))
+            if returns { await controller.leave(quit: false) }
+        }
+    }
+
+    @Test func aPausingWiFiIsToldToThePlayer() async {
+        let controller = await streaming(FakeSteps())
+        var told: [String] = []
+        controller.toast = { text, _, _ in told.append(text) }
+        await controller.networkPauses { false }
+        #expect(told.isEmpty)
+        await controller.networkPauses { true }
+        #expect(told.count == 1)
+        controller.warningsDisabled = true
+        await controller.networkPauses { true }
+        #expect(told.count == 1)
         await controller.leave(quit: false)
     }
 

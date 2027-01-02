@@ -123,7 +123,8 @@ import Testing
         for spec in SettingsCatalog.all {
             #expect(!spec.label.isEmpty && !spec.label.hasPrefix("title_"), "\(spec.id)")
             #expect(!spec.section.hasPrefix("category_"), "\(spec.id)")
-            #expect(spec.help.map { !$0.hasPrefix("help_") && !$0.contains("Android") } ?? true, "\(spec.id)")
+            #expect(spec.help.map { help in !help.hasPrefix("help_") && !["Android", "ColorOS", "Chromecast"].contains { help.localizedCaseInsensitiveContains($0) } } ?? true,
+                    "\(spec.id)")
         }
         // The rows whose Android help and summary both name Android have none
         #expect(SettingsCatalog.all.filter { $0.help == nil }.map(\.id).sorted()

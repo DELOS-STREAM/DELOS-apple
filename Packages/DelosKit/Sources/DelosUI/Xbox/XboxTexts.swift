@@ -68,7 +68,7 @@ enum XboxTexts {
             xbox_fact_password Only Microsoft gets your password
             xbox_fact_password_text You sign in on a phone or computer, on Microsoft's page. DELOS never sees the password; it keeps only the sign-in, encrypted on this device.
             xbox_fact_risk You use the account at your own risk
-            xbox_fact_risk_text DELOS is an unofficial app. Microsoft does not support third-party apps and its terms forbid them.
+            xbox_fact_risk_text DELOS is an unofficial app. Microsoft neither made it nor supports it, and you use it at your own risk.
             xbox_hint_add Add
             xbox_link_address microsoft.com/link
             xbox_menu_help_sleep Puts the console to sleep and stops streaming. If its power mode is Shutdown, it turns off completely.
@@ -204,7 +204,7 @@ enum XboxTexts {
             xbox_fact_password Heslo zadáš jen Microsoftu
             xbox_fact_password_text Přihlásíš se v telefonu nebo počítači na stránce Microsoftu. DELOS heslo neuvidí, uloží si jen přihlášení, šifrovaně v tomto zařízení.
             xbox_fact_risk Účet používáš na vlastní riziko
-            xbox_fact_risk_text DELOS je neoficiální aplikace. Microsoft aplikace třetích stran nepodporuje a jeho podmínky je zakazují.
+            xbox_fact_risk_text DELOS je neoficiální aplikace. Microsoft ji nevytvořil ani nepodporuje a používáš ji na vlastní riziko.
             xbox_hint_add Přidat
             xbox_link_address microsoft.com/link
             xbox_menu_help_sleep Uspí konzoli a ukončí stream. Když má v nastavení napájení vypnutí, vypne se úplně.
@@ -340,7 +340,7 @@ enum XboxTexts {
             xbox_fact_password Dein Passwort bekommt nur Microsoft
             xbox_fact_password_text Du meldest dich am Handy oder Computer auf der Seite von Microsoft an. DELOS sieht das Passwort nie und speichert nur die Anmeldung, verschlüsselt auf diesem Gerät.
             xbox_fact_risk Du nutzt das Konto auf eigenes Risiko
-            xbox_fact_risk_text DELOS ist eine inoffizielle App. Microsoft unterstützt keine Apps von Dritten und verbietet sie in seinen Bedingungen.
+            xbox_fact_risk_text DELOS ist eine inoffizielle App. Microsoft hat sie weder entwickelt noch unterstützt Microsoft sie, und du nutzt sie auf eigenes Risiko.
             xbox_hint_add Hinzufügen
             xbox_link_address microsoft.com/link
             xbox_menu_help_sleep Versetzt die Konsole in den Energiesparmodus und beendet das Streaming. Ist an ihr Herunterfahren eingestellt, schaltet sie sich ganz aus.
@@ -476,7 +476,7 @@ enum XboxTexts {
             xbox_fact_password Solo Microsoft recibe tu contraseña
             xbox_fact_password_text Inicias sesión en un móvil u ordenador, en la página de Microsoft. DELOS nunca ve la contraseña; guarda solo el inicio de sesión, cifrado en este dispositivo.
             xbox_fact_risk Usas la cuenta bajo tu propio riesgo
-            xbox_fact_risk_text DELOS es una app no oficial. Microsoft no admite apps de terceros y sus condiciones las prohíben.
+            xbox_fact_risk_text DELOS es una app no oficial. Microsoft no la ha creado ni la respalda, y la usas por tu cuenta y riesgo.
             xbox_hint_add Añadir
             xbox_link_address microsoft.com/link
             xbox_menu_help_sleep Suspende la consola y detiene la transmisión. Si su modo de energía es Apagado, se apaga por completo.
@@ -612,7 +612,7 @@ enum XboxTexts {
             xbox_fact_password Seul Microsoft reçoit ton mot de passe
             xbox_fact_password_text Tu te connectes sur un téléphone ou un ordinateur, sur la page de Microsoft. DELOS ne voit jamais le mot de passe et ne garde que la connexion, chiffrée sur cet appareil.
             xbox_fact_risk Tu utilises le compte à tes risques
-            xbox_fact_risk_text DELOS est une application non officielle. Microsoft ne prend pas en charge les applications tierces et ses conditions les interdisent.
+            xbox_fact_risk_text DELOS est une application non officielle. Microsoft ne l’a pas créée et ne la prend pas en charge, et tu l’utilises à tes risques et périls.
             xbox_hint_add Ajouter
             xbox_link_address microsoft.com/link
             xbox_menu_help_sleep Met la console en veille et arrête le streaming. Si son mode d’alimentation est Arrêt, elle s’éteint complètement.
@@ -748,7 +748,7 @@ enum XboxTexts {
             xbox_fact_password パスワードを入力するのは Microsoft だけ
             xbox_fact_password_text スマートフォンかパソコンで、Microsoft のページからサインインします。DELOS はパスワードを見ることがなく、サインイン情報だけをこのデバイスに暗号化して保存します。
             xbox_fact_risk アカウントの利用は自己責任です
-            xbox_fact_risk_text DELOS は非公式アプリです。Microsoft はサードパーティ製アプリをサポートしておらず、規約で禁止しています。
+            xbox_fact_risk_text DELOS は非公式アプリです。Microsoft が開発したものではなく、サポートもしていません。自己責任でご利用ください。
             xbox_hint_add 追加
             xbox_link_address microsoft.com/link
             xbox_menu_help_sleep 本体をスリープにしてストリーミングを終了します。電源モードがシャットダウンの場合は、完全に電源が切れます。
@@ -884,7 +884,7 @@ enum XboxTexts {
             xbox_fact_password 비밀번호는 Microsoft에만 입력해요
             xbox_fact_password_text 휴대폰이나 컴퓨터에서 Microsoft 페이지로 로그인해요. DELOS는 비밀번호를 볼 수 없고 로그인 정보만 이 기기에 암호화해 저장해요.
             xbox_fact_risk 계정 사용의 책임은 본인에게 있어요
-            xbox_fact_risk_text DELOS는 비공식 앱이에요. Microsoft는 타사 앱을 지원하지 않으며 약관에서 금지하고 있어요.
+            xbox_fact_risk_text DELOS는 비공식 앱이에요. Microsoft가 만들거나 지원하지 않으며, 사용에 따른 책임은 본인에게 있어요.
             xbox_hint_add 추가
             xbox_link_address microsoft.com/link
             xbox_menu_help_sleep 본체를 절전 모드로 바꾸고 스트리밍을 끝내요. 본체의 전원 모드가 종료로 되어 있으면 완전히 꺼져요.
@@ -1020,7 +1020,7 @@ enum XboxTexts {
             xbox_fact_password Só a Microsoft recebe sua senha
             xbox_fact_password_text Você entra pelo celular ou computador, na página da Microsoft. O app DELOS nunca vê a senha; guarda só o acesso, criptografado neste dispositivo.
             xbox_fact_risk Você usa a conta por sua conta e risco
-            xbox_fact_risk_text O app DELOS não é oficial. A Microsoft não oferece suporte a apps de terceiros e seus termos os proíbem.
+            xbox_fact_risk_text O app DELOS não é oficial. A Microsoft não o criou nem oferece suporte a ele, e você o usa por sua conta e risco.
             xbox_hint_add Adicionar
             xbox_link_address microsoft.com/link
             xbox_menu_help_sleep Suspende o console e para a transmissão. Se o modo de energia dele for Desligamento, ele desliga por completo.
@@ -1156,7 +1156,7 @@ enum XboxTexts {
             xbox_fact_password Пароль отримує лише Microsoft
             xbox_fact_password_text Ти входиш на телефоні або комп’ютері, на сторінці Microsoft. DELOS не бачить пароля й зберігає лише вхід, зашифрований на цьому пристрої.
             xbox_fact_risk Ти користуєшся обліковим записом на власний ризик
-            xbox_fact_risk_text DELOS є неофіційним застосунком. Microsoft не підтримує сторонніх застосунків, а її умови їх забороняють.
+            xbox_fact_risk_text DELOS є неофіційним застосунком. Microsoft не створювала його й не підтримує, і ти користуєшся ним на власний ризик.
             xbox_hint_add Додати
             xbox_link_address microsoft.com/link
             xbox_menu_help_sleep Присипляє консоль і зупиняє трансляцію. Якщо в її режимі живлення вибрано вимкнення, вона вимкнеться повністю.
@@ -1292,7 +1292,7 @@ enum XboxTexts {
             xbox_fact_password 密码只交给Microsoft
             xbox_fact_password_text 你在手机或电脑上通过Microsoft的页面登录。DELOS看不到密码，只在本设备上加密保存登录信息。
             xbox_fact_risk 使用账户的风险由你自行承担
-            xbox_fact_risk_text DELOS是非官方应用。Microsoft不支持第三方应用，其条款也禁止使用。
+            xbox_fact_risk_text DELOS是非官方应用。它并非由Microsoft开发，也不受其支持，使用风险由你自行承担。
             xbox_hint_add 添加
             xbox_link_address microsoft.com/link
             xbox_menu_help_sleep 让主机进入睡眠并停止串流。如果主机的电源模式设为关机，主机会完全关闭。

@@ -184,7 +184,10 @@ struct LaunchLink: Equatable, Sendable {
 public final class ShellLinkInbox {
     private(set) var pending: ShellLink?
 
-    public init() {}
+    public init() {
+        // Debug builds: a measurement brings its link as a launch argument (StreamAb, `-ab_link`)
+        if let url = StreamAb.launchLink { receive(url) }
+    }
 
     /// A URL opened with DELOS: an `art://` link or an `.art` file; anything else is ignored.
     public func receive(_ url: URL) {

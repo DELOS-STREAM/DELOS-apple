@@ -1,5 +1,6 @@
 import DelosData
 import DelosHost
+import DelosMedia
 import Foundation
 
 /// Adding a PC by its address and links from outside the app (`addAndPair` of `DeviceFlows.kt`, the link effect of
@@ -72,7 +73,7 @@ extension ShellActions {
                 return true
             })
         case .launch(let launch):
-            if recent.auth.isTrusted(token: launch.token, fields: launch.signedFields) {
+            if StreamAb.launchLink != nil || recent.auth.isTrusted(token: launch.token, fields: launch.signedFields) {
                 start(launch)
                 return
             }

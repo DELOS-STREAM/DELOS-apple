@@ -50,7 +50,7 @@ private enum PageSize {
 }
 
 struct XboxPages: View {
-    nonisolated static let first = "xbox-page-first", second = "xbox-page-second"
+    nonisolated static let first = "xbox-page-first", second = "xbox-page-second", copy = "xbox-page-copy"
     let step: XboxStep
     let focus: FocusModel
     let actions: ShellActions
@@ -143,15 +143,41 @@ private struct Actions: View {
     let icon: String
     var isPrimary = true
     let onPrimary: @MainActor () -> Void
+    /// Copies the sign-in code; nil: nothing to copy.
+    var onCopy: (@MainActor () -> Void)?
     let onBack: @MainActor () -> Void
     @Environment(\.stage) private var stage
 
     var body: some View {
-        FocusRow(gap: stage.compact ? Compact.buttonGap : 24) {
-            FocusItem(id: XboxPages.first, model: focus, action: onPrimary) { PillButton(label: primary, icon: icon, primary: isPrimary, focused: $0) }
-            FocusItem(id: XboxPages.second, model: focus, clickCue: .back, action: onBack) { PillButton(label: L("shell_hint_back"), icon: Symbols.arrowBack, focused: $0) }
+        Group {
+            if let onCopy {
+                // iPhone Duo's narrow columns have no room for three, and a second row would push the page into scrolling; the address there
+                // still opens the page with the code in it
+                ViewThatFits(in: .horizontal) {
+                    row { main; copy(onCopy); back }
+                    row { main; back }
+                }
+            } else {
+                row { main; back }
+            }
         }
         .staggerEntrance(index: 4)
+    }
+
+    private func row(@ViewBuilder _ content: () -> some View) -> some View {
+        FocusRow(gap: stage.compact ? Compact.buttonGap : 24, content: content)
+    }
+
+    private var main: some View {
+        FocusItem(id: XboxPages.first, model: focus, action: onPrimary) { PillButton(label: primary, icon: icon, primary: isPrimary, focused: $0) }
+    }
+
+    private func copy(_ action: @escaping @MainActor () -> Void) -> some View {
+        FocusItem(id: XboxPages.copy, model: focus, action: action) { PillButton(label: L("sign_in_code_copy"), icon: Symbols.copySummary, focused: $0) }
+    }
+
+    private var back: some View {
+        FocusItem(id: XboxPages.second, model: focus, clickCue: .back, action: onBack) { PillButton(label: L("shell_hint_back"), icon: Symbols.arrowBack, focused: $0) }
     }
 }
 
@@ -291,9 +317,9 @@ private struct XboxCodePage: View {
             case .failed:
                 message(Symbols.wifiOff, L("xbox_sign_in_failed_title"), L("xbox_sign_in_failed"), L("stream_result_try_again"))
             case .idle, .asking, .finishing:
-                CodeCards(want: want, code: nil, fixed: xbox.preview, focus: focus, onNew: renew, onBack: back)
+                CodeCards(want: want, code: nil, fixed: xbox.preview, focus: focus, onNew: renew, onCopy: copy, onBack: back)
             case .waiting(let code):
-                CodeCards(want: want, code: code, fixed: xbox.preview, focus: focus, onNew: renew, onBack: back)
+                CodeCards(want: want, code: code, fixed: xbox.preview, focus: focus, onNew: renew, onCopy: copy, onBack: back)
             }
         }
         // The sign-in lives as long as this page; one that was approved goes on
@@ -319,6 +345,12 @@ private struct XboxCodePage: View {
         actions.toasts.show(L("xbox_code_new_toast"), icon: Symbols.refresh)
     }
 
+    /// For the player who signs in on this very device: the letters as he would type them.
+    private func copy(_ code: XboxDeviceCode) {
+        DiagnosticsExport.copy(codeHalves(code.userCode).joined())
+        actions.toasts.show(L("sign_in_code_copied"), icon: Symbols.checkCircle)
+    }
+
     private func back() { go { actions.navigator.back() } }
 }
 
@@ -329,6 +361,7 @@ private struct CodeCards: View {
     let fixed: Bool
     let focus: FocusModel
     let onNew: @MainActor () -> Void
+    let onCopy: @MainActor (XboxDeviceCode) -> Void
     let onBack: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -356,9 +389,15 @@ private struct CodeCards: View {
                     CodeSteps(code: code, fixed: fixed, width: min(PageSize.steps, width), low: low)
                 }
             }
-            Actions(focus: focus, primary: L("xbox_code_new"), icon: Symbols.refresh, isPrimary: false, onPrimary: onNew, onBack: onBack)
+            Actions(focus: focus, primary: L("xbox_code_new"), icon: Symbols.refresh, isPrimary: false, onPrimary: onNew, onCopy: copying, onBack: onBack)
         }
         .onAppear { focus.focus(XboxPages.first) }
+    }
+
+    /// Nothing to copy before there is a code, and nowhere to paste it on an Apple TV.
+    private var copying: (@MainActor () -> Void)? {
+        guard let code, DiagnosticsExport.canHandOver else { return nil }
+        return { onCopy(code) }
     }
 
     private func card(_ side: Double) -> some View {
@@ -411,18 +450,20 @@ private struct CodeSteps: View {
         .staggerEntrance(index: 3)
     }
 
-    /// The address stands out in every language, wherever the sentence has it, never broken after its slash (a word joiner).
-    private var scan: Text {
+    /// The address stands out in every language, wherever the sentence has it, never broken after its slash (a word joiner). It opens the
+    /// page that already holds the code, where the device has a browser.
+    private var scan: some View {
         let address = L("xbox_link_address").replacing("/", with: "/\u{2060}")
         var text = AttributedString(L("xbox_code_scan", address))
         if let at = text.range(of: address) {
             text[at].foregroundColor = colors.accent2Text.color
             text[at].font = DelosFonts.figtree(stage.tpx(24), .semibold)
+            if DiagnosticsExport.canHandOver, let code { text[at].link = signInPage(code) }
         }
-        return Text(text)
+        return Text(text).tint(colors.accent2Text.color)
     }
 
-    private func step(_ number: Int, _ text: Text, _ tight: Bool) -> some View {
+    private func step(_ number: Int, _ text: some View, _ tight: Bool) -> some View {
         HStack(spacing: stage.px(20)) {
             NumberDisc(number: number, side: tight ? 38 : 44)
             text.font(DelosFonts.figtree(stage.tpx(24))).foregroundStyle(colors.text.color).fixedSize(horizontal: false, vertical: true)

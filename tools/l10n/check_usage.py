@@ -35,7 +35,7 @@ LANGUAGES = {"en", "cs", "de", "es", "fr", "ja", "ko", "pt-BR", "uk", "zh-Hans"}
 NAME = re.compile(r"[a-z0-9_]+")
 # An interpolation in a name template; its value is any run of name characters
 HOLE = "\x00"
-ANDROID_ONLY = re.compile(r"Android|Snapdragon|SGSR|MediaCodec|Vulkan|Adreno|Qualcomm", re.IGNORECASE)
+ANDROID_ONLY = re.compile(r"Android|Snapdragon|SGSR|MediaCodec|Vulkan|Adreno|Qualcomm|ColorOS|Chromecast", re.IGNORECASE)
 # The lookups themselves: the name is their first argument
 LOOKUPS = {"L": {0}, "LPlural": {0}, "XP": {0}}
 

@@ -69,9 +69,13 @@ protocol StreamSteps: AnyObject {
     var askedPicture: LaunchVideo.Size? { get }
     /// The core's connection test of [ports] (``PortTest``).
     func testPorts(_ ports: UInt32) async -> PortTest.Result
+    /// Calls `tell` once, on any thread, when the network turns out to pause again and again (``AudioStalls``).
+    func whenNetworkPauses(_ tell: @escaping @Sendable () -> Void)
 }
 
 extension StreamSteps {
+    func whenNetworkPauses(_ tell: @escaping @Sendable () -> Void) {}
+
     /// Attempts without a video renderer (including lifecycle tests) have no presentation telemetry.
     var statisticsSource: (any StreamReadings)? { nil }
     var serverCommands: [String] { [] }
@@ -231,6 +235,8 @@ final class StreamController {
     /// The stop of the attempts that ended. The core runs one connection at a time, so the next attempt launches only
     /// once this is over.
     @ObservationIgnored private var cleanup: Task<Void, Never>?
+    /// The stop of the current ``steps``, once it began: an attempt stops once, whoever ends it first.
+    @ObservationIgnored private var stopping: Task<Void, Never>?
     /// The running stops of every stream (``StreamStops/shared`` for the app's streams): a new attempt contacts the PC only once
     /// earlier streams' stops and Quit game are over (DelosStreamActivity.java:1643-1651, `stageStarting`).
     @ObservationIgnored private let stops: StreamStops
@@ -414,6 +420,7 @@ final class StreamController {
         guard let display else { return }
         attemptID += 1
         let id = attemptID
+        stopping = nil
         leavingScene = false
         endedByClient = false
         bitrate.reset()
@@ -525,6 +532,13 @@ final class StreamController {
         attempt?.cancel()
         listener = nil
         attempt = nil
+        return stopSteps()
+    }
+
+    /// Stops the current attempt's connection and gives back what it took of the device (its audio session); the next stream waits for it.
+    @discardableResult
+    private func stopSteps() -> Task<Void, Never> {
+        if let stopping { return stopping }
         let steps = self.steps
         let previous = cleanup
         let running = stops.begin()
@@ -534,6 +548,7 @@ final class StreamController {
             running.end()
         }
         cleanup = stop
+        stopping = stop
         return stop
     }
 
@@ -561,7 +576,8 @@ final class StreamController {
             guard phase == .streaming || phase == .connecting else { return }
             // A parked console session the console ended: nothing is left to keep in the background
             unpark()?.end()
-            if menuVariant.isConsole { endAttempt() }
+            // A PC's attempt stays the current one: its port test still has to say what it found
+            if menuVariant.isConsole { endAttempt() } else { stopSteps() }
             stopPlaytime()
             stopStatistics()
             stopInput()
@@ -621,6 +637,13 @@ final class StreamController {
     /// The motion the host asked for before the stream had its input: it asks once, as the control connection starts.
     @ObservationIgnored private var earlyMotion: [(controller: UInt16, motionType: UInt8, reportRateHz: UInt16)] = []
 
+    /// iPhone and iPad look for AirDrop and Handoff devices on another Wi-Fi channel and leave the stream's for it, which only the
+    /// player can change. Said once a stream, never on a cable or mobile data.
+    func networkPauses(onWiFi: () async -> Bool = NetworkPath.isWiFi) async {
+        guard !warningsDisabled, await onWiFi(), phase == .streaming else { return }
+        toast?(L("stream_wifi_pauses"), .warning, ToastTiming.streamLongMs)
+    }
+
     private func connected() {
         guard phase == .connecting else { return }
         phase = .streaming
@@ -630,6 +653,9 @@ final class StreamController {
         ProblemOffers.shared.streamStarted()
         // The launch card names the codec and size the PC set up (StreamLoader.kt:300, `launchStreamParameters`)
         negotiatedVideo = steps.negotiatedVideo
+        #if os(iOS)
+        steps.whenNetworkPauses { [weak self] in Task { @MainActor in await self?.networkPauses() } }
+        #endif
         if let sink = steps.input, input == nil {
             var options = controllerOptions
             if menuVariant.isConsole { options.pcHost = false }
@@ -1895,22 +1921,29 @@ final class StreamController {
     func enteredBackground() -> Task<Void, Never>? {
         inBackground = true
         guard phase == .connecting || phase == .streaming, !suspended, !pictureInPictureShown else { return nil }
-        if menuVariant.isConsole {
-            if phase == .streaming, parkConsole() { return nil }
-            return endConsoleForBackground()
-        }
         let wait = max(pictureInPictureMayStart ? pictureInPictureGrace : .zero, absenceKept())
-        guard wait > .zero else { return suspend() }
+        guard wait > .zero else { return closeForBackground() }
         let task = Task { [weak self] in
             try? await Task.sleep(for: wait)
             guard !Task.isCancelled, let self, self.inBackground, !self.pictureInPictureShown else { return }
             // The stop takes background time of its own (StreamStops)
-            let closed = self.suspend()
+            let closed = self.closeForBackground()
             self.endBackgroundWait()
             await closed?.value
         }
         backgroundWait = task
         return task
+    }
+
+    /// Nothing keeps the stream in the background: a PC's is closed until the return, a console's session is parked or ends.
+    @discardableResult
+    private func closeForBackground() -> Task<Void, Never>? {
+        guard menuVariant.isConsole else { return suspend() }
+        // Before the park, which takes the same background time
+        endBackgroundWait()
+        guard phase == .connecting || phase == .streaming, !suspended, !consoleParked else { return nil }
+        if phase == .streaming, parkConsole() { return nil }
+        return endConsoleForBackground()
     }
 
     /// How long the running stream stays while the app is away; zero where the system grants no time for it, and during a
@@ -1928,7 +1961,7 @@ final class StreamController {
 
     /// The system wants its time back before the wait is over: the stream is closed now.
     private func absenceExpired() {
-        if inBackground, !pictureInPictureShown { suspend() }
+        if inBackground, !pictureInPictureShown { closeForBackground() }
         endBackgroundWait()
     }
 
@@ -2058,7 +2091,8 @@ final class StreamController {
     /// the app, so here it lasts only as long as the system's background time allows, less ``parkMargin``. False where the
     /// system grants none.
     private func parkConsole() -> Bool {
-        guard let actions = playStationActions, let grace = backgroundGrace,
+        // Only a PlayStation session can be parked
+        guard menuVariant == .playStation, let actions = playStationActions, let grace = backgroundGrace,
               let granted = grace.begin(expired: { [weak self] in self?.parkExpired() }) else { return false }
         let keep = min(Self.parkKeep, granted - Self.parkMargin)
         guard keep > .zero else {
@@ -2141,7 +2175,7 @@ final class StreamController {
     @ObservationIgnored private(set) var pictureInPictureShown = false
     /// How long the background waits for the window before the stream is closed as without it.
     @ObservationIgnored var pictureInPictureGrace: Duration = .seconds(2)
-    /// How long a running PC stream stays while the app is away; the screen sets ``shortAbsenceKeep`` on iPhone and iPad.
+    /// How long a running PC or XBOX stream stays while the app is away; the screen sets ``shortAbsenceKeep`` on iPhone and iPad.
     @ObservationIgnored var shortAbsence: Duration = .zero
     /// Long enough for a look at the notifications, short enough that the sound of a game left with Home soon ends.
     static let shortAbsenceKeep: Duration = .seconds(5)
@@ -2167,7 +2201,7 @@ final class StreamController {
             guard inBackground else { return leavePictureInPicture() }
             // The window did not come: the stream is closed as without it
             endBackgroundWait()
-            suspend()
+            closeForBackground()
         case .stopped(let restored):
             guard pictureInPictureShown else { return }
             // Closed from its own button while the app is away: the stream is closed as without it

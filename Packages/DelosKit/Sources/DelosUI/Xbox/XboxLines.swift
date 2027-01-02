@@ -112,6 +112,11 @@ func codeHalves(_ code: String) -> [String] {
     return letters.count > half ? [String(letters[..<half]), String(letters[half...])] : [String(letters)]
 }
 
+/// The page that already holds [code], for the browser of this device; nil when Microsoft's answer names no https address.
+func signInPage(_ code: XboxDeviceCode) -> URL? {
+    URL(string: code.qr).flatMap { $0.scheme == "https" ? $0 : nil }
+}
+
 /// The time a code is still good for: "14:05".
 func codeTime(_ seconds: Int) -> String { String(format: "%d:%02d", locale: Locale(identifier: "en_US_POSIX"), seconds / 60, seconds % 60) }
 

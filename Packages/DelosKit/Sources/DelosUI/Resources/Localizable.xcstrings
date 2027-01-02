@@ -42653,6 +42653,71 @@
         }
       }
     },
+    "help_checkbox_enforce_display_mode_apple": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přepne displej Macu na obnovovací frekvenci, která se ke streamu hodí nejlépe, místo aby o ni jen požádal. Zkus to, když obraz neběží plynule. Po skončení streamu se displeji vrátí jeho vlastní režim. iPhone, iPad a Apple TV si obnovovací frekvenci volí samy."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schaltet den Bildschirm eines Mac auf die Bildwiederholrate um, die am besten zum Stream passt, statt sie nur anzufragen. Probiere es aus, wenn das Bild nicht flüssig läuft. Nach dem Stream erhält der Bildschirm seinen eigenen Modus zurück. iPhone, iPad und Apple TV wählen ihre Bildwiederholrate selbst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switches a Mac’s display to the refresh rate that fits the stream best, instead of only asking for it. Try it when the picture does not run smoothly. The display gets its own mode back when the stream ends. iPhone, iPad and Apple TV choose their refresh rate themselves."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia la pantalla de un Mac a la frecuencia de actualización que mejor se adapta al stream, en lugar de solo solicitarla. Pruébalo si la imagen no va fluida. La pantalla recupera su propio modo cuando termina el stream. El iPhone, el iPad y el Apple TV eligen ellos mismos su frecuencia."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passe l’écran d’un Mac à la fréquence de rafraîchissement la mieux adaptée au stream, au lieu de seulement la demander. Essaie-le si l’image n’est pas fluide. L’écran retrouve son propre mode à la fin du stream. L’iPhone, l’iPad et l’Apple TV choisissent eux-mêmes leur fréquence."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macのディスプレイを、要求するだけでなく、ストリームに最も合うリフレッシュレートへ実際に切り替えます。映像が滑らかでないときに試してください。ストリームが終わると、ディスプレイは元のモードに戻ります。iPhone、iPad、Apple TVはリフレッシュレートを自動で選びます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 디스플레이에 주사율을 요청만 하지 않고 스트림에 가장 잘 맞는 주사율로 직접 전환해요. 화면이 부드럽지 않을 때 사용해 보세요. 스트림이 끝나면 디스플레이가 원래 모드로 돌아가요. iPhone, iPad, Apple TV는 주사율을 스스로 선택해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muda a tela de um Mac para a taxa de atualização que melhor combina com o stream, em vez de apenas solicitá-la. Experimente quando a imagem não estiver fluida. A tela volta ao próprio modo quando o stream termina. O iPhone, o iPad e a Apple TV escolhem a própria taxa."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перемикає екран Mac на частоту оновлення, яка найкраще підходить для стріму, а не лише просить про неї. Спробуй, якщо зображення не плавне. Після завершення стріму екран повертається до свого режиму. iPhone, iPad і Apple TV самі обирають частоту оновлення."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将 Mac 的显示屏直接切换到最适合串流的刷新率，而不只是提出请求。画面不流畅时可以试试。串流结束后，显示屏会恢复原来的模式。iPhone、iPad 和 Apple TV 会自行选择刷新率。"
+          }
+        }
+      }
+    },
     "help_checkbox_flip_face_buttons": {
       "extractionState": "manual",
       "localizations": {
@@ -45584,61 +45649,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Importuje vlastní kombinace kláves pro Odeslat klávesy a ovládání speciálních kláves a nahradí jimi aktuální vlastní příkazy tohoto profilu. Použij zdokumentovaný formát souboru, aby se příkazy daly správně načíst."
+            "value": "Importuje vlastní kombinace kláves pro Odeslat klávesy a nahradí jimi aktuální vlastní příkazy tohoto profilu. Použij zdokumentovaný formát souboru, aby se příkazy daly správně načíst."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Importiert eigene Tastenkombinationen für „Tasten senden“ und Sondertasten und ersetzt damit die aktuellen eigenen Befehle dieses Profils. Nutze das dokumentierte Dateiformat, damit die Befehle korrekt gelesen werden."
+            "value": "Importiert eigene Tastenkombinationen für „Tasten senden“ und ersetzt damit die aktuellen eigenen Befehle dieses Profils. Nutze das dokumentierte Dateiformat, damit die Befehle korrekt gelesen werden."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Imports custom key combinations for Send keys and special-key controls, replacing this profile's current custom commands. Use the documented file format so the commands can be read correctly."
+            "value": "Imports custom key combinations for Send keys, replacing this profile's current custom commands. Use the documented file format so the commands can be read correctly."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Importa combinaciones de teclas personalizadas para Enviar teclas y los controles de teclas especiales, y sustituye los comandos personalizados actuales de este perfil. Usa el formato de archivo documentado para que los comandos se lean correctamente."
+            "value": "Importa combinaciones de teclas personalizadas para Enviar teclas y sustituye los comandos personalizados actuales de este perfil. Usa el formato de archivo documentado para que los comandos se lean correctamente."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Importe des combinaisons de touches personnalisées pour Envoyer des touches et les commandes de touches spéciales, en remplaçant les commandes personnalisées actuelles de ce profil. Utilise le format de fichier documenté pour que les commandes soient lues correctement."
+            "value": "Importe des combinaisons de touches personnalisées pour Envoyer des touches, en remplaçant les commandes personnalisées actuelles de ce profil. Utilise le format de fichier documenté pour que les commandes soient lues correctement."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「キーを送信」と特殊キーコントロール用のカスタムキーの組み合わせをインポートし、このプロフィールの現在のカスタムコマンドを置き換えます。コマンドを正しく読み込めるよう、説明されているファイル形式を使用してください。"
+            "value": "「キーを送信」用のカスタムキーの組み合わせをインポートし、このプロフィールの現在のカスタムコマンドを置き換えます。コマンドを正しく読み込めるよう、説明されているファイル形式を使用してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "키 보내기와 특수 키 컨트롤용 사용자 지정 키 조합을 가져와 이 프로필의 현재 사용자 지정 명령을 대체해요. 명령을 올바르게 읽을 수 있도록 문서화된 파일 형식을 사용하세요."
+            "value": "키 보내기용 사용자 지정 키 조합을 가져와 이 프로필의 현재 사용자 지정 명령을 대체해요. 명령을 올바르게 읽을 수 있도록 문서화된 파일 형식을 사용하세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Importa combinações de teclas personalizadas para Enviar teclas e controles de teclas especiais, substituindo os comandos personalizados atuais deste perfil. Use o formato de arquivo documentado para que os comandos sejam lidos corretamente."
+            "value": "Importa combinações de teclas personalizadas para Enviar teclas, substituindo os comandos personalizados atuais deste perfil. Use o formato de arquivo documentado para que os comandos sejam lidos corretamente."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Імпортує власні комбінації клавіш для «Надіслати клавіші» та кнопок спеціальних клавіш, замінюючи поточні власні команди цього профілю. Використовуй задокументований формат файлу, щоб команди прочиталися правильно."
+            "value": "Імпортує власні комбінації клавіш для «Надіслати клавіші», замінюючи поточні власні команди цього профілю. Використовуй задокументований формат файлу, щоб команди прочиталися правильно."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为“发送按键”和特殊按键控件导入自定义组合键，替换此个人资料当前的自定义命令。请使用文档中的文件格式，以便正确读取命令。"
+            "value": "为“发送按键”导入自定义组合键，替换此个人资料当前的自定义命令。请使用文档中的文件格式，以便正确读取命令。"
           }
         }
       }
@@ -54288,67 +54353,67 @@
         }
       }
     },
-    "hint_game_info_touch": {
+    "hint_game_info_touch_apple": {
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Přejetím nahoru** najdeš příběh, snímky a podobné hry. **Gesto Zpět** tě vrátí."
+            "value": "**Přejetím nahoru** najdeš příběh, snímky a podobné hry. **Šipka nahoře** tě vrátí."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Wische nach oben** für die Geschichte, Screenshots und ähnliche Spiele. Die **Zurück-Geste** bringt dich zurück."
+            "value": "**Wische nach oben** für die Geschichte, Screenshots und ähnliche Spiele. Der **Pfeil oben** bringt dich zurück."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Swipe up** for the story, screenshots and similar games. The **Back gesture** takes you back."
+            "value": "**Swipe up** for the story, screenshots and similar games. The **arrow at the top** takes you back."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Desliza hacia arriba** para ver la historia, capturas y juegos similares. El **gesto Atrás** te devuelve."
+            "value": "**Desliza hacia arriba** para ver la historia, capturas y juegos similares. La **flecha de arriba** te devuelve."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Balaye vers le haut** pour l’histoire, les captures et les jeux similaires. Le **geste Retour** te ramène."
+            "value": "**Balaye vers le haut** pour l’histoire, les captures et les jeux similaires. La **flèche en haut** te ramène."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "**上にスワイプ**すると、ストーリー、スクリーンショット、似たゲームが見られます。**戻るジェスチャー**で戻ります。"
+            "value": "**上にスワイプ**すると、ストーリー、スクリーンショット、似たゲームが見られます。**上の矢印**で戻ります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "**위로 스와이프**하면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. **뒤로 제스처**로 돌아가요."
+            "value": "**위로 스와이프**하면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. **위쪽 화살표**로 돌아가요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Deslize para cima** para ver a história, capturas e jogos parecidos. O **gesto Voltar** leva de volta."
+            "value": "**Deslize para cima** para ver a história, capturas e jogos parecidos. A **seta no topo** leva de volta."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Проведи вгору**, щоб побачити історію, знімки екрана та схожі ігри. **Жест Назад** повертає."
+            "value": "**Проведи вгору**, щоб побачити історію, знімки екрана та схожі ігри. **Стрілка вгорі** повертає."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "**向上滑动**可查看故事、截图和类似游戏。**返回手势**可以返回。"
+            "value": "**向上滑动**可查看故事、截图和类似游戏。**顶部的箭头**可以返回。"
           }
         }
       }
@@ -81906,71 +81971,6 @@
         }
       }
     },
-    "ps_broadcast_denied": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple bez oprávnění multicast nepovoluje plošné hledání. Zadej adresu konzole pro přímé hledání."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple erlaubt die Broadcast-Suche nur mit Multicast-Berechtigung. Gib die Konsolenadresse für die direkte Suche ein."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple does not allow broadcast discovery without the multicast entitlement. Enter the console’s address to search directly."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple no permite la búsqueda por difusión sin el permiso multicast. Introduce la dirección de la consola para buscar directamente."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple n’autorise pas la recherche par diffusion sans le droit multicast. Saisis l’adresse de la console pour une recherche directe."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Appleのマルチキャスト権限がないため一斉検索できません。本体のアドレスを入力して直接検索してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "멀티캐스트 권한 없이는 Apple에서 브로드캐스트 검색을 허용하지 않습니다. 콘솔 주소를 입력해 직접 검색하세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A Apple não permite busca por broadcast sem a permissão multicast. Digite o endereço do console para buscar diretamente."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple не дозволяє широкомовний пошук без дозволу multicast. Введи адресу консолі для прямого пошуку."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple 不允许在没有多播权限时进行广播搜索。请输入主机地址以直接搜索。"
-          }
-        }
-      }
-    },
     "ps_clear": {
       "extractionState": "manual",
       "localizations": {
@@ -88142,6 +88142,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新查找"
+          }
+        }
+      }
+    },
+    "ps_search_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplikace DELOS nemůže tuto síť prohledat. Připoj se k domácí síti, nebo zadej adresu konzole."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS kann dieses Netzwerk nicht durchsuchen. Verbinde dich mit deinem Heimnetzwerk oder gib die Adresse der Konsole ein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS cannot search this network. Connect to your home network, or enter the console’s address."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS no puede buscar en esta red. Conéctate a la red de tu casa o introduce la dirección de la consola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS ne peut pas explorer ce réseau. Connecte-toi à ton réseau domestique ou saisis l’adresse de la console."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOSはこのネットワークを検索できません。自宅のネットワークに接続するか、本体のアドレスを入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS가 이 네트워크를 검색할 수 없어요. 집 네트워크에 연결하거나 콘솔 주소를 입력하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O DELOS não consegue pesquisar esta rede. Conecte-se à rede da sua casa ou digite o endereço do console."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS не може виконати пошук у цій мережі. Під’єднайся до домашньої мережі або введи адресу консолі."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS 无法搜索此网络。请连接到家庭网络，或输入主机地址。"
           }
         }
       }
@@ -122390,6 +122455,136 @@
         }
       }
     },
+    "sign_in_code_copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kód zkopírován"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code kopiert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code copied"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código copiado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code copié"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードをコピーしました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "코드를 복사했어요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código copiado"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код скопійовано"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码已复制"
+          }
+        }
+      }
+    },
+    "sign_in_code_copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopírovat kód"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code kopieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy code"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar código"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier le code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードをコピー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "코드 복사"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar código"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копіювати код"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制代码"
+          }
+        }
+      }
+    },
     "signal_mobile": {
       "extractionState": "manual",
       "localizations": {
@@ -143515,6 +143710,71 @@
         }
       }
     },
+    "stream_wifi_pauses": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi se asi jednou za sekundu na chvilku odmlčí, a hra se proto trhá. Obvykle pomůže vypnout AirDrop a Handoff nebo nastavit na routeru kanál 44."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das WLAN setzt etwa einmal pro Sekunde kurz aus, deshalb ruckelt das Spiel. Meist hilft es, AirDrop und Handoff auszuschalten oder am Router Kanal 44 einzustellen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi stops for a moment about once a second, so the game stutters. Turning off AirDrop and Handoff, or setting the router to channel 44, usually helps."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La wifi se detiene un momento casi cada segundo y por eso el juego va a tirones. Suele ayudar desactivar AirDrop y Handoff o poner el router en el canal 44."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le Wi-Fi s’interrompt un instant environ une fois par seconde, d’où les saccades. Désactiver AirDrop et Handoff ou régler le routeur sur le canal 44 aide en général."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fiが約1秒ごとに一瞬途切れるため、ゲームがカクつきます。AirDropとHandoffをオフにするか、ルーターをチャンネル44に設定すると改善することがよくあります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi가 1초에 한 번쯤 잠깐씩 끊겨 게임이 버벅거려요. AirDrop과 Handoff를 끄거나 공유기를 채널 44로 설정하면 대개 나아져요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Wi-Fi para por um instante cerca de uma vez por segundo, e por isso o jogo trava. Desativar o AirDrop e o Handoff ou usar o canal 44 no roteador costuma ajudar."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi приблизно раз на секунду ненадовго замовкає, тому гра смикається. Зазвичай допомагає вимкнути AirDrop і Handoff або встановити на роутері канал 44."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi大约每秒会短暂中断一次，因此游戏会卡顿。关闭AirDrop和Handoff，或将路由器设为信道44，通常会有改善。"
+          }
+        }
+      }
+    },
     "subtitle_frame_generation": {
       "extractionState": "manual",
       "localizations": {
@@ -143966,71 +144226,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%"
-          }
-        }
-      }
-    },
-    "summary_checkbox_enforce_display_mode": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vynutí, aby plocha vykreslování používala optimální režim displeje.\nVyžadují to některé systémy (například ColorOS), aby správně nastavily obnovovací frekvenci a rozlišení.\nNezapínej na ChromeCast 4K, mohlo by to vést k chybám."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zwingt die Surface, den optimalen Display-Modus zu nutzen.\nVon manchen Systemen (z. B. ColorOS) benötigt, um Bildwiederholrate/Auflösung korrekt zu setzen.\nAuf dem ChromeCast 4K nicht aktivieren, da es zu Fehlern führen kann."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Force surface to use the optimal display mode.\nRequired by some systems (such as ColorOS) to set refresh rate/resolution properly.\nDo not enable on ChromeCast 4K as it might lead to bugs."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obliga a la superficie a usar el modo de pantalla óptimo.\nLo requieren algunos sistemas (como ColorOS) para fijar bien la frecuencia de actualización/resolución.\nNo lo actives en ChromeCast 4K, ya que puede causar errores."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Force la surface à utiliser le mode d’affichage optimal.\nRequis par certains systèmes (comme ColorOS) pour régler correctement fréquence/résolution.\nNe l’active pas sur ChromeCast 4K : cela peut causer des bugs."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サーフェスに最適なディスプレイモードを強制的に使わせます。\nリフレッシュレートや解像度を正しく設定するために、一部のシステム（ColorOSなど）で必要です。\n不具合の原因になるため、ChromeCast 4Kでは有効にしないでください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "서피스가 최적의 디스플레이 모드를 사용하도록 강제해요.\n일부 시스템(예: ColorOS)에서 주사율/해상도를 제대로 설정하려면 필요해요.\n버그가 생길 수 있으니 ChromeCast 4K에서는 켜지 마세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Força a superfície a usar o modo de tela ideal.\nExigido por alguns sistemas (como o ColorOS) para definir corretamente a taxa de atualização/resolução.\nNão ative no ChromeCast 4K, pois pode causar bugs."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Примусово використовувати для поверхні оптимальний режим екрана.\nПотрібно в деяких системах (як-от ColorOS) для правильної частоти оновлення/роздільної здатності.\nНе вмикай на ChromeCast 4K, бо можливі збої."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "强制 Surface 使用最佳显示模式。\n部分系统（如 ColorOS）需要此项才能正确设置刷新率/分辨率。\n请勿在 ChromeCast 4K 上启用，否则可能出现问题。"
           }
         }
       }
@@ -155020,6 +155215,71 @@
         }
       }
     },
+    "tutorial_back_body_touch_apple": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Šipka nahoře tě vrátí o krok zpět a zavře stránky. Menu zavřeš klepnutím vedle něj a spouštění hry zastavíš tlačítkem Zrušit."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Pfeil oben bringt dich einen Schritt zurück und schließt Seiten. Ein Tippen neben ein Menü schließt es, und Abbrechen stoppt den Start eines Spiels."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The arrow at the top takes you one step back and closes pages. A tap beside a menu closes it, and Cancel stops a game that is still starting."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La flecha de arriba te lleva un paso atrás y cierra páginas. Un toque fuera de un menú lo cierra, y Cancelar detiene el inicio de un juego."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La flèche en haut te ramène un cran en arrière et ferme les pages. Un appui à côté d’un menu le ferme, et Annuler arrête le lancement d’un jeu."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上の矢印で一つ前に戻り、ページを閉じます。メニューの外をタップするとメニューが閉じ、「キャンセル」で起動中のゲームを中止できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위쪽 화살표를 터치하면 한 단계 뒤로 돌아가고 페이지가 닫혀요. 메뉴 바깥을 터치하면 메뉴가 닫히고, 취소를 누르면 시작 중인 게임이 중단돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A seta no topo volta uma etapa e fecha páginas. Um toque fora de um menu o fecha, e Cancelar interrompe um jogo que ainda está iniciando."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стрілка вгорі повертає на крок назад і закриває сторінки. Дотик поруч із меню закриває його, а «Скасувати» зупиняє запуск гри."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顶部的箭头可返回上一步并关闭页面。轻触菜单旁边可关闭菜单，“取消”可停止正在启动的游戏。"
+          }
+        }
+      }
+    },
     "tutorial_back_title": {
       "extractionState": "manual",
       "localizations": {
@@ -155406,6 +155666,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用返回手势或轻触菜单旁边"
+          }
+        }
+      }
+    },
+    "tutorial_back_try_touch_apple": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klepni vedle menu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippe neben das Menü"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap beside the menu"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca fuera del menú"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuie à côté du menu"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メニューの外をタップ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 바깥을 터치해요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque fora do menu"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торкнися поруч із меню"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻触菜单旁边"
           }
         }
       }

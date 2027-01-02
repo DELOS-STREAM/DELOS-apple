@@ -88,11 +88,11 @@ enum TutorialHardware {
     }
 
     /// Game info's first visit (prototype "First Game info"): scroll for more, Back. The text names the keys ({DOWN}, {B}); only touch,
-    /// whose text names a gesture, draws the swipe beside it (``GlyphText/sideGlyphs(_:_:)``, `FirstUseHintTexts.kt · gameInfoHint`).
-    static func gameInfo() -> HintContent {
-        let input = currentTutorialInput()
+    /// whose text names a gesture, draws the swipe beside it (``GlyphText/sideGlyphs(_:_:)``, `FirstUseHintTexts.kt · gameInfoHint`). Touch
+    /// goes back with the top bar's arrow: no Apple device has a Back gesture.
+    static func gameInfo(_ input: TutorialInput = currentTutorialInput()) -> HintContent {
         let text = switch input {
-        case .touch: "hint_game_info_touch"
+        case .touch: "hint_game_info_touch_apple"
         case .keyboard: "hint_game_info_keys"
         case .remote: "hint_game_info_remote"
         case .controller: playStationPad ? "hint_game_info_ps" : "hint_game_info_pad"

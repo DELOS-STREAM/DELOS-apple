@@ -5,6 +5,7 @@ import DelosInput
 import DelosMedia
 import DelosXbox
 import Foundation
+import Synchronization
 
 /// A stream of an XBOX console, or of a title of its cloud, as ``StreamSteps``: ``DelosXbox/XboxConnection`` with the app's renderer, statistics,
 /// controllers and stream menu (`Game.kt` around XboxConnection.kt).
@@ -29,7 +30,8 @@ final class XboxLiveStream: StreamSteps, PlayStationStreamActions {
     private let renderer: any VideoRenderer
     /// The console's settings, read again at each start.
     private let settings: PlayStationSettings
-    private let audioSession: PlayStationAudioSession
+    private let audioSession: any StreamAudioSession
+    private let open: Open
     private let soundOnDevice: Bool
     private let emit: AsyncStream<StreamEvent>.Continuation
     private let listener: Listener
@@ -39,14 +41,25 @@ final class XboxLiveStream: StreamSteps, PlayStationStreamActions {
     private var stopping: Task<Void, Never>?
     private var stopped = false
 
-    init(_ target: XboxTarget, name: String, mode: XboxVideoMode, settings: PlayStationSettings, renderer: any VideoRenderer) {
-        (self.target, self.mode, self.settings, self.renderer) = (target, mode, settings, renderer)
+    /// Makes the connection: the target, the picture, whether the network is metered, the renderer, whether the sound leaves a DualSense, the listener.
+    typealias Open = @MainActor (XboxTarget, XboxVideoMode, Bool, any VideoRenderer, Bool, any XboxConnectionListener)
+        -> (connection: XboxConnection, readings: StreamStatisticsSource)
+
+    /// `audioSession` and `open` are the app's own unless a test gives others.
+    init(_ target: XboxTarget, name: String, mode: XboxVideoMode, settings: PlayStationSettings, renderer: any VideoRenderer,
+         audioSession: (any StreamAudioSession)? = nil,
+         open: @escaping Open = {
+             XboxConnection.open($0, mode: $1, metered: $2, renderer: $3, managesAudioSession: false, avoidsDualSenseOutput: $4, listener: $5)
+         }) {
+        (self.target, self.mode, self.settings, self.renderer, self.open) = (target, mode, settings, renderer, open)
         pcName = name
         soundOnDevice = settings.bool("ps_sound_on_device")
-        audioSession = PlayStationAudioSession(soundOnDevice: soundOnDevice)
+        self.audioSession = audioSession ?? PlayStationAudioSession(soundOnDevice: soundOnDevice)
         (events, emit) = AsyncStream<StreamEvent>.makeStream()
         listener = Listener(emit)
     }
+
+    func whenNetworkPauses(_ tell: @escaping @Sendable () -> Void) { listener.pauses.withLock { $0 = tell } }
 
     /// Nothing to do before the connect: the session is asked for there, so the loader tells the real steps.
     func launch(display: DisplayInfo) async throws(LaunchFailure) {}
@@ -55,9 +68,11 @@ final class XboxLiveStream: StreamSteps, PlayStationStreamActions {
         let metered = await NetworkPath.isMetered()
         // Left meanwhile: nobody would give the audio session back any more
         guard !stopped else { throw .cancelled }
-        do { try await audioSession.prepare(microphone: false) } catch { throw .stageFailed(.audioStreamStart, errorCode: -1) }
-        let (connection, readings) = XboxConnection.open(target, mode: mode, metered: metered, renderer: renderer, managesAudioSession: false,
-                                                         avoidsDualSenseOutput: soundOnDevice, listener: listener)
+        // During a phone call the device's sound is the call's: the stream starts silent, as a PC's does, and the audio output tries again
+        try? await audioSession.prepare(microphone: false)
+        // A failed prepare has waited for its restore
+        guard !stopped else { throw .cancelled }
+        let (connection, readings) = open(target, mode, metered, renderer, soundOnDevice, listener)
         self.connection = connection
         self.readings = readings
         connection.input.setGyroAim(mode: settings.gyroAim, horizontal: settings.gyroHorizontal, vertical: settings.gyroVertical)
@@ -170,6 +185,9 @@ final class XboxLiveStream: StreamSteps, PlayStationStreamActions {
         }
 
         func stop() { tell.yield(.stopped) }
+        let pauses = Mutex<(@Sendable () -> Void)?>(nil)
+        func networkPauses() { pauses.withLock { $0 }?() }
+
         func stageStarting(_ stage: XboxConnectionStage) { emit.yield(.consoleStage(.named(stage.rawValue))) }
         func stageFailed(_ stage: XboxConnectionStage) { tell.yield(.failed(stage)) }
         func connectionStarted() {

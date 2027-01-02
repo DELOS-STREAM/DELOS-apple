@@ -4,7 +4,8 @@ import UIKit
 
 /// The toast of ``KishiDriverHint`` on an iPad: the Razer Kishi vibrates only with DELOS's driver turned on, and the
 /// toast's action opens DELOS's page in Settings, whose Drivers section has the switch. One for the app's whole interface
-/// (the shell and a stream share the toast stage), started with it; nothing on an iPhone, which runs no drivers.
+/// (the shell and a stream share the toast stage), started with it; nothing on an iPhone, which runs no drivers, and in a
+/// build that does not carry the driver.
 @MainActor
 final class KishiDriverNotice {
     private let toasts: Toasts

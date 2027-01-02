@@ -60,6 +60,34 @@ import Testing
         #expect([900, 59, 0].map(codeTime) == ["15:00", "0:59", "0:00"])
     }
 
+    /// The address opens the page that holds the code, and only a secure one.
+    @Test func theAddressOpensThePageWithTheCode() {
+        func page(_ qr: String) -> URL? { signInPage(XboxDeviceCode(deviceCode: "d", userCode: "ABCD1234", page: "p", qr: qr, expiresAt: 0, intervalMs: 0)) }
+        #expect(page("https://microsoft.com/link?otc=ABCD1234")?.absoluteString == "https://microsoft.com/link?otc=ABCD1234")
+        #expect(page("http://microsoft.com/link") == nil && page("tel:123") == nil && page("") == nil)
+    }
+
+    #if DEBUG
+    /// The code can be copied while there is one; its button stands whole beside the page's two. iPhone Duo's narrow columns have room
+    /// for the two only.
+    @Test(arguments: LongRowTests.places) func theCodesPageCanCopyItWhole(place: LongRowTests.Place) async throws {
+        let two = [XboxPages.first, XboxPages.second], three = [XboxPages.first, XboxPages.copy, XboxPages.second]
+        let narrow = place.duo.map { [.closed, .open, .book].contains($0.pose) } ?? false
+        for (state, pills) in [("code", narrow ? two : three), ("asking", two)] {
+            let fx = ShellFixture(), focus = FocusModel()
+            let host = ScreenHost(size: place.size, safeArea: place.safe, sizing: place.sizing) {
+                fx.environment(XboxPages(step: .code(.console), focus: focus, actions: fx.actions)).environment(world(state)).environment(ShellSide())
+                    .environment(\.duo, place.duo).environment(\.stage, place.stage)
+            }
+            let frames = await host.settle(focus, atLeast: pills.count)
+            #expect(Set(frames.keys) == Set(pills.map { AnyHashable($0) }), "\(state)")
+            let places = try pills.map { try #require(frames[$0]) }, room = CGRect(origin: .zero, size: place.size)
+            #expect(places.allSatisfy { room.contains($0) }, "\(state): \(places)")
+            for (i, one) in places.enumerated() { #expect(places.dropFirst(i + 1).allSatisfy { !$0.intersects(one) }, "\(state): \(places)") }
+        }
+    }
+    #endif
+
     #if DELOS_XBOX_CLOUD
     @Test func theAccountSaysOnlyWhatIsKnownAndOffered() {
         var player = XboxPlayer(gamertag: "name")

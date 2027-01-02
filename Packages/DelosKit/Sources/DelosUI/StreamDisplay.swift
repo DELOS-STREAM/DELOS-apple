@@ -12,6 +12,20 @@ enum StreamDisplay {
     static var limited: Bool {
         ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
     }
+
+    /// Calls `changed` on the main actor whenever ``limited`` turns on or off, until the tokens are removed.
+    static func observeLimit(_ changed: @escaping @MainActor () -> Void) -> [NSObjectProtocol] {
+        var was = limited
+        let check: @MainActor () -> Void = {
+            guard limited != was else { return }
+            was = limited
+            changed()
+        }
+        // Both may be posted on any thread, and from inside the change itself
+        return [Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification].map {
+            NotificationCenter.default.addObserver(forName: $0, object: nil, queue: nil) { _ in Task { @MainActor in check() } }
+        }
+    }
 }
 
 #if canImport(UIKit)

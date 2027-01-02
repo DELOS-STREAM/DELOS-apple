@@ -29,6 +29,31 @@ import Testing
         #expect(PlayStationPairingLayout.item(variant, count: 20, stage) == CircleRowLayout.itemWidth)
     }
 
+    private func searched(_ address: String = "", found: Result<[PSHost], any Error>, network: Result<[PSHost], any Error>) async throws -> PlayStationPairing {
+        let model = PlayStationPairing(searchAddress: { _ in try found.get() }, searchNetwork: { try network.get() })
+        model.address = address
+        model.search()
+        for _ in 0..<400 where model.busy { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!model.busy)
+        return model
+    }
+
+    /// Whatever keeps the network from being searched, the player reads one sentence of the app's, never the system's words for the error.
+    @Test func aNetworkThatCannotBeSearchedSaysSoInThePlayersWords() async throws {
+        for error in [PSDiscoveryError.broadcastDenied, .socket(operation: "send search", code: ENETDOWN)] {
+            let model = try await searched(found: .success([]), network: .failure(error))
+            #expect(model.searchFailed && model.error == nil && model.hosts.isEmpty, "\(error)")
+        }
+        #expect(!(try await searched(found: .success([]), network: .success([]))).searchFailed)
+    }
+
+    /// A typed address that cannot be reached is one that does not answer; the network's consoles are still listed.
+    @Test func aTypedAddressThatFailsKeepsWhatTheNetworkFound() async throws {
+        let host = try #require(PSDiscovery.parse(address: "192.0.2.1", data: Array("HTTP/1.1 620 Server Standby\nhost-name:PS5\n\0".utf8)))
+        let model = try await searched("no such place", found: .failure(PSDiscoveryError.invalidAddress), network: .success([host]))
+        #expect(model.hosts == [host] && model.error == nil && !model.searchFailed)
+    }
+
     /// The found consoles stand whole on a phone: the heading over them clear of the status bar, the address pill clear of the hints.
     @Test(arguments: [CGSize(width: 956, height: 440), CGSize(width: 844, height: 390)], [1, 2, 4])
     func theFoundConsolesStandWholeOnAPhone(size: CGSize, count: Int) async throws {

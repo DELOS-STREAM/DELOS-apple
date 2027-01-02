@@ -143,17 +143,17 @@
     "uk": "Введи ID облікового запису у форматі base64 із DELOS на телефоні після входу в PlayStation Network.",
     "zh-Hans": "请输入手机上的 DELOS 在登录 PlayStation Network 后显示的 base64 账户 ID。"
   },
-  "ps_broadcast_denied": {
-    "cs": "Apple bez oprávnění multicast nepovoluje plošné hledání. Zadej adresu konzole pro přímé hledání.",
-    "de": "Apple erlaubt die Broadcast-Suche nur mit Multicast-Berechtigung. Gib die Konsolenadresse für die direkte Suche ein.",
-    "en": "Apple does not allow broadcast discovery without the multicast entitlement. Enter the console’s address to search directly.",
-    "es": "Apple no permite la búsqueda por difusión sin el permiso multicast. Introduce la dirección de la consola para buscar directamente.",
-    "fr": "Apple n’autorise pas la recherche par diffusion sans le droit multicast. Saisis l’adresse de la console pour une recherche directe.",
-    "ja": "Appleのマルチキャスト権限がないため一斉検索できません。本体のアドレスを入力して直接検索してください。",
-    "ko": "멀티캐스트 권한 없이는 Apple에서 브로드캐스트 검색을 허용하지 않습니다. 콘솔 주소를 입력해 직접 검색하세요.",
-    "pt-BR": "A Apple não permite busca por broadcast sem a permissão multicast. Digite o endereço do console para buscar diretamente.",
-    "uk": "Apple не дозволяє широкомовний пошук без дозволу multicast. Введи адресу консолі для прямого пошуку.",
-    "zh-Hans": "Apple 不允许在没有多播权限时进行广播搜索。请输入主机地址以直接搜索。"
+  "ps_search_failed": {
+    "en": "DELOS cannot search this network. Connect to your home network, or enter the console’s address.",
+    "cs": "Aplikace DELOS nemůže tuto síť prohledat. Připoj se k domácí síti, nebo zadej adresu konzole.",
+    "de": "DELOS kann dieses Netzwerk nicht durchsuchen. Verbinde dich mit deinem Heimnetzwerk oder gib die Adresse der Konsole ein.",
+    "es": "DELOS no puede buscar en esta red. Conéctate a la red de tu casa o introduce la dirección de la consola.",
+    "fr": "DELOS ne peut pas explorer ce réseau. Connecte-toi à ton réseau domestique ou saisis l’adresse de la console.",
+    "ja": "DELOSはこのネットワークを検索できません。自宅のネットワークに接続するか、本体のアドレスを入力してください。",
+    "ko": "DELOS가 이 네트워크를 검색할 수 없어요. 집 네트워크에 연결하거나 콘솔 주소를 입력하세요.",
+    "pt-BR": "O DELOS não consegue pesquisar esta rede. Conecte-se à rede da sua casa ou digite o endereço do console.",
+    "uk": "DELOS не може виконати пошук у цій мережі. Під’єднайся до домашньої мережі або введи адресу консолі.",
+    "zh-Hans": "DELOS 无法搜索此网络。请连接到家庭网络，或输入主机地址。"
   },
   "ps_stream_not_ready": {
     "cs": "Streamování PlayStation ještě není připravené.",
@@ -1234,5 +1234,89 @@
     "pt-BR": "O que o DELOS guarda neste dispositivo, quais serviços ele contata e o que nunca faz. Abre delos-stream.com/privacy.html.",
     "uk": "Що DELOS зберігає на цьому пристрої, до яких служб звертається і чого ніколи не робить. Відкриває delos-stream.com/privacy.html.",
     "zh-Hans": "DELOS 在此设备上保存什么、会连接哪些服务，以及绝不会做什么。将打开 delos-stream.com/privacy.html。"
+  },
+  "tutorial_back_body_touch_apple": {
+    "en": "The arrow at the top takes you one step back and closes pages. A tap beside a menu closes it, and Cancel stops a game that is still starting.",
+    "cs": "Šipka nahoře tě vrátí o krok zpět a zavře stránky. Menu zavřeš klepnutím vedle něj a spouštění hry zastavíš tlačítkem Zrušit.",
+    "de": "Der Pfeil oben bringt dich einen Schritt zurück und schließt Seiten. Ein Tippen neben ein Menü schließt es, und Abbrechen stoppt den Start eines Spiels.",
+    "es": "La flecha de arriba te lleva un paso atrás y cierra páginas. Un toque fuera de un menú lo cierra, y Cancelar detiene el inicio de un juego.",
+    "fr": "La flèche en haut te ramène un cran en arrière et ferme les pages. Un appui à côté d’un menu le ferme, et Annuler arrête le lancement d’un jeu.",
+    "ja": "上の矢印で一つ前に戻り、ページを閉じます。メニューの外をタップするとメニューが閉じ、「キャンセル」で起動中のゲームを中止できます。",
+    "ko": "위쪽 화살표를 터치하면 한 단계 뒤로 돌아가고 페이지가 닫혀요. 메뉴 바깥을 터치하면 메뉴가 닫히고, 취소를 누르면 시작 중인 게임이 중단돼요.",
+    "pt-BR": "A seta no topo volta uma etapa e fecha páginas. Um toque fora de um menu o fecha, e Cancelar interrompe um jogo que ainda está iniciando.",
+    "uk": "Стрілка вгорі повертає на крок назад і закриває сторінки. Дотик поруч із меню закриває його, а «Скасувати» зупиняє запуск гри.",
+    "zh-Hans": "顶部的箭头可返回上一步并关闭页面。轻触菜单旁边可关闭菜单，“取消”可停止正在启动的游戏。"
+  },
+  "tutorial_back_try_touch_apple": {
+    "en": "Tap beside the menu",
+    "cs": "Klepni vedle menu",
+    "de": "Tippe neben das Menü",
+    "es": "Toca fuera del menú",
+    "fr": "Appuie à côté du menu",
+    "ja": "メニューの外をタップ",
+    "ko": "메뉴 바깥을 터치해요",
+    "pt-BR": "Toque fora do menu",
+    "uk": "Торкнися поруч із меню",
+    "zh-Hans": "轻触菜单旁边"
+  },
+  "hint_game_info_touch_apple": {
+    "en": "**Swipe up** for the story, screenshots and similar games. The **arrow at the top** takes you back.",
+    "cs": "**Přejetím nahoru** najdeš příběh, snímky a podobné hry. **Šipka nahoře** tě vrátí.",
+    "de": "**Wische nach oben** für die Geschichte, Screenshots und ähnliche Spiele. Der **Pfeil oben** bringt dich zurück.",
+    "es": "**Desliza hacia arriba** para ver la historia, capturas y juegos similares. La **flecha de arriba** te devuelve.",
+    "fr": "**Balaye vers le haut** pour l’histoire, les captures et les jeux similaires. La **flèche en haut** te ramène.",
+    "ja": "**上にスワイプ**すると、ストーリー、スクリーンショット、似たゲームが見られます。**上の矢印**で戻ります。",
+    "ko": "**위로 스와이프**하면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. **위쪽 화살표**로 돌아가요.",
+    "pt-BR": "**Deslize para cima** para ver a história, capturas e jogos parecidos. A **seta no topo** leva de volta.",
+    "uk": "**Проведи вгору**, щоб побачити історію, знімки екрана та схожі ігри. **Стрілка вгорі** повертає.",
+    "zh-Hans": "**向上滑动**可查看故事、截图和类似游戏。**顶部的箭头**可以返回。"
+  },
+  "help_checkbox_enforce_display_mode_apple": {
+    "en": "Switches a Mac’s display to the refresh rate that fits the stream best, instead of only asking for it. Try it when the picture does not run smoothly. The display gets its own mode back when the stream ends. iPhone, iPad and Apple TV choose their refresh rate themselves.",
+    "cs": "Přepne displej Macu na obnovovací frekvenci, která se ke streamu hodí nejlépe, místo aby o ni jen požádal. Zkus to, když obraz neběží plynule. Po skončení streamu se displeji vrátí jeho vlastní režim. iPhone, iPad a Apple TV si obnovovací frekvenci volí samy.",
+    "de": "Schaltet den Bildschirm eines Mac auf die Bildwiederholrate um, die am besten zum Stream passt, statt sie nur anzufragen. Probiere es aus, wenn das Bild nicht flüssig läuft. Nach dem Stream erhält der Bildschirm seinen eigenen Modus zurück. iPhone, iPad und Apple TV wählen ihre Bildwiederholrate selbst.",
+    "es": "Cambia la pantalla de un Mac a la frecuencia de actualización que mejor se adapta al stream, en lugar de solo solicitarla. Pruébalo si la imagen no va fluida. La pantalla recupera su propio modo cuando termina el stream. El iPhone, el iPad y el Apple TV eligen ellos mismos su frecuencia.",
+    "fr": "Passe l’écran d’un Mac à la fréquence de rafraîchissement la mieux adaptée au stream, au lieu de seulement la demander. Essaie-le si l’image n’est pas fluide. L’écran retrouve son propre mode à la fin du stream. L’iPhone, l’iPad et l’Apple TV choisissent eux-mêmes leur fréquence.",
+    "ja": "Macのディスプレイを、要求するだけでなく、ストリームに最も合うリフレッシュレートへ実際に切り替えます。映像が滑らかでないときに試してください。ストリームが終わると、ディスプレイは元のモードに戻ります。iPhone、iPad、Apple TVはリフレッシュレートを自動で選びます。",
+    "ko": "Mac 디스플레이에 주사율을 요청만 하지 않고 스트림에 가장 잘 맞는 주사율로 직접 전환해요. 화면이 부드럽지 않을 때 사용해 보세요. 스트림이 끝나면 디스플레이가 원래 모드로 돌아가요. iPhone, iPad, Apple TV는 주사율을 스스로 선택해요.",
+    "pt-BR": "Muda a tela de um Mac para a taxa de atualização que melhor combina com o stream, em vez de apenas solicitá-la. Experimente quando a imagem não estiver fluida. A tela volta ao próprio modo quando o stream termina. O iPhone, o iPad e a Apple TV escolhem a própria taxa.",
+    "uk": "Перемикає екран Mac на частоту оновлення, яка найкраще підходить для стріму, а не лише просить про неї. Спробуй, якщо зображення не плавне. Після завершення стріму екран повертається до свого режиму. iPhone, iPad і Apple TV самі обирають частоту оновлення.",
+    "zh-Hans": "将 Mac 的显示屏直接切换到最适合串流的刷新率，而不只是提出请求。画面不流畅时可以试试。串流结束后，显示屏会恢复原来的模式。iPhone、iPad 和 Apple TV 会自行选择刷新率。"
+  },
+  "sign_in_code_copy": {
+    "en": "Copy code",
+    "cs": "Kopírovat kód",
+    "de": "Code kopieren",
+    "es": "Copiar código",
+    "fr": "Copier le code",
+    "ja": "コードをコピー",
+    "ko": "코드 복사",
+    "pt-BR": "Copiar código",
+    "uk": "Копіювати код",
+    "zh-Hans": "复制代码"
+  },
+  "sign_in_code_copied": {
+    "en": "Code copied",
+    "cs": "Kód zkopírován",
+    "de": "Code kopiert",
+    "es": "Código copiado",
+    "fr": "Code copié",
+    "ja": "コードをコピーしました",
+    "ko": "코드를 복사했어요",
+    "pt-BR": "Código copiado",
+    "uk": "Код скопійовано",
+    "zh-Hans": "代码已复制"
+  },
+  "stream_wifi_pauses": {
+    "en": "Wi-Fi stops for a moment about once a second, so the game stutters. Turning off AirDrop and Handoff, or setting the router to channel 44, usually helps.",
+    "cs": "Wi-Fi se asi jednou za sekundu na chvilku odmlčí, a hra se proto trhá. Obvykle pomůže vypnout AirDrop a Handoff nebo nastavit na routeru kanál 44.",
+    "de": "Das WLAN setzt etwa einmal pro Sekunde kurz aus, deshalb ruckelt das Spiel. Meist hilft es, AirDrop und Handoff auszuschalten oder am Router Kanal 44 einzustellen.",
+    "es": "La wifi se detiene un momento casi cada segundo y por eso el juego va a tirones. Suele ayudar desactivar AirDrop y Handoff o poner el router en el canal 44.",
+    "fr": "Le Wi-Fi s’interrompt un instant environ une fois par seconde, d’où les saccades. Désactiver AirDrop et Handoff ou régler le routeur sur le canal 44 aide en général.",
+    "ja": "Wi-Fiが約1秒ごとに一瞬途切れるため、ゲームがカクつきます。AirDropとHandoffをオフにするか、ルーターをチャンネル44に設定すると改善することがよくあります。",
+    "ko": "Wi-Fi가 1초에 한 번쯤 잠깐씩 끊겨 게임이 버벅거려요. AirDrop과 Handoff를 끄거나 공유기를 채널 44로 설정하면 대개 나아져요.",
+    "pt-BR": "O Wi-Fi para por um instante cerca de uma vez por segundo, e por isso o jogo trava. Desativar o AirDrop e o Handoff ou usar o canal 44 no roteador costuma ajudar.",
+    "uk": "Wi-Fi приблизно раз на секунду ненадовго замовкає, тому гра смикається. Зазвичай допомагає вимкнути AirDrop і Handoff або встановити на роутері канал 44.",
+    "zh-Hans": "Wi-Fi大约每秒会短暂中断一次，因此游戏会卡顿。关闭AirDrop和Handoff，或将路由器设为信道44，通常会有改善。"
   }
 }

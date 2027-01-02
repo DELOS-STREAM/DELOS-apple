@@ -319,11 +319,14 @@ enum TutorialPlan {
             case .keyboard: [[.key(.escape)]]
             default: [[.pad(.east)]]
             }
+            // Without a system Back a finger has the top bar's arrow, a tap beside the menu and a start's Cancel
+            let (touchBody, touchTry) = device.deviceBack ? ("tutorial_back_body_touch", "tutorial_back_try_touch")
+                : ("tutorial_back_body_touch_apple", "tutorial_back_try_touch_apple")
             return LessonText(
                 title: "tutorial_back_title",
-                body: pick("tutorial_back_body", "tutorial_back_body_ps", "tutorial_back_body_touch", "tutorial_back_body_keys", "tutorial_back_body_remote"),
+                body: pick("tutorial_back_body", "tutorial_back_body_ps", touchBody, "tutorial_back_body_keys", "tutorial_back_body_remote"),
                 steps: [LessonStep(goal: .closeMenu, glyphs: glyphs,
-                                   action: pick("tutorial_back_try", "tutorial_back_try_ps", "tutorial_back_try_touch", "tutorial_back_try_keys", "tutorial_back_try_remote"))])
+                                   action: pick("tutorial_back_try", "tutorial_back_try_ps", touchTry, "tutorial_back_try_keys", "tutorial_back_try_remote"))])
         case .info:
             let info: [[HintButton]] = switch input {
             case .touch: [[pull]]

@@ -38,6 +38,8 @@ struct StreamScreen: View {
     @State private var shutdownID: UUID?
     /// This stream's hold on the GPU benchmark (``GpuBenchmarkGate``): none runs while the stream screen is shown.
     @State private var benchmarkHold: UUID?
+    /// This stream's hold on the screen's sleep (``IdleTimer``).
+    @State private var awake: UUID?
     @State private var explained: (@MainActor () -> Screen?)?
     private var isConsole: Bool { playStation != nil || console != nil }
     /// The PlayStation stream menu's actions on the running console stream.
@@ -263,6 +265,10 @@ struct StreamScreen: View {
         if let console {
             controller.menuVariant = console.side.menuVariant
             controller.playStationActions = consoleActions
+            #if os(iOS)
+            controller.backgroundGrace = SystemBackgroundGrace(name: "Short absence")
+            controller.shortAbsence = StreamController.shortAbsenceKeep
+            #endif
             explained = { [consoleActions] in consoleActions.current?.explained() }
         } else if playStation != nil {
             controller.menuVariant = .playStation
@@ -404,7 +410,7 @@ struct StreamScreen: View {
             return Self.capture(command, controller: controller, focus: navigator.focus, fromRemote: navigator.commandFromRemote, feedback: layers?.feedback,
                 repeatCount: navigator.commandRepeat)
         }
-        IdleTimer.disabled = true
+        awake = IdleTimer.hold()
         // Quitting the app (the Mac: Command-Q, closing the window) leaves the stream first
         shutdownID = StreamShutdown.shared.register { await controller.leave(quit: false) }
     }
@@ -415,7 +421,8 @@ struct StreamScreen: View {
         if let controller { navigator.releaseInput(controller) }
         controller?.restoreBrightness()
         if let controller { ExternalDisplays.shared.streamEnded(controller) }
-        IdleTimer.disabled = false
+        if let awake { IdleTimer.release(awake) }
+        awake = nil
         StreamVideoLog.standard.stop()
         if let shutdownID { StreamShutdown.shared.unregister(shutdownID) }
         shutdownID = nil
@@ -1419,6 +1426,20 @@ enum IdleTimer {
     #if os(macOS)
     private static var activity: (any NSObjectProtocol)?
     #endif
+    private static var holds: Set<UUID> = []
+
+    /// Keeps the screen on until ``release(_:)``. Each stream has a hold of its own: one that replaces another begins before the other ends.
+    static func hold() -> UUID {
+        let hold = UUID()
+        holds.insert(hold)
+        disabled = true
+        return hold
+    }
+
+    static func release(_ hold: UUID) {
+        guard holds.remove(hold) != nil, holds.isEmpty else { return }
+        disabled = false
+    }
 
     static var disabled: Bool {
         get {
