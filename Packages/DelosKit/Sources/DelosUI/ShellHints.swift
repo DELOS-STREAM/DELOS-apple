@@ -46,7 +46,6 @@ struct ScreenHints: Equatable, Sendable {
 
 /// What the shell around a screen (its bars, its backdrop) takes from the screen's hints: what is open on it.
 struct ScreenChrome: Equatable, Sendable {
-    let settingsSearch: Bool
     let overview: Bool
     /// The overview's viewer is open, and its overlay shows.
     let viewer: Bool
@@ -56,7 +55,6 @@ struct ScreenChrome: Equatable, Sendable {
     let streamResult: Bool
 
     init(_ hints: ScreenHints) {
-        settingsSearch = hints.settingsSearch
         overview = hints.overview
         viewer = hints.overviewViewer != nil
         viewerControls = hints.overviewViewerControlsVisible
@@ -64,9 +62,6 @@ struct ScreenChrome: Equatable, Sendable {
         sheetOpen = hints.sheetOpen
         streamResult = hints.streamResult
     }
-
-    /// Something open inside the screen takes Back, so the arrow is there though the screen itself may have nowhere to go back to.
-    var capturesBack: Bool { settingsSearch || overview || playStationPairing }
 }
 
 /// The button hints of the shell (`hints` in DELOS for Android's `Shell.kt`, the prototype's `updateHints`): by screen and

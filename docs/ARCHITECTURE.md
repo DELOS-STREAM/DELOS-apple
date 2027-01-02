@@ -3143,11 +3143,18 @@ each twice, and folded and measured every text on the main thread, again at ever
   the plates' gradient edge (`GlassDetail.edge`) as a stroke under a gradient mask (`GlidingGlass`, `EnvironmentValues.gliding`); a gradient
   stroke is drawn on the main thread again at every size and place. At rest they are the plain plate.
 - **A row's `FocusItem` is drawn twice in a step on tvOS** (the model's focus, then the system's), its content once (`SettingsRowContent`).
-- **The header and the help stay under the open search** (`EnvironmentValues.covered`: the help rests), and the list goes: with its rows kept
-  too, each frame of the search's own motion cost twice as much. While it is open the settings' focus is `parked`.
-- **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured. It
-  is made ahead once the settings have rested for 0.7 s and again after a change; a search opened before that shows its picker when the index
-  is there, in its final arrangement. A letter then only looks for bytes.
+- **The settings stay under the search, and the search under the settings** (`SettingsWithSearch`, the only view that follows it): opening and
+  closing shows the one and hides the other, in one frame, and the list stands where it was. What is unseen takes no touch and no focus and
+  rests (`EnvironmentValues.covered`), a frame later than it is hidden, for a change of the surroundings is looked at by every element. While
+  the search is open the settings' focus is `parked`. On iPhone Duo only one of the two lists is there, or both would travel with a pose.
+- **The search is made ahead, a little in each frame** (`SettingsSearchBuild`): once the settings have rested for 0.7 s, two keys, then
+  Space, Delete and Clear, then a result at a time, never while the focus or a finger moves. Opened before it is ready, it shows as soon as
+  everything in view is there, whole, and the presses that came meanwhile follow (a Mac makes the rest at once). 0.7 s after it closed it goes
+  back to its start, without a query. Another window size drops the unseen views.
+- **The root does not read the search either**: the top bar (`Navigator.settingsSearch`), the side menu's edge and `ModalFocus` read it in views
+  of their own. Off Apple TV the search's focus is not told to the items around it: nothing there can be reached (`FocusModel.fillsScreen`).
+- **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured,
+  before its views and again after a change. A letter then only looks for bytes.
 - **Only the results around the view exist** (`RowWindow`): those in view and three more on each side, up to six that just left, and three
   around the focused one, since a held arrow runs ahead of the scroll and the controller reaches only rows that are there. `WindowedColumn`
   puts each where it would stand among all of them.
@@ -3157,6 +3164,8 @@ simulator, two interface tests one after the other, the longest frame went from 
 closed and from 93 to 60 in a held scroll. The device's own numbers are still to be measured.
 After an A12 still measured 28 fps in a held scroll (1.7.2, 10702.3), the labels, the plate's edge and the header under the search took the main
 thread's work in the simulator's held scroll from 50 % to 40 %, in the tabs from 42 % to 34 % and as the search closes from 53 % to 37 %.
+With both kept, opening the search draws 4 views instead of some 100 to 190 and its longest turn of the main thread fell from about 145 ms to 28,
+closing from about 105 to 32, the first opening from some 450 to 60 (iPhone simulator, debug build, a loaded Mac).
 
 Every row does something on Apple. Rows Android has with no meaning here are removed, not hidden: auto orientation and
 its resolution swap (the app is landscape only), the trackpad's

@@ -194,6 +194,8 @@ public final class FocusModel {
             }
         }
     }
+    /// A sheet's focus whose sheet hides all of its screen: no item is left that a pointer could reach (``ModalFocus``).
+    @ObservationIgnored var fillsScreen = false
     /// Where the focused item was when it left while the screen was parked (``unregister(_:)``).
     @ObservationIgnored private var departed: CGRect?
     /// The item with the system focus (tvOS), nil: none of this model's.
