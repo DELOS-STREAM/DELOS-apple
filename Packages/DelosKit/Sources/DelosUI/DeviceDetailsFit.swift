@@ -20,8 +20,13 @@ enum DeviceDetailsFit {
         /// `PAGES_SMALL`; owner, 2026-12-15, prototype `build/focus-air-protos/details`, B): Thor's lower screen at 130 %, and a title
         /// too wide for one line.
         case pagesSmall
+        /// ``side`` with lower rows and the value column in the width left (a phone: wide and low; 2027-01-02, the iPhone scrolled).
+        /// Only where it fits: when nothing does, ``pagesSmall`` scrolls.
+        case sideLow
 
-        var pages: Bool { self != .today && self != .side }
+        var pages: Bool { self != .today && !beside }
+        /// The heading beside the table.
+        var beside: Bool { self == .side || self == .sideLow }
     }
 
     /// The title → note gap, and F2's design gaps: heading → table, table → OK.
@@ -33,6 +38,14 @@ enum DeviceDetailsFit {
 
     /// ``Layout/side``: between the heading column and the table; the column is at least this wide (else the title's width).
     static let sideGap = 64.0, headMin = 460.0
+
+    /// ``Layout/sideLow``'s table: the label column, the card's padding, the rows' least height, and how narrow its value column may get.
+    static let lowLabel = 250.0, lowPad = 28.0, lowRow = 58.0, lowValueMin = 400.0
+
+    /// ``Layout/sideLow``'s value column beside a heading [head] wide in an area [area] wide, at most [most].
+    static func lowValue(area: Double, head: Double, most: Double) -> Double {
+        min(max(area - head - sideGap - lowLabel - 2 * lowPad, lowValueMin), most)
+    }
 
     /// ``Layout/pagesFoot``: between the note and OK; the row is at least this wide (else the card's width).
     static let footGap = 48.0, footMin = 700.0
@@ -51,12 +64,12 @@ enum DeviceDetailsFit {
         var height: Double
     }
 
-    /// The first of [needs] that fits an area [width] × [height]; when none does, the last one (nil without any).
+    /// The first of [needs] that fits an area [width] × [height]; when none does, the last stacked one, else the last (nil without any).
     static func choose(_ needs: some Sequence<Need>, width: Double, height: Double) -> Need? {
         var last: Need?
         for need in needs {
             if need.width <= width + 0.01 && need.height <= height + 0.01 { return need }
-            last = need
+            if last == nil || need.layout != .sideLow { last = need }
         }
         return last
     }

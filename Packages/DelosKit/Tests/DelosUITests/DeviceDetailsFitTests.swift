@@ -68,6 +68,10 @@ import Testing
                                 height: title + F.titleNote + note(area) + F.floorHead + pager + F.floorFoot + ok)
             case .pagesFoot: return F.Need(layout: layout, width: max(card, foot), height: title + F.floorHead + pager + F.floorFoot + footLine)
             case .pagesSmall: return F.Need(layout: layout, width: max(card, foot), height: smallTitle + F.floorHead + pager + F.floorFoot + footLine)
+            case .sideLow:
+                let lowCard = 2 * F.lowPad + F.lowLabel + F.lowValue(area: area, head: head, most: value)
+                return F.Need(layout: layout, width: head + F.sideGap + lowCard,
+                              height: max(2 * 8.0 + 7 * F.lowRow + 6, titleLine + F.titleNote + note(head) + F.foot + ok))
             }
         }
     }
@@ -114,7 +118,7 @@ import Testing
             let need = chosen(shape, lang)
             #expect(need.width <= areaWidth(shape) + 0.01, "\(id) \(need.layout) fits across: \(need.width) in \(areaWidth(shape))")
             if F.scrolls(need, height: areaHeight(shape)) {
-                #expect(need.layout == F.Layout.allCases.last, "\(id)")
+                #expect(need.layout == .pagesSmall, "\(id)")
                 #expect(!needs(shape, lang).contains { $0.width <= areaWidth(shape) + 0.01 && $0.height <= areaHeight(shape) + 0.01 },
                         "\(id) scrolls although a layout fits")
             } else if size == 1 {
@@ -127,6 +131,18 @@ import Testing
         } }
         let micro = Self.shape(TestPanels.micro)
         #expect(F.scrolls(chosen(micro), height: areaHeight(micro)))
+    }
+
+    @Test func aPhonePutsTheWholeTableBesideItsHeading() {
+        // Areas under the benchmark's page dots as an iPhone 18 Pro Max (measured), 14 Pro Max and 17 have them: wide and low. They scrolled,
+        // with the title and OK's glow cut off (owner's iPhone, 2027-01-02)
+        for (width, height) in [(1445.0, 468.0), (1400, 449), (1290, 430)] {
+            let value = F.lowValue(area: width, head: F.headMin, most: 620)
+            #expect(value >= F.lowValueMin && F.headMin + F.sideGap + 2 * F.lowPad + F.lowLabel + value <= width, "\(width)")
+            let low = F.Need(layout: .sideLow, width: F.headMin + F.sideGap + 2 * F.lowPad + F.lowLabel + value, height: 2 * 8 + 7 * F.lowRow + 6)
+            let small = F.Need(layout: .pagesSmall, width: 1020, height: 557)
+            #expect(F.choose([small, low], width: width, height: height)?.layout == .sideLow, "\(width) x \(height)")
+        }
     }
 
     @Test func nothingFittingShowsTheLastLayout() {

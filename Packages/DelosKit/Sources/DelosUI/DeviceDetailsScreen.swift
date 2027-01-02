@@ -9,6 +9,8 @@ enum DeviceDetailsTable {
     /// The table's columns on a stage; iPhone Duo's beside its rail and over its fold are narrower, so the whole table stands there without pages.
     struct Columns: Equatable {
         var label = labelColumn, value = valueColumn, pad = cardPaddingX
+        /// The rows' least height.
+        var row = 74.0
 
         init(_ stage: Stage, _ duo: Duo?) {
             if duo != nil, stage.width < Stage.minStageWidth {
@@ -19,6 +21,12 @@ enum DeviceDetailsTable {
             } else {
                 value = DeviceDetailsTable.value(stage)
             }
+        }
+
+        /// ``DeviceDetailsFit/Layout/sideLow``'s, beside a heading [head] wide in an area [area] wide.
+        init(low stage: Stage, area: Double, head: Double) {
+            (label, pad, row) = (DeviceDetailsFit.lowLabel, DeviceDetailsFit.lowPad, DeviceDetailsFit.lowRow)
+            value = DeviceDetailsFit.lowValue(area: area, head: head, most: DeviceDetailsTable.value(stage))
         }
 
         var card: Double { 2 * pad + label + value }
@@ -100,7 +108,7 @@ private struct DetailsRow: View {
                 .frame(width: stage.px(columns.value), alignment: .leading)
         }
         .padding(.vertical, stage.px(8))
-        .frame(minHeight: stage.px(duo?.pose == .tent ? 58 : 74))
+        .frame(minHeight: stage.px(duo?.pose == .tent ? 58 : columns.row))
         .accessibilityElement(children: .combine)
     }
 
@@ -122,18 +130,18 @@ private struct DetailsRowLine: View {
 
 extension View {
     /// The result's glass card around the table or the pager (`detailsCard`).
-    fileprivate func detailsCard() -> some View { modifier(DetailsCard()) }
+    fileprivate func detailsCard(_ columns: DeviceDetailsTable.Columns) -> some View { modifier(DetailsCard(pad: columns.pad)) }
 }
 
 private struct DetailsCard: ViewModifier {
-    @Environment(\.duo) private var duo
+    let pad: Double
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
         content
-            .padding(.horizontal, stage.px(DeviceDetailsTable.Columns(stage, duo).pad))
+            .padding(.horizontal, stage.px(pad))
             .padding(.vertical, stage.px(DeviceDetailsTable.cardPaddingY))
             .background {
                 DuoSurface {
@@ -148,18 +156,16 @@ private struct DetailsCard: ViewModifier {
 /// The [rows] in the benchmark result's glass table (`DetailsTable`).
 private struct DetailsTable: View {
     let rows: [(row: DeviceDetails.Row, value: String)]
-    @Environment(\.stage) private var stage
-    @Environment(\.duo) private var duo
+    let columns: DeviceDetailsTable.Columns
 
     var body: some View {
-        let columns = DeviceDetailsTable.Columns(stage, duo)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, entry in
                 if index > 0 { DetailsRowLine(row: entry.row, columns: columns) }
                 DetailsRow(row: entry.row, text: entry.value, columns: columns)
             }
         }
-        .detailsCard()
+        .detailsCard(columns)
     }
 }
 
@@ -221,7 +227,7 @@ private struct DetailsPagerCard: View, Animatable {
             .frame(width: stage.px(width), alignment: .topLeading)
             .pagerClip(turn)
         }
-        .detailsCard()
+        .detailsCard(columns)
     }
 }
 
@@ -283,6 +289,8 @@ struct DeviceDetailsPage: View {
                                 // OK's focus ring keeps the focus air from the scroll's cut edges (L13)
                                 .padding(.vertical, stage.px(parts.reach + FocusSpacing.air))
                                 .frame(maxWidth: .infinity)
+                                // In the dissolve's layer glass sees no backdrop: it blurred the page's own texts into blotches
+                                .environment(\.glassFlat, true)
                                 .edgeDissolveItem(room: EdgeDissolve.focusRoom)
                         }
                         .focusable(false)
@@ -312,6 +320,7 @@ struct DeviceDetailsPage: View {
                     }
                 }
                 .hidden()
+                .environment(\.glassFlat, true)
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
                 .environment(\.duoScene, nil)
@@ -360,6 +369,7 @@ private struct DetailsLayout: View {
     let focus: FocusModel?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.duo) private var duo
 
     private var measuring: Bool { focus == nil }
     private func entrance(_ index: Int) -> Int? { measuring ? nil : parts.first + index }
@@ -378,7 +388,7 @@ private struct DetailsLayout: View {
                 ok.padding(.top, stage.px(foot))
             }
             .frame(minHeight: fillHeight.map { stage.px($0) })
-        case .side:
+        case .side, .sideLow:
             // The heading as a start-aligned column (the note wrapping in it, OK under it) left of the unchanged table, centred on
             // each other
             HStack(alignment: .center, spacing: stage.px(DeviceDetailsFit.sideGap)) {
@@ -466,7 +476,7 @@ private struct DetailsLayout: View {
             if layout.pages {
                 DetailsPager(rows: parts.rows, page: page, onPage: measuring ? nil : onPage).duoTravel("table", look: stage.width, surface: true)
             } else {
-                DetailsTable(rows: parts.rows)
+                DetailsTable(rows: parts.rows, columns: layout == .sideLow ? .init(low: stage, area: parts.areaWidth, head: parts.headWidth) : .init(stage, duo))
             }
         }
         .staggerEntrance(index: entrance(2), base: 0, step: DeviceDetailsPage.entranceStep)

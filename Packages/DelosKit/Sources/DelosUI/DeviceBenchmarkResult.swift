@@ -137,6 +137,8 @@ struct DeviceBenchmarkResultSlide: View {
                                 // Run again's focus ring keeps the focus air from the scroll's cut edges (L13)
                                 .padding(.vertical, stage.px(FocusSpacing.pillReach() + FocusSpacing.air))
                                 .frame(width: proxy.size.width)
+                                // In the dissolve's layer glass sees no backdrop: it blurred the page's own texts into blotches
+                                .environment(\.glassFlat, true)
                                 .edgeDissolveItem(room: EdgeDissolve.focusRoom)
                         }
                         .focusable(false)
@@ -154,6 +156,7 @@ struct DeviceBenchmarkResultSlide: View {
             .background(alignment: .topLeading) {
                 measuring(fits, groups: groupHeights, texts: texts, noteMax: noteMax, frameRates: frameRates, table: table, range: range, heat: heat)
                     .hidden()
+                    .environment(\.glassFlat, true)
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
             }
@@ -297,17 +300,17 @@ private struct ResultLayout: View {
     private var switchInHeadingRow: Bool { layout == .a1 || layout == .a2 }
 
     var body: some View {
-        if layout == .w {
+        if layout.sideBySide {
             HStack(alignment: .center, spacing: stage.px(BenchmarkResultFit.splitGap)) {
                 VStack(alignment: .leading, spacing: 0) {
-                    heading(start: true, withSwitch: false)
+                    heading(start: true, withSwitch: false, small: layout == .w2A, note: layout == .w)
                     Color.clear.frame(height: stage.px(BenchmarkResultFit.splitStack))
                     again
                 }
                 VStack(spacing: 0) {
                     resultTable
                     Color.clear.frame(height: stage.px(BenchmarkResultFit.heatGap))
-                    heatLine
+                    if layout == .w2A { footStack(texts.budget) } else { heatLine }
                 }
             }
             .frame(maxWidth: measuring ? nil : .infinity, minHeight: slideHeight.map { stage.px($0) })

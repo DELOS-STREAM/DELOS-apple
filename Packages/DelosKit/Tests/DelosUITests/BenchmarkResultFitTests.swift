@@ -50,6 +50,8 @@ import Testing
                                      height: small + F.titleNote + note + F.noteTabs + tabs + pagerCard + pill + floors)
             case .p2A2: return F.Need(fit: fit, width: max(tabsWidth, t, budgetWidth + F.footGap + pillWidth),
                                       height: small + F.noteTabs + tabs + pagerCard + stacked + floors)
+            case .w2A: return F.Need(fit: fit, width: max(tabsWidth, 540 * k) + F.splitGap + t,
+                                     height: max(small + F.noteTabs + tabs + F.splitStack + pill, pagerCard + F.heatGap + note + F.footStack + heat))
             case .c2:
                 let body = F.minBody(groups)
                 return F.Need(fit: fit, width: max(tabsWidth, t), height: head + 16 + 58 + 1 + body + 16 + F.heatGap + heat + pill + floors,
@@ -110,6 +112,19 @@ import Testing
         // The lowest stages do
         let micro = TestPanels.micro.stage()
         #expect(F.scrolls(choose(micro.width, micro.height), height: area(micro.width, micro.height).1))
+    }
+
+    @Test func aPhonePutsThePagerBesideTheHeading() {
+        // Too low for 1C and the stacked pager, wide enough for the heading beside the pager (the owner's iPhone 14 Pro Max scrolled,
+        // 2027-01-02)
+        func need(_ layout: F.Layout, _ width: Double, _ height: Double) -> F.Need {
+            F.Need(fit: F.Fit(layout: layout, first: 0, column: 0, padding: 0), width: width, height: height)
+        }
+        let needs = [need(.p1C, 1340, 455), need(.p2A, 650, 538), need(.p2A2, 641, 498), need(.w2A, 1243, 331), need(.c2, 1016, 600)]
+        #expect(F.choose(needs, width: 1400, height: 449)?.fit.layout == .w2A)
+        #expect(F.choose(needs, width: 1445, height: 468)?.fit.layout == .p1C)
+        // Where nothing fits it is never the one that scrolls
+        #expect(F.choose(needs, width: 1150, height: 300)?.fit.layout.sideBySide == false)
     }
 
     @Test func thorsLowerScreenPagesTheSizes() {

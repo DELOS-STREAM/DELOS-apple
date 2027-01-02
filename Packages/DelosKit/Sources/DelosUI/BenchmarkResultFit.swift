@@ -32,6 +32,9 @@ enum BenchmarkResultFit {
         case p2A
         /// 2A without the note: the time a frame has and the screen's refresh rate stacked over the heat line beside Run again.
         case p2A2
+        /// 2A's pager beside the heading (a phone: wide and low; 2027-01-02, the iPhone scrolled): the small title, the frame rates and Run
+        /// again on the left, the pager card with the short note and the heat line under it on the right.
+        case w2A
         /// The last resort (owner, 2026-12-14; prototype `c.html`, C2): no size column, each size a group (its size and tag on a line,
         /// its three E1 cells under it), the tool headings fixed on top and the groups scrolling inside the card, which takes the
         /// height left (whole groups and a peek of the next under a fade); D-pad ↑ / ↓ from Run again scroll the groups.
@@ -39,8 +42,11 @@ enum BenchmarkResultFit {
 
         var oneRange: Bool { self == .a1 || self == .a2 || self == .a3 }
 
-        /// The layouts that show one size per page (``p2A``, ``p2A2``).
-        var pager: Bool { self == .p2A || self == .p2A2 }
+        /// The layouts that show one size per page (``p2A``, ``p2A2``, ``w2A``).
+        var pager: Bool { self == .p2A || self == .p2A2 || self == .w2A }
+
+        /// The layouts side by side: the heading and Run again on the left, the table on the right.
+        var sideBySide: Bool { self == .w || self == .w2A }
     }
 
     /// The page dots above the slides and their gap to the slide: the slide's area is the content area less these.
@@ -130,7 +136,7 @@ enum BenchmarkResultFit {
         case .p1C:
             return Fit(layout: layout, first: max(wideFirst, cells.sizeColumn + columnAir),
                        column: max(wideColumn, (cells.bothCell ?? cells.oneCell) + columnAir), padding: widePadding)
-        case .p2A, .p2A2:
+        case .p2A, .p2A2, .w2A:
             let ranges = cells.bothCell != nil ? 2 : 1
             let page = max(Double(ranges) * (cells.oneCell + columnAir), cells.sizeLine + columnAir)
             return Fit(layout: layout, first: cells.fixedColumn + columnAir, column: page / Double(ranges), padding: pagerPadding,
@@ -163,7 +169,8 @@ enum BenchmarkResultFit {
         if let a3 = tried.first(where: { $0.fit.layout == .a3 && $0.height <= height }) { return a3 }
         if let c2 = tried.first(where: { $0.fit.layout == .c2 && $0.height - $0.give <= height }) { return c2 }
         func excess(_ need: Need) -> Double { max((need.width - width) / 2, need.height - need.give - height) }
-        return tried.reduce(nil as Need?) { best, need in best.map { excess(need) < excess($0) ? need : $0 } ?? need }
+        // Side by side only where it fits
+        return tried.filter { !$0.fit.layout.sideBySide }.reduce(nil as Need?) { best, need in best.map { excess(need) < excess($0) ? need : $0 } ?? need }
     }
 
     /// Whether the chosen [need] scrolls in a slide [height] high: only when no layout fits, its height (C2 with its body given up)
