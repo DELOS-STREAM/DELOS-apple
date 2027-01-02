@@ -144,9 +144,9 @@ public final class FocusModel {
     public private(set) var focused: AnyHashable?
     /// The frames as registered: global points, or the content space of the anchored row the item is in (``spaces``).
     @ObservationIgnored private var placed: [AnyHashable: CGRect] = [:]
-    /// The anchored row of each item that registers in its row's content space (``RowAnchor/origin``): its frame does not
-    /// change while the row scrolls, so the row's items report nothing per frame of a glide (#102).
-    @ObservationIgnored private var spaces: [AnyHashable: RowAnchor] = [:]
+    /// The anchored row or the settings list of each item that registers in its content space (``FocusSpace/origin``): its frame does not
+    /// change while the content scrolls, so the items report nothing per frame of a glide (#102) or of a finger's scroll.
+    @ObservationIgnored private var spaces: [AnyHashable: any FocusSpace] = [:]
     @ObservationIgnored private var actions: [AnyHashable: @MainActor () -> Void] = [:]
     @ObservationIgnored private var moves: [AnyHashable: [FocusDirection: AnyHashable]] = [:]
     /// Moves set apart from the items' own (``link(_:_:to:)``).
@@ -170,7 +170,7 @@ public final class FocusModel {
 
     /// All that one drawing of an item registered: when another drawing of it leaves, this one counts whole, not its frame alone.
     private struct Drawing {
-        var frame: CGRect, clip: CGRect?, row: RowAnchor?
+        var frame: CGRect, clip: CGRect?, row: (any FocusSpace)?
         var moves: [FocusDirection: AnyHashable], menu: (@MainActor () -> ContextMenu?)?, cue: Cue?
         var action: @MainActor () -> Void
     }
@@ -336,10 +336,10 @@ public final class FocusModel {
     ///   - moves: where a direction leads from this item instead of the nearest item that way (a grid whose rows
     ///     continue in the next row).
     ///   - menu: the item's context menu, built when it opens.
-    ///   - row: the anchored row whose content space [frame] is in (its viewport is the clip); nil: [frame] is global.
+    ///   - row: the anchored row or the list whose content space [frame] is in (its viewport is the clip); nil: [frame] is global.
     func register(
         _ id: AnyHashable, frame: CGRect, moves: [FocusDirection: AnyHashable] = [:], menu: (@MainActor () -> ContextMenu?)? = nil,
-        cue: Cue? = .select, clip: CGRect? = nil, owner: ObjectIdentifier? = nil, row: RowAnchor? = nil,
+        cue: Cue? = .select, clip: CGRect? = nil, owner: ObjectIdentifier? = nil, row: (any FocusSpace)? = nil,
         action: @escaping @MainActor () -> Void
     ) {
         if let owner { owners[id, default: [:]][owner] = Drawing(frame: frame, clip: clip, row: row, moves: moves, menu: menu, cue: cue, action: action) }
@@ -350,6 +350,7 @@ public final class FocusModel {
         self.moves[id] = moves
         menus[id] = menu
         placedClips[id] = clip
+        row?.placed(id, frame)
         if watchingForFirst, let first = fallback(near: nil) {
             move(to: first)
         } else if focused == nil {
@@ -448,7 +449,7 @@ public final class FocusModel {
     private var clips: [AnyHashable: CGRect] {
         guard !spaces.isEmpty else { return placedClips }
         var clips = placedClips
-        for (id, row) in spaces { clips[id] = row.glide.viewport }
+        for (id, row) in spaces { clips[id] = row.viewport }
         return clips
     }
 
@@ -713,11 +714,11 @@ struct FocusScroll<Content: View>: View {
                     }
                 }
                 // The scroll view goes no further than its last layout allowed: once a narrower one allows more, the item comes to the middle
-                .onScrollGeometryChange(for: GlideGeometry.self) { GlideGeometry($0, axis: axis) } action: { old, now in
-                    guard anchor == nil, DuoDevice.shared.settling, now.maxOffset > old.maxOffset + 1, let middle = reveal.middle else { return }
-                    let room = middle.content - now.maxOffset
-                    let target = min(max(middle.item - room / 2, 0), now.maxOffset)
-                    if abs(target - now.offset) > 1 { glide.turn(to: target) }
+                .onScrollGeometryChange(for: Double.self) { [axis] in GlideGeometry($0, axis: axis).maxOffset } action: { old, now in
+                    guard anchor == nil, DuoDevice.shared.settling, now > old + 1, let middle = reveal.middle else { return }
+                    let room = middle.content - now
+                    let target = min(max(middle.item - room / 2, 0), now)
+                    if abs(target - glide.geometry.offset) > 1 { glide.turn(to: target) }
                 }
                 .onChange(of: anchor, initial: true) { _, now in reveal.anchor = now }
                 .onAppear {
@@ -843,6 +844,8 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     @Environment(\.modalFocus) private var modalFocus
     /// The anchored row the item sits in (a long press opens its menu where the item comes to rest).
     @Environment(\.anchoredRow) private var anchoredRow
+    /// The settings list the item is a row of.
+    @Environment(\.settingsRowFrames) private var list
     @Environment(\.focusPlace) private var place
     @State private var activation = PendingFocusActivation()
     /// This drawing of the item in the model's registry (``FocusModel/unregister(_:owner:)``).
@@ -851,6 +854,9 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     /// A layer or the side menu is open and it is not this item's: the item cannot take the focus (tvOS: the system
     /// focus; elsewhere the pointer's hover).
     private var blocked: Bool { modalFocus != nil && modalFocus !== model }
+
+    /// The content the item's frame is registered in; nil: global points.
+    private var space: (any FocusSpace)? { anchoredRow ?? list }
 
     /// - Parameters:
     ///   - moves: where a direction leads from this item instead of the nearest item that way (iPhone, iPad and Mac;
@@ -998,9 +1004,9 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             .pressLook(pressed)
             // The frames and actions are registered as on the other platforms: a context menu is placed beside its
             // item, and the root's commands (Play/Pause, a controller's X) open the focused item's menu
-            .modifier(FocusFrameReport(row: anchoredRow, place: place) { geometry in
+            .modifier(FocusFrameReport(row: space, place: place) { geometry in
                 model.register(AnyHashable(id), frame: geometry.frame, moves: moves, menu: menu, cue: clickCue, clip: geometry.clip,
-                               owner: ObjectIdentifier(owner), row: anchoredRow, action: pressAction)
+                               owner: ObjectIdentifier(owner), row: space, action: pressAction)
             })
             .onDisappear { activation.cancel(); model.unregister(AnyHashable(id), owner: ObjectIdentifier(owner)) }
             .focusable(!blocked)
@@ -1063,13 +1069,13 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             // Every item's press, the same squeeze whatever its own focus look (docs/ARCHITECTURE.md, "Press and hover")
             .pressLook(pressed)
             // In a scroll view's faded edge the item dissolves (``EdgeDissolve``)
-            .edgeDissolveItem(room: EdgeDissolve.focusRoom)
+            .edgeDissolveItem(room: EdgeDissolve.focusRoom, sight: list?.sight(AnyHashable(id)))
             // In an anchored row the frame is the row content's (``RowAnchor/content()``): it does not move while the row glides.
             // A global frame here made every cover of the dashboard report on every frame of a glide, and SwiftUI's graph took
             // the whole main thread (#102: the row stuttered on the Mac only while it scrolled)
-            .modifier(FocusFrameReport(row: anchoredRow, place: place) { geometry in
+            .modifier(FocusFrameReport(row: space, place: place) { geometry in
                 model.register(AnyHashable(id), frame: geometry.frame, moves: moves, menu: menu, cue: clickCue, clip: geometry.clip,
-                               owner: ObjectIdentifier(owner), row: anchoredRow, action: pressAction)
+                               owner: ObjectIdentifier(owner), row: space, action: pressAction)
             })
             .onDisappear { activation.cancel(); model.unregister(AnyHashable(id), owner: ObjectIdentifier(owner)) }
             .contentShape(Rectangle())
@@ -1185,7 +1191,7 @@ extension EnvironmentValues {
 /// Reports a ``FocusItem``'s frame when it changes: [place] in its anchored row's content space when the row knows it, else
 /// read in that space ([row]; the row's viewport is the clip), else global points with the nearest scroll viewport.
 private struct FocusFrameReport: ViewModifier {
-    let row: RowAnchor?
+    let row: (any FocusSpace)?
     let place: CGRect?
     let report: (FocusItemGeometry) -> Void
     /// Where its row shows the item, when that is not at its place (``ScrollSpot/restShift``).

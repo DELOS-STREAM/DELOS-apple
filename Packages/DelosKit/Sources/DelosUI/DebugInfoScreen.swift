@@ -39,7 +39,9 @@ struct DebugInfoScreen: View {
     @State private var displays = DisplayFacts.all()
     @State private var rendererPreference = RendererChoice.read()
     @State private var rendererPopup: RowPopupState?
-    @State private var rendererRowFrame = CGRect.zero
+    /// Where the renderer's row went while its popover is open; nil: nowhere yet.
+    @State private var rendererRowFrame: CGRect?
+    @State private var screenPlace = ScreenPlace()
     private static let rendererSpace = "debug-info-renderer"
 
     init(profileID: String, focus: FocusModel, navigator: Navigator, feedback: Feedback?, actions: ShellActions,
@@ -72,10 +74,11 @@ struct DebugInfoScreen: View {
             .overlay {
                 if let popup = rendererPopup {
                     RowPopover(row: rendererPreference.row.settingRow, kind: popup.kind, focus: popup.focus,
-                               anchor: rendererRowFrame, slider: popup.slider, onPick: pickRenderer, onClose: closeRendererPopup)
+                               anchor: rendererRowFrame ?? screenPlace.frame(RendererChoice.rowID, focus) ?? .zero, slider: popup.slider, onPick: pickRenderer, onClose: closeRendererPopup)
                 }
             }
             .coordinateSpace(.named(Self.rendererSpace))
+            .tells(screenPlace)
             .wavesStill(under: rendererPopup != nil)
             .screenModal(rendererPopup?.focus)
             .onAppear {
@@ -227,6 +230,7 @@ struct DebugInfoScreen: View {
         switch row.id {
         case RendererChoice.rowID:
             feedback?.play(.open)
+            rendererRowFrame = nil
             rendererPopup = RowPopupState.open(row.settingRow) { _ in }
         case "diag_copy": copySummary()
         case "osc_preview": go { navigator.push(.oscPreview) }
@@ -418,12 +422,6 @@ struct DebugInfoScreen: View {
                             })
                     }
                     .id(row.id)
-                    .reportsRowFrame(row.id)
-                    .onGeometryChange(for: CGRect.self) { proxy in
-                        row.id == RendererChoice.rowID ? proxy.frame(in: .named(Self.rendererSpace)) : .zero
-                    } action: { frame in
-                        if row.id == RendererChoice.rowID { rendererRowFrame = frame }
-                    }
                 }
             }
             .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
@@ -436,7 +434,10 @@ struct DebugInfoScreen: View {
             .padding(.top, stage.px(14))
             .padding(.bottom, stage.px(140))
             .focusDrivenScroll()
-            .coordinateSpace(.named(SettingsListScroll.contentSpace))
+            .background(alignment: .topLeading) {
+                if rendererPopup != nil { FollowedRow(id: RendererChoice.rowID, space: Self.rendererSpace, stands: screenPlace.frame(RendererChoice.rowID, focus)) { rendererRowFrame = $0 } }
+            }
+            .settingsListContent()
             .duoRoom(SettingsListScroll.room)
             .entranceScope()
         }

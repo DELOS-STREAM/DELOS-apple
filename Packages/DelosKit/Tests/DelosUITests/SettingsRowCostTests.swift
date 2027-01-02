@@ -23,7 +23,7 @@ extension CountedDrawing {
                         SettingsListRow(row: row, index: index, focus: focus, actions: actions).equatable().id(row.id).rowPlace(row, stage)
                     }
                 }
-                .coordinateSpace(.named(SettingsListScroll.contentSpace))
+                .settingsListContent()
                 .entranceScope(anchored: true)
                 .rowStack(rows, width: nil)
             }
@@ -79,6 +79,35 @@ extension CountedDrawing {
         }
         await host.until { !asked.widths.isEmpty }
         #expect(Set(asked.widths) == [600], "\(asked.widths)")
+    }
+
+    /// A finger's scroll tells SwiftUI's graph nothing of the rows: they stand where they are in the content, and where that is on the screen is
+    /// worked out when somebody asks.
+    @Test func aScrollReportsNoRowAndTheFramesFollowIt() async throws {
+        let growing = Growing(), focus = FocusModel(initial: "row-0"), fixture = ShellFixture()
+        growing.built = Self.rows.count
+        let host = ScreenHost(size: CGSize(width: 932, height: 430)) {
+            fixture.environment(Growth(growing: growing, rows: Self.rows, focus: focus, actions: SettingsRowActions()))
+        }
+        await host.until { focus.registeredFrames.count == Self.rows.count }
+        let page = try #require(host.page), before = focus.registeredFrames
+        BodyCount.start(of: focus)
+        defer { BodyCount.stop() }
+        page.scroll(down: 200)
+        var turns = 0
+        await host.until { turns += 1; return turns > 10 }
+        #expect(BodyCount.take().isEmpty)
+        for (id, frame) in focus.registeredFrames {
+            #expect(abs(frame.minY - (before[id]?.minY ?? 0) + 200) < 0.5, "\(id)")
+            #expect(frame.minX == before[id]?.minX)
+        }
+        #expect(focus.registeredClips["row-0"]?.height == 430)
+    }
+
+    @Test func onlyRowsNearAFadedEdgeFollowTheScroll() {
+        func near(_ y: Double) -> Bool { SettingsRowFrames.near(CGRect(x: 0, y: y, width: 600, height: 80), offset: 2000, viewport: 1000, fade: 60) }
+        // Far over the list, coming in at its top, in its middle, at its end, far under it
+        #expect([near(1500), near(1900), near(2000), near(2460), near(2900), near(3100), near(3300)] == [false, true, true, false, true, true, false])
     }
 }
 }

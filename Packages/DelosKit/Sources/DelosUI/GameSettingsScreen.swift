@@ -31,7 +31,9 @@ struct GameSettingsScreen: View {
     @Environment(HostStore.self) private var hosts
     @State private var model: GameSettingsModel
     @State private var popup: RowPopupState?
-    @State private var rowFrames: [String: CGRect] = [:]
+    /// Where the popover's row went while it is open; nil: nowhere yet.
+    @State private var popupFrame: CGRect?
+    @State private var screenPlace = ScreenPlace()
     /// The row last focused, which Reset all gives the focus back to.
     @State private var lastRow: String?
     /// The compact help dock's laid-out height (points; 0 before it is laid out): the list ends over it.
@@ -181,7 +183,7 @@ struct GameSettingsScreen: View {
                 .padding(.top, stage.px(listTop))
                 if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                     RowPopover(
-                        row: row, kind: popup.kind, focus: popup.focus, anchor: rowFrames[row.id] ?? .zero, slider: popup.slider,
+                        row: row, kind: popup.kind, focus: popup.focus, anchor: popupFrame ?? screenPlace.frame(row.id, focus) ?? .zero, slider: popup.slider,
                         onPick: { index in pick(row.id, index) },
                         onReset: model.isCustom(row.id) ? { @MainActor in resetFromPopup(row.id) } : nil, onClose: { closePopup() })
                 }
@@ -191,6 +193,7 @@ struct GameSettingsScreen: View {
         }
         .erased()
         .coordinateSpace(.named(Self.space))
+        .tells(screenPlace)
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of the app's settings are measured in the background
         .task(id: model.form.gpuSize) { await GpuFitRunner.shared.measure(model.form.gpuSize) }
         // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; GameSettingsScreen.kt:211-212)
@@ -315,8 +318,6 @@ struct GameSettingsScreen: View {
                     }
                     .accessibilityStepper(row.adjustable) { direction in steppedByTouch(row, direction) }
                     .id(row.id)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frame in DuoMotion.glide { rowFrames[row.id] = frame } }
-                    .reportsRowFrame(row.id)
                     .rowPlace(row, stage)
                 }
             }
@@ -324,7 +325,10 @@ struct GameSettingsScreen: View {
             .padding(.top, stage.px(stage.duo == nil ? GameSettingsLayout.innerTop(stage.compact) : SettingsRowsRoom.top))
             .padding(.bottom, stage.px(SettingsRowsRoom.bottom))
             .focusDrivenScroll()
-            .coordinateSpace(.named(SettingsListScroll.contentSpace))
+            .background(alignment: .topLeading) {
+                if let popup { FollowedRow(id: popup.id, space: Self.space, stands: screenPlace.frame(popup.id, focus)) { frame in DuoMotion.glide { popupFrame = frame } } }
+            }
+            .settingsListContent()
             // A tab that is switched starts a new entrance
             .entranceScope()
             // Inside the tab's identity: the rows of the tab before never hear how the new ones stand
@@ -464,6 +468,7 @@ struct GameSettingsScreen: View {
             activate(row)
         case .pick, .adjust:
             actions.feedback?.play(.menuOpen)
+            popupFrame = nil
             popup = RowPopupState.open(row) { value in model.slide(row.id, to: value) }
         case .error:
             actions.feedback?.play(.error)
@@ -490,6 +495,7 @@ struct GameSettingsScreen: View {
     }
 
     private func openPopup(_ row: SettingRow) {
+        popupFrame = nil
         popup = RowPopupState.open(row) { value in model.slide(row.id, to: value) }
     }
 

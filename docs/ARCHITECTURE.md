@@ -3053,7 +3053,7 @@ between tabs. Rows are Android's: icon, name, value, the cost chips (GPU, latenc
 (`SettingImpact`, and their legend in the panel), a switch whose knob springs over 420 ms, a slider that fills in 160 ms and
 whose knob grows by 18 % inside a halo, one plate behind the focused row whose glow is clipped outside it (`PlateGlow`: blur
 50, offset 20, spread -24), and an entrance staggered per tab. On iPhone, iPad and Apple TV a tab's list is made over a few
-frames (`PacedRows`: four rows in the frame it appears in, two more in each frame after it, the focused row always), so a tab
+frames (`PacedRows`: four rows in the frame it appears in, one more in each frame after it, the focused row always), so a tab
 switch never makes and lays out a whole list in one frame (the Controls tab took 140 to 155 ms on an iPad Pro); its rows keep
 their entrance times however late they are made (`entranceScope(anchored:)`), and a row (`SettingsListRow`) is drawn again
 only when it changes, not at every drawing of the screen. Y, or the Search button (a glass circle on a compact stage),
@@ -3081,7 +3081,7 @@ each twice, and folded and measured every text on the main thread, again at ever
   own flag on every platform. The hint bar follows the focus, so the root holds it in `OwnReads` and reads `Navigator.chrome` (what is open on
   the screen), never `screenHints`. A step draws the row that loses the focus, the row that gains it and the help.
 - **Rows are made once per change.** `SettingsRowSource` is everything they are made from, as one value; `SettingsRowCache` keeps each tab's
-  rows while it is the same. A list that is still growing (`PacedRows`) draws itself, not the header and the help.
+  rows while it is the same. A list that is still growing (`PacedRows`) draws its rows alone: nothing around them, so no text in them is worked out again.
 - **How a narrow list stands is worked out before its rows are drawn** (`RowStack`, DELOS-apple#88). With the help beside a compact list
   every value row stacks (the value in a pill under its name) while any of them does not fit on one line. `View.rowStack` decides it once
   for a tab from all its rows, the advanced ones too, the width `SettingsFit.rowWidth` gives them and the widths of their texts
@@ -3089,9 +3089,16 @@ each twice, and folded and measured every text on the main thread, again at ever
   the rows, the stage or the language change. A list that grows never changes its arrangement. Before, each row drew hidden copies of its
   name and its value, wrote three widths into its state, and the whole list was built again once one row had to stack. What a row's name
   or value is drawn with has to be counted in `RowWidths` too: `RowStackTests` compares both for every row of every side.
-- **What changes at every frame of a scroll is not view state**: the rows' frames, the scroll metrics. The glide itself still sets the
-  SwiftUI `ScrollPosition`: moving the platform scroll view (`ScrollGlide.native`) took a third off the main thread's work in a held
-  scroll, but on tvOS the system's focus engine scrolls that view too, and the list could come to rest with the focused row out of view.
+- **A finger's scroll is nobody's news** (`SettingsRowFrames`). UIKit scrolls the list by itself; what hears of it at every frame costs the frame.
+  - A row registers its frame in the list's content (`FocusSpace`, as an anchored row's items do), once for each layout. Where it is on the screen is
+    worked out when a step of the focus, a menu or a popover asks (`FocusModel.frameNow`): from the scroll view's own offset (`ScrollGlide.asks`).
+  - A popover follows its row through one reader that exists while it is open (`FollowedRow`).
+  - Every 30 points the list looks which rows are in or beside a faded edge (`DissolveSight`); only their dissolve reads its place. The others are idle.
+  - Where iPhone Duo's focused row opens (`DuoRows`), the rows' layout moves the scroll and still hears of each frame.
+  - A glide moves the platform scroll view (`ScrollGlide.native`), which takes a third off the main thread's work in a held scroll. Not on tvOS: the
+    system's focus engine scrolls that view too, and the list could come to rest with the focused row out of view.
+- **The stacks around the list do not ask it** (`SettingsListRoom`): a stack asks a scroll view for its size at several widths, and every row was laid
+  out at each of them, again for every row that a growing list got.
 - **A label that fits is a text alone** (`MarqueeLabel`, `ViewThatFits`): the track of a scrolling label (a clock, a mask, an effect layer, three
   geometry readers) exists only where the text overflows. Two of them in every row were worked out again at every frame of a scroll.
 - **What glides is not drawn by Core Graphics**: on an Apple TV with plates the focus plate on its way and the help panel in a tab's turn draw
@@ -3271,7 +3278,7 @@ left over 28 px only while the text is moved away from its start. A text that st
 its start again. Fitting, unfocused and reduced-motion labels have no active marquee clock. `AutoScrollingHelp`
 restarts on the selected help's identity or viewport size, waits 3 s, travels at 20 stage pixels per second (1–120 s
 per leg), pauses 2.5 s
-at the bottom and returns. Reduced motion leaves help still and touch-scrollable. The reading task is cancelled
+at the bottom and returns. Where it stands is no view state: no frame of the travel draws the help. Reduced motion leaves help still and touch-scrollable. The reading task is cancelled
 when selection, size, motion preference or view lifetime changes. `PolishMotionTests` covers the motion arithmetic,
 plate target, session memory, and localized announcement text/priority.
 
@@ -4051,7 +4058,8 @@ overview's page and pictures fading into the page (the per-game banner) keep the
 
 A layer effect cannot draw a scroll view (AppKit and UIKit draw it) nor a long scroll content (more than a GPU texture), so
 `scrollEdgeFade` hands the fade to its content (`EnvironmentValues.scrollDissolve`) and each item dissolves itself where it
-lies in a strip: every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`), and content that is
+lies in a strip: every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`; a settings row only while its
+list says that it is near one, `DissolveSight`), and content that is
 not focusable by `edgeDissolveItem` (section headings, help text, the PIN step, benchmark rows); a `FocusScroll` dissolves its
 short content as one (the artwork grid, which may be long, per tile), and a `TabRow` its tabs with the selected tab's pill (touch
 tabs are plain buttons, no `FocusItem`). Whatever is visible in a dissolving scroll view and is no dissolve item only fades, never

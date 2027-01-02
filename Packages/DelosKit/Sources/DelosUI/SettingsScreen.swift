@@ -57,8 +57,9 @@ struct SettingsScreen: View {
     @State private var rowActions = SettingsRowActions()
     /// The popover that is open on a row (its options, or its slider), and the focus inside the options.
     @State private var popup: RowPopupState?
-    /// Where the popover's row went since it opened (the list may still glide); nil: where it was (``SettingsRowActions/frames``).
+    /// Where the popover's row went since it opened (the list may still glide); nil: where it was.
     @State private var popupFrame: CGRect?
+    @State private var screenPlace = ScreenPlace()
     /// A row of the search to bring into view once its tab is laid out.
     @State private var reveal: String?
     /// The focus of the search while it is open, and the search (its index is made ahead while the settings rest).
@@ -260,6 +261,7 @@ struct SettingsScreen: View {
             await search.prepare(.init(source: .settings(source), sizes: SettingsSearchView.sizes(stage)), urgent: searchFocus != nil)
         }
         .coordinateSpace(.named(Self.space))
+        .tells(screenPlace)
         // The rows cannot take the system focus (tvOS) while the list of values or the search is open
         .wavesStill(under: popup != nil)
         .screenModal(searchFocus ?? popup?.focus)
@@ -466,7 +468,7 @@ struct SettingsScreen: View {
             }
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
-                    row: row, kind: popup.kind, focus: popup.focus, anchor: popupFrame ?? rowActions.frames[row.id] ?? .zero, slider: popup.slider, list: popup.list,
+                    row: row, kind: popup.kind, focus: popup.focus, anchor: popupFrame ?? screenPlace.frame(row.id, focus) ?? .zero, slider: popup.slider, list: popup.list,
                     onPick: { index in pick(row.id, index) }, onClose: closePopup)
             }
         }
@@ -518,7 +520,6 @@ struct SettingsScreen: View {
         rowActions.tap = tapped
         rowActions.slide = slide
         rowActions.step = steppedByTouch
-        rowActions.moved = { id, frame in if id == popup?.id { DuoMotion.glide { popupFrame = frame } } }
         return ScrollView(.vertical, showsIndicators: false) {
             SettingsRows(rows: rows, focus: focus) {
                 // The first rows now, the rest over the next frames (``PacedRows``). On their own: a row that is added draws nothing around
@@ -538,7 +539,10 @@ struct SettingsScreen: View {
             .onGeometryChange(for: Double.self) { [k = stage.scale] in $0.size.height / k } action: { if duo?.pose == .tall { listHeight = $0 } }
             .padding(.bottom, stage.px(SettingsRowsRoom.bottom))
             .focusDrivenScroll()
-            .coordinateSpace(.named(SettingsListScroll.contentSpace))
+            .background(alignment: .topLeading) {
+                if let popup { FollowedRow(id: popup.id, space: Self.space, stands: screenPlace.frame(popup.id, focus)) { frame in DuoMotion.glide { popupFrame = frame } } }
+            }
+            .settingsListContent()
             // A tab that is switched starts a new entrance (`rememberEntranceStagger(tab)`), its rows at their places' times
             // however many frames they are built after the list (``PacedRows``)
             .entranceScope(anchored: true)
@@ -1086,16 +1090,6 @@ final class SettingsRowActions {
     var tap: (SettingRow, _ wasFocused: Bool) -> Void = { _, _ in }
     var slide: (_ id: String, _ value: Int) -> Void = { _, _ in }
     var step: (SettingRow, _ direction: Int) -> Void = { _, _ in }
-    /// The rows' frames in the screen (``SettingsScreen/space``), where a row's popover opens. Not observed: every row reports at every
-    /// frame of a scroll, and as the screen's state each report was a transaction of the whole interface.
-    private(set) var frames: [String: CGRect] = [:]
-    /// A row moved to another frame.
-    var moved: (_ id: String, CGRect) -> Void = { _, _ in }
-
-    func place(_ id: String, _ frame: CGRect) {
-        frames[id] = frame
-        moved(id, frame)
-    }
 }
 
 /// The focused row of [rows] for what shows it (the help): the one part of the screen a step of the focus draws again besides the two
@@ -1132,8 +1126,6 @@ struct SettingsListRow: View, Equatable {
             SettingsRowContent(row: row, focused: focused, index: index, focus: focus, actions: actions).equatable()
         }
         .accessibilityStepper(row.adjustable) { [actions, row] direction in actions.step(row, direction) }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SettingsScreen.space)) } action: { [actions, row] in actions.place(row.id, $0) }
-        .reportsRowFrame(row.id)
     }
 }
 
