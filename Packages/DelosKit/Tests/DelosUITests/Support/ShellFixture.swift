@@ -25,14 +25,16 @@ struct FixtureProviders: MetadataProviders {
     func steamTags(_ steamAppIDs: [Int64]) async throws -> [String] { [] }
 }
 
-/// A SteamGridDB with one game and three covers.
-func fixtureSteamGridDB() -> SteamGridDB.Transport {
+/// A SteamGridDB with one game and three covers; every image is [picture].
+func fixtureSteamGridDB(picture: Data = Data("png".utf8)) -> SteamGridDB.Transport {
     { request in
         let url = request.url!
         func reply(_ body: String) -> (Data, HTTPURLResponse) {
             (Data(body.utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         }
-        if url.host() == "cdn.example" { return reply("png") }
+        if url.host() == "cdn.example" {
+            return (picture, HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
         if url.path().contains("search/autocomplete") { return reply(#"{"data":[{"id":7,"name":"Hades"}]}"#) }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let empty = items.contains { $0.name == "styles" } || items.contains { $0.name == "types" && $0.value == "animated" }
@@ -67,7 +69,7 @@ final class ShellFixture {
     static let hostID = "PC-A"
 
     init(pcs: [(id: String, name: String, online: Bool)] = [(ShellFixture.hostID, "Meiton-PC", true)], apps: [HostApp] = ShellFixture.library,
-         key: String? = "key", metadataOn: Bool = true, profile: Bool = true, recentGames: RecentGamesStore? = nil) {
+         key: String? = "key", metadataOn: Bool = true, profile: Bool = true, recentGames: RecentGamesStore? = nil, picture: Data = Data("png".utf8)) {
         let defaults = UserDefaults(suiteName: suite)!
         profiles = ProfileStore(suiteName: suite)
         if profile { profiles.create(name: "Player", avatar: 3) }
@@ -89,7 +91,7 @@ final class ShellFixture {
         let directory = FileManager.default.temporaryDirectory.appending(path: "delos-nav-\(UUID().uuidString)", directoryHint: .isDirectory)
         artwork = ArtworkStore(
             secrets: FixtureKey(key: key), defaults: defaults, matches: directory,
-            cache: DiskCache(directory: directory.appending(path: "cache"), budget: 1 << 20, maxEntryBytes: 1 << 16), transport: fixtureSteamGridDB())
+            cache: DiskCache(directory: directory.appending(path: "cache"), budget: 1 << 20, maxEntryBytes: 1 << 16), transport: fixtureSteamGridDB(picture: picture))
         homeArt = HomeArt(artwork: artwork)
         let store = MetadataStore(
             providers: FixtureProviders(available: metadataOn),

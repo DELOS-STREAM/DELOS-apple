@@ -53,6 +53,9 @@ final class XboxVideo: @unchecked Sendable {
     /// asked for within seconds, so a keyframe of a larger picture is let go until one that fits comes.
     /// `running`: whether the decoder was set up, so that it has to be cleaned up.
     private let shared: Mutex<(most: Int, running: Bool)>
+    /// How many pictures came to the decoder, and whether one is still being taken by it; the pictures' thread writes, any reads.
+    private let taking = Mutex((given: 0, busy: false))
+    var progress: (given: Int, busy: Bool) { taking.withLock { $0 } }
 
     init(_ decoder: any XboxDecoder, framesPerSecond: @escaping () -> Int, log: XboxLog, most: Int = .max,
          refused: @escaping (_ width: Int, _ height: Int) -> Int? = { _, _ in nil }, started: @escaping () -> Void) {
@@ -62,6 +65,8 @@ final class XboxVideo: @unchecked Sendable {
 
     /// False when the decoder needs a keyframe. Throws when it cannot be set up.
     func picture(_ frame: XboxVideoFrame) throws(XboxException) -> Bool {
+        taking.withLock { $0 = ($0.given + 1, true) }
+        defer { taking.withLock { $0.busy = false } }
         if frame.keyframe, try !fits(frame) { return false }
         if !shared.withLock({ $0.running }) {
             guard frame.keyframe else { return false }

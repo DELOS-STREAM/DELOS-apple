@@ -246,6 +246,18 @@ import VideoToolbox
         #expect(line.contains(" in=4.0 gap=1 "))
     }
 
+    /// A PlayStation counts its frames with 16 bits, 18 minutes at 60 fps: the loss is known after them too.
+    @Test func aConsolesLossIsCountedAcrossTheIndexWrap() throws {
+        let output = VideoOutput(renderer: RecordingHDRRenderer(), supportedFormats: .hevc, hdrMetadata: { nil })
+        #expect(output.setup(format: .hevc, width: 64, height: 64, frameRate: 60))
+        for index in [65_535, 0, 2, 3, 4] {
+            _ = output.submit(annexB: [0, 0, 1, 0x26, 1, 0xAC], frameNumber: index, keyFrame: false, receiveTimeUs: 1_000_000, hostTimeUs: 1_000_000, hdr: false)
+        }
+        let sample = try #require(output.statistics.sample(renderer: nil, roundTrip: nil))
+        #expect(sample.lostFrames == 1)
+        #expect(try #require(sample.lostFramesPercent) > 16 && sample.lostFramesPercent! < 17)
+    }
+
     private func submit(_ frame: [UInt8], idr: Bool, hdr: Bool, to output: VideoOutput) -> DecodeResult {
         var bytes = frame.map { CChar(bitPattern: $0) }
         return bytes.withUnsafeMutableBufferPointer { buffer in

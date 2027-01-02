@@ -147,6 +147,8 @@ struct OverviewViewer: View {
         }
         .onChange(of: session.viewerClosing) { _, now in if now { close() } }
         .onChange(of: scenePhase) { _, now in video.setActive(now == .active) }
+        // A page that opened by itself (a report's code): as in the background
+        .onScreenCovered { video.setActive(!$0 && scenePhase == .active) }
         .onChange(of: controls.visible, initial: true) { _, visible in onControlsVisibilityChanged(visible) }
         .onChange(of: reduced, initial: true) { _, now in video.reducedBrowse = now }
         .onChange(of: duo?.pose) { _, _ in

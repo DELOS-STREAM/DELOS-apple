@@ -239,9 +239,19 @@ extension XboxTests {
 
         @Test func aPictureThatStandsStillWhileTheStreamGoesOnEndsIt() throws {
             stuckFrom.value = 20
+            play.value = { [clock] t in for n in 2...60 { clock.after(Int64(n) * 1_000 - 500) { _ = t.media!.picture(FakeDecoder.key(n, 2560, 1440)) } } }
             let connection = untilItEnds(try connection())
-            #expect(connection.failureText?.contains("stands_still") == true)
+            #expect(connection.failureText == "video stream · DECODER · stands_still")
             #expect(asked.value == 30, "ten seconds, not the whole stream")
+            expectEnded()
+        }
+
+        /// Pictures come, but the transport keeps them until a keyframe is whole: the decoder is not to blame.
+        @Test func aPictureThatWaitsForAKeyframeForLongIsTheConnections() throws {
+            stuckFrom.value = 20
+            let connection = untilItEnds(try connection())
+            #expect(connection.failureText == "video stream · CONNECTION_LOST · stands_still")
+            #expect(asked.value == 35)
             expectEnded()
         }
 

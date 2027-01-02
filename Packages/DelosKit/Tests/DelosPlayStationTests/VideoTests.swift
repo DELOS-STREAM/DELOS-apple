@@ -131,6 +131,35 @@ struct VideoTests {
         let loss = a.takeLoss(); #expect(loss?.0 == 8); #expect(loss?.1 == 9); #expect(a.takeLoss() == nil)
         #expect(a.needsKeyframe)
     }
+    /// Late by more than a frame, as on a mesh Wi-Fi: not a loss of 65,534 frames, and not a picture shown a second time.
+    @Test(arguments: [10, 65534]) func aUnitOfAnOlderFrameIsDroppedWithoutALoss(first: Int) {
+        var a = PSVideoAssembler(hevc: false, fecDecoder: { _, _, _ in false })
+        func part(_ n: Int, _ unit: Int = 0, of total: Int = 1, fec: Int = 0, payload: [UInt8]) -> PSVideoAssembler.Unit {
+            .init(frameIndex: (first + n) & 0xFFFF, unitIndex: unit, unitsInFrame: total, fecUnits: fec, payload: payload)
+        }
+        for n in 0...2 { _ = a.add(part(n, payload: [0, 0, 42])) }
+        #expect(a.add(part(1, payload: [0, 0, 42])).isEmpty)
+        #expect(a.add(part(3, 0, of: 3, fec: 1, payload: [0, 0, 11, 12])).isEmpty)
+        #expect(a.add(part(1, 1, of: 3, fec: 1, payload: [0, 0, 21, 22])).isEmpty)
+        guard case .frame(let frame)? = a.add(part(3, 1, of: 3, fec: 1, payload: [0, 0, 21, 22])).first else { Issue.record("Missing frame"); return }
+        #expect(frame.frameNumber == (first + 3) & 0xFFFF)
+        #expect(frame.data == [11, 12, 21, 22])
+        #expect(a.takeLoss() == nil)
+        #expect(a.takeStatistics().visible == 0)
+    }
+    @Test func aFrameThatCameInPartIsCountedAsLostOnce() {
+        var a = PSVideoAssembler(hevc: false, fecDecoder: { _, _, _ in false })
+        _ = a.add(.init(frameIndex: 1, unitIndex: 0, unitsInFrame: 1, fecUnits: 0, payload: [0, 0, 42]))
+        // Three of its four never come, and a whole frame after it
+        _ = a.add(.init(frameIndex: 2, unitIndex: 0, unitsInFrame: 4, fecUnits: 1, payload: [0, 0, 42]))
+        let results = a.add(.init(frameIndex: 4, unitIndex: 0, unitsInFrame: 1, fecUnits: 0, payload: [0, 0, 42]))
+        #expect(results.first == .lost(from: 2, to: 2))
+        #expect(results.count == 2)
+        let loss = a.takeLoss()
+        #expect(loss?.0 == 2 && loss?.1 == 3, "all since the last whole frame")
+        #expect(a.neverCame == 1, "only the third one never came at all")
+        #expect(a.takeStatistics().visible == 3 + 1, "the console lowers its bitrate by this figure")
+    }
     @Test func fecRecoveryHook() {
         let contents: [[UInt8]] = [[0, 0, 0, 1, 0x40], [1, 2, 3, 4, 5, 6, 7], [9]]
         let source = contents.map { unit($0, size: 12) }

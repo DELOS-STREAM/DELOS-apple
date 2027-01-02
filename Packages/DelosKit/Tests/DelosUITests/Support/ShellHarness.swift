@@ -17,9 +17,9 @@ final class ShellHarness {
     let side = ShellSide()
 
     init(device: TestDevice = TestDevice.all[0], root: Screen = .start, pcs: [(id: String, name: String, online: Bool)]? = nil,
-         apps: [HostApp] = ShellFixture.library, key: String? = nil, metadataOn: Bool = true) {
-        let fixture = pcs.map { ShellFixture(pcs: $0, apps: apps, key: key, metadataOn: metadataOn) }
-            ?? ShellFixture(apps: apps, key: key, metadataOn: metadataOn)
+         apps: [HostApp] = ShellFixture.library, key: String? = nil, metadataOn: Bool = true, picture: Data = Data("png".utf8)) {
+        let fixture = pcs.map { ShellFixture(pcs: $0, apps: apps, key: key, metadataOn: metadataOn, picture: picture) }
+            ?? ShellFixture(apps: apps, key: key, metadataOn: metadataOn, picture: picture)
         fx = fixture
         router = ShellRouter(navigator: fixture.navigator, layers: fixture.layers, toasts: fixture.toasts, actions: fixture.actions)
         router.transition = { $0() }
@@ -80,7 +80,10 @@ struct HarnessRoot: View {
         let entry = navigator.stack[navigator.stack.count - 1]
         fx.environment(
             ZStack {
-                ForEach(navigator.mounted, id: \.id) { screen($0) }
+                ForEach(navigator.mounted, id: \.id) { mounted in
+                    screen(mounted).modifier(KeptScreenMotion(
+                        covered: mounted.screen.isKept ? mounted.id != ObjectIdentifier(navigator.focus) : nil, reduced: true))
+                }
                 if case .stream = entry.screen {} else {
                     TopBar(
                         brand: entry.screen != .start,

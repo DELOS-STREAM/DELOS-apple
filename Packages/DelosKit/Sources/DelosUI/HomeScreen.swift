@@ -964,8 +964,9 @@ private struct HomeSightObserver: View {
         let layerStopsArt: Bool
     }
 
-    private var seen: Seen? {
-        guard !covered else { return nil }
+    /// Covered, it stays as it was without a layer: the menu that opened the page over it closed in the same turn.
+    private var seen: Seen {
+        guard !covered else { return Seen(input: sight.input, layerOpen: false, menuOpen: false, layerStopsArt: false) }
         let menu = if case .context = layers.layer { true } else { false }
         return Seen(input: ControllerGlyphs.shared.kind, layerOpen: layers.isOpen, menuOpen: menu,
                     layerStopsArt: AnimatedPlayback.layerStopsLibraryArt(layers.layer))
@@ -976,7 +977,6 @@ private struct HomeSightObserver: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onChange(of: seen, initial: true) { _, now in
-                guard let now else { return }
                 if sight.input != now.input { sight.input = now.input }
                 if sight.layerOpen != now.layerOpen { sight.layerOpen = now.layerOpen }
                 if sight.menuOpen != now.menuOpen { sight.menuOpen = now.menuOpen }
@@ -1666,9 +1666,8 @@ private struct LibraryCovers: View, Equatable {
 
     /// Cover [index] ([app]). Equatable: a run of the row's body redraws only the covers whose values changed (#102).
     private func slot(_ app: HostApp, index: Int, badge: CoverBadge?, focused: Bool) -> some View {
-        Cover(hostID: hostID, app: app, wide: index == 0, focused: focused, menuOpen: menuOpen, badge: badge,
-              marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers, sight: sight)
-            .equatable()
+        CoverInRun(cover: Cover(hostID: hostID, app: app, wide: index == 0, focused: focused, menuOpen: menuOpen, badge: badge,
+                                marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers, sight: sight))
             .onAppear { BodyCount.note("cover-made", of: focus) }
     }
 
@@ -2477,7 +2476,7 @@ struct GameTitle: View {
         // while the new one makes its entrance, a crossfade
         .animation(InfoFade.animation, value: TitleFace(logo: logo != nil, resolved: resolved))
         .frame(height: stage.px(box ?? metrics.titleBox), alignment: .leading)
-        .task(id: "\(key)#\(art.artwork.revision(hostID: hostID, appID: app.id))") {
+        .task(id: "\(key)#\(art.artwork.revision(hostID: hostID, appID: app.id))#\(art.artwork.enabled)") {
             // DELOS's own entries keep their name as the logo; without SteamGridDB the name shows at once
             let lookup = BundledArtwork.kind(app) == nil && art.artwork.enabled
             let cached = art.cachedLogo(hostID: hostID, app: app)
@@ -2590,6 +2589,19 @@ extension PlaceholderArt {
     }
 }
 
+/// A cover of the row, told of a run of fast focus steps (``HomeFollow``) only while it has the focus: read by every cover, the start and the end
+/// of each run drew all of them again.
+private struct CoverInRun: View {
+    let cover: Cover
+    @Environment(\.focusRun) private var focusRun
+
+    var body: some View {
+        var cover = cover
+        cover.running = cover.focused && focusRun
+        return cover.steady()
+    }
+}
+
 /// A cover: the SteamGridDB cover (the wide cover for the first one), else, while a SteamGridDB lookup is still
 /// expected, the placeholder art (so the PC's box art is not shown only to be replaced), else the PC's box art, else
 /// the placeholder art with the title (`GameTile`, `tileArtSource`).
@@ -2614,9 +2626,12 @@ private struct Cover: View, Equatable {
     @Environment(\.stage) private var stage
     @Environment(\.artMotion) private var artMotion
     @Environment(\.displayScale) private var displayScale
-    /// A run of fast focus steps is going on: the Game info hint waits for the cover the focus stops on (``HomeFollow``).
-    @Environment(\.focusRun) private var focusRun
+    /// The focus is on it in a run of fast steps: the Game info hint waits for the cover the focus stops on (``CoverInRun``).
+    var running = false
     @State private var shown: CGImage?
+    /// No picture came, and how often it was asked for again since.
+    @State private var missing = false
+    @State private var tries = 0
     /// The animation of the SteamGridDB cover shown, when it is one.
     @State private var animation: AnimatedSource?
     /// The animation has faded in over the cover: the still under it is hidden.
@@ -2636,7 +2651,7 @@ private struct Cover: View, Equatable {
     /// What the row gives the cover; its art, state and environment redraw it by themselves.
     nonisolated static func == (a: Cover, b: Cover) -> Bool {
         a.hostID == b.hostID && a.app == b.app && a.wide == b.wide && a.focused == b.focused && a.menuOpen == b.menuOpen
-            && a.badge == b.badge && a.marks == b.marks && a.geometry == b.geometry && a.sight === b.sight
+            && a.badge == b.badge && a.marks == b.marks && a.geometry == b.geometry && a.sight === b.sight && a.running == b.running
     }
 
     private var touchCueActive: Bool {
@@ -2649,7 +2664,7 @@ private struct Cover: View, Equatable {
     static let chipBottom = 22.0
 
     /// The Game info hint inside the focused cover, at its bottom (not on a compact stage, whose covers are small).
-    private var hint: Bool { focused && !focusRun && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app) }
+    private var hint: Bool { focused && !running && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app) }
 
     var body: some View {
         // Home's first-use hint lifts the focused cover above its scrim (HomeScreen.kt `hintLift`): the copy is made from this cover's
@@ -2668,7 +2683,11 @@ private struct Cover: View, Equatable {
             withAnimation(motion) { turn.settle() }
         }
         .modifier(SpotVisibility(visible: $visible))
-        .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
+        .background {
+            // The PC did not answer: asked again as the library comes back (``KeptScreen``)
+            if missing { Color.clear.onScreenCovered { if !$0 { tries += 1 } } }
+        }
+        .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))#\(art.artwork.enabled)#\(tries)") { await load() }
         // The overview's flight starts from the picture this cover shows and lands on it (``OverviewLauncher/pictures``)
         .onChange(of: shown.map(ObjectIdentifier.init), initial: true) { _, _ in launcher?.pictures[app.id] = shown }
         .onDisappear { launcher?.pictures[app.id] = nil }
@@ -2695,7 +2714,7 @@ private struct Cover: View, Equatable {
         let size = CGSize(width: stage.px(width), height: stage.px(geometry.height))
         let tone = CoverTone.of(focused: focused, menuOpen: menuOpen)
         let shape = RoundedRectangle(cornerRadius: stage.px(geometry.corner))
-        let hint = focused && !focusRun && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app)
+        let hint = focused && !running && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app)
         return ZStack(alignment: .topLeading) {
             shape.fill(colors.surface2.color)
             ZStack {
@@ -2817,8 +2836,10 @@ private struct Cover: View, Equatable {
         if artwork.enabled {
             cover = await art.image(hostID: hostID, appID: app.id, kind: .cover)
             let tile = wide ? await art.image(hostID: hostID, appID: app.id, kind: .wide) : cover
+            guard !Task.isCancelled else { return }
             if let tile {
                 shown = tile
+                missing = false
                 // The game's colors come from its cover, worked out as soon as it is decoded
                 art.analyzeCover(key, cover ?? tile)
                 animation = await art.animation(hostID: hostID, app: app, kind: wide ? .wide : .cover)
@@ -2830,9 +2851,15 @@ private struct Cover: View, Equatable {
                 guard !Task.isCancelled else { return }
             }
         }
-        guard let box = await art.boxArt(hostID: hostID, appID: app.id, hosts: hosts) else { return }
-        animation = nil
-        shown = box
+        let box = await art.boxArt(hostID: hostID, appID: app.id, hosts: hosts)
+        guard !Task.isCancelled else { return }
+        // Without SteamGridDB its cover goes, also where the PC has none
+        if box != nil || !artwork.enabled {
+            animation = nil
+            shown = box
+        }
+        missing = shown == nil
+        guard let box else { return }
         art.analyzeCover(key, cover ?? box)
     }
 }

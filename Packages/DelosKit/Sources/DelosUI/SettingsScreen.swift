@@ -302,6 +302,9 @@ struct SettingsScreen: View {
         popup = nil
         search.close()
         hintsReset = false
+        #if os(macOS)
+        updateStatus = nil
+        #endif
         tab = session.opening(on: side)
         place.leave()
         turn.show(spot)
@@ -635,7 +638,12 @@ struct SettingsScreen: View {
         #if os(macOS)
         case UpdateSetting.nowID:
             updateStatus = L("settings_native_update_checking")
-            Task { updateStatus = UpdateSetting.resultText(await MacUpdates.shared.checkNow()) }
+            let asked = closings
+            Task {
+                let answer = UpdateSetting.resultText(await MacUpdates.shared.checkNow())
+                // Not for the next opening
+                if closings == asked { updateStatus = answer }
+            }
         #endif
         case DeviceBenchmarkSetting.id: actions.openDeviceBenchmark()
         case DebugInfoSetting.id: go { navigator.push(.debugInfo) }
