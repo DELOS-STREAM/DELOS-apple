@@ -425,14 +425,21 @@ then made again as they come back. The pages between keep no views.
   help), then a row in each step (`PacedRows`). Any press, touch or scroll stops it where it is until he rests again; opened meanwhile, the rest is
   made as in a new screen. Not in the light look, and not again after a memory warning.
 
-- **The tabs of Settings** (`SettingsTabPages`, `SettingsKeptTabs`) stay the same way, each with its list and its help: the one shown, its two
-  neighbours (L1, R1) and the one shown before, four at most; on a subpage its own tab first. So a tab change draws the two rows that lose and gain
-  the focus, and the turn. They are made while the player rests, one row in a step, the help last, and a page that was left goes back to its top and
-  its first row's help then. Nobody sees, touches or hears them, and no move reaches their rows (`FocusModel.setUnreachable`). Whether a page is
-  seen is read by leaves only (`PagePlace`, `PageTurns`, and by `Unseen` what moves by itself), and nothing is written to its environment: that would have every text in it worked out
-  again. They go once Settings are closed or under another screen (painted lists are memory), with another profile, appearance, language or stage, and for good after a memory warning. They lie far beside the screen, painted: transparent, all their layers would be made in the frame of the flip. A page is moved as a finished picture
-  (`TabMotion`): an `offset` would place all of its rows anew in each frame. None in the light look (so not on
-  Apple TV) and on iPhone Duo, whose elements travel between its layouts. As in screens that stay, the rows of a kept page do not enter one by
+- **The tabs of Settings** (`SettingsTabPages`, `SettingsKeptTabs`) stay the same way, each a page with its list and its help: all tabs of the
+  side. So a tab change, also to a far tab, draws the two rows that lose and gain the focus, and the turn. They are made while the player rests, one
+  row in a step, the help last, the nearest tabs first, already while Settings rest under the library. At a later rest a page that was left goes back
+  to its top and its first row's help, and unseen pages take over settings that changed. Nobody sees, touches or hears them, and no move reaches
+  their rows (`FocusModel.setUnreachable`).
+  - Each page is in a graph of its own (`ScreenGraph`), so the others cost nothing while one scrolls. The tab swipe's finger part (`TabSwipeTouch`) is
+    inside it, and what the list needs of the screen's place is asked in global points: named spaces and preferences do not cross into a graph.
+  - An unseen page is `asleep`: no change around it reaches it (Settings that open or close would else draw every tab). What it is drawn in
+    (`SettingsTabPages.Surroundings`: profile, side, appearance, language, stage, the system's look) is compared instead; with another one it goes.
+  - They go for good after a memory warning. They stay when Settings close.
+  - They lie far beside the screen, painted: transparent, all their layers would be made in the frame of the flip. A page is moved as a finished
+    picture (`TabMotion`): an `offset` would place all of its rows anew in each frame.
+  - A tab without a page yet gets one in a frame after the press, its help and rows in the ones after that, as many as fit in 4 ms each.
+
+  None in the light look (so not on Apple TV) and on iPhone Duo, whose elements travel between its layouts. As in screens that stay, the rows of a kept page do not enter one by
   one: they come with the turn's own fade and slide.
 
 `KeptScreenTests` and `SettingsKeptTabsTests` count what is drawn meanwhile. A new screen that relies on `onAppear`, a repeating animation or the shell's state in its body has to be
