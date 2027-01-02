@@ -1640,9 +1640,8 @@ private struct LibraryCovers: View, Equatable {
 
     /// Cover [index] ([app]). Equatable: a run of the row's body redraws only the covers whose values changed (#102).
     private func slot(_ app: HostApp, index: Int, badge: CoverBadge?, focused: Bool) -> some View {
-        Cover(hostID: hostID, app: app, wide: index == 0, focused: focused, menuOpen: menuOpen, badge: badge,
-              marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers, sight: sight)
-            .equatable()
+        CoverInRun(cover: Cover(hostID: hostID, app: app, wide: index == 0, focused: focused, menuOpen: menuOpen, badge: badge,
+                                marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers, sight: sight))
             .onAppear { BodyCount.note("cover-made", of: focus) }
     }
 
@@ -2564,6 +2563,19 @@ extension PlaceholderArt {
     }
 }
 
+/// A cover of the row, told of a run of fast focus steps (``HomeFollow``) only while it has the focus: read by every cover, the start and the end
+/// of each run drew all of them again.
+private struct CoverInRun: View {
+    let cover: Cover
+    @Environment(\.focusRun) private var focusRun
+
+    var body: some View {
+        var cover = cover
+        cover.running = cover.focused && focusRun
+        return cover.steady()
+    }
+}
+
 /// A cover: the SteamGridDB cover (the wide cover for the first one), else, while a SteamGridDB lookup is still
 /// expected, the placeholder art (so the PC's box art is not shown only to be replaced), else the PC's box art, else
 /// the placeholder art with the title (`GameTile`, `tileArtSource`).
@@ -2588,8 +2600,8 @@ private struct Cover: View, Equatable {
     @Environment(\.stage) private var stage
     @Environment(\.artMotion) private var artMotion
     @Environment(\.displayScale) private var displayScale
-    /// A run of fast focus steps is going on: the Game info hint waits for the cover the focus stops on (``HomeFollow``).
-    @Environment(\.focusRun) private var focusRun
+    /// The focus is on it in a run of fast steps: the Game info hint waits for the cover the focus stops on (``CoverInRun``).
+    var running = false
     @State private var shown: CGImage?
     /// No picture came, and how often it was asked for again since.
     @State private var missing = false
@@ -2613,7 +2625,7 @@ private struct Cover: View, Equatable {
     /// What the row gives the cover; its art, state and environment redraw it by themselves.
     nonisolated static func == (a: Cover, b: Cover) -> Bool {
         a.hostID == b.hostID && a.app == b.app && a.wide == b.wide && a.focused == b.focused && a.menuOpen == b.menuOpen
-            && a.badge == b.badge && a.marks == b.marks && a.geometry == b.geometry && a.sight === b.sight
+            && a.badge == b.badge && a.marks == b.marks && a.geometry == b.geometry && a.sight === b.sight && a.running == b.running
     }
 
     private var touchCueActive: Bool {
@@ -2626,7 +2638,7 @@ private struct Cover: View, Equatable {
     static let chipBottom = 22.0
 
     /// The Game info hint inside the focused cover, at its bottom (not on a compact stage, whose covers are small).
-    private var hint: Bool { focused && !focusRun && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app) }
+    private var hint: Bool { focused && !running && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app) }
 
     var body: some View {
         // Home's first-use hint lifts the focused cover above its scrim (HomeScreen.kt `hintLift`): the copy is made from this cover's
@@ -2676,7 +2688,7 @@ private struct Cover: View, Equatable {
         let size = CGSize(width: stage.px(width), height: stage.px(geometry.height))
         let tone = CoverTone.of(focused: focused, menuOpen: menuOpen)
         let shape = RoundedRectangle(cornerRadius: stage.px(geometry.corner))
-        let hint = focused && !focusRun && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app)
+        let hint = focused && !running && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app)
         return ZStack(alignment: .topLeading) {
             shape.fill(colors.surface2.color)
             ZStack {

@@ -12,14 +12,14 @@ extension CountedDrawing {
 @MainActor @Suite(.serialized) struct KeptScreenTests {
     private let covers = ShellFixture.library
 
-    private func library() async -> ShellHarness {
-        let shell = ShellHarness()
+    private func library(_ games: [HostApp] = ShellFixture.library) async -> ShellHarness {
+        let shell = ShellHarness(apps: games)
         shell.fx.seedMetadata()
         await shell.host.until { shell.navigator.commandCapture != nil }
         shell.navigator.openHome(hostID: ShellFixture.hostID)
-        await shell.host.until { shell.focused == GameLibrary.id(covers[0]) && shell.navigator.focus.registeredFrames.count > covers.count }
+        await shell.host.until { shell.focused == GameLibrary.id(games[0]) && shell.navigator.focus.registeredFrames.count > min(games.count, CoverBuild.near) }
         // The covers outside the first ones follow
-        try? await Task.sleep(for: .milliseconds(CoverBuild.settle + 200))
+        try? await Task.sleep(for: .milliseconds(CoverBuild.complete(count: games.count) + 200))
         shell.letGatesPass()
         await turns(shell)
         return shell
@@ -88,6 +88,23 @@ extension CountedDrawing {
         let shell = await library()
         let counts = await drawn(shell, of: shell.navigator.focus) { shell.press(.right) }
         #expect(counts["home"] == nil && counts["covers"] == nil && (counts["item"] ?? 0) <= 2, "\(counts)")
+    }
+
+    /// A run of quick presses begins and ends without drawing the covers the focus is not on.
+    @Test func aRunOfQuickStepsLeavesTheOtherCoversAlone() async {
+        let games = (0..<40).map { HostApp(id: $0 + 10, title: "Game \($0)") }
+        let shell = await library(games)
+        BodyCount.start()
+        defer { BodyCount.stop() }
+        for _ in 0..<4 {
+            shell.press(.right)
+            await turns(shell, 2)
+        }
+        try? await Task.sleep(for: .milliseconds(Motion.infoHoldSettle + 100))
+        await turns(shell)
+        let drawn = BodyCount.take()["cover"] ?? 0
+        // The ones each step leaves and comes to, and those that come into view or leave it
+        #expect(drawn < games.count / 2, "\(drawn)")
     }
 
     /// Opened from the top navigation the focus was on its button: it returns to the game, as when the library is made again.
