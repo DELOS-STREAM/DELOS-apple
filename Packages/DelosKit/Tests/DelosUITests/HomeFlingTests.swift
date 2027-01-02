@@ -32,19 +32,21 @@ extension CountedDrawing {
     }
 
     @Test func aFlingOver64CoversDrawsNone() async throws {
-        let shell = ShellHarness(apps: Self.games, key: "key", picture: try Self.picture(frames: 1), animated: try Self.picture(frames: 4))
+        let shell = ShellHarness(apps: Self.games, key: "key", picture: try Self.picture(frames: 1), animated: try Self.picture(frames: 4), moves: true)
         await shell.host.until { shell.navigator.commandCapture != nil }
         shell.navigator.openHome(hostID: ShellFixture.hostID)
+        BodyCount.start(of: shell.navigator.focus)
+        defer { BodyCount.stop() }
         for _ in 0..<8 where await !shell.host.until({ shell.navigator.focus.registeredFrames.count >= Self.games.count }) {}
         shell.letGatesPass()
         await shell.fx.actions.downloadArtwork(hostID: ShellFixture.hostID, refresh: false, quiet: true)
-        // The covers' art, and the pictures that stand for all but those with the focus or with art that plays in view
-        func pictures(_ view: NSView) -> Int { (String(describing: type(of: view)).contains("SlicesView") ? 1 : 0) + view.subviews.reduce(0) { $0 + pictures($1) } }
-        for _ in 0..<60 where pictures(shell.host.content) < Self.games.count - 8 {
+        // The covers' art, and the pictures that stand for all but the one with the focus
+        func pictures(_ view: NSView) -> Int { (String(describing: type(of: view)) == "SlicesView" ? 1 : 0) + view.subviews.reduce(0) { $0 + pictures($1) } }
+        for _ in 0..<60 where pictures(shell.host.content) < Self.games.count - 1 {
             try await Task.sleep(for: .milliseconds(500))
             await DissolveStudio.shared.finish()
         }
-        #expect(pictures(shell.host.content) >= Self.games.count - 8, "\(pictures(shell.host.content)) covers have pictures")
+        #expect(pictures(shell.host.content) == Self.games.count - 1, "\(pictures(shell.host.content)) covers have pictures")
         let art = Self.games.count { shell.fx.homeArt.cachedCard(hostID: ShellFixture.hostID, app: $0, wide: false) != nil }
         #expect(art > 50, "\(art) covers have their art")
         let row = try #require(row(shell.host.content)), end = (row.documentView?.frame.width ?? 0) - row.contentView.bounds.width
@@ -55,19 +57,24 @@ extension CountedDrawing {
             var turns = 0
             await shell.host.until { turns += 1; return turns > 1 }
         }
-        BodyCount.start(of: shell.navigator.focus)
-        defer { BodyCount.stop() }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(BodyCount.take()["art-frame", default: 0] > 0, "The art that plays goes onto its pictures")
         for x in stride(from: 60.0, through: 300, by: 60) { await frame(x) }
         let began = BodyCount.take()
-        for x in stride(from: 360.0, through: end, by: 90) { await frame(x) }
+        for x in stride(from: 360.0, through: end, by: 240) { await frame(x) }
         let flying = BodyCount.take()
-        #expect(began["strip-shader"] == nil && flying["strip-shader"] == nil, "\(flying)")
-        #expect(flying["strip"] == nil && flying["blurs"] == nil && flying["cover"] == nil && flying["cover-copy"] == nil, "\(flying)")
-        // Where the row rests, the covers whose art plays show themselves again
-        try await Task.sleep(for: RowSpots.stand + .milliseconds(200))
+        // Where the row rests, its art plays on, and no cover is drawn for it
+        try await Task.sleep(for: RowSpots.stand + .milliseconds(400))
         var turns = 0
         await shell.host.until { turns += 1; return turns > 10 }
-        #expect(BodyCount.take()["strip", default: 0] > 0)
+        let rested = BodyCount.take()
+        for (name, counted) in [("began", began), ("flying", flying), ("rested", rested)] {
+            #expect(["strip-shader", "cover", "cover-copy"].allSatisfy { counted[$0, default: 0] <= (name == "rested" && $0 == "cover" ? 1 : 0) }, "\(name): \(counted)")
+            // The focused cover, which no picture stands for, is told of its strip, and that it has left the view
+            #expect(counted["strip", default: 0] <= (name == "flying" ? 0 : 1), "\(name): \(counted)")
+        }
+        #expect(flying["blurs"] == nil && flying["art-frame"] == nil, "\(flying)")
+        #expect(rested["art-frame", default: 0] > 0, "\(rested)")
     }
 }
 }

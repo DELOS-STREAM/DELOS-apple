@@ -1130,11 +1130,10 @@ enum CoverTone {
 /// filters of the covers in view, not every cover.
 private struct CoverDim: ViewModifier {
     let focused: Bool
-    let visible: Bool
-    let sight: HomeSight
+    let spot: ScrollSpot?
 
     func body(content: Content) -> some View {
-        let dims = !focused && visible && sight.menuOpen, tone = CoverTone.of(focused: focused, menuOpen: dims)
+        let dims = !focused && spot?.dimmed == true, tone = CoverTone.of(focused: focused, menuOpen: dims)
         content
             .saturation(tone.saturation)
             .colorMultiply(Color(white: tone.brightness))
@@ -1341,6 +1340,15 @@ struct GameLibrary: View, Equatable {
             // long-pressed cover opens its menu where it will rest
             .anchoredRow(follow, position: position)
             .modifier(DuoRowRest(row: row, spots: spots))
+            // The covers in view hear of a menu and of the overview from their spots
+            .background {
+                OwnReads {
+                    Color.clear
+                        .onChange(of: sight.menuOpen, initial: true) { _, now in spots.tell(dims: now, descent: sight.descent) }
+                        .onChange(of: sight.descent) { _, now in spots.tell(dims: sight.menuOpen, descent: now) }
+                        .accessibilityHidden(true)
+                }
+            }
             // An open overview's flight back lands where its cover is now (``OverviewLauncher/restMoved``)
             .onAppear {
                 let launcher = launcher
@@ -1722,7 +1730,7 @@ private struct LibraryCovers: View, Equatable {
                     // Left to right, as Android's lazy row composes them
                     .staggerEntrance(index: min(index, Motion.staggerCap))
                     .modifier(DuoGapGlide(index: index, focused: focusedIndex, row: row, spot: spots.spot(index)))
-                    .modifier(CoverDescent(app: app, index: index, sight: sight, spot: spots.spot(index)))
+                    .modifier(CoverDescent(app: app, index: index, spot: spots.spot(index)))
                 }
             }
         }
@@ -2175,10 +2183,7 @@ final class RowSpots {
     private func move() {
         if !moving {
             moving = true
-            for spot in spots {
-                spot.stirred = true
-                spot.stir()
-            }
+            for spot in spots { spot.stir() }
         }
         guard standing == nil else { return }
         standing = Task { [weak self] in
@@ -2195,10 +2200,19 @@ final class RowSpots {
         for index in 0..<min(places.count, spots.count) {
             let spot = spots[index], place = shown(index)
             let from = Double(place.minX) - offset - layout.room, to = Double(place.maxX) - offset + layout.room
-            spot.stirred = false
-            spot.settle(strip: spot.near && fade.dissolve?.dissolves(length: viewport, from: from, to: to) == true)
+            spot.settle(strip: spot.near && fade.dissolve?.dissolves(length: viewport, from: from, to: to) == true, dims: dims, descent: descent)
         }
         nears()
+    }
+
+    /// A menu is open over the library, and the overview its covers leave for.
+    private var dims = false
+    private var descent = OverviewDescent()
+
+    /// Tells the covers in view of an open menu and of the overview.
+    func tell(dims: Bool, descent: OverviewDescent) {
+        (self.dims, self.descent) = (dims, descent)
+        for spot in spots { spot.tell(dims: dims, descent: descent) }
     }
 
     /// The row's fade changed.
@@ -2768,6 +2782,15 @@ private struct CoverInRun: View {
 /// A cover: the SteamGridDB cover (the wide cover for the first one), else, while a SteamGridDB lookup is still
 /// expected, the placeholder art (so the PC's box art is not shown only to be replaced), else the PC's box art, else
 /// the placeholder art with the title (`GameTile`, `tileArtSource`).
+
+/// What of a cover is drawn: its badge and corner marks are glass over its art.
+private enum CoverPart { case whole, art, signs }
+
+/// Whether a cover's animation covers its still. An object, for only the still reads it: the cover is not drawn as art stops and plays.
+@MainActor @Observable private final class CoverPlayed {
+    var covers = false
+}
+
 private struct Cover: View, Equatable {
     let hostID: String
     let app: HostApp
@@ -2796,9 +2819,7 @@ private struct Cover: View, Equatable {
     /// The animation of the SteamGridDB cover shown, when it is one.
     @State private var animation: AnimatedSource?
     /// The animation has faded in over the cover: the still under it is hidden.
-    @State private var animating = false
-    /// Some of the cover is on screen.
-    @State private var visible = false
+    @State private var played = CoverPlayed()
     @AppStorage("overview.touchLiftShown") private var touchLiftShown = false
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
@@ -2816,7 +2837,7 @@ private struct Cover: View, Equatable {
     }
 
     private var touchCueActive: Bool {
-        focused && visible && sight.input == .touch && scenePhase == .active && metadata.hasOverview(app) && sight.artMotion
+        focused && spot?.seen == true && sight.input == .touch && scenePhase == .active && metadata.hasOverview(app) && sight.artMotion
     }
 
     /// A lookup that never finishes (offline, failed) stops being waited for after this long.
@@ -2843,7 +2864,6 @@ private struct Cover: View, Equatable {
             turn.start(from: now.covers.height / old.covers.height)
             withAnimation(motion) { turn.settle() }
         }
-        .modifier(SpotVisibility(visible: $visible))
         .background {
             // The PC did not answer: asked again as the library comes back (``KeptScreen``)
             if missing { Color.clear.onScreenCovered { if !$0 { tries += 1 } } }
@@ -2871,11 +2891,12 @@ private struct Cover: View, Equatable {
     private var look: DissolveLook<some View> {
         let busy = art.artwork.isBusy(hostID: hostID, appID: app.id), tone = CoverTone.of(focused: false, menuOpen: false)
         let key = Look(title: app.title, wide: wide, picture: shown.map(ObjectIdentifier.init), badge: badge, marks: marks, scale: geometry.scale,
-                       stage: stage.scale, plate: colors.surface2)
-        // A badge lies over the art of an animated cover: its picture keeps the still
-        let plays = animation.flatMap { source in badge == nil && marks.isEmpty ? { AnimatedFrames.last(source.key) } : nil }
-        return DissolveLook(key: busy ? nil : key, plain: !focused && !busy && !(visible && sight.menuOpen), alive: animation != nil || badge != nil || !marks.isEmpty,
-                            frame: plays, tone: tone) { face(focused: false, copy: true) }
+                       stage: stage.scale, plate: colors.surface2, plays: animation != nil)
+        return DissolveLook(key: busy ? nil : key, plain: !focused && !busy && spot?.dimmed != true,
+                            art: animation.map { _ in ArtTone(saturation: tone.saturation, brightness: tone.brightness, plate: colors.surface2) },
+                            signs: badge != nil || !marks.isEmpty ? { face(focused: false, copy: true, part: .signs) } : nil) {
+            face(focused: false, copy: true, part: .art)
+        }
     }
 
     private struct Look: Hashable {
@@ -2887,23 +2908,28 @@ private struct Cover: View, Equatable {
         let scale: Double
         let stage: Double
         let plate: RGBA
+        let plays: Bool
     }
 
     /// The cover as drawn, its focus look included; [copy]: the lifted copy over the hint's scrim, which shows the still under its own
     /// player of the animation and writes nothing back.
-    private func face(focused: Bool, copy: Bool) -> some View {
-        let _ = BodyCount.note(copy ? "cover-copy" : "cover")
+    private func face(focused: Bool, copy: Bool, part: CoverPart = .whole) -> some View {
+        let _ = BodyCount.note(copy ? "cover-copy" : "cover", of: spot?.fade.focus)
         let width = wide ? geometry.wide : geometry.tile
         let size = CGSize(width: stage.px(width), height: stage.px(geometry.height))
         let shape = RoundedRectangle(cornerRadius: stage.px(geometry.corner))
         let hint = focused && !running && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app)
         return ZStack(alignment: .topLeading) {
-            shape.fill(colors.surface2.color)
+            shape.fill(colors.surface2.color).opacity(part == .signs ? 0 : 1)
             ZStack {
-                if let shown {
+                if part == .signs {
+                    Color.clear
+                } else if let shown {
                     // For its focused size, the largest it gets
-                    SmallPicture(shown, box: CGSize(width: size.width * CoverGeometry.focusScale, height: size.height * CoverGeometry.focusScale)).scaledToFill()
-                        .opacity(animating && !copy ? 0 : 1)
+                    OwnReads {
+                        SmallPicture(shown, box: CGSize(width: size.width * CoverGeometry.focusScale, height: size.height * CoverGeometry.focusScale)).scaledToFill()
+                            .opacity(!copy && played.covers ? 0 : 1)
+                    }
                         .frame(width: size.width, height: size.height)
                         // The chosen animated cover plays over its still first frame, cropped and muted exactly like it, only while
                         // the cover is on screen; decoded no bigger than the cover (its focused size) needs
@@ -2912,13 +2938,13 @@ private struct Cover: View, Equatable {
                             // The live cover's by a layer of its own; a copy lies inside a layer effect, which cannot draw one
                             // On its own: the cover is not drawn again as the artwork stops and plays
                             OwnReads {
-                                AnimatedArtLayer(source: animation, playing: animation != nil && visible && sight.artMotion,
+                                AnimatedArtLayer(source: animation, playing: animation != nil && spot?.seen == true && sight.artMotion,
                                                  width: Int((stage.px(width) * pixels).rounded()), height: Int((stage.px(geometry.height) * pixels).rounded()),
-                                                 layered: !copy, held: animation != nil && spot?.live == false, covering: copy ? .constant(false) : $animating)
+                                                 layered: !copy, covering: copy ? .constant(false) : Binding { played.covers } set: { played.covers = $0 })
                             }
                         }
                         // The idle and menu filters (`IdleCoverFilter`, `menuDimCoverFilter`); the placeholder art has none
-                        .modifier(CoverDim(focused: focused, visible: visible, sight: sight))
+                        .modifier(CoverDim(focused: focused, spot: spot))
                         .transition(.opacity)
                 } else {
                     PlaceholderArt(cover: app, hostID: hostID, wide: wide, scale: geometry.scale,
@@ -2928,7 +2954,9 @@ private struct Cover: View, Equatable {
             .animation(Motion.fastOutSlowIn(400), value: shown.map(ObjectIdentifier.init))
             .modifier(CoverSwipeArt(appID: app.id))
             .erased()
-            if art.artwork.isBusy(hostID: hostID, appID: app.id) {
+            if part == .art {
+                EmptyView()
+            } else if art.artwork.isBusy(hostID: hostID, appID: app.id) {
                 RingSpinner(size: 32, layered: !copy)
                     .frame(width: stage.px(56), height: stage.px(56))
                     .background(GlassShape(Circle(), tint: .overArt(0.55), role: .badge, share: 1))
@@ -2950,7 +2978,7 @@ private struct Cover: View, Equatable {
                 .padding(stage.px(18))
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            if let badge {
+            if let badge, part != .art {
                 DuoChipFade(words: !geometry.roomy || HomeDuoChips.fits(badge: badge.label, width: width, stage: stage), alignment: .topLeading) { words in
                     HStack(spacing: stage.px(8)) {
                         SymbolView(symbol: badge.icon, size: 22, color: RGBA(red: 1, green: 1, blue: 1), filled: true)
@@ -2977,7 +3005,7 @@ private struct Cover: View, Equatable {
                         .transition(.opacity)
                     let chip = geometry.roomy ? HomeDuoChips.hint(sight.input, width: width, stage: stage) : (kind: sight.input, words: true)
                     DuoChipFade(words: chip.words, alignment: .bottom) { words in
-                        OwnReads { GameInfoHint(kind: chip.kind, onOpen: openInfo, active: visible && sight.artMotion, layered: !copy, appID: app.id, words: words) }
+                        OwnReads { GameInfoHint(kind: chip.kind, onOpen: openInfo, active: spot?.seen == true && sight.artMotion, layered: !copy, appID: app.id, words: words) }
                             .onGeometryChange(for: CGSize.self) { $0.size } action: { chipSize = $0 }
                     }
                     .modifier(ChipSize(turn: turn, anchor: .bottom))
@@ -3044,22 +3072,6 @@ private struct Cover: View, Equatable {
         missing = shown == nil
         guard let box else { return }
         art.analyzeCover(key, cover ?? box)
-    }
-}
-
-/// Whether some of a cover is in view, from its row's spot (``ScrollSpot/seen``): no visibility reader per cover, and a layered
-/// glide is followed.
-private struct SpotVisibility: ViewModifier {
-    @Binding var visible: Bool
-    @Environment(\.scrollSpot) private var spot
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if let spot {
-            content.onChange(of: spot.seen, initial: true) { _, now in visible = now }
-        } else {
-            content.onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
-        }
     }
 }
 
