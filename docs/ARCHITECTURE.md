@@ -4118,8 +4118,9 @@ stats ticker and the benchmark pager dissolve; the centred content column (`Cent
 overview's page and pictures fading into the page (the per-game banner) keep the plain fade (`dissolve: false`).
 
 A layer effect cannot draw a scroll view (AppKit and UIKit draw it) nor a long scroll content (more than a GPU texture), so
-`scrollEdgeFade` hands the fade to its content (`EnvironmentValues.scrollDissolve`) and each item dissolves itself where it
-lies in a strip: every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`; a settings row only while its
+`scrollEdgeFade` hands its content an object that stays the same (`EnvironmentValues.scrollDissolve`, `SpotFade`), and each item dissolves itself
+where it lies in a strip by the fade it reads there (`DissolvingItem`; a growing fade changes at every frame, and as a value in the surroundings it
+drew every item again): every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`; a settings row only while its
 list says that it is near one, `DissolveSight`), and content that is
 not focusable by `edgeDissolveItem` (section headings, help text, the PIN step, benchmark rows); a `FocusScroll` dissolves its
 short content as one (the artwork grid, which may be long, per tile), and a `TabRow` its tabs with the selected tab's pill (touch
