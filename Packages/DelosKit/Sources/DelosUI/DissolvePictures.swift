@@ -163,36 +163,27 @@ struct DissolvePicture: @unchecked Sendable {
         return pictures
     }
 
-    /// [frame] of a cover's animation as the cover shows it without the focus: cropped to fill it, in its [tone], in the shape of [picture].
-    @concurrent static func still(_ frame: CGImage, like picture: CGImage, tone: (saturation: Double, brightness: Double)) async -> CGImage? {
-        let (width, height) = (picture.width, picture.height)
-        guard var bitmap = Bitmap(width: width, height: height) else { return nil }
-        let scale = max(Double(width) / Double(frame.width), Double(height) / Double(frame.height))
-        let w = Double(frame.width) * scale, h = Double(frame.height) * scale
-        bitmap.draw(frame, in: CGRect(x: (Double(width) - w) / 2, y: (Double(height) - h) / 2, width: w, height: h))
-        bitmap.saturate(tone.saturation)
-        guard let toned = bitmap.image(), let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
-                                                                  bitmapInfo: order) else { return nil }
-        let all = CGRect(x: 0, y: 0, width: width, height: height)
-        context.draw(toned, in: all)
-        context.setBlendMode(.multiply)
-        context.setFillColor(CGColor(gray: tone.brightness, alpha: 1))
-        context.fill(all)
-        // Opaque where the picture is, its corners cut
-        context.setBlendMode(.destinationIn)
-        context.draw(picture, in: all)
-        return context.makeImage()
+    /// [over] on [picture].
+    nonisolated static func composed(_ picture: CGImage, _ over: CGImage?) -> CGImage {
+        guard let over, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: picture.width, height: picture.height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return picture }
+        let whole = CGRect(x: 0, y: 0, width: picture.width, height: picture.height)
+        for image in [picture, over] { context.draw(image, in: whole) }
+        return context.makeImage() ?? picture
     }
 
     /// The picture as it is.
     init(sharp image: CGImage) { self.init(image: image, size: CGSize(width: image.width, height: image.height), margin: 0) }
 
-    private init(image: CGImage, size: CGSize, margin: Double) { (self.image, self.size, self.margin) = (image, size, margin) }
+    init(image: CGImage, size: CGSize, margin: Double) { (self.image, self.size, self.margin) = (image, size, margin) }
 }
 
 /// What a cover looks like, as a picture and as its blurs (``DissolveLevels``), for the strips at the row's ends (``DissolveSlices``).
 @MainActor final class DissolvePictures {
     let sharp: DissolvePicture
+    /// What lies on the cover's art, clear elsewhere; nil: nothing does. In the blurs it is part of the picture.
+    let over: CGImage?
     private(set) var levels: [DissolveLevels.Level] = []
     /// By the place in ``levels``, once they are made.
     private(set) var blurred: [Int: DissolvePicture] = [:]
@@ -205,7 +196,7 @@ struct DissolvePicture: @unchecked Sendable {
     /// What ``blurred`` takes, bytes.
     fileprivate(set) var bytes = 0
 
-    init(_ image: CGImage) { sharp = DissolvePicture(sharp: image) }
+    init(_ image: CGImage, over: CGImage? = nil) { (sharp, self.over) = (DissolvePicture(sharp: image), over) }
 
     /// The small pictures of the strong blurs, which every cover keeps, and the large ones of the weak blurs, which only those near an end have.
     private func places(fine: Bool) -> Set<Int> { Set(levels.indices.filter { fine || levels[$0].factor > 1 }) }
@@ -224,9 +215,9 @@ struct DissolvePicture: @unchecked Sendable {
     private func work() -> Bool {
         let missing = wanted.subtracting(blurred.keys)
         guard making == nil, !missing.isEmpty else { return false }
-        let picture = sharp.image, levels = levels
+        let picture = sharp.image, over = over, levels = levels
         making = Task { [weak self] in
-            let made = await Task.detached(priority: .utility) { await DissolvePicture.blurred(picture, levels: levels, places: missing) }.value
+            let made = await Task.detached(priority: .utility) { await DissolvePicture.blurred(DissolvePicture.composed(picture, over), levels: levels, places: missing) }.value
             guard let self, !Task.isCancelled else { return }
             making = nil
             // One that cannot be made is not asked for again
@@ -344,17 +335,12 @@ struct DissolvePicture: @unchecked Sendable {
     private var taken: (look: AnyHashable, pictures: DissolvePictures)?
     /// What was shown last, to fade from.
     @ObservationIgnored var last: DissolvePictures?
-    /// What a cover whose art plays showed as the row began to move (``DissolvePicture/still(_:like:tone:)``).
-    @ObservationIgnored var frame: CGImage? { didSet { if frame !== oldValue { framed() } } }
-    @ObservationIgnored var framed: () -> Void = {}
-
     /// The pictures of [look]; nil: it has none yet.
     func pictures(_ look: AnyHashable?) -> DissolvePictures? { taken.flatMap { $0.look == look ? $0.pictures : nil } }
 
-    func take(_ look: AnyHashable, _ image: CGImage?) {
+    func take(_ look: AnyHashable, _ image: CGImage?, over: CGImage? = nil) {
         if let old = taken?.pictures { DissolveStudio.shared.forget(old) }
-        taken = image.map { (look, DissolvePictures($0)) }
-        frame = nil
+        taken = image.map { (look, DissolvePictures($0, over: over)) }
     }
 
     /// Makes the strong blurs of what is there, and returns once they are made.
@@ -368,13 +354,6 @@ struct DissolvePicture: @unchecked Sendable {
         guard let pictures = taken?.pictures else { return false }
         pictures.near = near
         return near && pictures.make(fine: true, upTo: most)
-    }
-
-    /// Takes [frame], what the cover shows now, in its place.
-    func freeze(_ frame: CGImage, tone: (saturation: Double, brightness: Double)) async {
-        guard let picture = taken?.pictures.sharp.image else { return }
-        let still = await DissolvePicture.still(frame, like: picture, tone: tone)
-        if taken?.pictures.sharp.image === picture { self.frame = still }
     }
 }
 
@@ -394,8 +373,22 @@ struct DissolvePicture: @unchecked Sendable {
         }
     }
     private var last: Place?
-    /// Shown instead of the sharp picture (``TakenPictures/frame``).
-    var frame: CGImage? { didSet { if frame !== oldValue { again() } } }
+    /// The frame of art that plays, shown instead of the sharp picture, and in the strips where the row rests.
+    private var art: ArtPainter.Painted?
+    /// The picture of the whole cover, dissolved, where the row rests: it stands for all the bands.
+    private let whole = CALayer()
+    /// What lies on the art, on the sharp band.
+    private let top = CALayer()
+    /// It is not shown: the item's own glass lies there (``GlassLid``).
+    var glazed = false {
+        didSet {
+            guard glazed != oldValue else { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            top.isHidden = glazed
+            CATransaction.commit()
+        }
+    }
 
     /// Where the cover is: its [from] in a viewport [length] long (points), and the row's fade; [pixel]: points per device pixel.
     struct Place: Equatable {
@@ -455,11 +448,35 @@ struct DissolvePicture: @unchecked Sendable {
         return slices
     }
 
+    init() {
+        whole.isHidden = true
+        layer.addSublayer(whole)
+    }
+
     /// Moves the bands to [place].
     func show(_ place: Place) {
         guard place != last else { return }
         last = place
+        // It was dissolved for where the cover stood
+        if let now = art, now.strip != nil { art = .init(cover: now.cover, strip: nil) }
         draw(place)
+    }
+
+    func show(art: ArtPainter.Painted?) {
+        self.art = art
+        again()
+    }
+
+    /// The strips over the cover where it is now, in pixels from its leading edge; nil: it lies in none.
+    var strips: ArtPainter.Strips? {
+        guard let last, let fade = last.fade else { return nil }
+        let ramps = fade.ramps(length: last.length)
+        func over(_ ramp: FadeDissolve.Ramp?) -> FadeDissolve.Ramp? {
+            guard let ramp, ramp.to > last.from, ramp.from < last.from + last.width else { return nil }
+            return .init(from: (ramp.from - last.from) / last.pixel, to: (ramp.to - last.from) / last.pixel, slope: ramp.slope)
+        }
+        let start = over(ramps.start), end = over(ramps.end)
+        return start == nil && end == nil ? nil : .init(start: start, end: end, most: fade.sigma / last.pixel)
     }
 
     private func again() { if let last { draw(last) } }
@@ -471,12 +488,22 @@ struct DissolvePicture: @unchecked Sendable {
         let slices = Self.slices(place, levels: levels, margin: margin)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        if let strip = art?.strip {
+            whole.contents = strip.image
+            whole.frame = CGRect(x: -strip.margin * place.pixel, y: -strip.margin * place.pixel, width: strip.size.width * place.pixel, height: strip.size.height * place.pixel)
+            whole.isHidden = false
+            for band in bands where !band.clip.isHidden { band.clip.isHidden = true }
+            return
+        }
+        if !whole.isHidden { (whole.isHidden, whole.contents) = (true, nil) }
         while bands.count < slices.count {
             let band = Band()
             bands.append(band)
             layer.addSublayer(band.clip)
         }
         let height = pictures.sharp.size.height * place.pixel
+        if top.superlayer != nil, pictures.over == nil || !slices.contains(where: { $0.level == nil }) { top.removeFromSuperlayer() }
         for (index, band) in bands.enumerated() {
             guard index < slices.count else {
                 if !band.clip.isHidden { band.clip.isHidden = true }
@@ -484,12 +511,15 @@ struct DissolvePicture: @unchecked Sendable {
             }
             let slice = slices[index], picture = slice.level.map(pictures.picture) ?? pictures.sharp, room = picture.margin * place.pixel
             if band.clip.isHidden { band.clip.isHidden = false }
-            let image = slice.level == nil ? frame ?? picture.image : picture.image
+            let image = slice.level == nil ? art?.cover.image ?? picture.image : picture.image
             if (band.picture.contents as AnyObject?) !== image { band.picture.contents = image }
             band.clip.frame = CGRect(x: slice.from - place.from, y: -margin, width: slice.to - slice.from, height: height + 2 * margin)
             band.picture.frame = CGRect(x: place.from - slice.from - room, y: margin - room,
                                         width: picture.size.width * place.pixel, height: picture.size.height * place.pixel)
+            guard slice.level == nil, let over = pictures.over else { continue }
+            if top.superlayer !== band.clip { band.clip.addSublayer(top) }
+            if (top.contents as AnyObject?) !== over { top.contents = over }
+            top.frame = band.picture.frame
         }
-        CATransaction.commit()
     }
 }

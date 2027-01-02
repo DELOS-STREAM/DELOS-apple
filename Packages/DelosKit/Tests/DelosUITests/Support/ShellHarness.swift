@@ -19,7 +19,7 @@ final class ShellHarness {
     let tick = ShellTick()
 
     init(device: TestDevice = TestDevice.all[0], root: Screen = .start, pcs: [(id: String, name: String, online: Bool)]? = nil,
-         apps: [HostApp] = ShellFixture.library, key: String? = nil, metadataOn: Bool = true, picture: Data = Data("png".utf8), animated: Data? = nil) {
+         apps: [HostApp] = ShellFixture.library, key: String? = nil, metadataOn: Bool = true, picture: Data = Data("png".utf8), animated: Data? = nil, moves: Bool = false) {
         let fixture = pcs.map { ShellFixture(pcs: $0, apps: apps, key: key, metadataOn: metadataOn, picture: picture, animated: animated) }
             ?? ShellFixture(apps: apps, key: key, metadataOn: metadataOn, picture: picture, animated: animated)
         fx = fixture
@@ -29,7 +29,7 @@ final class ShellHarness {
         fixture.navigator.reset(to: root, focus: fixture.actions.startFocus())
         let (router, side, tick) = (router, side, tick)
         host = ScreenHost(size: device.size, safeArea: device.safe, sizing: device.sizing) {
-            HarnessRoot(fx: fixture, router: router, side: side).overlay { ShellTickView(tick: tick) }
+            HarnessRoot(fx: fixture, router: router, side: side, moves: moves).overlay { ShellTickView(tick: tick) }
         }
     }
 
@@ -85,6 +85,8 @@ struct HarnessRoot: View {
     let fx: ShellFixture
     let router: ShellRouter
     let side: ShellSide
+    /// The library is the app's in front with its motion on: art plays.
+    var moves = false
     @State private var appearance = Appearance()
 
     var body: some View {
@@ -144,6 +146,7 @@ struct HarnessRoot: View {
             PairPCScreen(focus: entry.focus, onHost: { _ in }, onCode: { _ in }, onAddress: {})
         case .home(let hostID):
             KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus)) { HomeScreen(hostID: hostID, focus: entry.focus, actions: fx.actions).steady() }.steady()
+                .transformEnvironment(\.reducedMotion) { if moves { $0 = false } }.transformEnvironment(\.scenePhase) { if moves { $0 = .active } }
         case .settings:
             KeptScreen(covered: entry.id != ObjectIdentifier(navigator.focus), ahead: navigator.resting?.focus === entry.focus) {
                 SettingsScreen(profileID: fx.profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,

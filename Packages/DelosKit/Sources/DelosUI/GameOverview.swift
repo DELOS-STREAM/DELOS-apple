@@ -2497,7 +2497,6 @@ private struct FlightFill: GeometryEffect {
 struct CoverDescent: ViewModifier {
     let app: HostApp
     let index: Int
-    let sight: HomeSight
     let spot: ScrollSpot
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
@@ -2505,7 +2504,7 @@ struct CoverDescent: ViewModifier {
 
     func body(content: Content) -> some View {
         // Only the covers in view follow it, as nobody sees the others leave
-        let descent = spot.close ? sight.descent : OverviewDescent(), distance = abs(index - descent.place)
+        let descent = spot.descent, distance = abs(index - descent.place)
         let mine = descent.appID == app.id
         let lift = descent.active && !mine && !reduced
         let follow = launcher?.follow(app.id) ?? (offset: 0, share: 0, ready: 0)

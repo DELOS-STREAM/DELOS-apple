@@ -4168,14 +4168,19 @@ anywhere in the row, and Core Animation moves it:
   rectangle; between the strips it is the sharp picture. Every frame of a scroll only moves layers (`ScrollSpot.move`).
 - While the row moves, SwiftUI hears nothing of it and the shader never runs. What came into view is told once the row has stood for 200 ms
   (`ScrollSpot.seen`, `RowSpots.stand`).
-- The cover itself shows with the focus, with a context menu open, while its artwork loads and until its picture is taken; where the row rests also
-  one whose art plays, or that has a badge or marks (glass). As the row begins to move, playing art stands on its frame, which goes into the picture.
-  Resting in a strip, such a cover has the shader's mirror; moving through one it only fades.
+- The cover itself shows with the focus, with a context menu open, while its artwork loads and until its picture is taken. Resting in a strip it has the
+  shader's mirror; moving through one it only fades.
+- Art that plays goes onto the picture: the cover's own player hands its frames over (`ScrollSpot.sink`), `ArtPainter` gives them the cover's tone and
+  shape off the main thread, and in a strip dissolves them, 10 times a second at most (`DissolveArt.metal`). While the row moves the player stands.
+- A badge and corner marks are glass, which needs the real picture under it: they lie over the picture in a graph of their own (`GlassLid`). While the
+  row moves, and in a strip, the same signs stand on the picture as flat plates.
+- A movement begins and ends on layers alone (`ScrollSpot.stir`, `settle`): no cover is drawn for it. An open menu and the overview are told to the
+  covers in view by their spots (`RowSpots.tell`).
 - All blurs together stay under 128 MB: the weak ones away from the ends go first. A memory warning drops them all.
 
 `DissolveSlicesTests` lets Core Animation composite the bands and compares them with the shader in the strips, both strengths at 2x and 3x: under 0.3 levels
-of 255 apart on average, 99.9 % of the values by less than 6. `HomeFlingTests` flings over 64 covers, every third animated: no cover is drawn, the
-shader does not run, no blur is made.
+of 255 apart on average, 99.9 % of the values by less than 6. `HomeFlingTests` flings over 64 covers, every third animated: from the first
+frame on and where the row rests no cover is drawn and the shader does not run, and in flight no blur is made.
 
 Every pass of `delosEdgeDissolve` is built by `EdgeDissolve.shader`, so no call disagrees with the Metal function's
 arguments. An item outside the strips gets no layer, and a layer

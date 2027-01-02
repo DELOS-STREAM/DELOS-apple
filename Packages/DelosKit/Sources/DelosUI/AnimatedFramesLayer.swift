@@ -17,6 +17,18 @@ struct AnimatedFramesLayer {
     let key: String?
     /// Held on the frame it shows (the app in the background), as the paused timeline was.
     let paused: Bool
+    /// The item of a row it plays in.
+    @Environment(\.scrollSpot) private var spot
+
+    @MainActor private func update(_ driver: AnimatedFramesDriver) {
+        driver.key = key
+        driver.paused = paused
+        if driver.spot !== spot {
+            driver.spot = spot
+            spot?.player = driver
+        }
+        driver.player = player
+    }
 }
 
 @MainActor
@@ -27,8 +39,14 @@ final class AnimatedFramesDriver: NSObject {
     }
     var key: String?
     var paused = false {
-        didSet { link?.isPaused = paused }
+        didSet { link?.isPaused = paused || held }
     }
+    /// The row it plays in moves: it stands on its frame.
+    var held = false {
+        didSet { if held != oldValue { link?.isPaused = paused || held } }
+    }
+    /// While a picture stands for the item, the frames go there (``ScrollSpot/sink``) and not onto this layer, which nobody sees.
+    weak var spot: ScrollSpot?
     private var link: CADisplayLink?
     private var last: CGImage?
 
@@ -43,7 +61,7 @@ final class AnimatedFramesDriver: NSObject {
     func start(link: CADisplayLink) {
         stop()
         link.preferredFrameRateRange = .effect()
-        link.isPaused = paused
+        link.isPaused = paused || held
         link.add(to: .main, forMode: .common)
         self.link = link
         show()
@@ -63,12 +81,27 @@ final class AnimatedFramesDriver: NSObject {
 
     @objc func tick(_ link: CADisplayLink) { show() }
 
+    /// Somebody else shows the frames now: the one that is due goes there at once.
+    func again() {
+        last = nil
+        show()
+    }
+
+    /// Its view is gone.
+    func end() {
+        stop()
+        guard spot?.player === self else { return }
+        spot?.player = nil
+        spot?.sink?(nil)
+    }
+
     private func show() {
         guard let player else { return }
         let frame = player.frame(at: .now)
         if let key { AnimatedFrames.shown(key, frame) }
         guard frame !== last else { return }
         last = frame
+        if let sink = spot?.sink { return sink(frame) }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer.contents = frame
@@ -79,12 +112,8 @@ final class AnimatedFramesDriver: NSObject {
 #if os(macOS)
 extension AnimatedFramesLayer: NSViewRepresentable {
     func makeNSView(context: Context) -> AnimatedFramesView { AnimatedFramesView() }
-    func updateNSView(_ view: AnimatedFramesView, context: Context) {
-        view.driver.key = key
-        view.driver.paused = paused
-        view.driver.player = player
-    }
-    static func dismantleNSView(_ view: AnimatedFramesView, coordinator: ()) { view.driver.stop() }
+    func updateNSView(_ view: AnimatedFramesView, context: Context) { update(view.driver) }
+    static func dismantleNSView(_ view: AnimatedFramesView, coordinator: ()) { view.driver.end() }
 }
 
 final class AnimatedFramesView: NSView {
@@ -109,12 +138,8 @@ final class AnimatedFramesView: NSView {
 #else
 extension AnimatedFramesLayer: UIViewRepresentable {
     func makeUIView(context: Context) -> AnimatedFramesView { AnimatedFramesView() }
-    func updateUIView(_ view: AnimatedFramesView, context: Context) {
-        view.driver.key = key
-        view.driver.paused = paused
-        view.driver.player = player
-    }
-    static func dismantleUIView(_ view: AnimatedFramesView, coordinator: ()) { view.driver.stop() }
+    func updateUIView(_ view: AnimatedFramesView, context: Context) { update(view.driver) }
+    static func dismantleUIView(_ view: AnimatedFramesView, coordinator: ()) { view.driver.end() }
 }
 
 final class AnimatedFramesView: UIView {

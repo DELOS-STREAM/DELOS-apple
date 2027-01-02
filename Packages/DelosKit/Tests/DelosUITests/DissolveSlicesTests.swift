@@ -126,6 +126,43 @@ import Testing
         #expect(mean < 1 && close >= 0.999, "\(mean) levels apart on average, \(close * 100) % below 6, \(apart.max() ?? 0) at most")
     }
 
+    /// A cover whose art plays rests in a strip as the shader shows it: in its tone, its badge over the art.
+    @Test(arguments: [8.0, 16.0]) func artAtRestLooksLikeTheShader(strength: Double) async throws {
+        let scale = 3.0, unit = 0.43, from = -60.0, tone = CoverTone.of(focused: false, menuOpen: false)
+        let fade = FadeDissolve(axis: .horizontal, start: FadeEdge(solid: 120 * unit), end: FadeEdge(solid: 260 * unit), strengthStart: 1, strengthEnd: 1, sigma: strength * unit)
+        let shape = RoundedRectangle(cornerRadius: 11), plate = hsl(300, 50, 40)
+        let art = LinearGradient(colors: [hsl(20, 80, 60).color, hsl(200, 70, 18).color], startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay { Circle().fill(.white).frame(width: 90) }
+        let badge = Text("Running").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).padding(8)
+            .background(Capsule().fill(.black.opacity(0.5)))
+        func sized(_ view: some View) -> some View { view.frame(width: Self.cover.width, height: Self.cover.height) }
+        let whole = sized(ZStack {
+            shape.fill(plate.color)
+            art.clipShape(shape).saturation(tone.saturation).colorMultiply(Color(white: tone.brightness))
+            badge
+        })
+        let passes = fade.passes(length: Self.viewport, origin: 26 - from, pixel: 1 / scale) { from + Self.cover.width + 26 > $0.drawFrom && from - 26 < $0.drawTo }
+        // One picture for the effect, as the painted one is
+        let shader = seen(whole.compositingGroup().padding(26).visualEffect { effect, _ in effect.dissolved(passes) }.padding(-26).offset(x: from, y: 32), fade: fade)
+
+        let pictures = DissolvePictures(try image(sized(shape.fill(.red)), scale: scale), over: try image(sized(badge), scale: scale)), slices = DissolveSlices()
+        slices.pictures = pictures
+        slices.show(.init(fade: fade, from: from, length: Self.viewport, width: Self.cover.width, pixel: 1 / scale))
+        slices.layer.position = CGPoint(x: from, y: 32)
+        let strips = try #require(slices.strips)
+        #expect(strips.start != nil && strips.end == nil)
+        let painter = try #require(ArtPainter(cover: pictures.sharp.image, over: pictures.over,
+                                              tone: ArtTone(saturation: tone.saturation, brightness: tone.brightness, plate: plate)))
+        let painted = await painter.paint(try image(sized(art), scale: scale), strips: strips)
+        #expect(painted?.strip != nil)
+        slices.show(art: painted)
+        let drawn = try MetalPicture.bytes(image(seen(Image(decorative: composited(slices.layer, scale: scale), scale: scale), fade: fade), scale: scale))
+        let before = try MetalPicture.bytes(image(shader, scale: scale))
+        let apart = zip(before, drawn).map { abs(Int($0) - Int($1)) }
+        let close = Double(apart.count { $0 < 6 }) / Double(apart.count)
+        #expect(close >= 0.999, "\(close * 100) % below 6, \(apart.max() ?? 0) at most")
+    }
+
     private let fade = FadeDissolve(axis: .horizontal, start: FadeEdge(solid: 50), end: FadeEdge(solid: 110, clear: 10), strengthStart: 1, strengthEnd: 1, sigma: 5)
 
     /// The bands of a wide cover leave no gap between them and grow in blur towards both edges, and they stand still while the cover moves.

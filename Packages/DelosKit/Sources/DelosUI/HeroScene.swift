@@ -90,6 +90,9 @@ struct HeroPicture: @unchecked Sendable {
     /// [image] as a texture of its own, which is not kept (a frame of an animation).
     @concurrent nonisolated static func upload(_ image: CGImage) async -> HeroPicture? { texture(image).map { HeroPicture(image: image, texture: $0) } }
 
+    /// One clear pixel.
+    nonisolated static func clear() -> (any MTLTexture)? { Bitmap(width: 1, height: 1)?.image().flatMap(texture) }
+
     private nonisolated static let order = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
 
     nonisolated static func texture(_ image: CGImage) -> (any MTLTexture)? {
