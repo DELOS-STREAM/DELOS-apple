@@ -355,7 +355,7 @@ enum DemoHarness {
             (view.isHidden || view.alpha == 0 ? [] : (view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews)
         }
         func room(_ view: UIScrollView) -> Double { horizontal ? view.contentSize.width - view.bounds.width : view.contentSize.height - view.bounds.height }
-        guard let view = scrollViews(window).filter({ room($0) > 1 && $0.window != nil })
+        guard let view = scrollViews(window).filter({ room($0) > 1 && $0.window != nil && $0.convert($0.bounds, to: nil).intersects(window.bounds) })
             .max(by: { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }) else { return true }
         let from = horizontal ? view.contentOffset.x : view.contentOffset.y
         let to = min(max(from + (back ? -1 : 1) * 1.6 * (horizontal ? view.bounds.width : view.bounds.height), 0), room(view))
