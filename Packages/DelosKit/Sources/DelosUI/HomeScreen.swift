@@ -2137,6 +2137,10 @@ final class RowSpots {
             if all || near || spot.near || spot.visible != visible { spot.show(offset: offset, viewport: viewport, near: near, visible: visible) }
         }
         shown = first.map { $0..<(last + 1) } ?? 0..<0
+        for index in 0..<min(layout.count, spots.count) where !shown.isEmpty {
+            spots[index].show(away: min(abs(index - shown.lowerBound), abs(index - shown.upperBound + 1)))
+        }
+        fade.moved()
         for index in CoverBuild.wanted(shown: shown, direction: direction, count: spots.count, built: { spots[$0].built }) { spots[index].build() }
     }
 
@@ -2702,6 +2706,8 @@ private struct Cover: View, Equatable {
     @State private var cueLift = 0.0
     /// The focused cover's Game info chip as laid out (points), which its placeholder title clears (``CoverChipClear``).
     @State private var chipSize = CGSize.zero
+    /// The focus has left and its look with it.
+    @State private var unfocused = true
     /// The row is scaled as a whole while iPhone Duo unfolds (``DuoRowGlide``); the badges, the hint and the ring keep their own size in it.
     @State private var turn = CoverTurn()
     @Environment(\.duo) private var duo
@@ -2734,7 +2740,11 @@ private struct Cover: View, Equatable {
         }
         // In the row's faded edges a mirror made from this cover's own values dissolves in its place (``View/edgeDissolveMirrored(room:mirror:)``):
         // the live cover, whose focus look animates, is never drawn inside the dissolve's effect layer
-        .edgeDissolveMirrored(room: EdgeDissolve.focusRoom) { face(focused: focused, copy: true) }
+        .edgeDissolveMirrored(room: EdgeDissolve.focusRoom, look: look) { face(focused: focused, copy: true) }
+        .task(id: focused) {
+            if !focused { try? await Task.sleep(for: .milliseconds(Motion.ring)) }
+            if !Task.isCancelled { unfocused = !focused }
+        }
         .onChange(of: DuoCovers(covers: geometry, duo: duo)) { old, now in
             guard let motion = now.motion(from: old) else { return }
             turn.start(from: now.covers.height / old.covers.height)
@@ -2762,6 +2772,25 @@ private struct Cover: View, Equatable {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(([app.title, badge?.label].compactMap { $0 } + marks.map(\.label)).joined(separator: ", "))
         .accessibilityActions { if hint { Button(L("overview_game_info"), action: openInfo) } }
+    }
+
+    /// All that the cover is drawn from while nothing of it moves by itself: a picture of it then stands for it in the row's faded edges. Nil with
+    /// the focus and until its look has left, with a context menu open, while its artwork loads or plays.
+    private var look: AnyHashable? {
+        guard !focused, unfocused, !menuOpen, animation == nil, !art.artwork.isBusy(hostID: hostID, appID: app.id) else { return nil }
+        return Look(title: app.title, wide: wide, picture: shown.map(ObjectIdentifier.init), badge: badge, marks: marks, scale: geometry.scale,
+                    stage: stage.scale, plate: colors.surface2)
+    }
+
+    private struct Look: Hashable {
+        let title: String
+        let wide: Bool
+        let picture: ObjectIdentifier?
+        let badge: CoverBadge?
+        let marks: [CoverMark]
+        let scale: Double
+        let stage: Double
+        let plate: RGBA
     }
 
     /// The cover as drawn, its focus look included; [copy]: the lifted copy over the hint's scrim, which shows the still under its own
