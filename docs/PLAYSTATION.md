@@ -29,7 +29,8 @@ earlier datagram, a network that went away) is logged and reading goes on: only 
 
 An unacknowledged message is sent again every 200 ms for 15 s (`PSStream.maxResends`; chiaki-ng: 5 s), longer than the silence that
 opens a new session: the console delivers in order, so a message given up in a shorter outage holds back every later one, keyframe
-requests too.
+requests too. A video unit of a frame behind the newest one (16-bit distance) is dropped and counted as late: it is no loss, and it
+does not change the profile. A frame that came in part counts as lost once.
 
 Waiting datagrams form two lanes (`PSUDPSocket`): control and audio (Takion types 0 and 3: acks, messages, sound,
 haptics) go ahead of video (type 2), each lane in arrival order, and every handoff block takes the most urgent one. The

@@ -576,7 +576,7 @@ public final class PSStream: @unchecked Sendable {
         guard gkReceive != nil else { return }
         receivePosition = max(receivePosition, position)
         if packet.video {
-            if packet.adaptiveIndex != profile { switchProfile(packet.adaptiveIndex) }
+            if packet.adaptiveIndex != profile, !assembler.isOlder(packet.frameIndex) { switchProfile(packet.adaptiveIndex) }
             let unit = PSVideoAssembler.Unit(frameIndex: packet.frameIndex, unitIndex: packet.unitIndex, unitsInFrame: packet.unitsInFrame,
                                              fecUnits: packet.fecOrAudioDesc, adaptiveIndex: packet.adaptiveIndex, payload: packet.payload)
             for result in assembler.add(unit) {
@@ -597,7 +597,7 @@ public final class PSStream: @unchecked Sendable {
             }
             // Whole frames missing: CORRUPTFRAME tells the console not to reference them; with keyframe-on-loss it starts over
             if let (a, b) = assembler.takeLoss() {
-                lostTotal += ((b - a) & 0xFFFF) + 1
+                lostTotal += assembler.neverCame
                 if options.keyframeOnLoss {
                     recovery.lost()
                     DiagLog.w("PlayStation", "video loss \(a)..\(b), \(recovery.isBridging ? "bridging" : "waiting")")

@@ -193,6 +193,21 @@ private extension PSSession {
             _ = try console.data { FakeConsole.word($0.payload) == sequence }
         }
     }
+
+    /// A frame of the old profile that comes late changes nothing: not the decoder's parameter sets, not the count, not the picture.
+    @Test func aLateFrameOfAnotherProfileIsDropped() async throws {
+        try await played { console, told in
+            try console.describe()
+            #expect(told.until("info 1280"))
+            let keyframe: [UInt8] = [0, 0, 1, 0x65, 0x88, 1]
+            try console.video(frame: 9, profile: 0, picture: keyframe)
+            try console.video(frame: 10, profile: 1, picture: keyframe)
+            try console.video(frame: 9, profile: 0, picture: keyframe)
+            try console.video(frame: 11, profile: 1, picture: [0, 0, 1, 0x41, 0xC0, 1])
+            #expect(told.until("frame 11"))
+            #expect(told.all == ["info 1280", "frame 9", "profile 640", "frame 10", "frame 11"])
+        }
+    }
 }
 
 private extension PSStream {
