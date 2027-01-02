@@ -535,9 +535,23 @@ enum DockLabels {
 
     /// Each of [labels] set under its tile, measured with the label's font (Figtree SemiBold at the label size).
     @MainActor static func fits(_ labels: [String], stage: Stage) -> [DockLabelFit] {
+        let key = Measured(labels: labels, size: stage.tpx(StreamDockLayout.labelSize), scale: stage.scale)
+        if let known = measured[key] { return known }
         let width = measure(stage)
-        return fit(oneLine: labels.map(width), twoLines: labels.map { twoLineWidth($0, width: width) })
+        let fits = fit(oneLine: labels.map(width), twoLines: labels.map { twoLineWidth($0, width: width) })
+        // A row's two names of the DELOS Pearl tile and the row itself; another menu or stage begins anew
+        if measured.count > 7 { measured = [:] }
+        measured[key] = fits
+        return fits
     }
+
+    private struct Measured: Hashable {
+        let labels: [String]
+        let size: Double
+        let scale: Double
+    }
+    /// The menu asks at each step of its focus.
+    @MainActor private static var measured: [Measured: [DockLabelFit]] = [:]
 
     @MainActor private static func measure(_ stage: Stage) -> (String) -> Double {
         let font = DelosFonts.figtreeFont(stage.tpx(StreamDockLayout.labelSize), weight: 600)

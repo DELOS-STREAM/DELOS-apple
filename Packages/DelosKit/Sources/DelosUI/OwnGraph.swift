@@ -15,10 +15,12 @@ struct OwnGraph<Content: View>: View {
     var fills = false
     /// While it says so the content is left as it is: nobody sees it, and whoever shows it again answers for what changed meanwhile.
     var asleep: (@MainActor () -> Bool)?
+    /// Nobody sees it: its view is hidden, so nothing of it is drawn, and what is given to it waits until it is shown.
+    var hidden = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        GraphSurrounded(fills: fills, asleep: asleep, content: content())
+        GraphSurrounded(fills: fills, asleep: asleep, hidden: hidden, content: content())
             .transformEnvironment(\.self) { $0.surroundings = Surroundings($0) }
     }
 }
@@ -39,10 +41,11 @@ extension EnvironmentValues {
 private struct GraphSurrounded<Content: View>: View {
     let fills: Bool
     let asleep: (@MainActor () -> Bool)?
+    let hidden: Bool
     let content: Content
     @Environment(\.surroundings) private var surroundings
 
-    var body: some View { GraphHost(fills: fills, asleep: asleep, content: content, environment: surroundings?.values ?? EnvironmentValues()) }
+    var body: some View { GraphHost(fills: fills, asleep: asleep, hidden: hidden, content: content, environment: surroundings?.values ?? EnvironmentValues()) }
 }
 
 /// A whole screen in a graph of its own. What the shell needs of its preferences is carried across (``GraphLifts``).
@@ -155,8 +158,10 @@ struct GraphRoot<Content: View>: View {
 
 #if os(macOS)
 typealias GraphController = NSHostingController
+typealias GraphView = NSView
 #else
 typealias GraphController = UIHostingController
+typealias GraphView = UIView
 #endif
 
 @MainActor
@@ -191,6 +196,7 @@ final class GraphHolder<Content: View> {
 private struct GraphHost<Content: View> {
     let fills: Bool
     let asleep: (@MainActor () -> Bool)?
+    let hidden: Bool
     let content: Content
     let environment: EnvironmentValues
 
@@ -223,11 +229,15 @@ extension GraphHost {
         func make(_ host: GraphHost) -> GraphController<GraphRoot<Content>> {
             let holder = GraphHolder(host.content, host.environment, fills: host.fills)
             self.holder = holder
+            holder.controller.view.isHidden = host.hidden
             return holder.controller
         }
 
         func take(_ host: GraphHost, _ transaction: Transaction) {
-            if host.asleep?() != true { holder?.take(host.content, host.environment, transaction) }
+            guard let holder, host.asleep?() != true, !host.hidden || !holder.controller.view.isHidden else { return }
+            let view: GraphView = holder.controller.view
+            holder.take(host.content, host.environment, transaction)
+            if view.isHidden != host.hidden { view.isHidden = host.hidden }
         }
     }
 }

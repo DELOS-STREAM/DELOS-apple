@@ -251,7 +251,11 @@ final class InterfaceTest {
         var (sample, events) = meter.end(leg.ending)
         noteLists(events)
         let after = "\(router.navigator.current)".prefix { $0 != "(" }
-        if let opens = leg.opens, !opens.isOpen(in: context(router)) { throw Skipped(reason: "it did not open") }
+        if let opens = leg.opens {
+            // A screen in a graph of its own tells the shell a few turns later
+            for _ in 0..<20 where !opens.isOpen(in: context(router)) { try await Task.sleep(for: .milliseconds(10)) }
+            guard opens.isOpen(in: context(router)) else { throw Skipped(reason: "it did not open") }
+        }
         for index in sample.misses.indices { sample.misses[index].screen = screen == after ? "\(screen)" : "\(screen)>\(after)" }
         return sample
     }
@@ -428,7 +432,7 @@ final class InterfaceTest {
                 if !library(router.actions).isEmpty { show(.home, router) }
                 show(step.place, router)
             }
-            try await pause(InterfaceTestPlan.settle)
+            try await pause(InterfaceTestPlan.settle(step.place))
         }
         if step.place == .home, (navigator.focus.focused as? String)?.hasPrefix("app-") != true { try await tap(.down, router) }
         switch step.preparation {

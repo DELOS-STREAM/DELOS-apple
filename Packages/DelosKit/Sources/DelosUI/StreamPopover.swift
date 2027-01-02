@@ -68,6 +68,25 @@ struct StreamPopoverHost: View {
     }
 }
 
+/// A page's card and rows while nobody sees them (``StreamMenuKeeper``).
+struct PopoverAhead: View {
+    let parts: StreamMenuParts
+    let controller: StreamController
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        if parts.page {
+            let content = controller.menuContent(.overlay)
+            let place = PopoverPlacement.of(page: .overlay, content: content, anchorX: stage.width / 2, stage: stage, maxHeight: stage.height)
+            ZStack(alignment: .topLeading) {
+                PopoverGlass(shape: StreamCardShape(caretX: stage.px(place.caretX), unit: stage.px(1)))
+                PopoverContent(controller: controller, page: .overlay, content: content, height: place.height)
+            }
+            .frame(width: stage.px(place.width), height: stage.px(place.height + StreamMenuLayout.caretHeight), alignment: .topLeading)
+        }
+    }
+}
+
 private struct StreamPopover: View {
     let controller: StreamController
     let anchorX: Double
@@ -190,6 +209,8 @@ private struct PopoverContent: View {
     @State private var closingInset: [StreamMenuRow] = []
     /// The inset group is open; it follows its rows one render later, so rows that arrive start hidden and rise in.
     @State private var insetOpen: Bool?
+    /// The rows after the first come one in a frame, behind the page's fade.
+    @State private var pace = PopoverPace()
 
     private typealias M = StreamMenuLayout
 
@@ -200,17 +221,30 @@ private struct PopoverContent: View {
         let chrome = M.popoverPaddingY + M.popoverHead + M.popoverGapAfterHead + M.popoverHelpGap + helpHeight + M.popoverPaddingBottom
         let rowsArea = max(height - chrome, 0)
         VStack(alignment: .leading, spacing: 0) {
-            header(title: title)
-            Spacer().frame(height: stage.px(M.popoverGapAfterHead))
-            rowsView(menu: menu, area: rowsArea)
-                .frame(height: stage.px(rowsArea), alignment: .top)
-            Spacer().frame(height: stage.px(M.popoverHelpGap))
-            PageHelp(text: help(menu: menu))
-                .frame(height: stage.px(helpHeight), alignment: .topLeading)
+            // The card first, what is on it from the next frame on: it fades in later
+            if pace.begun || makesWhole {
+                header(title: title)
+                Spacer().frame(height: stage.px(M.popoverGapAfterHead))
+                rowsView(menu: menu, area: rowsArea)
+                    .frame(height: stage.px(rowsArea), alignment: .top)
+                Spacer().frame(height: stage.px(M.popoverHelpGap))
+                PageHelp(text: help(menu: menu))
+                    .frame(height: stage.px(helpHeight), alignment: .topLeading)
+            }
         }
         .padding(.horizontal, stage.px(M.popoverPaddingX))
         .padding(.top, stage.px(M.popoverPaddingY))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .task { await pace.run() }
+    }
+
+    /// At once: a Mac is fast enough, iPhone Duo's page is laid out anew with the pose, and Apple TV's focus needs the row it goes to.
+    private var makesWhole: Bool {
+        #if os(iOS)
+        duo != nil
+        #else
+        true
+        #endif
     }
 
     private var title: String {
@@ -310,11 +344,11 @@ private struct PopoverContent: View {
                     ForEach(listed, id: \.id) { row in
                         let index = rows.firstIndex { $0.id == row.id } ?? 0
                         VStack(spacing: 0) {
-                            rowItem(row, index: index, menu: menu)
+                            paced(row, rows) { rowItem(row, index: index, late: $0, menu: menu) }
                             if row.id == MenuRowID.insetAfter.rawValue, !groupRows.isEmpty {
                                 InsetGroup(open: open, gapBefore: M.rowGap) {
                                     ForEach(Array(groupRows.enumerated()), id: \.element.id) { i, member in
-                                        rowItem(member, index: index + 1 + i, menu: menu).insetRow(open: open, index: i)
+                                        paced(member, rows) { rowItem(member, index: index + 1 + i, late: $0, menu: menu) }.insetRow(open: open, index: i)
                                     }
                                 }
                             }
@@ -359,13 +393,18 @@ private struct PopoverContent: View {
         }
     }
 
-    private func rowItem(_ row: StreamMenuRow, index: Int, menu: StreamMenuState) -> some View {
+    private func paced(_ row: StreamMenuRow, _ rows: [StreamMenuRow], @ViewBuilder content: @escaping (_ late: Double) -> some View) -> some View {
+        let focused = controller.menu.focus.focused == AnyHashable(StreamMenuState.rowID(row.id))
+        return PacedPopoverRow(spot: pace.spot(row.id, now: makesWhole || focused || row.id == rows.first?.id), content: content)
+    }
+
+    private func rowItem(_ row: StreamMenuRow, index: Int, late: Double, menu: StreamMenuState) -> some View {
         FocusItem(
             id: StreamMenuState.rowID(row.id), model: menu.focus, clickCue: row.enabled ? cue(row) : .error,
             action: { if !menu.swallowsAccept(), row.enabled { row.activate() } },
             tap: { wasFocused in tapped(row, wasFocused: wasFocused) }
         ) { focused in
-            PopoverRow(row: row, focused: focused, index: index, plate: plate)
+            PopoverRow(row: row, focused: focused, index: index, late: late, plate: plate)
         }
         .accessibilityStepper(row.adjustable) { direction in row.adjust(direction) }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("stream-menu")) } action: { frame in
@@ -396,6 +435,65 @@ private struct PopoverContent: View {
             layers?.feedback?.play(cue(row))
             row.activate()
         }
+    }
+}
+
+/// Which rows of a page are made: the first and the focused one with the page, the others one in each frame the display shows, while the page has not
+/// faded in yet. A page made whole in the frame it opens in held the stream's screen.
+@MainActor @Observable private final class PopoverPace {
+    @Observable final class Spot {
+        fileprivate(set) var built: Bool
+        fileprivate(set) var late = 0.0
+        init(built: Bool) { self.built = built }
+    }
+
+    /// The card has shown a frame.
+    private(set) var begun = false
+    @ObservationIgnored private var spots: [String: Spot] = [:]
+    @ObservationIgnored private var order: [Spot] = []
+    @ObservationIgnored private var whole = false
+    @ObservationIgnored private let opened = ContinuousClock.now
+    @ObservationIgnored private let display = DisplayFrames()
+
+    /// [now]: it cannot wait. A row that comes once the page is whole is there at once.
+    func spot(_ id: String, now: Bool) -> Spot {
+        if let spot = spots[id] { return spot }
+        let spot = Spot(built: now || whole)
+        spots[id] = spot
+        order.append(spot)
+        return spot
+    }
+
+    func run() async {
+        if let frames = display.frames() {
+            for await _ in frames {
+                if !begun {
+                    begun = true
+                    continue
+                }
+                guard !Task.isCancelled, let next = order.first(where: { !$0.built }) else { break }
+                build(next)
+            }
+            display.stop()
+        }
+        if !begun { begun = true }
+        whole = true
+        for spot in order where !spot.built { build(spot) }
+    }
+
+    private func build(_ spot: Spot) {
+        spot.late = (ContinuousClock.now - opened) / .milliseconds(1)
+        spot.built = true
+    }
+}
+
+private struct PacedPopoverRow<Content: View>: View {
+    let spot: PopoverPace.Spot
+    @ViewBuilder let content: (_ late: Double) -> Content
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        if spot.built { content(spot.late) } else { Color.clear.frame(height: stage.px(StreamMenuLayout.rowHeight)) }
     }
 }
 
@@ -458,6 +556,8 @@ private struct PopoverRow: View {
     let row: StreamMenuRow
     let focused: Bool
     let index: Int
+    /// How long after the page it was made, ms: it enters when it would have.
+    let late: Double
     let plate: Namespace.ID
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -489,7 +589,7 @@ private struct PopoverRow: View {
         }
         .animation(reducedMotion ? .easeOut(duration: 0.18) : .timingCurve(0.3, 1.22, 0.42, 1, duration: Motion.rowFocus / 1000), value: focused)
         .opacity(row.enabled ? 1 : 0.45)
-        .staggerEntrance(index: index)
+        .staggerEntrance(index: index, base: Motion.rowDelay - late)
         .contentShape(Rectangle())
         // The name and the value (a switch reads On or Off); the focus item makes it a button
         .accessibilityElement(children: .ignore)

@@ -571,7 +571,7 @@ struct StreamContent: View {
     @Environment(HostStore.self) private var hosts: HostStore?
     @Environment(Navigator.self) private var navigator: Navigator?
     @Environment(Toasts.self) private var toasts: Toasts?
-    /// The dock is mounted while the menu is open and for its exit after it closed.
+    /// The dock shows while the menu is open and for its exit after it closed.
     @State private var dockShown = false
     @State private var guidePending = false
     @State private var unmount: Task<Void, Never>?
@@ -756,16 +756,15 @@ struct StreamContent: View {
                             .streamPart(duo.duo.column, of: duo)
                             .accessibilityHidden(true)
                     }
-                    if dockShown || menuStays {
-                        StreamMenu(focus: focus, controller: controller, open: controller.menuOpen || menuStays, statsBox: statsMenuBox, duo: duo,
-                                   strip: clamshell && controller.statisticsOverlay.isShown ? strip : nil, stays: menuStays)
-                            .environment(\.glassOverMedia, true)
-                            .streamPart(duo?.menu, of: duo)
-                            // The keyboard stands on the same half
-                            .animation(.easeOut(duration: Motion.fade / 1000)) {
-                                $0.opacity(menuStays && controller.fullKeyboard.open && !controller.menuOpen ? 0 : 1)
-                            }
-                    }
+                    StreamMenuKeeper(shown: dockShown || menuStays, settled: statsArrived, menu: StreamMenu(
+                        focus: focus, controller: controller, open: controller.menuOpen || menuStays, statsBox: statsMenuBox, duo: duo,
+                        strip: clamshell && controller.statisticsOverlay.isShown ? strip : nil, stays: menuStays))
+                        .environment(\.glassOverMedia, true)
+                        .streamPart(duo?.menu, of: duo)
+                        // The keyboard stands on the same half
+                        .animation(.easeOut(duration: Motion.fade / 1000)) {
+                            $0.opacity(menuStays && controller.fullKeyboard.open && !controller.menuOpen ? 0 : 1)
+                        }
                     // In the menu's own layer, over its blurred backdrop: what stays over the open menu (Full in the top-left
                     // corner rolled up to its header, Compact at the top where it touches no part of the menu) is sharp there
                     // and never hands over between windows (Android `StreamStatsPanel.menuOpening`)

@@ -153,6 +153,12 @@ private struct CardGlass: View {
     }
 }
 
+/// A card's glass alone, for ``LayersAhead``.
+struct MenuCardGlass: View {
+    @Environment(\.stage) private var stage
+    var body: some View { CardGlass(side: .left, caret: 100).frame(width: stage.px(400), height: stage.px(300)) }
+}
+
 /// The card's outline as one shape: a rounded rectangle inside the rect, ``ContextMenuLayout/caretDepth`` in from each
 /// side (the caret's room), with the shared ``CardCaret`` on [side] centered at [caret] points along that edge; or only
 /// its rounded body or its caret ([part]).

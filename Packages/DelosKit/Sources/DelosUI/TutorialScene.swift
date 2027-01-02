@@ -365,12 +365,10 @@ private struct TutorialDock: View {
         let spec = Self.spec(item)
         if let focus {
             FocusItem(id: Self.id(item), model: focus, action: { onPick(item) }) { focused in
-                DockTile(spec: spec, labelFit: labelFit, focused: focused, index: index, count: Self.items.count, clock: .still, dimmed: false,
-                         labelsHidden: false)
+                DockTile(spec: spec, labelFit: labelFit, focused: focused, index: index, count: Self.items.count, clock: .still)
             }
         } else {
-            DockTile(spec: spec, labelFit: labelFit, focused: false, index: index, count: Self.items.count, clock: .still, dimmed: false,
-                     labelsHidden: false)
+            DockTile(spec: spec, labelFit: labelFit, focused: false, index: index, count: Self.items.count, clock: .still)
         }
     }
 

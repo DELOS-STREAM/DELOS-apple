@@ -87,3 +87,79 @@ struct SettingsAhead: View {
             }
     }
 }
+
+/// Makes the side menu and a context menu once while the library rests, a part at a time and out of sight, and lets them go again: what only their
+/// first opening loads (the glass, their fonts and symbols) made it four times as long as the next one. Once in the app's life, under the conditions
+/// of ``SettingsAhead``.
+struct LayersAhead: View {
+    let router: ShellRouter
+    /// The side menu as it would open now.
+    let sideMenu: (FocusModel) -> SideMenu
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var parts: LayersAheadParts?
+    private static var done = false
+
+    private var rests: Bool {
+        let navigator = router.navigator, actions = router.actions
+        guard !Self.done, !LightLook.on, case .home(let hostID) = navigator.current, scenePhase == .active, router.sideMenu == nil,
+              !router.layers.isOpen, !navigator.chrome.overview, !navigator.chrome.sheetOpen, !actions.connection.isActive, !actions.interfaceTest.running
+        else { return false }
+        return actions.hosts.apps[hostID]?.isEmpty == false
+    }
+
+    var body: some View {
+        #if os(iOS)
+        ZStack {
+            if let parts { OwnGraph(fills: true, hidden: true) { LayersAheadContent(parts: parts, sideMenu: sideMenu) } }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task(id: rests) {
+            guard rests else { return parts = nil }
+            let parts = LayersAheadParts()
+            while parts.count < LayersAheadParts.all {
+                guard await router.navigator.playerRest.wait() else { return }
+                self.parts = parts
+                parts.count += 1
+                guard (try? await Task.sleep(for: PlayerRest.step)) != nil else { return }
+            }
+            guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+            Self.done = true
+            self.parts = nil
+        }
+        #endif
+    }
+}
+
+@MainActor @Observable private final class LayersAheadParts {
+    var count = 0
+    static let all = 5
+    @ObservationIgnored let focus = FocusModel(initial: QuickSettings.ids()[0])
+    /// The context menu's own, so nothing of it is the shell's.
+    @ObservationIgnored let layers = Layers()
+    @ObservationIgnored let sight = PageSight(seen: false)
+}
+
+private struct LayersAheadContent: View {
+    let parts: LayersAheadParts
+    let sideMenu: (FocusModel) -> SideMenu
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+
+    var body: some View {
+        let menu = ContextMenu(title: "DELOS", items: [MenuItem(icon: Symbols.settings, label: "DELOS"), MenuItem(icon: Symbols.reset, label: "DELOS")],
+                               header: MenuHeader(status: "DELOS"))
+        ZStack(alignment: .topLeading) {
+            if parts.count >= 1 {
+                GlassShape(RoundedRectangle(cornerRadius: stage.px(SideMenuStyle.radius), style: .continuous), tint: colors.surface3, role: .panel)
+                    .frame(width: stage.px(SideMenuStyle.width), height: stage.px(SideMenuStyle.width))
+            }
+            if parts.count >= 2 { SideMenuHeader(header: sideMenu(parts.focus).header).frame(width: stage.px(SideMenuStyle.width)) }
+            if parts.count >= 3 { sideMenu(parts.focus) }
+            if parts.count >= 4 { MenuCardGlass() }
+            if parts.count >= 5 { ContextMenuLayer(layers: parts.layers, menu: menu, anchor: nil) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .environment(\.pageSight, parts.sight)
+    }
+}

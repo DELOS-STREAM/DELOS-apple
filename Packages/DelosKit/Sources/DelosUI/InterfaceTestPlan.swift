@@ -179,6 +179,8 @@ enum InterfaceTestEffect: String, CaseIterable, Sendable {
 enum InterfaceTestPlan {
     /// How long a screen gets to appear before a step that needs it begins.
     static let settle = 900
+    /// The stream menu waits for its stream to settle and is made then (``StreamMenuKeeper``).
+    static func settle(_ place: InterfaceTestPlace) -> Int { place == .streamMenu ? 2500 : settle }
     /// The rest between two rounds of the second round: the switched look draws its first frames.
     static let switchSettle = 500
     /// How many of the worst steps the second round repeats.
@@ -253,7 +255,7 @@ enum InterfaceTestPlan {
         var place: InterfaceTestPlace?
         var total = 0
         for step in steps {
-            if step.place != place { total += settle }
+            if step.place != place { total += settle(step.place) }
             place = step.place
             total += ms(step.legs) * step.rounds
         }
