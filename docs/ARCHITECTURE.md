@@ -3130,6 +3130,8 @@ each twice, and folded and measured every text on the main thread, again at ever
   - A popover follows its row through one reader that exists while it is open (`FollowedRow`).
   - Every 30 points the list looks which rows are in or beside a faded edge (`DissolveSight`); only their dissolve reads its place. The others are idle.
     A row's layer reaches only as far as the row draws (`SettingsRowsRoom.layer`): its plate, ring and glow are the list's.
+  - Only the focused row tells where it is for the plate (`SettingsRowTarget`, `EnvironmentValues.itemFocused`): an anchor changes at every frame of a
+    scroll, and so did everything that gathered those of all rows.
   - Where iPhone Duo's focused row opens (`DuoRows`), the rows' layout moves the scroll and still hears of each frame.
   - A glide moves the platform scroll view (`ScrollGlide.native`), which takes a third off the main thread's work in a held scroll. Not on tvOS: the
     system's focus engine scrolls that view too, and the list could come to rest with the focused row out of view.

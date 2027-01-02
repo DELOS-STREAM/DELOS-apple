@@ -567,6 +567,8 @@ private final class FocusFlag {
 extension EnvironmentValues {
     /// True for a moment after the item was activated (``Motion/pressHold``): it squeezes to ``Motion/pressScale``.
     @Entry var pressed = false
+    /// Whether the ``FocusModel`` has its focus on the ``FocusItem`` around, also while the system's is on its way (tvOS); nil outside of one.
+    @Entry var itemFocused: Bool?
 }
 
 /// What a scroll view that follows the focus gives its items: ``FocusItem`` asks for itself to be brought into view when
@@ -1049,6 +1051,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             .onTapGesture { activate(action) }
             .modifier(accessibility)
             .environment(\.pressed, pressed)
+            .environment(\.itemFocused, focused)
             .id(id)
         // A long press on the Siri Remote's touch surface opens the context menu, as Play/Pause does at the root (an optional
         // gesture, not a branch: ``menu``)
@@ -1118,6 +1121,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             }
             .modifier(accessibility)
             .environment(\.pressed, pressed)
+            .environment(\.itemFocused, focused)
             .id(id)
         // A long press is the touch way to the context menu; simultaneous, so a scroll view around still scrolls (an optional
         // gesture, not a branch: ``menu``)
