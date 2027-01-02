@@ -269,7 +269,7 @@ final class ScrollSpot {
         freeze { [weak self] in if self?.stirred == true { self?.live = false } }
     }
 
-    /// The row moves; what ``stir()`` began late is not wanted any more once it rests again.
+    /// The row moves: what ``stir()`` began late is not wanted any more once it rests again, and no picture is taken.
     @ObservationIgnored var stirred = false
 
     /// The row rests with the item where it is now; [strip]: it overlaps one.
@@ -529,7 +529,7 @@ private struct DissolveCamera<Picture: View>: View {
                 }
                 guard let key = now.look, now.sigma > 0, !now.covered else { return }
                 if taken.pictures(key) != nil, old.scale == now.scale { return spot.nears?(spot.isAhead) ?? () }
-                DissolveStudio.shared.request(taken, rest: navigator?.playerRest, away: { spot.away }) {
+                DissolveStudio.shared.request(taken, rest: navigator?.playerRest, away: { spot.stirred ? nil : spot.away }) {
                     // Glass in a picture has no backdrop: the plate it is elsewhere without one
                     let renderer = ImageRenderer(content: look.picture().frame(width: size.width, height: size.height)
                         .environment(\.dissolveMirrored, false).environment(\.glassFlat, true).environment(\.self, surroundings))

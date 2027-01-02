@@ -38,8 +38,13 @@ extension CountedDrawing {
         for _ in 0..<8 where await !shell.host.until({ shell.navigator.focus.registeredFrames.count >= Self.games.count }) {}
         shell.letGatesPass()
         await shell.fx.actions.downloadArtwork(hostID: ShellFixture.hostID, refresh: false, quiet: true)
-        // The covers' art, and their pictures after it
-        for _ in 0..<5 { try await Task.sleep(for: .milliseconds(600)); await DissolveStudio.shared.finish() }
+        // The covers' art, and the pictures that stand for all but those with the focus or with art that plays in view
+        func pictures(_ view: NSView) -> Int { (String(describing: type(of: view)).contains("SlicesView") ? 1 : 0) + view.subviews.reduce(0) { $0 + pictures($1) } }
+        for _ in 0..<60 where pictures(shell.host.content) < Self.games.count - 8 {
+            try await Task.sleep(for: .milliseconds(500))
+            await DissolveStudio.shared.finish()
+        }
+        #expect(pictures(shell.host.content) >= Self.games.count - 8, "\(pictures(shell.host.content)) covers have pictures")
         let art = Self.games.count { shell.fx.homeArt.cachedCard(hostID: ShellFixture.hostID, app: $0, wide: false) != nil }
         #expect(art > 50, "\(art) covers have their art")
         let row = try #require(row(shell.host.content)), end = (row.documentView?.frame.width ?? 0) - row.contentView.bounds.width
@@ -56,7 +61,6 @@ extension CountedDrawing {
         let began = BodyCount.take()
         for x in stride(from: 360.0, through: end, by: 90) { await frame(x) }
         let flying = BodyCount.take()
-        print("fling began \(began), flew \(flying)")
         #expect(began["strip-shader"] == nil && flying["strip-shader"] == nil, "\(flying)")
         #expect(flying["strip"] == nil && flying["blurs"] == nil && flying["cover"] == nil && flying["cover-copy"] == nil, "\(flying)")
         // Where the row rests, the covers whose art plays show themselves again

@@ -271,8 +271,8 @@ struct DissolvePicture: @unchecked Sendable {
     private struct Request {
         /// When its player did something last; nil: nobody plays (a preview).
         let rest: PlayerRest?
-        /// How many covers it is from those in view.
-        let away: () -> Int
+        /// How many covers it is from those in view; nil while the row moves: no frame of a scroll has time for it.
+        let away: () -> Int?
         let take: () async -> Void
     }
 
@@ -290,12 +290,15 @@ struct DissolvePicture: @unchecked Sendable {
     }
 
     /// Has [owner]'s picture taken when it is the nearest's turn; a second request replaces the first.
-    func request(_ owner: AnyObject, rest: PlayerRest?, away: @escaping () -> Int, take: @escaping () async -> Void) {
+    func request(_ owner: AnyObject, rest: PlayerRest?, away: @escaping () -> Int?, take: @escaping () async -> Void) {
         requests[ObjectIdentifier(owner)] = Request(rest: rest, away: away, take: take)
         guard worker == nil else { return }
         worker = Task {
             while !requests.isEmpty {
-                guard let next = requests.min(by: { $0.value.away() < $1.value.away() }) else { break }
+                guard let next = requests.compactMap({ key, value in value.away().map { (key: key, value: value, away: $0) } }).min(by: { $0.away < $1.away }) else {
+                    try? await Task.sleep(for: RowSpots.stand)
+                    continue
+                }
                 if let left = next.value.rest?.left(of: Self.rest) {
                     try? await Task.sleep(for: left)
                     continue

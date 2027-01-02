@@ -95,8 +95,11 @@ import Testing
             var held: [DissolveSlices] = []
             for (index, from) in places.enumerated() {
                 let picture = try image(Cover(hue: 200 + Double(index) * 90), scale: scale)
-                let pictures = DissolvePictures(picture), slices = DissolveSlices()
-                #expect(pictures.make(fine: true, upTo: fade.sigma * scale))
+                let taken = TakenPictures(), slices = DissolveSlices()
+                taken.take(index, picture)
+                let pictures = try #require(taken.pictures(index))
+                // Near an end of its row: what other tests make does not push its blurs out
+                #expect(taken.show(near: true, upTo: fade.sigma * scale))
                 await pictures.finish()
                 #expect(!pictures.blurred.isEmpty)
                 slices.pictures = pictures
