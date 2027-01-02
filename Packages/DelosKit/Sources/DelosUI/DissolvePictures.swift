@@ -335,6 +335,8 @@ struct DissolvePicture: @unchecked Sendable {
     private var taken: (look: AnyHashable, pictures: DissolvePictures)?
     /// What was shown last, to fade from.
     @ObservationIgnored var last: DissolvePictures?
+    /// The look whose picture is asked for; nil: none is.
+    @ObservationIgnored var wanted: AnyHashable?
     /// The pictures of [look]; nil: it has none yet.
     func pictures(_ look: AnyHashable?) -> DissolvePictures? { taken.flatMap { $0.look == look ? $0.pictures : nil } }
 

@@ -426,6 +426,16 @@ struct DissolveLook<Picture: View> {
     var signs: (() -> Picture)?
     /// The rest of it.
     let picture: () -> Picture
+    /// Returns once its picture can be drawn as it is to stay.
+    var ready: () async -> Void = {}
+
+    /// The look at [scale] pixels a point: a picture is of one scale.
+    func key(at scale: Double) -> AnyHashable? { key.map { Scaled(look: $0, scale: scale) } }
+
+    private struct Scaled: Hashable {
+        let look: AnyHashable
+        let scale: Double
+    }
 }
 
 /// An item of a dissolving scroll view whose live content is never inside an effect layer (``View/edgeDissolveMirrored(room:look:mirror:)``).
@@ -484,7 +494,7 @@ private struct SpottedDissolveItem<Mirror: View, Picture: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         let _ = BodyCount.note("strip", of: spot.fade.focus)
-        let pictures = taken.pictures(look?.key), plain = look?.plain == true && pictures != nil
+        let pictures = taken.pictures(look?.key(at: displayScale)), plain = look?.plain == true && pictures != nil
         // What of the spot is not asked for here does not draw the item again
         let pictured = plain && pictures === used, mirrored = !pictured && (spot.mirrored || spot.strip)
         content
@@ -538,7 +548,6 @@ private struct DissolveCamera<Picture: View>: View {
         let look: AnyHashable?
         /// σ at the strips' outer ends, pixels; 0: the edges do not blur.
         let sigma: Double
-        let scale: Double
         /// The screen is out of sight (``KeptScreen``): nothing is made for it until it is back.
         let covered: Bool
     }
@@ -546,13 +555,15 @@ private struct DissolveCamera<Picture: View>: View {
     var body: some View {
         let scale = Double(surroundings.displayScale), sigma = surroundings.stage.px(surroundings.edgeBlur) * scale
         Color.clear
-            .onChange(of: Key(look: look.key, sigma: sigma, scale: scale, covered: surroundings.covered), initial: true) { old, now in
+            .onChange(of: Key(look: look.key(at: scale), sigma: sigma, covered: surroundings.covered), initial: true) { _, now in
                 DissolveStudio.shared.withdraw(taken)
+                taken.wanted = nil
                 spot.nears = now.sigma > 0 && !now.covered ? { near in
                     if taken.show(near: near, upTo: now.sigma) { BodyCount.note("blurs", of: spot.fade.focus) }
                 } : nil
                 guard let key = now.look, now.sigma > 0, !now.covered else { return }
-                if taken.pictures(key) != nil, old.scale == now.scale { return spot.nears?(spot.isAhead) ?? () }
+                if taken.pictures(key) != nil { return spot.nears?(spot.isAhead) ?? () }
+                taken.wanted = key
                 DissolveStudio.shared.request(taken, rest: navigator?.playerRest, away: { spot.stirred ? nil : spot.away }) {
                     @MainActor func image(_ picture: Picture) -> CGImage? {
                         // Glass in a picture has no backdrop: the plate it is elsewhere without one
