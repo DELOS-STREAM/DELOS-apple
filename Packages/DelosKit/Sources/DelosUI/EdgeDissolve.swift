@@ -487,14 +487,16 @@ private struct DissolveCamera<Picture: View>: View {
         /// σ at the strips' outer ends, pixels; 0: the edges do not blur.
         let sigma: Double
         let scale: Double
+        /// The screen is out of sight (``KeptScreen``): nothing is made for it until it is back.
+        let covered: Bool
     }
 
     var body: some View {
         let scale = Double(surroundings.displayScale), sigma = surroundings.stage.px(surroundings.edgeBlur) * scale
         Color.clear
-            .onChange(of: Key(look: look.key, sigma: sigma, scale: scale), initial: true) { old, now in
+            .onChange(of: Key(look: look.key, sigma: sigma, scale: scale, covered: surroundings.covered), initial: true) { old, now in
                 DissolveStudio.shared.withdraw(taken)
-                spot.nears = now.sigma > 0 ? { near in
+                spot.nears = now.sigma > 0 && !now.covered ? { near in
                     if taken.show(near: near, upTo: now.sigma) { BodyCount.note("blurs", of: spot.fade.focus) }
                 } : nil
                 spot.freeze = look.frame.map { frame in
@@ -506,7 +508,7 @@ private struct DissolveCamera<Picture: View>: View {
                         }
                     }
                 }
-                guard let key = now.look, now.sigma > 0 else { return }
+                guard let key = now.look, now.sigma > 0, !now.covered else { return }
                 if taken.pictures(key) != nil, old.scale == now.scale { return spot.nears?(spot.isAhead) ?? () }
                 DissolveStudio.shared.request(taken, rest: navigator?.playerRest, away: { spot.away }) {
                     // Glass in a picture has no backdrop: the plate it is elsewhere without one
