@@ -1813,6 +1813,14 @@ crossfade between similar places, at most every 80 ms, until the backlog is back
 `Audio` log). A stream without a backlog is never touched. If the sound then runs dry, the next wait is 8 times as long, and
 after the third time the stream keeps its backlog. The system renderer (surround) has its own clock and does not use it.
 
+The other direction, a device's clock a little faster than the PC's, left the ring empty again and again: gaps of a fraction of a
+millisecond, 15 to 26 ms in 11 s on the owner's iPhone. `AudioCatchUp.refill` makes a packet 2 to 5 ms longer with the same crossfade
+when next to nothing waits, at most one every 80 ms.
+
+`AudioStalls` covers a network that pauses regularly. An iPhone or iPad that looks for AirDrop or Handoff devices leaves the Wi-Fi
+channel about once a second for 90 to 130 ms. After three pauses of 40 to 200 ms within 10 s as much sound waits as the longest
+lasted, 10 ms more and at most 150 ms; 30 s without a pause give it back. Six within 10 s show the notice `stream_wifi_pauses`.
+
 Surround (Settings → Audio, `list_audio_config`: stereo, 5.1, 7.1 and Auto, as `PreferenceConfiguration` of DELOS for
 Android reads it, anything unknown is stereo) is asked of the host by `StreamPlan` in both the launch request
 (`surroundAudioInfo`) and the core's configuration. Auto (`"auto"`, Android `SurroundAuto.decide`) is resolved when the
