@@ -50,7 +50,8 @@ import UIKit
 ///                                       fling-left, fling-right, fling-up, fling-down (on iOS the largest scroll view that scrolls that way
 ///                                       runs as after a flick of a finger, which SwiftUI hears at every frame, unlike a move of the focus)
 ///                                       frames-start, frames-stop (on iOS the frame times of the commands between them, logged
-///                                       the same way as `frames`)
+///                                       the same way as `frames`, and what the screen missed (``InterfaceTestMeter``) under `Frames` in the diagnostic log)
+///                                       gamepass (opens the Game Pass library; also without -DelosDemo, over the signed-in account's own)
 ///                                       interface-test (Debug info's Interface test starts, as its row does)
 ///                                       bodies (logs what of Settings was drawn anew since the one before: ``BodyCount``)
 ///                                       duo-open, duo-book, duo-clamshell, duo-tall, duo-closed, duo-tent (iPhone Duo's window changes to that pose:
@@ -509,6 +510,8 @@ enum DemoHarness {
         return true
     }
 
+    @MainActor private static let meter = InterfaceTestMeter()
+
     /// `frames-start` and `frames-stop`: the frame times of the commands between them are logged as `frames`
     /// (``OverviewFrameLog``; iOS only, elsewhere they do nothing). True when [name] was one.
     @MainActor static func frames(_ name: String) -> Bool {
@@ -516,6 +519,14 @@ enum DemoHarness {
         #if canImport(UIKit)
         if name == "frames-start" { OverviewFrameLog.shared.start("frames") } else { OverviewFrameLog.shared.stop() }
         #endif
+        if name == "frames-start" {
+            meter.start()
+            meter.begin()
+        } else {
+            let sample = meter.end(.none).sample
+            meter.stop()
+            DiagLog.i("Frames", "\(InterfaceTestLog.figures(sample)) busy=\(Int(sample.busyShare))% screen=\(String(format: "%.1f", sample.hitchRate))ms/s app=\(String(format: "%.1f", sample.main.hitchMs / max(sample.seconds, 0.1)))ms/s")
+        }
         return true
     }
 

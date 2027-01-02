@@ -110,13 +110,15 @@ struct EdgeFadeMask: ViewModifier, Animatable {
     var items: SpotFade?
     /// The scroll view's name among what travels between iPhone Duo's layouts (``DuoRoom``).
     var room: String?
+    /// How much of their blur the items show, 0 to 1. At 0 no item has a layer to draw: a list that moves only fades, and blurs again once it rests.
+    var blur = 1.0
     @Environment(\.duoScene) private var scene
     @Environment(\.edgeBlur) private var edgeBlur
     @Environment(\.stage) private var stage
 
-    nonisolated var animatableData: AnimatablePair<Double, Double> {
-        get { AnimatablePair(hiddenStart, hiddenEnd) }
-        set { (hiddenStart, hiddenEnd) = (newValue.first, newValue.second) }
+    nonisolated var animatableData: AnimatablePair<AnimatablePair<Double, Double>, Double> {
+        get { AnimatablePair(AnimatablePair(hiddenStart, hiddenEnd), blur) }
+        set { (hiddenStart, hiddenEnd, blur) = (newValue.first.first, newValue.first.second, newValue.second) }
     }
 
     func body(content: Content) -> some View {
@@ -127,13 +129,13 @@ struct EdgeFadeMask: ViewModifier, Animatable {
         let travels = room != nil && scene != nil && DuoTravel.shared.travelling
         let fade = dissolve && edgeBlur > 0
             ? FadeDissolve(axis: axis, start: start, end: end, strengthStart: travels ? 0 : strength.start, strengthEnd: travels ? 0 : strength.end, bleed: bleed,
-                           sigma: stage.px(edgeBlur))
+                           sigma: stage.px(edgeBlur) * blur)
             : nil
         // [items] is fixed for each use, so the view stays the same whatever the fade does
         Group {
             if let items {
                 content.environment(\.scrollDissolve, fade == nil ? nil : items)
-                    .onChange(of: fade, initial: true) { _, now in items.dissolve = now }
+                    .onChange(of: blur > 0 ? fade : nil, initial: true) { _, now in items.dissolve = now }
             } else {
                 // The dissolve draws the content into a layer of its own (even while it is off), and Liquid Glass inside a layer sees
                 // no backdrop: a light-theme chip came out a dark grey plate under its dark text (Home's info chips, 2026-12-19).

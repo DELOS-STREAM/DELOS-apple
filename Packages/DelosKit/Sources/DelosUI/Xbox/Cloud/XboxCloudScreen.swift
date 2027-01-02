@@ -310,7 +310,7 @@ private struct CloudSheets: View {
     }
 }
 
-/// The covers: only those of the rows in sight are made.
+/// The covers: only those of the rows in sight and near it are made (``CloudBuild``).
 private struct CloudCovers: View {
     let model: XboxCloudModel
     let page: XboxCloudPage
@@ -321,10 +321,9 @@ private struct CloudCovers: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let layout = left?.layout ?? model.layout, columns = layout.columns
-        let shown = left?.rows ?? scroll.rows, first = min(shown.lowerBound * columns, page.games.count), last = min(shown.upperBound * columns, page.games.count)
+        let layout = left?.layout ?? model.layout, made = (left?.covers ?? scroll.covers).clamped(to: 0..<page.games.count)
         CloudPlaces {
-            ForEach(first..<max(first, last), id: \.self) { i in
+            ForEach(made, id: \.self) { i in
                 let at = layout.place(i)
                 CloudCell(model: model, game: page.games[i], index: i, layout: layout, scroll: scroll, sheet: sheet)
                     .id(page.games[i].id)
@@ -460,6 +459,7 @@ private struct CloudFades: ViewModifier {
     let layout: XboxCloudLayout
     let end: Double
     @State private var items = SpotFade(.vertical)
+    @State private var blur = 1.0
     @Environment(\.stage) private var stage
 
     func body(content: Content) -> some View {
@@ -473,7 +473,11 @@ private struct CloudFades: ViewModifier {
         }
         #else
         content.modifier(EdgeFadeMask(hiddenStart: scroll.head * start.solid, hiddenEnd: scroll.more * foot.solid, axis: .vertical, start: start, end: foot,
-                                      outset: stage.px(400), items: items))
+                                      outset: stage.px(400), items: items, blur: blur))
+            // Blurring the covers at both edges in every frame of a scroll took two thirds of the frames an iPhone 14 Pro Max missed
+            .onChange(of: scroll.moving) { _, moving in
+                if moving { blur = 0 } else { withAnimation(.easeOut(duration: Motion.fade / 1000)) { blur = 1 } }
+            }
         #endif
     }
 }

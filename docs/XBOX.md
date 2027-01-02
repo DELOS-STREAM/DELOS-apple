@@ -86,7 +86,13 @@ cover left last. L1 and R1 turn the tabs, and Y opens the filter, whose title li
 The cloud's page shows what is on the device at once and checks the service behind it. A check changes no list under the player's hand: the hint
 bar says what came or goes, and it settles when the page is at its top and no game's page is open over it. The covers move in one scroll view with the head, so on Apple TV, whose
 focus engine looks inside the scroll view of the focus first, the tabs are in it too. An active fold of iPhone Duo has the covers on one half, the
-player and the games played last on the other. Only the rows in sight are made; their pictures are asked for first.
+player and the games played last on the other. Their pictures in sight are asked for first.
+
+The covers in sight and two rows on each side are made, one cover a frame (`CloudBuild`); a whole row in one frame held an iPhone 14 Pro Max for up
+to 83 ms. While the page moves its edges only fade; the covers blur there again once it has stood for 200 ms (`XboxCloudScroll.moving`,
+`EdgeFadeMask.blur`). Measured on that iPhone with a real library of 69 games, the time frames were late in a scroll: 82 to 96 ms a second before,
+36 to 44 after, 28 in the PC's library. To measure again: launch with `-DelosDemoCommands "w3 gamepass w5 touch frames-start w1 fling-up w2
+fling-down w2 frames-stop w1"` and read `Frames` in the diagnostic log.
 
 A start asks the service first what runs and how long the wait is. A session that runs, also one of the same game, is only ended after the card said
 so and the player pressed again.

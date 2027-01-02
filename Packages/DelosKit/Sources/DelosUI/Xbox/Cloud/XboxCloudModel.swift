@@ -30,14 +30,42 @@ enum XboxCloudIDs {
     }
 }
 
+/// Which covers of the grid are made, a run of the list. What is seen is there at once; what comes next is made before it is seen, one cover a frame, and what
+/// is far behind goes the same way: a whole row in one frame took up to 83 ms on an iPhone 14 Pro Max.
+enum CloudBuild {
+    /// The rows that are kept made on each side of those in view.
+    static let ahead = 2
+
+    /// The covers made after one more step: `seen` are in view, `wanted` are to be there, `later` is the way the page moves.
+    static func step(_ made: Range<Int>, seen: Range<Int>, wanted: Range<Int>, later: Bool) -> Range<Int> {
+        guard !made.isEmpty, !seen.isEmpty, made.lowerBound <= seen.upperBound, seen.lowerBound <= made.upperBound else { return seen }
+        var from = min(made.lowerBound, seen.lowerBound), to = max(made.upperBound, seen.upperBound)
+        if from..<to == made {
+            if to < wanted.upperBound, later || from <= wanted.lowerBound { to += 1 } else if from > wanted.lowerBound { from -= 1 }
+        }
+        if from < wanted.lowerBound { from += 1 }
+        if to > wanted.upperBound { to -= 1 }
+        return from..<to
+    }
+}
+
 /// The page's one scroll view: where it stands (stage px), which rows are made, and the glide that follows the focus. Each list has its own.
 @MainActor @Observable final class XboxCloudScroll {
     /// Read by the small views that move with the page alone.
     private(set) var y: Double
     private(set) var rows = 0..<0
+    /// The covers that are made (``CloudBuild``).
+    private(set) var covers = 0..<0
+    @ObservationIgnored private var building: Task<Void, Never>?
+    /// The way the page moved last: to the later rows.
+    @ObservationIgnored private var later = true
     /// Far enough down for "To the top".
     private(set) var deep = false
     private(set) var top = true
+    /// The page moves, until it has stood for ``RowSpots/stand``.
+    private(set) var moving = false
+    @ObservationIgnored private var moved = ContinuousClock.now
+    @ObservationIgnored private var standing: Task<Void, Never>?
     /// How much of the fades under the tabs and over the hints shows, 0 to 1.
     private(set) var head = 0.0
     private(set) var more = 0.0
@@ -58,16 +86,38 @@ enum XboxCloudIDs {
     }
 
     func configure(_ layout: XboxCloudLayout, stage: Stage, count: Int) {
+        let same = layout == self.layout && count == self.count
         (self.layout, height, self.count, unit) = (layout, stage.height, count, stage.scale)
         update()
+        // Another grid is there whole from its first frame
+        if !same { covers = layout.covers(rows, count) }
     }
 
     /// The scroll view shows its content from `points`.
     func show(_ points: Double) {
         let now = points / unit
-        if abs(now - y) > 0.01 { y = now }
+        if abs(now - y) > 0.01 {
+            later = now > y
+            y = now
+            stir()
+        }
         if let target, abs(target - now) < 1 { self.target = nil }
         update()
+    }
+
+    private func stir() {
+        moved = .now
+        if !moving { moving = true }
+        guard standing == nil else { return }
+        standing = Task { [weak self] in
+            while let self {
+                let left = RowSpots.stand - (ContinuousClock.now - moved)
+                guard left > .zero else { break }
+                try? await Task.sleep(for: left)
+            }
+            self?.standing = nil
+            self?.moving = false
+        }
     }
 
     /// Where the running glide comes to rest.
@@ -96,12 +146,39 @@ enum XboxCloudIDs {
         let (from, to) = (min(y, target ?? y), max(y, target ?? y))
         let shown = layout.shown(from, height + to - from, count)
         if shown != rows { rows = shown }
+        build()
         // The head's fade comes as the tabs reach their place, the foot's leaves over its own height before the end
         let head = min(max((y - layout.fold + (layout.fold > 0 ? 40 : 0)) * 1.4 / 104, 0), 1), more = min(max((layout.end(count) - y) / layout.foot, 0), 1)
         if abs(head - self.head) >= 0.01 || head != self.head && (head == 0 || head == 1) { self.head = head }
         if abs(more - self.more) >= 0.01 || more != self.more && (more == 0 || more == 1) { self.more = more }
         if (y > 40) != deep { deep = y > 40 }
         if (y < 1) != top { top = y < 1 }
+    }
+
+    /// The covers in view and those the running glide passes.
+    private func seen(_ layout: XboxCloudLayout) -> Range<Int> {
+        let (from, to) = (min(y, target ?? y), max(y, target ?? y))
+        return layout.covers(layout.shown(from, height + to - from, count, more: 0), count)
+    }
+
+    private func wanted(_ layout: XboxCloudLayout) -> Range<Int> {
+        let (from, to) = (min(y, target ?? y), max(y, target ?? y))
+        return layout.covers(layout.shown(from, height + to - from, count, more: CloudBuild.ahead), count)
+    }
+
+    private func build() {
+        guard let layout else { return }
+        let seen = seen(layout)
+        if !(covers.lowerBound <= seen.lowerBound && covers.upperBound >= seen.upperBound) { covers = CloudBuild.step(covers, seen: seen, wanted: wanted(layout), later: later) }
+        guard building == nil, covers != wanted(layout) else { return }
+        building = Task { [weak self] in
+            while (try? await Task.sleep(for: .milliseconds(16))) != nil, let self, let layout = self.layout {
+                let next = CloudBuild.step(covers, seen: self.seen(layout), wanted: wanted(layout), later: later)
+                if next == covers { break }
+                covers = next
+            }
+            self?.building = nil
+        }
     }
 }
 
@@ -121,7 +198,7 @@ enum XboxCloudIDs {
     @ObservationIgnored let recents = RowAnchor()
     /// The sheet of covers before the last change of their number a row, as it was, while it leaves.
     struct Sheet: Equatable {
-        let number: Int, layout: XboxCloudLayout, rows: Range<Int>
+        let number: Int, layout: XboxCloudLayout, covers: Range<Int>
         /// How far it lies from its place in the page since that jumped to the new sheet's, stage px.
         var shift: Double
     }
@@ -503,7 +580,7 @@ enum XboxCloudIDs {
         let focused = state.zone == .grid ? index(of: state.focused) : nil
         let y = focused.map { new.rest($0 / new.columns, from, count) } ?? (from >= old.fold ? min(max(from, new.fold), max(new.end(count), new.fold)) : from)
         // A press during the change goes on from what is seen: while that is still the sheet before, the one in between was never really there
-        let out = left.map { Sheet(number: $0.number, layout: $0.layout, rows: $0.rows, shift: $0.shift + y - from) } ?? Sheet(number: state.sheet, layout: old, rows: scroll.rows, shift: y - from)
+        let out = left.map { Sheet(number: $0.number, layout: $0.layout, covers: $0.covers, shift: $0.shift + y - from) } ?? Sheet(number: state.sheet, layout: old, covers: scroll.covers, shift: y - from)
         left = out
         // The middle of the focused cover, or of the grid's upper edge, in the sheet itself
         let page = stage.height + new.end(count)

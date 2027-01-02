@@ -1753,6 +1753,9 @@ public struct DelosRoot: View {
                     toasts.show(L("profile_deleted", "Player"), icon: Symbols.delete, action: ToastAction(label: L("profile_undo")) {})
                     continue
                 }
+                #if DELOS_XBOX_CLOUD
+                if step.command == "gamepass" { navigator.push(.xboxCloud, focus: XboxCloudOpening.first); continue }
+                #endif
                 if step.command == "interface-test" {
                     actions.interfaceTest.start()
                     continue

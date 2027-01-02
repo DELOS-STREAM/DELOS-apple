@@ -213,10 +213,13 @@ struct XboxCloudLayout: Equatable {
         return min(max(to, fold), end(count))
     }
 
-    /// The rows that show with the page scrolled to `y`, one more on each side: only their covers are made.
-    func shown(_ y: Double, _ height: Double, _ count: Int) -> Range<Int> {
-        let from = max(Int(((y - gridY) / pitch).rounded(.down)) - 1, 0), to = min(Int(((y + height - gridY) / pitch).rounded(.up)) + 1, rows(count))
+    /// The rows that show with the page scrolled to `y`, and `more` on each side.
+    func shown(_ y: Double, _ height: Double, _ count: Int, more: Int = 1) -> Range<Int> {
+        let from = max(Int(((y - gridY) / pitch).rounded(.down)) - more, 0), to = min(Int(((y + height - gridY) / pitch).rounded(.up)) + more, rows(count))
         return min(from, to)..<to
     }
+
+    /// The covers of `rows`, by their place in the list.
+    func covers(_ rows: Range<Int>, _ count: Int) -> Range<Int> { min(rows.lowerBound * columns, count)..<min(rows.upperBound * columns, count) }
 }
 #endif

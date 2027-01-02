@@ -763,9 +763,32 @@ struct XboxCloudTintTests {
     @Test func theRowsOfAGlideAreMadeAhead() {
         let model = model(), stage = model.stage, scroll = XboxCloudScroll()
         scroll.configure(model.layout, stage: stage, count: 97)
-        let before = scroll.rows
+        let before = scroll.covers, layout = model.layout
         scroll.rest(at: model.layout.rest(6, 0, 97), glides: true)
-        #expect(scroll.rows.contains(6) && scroll.rows.contains(0), "\(before) became \(scroll.rows)")
+        #expect(scroll.covers.contains(6 * layout.columns) && scroll.covers.contains(0), "\(before) became \(scroll.covers)")
+    }
+
+    /// A finger's scroll finds its covers made, and no frame makes more than one of them unless it is faster than that.
+    @Test func aScrollMakesOneCoverAFrame() {
+        let columns = 6, count = 300
+        func covers(_ rows: Range<Int>) -> Range<Int> { max(rows.lowerBound, 0) * columns..<min(rows.upperBound * columns, count) }
+        for later in [true, false] {
+            var made = covers(18..<25)
+            for frame in 0..<60 {
+                // A row in ten frames
+                let row = later ? 20 + frame / 10 : 20 - frame / 10, seen = covers(row..<row + 3), wanted = covers(row - 2..<row + 5), before = made
+                made = CloudBuild.step(made, seen: seen, wanted: wanted, later: later)
+                #expect(made.contains(seen.lowerBound) && made.contains(seen.upperBound - 1))
+                #expect(Set(made).subtracting(before).count <= 1, "\(before) became \(made)")
+                #expect(made.count <= 7 * columns + columns)
+            }
+        }
+        // At rest it ends with exactly what is wanted
+        var made = covers(5..<8)
+        for _ in 0..<60 { made = CloudBuild.step(made, seen: covers(5..<8), wanted: covers(3..<10), later: true) }
+        #expect(made == covers(3..<10))
+        // A jump: what is seen now, nothing in between
+        #expect(CloudBuild.step(made, seen: covers(40..<43), wanted: covers(38..<45), later: true) == covers(40..<43))
     }
 }
 #endif
