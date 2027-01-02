@@ -244,6 +244,15 @@ private struct EdgeDissolveEffect: ViewModifier {
     }
 }
 
+/// Whether an item of a settings list lies in or beside a faded strip, where alone its dissolve follows the scroll: told by the list
+/// (``SettingsRowFrames/look()``) when that changes, not at every frame of a scroll. True until the list knows.
+@MainActor @Observable
+final class DissolveSight {
+    private(set) var near = true
+
+    func show(_ near: Bool) { if self.near != near { self.near = near } }
+}
+
 /// One item of a dissolving scroll view (``EnvironmentValues/scrollDissolve``): where it overlaps a faded strip of the scroll view
 /// it is blurred as that part of the scroll view would be, its position in the scroll view read while it scrolls (no layout).
 /// [room] stage pixels of layer around it keep its ring and glow.
@@ -251,6 +260,8 @@ private struct EdgeDissolveItem: ViewModifier {
     let room: Double
     /// False: this view does not dissolve, its focusable items do (fixed for each use).
     let whole: Bool
+    /// Nil: it always follows the scroll.
+    let sight: DissolveSight?
     @Environment(\.scrollDissolve) private var dissolve
     @Environment(\.dissolveMirrored) private var mirrored
     @Environment(\.dissolveStays) private var stays
@@ -263,7 +274,7 @@ private struct EdgeDissolveItem: ViewModifier {
         // own, and Liquid Glass inside it sees no backdrop and draws a flat grey plate (every focusable glass card and chip,
         // owner 2026-12-15). Turning the setting on or off makes the items anew (their state goes), a rare change. An item that
         // dissolves through its own mirror is left alone.
-        if whole, !mirrored, let dissolve { content.dissolvedItem(dissolve, room: stage.px(room), displayScale: displayScale, stays: stays) } else { content }
+        if whole, !mirrored, let dissolve { content.dissolvedItem(dissolve, room: stage.px(room), displayScale: displayScale, stays: stays, near: sight?.near ?? true) } else { content }
     }
 }
 
@@ -401,11 +412,13 @@ private struct NestedDissolveItem: ViewModifier {
 private extension View {
     /// This item blurred where it lies in the faded strips of the nearest scroll view along [dissolve]'s axis, with [room] points
     /// of layer around it; the items inside it do not dissolve again.
-    func dissolvedItem(_ dissolve: FadeDissolve, room: Double, displayScale: Double, stays: Bool = false) -> some View {
+    func dissolvedItem(_ dissolve: FadeDissolve, room: Double, displayScale: Double, stays: Bool = false, near: Bool = true) -> some View {
         environment(\.scrollDissolve, nil)
             .environment(\.inDissolveLayer, true)
             .padding(room)
             .visualEffect { [dissolve, displayScale] effect, proxy in
+                // Its place is not read: a scroll works nothing out for it
+                guard near || stays else { return effect.dissolved(nil) }
                 let axis = dissolve.axis, horizontal = axis == .horizontal
                 let frame = proxy.frame(in: .scrollView(axis: axis))
                 let viewport = proxy.bounds(of: .scrollView(axis: axis))?.size ?? .zero
@@ -441,10 +454,10 @@ extension View {
 
     /// This item of a dissolving scroll view blurs where it lies in the scroll view's faded strips (``EnvironmentValues/scrollDissolve``;
     /// nothing elsewhere), with [room] stage pixels of layer around it for its ring and glow. ``FocusItem`` does it for every focusable
-    /// item (``EdgeDissolve/focusRoom``); content that is not one (a help text, a dialog's note) does it on its own. [whole] false leaves it to the focusable items
+    /// item (``EdgeDissolve/focusRoom``; [sight]: whether it is near a strip, where its list tells it); content that is not one (a help text, a dialog's note) does it on its own. [whole] false leaves it to the focusable items
     /// inside.
-    func edgeDissolveItem(room: Double = 0, whole: Bool = true) -> some View {
-        modifier(EdgeDissolveItem(room: room, whole: whole))
+    func edgeDissolveItem(room: Double = 0, whole: Bool = true, sight: DissolveSight? = nil) -> some View {
+        modifier(EdgeDissolveItem(room: room, whole: whole, sight: sight))
     }
 
     /// This part of an item with glass dissolves on its own where the scroll view's edges fade (``DissolveScope/parts``): what lies on the

@@ -167,10 +167,10 @@ import Testing
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(0..<10) { row in
-                        FocusItem(id: "row-\(row)", model: focus, action: {}) { _ in Color.clear.frame(height: 80) }.reportsRowFrame("row-\(row)")
+                        FocusItem(id: "row-\(row)", model: focus, action: {}) { _ in Color.clear.frame(height: 80) }
                     }
                 }
-                .coordinateSpace(.named(SettingsListScroll.contentSpace))
+                .settingsListContent()
             }
             .settingsListScroll(focus: focus, contains: { _ in true }, resetKey: 0, fade: 40, compact: true)
         }

@@ -170,8 +170,18 @@ final class ScrollGlide: NSObject {
     let shift = GlideShift()
     /// The offset SwiftUI knows while a layered glide runs: where it began.
     private var known = 0.0
-    /// Where the scroll view is, as it last reported.
-    var geometry = GlideGeometry()
+    /// Where the scroll view is: as it last reported, or asked now (``asks``).
+    var geometry: GlideGeometry {
+        get {
+            guard asks, let native else { return reported }
+            return GlideGeometry(offset: native.shown(axis), maxOffset: reported.maxOffset)
+        }
+        set { reported = newValue }
+    }
+    private var reported = GlideGeometry()
+    /// The scroll view does not report where it is at every frame of a scroll: the platform scroll view is asked when it is needed, so a
+    /// finger's scroll costs the main thread nothing here. Needs ``native``; until there is one the content stands at its start.
+    var asks = false
     /// The scroll view's frame in the global space, for centering an item reported there.
     var viewport = CGRect.zero
 
@@ -475,6 +485,15 @@ private struct NativeScrollProbe: UIViewRepresentable {
 #endif
 
 extension PlatformScrollView {
+    /// The content offset along [axis] as SwiftUI counts it (``GlideGeometry/offset``): 0 at the content's start, its insets counted.
+    func shown(_ axis: Axis) -> Double {
+        #if os(macOS)
+        self[axis] + (axis == .horizontal ? contentInsets.left : contentInsets.top)
+        #else
+        self[axis] + (axis == .horizontal ? adjustedContentInset.left : adjustedContentInset.top)
+        #endif
+    }
+
     /// Where the content shows from along [axis].
     fileprivate subscript(axis: Axis) -> Double {
         get {
@@ -523,7 +542,10 @@ private struct ScrollGlideHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollPosition($position)
-            .onScrollGeometryChange(for: GlideGeometry.self) { GlideGeometry($0, axis: axis) } action: { _, now in glide.geometry = now }
+            .onScrollGeometryChange(for: GlideGeometry.self) { [axis, asks = glide.asks] in
+                let now = GlideGeometry($0, axis: axis)
+                return asks ? GlideGeometry(maxOffset: now.maxOffset) : now
+            } action: { _, now in glide.geometry = now }
             .onScrollPhaseChange { _, phase in if ScrollGlide.isPlayers(phase) { glide.stop() } }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { glide.viewport = $0 }
             .onAppear {

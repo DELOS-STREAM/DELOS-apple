@@ -34,11 +34,29 @@ enum AnchorRow {
     static let menuSettleMax = Duration.milliseconds(2200)
 }
 
+/// The content of a scroll view whose items register their frames in it (``FocusModel``): a scroll does not change them, and where an item is
+/// on the screen is worked out when it is asked for, so a scroll costs no work per item and frame.
+@MainActor
+protocol FocusSpace: AnyObject {
+    /// The name of the content's coordinate space.
+    var space: AnyHashable { get }
+    /// Where the content starts now and the scroll view's frame, global points.
+    var origin: CGPoint { get }
+    var viewport: CGRect { get }
+    /// The item [id] got the [frame] in the content.
+    func placed(_ id: AnyHashable, _ frame: CGRect)
+}
+
+extension FocusSpace {
+    func placed(_ id: AnyHashable, _ frame: CGRect) {}
+}
+
 /// One anchored row (``AnchorRow``; Android `RowAnchor`): the glide of its focus steps, what it still has to go and how many
 /// steps it has taken, so a long press can tell that its own step has been taken (``View/anchoredRow(_:)``).
 @MainActor
-final class RowAnchor {
+final class RowAnchor: FocusSpace {
     let glide = ScrollGlide()
+    var viewport: CGRect { glide.viewport }
 
     /// Focus steps taken so far (``anchor(at:unit:reduced:)`` calls).
     private(set) var steps = 0
@@ -49,7 +67,7 @@ final class RowAnchor {
     /// The coordinate space of the row's content (``View/anchoredRowContent(_:)``): its items report their frames in it, which a
     /// scroll does not change, so a glide costs no work per item and frame (#102: 64 covers each reporting a global frame on
     /// every frame of a glide took the Mac's whole main thread).
-    let space = UUID()
+    let space = AnyHashable(UUID())
 
     /// Where the row's content starts, global points: an item's global frame is its frame in ``space`` moved by this. A layered
     /// glide (``ScrollGlide/layered``) moves the content where SwiftUI does not see it: its travel is taken off what was measured.
