@@ -1443,10 +1443,11 @@ public struct DelosRoot: View {
                     .modifier(PortalBackdropBlur(active: actions.connection.portal.map { !$0.arriving } ?? false))
                     // The scrim of the side menu or a dialog blurs the screen under it; while a touch drag moves the side menu, by
                     // its progress
-                    .modifier(LayerBackdropBlur(active: sideMenu != nil || layers.blursScreen, progress: sideProgress))
+                    .modifier(ShellLevelBlur(router: router, layers: layers))
                     // The focus border moves only on the level on top: under a layer, the launch or a card it stands still as it is
-                    .wavesStill(under: sideMenu != nil || layers.isOpen || actions.connection.portal != nil || offerShown || router.updateCard() != nil
-                        || actions.hints.hint != nil)
+                    .modifier(ShellLevelWaves {
+                        sideMenu != nil || layers.isOpen || actions.connection.portal != nil || offerShown || router.updateCard() != nil || actions.hints.hint != nil
+                    })
                     #if os(iOS)
                     // Touch: a drag in from the left edge opens the side menu (the controller's left menu button) and the panel
                     // follows the finger
@@ -1460,7 +1461,7 @@ public struct DelosRoot: View {
                                 header: sideHeader, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
                                 hidden: actions.hiddenRow(pcName: connectedPC?.name), own: ownSideMenu, progress: sideProgress)
                                 .duoLayer(\.menu)
-                                .wavesStill(under: layers.isOpen)
+                                .modifier(ShellLevelWaves { layers.isOpen })
                         }
                         #if os(iOS)
                         // Touch: a drag to the left on the open menu closes it, the panel following the finger
@@ -1471,21 +1472,23 @@ public struct DelosRoot: View {
                     TextKeyboardLayer(entry: textEntry)
                         .zIndex(2)
                     // A problem of the last run or a failed stream: the offer to report it, on the start and home screens
-                    ProblemOfferCard(
-                        offers: ProblemOffers.shared, shown: offerShown,
-                        onReport: { mode in
-                            ProblemOffers.shared.report(
-                                mode, export: DiagnosticsExport(hosts: hosts, profiles: profiles, artwork: homeArt.artwork), toasts: toasts,
-                                feedback: feedback,
-                                onCode: { code in
-                                    // A stream that started during the upload keeps the screen; the code follows it
-                                    while navigator.current.isStream { try? await Task.sleep(for: .seconds(1)) }
-                                    layers.close()
-                                    router.closeSideMenu(sound: nil)
-                                    go { navigator.push(.reportCode(code)) }
-                                })
-                        },
-                        onDismiss: { ProblemOffers.shared.dismiss() })
+                    OwnReads {
+                        ProblemOfferCard(
+                            offers: ProblemOffers.shared, shown: offerShown,
+                            onReport: { mode in
+                                ProblemOffers.shared.report(
+                                    mode, export: DiagnosticsExport(hosts: hosts, profiles: profiles, artwork: homeArt.artwork), toasts: toasts,
+                                    feedback: feedback,
+                                    onCode: { code in
+                                        // A stream that started during the upload keeps the screen; the code follows it
+                                        while navigator.current.isStream { try? await Task.sleep(for: .seconds(1)) }
+                                        layers.close()
+                                        router.closeSideMenu(sound: nil)
+                                        go { navigator.push(.reportCode(code)) }
+                                    })
+                            },
+                            onDismiss: { ProblemOffers.shared.dismiss() })
+                    }
                     #if os(macOS)
                     // A newer DELOS for Mac: the update card after the problem card, its checks and its commands (MacUpdates.swift)
                     MacUpdateHost(router: router)
@@ -1494,8 +1497,7 @@ public struct DelosRoot: View {
                     LibraryProgress(artwork: actions.artwork, metadata: metadata) { ShellProgressPill(shown: navigator.current.isXboxCloud ? nil : $0) }
                         // iPhone Duo: over the hints, in the clamshell too; what is open there has its place
                         .duoLayer { $0.lower ?? $0.layer }
-                        .opacity(duo != nil && (librarySheetOpen || sideMenu != nil || layers.isOpen) ? 0 : 1)
-                        .animation(.easeOut(duration: Motion.fade / 1000), value: librarySheetOpen || sideMenu != nil || layers.isOpen)
+                        .modifier(HiddenUnderLevel { duo != nil && (librarySheetOpen || sideMenu != nil || layers.isOpen) })
                     // The hint bar is above the scrim and the layers, crisp (Android's `HintBar` follows `Scrim` in `Shell`)
                     // Over a stream only the result of a failed one has hints (`hints` while `shell.result` is up); the controls' preview has none
                     if navigator.current == .boot || navigator.current.isTutorial {} else if case .stream = navigator.current, !navigator.chrome.streamResult {} else if navigator.current == .oscPreview || navigator.current == .streamMenuPreview {} else {
@@ -2303,6 +2305,31 @@ public struct DelosRoot: View {
             fields: [DialogField(icon: Symbols.mapPin, placeholder: "192.168.1.20", maxLength: 64, address: true)],
             confirm: L("devices_address_action")
         ) { [actions] in actions.addAndPair($0[0]) })
+    }
+}
+
+/// The screen under the side menu or a dialog blurs (``LayerBackdropBlur``). This and the next two read what is open in the root's place: read in its
+/// body, every menu drew the whole interface again as it opened and closed.
+private struct ShellLevelBlur: ViewModifier {
+    let router: ShellRouter
+    let layers: Layers
+
+    func body(content: Content) -> some View {
+        content.modifier(LayerBackdropBlur(active: router.sideMenu != nil || layers.blursScreen, progress: router.sideDrag.engaged ? router.sideDrag.progress : nil))
+    }
+}
+
+private struct ShellLevelWaves: ViewModifier {
+    let covered: () -> Bool
+
+    func body(content: Content) -> some View { content.wavesStill(under: covered()) }
+}
+
+private struct HiddenUnderLevel: ViewModifier {
+    let hidden: () -> Bool
+
+    func body(content: Content) -> some View {
+        content.opacity(hidden() ? 0 : 1).animation(.easeOut(duration: Motion.fade / 1000), value: hidden())
     }
 }
 

@@ -130,7 +130,6 @@ final class SettingsSearchModel {
     /// The focus of the search, the same at every opening: its views stay.
     let focus = {
         let focus = FocusModel(initial: AnyHashable(SettingsSearchView.initialFocus))
-        focus.fillsScreen = true
         focus.parked = true
         return focus
     }()

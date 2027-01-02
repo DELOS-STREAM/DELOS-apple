@@ -1115,6 +1115,51 @@ enum CoverTone {
     static func info(menuOpen: Bool) -> Double { menuOpen ? 0.4 : 1 }
 }
 
+/// The cover's picture in its tone (``CoverTone``). On its own, and only where the cover is seen: a menu that opens over a long library draws the
+/// filters of the covers in view, not every cover.
+private struct CoverDim: ViewModifier {
+    let focused: Bool
+    let visible: Bool
+    let sight: HomeSight
+
+    func body(content: Content) -> some View {
+        let dims = !focused && visible && sight.menuOpen, tone = CoverTone.of(focused: focused, menuOpen: dims)
+        content
+            .saturation(tone.saturation)
+            .colorMultiply(Color(white: tone.brightness))
+            .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: dims)
+    }
+}
+
+/// The info block behind an open context menu (``CoverTone/info(menuOpen:)``).
+private struct InfoDim: ViewModifier {
+    let sight: HomeSight
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(CoverTone.info(menuOpen: sight.menuOpen))
+            .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: sight.menuOpen)
+    }
+}
+
+/// Home's first-use hint, away under whatever opens over the library; [covered] runs as the overview or a game's menu does.
+private struct LibraryCoveredHint: ViewModifier {
+    let state: FirstUseHintState
+    let actions: ShellActions
+    let sight: HomeSight
+    let ready: Bool
+    /// The overview is open.
+    let away: Bool
+    let covered: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .firstUseHint(state, host: actions.hints, ready: ready, content: FirstUseHintTexts.home(),
+                          place: away || sight.layerOpen || actions.connection.isActive ? nil : .aboveEnd)
+            .onChange(of: away || sight.menuOpen) { _, now in if now { covered() } }
+    }
+}
+
 /// The row's edge fades (`fadeMask` of DELOS for Android), stage pixels: the fade at the left edge, and at the right edge the
 /// fade with the clear strip at its end, each thinning out with the scroll left to that end (``FadeGrowth/row``; Android
 /// `anchorRowFade`: `edgeShows`).
@@ -1174,8 +1219,6 @@ struct GameLibrary: View, Equatable {
         a.hostID == b.hostID && a.apps == b.apps && a.focus === b.focus && a.actions === b.actions && a.sight === b.sight
     }
 
-    private var menuOpen: Bool { sight.menuOpen }
-
     private var metrics: HomeMetrics {
         HomeMetrics(stage: stage, duo: duo, rich: duo == nil || apps.contains { HomeDuoParts.of($0, metadata).ratings })
     }
@@ -1214,8 +1257,7 @@ struct GameLibrary: View, Equatable {
                 .padding(.leading, stage.px(metrics.infoStart))
                 .padding(.top, stage.px(metrics.titleTop))
                 // Behind an open context menu the info block dims to 40 %
-                .opacity(CoverTone.info(menuOpen: menuOpen))
-                .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: menuOpen)
+                .modifier(InfoDim(sight: sight))
                 // The overview opens: the info row rises out with the settle spring and the title leaves at once (it
                 // flies into the header); it comes back with the closing flight's spring
                 .offset(y: descent.active && !reduceMotion ? stage.px(OverviewMotion.infoLift) : 0)
@@ -1229,14 +1271,14 @@ struct GameLibrary: View, Equatable {
                     .padding(.top, stage.px(duo.top))
                     .padding(.trailing, stage.px(stage.width - boxes.x - boxes.width))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .opacity(descent.active ? 0 : CoverTone.info(menuOpen: menuOpen))
+                    .opacity(descent.active ? 0 : 1)
                     .animation(reduceMotion ? OverviewMotion.reducedFade : descent.active ? OverviewMotion.settle : OverviewMotion.flightCloseSpring, value: descent.active)
-                    .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: menuOpen)
+                    .modifier(InfoDim(sight: sight))
                     .transition(.duoFade(in: DuoMotion.side, out: .easeOut(duration: Motion.exit / 1000)))
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 LibraryCovers(
-                    hostID: hostID, apps: apps, focus: focus, actions: actions, sight: sight, running: running, last: last, menuOpen: menuOpen,
+                    hostID: hostID, apps: apps, focus: focus, actions: actions, sight: sight, running: running, last: last,
                     row: row, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad), descent: descent,
                     focusedIndex: current, spots: spots, picture: metrics.duo?.boxes != nil && metadata.details(for: shown).map { !OverviewContent.media($0).isEmpty } ?? false)
                     .steady()
@@ -1368,13 +1410,10 @@ struct GameLibrary: View, Equatable {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .firstUseHint(firstUse, host: actions.hints, ready: !apps.isEmpty, content: FirstUseHintTexts.home(),
-                      place: descent.active || sight.layerOpen || actions.connection.isActive ? nil : .aboveEnd)
-        .onChange(of: descent.active || menuOpen) { _, now in
-            guard now else { return }
+        .modifier(LibraryCoveredHint(state: firstUse, actions: actions, sight: sight, ready: !apps.isEmpty, away: descent.active) {
             firstUse.finish()
             if wrapTarget != nil { endWrap(at: lastIndex) }
-        }
+        })
         .onAppear { takeFocus() }
         .onScreenCovered { covered in
             guard covered else {
@@ -1583,7 +1622,6 @@ private struct LibraryCovers: View, Equatable {
     /// The running game and the last one played.
     let running: Int?
     let last: Int?
-    let menuOpen: Bool
     let row: CoverRow
     private var covers: CoverGeometry { row.covers }
     /// The room before the first cover, after the last one and above and below them, points.
@@ -1603,7 +1641,7 @@ private struct LibraryCovers: View, Equatable {
 
     nonisolated static func == (a: LibraryCovers, b: LibraryCovers) -> Bool {
         a.hostID == b.hostID && a.apps == b.apps && a.focus === b.focus && a.actions === b.actions && a.sight === b.sight && a.running == b.running
-            && a.last == b.last && a.menuOpen == b.menuOpen && a.row == b.row && a.start == b.start && a.end == b.end
+            && a.last == b.last && a.row == b.row && a.start == b.start && a.end == b.end
             && a.pad == b.pad && a.descent == b.descent
             // The focused index matters only to the covers' lift while an overview is there: each cover's focus follows its
             // own item, and the focused cover is drawn by its own focus (``slot``), so a focus step does not run this body
@@ -1666,7 +1704,7 @@ private struct LibraryCovers: View, Equatable {
 
     /// Cover [index] ([app]). Equatable: a run of the row's body redraws only the covers whose values changed (#102).
     private func slot(_ app: HostApp, index: Int, badge: CoverBadge?, focused: Bool) -> some View {
-        CoverInRun(cover: Cover(hostID: hostID, app: app, wide: index == 0, focused: focused, menuOpen: menuOpen, badge: badge,
+        CoverInRun(cover: Cover(hostID: hostID, app: app, wide: index == 0, focused: focused, badge: badge,
                                 marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers, sight: sight))
             .onAppear { BodyCount.note("cover-made", of: focus) }
     }
@@ -2610,8 +2648,6 @@ private struct Cover: View, Equatable {
     let app: HostApp
     let wide: Bool
     let focused: Bool
-    /// A context menu is open: the covers beside the focused one dim.
-    let menuOpen: Bool
     let badge: CoverBadge?
     /// The icon-only pills of the top-right corner (hidden, custom settings).
     var marks: [CoverMark] = []
@@ -2650,7 +2686,7 @@ private struct Cover: View, Equatable {
 
     /// What the row gives the cover; its art, state and environment redraw it by themselves.
     nonisolated static func == (a: Cover, b: Cover) -> Bool {
-        a.hostID == b.hostID && a.app == b.app && a.wide == b.wide && a.focused == b.focused && a.menuOpen == b.menuOpen
+        a.hostID == b.hostID && a.app == b.app && a.wide == b.wide && a.focused == b.focused
             && a.badge == b.badge && a.marks == b.marks && a.geometry == b.geometry && a.sight === b.sight && a.running == b.running
     }
 
@@ -2712,7 +2748,6 @@ private struct Cover: View, Equatable {
         let _ = BodyCount.note(copy ? "cover-copy" : "cover")
         let width = wide ? geometry.wide : geometry.tile
         let size = CGSize(width: stage.px(width), height: stage.px(geometry.height))
-        let tone = CoverTone.of(focused: focused, menuOpen: menuOpen)
         let shape = RoundedRectangle(cornerRadius: stage.px(geometry.corner))
         let hint = focused && !running && (!stage.compact || geometry.roomy || sight.input == .touch) && metadata.hasOverview(app)
         return ZStack(alignment: .topLeading) {
@@ -2733,9 +2768,7 @@ private struct Cover: View, Equatable {
                                              layered: !copy, covering: copy ? .constant(false) : $animating)
                         }
                         // The idle and menu filters (`IdleCoverFilter`, `menuDimCoverFilter`); the placeholder art has none
-                        .saturation(tone.saturation)
-                        .colorMultiply(Color(white: tone.brightness))
-                        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: menuOpen)
+                        .modifier(CoverDim(focused: focused, visible: visible, sight: sight))
                         .transition(.opacity)
                 } else {
                     PlaceholderArt(cover: app, hostID: hostID, wide: wide, scale: geometry.scale,

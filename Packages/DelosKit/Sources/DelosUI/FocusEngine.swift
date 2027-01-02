@@ -194,8 +194,6 @@ public final class FocusModel {
             }
         }
     }
-    /// A sheet's focus whose sheet hides all of its screen: no item is left that a pointer could reach (``ModalFocus``).
-    @ObservationIgnored var fillsScreen = false
     /// Where the focused item was when it left while the screen was parked (``unregister(_:)``).
     @ObservationIgnored private var departed: CGRect?
     /// The item with the system focus (tvOS), nil: none of this model's.
@@ -857,7 +855,15 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
 
     /// A layer or the side menu is open and it is not this item's: the item cannot take the focus (tvOS: the system
     /// focus; elsewhere the pointer's hover).
-    private var blocked: Bool { modalFocus != nil && modalFocus !== model }
+    private var blocked: Bool {
+        #if os(tvOS)
+        let modal = modalFocus
+        #else
+        // Only the pointer asks, as it gets here (``ModalFocus``)
+        let modal = modalFocus ?? layers?.modalFocus?()
+        #endif
+        return modal != nil && modal !== model
+    }
 
     /// The content the item's frame is registered in; nil: global points.
     private var space: (any FocusSpace)? { anchoredRow ?? list }
