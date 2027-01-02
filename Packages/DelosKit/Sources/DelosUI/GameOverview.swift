@@ -1572,7 +1572,7 @@ struct CardArt: View {
         }
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         .onGeometryChange(for: Bool.self) { [scale = stage.scale] in CoverTitle.shown($0.size.width / scale) } action: { titled = $0 }
-        .task(id: LoadKey(art: "\(hostID)#\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))", titled: BundledArtwork.kind(app) == nil ? true : titled)) {
+        .task(id: LoadKey(art: "\(hostID)#\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))#\(art.artwork.enabled)", titled: BundledArtwork.kind(app) == nil ? true : titled)) {
             // DELOS's own entries have their own cover, like in the library (``Cover``)
             if BundledArtwork.kind(app) != nil {
                 guard let titled else { return }
@@ -1707,8 +1707,8 @@ struct OverviewTitle: View {
             }
         }
         .modifier(TitleCrossfade(shown: session.shown, here: true))
-        .task(id: session.app.id) {
-            if logo == nil { logo = await art.logo(hostID: session.hostID, app: session.app) }
+        .task(id: "\(session.app.id)#\(art.artwork.enabled)") {
+            if logo == nil || !art.artwork.enabled { logo = await art.logo(hostID: session.hostID, app: session.app) }
             if logo != nil { animation = await art.animation(hostID: session.hostID, app: session.app, kind: .logo) }
         }
     }

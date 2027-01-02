@@ -237,6 +237,48 @@ extension CountedDrawing {
         }
     }
 
+    private static let red = CGColor(srgbRed: 0.9, green: 0.1, blue: 0.1, alpha: 1), blue = CGColor(srgbRed: 0.1, green: 0.2, blue: 0.9, alpha: 1)
+    private static func picture(_ color: CGColor) -> CGImage {
+        let context = CGContext(data: nil, width: 60, height: 90, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(color)
+        context.fill(CGRect(x: 0, y: 0, width: 60, height: 90))
+        return context.makeImage()!
+    }
+
+    /// SteamGridDB switched off and on again in Settings: the covers of the library that stayed follow, as those of one that is made again.
+    @Test func theCoversFollowSteamGridDBOffAndOn() async throws {
+        let png = try #require(NSBitmapImageRep(cgImage: Self.picture(Self.red)).representation(using: .png, properties: [:]))
+        let shell = ShellHarness(key: "key", picture: png)
+        let art = shell.fx.homeArt, game = covers[1], key = GameArt.key(ShellFixture.hostID, game.id)
+        art.keep(boxArt: Self.picture(Self.blue), hostID: ShellFixture.hostID, appID: game.id)
+        try await art.artwork.fetch(hostID: ShellFixture.hostID, appID: game.id, name: game.title)
+        shell.navigator.openHome(hostID: ShellFixture.hostID)
+        func hue() -> Double? { art.coverColors[key].flatMap { $0 }?.hues.first }
+        #expect(await shell.host.until { hue().map { $0 < 20 || $0 > 340 } ?? false }, "the stored cover: \(String(describing: hue()))")
+        shell.letGatesPass()
+        await openSettings(shell)
+        try art.artwork.setAPIKey("")
+        shell.press(.back)
+        #expect(await shell.host.until { hue().map { $0 > 200 && $0 < 260 } ?? false }, "the PC's box art: \(String(describing: hue()))")
+        shell.letGatesPass()
+        await openSettings(shell)
+        try art.artwork.setAPIKey("key")
+        shell.press(.back)
+        #expect(await shell.host.until { hue().map { $0 < 20 || $0 > 340 } ?? false }, "the stored cover again: \(String(describing: hue()))")
+    }
+
+    /// The PC did not answer as the library opened: the cover is asked for again on the next return.
+    @Test func aCoverWithoutItsPictureIsAskedForOnTheReturn() async {
+        let shell = await library()
+        let art = shell.fx.homeArt, game = covers[1], key = GameArt.key(ShellFixture.hostID, game.id)
+        #expect(art.coverColors[key] == nil)
+        await openSettings(shell)
+        art.keep(boxArt: Self.picture(Self.blue), hostID: ShellFixture.hostID, appID: game.id)
+        shell.press(.back)
+        #expect(await shell.host.until { art.coverColors[key] != nil })
+    }
+
     /// A change of the surroundings reaches a covered screen once, as it comes back.
     @Test func theSurroundingsAreHeldUntilTheReturn() async {
         let world = KeptWorld()

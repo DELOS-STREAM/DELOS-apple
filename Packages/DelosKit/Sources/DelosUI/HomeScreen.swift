@@ -2451,7 +2451,7 @@ struct GameTitle: View {
         // while the new one makes its entrance, a crossfade
         .animation(InfoFade.animation, value: TitleFace(logo: logo != nil, resolved: resolved))
         .frame(height: stage.px(box ?? metrics.titleBox), alignment: .leading)
-        .task(id: "\(key)#\(art.artwork.revision(hostID: hostID, appID: app.id))") {
+        .task(id: "\(key)#\(art.artwork.revision(hostID: hostID, appID: app.id))#\(art.artwork.enabled)") {
             // DELOS's own entries keep their name as the logo; without SteamGridDB the name shows at once
             let lookup = BundledArtwork.kind(app) == nil && art.artwork.enabled
             let cached = art.cachedLogo(hostID: hostID, app: app)
@@ -2591,6 +2591,9 @@ private struct Cover: View, Equatable {
     /// A run of fast focus steps is going on: the Game info hint waits for the cover the focus stops on (``HomeFollow``).
     @Environment(\.focusRun) private var focusRun
     @State private var shown: CGImage?
+    /// No picture came, and how often it was asked for again since.
+    @State private var missing = false
+    @State private var tries = 0
     /// The animation of the SteamGridDB cover shown, when it is one.
     @State private var animation: AnimatedSource?
     /// The animation has faded in over the cover: the still under it is hidden.
@@ -2642,7 +2645,11 @@ private struct Cover: View, Equatable {
             withAnimation(motion) { turn.settle() }
         }
         .modifier(SpotVisibility(visible: $visible))
-        .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
+        .background {
+            // The PC did not answer: asked again as the library comes back (``KeptScreen``)
+            if missing { Color.clear.onScreenCovered { if !$0 { tries += 1 } } }
+        }
+        .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))#\(art.artwork.enabled)#\(tries)") { await load() }
         // The overview's flight starts from the picture this cover shows and lands on it (``OverviewLauncher/pictures``)
         .onChange(of: shown.map(ObjectIdentifier.init), initial: true) { _, _ in launcher?.pictures[app.id] = shown }
         .onDisappear { launcher?.pictures[app.id] = nil }
@@ -2791,8 +2798,10 @@ private struct Cover: View, Equatable {
         if artwork.enabled {
             cover = await art.image(hostID: hostID, appID: app.id, kind: .cover)
             let tile = wide ? await art.image(hostID: hostID, appID: app.id, kind: .wide) : cover
+            guard !Task.isCancelled else { return }
             if let tile {
                 shown = tile
+                missing = false
                 // The game's colors come from its cover, worked out as soon as it is decoded
                 art.analyzeCover(key, cover ?? tile)
                 animation = await art.animation(hostID: hostID, app: app, kind: wide ? .wide : .cover)
@@ -2804,9 +2813,15 @@ private struct Cover: View, Equatable {
                 guard !Task.isCancelled else { return }
             }
         }
-        guard let box = await art.boxArt(hostID: hostID, appID: app.id, hosts: hosts) else { return }
-        animation = nil
-        shown = box
+        let box = await art.boxArt(hostID: hostID, appID: app.id, hosts: hosts)
+        guard !Task.isCancelled else { return }
+        // Without SteamGridDB its cover goes, also where the PC has none
+        if box != nil || !artwork.enabled {
+            animation = nil
+            shown = box
+        }
+        missing = shown == nil
+        guard let box else { return }
         art.analyzeCover(key, cover ?? box)
     }
 }

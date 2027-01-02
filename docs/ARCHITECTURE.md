@@ -412,7 +412,8 @@ then made again as they come back. The pages between keep no views.
 - **Unseen** (`EnvironmentValues.covered`, once it has faded out): its focus border, animated pictures, marquees and bobbing hints stand still, and
   closed Settings go back to how they open: the tab shown last, its first row, the top of the list.
 - **Coming back** (`onScreenCovered`, `screenTask`): the library takes the commands, says its hints, gives the focus to the game it left and asks
-  the PC again; an overview left open is still there, unless its game has gone. Settings read the stored values again. The transition is
+  the PC again; an overview left open is still there, unless its game has gone. Its covers and the logo follow
+  SteamGridDB switched off or on meanwhile, and a cover whose picture never came is asked for again. Settings read the stored values again. The transition is
   `ScreenMotion`'s, as for a screen that is made (`KeptScreenMotion`); the entrance of the covers and the rows belongs to a new screen and does
   not play again.
 - On tvOS the system's focus may land on any item first as the screen comes back: for up to a second the model keeps its own
