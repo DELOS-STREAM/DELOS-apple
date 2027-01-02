@@ -131,6 +131,7 @@ final class SettingsSearchModel {
     let focus = {
         let focus = FocusModel(initial: AnyHashable(SettingsSearchView.initialFocus))
         focus.fillsScreen = true
+        focus.parked = true
         return focus
     }()
     /// What a press on a result does: the screen's handler of its latest drawing.
@@ -186,12 +187,19 @@ final class SettingsSearchModel {
         build?.finish()
         #endif
         isOpen = true
-        shown = build?.ready == true
+        if build?.ready == true { show() }
+    }
+
+    private func show() {
+        shown = true
+        // tvOS: the system's focus first lands on any of the items that can take it now
+        focus.parked = false
     }
 
     func close() {
         isOpen = false
         shown = false
+        focus.parked = true
         waiting = []
         if let stage, !Self.keepsViews(stage) { build = nil }
     }
@@ -241,7 +249,7 @@ final class SettingsSearchModel {
         let mine = turn
         guard let frames = display.frames() else {
             build.finish()
-            shown = isOpen
+            if isOpen { show() }
             return
         }
         // A 60 Hz display has twice the time in each frame
@@ -250,7 +258,7 @@ final class SettingsSearchModel {
             guard !Task.isCancelled, mine == turn else { break }
             if !isOpen, moving { continue }
             for _ in 0..<(isOpen ? steps : 1) { build.advance(found: found.count) }
-            if isOpen, build.ready, !shown { shown = true }
+            if isOpen, build.ready, !shown { show() }
             if build.done { break }
         }
         if mine == turn { display.stop() }

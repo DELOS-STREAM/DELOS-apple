@@ -797,6 +797,8 @@ struct SettingsWithSearch: ViewModifier {
                     .accessibilityHidden(!covers)
                     #if os(tvOS)
                     .disabled(!shown)
+                    // The focused item asks for the system's focus as it shows
+                    .environment(\.screenCovered, !shown)
                     #endif
                     // It has the focus from when it is made, not from when the root has heard of it (``ScreenModal``): each item is drawn
                     // once and not twice. A dialog over it goes before
